@@ -2092,7 +2092,7 @@ class RetryCohortTests(unittest.TestCase):
     def test_all_venue_reads_select_real_directory_columns(self):
         # Keep in sync with public.poker_venues. One missing field makes
         # PostgREST reject the entire cohort before the first website fetch.
-        expected = set("id name state city address venue_type website poker_atlas_url "
+        expected = set("id name state city address venue_type website phone poker_atlas_url "
                        "pokeratlas_url pokeratlas_slug scrape_url schedule_scrape_url "
                        "hours hours_weekday hours_weekend is_claimed commander_enabled is_sandbox "
                        "schedule_last_scraped_at has_tournaments is_suppressed scrape_status".split())
@@ -3227,6 +3227,45 @@ class AlternateTournamentSourceTests(unittest.TestCase):
               mock.patch.object(DAEMON,"save_evidence")):
             return DAEMON.scrape_venue(venue,session,self.batch,{},{})
 
+    def test_fixed_charity_schedule_sources_require_the_exact_room(self):
+        for vid, (name,city,address,site) in DAEMON.OHIO_ROOMS.items():
+            venue = dict(id=vid,name=name,state="OH",city=city,address=address,
+                         website=site,venue_type="charity",phone="(614) 459-2678")
+            self.assertTrue(DAEMON._admitted_schedule_venue_type(venue))
+            for changed in (dict(city="Other"), dict(address=None), dict(is_claimed=True),
+                            dict(website="https://other.example/"), dict(is_suppressed=True)):
+                self.assertFalse(DAEMON._admitted_schedule_venue_type({**venue, **changed}))
+            if vid == 2809:
+                page = ("River Room Players Club 2303 Manchester Rd, Akron OH Upcoming Tournaments ♦ "
+                        "No Game Friday Holiday Date Friday, January 1st REGISTER NOW "
+                        "Saturday SUPER STACK superstack Date Saturday, January 2nd Start Time 5:30 PM "
+                        "Buy-In $50 Starting Chips 60,000 $15 Club Fee REGISTER NOW View All Tournaments")
+                pages = {site: page}
+                wrong = ["2303", "January 2nd", "Start Time", "Buy-In"]
+                url = site
+                expected = ("2027-01-02","5:30PM",50)
+            else:
+                url = DAEMON.SHARK_CALENDAR
+                page = ('Shark Tank Poker Club 1508 Bethel Rd., Columbus, OH 43220 (614) 459-2678 '
+                        '<div class="ll-day-group ">Today, Dec 29<ul></ul></div>'
+                        '<div class="ll-day-group collapse tournament-collapse">Friday, Jan 1<ul>'
+                        '<li class="ll-schedule-card collapse tournament-collapse"><span class="ll-live-tag--upcoming">Not started</span>'
+                        '<span class="ll-schedule-card__time">6:30 PM</span>'
+                        '<div class="ll-schedule-card__name">Friday Primetime</div>'
+                        '<span><strong>$80</strong> Buy-in</span></li></ul></div>')
+                pages = {site:name+" "+url,url:page}
+                wrong = ["Today, Dec 29", "1508", "Friday, Jan 1", "Buy-in", "ll-live-tag--upcoming"]
+                expected = ("2027-01-01","6:30PM",80)
+            result = self.scrape(venue,pages)
+            self.assertFalse(result["valid_empty"])
+            self.assertFalse(result["complete_sources"])
+            self.assertEqual([(r["event_date"],r["start_time"],r["buy_in"]) for r in result["records"]],[expected])
+            for token in wrong:
+                failed = self.scrape(venue,{**pages,url:page.replace(token,"cancelled")})
+                self.assertFalse(failed["records"],token)
+                self.assertFalse(failed["valid_empty"])
+
+
     def test_petes_requires_agreement_on_price_time_address_and_date(self):
         venue = dict(id=2883, name="Pete's 881 Club", state="CA", city="San Rafael",
                      address="721 Lincoln Avenue", website="https://petes881club.com/")
@@ -3271,6 +3310,42 @@ class AlternateTournamentSourceTests(unittest.TestCase):
             response.geturl.return_value="https://example.org"
             self.assertFalse(self.scrape(self.rcg,{DAEMON.RCG_SITE:self.home})["records"])
             self.assertFalse(DAEMON.rcg_public_calendar(self.home.replace("iframe","div")))
+
+    def test_lions_qualifiers_only_at_the_current_fairgrounds(self):
+        venue = dict(id=2826,name="Westfield Lions Club Poker",city="Noblesville",state="IN",
+                     address="2000 Pleasant St.",website="https://lionspoker.org",venue_type="charity")
+        page = ("Westfield Lions DATES AND LOCATION Will be held April 23 & 24th, 2027. "
+                "Hamilton County Fairgrounds 2000 Pleasant St., Noblesville, IN "
+                '<a href="https://www.google.com/maps/place/example!3d40.0381801!4d-85.9994159!">Map</a> '
+                "Qualifying Session 1 — Fri Apr 23, 2027 at 10:00 AM - 4 PM "
+                "Qualifying Session 2 — Fri Apr 23, 2027 at 6 PM - 12 AM "
+                "Qualifying Session 3 — Sat Apr, 24, 2027 at 10:00 AM - 4 PM "
+                "Championship Round — Sat Apr 24, 2027 at 5:30 PM - 11 PM "
+                "If you walk-in, it is $135 at the door. Reserve early for $100. "
+                "Those without a seat reservation may walk-in and play by paying $135 at the door.")
+        self.assertTrue(DAEMON._admitted_schedule_venue_type(venue))
+        self.assertFalse(DAEMON._admitted_schedule_venue_type(dict(venue,city="Westfield")))
+        def read(body):
+            return self.scrape(venue,{DAEMON.LIONS_PAGE:body})["records"]
+        self.assertEqual([(r["event_date"],r["start_time"],r["buy_in"]) for r in read(page)],
+                         [("2027-04-23","10:00AM",135),("2027-04-23","6:00PM",135),("2027-04-24","10:00AM",135)])
+        for token in ["Pleasant","!3d40.0381801","Fri Apr","Qualifying Session 3","it is $135","2027"]:
+            self.assertFalse(read(page.replace(token,"other")))
+        self.assertFalse(read(page+" Postponed"))
+        self.today = DAEMON.date(2027,4,25)
+        self.assertFalse(read(page))
+
+    def test_rcg_host_dates_are_not_tournament_offers_or_complete_reads(self):
+        cal = "\n".join(line for line in self.cal.splitlines() if not line.startswith("DESCRIPTION"))
+        result = {"vid":3480}
+        self.assertEqual(DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,cal,self.today,result),[])
+        self.assertEqual(result["scope_check"]["host_dates"],["2027-01-11"])
+        for broken in [cal.replace("END:VCALENDAR",""),cal.replace("CONFIRMED","CANCELLED"),
+                       cal.replace("National Pkwy","Oak Road"),cal.replace("Fairfield","Closed")]:
+            outcome = {}
+            self.assertFalse(DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,broken,self.today,outcome))
+            self.assertFalse(outcome)
+
 
     def test_rcg_rejects_rotated_cancelled_conflicting_stale_and_unknown_days(self):
         changed = self.event.replace("700 National Pkwy","700 S Barrington Rd",1)
@@ -3605,13 +3680,16 @@ class ScheduleWindowTests(unittest.TestCase):
             reason,url = DAEMON.WINDOW_SOURCES[vid]
             result = dict(vid=vid,scope_check=dict(reason=reason,url=url,html_hash="a"*64,
                           start="2026-12-29",end="2026-12-30"))
+            if vid == 3480:
+                self.assertTrue(DAEMON.venue_read_failed(result))
+                result["scope_check"]["host_dates"] = ["2026-12-30"]
             self.assertFalse(DAEMON.venue_read_failed(result))
             with mock.patch.object(DAEMON,"sb_insert_audit_rows") as audit, mock.patch.object(DAEMON,"sb_patch_venue") as patch:
                 DAEMON.persist_schedule_windows([result],"batch")
                 audit.assert_called_once()
                 patch.assert_called_once()
                 fields = patch.call_args.args[1]
-                self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS)
+                self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS and vid != 3480)
                 self.assertNotIn("has_tournaments",fields)
                 self.assertNotIn("schedule_scrape_url",fields)
             self.assertTrue(DAEMON.flush_after_read(result,1,100,101))
@@ -3621,19 +3699,11 @@ class ScheduleWindowTests(unittest.TestCase):
             for field,value in (("end","2026-12-28"),("url","https://wrong.test"),("html_hash","")):
                 self.assertTrue(DAEMON.venue_read_failed(dict(result,scope_check=dict(result["scope_check"],**{field:value}))))
 
-    def test_commander_error_is_not_zero_and_broadcast_is_required(self):
-        for rows in (None,[],[{"id":1}]):
-            result = {}
-            with mock.patch.object(DAEMON,"sb_get_checked",side_effect=[[{"id":1996}],rows]) as get:
-                DAEMON.schedule_window({"id":1996},None,"batch",result)
-            query = get.call_args.args[1]
-            for clause in ("venue_id=eq.1996","broadcast_to_smarter.eq.true","is_test_data","test_batch","2026-12-29T05:00:00Z"):
-                self.assertIn(clause,query)
-            if rows is None:
-                self.assertFalse(result)
-            else:
-                self.assertEqual(result["scope_check"]["public_count"],len(rows))
-                self.assertNotIn("records",result)
+    def test_closed_commander_test_room_never_enters_public_schedule(self):
+        self.assertNotIn(1996, DAEMON.WINDOW_SOURCES)
+        self.assertFalse(DAEMON._admitted_schedule_venue_type(dict(id=1996,venue_type="poker_club")))
+        self.assertFalse(DAEMON.verified_window(dict(vid=1996,scope_check={"reason":"commander_window"})))
+        self.assertFalse(DAEMON._admitted_schedule_venue_type(dict(id=11,is_sandbox=True)))
 
     def test_current_speakeasy_month_requires_explicit_empty_calendar(self):
         page = ('76500 I-20, Gordon, TX<p id="evcal_cur"> December 2026</p>'

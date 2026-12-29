@@ -73,7 +73,7 @@
  * (3479), the listed row for the same room at 7800 Kingery Hwy, Willowbrook
  * that already carries its PokerAtlas page: lowered first, as
  * docs/runbooks/pnm-local-collectors.md orders it.
- * The 2026-12-29 live read after the directory review counted 515 rooms, 33 in Nevada and 156 with verification dates.
+ * The 2026-12-29 live read after the directory review counted 504 rooms, 32 in Nevada and 152 with verification dates.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -85,7 +85,7 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 515;
+export const VERIFIED_LISTED_VENUES = 504;
 
 /** Date (UTC) the snapshot was read. */
 export const VENUE_COUNT_VERIFIED_AT = '2026-12-29';
@@ -141,7 +141,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 156;
+export const VERIFIED_VENUE_COUNT = 152;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -154,10 +154,10 @@ export const VERIFIED_VENUE_COUNT = 156;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 66, CO: 7, CT: 2, DE: 3, FL: 29, GA: 1, IA: 5, IL: 12,
-  IN: 8, KS: 2, KY: 7, LA: 9, MA: 2, MD: 5, ME: 1, MI: 26, MN: 9, MO: 5,
-  MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 10, NJ: 3, NM: 4, NV: 33, NY: 6,
-  OH: 15, OK: 10, OR: 22, PA: 11, RI: 1, SD: 6, TX: 91, VA: 5, WA: 39, WI: 4,
+  AR: 1, AZ: 7, CA: 65, CO: 7, CT: 2, DE: 2, FL: 28, GA: 1, IA: 5, IL: 12,
+  IN: 8, KS: 2, KY: 6, LA: 9, MA: 2, MD: 5, ME: 1, MI: 26, MN: 9, MO: 5,
+  MS: 8, MT: 25, NC: 5, ND: 3, NE: 1, NH: 10, NJ: 3, NM: 3, NV: 32, NY: 6,
+  OH: 15, OK: 10, OR: 21, PA: 11, RI: 1, SD: 6, TX: 90, VA: 5, WA: 39, WI: 3,
   WV: 3, WY: 1,
 });
 
@@ -204,9 +204,9 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 416;
-export const VENUES_SPREADING_PLO = 173;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 97;
+export const VENUES_SPREADING_NLH = 409;
+export const VENUES_SPREADING_PLO = 170;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 96;
 export const VENUES_SPREADING_MIXED = 38;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */

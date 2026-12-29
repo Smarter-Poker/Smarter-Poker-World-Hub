@@ -87,6 +87,7 @@ import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentSt
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
   buildVenueFactKernel,
@@ -2637,6 +2638,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var seo = buildVenueSeo(venue, id || routeId, countSchedules(venue));
   var venueFacts = venueSeoFacts(venue);
   var venueHours = reliableVenueHours(venue);
+  const calendar = operatorCalendar(venue);
   var venueZone = resolveVenueTimeZone(venue);
   var openVenueReport = function (field, tournament) {
     setReportTarget({ field: field || 'other', tournament: tournament || null });
@@ -3614,7 +3616,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
                 <div className="venue-fact">
                   <dt className="info-label">External Listing</dt>
-                  {venue.poker_atlas_url ? (
+                  {calendar ? (
+                    <dd className="info-value">
+                      <a href={calendar.href} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                        {calendar.label}
+                      </a>
+                    </dd>
+                  ) : venue.poker_atlas_url ? (
                     <dd className="info-value">
                       <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
                         View Details

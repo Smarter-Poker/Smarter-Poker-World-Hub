@@ -1154,5 +1154,34 @@
     "found_on": "https://sanderscochamber.org/memberinfo",
     "kind": "chamber member listing",
     "reviewed": "2026-12-29"
+  },
+  "3091": {
+    "name": "Krazy Kopz @ The Ivory Room",
+    "source_url": "https://web.archive.org/web/20190125080953id_/http://krazykopzpoker.com/wp-content/uploads/2018/08/kkp-logo.jpg",
+    "found_on": "https://web.archive.org/web/20181228220740id_/http://krazykopzpoker.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-29"
+  },
+  "3697": {
+    "name": "Garth's Place",
+    "source_url": "https://static.wixstatic.com/media/bcfefe_6c381dd33d87471ba9abe7db459e0490~mv2.png",
+    "found_on": "https://web.archive.org/web/20241215183904id_/https://www.clubdonk.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-29"
+  },
+  "2274": {
+    "name": "Shuffle 214",
+    "source_url": "https://images.squarespace-cdn.com/content/v1/608b11d814fcac00fb4e19be/1624416952636-AG5M20IP2CXKU0J0ALX0/Shuffle214-Logo-WHITE.png",
+    "found_on": "https://www.shuffle214.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-29"
+  },
+  "3650": {
+    "name": "Rialto",
+    "source_url": "https://graph.facebook.com/798539330224710/picture?type=large",
+    "found_on": "https://www.nightclubs1.com/US/Helena/798539330224710/Rialto-Bar",
+    "operator": "https://www.facebook.com/rialto.bar.montana",
+    "kind": "operator profile",
+    "reviewed": "2026-12-29"
   }
 }

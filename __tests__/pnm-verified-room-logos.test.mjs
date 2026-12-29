@@ -67,11 +67,18 @@ test('source corrections preserve place identity, require exclusive ownership an
     const room = venues.find(v => String(v.id) === id);
     // The historical mapping remains attributable to its original address
     // after the room closes. Neither slug may move to another venue.
-    if (id === '3122' || id === '3452') {
-      const retirement = read('supabase/migrations/20261229211830_pnm_reviewed_inactive_rooms.sql');
+    const reviewed = id === '2230' || id === '3412';
+    if (reviewed || id === '3122' || id === '3452') {
+      const retirement = read(reviewed ? 'supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql'
+        : 'supabase/migrations/20261229211830_pnm_reviewed_inactive_rooms.sql');
       const proof = retirement.split('\n').find(line => line.startsWith('  (' + id + ','));
       assert.ok(proof?.includes("'" + state + "', '" + address + "'"), 'closure must match original location');
-      assert.ok(proof.includes('Poker room closed') || proof.includes('Classic poker room closed'));
+      if (reviewed) {
+        assert.ok(proof.includes(id === '2230' ? 'Cardroom currently not operating' : 'No dedicated poker room'));
+        assert.ok(proof.includes('https://'));
+      } else {
+        assert.ok(proof.includes('Poker room closed') || proof.includes('Classic poker room closed'));
+      }
       assert.equal(room, undefined);
       assert.ok(!venues.some(v => [previous, destination].includes(v.pokeratlas_slug)));
       continue;
@@ -109,4 +116,62 @@ test('Rimrock uses the reviewed host mark for its plate, pin and popup', () => {
     assert.ok(pin.html.includes(mirror));
     assert.ok(buildPokerVenuePopupHtml(room, {variant}).includes(mirror));
   }
+});
+
+test('closed test room stays off both directories without changing Commander history', () => {
+  const migration = read('supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql');
+  assert.match(migration, /1996, 'Club JAQK', 'the-felt-society-louisville'/);
+  assert.match(migration, /is_active=false,is_suppressed=true/);
+  assert.doesNotMatch(migration, /update public\.commander_|set (is_claimed|commander_enabled|is_sandbox)\s*=/i);
+  assert.match(migration, /t\.is_active and t\.event_date>=current_date/);
+  assert.match(migration, /v\.hours is null/);
+  assert.match(migration, /v\.logo_url is null/);
+  for (const snapshot of [venues, JSON.parse(read('public/data/poker-venue-directory-snapshot.json')).venues]) {
+    assert.equal(snapshot.some(v => v.id === 1996 || v.slug === 'the-felt-society-louisville'), false);
+  }
+});
+
+test('operator artwork is tied to the reviewed host on both sizes of map markers', () => {
+  for (const [id,address,hash] of [[3091,'33500 Ford Rd','5a91c6a4'],[3697,'1650 English Ave.','bd69eb4e'],[3650,'52 N Last Chance Gulch St','280772db']]) {
+    const room = venues.find(v => v.id === id);
+    assert.equal(room.address, address);
+    assert.equal(room.name, sources[id].name);
+    if (id === 3650) assert.equal(sources[id].operator, 'https://www.facebook.com/rialto.bar.montana');
+    else assert.ok(sources[id].found_on.startsWith('https://web.archive.org/'));
+    assert.ok(room.logo_url.endsWith('/venue-logos/' + id + '-' + hash + '.png'));
+    assert.equal(venuePlateUrl(id), '/images/venues/plates/' + id + '.webp');
+    for (const variant of ['compact','full']) {
+      const pin = createPokerVenueIcon({ divIcon: options => options }, room, {variant});
+      assert.ok(pin.html.includes(room.logo_url));
+      assert.ok(buildPokerVenuePopupHtml(room,{variant}).includes(room.logo_url));
+    }
+  }
+});
+
+test('calendar links stay tied to their operator and never create a local listing', async () => {
+  const { operatorCalendar } = await import('../src/lib/poker-near-me/operatorCalendar.mjs');
+  const page = read('pages/hub/venues/[id].js');
+  assert.match(page, /href=\{calendar.href\} target="_blank" rel="noopener noreferrer"/);
+  for (const id of [2274,2803,2804,2806,2809,2811,2812,2826,2930,2945,3479,3480]) {
+    const v = venues.find(room => room.id === id);
+    const link = operatorCalendar(v);
+    assert.equal(new URL(link.href).protocol, 'https:');
+    assert.deepEqual(Object.keys(link), ['href','label']);
+    assert.equal(operatorCalendar({...v,website:'https://other.example'}), null);
+    assert.equal(operatorCalendar({...v,is_suppressed:true}), null);
+  }
+  assert.equal(operatorCalendar({id:1996}), null);
+});
+
+test('tournament venue identities and markers match the published hosts', () => {
+  const shuffle = venues.find(v => v.id === 2274);
+  const lions = venues.find(v => v.id === 2826);
+  assert.equal(shuffle.name, 'Shuffle 214');
+  assert.equal(shuffle.pokeratlas_slug, 'shuffle-214-dallas');
+  assert.equal(shuffle.website, sources[2274].found_on);
+  assert.ok(getVenueLogoUrl(shuffle).endsWith('/2274-c3f8ca6b.png'));
+  assert.deepEqual([shuffle.city,+shuffle.latitude,+shuffle.longitude], ['Dallas',32.8655644,-96.6819397]);
+  assert.deepEqual([lions.city,lions.address,+lions.latitude,+lions.longitude],
+    ['Noblesville','2000 Pleasant St.',40.0381801,-85.9994159]);
+  for (const v of [lions,shuffle]) assert.equal(v.location_quality.mappable,true);
 });

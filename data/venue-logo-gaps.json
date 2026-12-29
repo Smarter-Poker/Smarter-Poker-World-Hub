@@ -1,8 +1,4 @@
 {
   "_about": "Listed Poker Near Me rooms that have no logo plate, and why. Leave the artwork empty until a correct mark is verified. Remove an entry when a reviewed logo for the room is added to data/venue-logo-sources.json. Checked by __tests__/every-listed-room-has-a-logo-plate.test.mjs.",
-  "rooms": {
-    "3091": "Krazy Kopz @ The Ivory Room: the organizer also serves Vision Lanes. No Ivory Room mark is published on its PokerAtlas listing or MiCGA host directory (2026-12-29).",
-    "3650": "Rialto, Helena MT: rialtobar.com points to a landing page. No verified room logo was available from PokerAtlas (2026-12-28).",
-    "3697": "Garth's Place, Casper WY: PokerAtlas identifies Mac's Smokehouse as the host bar. Its artwork does not identify the poker room (2026-12-28)."
-  }
+  "rooms": {}
 }

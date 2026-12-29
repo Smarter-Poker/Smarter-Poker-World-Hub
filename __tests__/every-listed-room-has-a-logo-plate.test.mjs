@@ -45,7 +45,9 @@ test('every listed room has a logo plate or a recorded reason', () => {
 test('a gap entry is for a listed room that really has no plate, with a reason', () => {
   const ids = new Set(listed.map((v) => String(v.id)));
   const entries = Object.entries(gaps);
-  assert.ok(entries.length > 0, 'the gap list is read');
+  // A fully sourced directory legitimately has no gaps. Require exact parity,
+  // including the empty case, so a missing entry cannot pass silently.
+  assert.deepEqual(Object.keys(gaps).sort(), listed.filter(v => !hasVenuePlate(v.id)).map(v => String(v.id)).sort());
   for (const [id, why] of entries) {
     assert.ok(ids.has(id), `${id} is not listed any more: remove it from data/venue-logo-gaps.json`);
     assert.ok(!hasVenuePlate(id), `${id} has a plate now: remove it from data/venue-logo-gaps.json`);
@@ -59,7 +61,14 @@ test('every reviewed venue mark has a verified source and is in use', () => {
   assert.ok(entries.length > 0, 'the source list is read');
   const byId = new Map(listed.map((v) => [String(v.id), v]));
   for (const [id, s] of entries) {
-    if (s.kind === 'chamber member listing') {
+    if (s.kind === 'operator profile') {
+      assert.equal(id, '3650');
+      assert.equal(byId.get(id)?.address, '52 N Last Chance Gulch St');
+      assert.equal(byId.get(id)?.phone, '(406) 442-1890');
+      assert.equal(s.operator, 'https://www.facebook.com/rialto.bar.montana');
+      assert.equal(s.found_on, 'https://www.nightclubs1.com/US/Helena/798539330224710/Rialto-Bar');
+      assert.equal(s.source_url, 'https://graph.facebook.com/798539330224710/picture?type=large');
+    } else if (s.kind === 'chamber member listing') {
       assert.equal(id, '3651');
       assert.equal(byId.get(id)?.website, 'https://www.rimrocklodgemontana.com/poker');
       assert.equal(s.found_on, 'https://sanderscochamber.org/memberinfo');

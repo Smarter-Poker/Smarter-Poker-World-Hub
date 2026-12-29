@@ -3613,6 +3613,24 @@
       "sha256": "5ccd0080be10a7da4bbc4e8acfd787f659297141bc033ee8fbfc45f68f91ba05",
       "installedVersion": "20261229211847",
       "installedName": "pnm_reviewed_inactive_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql",
+      "sha256": "adda8f7149ad66933b60a163f6abd41d46307b35072381db3caf4525e3661040",
+      "installedVersion": "20261229222043",
+      "installedName": "pnm_reviewed_room_visibility"
+    },
+    {
+      "path": "supabase/migrations/20261229222800_pnm_tournament_host_locations.sql",
+      "sha256": "9ad8b14a051de4b27f57768429de0b0ac03fabb6c4b242086afe92ed3aa0a6d9",
+      "installedVersion": "20261229222828",
+      "installedName": "pnm_tournament_host_locations"
+    },
+    {
+      "path": "supabase/migrations/20261229223150_pnm_rialto_operator_mark.sql",
+      "sha256": "d8a474168f37a19fad6a520e6160aa9b65782b96d579dd30ef14768d8fd1e8b2",
+      "installedVersion": "20261229223156",
+      "installedName": "pnm_rialto_operator_mark"
     }
   ]
 }

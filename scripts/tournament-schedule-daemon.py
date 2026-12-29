@@ -196,6 +196,12 @@ def _venue_has_pokeratlas_room_url(venue: dict) -> bool:
 
 def _admitted_schedule_venue_type(venue: dict) -> bool:
     vtype = (venue.get("venue_type") or "").strip().lower()
+    if venue.get("id") == 1996 or venue.get("is_sandbox") or venue.get("is_suppressed"):
+        return False
+    if venue.get("id") == 2826:
+        return lions_host(venue)
+    if venue.get("id") in OHIO_ROOMS:
+        return ohio_room(venue)
     if vtype == "charity" and _venue_has_pokeratlas_room_url(venue):
         return True
     return vtype not in SKIP_TYPES
@@ -4280,16 +4286,17 @@ def ccg_event_rows(venue, batch_id, page, url, today):
     return rows
 
 
-def rcg_calendar_rows(venue, batch_id, home, calendar, today):
+def rcg_calendar_rows(venue, batch_id, home, calendar, today, result=None):
     # Descriptions repeat offers across different towns. Only the primary
     # LOCATION and SUMMARY together establish the day's physical room.
-    if "X-WR-TIMEZONE:America/Chicago" not in calendar:
+    if "X-WR-TIMEZONE:America/Chicago" not in calendar or not calendar.rstrip().endswith("END:VCALENDAR"):
         return []
     intro = event_copy(home).partition("Upcoming NLH Tournaments")[2][:400]
     if not intro:
         return []
     slots = {}
     conflicts = set()
+    host_only = set()
     for block in calendar.replace("\r\n","\n").replace("\n ","").split("BEGIN:VEVENT\n")[1:]:
         fields = dict(line.split(":",1) for line in block.partition("END:VEVENT")[0].splitlines() if ":" in line)
         try:
@@ -4302,6 +4309,14 @@ def rcg_calendar_rows(venue, batch_id, home, calendar, today):
                 or fields.get("DTEND;VALUE=DATE") != (day+timedelta(days=1)).strftime("%Y%m%d")
                 or not all(rotating_address(venue,fields.get(k)) for k in ("SUMMARY","LOCATION"))):
             conflicts.add(day)
+            continue
+        # RCG publishes confirmed host dates first, then adds individual
+        # tournaments. Never turn a general weekly offer into an occurrence.
+        if day in host_only or day in slots:
+            conflicts.add(day)
+        if ("DESCRIPTION" not in fields and "RECURRENCE-ID" not in block
+                and not re.search("cancel|postpone|reschedul|closed", fields["SUMMARY"], re.I)):
+            host_only.add(day)
             continue
         description = event_copy(fields.get("DESCRIPTION","").replace("\\,",","))
         offers = description.partition("Tournaments ")[2].split("----")[0]
@@ -4329,6 +4344,11 @@ def rcg_calendar_rows(venue, batch_id, home, calendar, today):
             row = rotating_record(venue,batch_id,day,clock,int(amount),"NLH",None,RCG_SITE,digest,today)
             if row:
                 rows.append(row)
+    if not rows and result is not None and host_only - conflicts and not slots:
+        dates = sorted(day.isoformat() for day in host_only - conflicts)
+        result["scope_check"] = dict(reason="rcg_host_dates_only", url=RCG_SITE,
+            start=today.isoformat(), end=dates[-1], host_dates=dates,
+            html_hash=sha256h(calendar.encode()))
     return rows
 
 
@@ -4500,7 +4520,7 @@ def rotating_schedule(venue,session,batch_id,result=None):
     else:
         page = exact_event_page(session, url)
     if vid==3480:
-        return rcg_calendar_rows(venue,batch_id,page,rcg_public_calendar(page),today),url
+        return rcg_calendar_rows(venue,batch_id,page,rcg_public_calendar(page),today,result),url
     rows = []
     seen = set()
     for link in _PA_CAL_ANCHOR_RE.finditer(page):
@@ -4588,9 +4608,9 @@ TX_DAY = "https://www.pokeratlas.com/poker-tournaments/texas/upcoming/"
 ROOM_INDEX = "https://pokerlog.app/poker-rooms/texas/"
 OFFICE_GAMES = "https://pokerattheoffice.com/san-antonio-poker-room-cash-games/"
 WINDOW_SOURCES = {
-    1996: ("commander_window", "https://smarter.poker/hub/venues/1996"),
     2803: ("windy_empty_tournament_window", WINDY_CALENDAR),
     3479: ("ccg_other_hosts", CCG_EVENTS),
+    3480: ("rcg_host_dates_only", RCG_SITE),
     2930: ("rustlers_this_week", "https://rustlersclub.cardopz.com/"),
     2945: ("speakeasy_month", "https://thespeakeasycardroom.com/schedule/"),
     2939: ("office_cash", "https://texangambler.com/clubs/the-office-card-house-san-antonio/"),
@@ -4853,27 +4873,10 @@ def texas_day_count(page, today, aliases):
 def schedule_window(venue, session, batch_id, result):
     vid = venue["id"]
     reason, url = WINDOW_SOURCES[vid]
-    today = local_today("America/New_York" if vid == 1996 else "America/Chicago")
+    today = local_today("America/Chicago")
     end = today
     extra = {}
-    if vid == 1996:
-        if sb_get_checked("poker_venues", "?select=id&id=eq.1996&commander_enabled=eq.true") != [{"id":1996}]:
-            return
-        end += timedelta(days=30)
-        def midnight(day):
-            return datetime.combine(day,datetime.min.time(),ZoneInfo("America/New_York")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = sb_get_checked("commander_tournaments",
-            "?select=id,status,scheduled_start&venue_id=eq.1996"
-            "&and=(or(broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true),or(settings-%3E%3Eis_test_data.is.null,settings-%3E%3Eis_test_data.neq.true))"
-            "&settings-%3E%3Etest_batch=is.null"
-            "&status=in.(scheduled,registering,registration,running,paused,break,hand_for_hand,final_table)"
-            f"&scheduled_start=gte.{midnight(today)}&scheduled_start=lt.{midnight(end+timedelta(days=1))}&limit=1000")
-        if rows is None or len(rows) >= 1000:
-            return
-        # Commander already publishes these through its own bridge.
-        page = json.dumps(rows, sort_keys=True)
-        extra["public_count"] = len(rows)
-    elif venue.get("state") != "TX":
+    if venue.get("state") != "TX":
         return
     elif vid in TX_ROOMS:
         name, city, address, aliases = TX_ROOMS[vid]
@@ -4933,8 +4936,14 @@ def verified_window(vr):
             or WINDOW_SOURCES[vid] != (check.get("reason"),check.get("url"))
             or not re.fullmatch("[0-9a-f]{64}",str(check.get("html_hash")))):
         return False
-    today = local_today("America/New_York" if vid == 1996 else "America/Chicago")
+    today = local_today("America/Chicago")
     try:
+        if vid == 3480:
+            dates = check.get("host_dates")
+            if (not isinstance(dates, list) or not dates or check["end"] != dates[-1]
+                    or any(not today <= date.fromisoformat(day) <= today + timedelta(days=PA_CALENDAR_HORIZON_DAYS)
+                           for day in dates)):
+                return False
         return date.fromisoformat(check["start"]) <= today <= date.fromisoformat(check["end"])
     except (KeyError,ValueError,TypeError):
         return False
@@ -4953,7 +4962,7 @@ def persist_schedule_windows(results, batch_id):
         vid = vr["vid"]
         regional = vid in TX_ROOMS
         patch = {"scrape_status":"regional_checked" if regional else "window_checked"}
-        if not regional:
+        if not regional and vid != 3480:
             patch.update(schedule_last_scraped_at=ts)
         audit = dict(table_name="poker_venues", action="UPDATE", batch_id=batch_id,
             agent_id="DAILY VENUE TOURNAMENT SCRAPER", record_id=f"poker_venues:{vid}",
@@ -4969,6 +4978,156 @@ def persist_schedule_windows(results, batch_id):
 
 PETES_ROOM = "https://dirtystackpoker.com/rooms/petes-881-club"
 PETES_OPERATOR = "https://petes881club.com/pages/poker-room"
+
+
+# Charity is normally an organizer, not a physical room. These operators publish
+# single-site calendars. Never extend their admission to guessed room URLs.
+OHIO_ROOMS = {
+    2806: ("Shark Tank Poker Club", "Columbus", "1510 Bethel Road", "https://sharktankpokerclub.com"),
+    2809: ("River Room Players Club", "Akron", "2303 MANCHESTER ROAD", "https://riverroompoker.net/"),
+}
+SHARK_CALENDAR = "https://sharktank.cardopz.com/"
+
+
+def ohio_room(venue):
+    expected = OHIO_ROOMS.get(venue.get("id"))
+    return (expected is not None and venue.get("state") == "OH" and venue.get("venue_type") == "charity"
+            and not any(venue.get(k) for k in ("is_suppressed", "is_sandbox", "is_claimed", "commander_enabled"))
+            and tuple(venue.get(k) for k in ("name", "city", "address", "website")) == expected)
+
+
+def shark_slots(page, today):
+    text = event_copy(page)
+    if ("Shark Tank Poker Club" not in text or "1508 Bethel Rd., Columbus, OH 43220" not in text
+            or "(614) 459-2678" not in text):
+        return
+    # The site's local Today/Tomorrow reference must match the current calendar.
+    groups = re.split(r'<div class="ll-day-group(?: collapse tournament-collapse)?\s*">', page)
+    anchored = False
+    dates = [today + timedelta(days=i) for i in range(32)]
+    for group in groups[1:]:
+        header = event_copy(group.partition("<ul")[0])
+        for i, day in enumerate(dates):
+            label = ["Today", "Tomorrow"][i] if i < 2 else weekday_label(day)
+            if header == f"{label}, {day:%b} {day.day}":
+                break
+        else:
+            continue
+        if i <= 1:
+            anchored = True
+        if not anchored:
+            continue
+        for card in re.findall(r'<li class="ll-schedule-card(?: collapse tournament-collapse)?\s*">(.*?)</li>', group, re.S):
+            if 'll-live-tag--upcoming' not in card or re.search("cancel|postpone|reschedule",card,re.I):
+                continue
+            name = re.search(r'class="ll-schedule-card__name">([^<>]+)</div>', card)
+            clock = re.search(r'class="ll-schedule-card__time">((?:1[0-2]|[1-9]):[0-5]\d [AP]M)</span>',card)
+            fee = re.search(r'<strong>\$([\d,]+)</strong> Buy-in</span>',card)
+            if name and clock and fee and re.fullmatch(r'\d{1,4}|\d,\d{3}',fee[1]):
+                yield day, event_copy(name[1]), clock[1], int(fee[1].replace(",",""))
+
+
+def river_slots(page, today):
+    text = event_copy(page)
+    if "River Room Players Club" not in text or "2303 Manchester Rd, Akron OH" not in text:
+        return
+    section = text.partition("Upcoming Tournaments ♦")[2].partition("View All Tournaments")[0]
+    for card in section.split("REGISTER NOW"):
+        # Nothing is projected from the weekly table. Require a named upcoming
+        # tournament and match both month/day and weekday within three weeks.
+        match = re.search(r"\b(\w+) SUPER STACK super\s?stack Date (\w+), (\w+ \d{1,2})"
+                          r"(?:st|nd|rd|th) Start Time ((?:1[0-2]|[1-9]):[0-5]\d [AP]M) "
+                          r"Buy-In \$(\d{1,4}) Starting Chips ",card,re.I)
+        if not match or re.search(r"cancel|postpone|reschedule|no game",card,re.I):
+            continue
+        for i in range(22):
+            day = today + timedelta(days=i)
+            if (match[1].lower() == match[2].lower() == weekday_label(day).lower()
+                    and match[3].lower() == f"{day:%B} {day.day}".lower()):
+                fee = re.search(r"\$(\d+) Club Fee", card)
+                title = "Super Stack" + (f" (+${fee[1]} club fee)" if fee else "")
+                yield day, title, match[4], int(match[5])
+
+
+def ohio_schedule(venue, session, batch_id):
+    if not ohio_room(venue):
+        return [], ""
+    url = venue["website"]
+    page = exact_event_page(session,url)
+    slots = river_slots
+    if venue["id"] == 2806:
+        if ("Shark Tank Poker Club" not in event_copy(page) or SHARK_CALENDAR not in page
+                or venue.get("phone") != "(614) 459-2678"):
+            return [], url
+        url = SHARK_CALENDAR
+        page = exact_event_page(session,url)
+        slots = shark_slots
+    records = {}
+    for day, title, clock, price in slots(page, local_today("America/New_York")):
+        game = game_from(title) if re.search(r"\b(PLO|Omaha|NLH|Hold.em|Stud|Razz|Mixed)\b",title,re.I) else None
+        row = make_rec(venue["name"],venue["id"],batch_id,weekday_label(day),day.isoformat(),
+                       canonical_start_time(clock),price,game,None,None,title,url,"website",
+                       sha256h(page.encode()),state="OH",buyin_labelled=True,quality="scraped_verified")
+        if row:
+            records[dedup_key(row)] = row
+    return list(records.values()), url
+
+
+
+LIONS_PAGE = "https://lionspoker.org/tournament-details/"
+
+
+def lions_host(venue):
+    return (venue.get("id") == 2826 and venue.get("name") == "Westfield Lions Club Poker"
+            and venue.get("venue_type") == "charity" and venue.get("state") == "IN"
+            and venue.get("city") == "Noblesville" and venue.get("address") == "2000 Pleasant St."
+            and venue.get("website") == "https://lionspoker.org"
+            and not any(venue.get(k) for k in ("is_claimed","commander_enabled","is_sandbox","is_suppressed")))
+
+
+def lions_schedule(venue, session, batch_id):
+    """Only publish walk-in qualifiers. The championship is invitation-only."""
+    if not lions_host(venue):
+        return [], LIONS_PAGE
+    page = exact_event_page(session, LIONS_PAGE)
+    text = event_copy(page)
+    schedule = text.partition("DATES AND LOCATION")[2].partition("Download the Full Rules")[0]
+    # Ignore old banners. Check the dated location, map marker, every session
+    # and the full walk-in price independently of reservation discounts.
+    location = re.search(r"\bheld ([A-Za-z]+) (\d{1,2})(?:st|nd|rd|th)? & (\d{1,2})(?:st|nd|rd|th)?, "
+                         r"(20\d\d)\. Hamilton County Fairgrounds 2000 Pleasant St\., Noblesville, IN",schedule)
+    price = re.search(r"Those without a seat reservation may walk-in and play by paying \$(\d+) at the door",text)
+    if (not location or not price or "walk-in, it is $" + price[1] + " at the door" not in text
+            or "!3d40.0381801!4d-85.9994159!" not in page or "Westfield Lions" not in text
+            or re.search(r"\b(cancel(?:led|ed)|postponed|rescheduled)\b",text,re.I)):
+        return [], LIONS_PAGE
+    try:
+        days = [datetime.strptime(f"{location[1]} {n} {location[4]}","%B %d %Y").date()
+                for n in (location[2],location[3])]
+    except ValueError:
+        return [], LIONS_PAGE
+    today = local_today("America/Indiana/Indianapolis")
+    if days[1] != days[0] + timedelta(days=1) or not today <= days[1] <= today + timedelta(days=180):
+        return [], LIONS_PAGE
+    sessions = re.findall(r"Qualifying Session ([123]) [—-] (\w{3}) (\w{3}),? (\d{1,2})(?:st|nd|rd|th)?, "
+                          r"(20\d\d) at ((?:1[0-2]|[1-9])(?::[0-5]\d)? [AP]M) ",schedule)
+    if [item[0] for item in sessions] != ["1","2","3"]:
+        return [], LIONS_PAGE
+    rows = {}
+    for number,weekday,month,dom,year,clock in sessions:
+        day = days[0 if number in ("1","2") else 1]
+        if (weekday,month,int(dom),int(year)) != (day.strftime("%a"),day.strftime("%b"),day.day,day.year):
+            return [], LIONS_PAGE
+        if day < today:
+            continue
+        row = make_rec(venue["name"],2826,batch_id,weekday_label(day),day.isoformat(),
+                       canonical_start_time(clock),int(price[1]),None,None,None,
+                       f"Lions Poker Qualifier {number} (walk-in price)",LIONS_PAGE,"website",
+                       sha256h(page.encode()),state="IN",quality="scraped_verified",buyin_labelled=True)
+        if not row or dedup_key(row) in rows:
+            return [], LIONS_PAGE
+        rows[dedup_key(row)] = row
+    return list(rows.values()), LIONS_PAGE
 
 
 def petes_dated_events(venue, session, batch_id):
@@ -5091,9 +5250,14 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         if not result["primary_url"]:
             result.update(primary_url=src_url, source=label)
 
-    if vid in ROTATING_IL:
+    if vid in ROTATING_IL or vid in OHIO_ROOMS or vid == 2826:
         try:
-            rows, url = rotating_schedule(venue,session,batch_id,result)
+            if vid == 2826:
+                rows, url = lions_schedule(venue,session,batch_id)
+            elif vid in OHIO_ROOMS:
+                rows, url = ohio_schedule(venue,session,batch_id)
+            else:
+                rows, url = rotating_schedule(venue,session,batch_id,result)
             if rows and anti_hallucination_ok(rows):
                 add(rows,rows[0]["scrape_source"],url)
             else:
@@ -5859,7 +6023,7 @@ def _sb_get_all_checked(table: str, base_params: str, page_size: int = 1000, max
 # public.poker_venues has no bravo_slug or bravo_url. Selecting a missing
 # field rejects every room, including those with a valid official website.
 SCHEDULE_VENUE_FIELDS = (
-    "id,name,state,city,address,venue_type,website,poker_atlas_url,"
+    "id,name,state,city,address,venue_type,website,phone,poker_atlas_url,"
     "pokeratlas_url,pokeratlas_slug,hours,hours_weekday,hours_weekend,is_claimed,commander_enabled,is_sandbox,"
     "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
 )
