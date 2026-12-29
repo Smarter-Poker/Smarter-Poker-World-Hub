@@ -241,3 +241,9 @@ test('production Node avoids recursively indexing nested JSON records and keeps 
     assert.equal(config.module.parser.json.parse, JSON.parse);
   }
 });
+
+test('venue trigger shares the server directory module instead of compiling a second copy', () => {
+  const trigger = read('pages/api/venue-scraper/trigger.js');
+  assert.match(trigger, /import allVenuesData from ['"]\.\.\/\.\.\/\.\.\/data\/poker-venue-directory-snapshot\.json['"]/);
+  assert.doesNotMatch(trigger, /public\/data\/poker-venue-directory-snapshot\.json/);
+});
