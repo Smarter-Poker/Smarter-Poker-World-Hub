@@ -123,6 +123,7 @@ async function handler(req, res) {
       // Launch-Week Funnel & Health Telemetry (additive RPC; gracefully null if not yet installed).
       const telemetry=await adm.rpc('hg_admin_launch_telemetry',{p_days:Math.min(days, 90)});
       const cohorts=await adm.rpc('hg_admin_channel_cohorts',{p_days:Math.min(days, 90)});
+      const opsDiagnostics=await adm.rpc('hg_admin_ops_diagnostics');
       // Feature switches, with who paused each and why (staff only).
       const switchRows=await adm.from('hg_feature_switches').select('key, enabled, reason, updated_at');
       // Open safety reports and age flags, with the names staff need to act.
@@ -133,7 +134,7 @@ async function handler(req, res) {
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
       ]).finally(()=>clearTimeout(timer));
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data,telemetry:telemetry.error?null:telemetry.data,cohorts:cohorts.error?null:cohorts.data,switches:switchRows.error?null:switchRows.data,review} });
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data,telemetry:telemetry.error?null:telemetry.data,cohorts:cohorts.error?null:cohorts.data,opsDiagnostics:opsDiagnostics.error?null:opsDiagnostics.data,switches:switchRows.error?null:switchRows.data,review} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

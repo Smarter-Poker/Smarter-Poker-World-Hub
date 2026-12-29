@@ -11,6 +11,11 @@ import {
   getWaitlistOfferState,
   tHomeGame,
 } from '../../lib/home-games/phase3Supercharge.mjs';
+import {
+  WAITLIST_MODES,
+  subscribeHomeGameLive,
+  tPhase5,
+} from '../../lib/home-games/phase5Upgrades.mjs';
 
 export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLabel, roomTimezone, currentUserId, isMember = false }) {
   const [locale, setLocale] = useState('en');
@@ -25,6 +30,10 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const [reqNotes, setReqNotes] = useState('');
   const [feedback, setFeedback] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [policy, setPolicy] = useState(null);
+  const [guests, setGuests] = useState([]);
+  const [guestName, setGuestName] = useState('');
+  const [rateLimited, setRateLimited] = useState(false);
 
   const viewerTz = useMemo(() => {
     try {
@@ -43,22 +52,74 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   useEffect(() => {
     if (!currentUserId) return undefined;
     let active = true;
-    supabase.rpc('hg_player_trophies', { p_user: currentUserId }).then(({ data, error }) => {
-      if (active && !error && data?.ok) setTrophies(data.trophies || []);
-    }, () => {});
-    supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data, error }) => {
-      if (active && !error && data?.ok) setMyRequests((data.requests || []).filter((r) => r.mine));
-    }, () => {});
-    if (nextGame?.id) {
-      supabase.rpc('hg_potluck_manage', { p_game: nextGame.id, p_action: 'list', p_data: {} }).then(({ data, error }) => {
-        if (active && !error && data?.ok) setPotluck(data.items || []);
+    const loadAll = () => {
+      supabase.rpc('hg_player_trophies', { p_user: currentUserId }).then(({ data, error }) => {
+        if (active && !error && data?.ok) setTrophies(data.trophies || []);
       }, () => {});
-      supabase.rpc('hg_waitlist_offer', { p_game: nextGame.id, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-        if (active && !error && data?.ok) setOffers(data.offers || []);
+      supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data, error }) => {
+        if (active && !error && data?.ok) setMyRequests((data.requests || []).filter((r) => r.mine));
       }, () => {});
+      if (groupId) {
+        supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+          if (active && !error && data?.group_id) setPolicy(data);
+        }, () => {});
+      }
+      if (nextGame?.id) {
+        supabase.rpc('hg_potluck_manage', { p_game: nextGame.id, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+          if (active && !error && data?.ok) setPotluck(data.items || []);
+        }, () => {});
+        supabase.rpc('hg_waitlist_offer', { p_game: nextGame.id, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+          if (active && !error && data?.ok) setOffers(data.offers || []);
+        }, () => {});
+        supabase.rpc('hg_guest_sponsor_manage', { p_game: nextGame.id, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+          if (active && !error && data?.guests) setGuests(data.guests || []);
+        }, () => {});
+      }
+    };
+    loadAll();
+    const unsub = nextGame?.id ? subscribeHomeGameLive(supabase, nextGame.id, () => { if (active) loadAll(); }) : () => {};
+    return () => { active = false; unsub(); };
+  }, [currentUserId, groupId, nextGame?.id]);
+
+  const handleAckRules = async () => {
+    if (!groupId) return;
+    setRateLimited(false);
+    const { data, error } = await supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'acknowledge_rules', p_data: {} });
+    if (error?.status === 429) { setRateLimited(true); return; }
+    if (!error && data?.group_id) {
+      setPolicy(data);
+      setFeedback(tPhase5('Rules Acknowledged', locale));
     }
-    return () => { active = false; };
-  }, [currentUserId, nextGame?.id]);
+  };
+
+  const handleAddGuest = async () => {
+    if (!nextGame?.id || !guestName.trim()) return;
+    setRateLimited(false);
+    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', {
+      p_game: nextGame.id,
+      p_action: 'add',
+      p_data: { guest_name: guestName.trim() },
+    });
+    if (error?.status === 429) { setRateLimited(true); return; }
+    if (!error && data?.guests) {
+      setGuests(data.guests);
+      setGuestName('');
+      setFeedback('Registered +1 Guest Under Your Sponsorship');
+    }
+  };
+
+  const handleCancelGuest = async (id) => {
+    if (!nextGame?.id) return;
+    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', {
+      p_game: nextGame.id,
+      p_action: 'cancel',
+      p_data: { id },
+    });
+    if (!error && data?.guests) {
+      setGuests(data.guests);
+      setFeedback('Cancelled Sponsored +1 Guest');
+    }
+  };
 
   const pendingOffer = offers.find((o) => o.status === 'pending' && o.user_id === currentUserId);
   const offerState = pendingOffer ? getWaitlistOfferState(pendingOffer.expires_at) : null;
@@ -316,7 +377,68 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         )}
       </div>
 
-      {feedback && <div role="status" style={{ marginTop: 8, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{feedback}</div>}
+      {policy && (
+        <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: '#0c1d36', border: '1px solid rgba(56,189,248,0.28)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 4 }}>
+            {tPhase5('Club Policies & House Rules', locale)} (V{policy.rules_version || 1})
+          </div>
+          <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
+            Waitlist Rule: {(WAITLIST_MODES.find((m) => m.id === policy.waitlist_priority_mode) || WAITLIST_MODES[0]).label} | No-Show Grace: {policy.noshow_grace_minutes || 20} Min
+          </div>
+          {policy.rules_summary && (
+            <div style={{ fontSize: 12, color: '#e2e8f0', marginBottom: 6 }}>{policy.rules_summary}</div>
+          )}
+          {policy.acknowledged ? (
+            <span style={{ fontSize: 12, color: '#86efac', fontWeight: 700 }}>{tPhase5('Rules Acknowledged', locale)}</span>
+          ) : (
+            <button type="button" onClick={handleAckRules} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+              {tPhase5('Acknowledge House Rules', locale)}
+            </button>
+          )}
+        </div>
+      )}
+
+      {currentUserId && nextGame?.id && isMember && (
+        <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: '#0c1d36', border: '1px solid rgba(56,189,248,0.25)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
+            {tPhase5('Sponsor A +1 Guest', locale)}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+            <input
+              type="text"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder="Guest First Name Or Nickname"
+              style={{ flex: '1 1 160px', minHeight: 40, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+            />
+            <button type="button" onClick={handleAddGuest} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+              Add +1 Guest
+            </button>
+          </div>
+          {guests.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12 }}>
+              {guests.map((g) => (
+                <span key={g.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 6, background: '#071426' }}>
+                  {g.guest_name} ({g.status})
+                  {g.sponsor_user_id === currentUserId && (
+                    <button type="button" onClick={() => handleCancelGuest(g.id)} style={{ background: 'transparent', border: 'none', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}>
+                      Remove
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {rateLimited && (
+        <div role="alert" style={{ marginBottom: 8, fontSize: 12, color: '#fca5a5', fontWeight: 700 }}>
+          {tPhase5('Too Many Requests. Wait A Moment And Retry.', locale)}
+        </div>
+      )}
+
+      {feedback && <div role="status" aria-live="polite" style={{ marginTop: 8, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{feedback}</div>}
     </section>
   );
 }
