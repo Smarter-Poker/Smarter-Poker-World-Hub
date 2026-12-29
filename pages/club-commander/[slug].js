@@ -307,7 +307,8 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
           </section>
         ) : null}
 
-        {page.slug === 'pricing' || page.category === 'Compare' ? (
+        {page.slug === 'pricing' ? <CommanderRoiCalculator /> : null}
+        {page.category === 'Compare' && page.slug !== 'pricing' ? (
           <div data-testid="commander-annual-savings-calculator">
             <CommanderRoiCalculator />
           </div>

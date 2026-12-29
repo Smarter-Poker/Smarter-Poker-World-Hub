@@ -41,7 +41,7 @@ test('Phase 95 Law 1: setPublicSeoHtmlCache emits X-Robots-Tag: noindex, follow 
 
 test('Phase 95 Law 2: /club-commander/[slug] renders interactive Annual Savings Calculator on Compare pages & NextStepSessionChain', () => {
   const src = read('pages/club-commander/[slug].js');
-  assert.ok(src.includes("page.slug === 'pricing' || page.category === 'Compare'"));
+  assert.ok(src.includes("page.category === 'Compare'"));
   assert.ok(src.includes('data-testid="commander-annual-savings-calculator"'));
   assert.ok(src.includes('NextStepSessionChain'));
 });
