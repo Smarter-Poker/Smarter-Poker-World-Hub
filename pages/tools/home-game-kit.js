@@ -21,6 +21,7 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
@@ -578,6 +579,17 @@ export default function HomeGameKitPage({
         </section>
 
         {/* Cross-Links */}
+        {!isEmbed && (
+          <NextStepSessionChain
+            heading="Continue Your Home Game Setup"
+            steps={[
+              { href: '/tools/home-game-director', label: 'Launch Free Blind Clock & Cash Calculator' },
+              { href: '/club-commander/home-game-templates', label: 'Print Rules & Invite Templates' },
+              { href: '/club-commander/home-game-qr-poster', label: 'Build Free QR Table Poster' },
+              { href: '/hub/home-games/in', label: 'Browse Home Games By State' },
+            ]}
+          />
+        )}
         <section className="sd-panel sd-tool-related">
           <h2 className="sd-section-title">
             Related Smarter.Poker Home Game &amp; Tournament Director Tools
@@ -667,6 +679,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: {} };
 }

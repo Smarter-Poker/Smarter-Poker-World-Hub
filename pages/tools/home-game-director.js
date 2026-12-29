@@ -21,6 +21,7 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
@@ -983,6 +984,18 @@ export default function HomeGameDirectorPage({
           Live Blind Clock, Chip Setup &amp; Free Local Home Games On Smarter.Poker
         </p>
 
+        {!isEmbed && (
+          <NextStepSessionChain
+            heading="Continue Your Poker Night Setup"
+            steps={[
+              { href: '/club-commander/home-game-qr-poster', label: 'Print 1-Page QR Table Poster' },
+              { href: '/tools/home-game-kit', label: 'Calculate 300/500 Chip Stacks' },
+              { href: '/hub/training', label: 'Play 107 Free GTO Training Games' },
+              { href: '/freerolls', label: 'Enter 5 Free Daily Freerolls' },
+            ]}
+          />
+        )}
+
         <style jsx global>{`
             @media print {
               header, nav, footer, .sd-tool-related, [data-testid="home-games-seo-footer-kit"] {
@@ -1126,7 +1139,7 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   const initial = normalizeDirectorInputs(query || {});
   return {
     props: {
