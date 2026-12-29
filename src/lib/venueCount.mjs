@@ -141,7 +141,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 149;
+export const VERIFIED_VENUE_COUNT = 148;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -156,7 +156,7 @@ export const VERIFIED_VENUE_COUNT = 149;
 export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 66, CO: 7, CT: 2, DE: 3, FL: 31, GA: 1, IA: 5, IL: 12,
   IN: 8, KS: 2, KY: 7, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
-  MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 11, NJ: 3, NM: 4, NV: 36, NY: 6,
+  MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 11, NJ: 3, NM: 4, NV: 35, NY: 6,
   OH: 15, OK: 10, OR: 22, PA: 11, RI: 1, SD: 6, TX: 91, VA: 5, WA: 39, WI: 5,
   WV: 3, WY: 1,
 });
