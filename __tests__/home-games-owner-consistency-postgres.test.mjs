@@ -234,11 +234,11 @@ test('pending public membership preserves authoritative owner integrity on Postg
     assert.throws(()=>pause(owner,current.revision),/OWNER_REQUIRED/);
     assert.throws(()=>pause(pending,'old'),/LISTING_CHANGED/);
     assert.equal(query("SELECT count(*) FROM hg_invitations WHERE revoked"),'0');
-    const paused=pause(pending,current.revision);
-    assert.equal(paused.listed,false);
-    assert.equal(paused.accepting,false);
-    assert.equal(paused.revoked,1);
-    assert.ok(paused.closed>=1);
+    const emergencyResult=pause(pending,current.revision);
+    assert.equal(emergencyResult.listed,false);
+    assert.equal(emergencyResult.accepting,false);
+    assert.equal(emergencyResult.revoked,1);
+    assert.ok(emergencyResult.closed>=1);
     assert.equal(query("SELECT count(*) FROM commander_home_games WHERE status='scheduled' AND NOT rsvps_closed"),'0');
     assert.equal(query("SELECT count(*) FROM commander_home_games WHERE status='completed' AND rsvps_closed"),'0');
     assert.equal(query("SELECT count(*) FROM hg_invitations WHERE revoked"),'1');
