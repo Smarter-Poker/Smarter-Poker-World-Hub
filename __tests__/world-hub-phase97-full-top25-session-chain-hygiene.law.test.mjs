@@ -10,6 +10,7 @@ import path from 'node:path';
 import {
   TOP_25_MONEY_PAGES,
   SESSION_CHAIN_REQUIRED_PATHS,
+  TOOL_SHELL_SESSION_CHAIN_PROBES,
   NOINDEX_QUERY_PROBES,
 } from '../scripts/seo/audit-top-money-pages.mjs';
 
@@ -47,8 +48,18 @@ test('Phase 97 Law 2: poker-rooms, freerolls, daily-spot, and club-commander/dem
   }
 });
 
-test('Phase 97 Law 3: Top-25 live audit gate enforces all 24 non-homepage session-chain pages and 5 noindex probes', () => {
+test('Phase 97 Law 3: Top-25 live audit gate enforces all 24 non-homepage session-chain pages and 6 noindex probes', () => {
   assert.equal(TOP_25_MONEY_PAGES.length, 25);
   assert.equal(SESSION_CHAIN_REQUIRED_PATHS.size, 24);
-  assert.equal(NOINDEX_QUERY_PROBES.length, 5);
+  assert.equal(TOOL_SHELL_SESSION_CHAIN_PROBES.length, 5);
+  assert.equal(NOINDEX_QUERY_PROBES.length, 6);
+});
+
+test('Phase 98 Law 4: ToolPageShell renders NextStepSessionChain universally for non-embed, non-custom tool pages', () => {
+  const shell = fs.readFileSync(path.join(ROOT, 'src/components/tools/ToolPageShell.jsx'), 'utf8');
+  assert.match(shell, /import NextStepSessionChain from '\.\.\/seo\/NextStepSessionChain'/);
+  assert.match(shell, /CUSTOM_SESSION_CHAIN_SLUGS/);
+  assert.match(shell, /!embed && !isToolsIndex && !CUSTOM_SESSION_CHAIN_SLUGS\.has\(slug\)/);
+  assert.match(shell, /<NextStepSessionChain\b/);
+  assert.equal((shell.match(/style=\{\{/g) || []).length, 0, 'ToolPageShell must carry zero inline style objects');
 });

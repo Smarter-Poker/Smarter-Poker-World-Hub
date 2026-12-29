@@ -32,12 +32,21 @@ import { useRouter } from 'next/router';
 import { isEmbedQuery } from '../../lib/seo/embedMode.mjs';
 import BankrollImageHeader from '../bankroll/BankrollImageHeader';
 import GrowthContextualSeoBridge from '../growth/GrowthContextualSeoBridge';
+import NextStepSessionChain from '../seo/NextStepSessionChain';
 import { toolHeaderArtFor } from '../../content/tools/toolHeaderArt.mjs';
 import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
 import styles from './ToolPageShell.module.css';
 
 /** The slug the /tools directory passes; its breadcrumb has no Poker Tools level of its own. */
 export const TOOLS_INDEX_SLUG = 'tools';
+
+/** Slugs that already mount their own tailored NextStepSessionChain above the footer. */
+const CUSTOM_SESSION_CHAIN_SLUGS = new Set([
+  'pot-odds-calculator',
+  'bankroll-calculator',
+  'home-game-director',
+  'home-game-kit',
+]);
 
 export default function ToolPageShell({
   slug,
@@ -119,6 +128,17 @@ export default function ToolPageShell({
           {intro}
         </section>
         {children}
+        {!embed && !isToolsIndex && !CUSTOM_SESSION_CHAIN_SLUGS.has(slug) && (
+          <NextStepSessionChain
+            heading="Continue Studying Poker Math On Smarter.Poker"
+            steps={[
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+              { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+              { href: `/auth/signup?redirect=${encodeURIComponent(`/tools/${slug}`)}&src=tool-session-chain`, label: 'Free Account + 500 Diamonds' },
+            ]}
+          />
+        )}
         {!embed && !isToolsIndex && (
           <GrowthContextualSeoBridge kind="tool" slug={slug} title={headerTitle} />
         )}
