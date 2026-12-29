@@ -69,6 +69,15 @@ export const LONGTAIL_CLUSTER_PROBES = [
   '/features',
 ];
 
+export const DIRECTORY_INDEX_PROBES = [
+  '/tools',
+  '/poker-rooms/guides',
+  '/learn/formulas',
+  '/learn/hud-stats',
+  '/learn/leaks',
+  '/charity',
+];
+
 export const HREFLANG_RECIPROCITY_PROBES = [
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',
@@ -105,7 +114,7 @@ function validateJsonLdBlocks(html) {
 async function run() {
   if (process.argv.includes('--dry-run')) {
     console.log(
-      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${SECONDARY_HUB_SESSION_CHAIN_PROBES.length} secondary hub probes, ${LONGTAIL_CLUSTER_PROBES.length} longtail probes, ${HREFLANG_RECIPROCITY_PROBES.length} hreflang probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes, 3 crawl-infra checks configured.`
+      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${SECONDARY_HUB_SESSION_CHAIN_PROBES.length} secondary hub probes, ${LONGTAIL_CLUSTER_PROBES.length} longtail probes, ${DIRECTORY_INDEX_PROBES.length} directory index probes, ${HREFLANG_RECIPROCITY_PROBES.length} hreflang probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes, 3 crawl-infra checks configured.`
     );
     return;
   }
@@ -195,7 +204,20 @@ async function run() {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
   }
 
-  // Verify Phase 100 bilingual hreflang reciprocity (en, es, pt)
+  // Verify Phase 101 directory index hubs
+  for (const rel of DIRECTORY_INDEX_PROBES) {
+    const t0 = Date.now();
+    const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
+    const html = await res.text();
+    const ms = Date.now() - t0;
+    const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
+    const hasChain = html.includes('next-step-session-chain');
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasChain;
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
+  }
+
+  // Verify Phase 100/101 bilingual hreflang reciprocity (en, es, pt) + session chaining
   for (const rel of HREFLANG_RECIPROCITY_PROBES) {
     const t0 = Date.now();
     const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
@@ -205,9 +227,10 @@ async function run() {
     const hasEn = /hreflang=["']en["']/i.test(html);
     const hasEs = /hreflang=["']es["']/i.test(html);
     const hasPt = /hreflang=["']pt["']/i.test(html);
-    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasEn && hasEs && hasPt;
+    const hasChain = html.includes('next-step-session-chain');
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasEn && hasEs && hasPt && hasChain;
     if (!ok) failures += 1;
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, hreflang=en:${hasEn}/es:${hasEs}/pt:${hasPt})`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, hreflang=en:${hasEn}/es:${hasEs}/pt:${hasPt}, chain=${hasChain})`);
   }
 
   // Verify ?embed=1 and ?print=1 emit X-Robots-Tag: noindex, follow for crawl-budget hygiene
@@ -245,6 +268,7 @@ async function run() {
     TOOL_SHELL_SESSION_CHAIN_PROBES.length +
     SECONDARY_HUB_SESSION_CHAIN_PROBES.length +
     LONGTAIL_CLUSTER_PROBES.length +
+    DIRECTORY_INDEX_PROBES.length +
     HREFLANG_RECIPROCITY_PROBES.length +
     NOINDEX_QUERY_PROBES.length +
     3;

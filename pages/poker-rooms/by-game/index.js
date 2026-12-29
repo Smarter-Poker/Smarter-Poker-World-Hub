@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -48,7 +49,7 @@ export async function getServerSideProps(context) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(context.res);
+  setPublicSeoHtmlCache(context.res, { req: context.req });
   return { props: {} };
 }
 
@@ -330,6 +331,15 @@ export default function PokerRoomsByGameIndexPage() {
             variant="map"
             label="U.S. Live Poker Rooms By Game"
             redirectPath="/poker-rooms/by-game"
+          />
+          <NextStepSessionChain
+            heading="Explore Live Poker Games & Free Strategy Tools"
+            steps={[
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              { href: '/auth/signup?redirect=/poker-rooms/by-game&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

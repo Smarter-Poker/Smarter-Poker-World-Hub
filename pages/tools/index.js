@@ -15,6 +15,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { buildSignupUrl, openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
@@ -851,6 +852,15 @@ function PokerToolsDirectoryPage() {
           </div>
         </section>
 
+        <NextStepSessionChain
+          heading="Start With Our Most Popular Free Poker Calculators"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/tools/home-game-director', label: 'Live Home Game Director' },
+            { href: '/auth/signup?redirect=/tools&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="calculator-pro"
           context="tools-directory"
@@ -993,7 +1003,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: { venueStats: await getVenueStatsProps() } };
 }
 

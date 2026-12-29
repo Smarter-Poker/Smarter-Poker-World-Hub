@@ -15,6 +15,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { SITE_URL, ORGANIZATION_ID } from '../../../src/lib/learn/learnSite.js';
 import {
@@ -320,6 +321,15 @@ function PokerMarketGuidesIndexPage({ guides = POKER_MARKET_GUIDES, stateLabels 
             variant="map"
             label="U.S. City Poker Room Guides"
             redirectPath="/poker-rooms/guides"
+          />
+          <NextStepSessionChain
+            heading="Plan Your Next Live Poker Trip On Smarter.Poker"
+            steps={[
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/auth/signup?redirect=/poker-rooms/guides&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

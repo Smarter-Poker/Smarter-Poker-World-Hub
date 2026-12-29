@@ -17,6 +17,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 
@@ -279,6 +280,15 @@ export default function PtFerramentasPokerPage() {
           ctaLabel="Crie Sua Conta Gratis E Ganhe 500 Diamantes"
         />
 
+        <NextStepSessionChain
+          heading="Continue Com Ferramentas De Poker Gratis"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Calculadora De Odds Gratis' },
+            { href: '/tools/icm-calculator', label: 'Calculadora ICM De Torneios' },
+            { href: '/pt/jogos-poker-caseiros', label: 'Jogos De Poker Caseiros' },
+            { href: '/auth/signup?redirect=/pt/ferramentas-poker&src=session-chain', label: 'Conta Gratis + 500 Diamantes' },
+          ]}
+        />
         <SmarterAccountUnlockGate variant="calculator-pro" context="pt-ferramentas-poker" redirectPath={PAGE_PATH} />
         <SmarterExitIntentOffer
           context="pt-ferramentas-poker"
