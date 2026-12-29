@@ -247,6 +247,29 @@ export function alternateMerchPhoto(item) {
 
 // Each graphic is a separate approved listing. The 5082 side profile shows only the shared sleeve. The 3001 angle also shows the front print.
 const graphicApparel = [
+  ['tee', 'R01', 'Original Steel', 'Faded Black'],
+  ['tee', 'R02', 'Black Ice', 'Faded Black'],
+  ['tee', 'R03', 'Sapphire Crown', 'Faded Black'],
+  ['tee', 'R04', 'Royal Edge', 'Faded Black'],
+  ['tee', 'R05', 'Crowned in Steel', 'Faded Black'],
+  ['tee', 'R06', 'Breakthrough', 'Faded Black'],
+  ['tee', 'R07', 'Liquid Chrome', 'Faded Black'],
+  ['tee', 'R08', 'Twin Kings', 'Faded Black'],
+  ['tee', 'R09', 'Sapphire Vault', 'Faded Black'],
+  ['tee', 'R10', 'Queen of Ice', 'Faded Black'],
+  ['tee', 'R11', 'Black Knight', 'Faded Black'],
+  ['tee', 'R12', 'Court Jester', 'Faded Black'],
+  ['tee', 'R13', 'Twin Lions', 'Faded Black'],
+  ['tee', 'R14', 'Dragon’s Hoard', 'Faded Black'],
+  ['tee', 'R15', 'King of the North', 'Faded Black'],
+  ['tee', 'R16', 'Phoenix Rising', 'Faded Black'],
+  ['tee', 'R17', 'Midnight Outlaw', 'Faded Black'],
+  ['tee', 'R18', 'The Oracle', 'Faded Black'],
+  ['tee', 'R19', 'Samurai King', 'Faded Black'],
+  ['tee', 'R20', 'Moonlit Royal', 'Faded Black'],
+  ['tee', 'R21', 'Vamos!', 'Faded Black'],
+  ['tee', 'R22', 'Not Like That!', 'Faded Black'],
+  ['tee', 'R23', 'Casino Royale', 'Faded Black'],
   ['tee', 'Q01', 'Midnight Empress', 'Faded Black'],
   ['tee', 'Q02', 'Frost Sovereign', 'Faded Black'],
   ['tee', 'Q03', 'Moonlit Empress', 'Faded Black'],
@@ -312,7 +335,9 @@ const graphicApparel = [
   };
   if (style === 'tee') {
     const faded = color === 'Faded Black';
-    const blank = faded ? 'AS Colour 5082 oversized tee, XS–3XL' : 'Bella + Canvas 3001 tee, S–2XL';
+    const blank = code.startsWith('R')
+      ? 'AS Colour 5082 oversized tee, XS–3XL. Faded Coal and Faded Indigo, S–3XL. Dry Fit A4 N3142, S–4XL, in Black, Navy, Forest Green, Purple and Royal'
+      : faded ? 'AS Colour 5082 oversized tee, XS–3XL' : 'Bella + Canvas 3001 tee, S–2XL';
     const sleeve = faded ? 'faded-black' : code.toLowerCase();
     return {
       ...item,
@@ -332,7 +357,7 @@ const graphicApparel = [
   return {
     ...item,
     name: brand + ' ' + design + ' Pullover',
-    description: 'Black Cotton Heritage M2580 pullover hoodie, XS–4XL. ' + design + ' printed on the front above the pocket. Printful mockup. Placement may vary.',
+    description: 'Black Cotton Heritage M2580 pullover hoodie, XS–4XL. ' + design + ' printed at the full 12-inch height above the pocket. Printful mockup. Placement may vary.',
   };
 });
 
@@ -390,6 +415,29 @@ export const teeArt = {
   "f26": 27,
   "f27": 28,
   "f28": 29,
+  "r01": 51,
+  "r02": 52,
+  "r03": 53,
+  "r04": 54,
+  "r05": 55,
+  "r06": 56,
+  "r07": 57,
+  "r08": 58,
+  "r09": 59,
+  "r10": 60,
+  "r11": 61,
+  "r12": 62,
+  "r13": 63,
+  "r14": 64,
+  "r15": 65,
+  "r16": 66,
+  "r17": 67,
+  "r18": 68,
+  "r19": 69,
+  "r20": 70,
+  "r21": 71,
+  "r22": 72,
+  "r23": 73,
   "q01": 41,
   "q02": 42,
   "q03": 43,
@@ -531,5 +579,11 @@ export function teeChoice(key, fit, color) {
   const rgb = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
   const linear = rgb.map(c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4);
   const light = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] > .179;
-  return { art, rgb, light, fit, color, hex, unavailable: color === 'Heather Prism Peach' };
+  const release = /^graphic-tee-r(0[1-9]|1[0-9]|2[0-3])$/.exec(key);
+  const published = Boolean(release && (
+    (fit === 'Oversized' && ['Faded Black', 'Faded Coal', 'Faded Indigo'].includes(color)) ||
+    (fit === 'Dry Fit' && ['Black', 'Navy', 'Forest Green', 'Purple', 'Royal'].includes(color))
+  ));
+  const photo = published && fit === 'Dry Fit' && color === 'Black' ? Number(release[1]) - 1 : null;
+  return { art, rgb, light: published ? false : light, fit, color, hex, photo, published, unavailable: color === 'Heather Prism Peach' };
 }

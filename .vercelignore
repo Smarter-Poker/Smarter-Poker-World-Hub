@@ -674,3 +674,14 @@ _legacy_sql/
 /scripts/scrape-venue-logos-v2.py
 /scripts/scrape-venue-logos.py
 /scripts/venue-logo-scraper.py
+
+# Offline Python unit tests outside the Vercel build graph.
+/scripts/test_bravo_simulator_history_truth.py
+/scripts/test_local_scraper_runtime.py
+/scripts/test_offline_test_network.py
+/scripts/test_operational_alerts.py
+/scripts/test_pnm_state_regulator_crosscheck.py
+/scripts/test_series_discovery_handoff.py
+/scripts/test_venue_upsert.py
+/scripts/test_video_creator_chapters.py
+/scripts/test_video_source_registry_ingest.py
