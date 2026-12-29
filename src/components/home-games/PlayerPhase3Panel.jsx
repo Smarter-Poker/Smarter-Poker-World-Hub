@@ -10,10 +10,14 @@ import { supabase } from '../../lib/supabase';
 import {
   formatDualTimezone,
   getWaitlistOfferState,
+  sanitizePublicHomeGameText,
   tHomeGame,
 } from '../../lib/home-games/phase3Supercharge.mjs';
 import {
   WAITLIST_MODES,
+  consumePendingHomeIntent,
+  createActionIdempotencyKey,
+  savePendingHomeIntent,
   subscribeHomeGameLive,
   tPhase5,
 } from '../../lib/home-games/phase5Upgrades.mjs';
@@ -87,6 +91,10 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
       }
     };
     loadAll();
+    const restored = consumePendingHomeIntent();
+    if (active && restored && (restored.seatEvent === nextGame?.id || restored.slug === groupId)) {
+      setFeedback('Welcome Back. Your Selected Seat Action Is Ready.');
+    }
     const unsub = nextGame?.id ? subscribeHomeGameLive(supabase, nextGame.id, () => { if (active) loadAll(); }) : () => {};
     return () => {
       active = false;
@@ -98,7 +106,8 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const handleAckRules = async () => {
     if (!groupId) return;
     setRateLimited(false);
-    const { data, error } = await supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'acknowledge_rules', p_data: {} });
+    const idempotency_key = createActionIdempotencyKey('ack_rules', groupId, currentUserId);
+    const { data, error } = await supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'acknowledge_rules', p_data: { idempotency_key } });
     if (error?.status === 429) { setRateLimited(true); return; }
     if (!error && data?.group_id) {
       setPolicy(data);
@@ -109,10 +118,11 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const handleAddGuest = async () => {
     if (!nextGame?.id || !guestName.trim()) return;
     setRateLimited(false);
+    const idempotency_key = createActionIdempotencyKey('add_guest', nextGame.id, currentUserId);
     const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', {
       p_game: nextGame.id,
       p_action: 'add',
-      p_data: { guest_name: guestName.trim() },
+      p_data: { guest_name: sanitizePublicHomeGameText(guestName.trim()), idempotency_key },
     });
     if (error?.status === 429) { setRateLimited(true); return; }
     if (!error && data?.guests) {
@@ -184,7 +194,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
       const { data, error } = await supabase.rpc('hg_waitlist_offer', {
         p_game: nextGame.id,
         p_action: action,
-        p_data: { offer_id: pendingOffer.id },
+        p_data: { offer_id: pendingOffer.id, idempotency_key: createActionIdempotencyKey(`offer_${action}`, nextGame.id, currentUserId) },
       });
       if (request.current !== token) return;
       if (data?.expired || ['OFFER_UNAVAILABLE', 'RSVPS_CLOSED', 'GAME_UNAVAILABLE'].includes(error?.message)) {
@@ -213,7 +223,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
     const state = parts[1] || 'US';
     const { data, error } = await supabase.rpc('hg_local_game_requests', {
       p_action: 'create',
-      p_data: { city, state, game_type: reqGameType, stakes: reqStakes, preferred_day: reqDay, notes: reqNotes },
+      p_data: { city, state, game_type: reqGameType, stakes: reqStakes, preferred_day: reqDay, notes: sanitizePublicHomeGameText(reqNotes) },
     });
     if (!error && data?.ok) {
       setReqNotes('');
@@ -488,6 +498,18 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {!currentUserId && nextGame?.id && (
+        <div style={{ marginBottom: 10 }}>
+          <a
+            href="/auth/login"
+            onClick={() => savePendingHomeIntent({ slug: groupId || '', seatEvent: nextGame.id, action: 'claim' })}
+            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', fontWeight: 700, fontSize: 12.5, textDecoration: 'none' }}
+          >
+            Sign In To Claim This Seat
+          </a>
         </div>
       )}
 

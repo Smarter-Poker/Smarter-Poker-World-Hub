@@ -15,13 +15,21 @@ async function request(group,action,fields={}) {
   if (!reply.ok || !data?.ok) throw Object.assign(new Error(data?.error || 'Album Unavailable'),{status:reply.ok?502:reply.status});
   return data;
 }
-function readPhoto(file) {
+async function readPhoto(file) {
+  if (!file?.size || file.size>2*1024*1024) throw new Error('Choose A Photo Under 2 MB');
+  let source = file;
+  if (typeof file.arrayBuffer === 'function' && (!file.type || /jpe?g/i.test(file.type))) {
+    try {
+      const { stripJpegExifGps } = await import('../../lib/home-games/phase6Polish.mjs');
+      const cleaned = stripJpegExifGps(new Uint8Array(await file.arrayBuffer()));
+      source = new Blob([cleaned], { type: file.type || 'image/jpeg' });
+    } catch { /* fall back to original file if ArrayBuffer unavailable */ }
+  }
   return new Promise((resolve,reject)=>{
-    if (!file?.size || file.size>2*1024*1024) return reject(new Error('Choose A Photo Under 2 MB'));
     const reader=new FileReader();
     reader.onerror=()=>reject(new Error('Could Not Read Photo'));
     reader.onload=()=>resolve(reader.result);
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(source);
   });
 }
 

@@ -21,13 +21,17 @@ import {
   getWaitlistOfferState,
   isWithinQuietHours,
   parseJarvisHostCommand,
+  sanitizePublicHomeGameText,
 } from '../../lib/home-games/phase3Supercharge.mjs';
 import {
+  RESTRICTED_SUBHOST_ACTIONS,
   WAITLIST_MODES,
   buildNextWeekCloneDraft,
   buildPrintableKitHtml,
   computeFairMultiTableMove,
+  createActionIdempotencyKey,
   findNoShowCandidates,
+  rankWaitlistCandidates,
   subscribeHomeGameLive,
 } from '../../lib/home-games/phase5Upgrades.mjs';
 import {
@@ -153,8 +157,9 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       p_data: {
         waitlist_priority_mode: policy.waitlist_priority_mode,
         noshow_grace_minutes: policy.noshow_grace_minutes,
-        rules_summary: rulesDraft,
+        rules_summary: sanitizePublicHomeGameText(rulesDraft),
         bump_rules_version: bumpVersion,
+        idempotency_key: createActionIdempotencyKey('save_policy', groupId, userId),
       },
     });
     if (!error && data?.group_id) {
@@ -175,12 +180,17 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
 
   const handleGuestAction = async (id, action) => {
     if (!gameId || dryRun) return;
-    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', { p_game: gameId, p_action: action, p_data: { id } });
+    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', {
+      p_game: gameId,
+      p_action: action,
+      p_data: { id, idempotency_key: createActionIdempotencyKey(`guest_${action}`, gameId, userId) },
+    });
     if (!error && data?.guests) {
       setSponsoredGuests(data.guests);
       setStatusMsg(`Updated Sponsored Guest (${action})`);
-      if (groupId) {
-        supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'record', p_data: { game_id: gameId, event_action: `guest_${action}`, details: { guest_id: id } } }).then(() => {}, () => {});
+      const eventAction = `guest_${action}`;
+      if (groupId && !RESTRICTED_SUBHOST_ACTIONS.includes(eventAction)) {
+        supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'record', p_data: { game_id: gameId, event_action: eventAction, details: { guest_id: id } } }).then(() => {}, () => {});
       }
     }
   };
@@ -669,6 +679,12 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
                 <button type="button" onClick={() => handleGuestAction(g.id, 'convert')} style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 700 }}>Convert</button>
               </span>
             ))}
+          </div>
+        )}
+        {Array.isArray(roster?.waitlist) && roster.waitlist.length > 0 && (
+          <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
+            <strong style={{ color: '#93c5fd' }}>Ranked Waitlist ({policy.waitlist_priority_mode}):</strong>{' '}
+            {rankWaitlistCandidates(roster.waitlist, [], policy.waitlist_priority_mode).slice(0, 5).map((w) => `#${w.position} ${w.display_name || w.name || 'Player'}`).join(' | ')}
           </div>
         )}
         {subhostAudit.length > 0 && (
