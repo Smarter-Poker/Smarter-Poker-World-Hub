@@ -167,7 +167,7 @@ export default async function handler(req, res) {
                     const [profRes, leadRes] = await Promise.all([
                         sb
                             .from('profiles')
-                            .select('id, username, display_name, full_name')
+                            .select('id, username, display_name')
                             // in-list: bounded to at most 3 phone representations for one handset
                             .in('phone', candidates.slice(0, 3))
                             .limit(5)
@@ -190,7 +190,7 @@ export default async function handler(req, res) {
                     if (!prof && lead?.matched_user_id) {
                         const { data: matchedProf } = await sb
                             .from('profiles')
-                            .select('id, username, display_name, full_name')
+                            .select('id, username, display_name')
                             .eq('id', lead.matched_user_id)
                             .maybeSingle()
                             .then((r) => r)
@@ -243,7 +243,7 @@ export default async function handler(req, res) {
                         process.env.OWNER_FORWARD_SMS_PHONE || process.env.ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE
                     );
                     if (!dmAlreadyRecorded && ownerPhone && ownerPhone !== phone && typeof sendSms === 'function') {
-                        const displayName = (prof?.full_name || prof?.display_name || '').trim();
+                        const displayName = (prof?.display_name || '').trim();
                         const uname = (prof?.username || '').trim();
                         const senderLabel = displayName && uname && displayName.toLowerCase() !== uname.toLowerCase()
                             ? `${displayName} (@${uname})`
