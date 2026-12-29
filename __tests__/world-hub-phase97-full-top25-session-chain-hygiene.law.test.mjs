@@ -25,6 +25,7 @@ test('Phase 97 Law 1: all 9 remaining Top-25 money page templates render NextSte
     'pages/daily-spot.js',
     'pages/club-commander/index.js',
     'pages/club-commander/demo.js',
+    'src/components/seo/AiFanOutGuidePage.jsx',
     'pages/hub/home-games/in/index.js',
   ];
   for (const rel of files) {
