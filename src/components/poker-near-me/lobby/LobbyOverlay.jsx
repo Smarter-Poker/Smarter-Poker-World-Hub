@@ -1,7 +1,7 @@
 import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
-import { cashPicks, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
@@ -43,14 +43,15 @@ function venueLink(room) {
 }
 
 export default function LobbyOverlay({
-  favorites, signedIn, areaReady = true, previewAt, manual, onPin, onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
+  favorites, signedIn, account, areaReady = true, previewAt, manual, onPin, onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
   onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
   onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status, roomsLoading, roomsError, onRetry, onClearSearch,
 }) {
   const place = [locationCity, locationState].filter(Boolean).join(', ');
   const events = React.useMemo(() => center ? localRows(tournaments, center, radius) : [], [tournaments, center, radius]);
-  const nearby = center ? localRows(rooms, center, radius)
-    .sort((a,b) => milesFrom(center,a) - milesFrom(center,b)) : [];
+  const nearby = React.useMemo(() => center ? localRows(rooms, center, radius)
+    .map(room => ({room, miles:milesFrom(center,room)}))
+    .sort((a,b) => a.miles - b.miles).map(item=>item.room) : [], [rooms,center,radius]);
   const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' Mi';
   const [now, setNow] = React.useState(Date.now);
   React.useEffect(() => {
@@ -61,23 +62,42 @@ export default function LobbyOverlay({
     document.addEventListener('visibilitychange',tick);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange',tick); };
   }, [center]);
-  const [choices, setChoices] = React.useState(defaultLobbyChoices);
+  const profileKey = lobbyProfileKey(account);
+  const [profile, setProfile] = React.useState(null);
+  const choices = profile?.key === profileKey ? profile.choices : defaultLobbyChoices;
+  const [storageError, setStorageError] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(profileKey) || 'null');
+      setProfile({key:profileKey,choices:lobbyPreferences(saved,account)});
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }, [profileKey,account]);
+  function setChoices(next) {
+    const clean = lobbyPreferences(next,account);
+    setProfile({key:profileKey,choices:clean});
+    setMoreCash(false);
+    setMoreStarts(false);
+    try {
+      if (next === defaultLobbyChoices) window.localStorage.removeItem(profileKey);
+      else window.localStorage.setItem(profileKey,JSON.stringify(clean));
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }
   const [expanded, setExpanded] = React.useState(false);
   const [moreCash, setMoreCash] = React.useState(false);
   const [moreStarts, setMoreStarts] = React.useState(false);
   const active = Object.keys(defaultLobbyChoices).filter(key=>choices[key] !== defaultLobbyChoices[key]).length;
   function changeChoice(key, value) {
-    setChoices(prev=>({...prev,[key]:value}));
-    setMoreCash(false);
-    setMoreStarts(false);
+    setChoices({...choices,[key]:value});
   }
   const eligible = nearby.filter(room=>eligibleRoom(room,choices,favorites,now));
-  const cash = cashPicks(eligible, searchQuery, now, choices.game);
+  const cash = prioritizeCash(cashPicks(eligible, searchQuery, now, choices.game), choices.live);
   const matchingRooms = new Set(cash.map(item=>item.room));
   const starts = React.useMemo(() => upcomingPicks(events, searchQuery, now), [events, searchQuery, now]);
   const picks = starts.filter(entry=>eligibleTournament(entry,choices,favorites,now));
   const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
-  const venues = eligible.filter(room=>choices.game==='ALL' || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const venues = eligible.filter(room=>(!choices.live && choices.game==='ALL') || matchingRooms.has(room)).filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
   if (!areaReady) return <div className={styles.loading} role="status">Loading Nearby Poker…</div>;
   return (
@@ -110,19 +130,20 @@ export default function LobbyOverlay({
         <label>Tournament Buy-In
           <select value={choices.cap} onChange={e=>changeChoice('cap',Number(e.target.value))}>
             <option value={0}>Any Buy-In</option>
-            {[75,100,150,250,400,500,1000].map(value=><option key={value} value={value}>Up To ${value}</option>)}
+            {lobbyCaps.map(value=><option key={value} value={value}>Up To ${value}</option>)}
           </select>
         </label>
         <label>Time To Get There
           <select value={choices.lead} onChange={e=>changeChoice('lead',Number(e.target.value))}>
             <option value={0}>All Starts</option>
-            {[15,30,45,60,90,120].map(value=><option key={value} value={value}>{value} Min</option>)}
+            {travelMinutes.map(value=><option key={value} value={value}>{value} Min</option>)}
           </select>
         </label>
+        <button type="button" aria-pressed={choices.live} onClick={()=>changeChoice('live',!choices.live)}>Confirmed Live Cash Only</button>
         <button type="button" aria-pressed={choices.open} onClick={()=>changeChoice('open',!choices.open)}>Cash Rooms Open Now</button>
         {signedIn && <button type="button" aria-pressed={choices.saved} onClick={()=>changeChoice('saved',!choices.saved)}>Saved Venues Only</button>}
         <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>
-        <small>Lobby Only · Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
+        <small>{storageError ? 'Filters Could Not Be Saved On This Device.' : 'Lobby Filters Are Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
       </section>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
@@ -144,7 +165,7 @@ export default function LobbyOverlay({
               {report !== 'Listed' && <small style={{display:"block"}}>{Math.max(0,Math.floor((now-Date.parse(room.live_data.last_activity_updated || room.live_data.last_updated))/60000))} Min Ago</small>}</span>
           </a>)}
         {cash.length>2 && <button className={styles.more} type="button" aria-expanded={moreCash} onClick={()=>setMoreCash(!moreCash)}>{moreCash ? 'Show Fewer Cash Games' : 'See More Cash Games'}</button>}
-        {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
+        {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : choices.live ? 'No Confirmed Live Cash Games Within '+radius+' Mi. Turn Off Live Only To Include Listed Games.' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
         <h2>Next Tournaments <a href="/hub/events-calendar">Calendar</a></h2>
         {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at}) =>
           <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"

@@ -29,7 +29,30 @@ test('1. SEOHead.js wires E-E-A-T reviewedBy/author JSON-LD, hreflang, RSS, llms
   assert.match(src, /pathname\.startsWith\('\/tools\/odds\/'\)/);
 });
 
-test('2. All 16 previously uncached public SSR routes call setPublicSeoHtmlCache(res) on their HTML branch', () => {
+// A request-aware call keeps cache defaults while also letting the helper
+// mark preview variants noindex. No other option is allowed on these routes.
+const cacheCall = /^\s*setPublicSeoHtmlCache\(res(?:,\s*\{\s*req\s*\})?\);\s*$/m;
+test('the public cache contract accepts only the response and optional request shorthand', async () => {
+  assert.match('  setPublicSeoHtmlCache(res);', cacheCall);
+  assert.match('  setPublicSeoHtmlCache(res, { req });', cacheCall);
+  for (const invalid of ['// setPublicSeoHtmlCache(res);', 'setPublicSeoHtmlCache(req);',
+    'setPublicSeoHtmlCache(res, { varyAccept: false });', 'setPublicSeoHtmlCache(res, { req: other });']) {
+    assert.doesNotMatch(invalid, cacheCall);
+  }
+  const { setPublicSeoHtmlCache } = await import('../src/lib/seo/edgeCacheHeaders.mjs');
+  for (const options of [undefined, { req: { url: '/learn/formulas/example?preview=1' } }]) {
+    const headers = new Map([['Vary', 'Origin']]);
+    setPublicSeoHtmlCache({
+      getHeader: (k) => headers.get(k),
+      setHeader: (k, v) => headers.set(k, v),
+    }, options);
+    assert.equal(headers.get('Vary'), 'Origin, Accept');
+    assert.equal(headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+    assert.equal(headers.get('X-Robots-Tag'), options ? 'noindex, follow' : undefined);
+  }
+});
+
+test('2. All 16 previously uncached public SSR routes call setPublicSeoHtmlCache on their HTML branch', () => {
   const routes = [
     'pages/authors/[slug].js',
     'pages/authors/index.js',
@@ -51,7 +74,7 @@ test('2. All 16 previously uncached public SSR routes call setPublicSeoHtmlCache
   for (const rel of routes) {
     const src = read(rel);
     assert.match(src, /import\s*\{\s*setPublicSeoHtmlCache\s*\}\s*from/, `${rel} must import setPublicSeoHtmlCache`);
-    assert.match(src, /setPublicSeoHtmlCache\(res\);/, `${rel} must call setPublicSeoHtmlCache(res)`);
+    assert.match(src, cacheCall, `${rel} must call setPublicSeoHtmlCache(res)`);
   }
 });
 
