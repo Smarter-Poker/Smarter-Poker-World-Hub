@@ -40,6 +40,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { acceptHomeGameTerms, termsVersion } from '../../src/lib/home-games/terms.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,9 +49,23 @@ import { PROBE_ALLOWED_ACCOUNTS, isDedicatedProbeAccount } from '../../src/lib/p
 
 export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 export const SITE_ORIGIN = 'https://smarter.poker';
-export const HOME_GAMES_QA_PURPOSE = 'home-games-qualification';
-export const HOME_GAMES_QA_GROUP_NAME = 'Home Games QA Table';
-export const HOME_GAMES_QA_FIXTURES = Object.freeze({
+// No address, id, alias or group comes from dispatch input. A retry resumes
+// the same pair and reports which records were actually created on that run.
+export function isWalkthrough(env) {
+  if (env.HOME_GAMES_QA_JOURNEY === undefined || env.HOME_GAMES_QA_JOURNEY === '0') return false;
+  assert.equal(env.HOME_GAMES_QA_JOURNEY, '1');
+  assert.equal(env.GITHUB_ACTIONS, 'true');
+  assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
+  assert.equal(env.GITHUB_REF, 'refs/heads/main');
+  return true;
+}
+const walkthrough = isWalkthrough(process.env);
+export const HOME_GAMES_QA_PURPOSE = walkthrough ? 'home-games-journey' : 'home-games-qualification';
+export const HOME_GAMES_QA_GROUP_NAME = walkthrough ? 'Home Games QA Walkthrough' : 'Home Games QA Table';
+export const HOME_GAMES_QA_FIXTURES = walkthrough ? Object.freeze({
+  host: Object.freeze({ email: 'home-games-journey-host@probe.smarter.poker', alias: 'HgJourneyHost', role: 'host' }),
+  player: Object.freeze({ email: 'home-games-journey-player@probe.smarter.poker', alias: 'HgJourneyPlayer', role: 'player' }),
+}) : Object.freeze({
   host: Object.freeze({ email: 'home-games-host@probe.smarter.poker', alias: 'HomeGamesQAHost', role: 'host' }),
   player: Object.freeze({ email: 'home-games-player@probe.smarter.poker', alias: 'HomeGamesQAPlayer', role: 'player' }),
 });
@@ -67,9 +82,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const plainName = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
 
 function fixture(role) {
-  const f = HOME_GAMES_QA_FIXTURES[role];
-  assert.ok(f, `unknown Home Games fixture role ${role}`);
-  return f;
+  assert.ok(role === 'host' || role === 'player', 'unknown Home Games fixture role');
+  return HOME_GAMES_QA_FIXTURES[role];
 }
 
 /** Throws unless the Auth user is the marked fixture for `role`. */
@@ -141,9 +155,11 @@ async function ensureFixture(admin, role) {
     user = result.data?.user;
     created = true;
   }
+  assertHomeGamesQaUser(user, role);
   const confirmed = await admin.auth.admin.getUserById(user.id);
   if (confirmed.error) throw new Error(`Home Games ${role} fixture readback failed`);
   const userId = assertHomeGamesQaUser(confirmed.data?.user, role);
+  assert.equal(userId, user.id);
   await readProfile(admin, userId);
   // Alerts stay in the app: a probe mailbox never receives email.
   const prefs = await admin.from('notification_preferences').upsert({ user_id: userId, email_enabled: false }, { onConflict: 'user_id' });
@@ -170,12 +186,13 @@ export async function mintHomeGamesQaSession({ admin, anon, role }) {
 async function api(session, method, route, body) {
   const res = await fetch(`${SITE_ORIGIN}${route}`, {
     method,
+    redirect: 'error',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 300) }; }
+  try { json = JSON.parse(text); } catch { throw new Error(`Home Games API returned non-JSON (${res.status})`); }
   return { status: res.status, json };
 }
 
@@ -189,11 +206,18 @@ function userClient(createClient, session) {
 /** Finds the fixture group by owner and exact name. Null when absent. */
 export async function findQaGroup(admin, hostId) {
   const { data, error } = await admin.from('commander_home_groups')
-    .select('id, name, owner_id, is_private, is_active, club_code, invite_code')
+    .select('id, name, owner_id, is_private, is_active, requires_approval, settings, club_code, invite_code')
     .eq('owner_id', hostId).eq('name', HOME_GAMES_QA_GROUP_NAME).eq('is_active', true);
   if (error) throw new Error(`Home Games QA group lookup failed: ${error.message}`);
   assert.ok((data || []).length <= 1, 'the Home Games QA group is ambiguous');
-  return data?.[0] || null;
+  const group = data?.[0] || null;
+  if (group && walkthrough) {
+    assert.equal(group.owner_id, hostId);
+    assert.equal(group.is_private, true);
+    assert.equal(group.requires_approval, true);
+    assert.equal(group.settings?.qualification_fixture, true);
+  }
+  return group;
 }
 
 /** Idempotent setup of both fixtures, the private group and the membership. */
@@ -202,13 +226,21 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
   const player = await ensureFixture(admin, 'player');
   const hostSession = (await mintHomeGamesQaSession({ admin, anon, role: 'host' })).session;
   const playerSession = (await mintHomeGamesQaSession({ admin, anon, role: 'player' })).session;
+  assert.equal(hostSession.user.id, host.userId);
+  assert.equal(playerSession.user.id, player.userId);
+  assert.notEqual(host.userId, player.userId);
   const hostDb = userClient(createClient, hostSession);
   const playerDb = userClient(createClient, playerSession);
   for (const [db, kind] of [[hostDb, 'host'], [playerDb, 'player_age']]) {
-    const { error } = await db.rpc('hg_accept_terms', { p_kind: kind, p_version: 1 });
-    if (error) throw new Error(`hg_accept_terms(${kind}) was refused: ${error.message}`);
+    const acceptance = await acceptHomeGameTerms(db, kind);
+    if (walkthrough) {
+      assert.equal(acceptance.kind, kind);
+      assert.equal(acceptance.version, termsVersion(kind));
+      assert.ok(Number.isFinite(Date.parse(acceptance.acceptedAt)), 'missing terms acceptance timestamp');
+    }
   }
   let group = await findQaGroup(admin, host.userId);
+  const groupCreated = !group;
   if (!group) {
     const made = await api(hostSession, 'POST', '/api/commander/home-games/groups', {
       name: HOME_GAMES_QA_GROUP_NAME,
@@ -223,38 +255,63 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
       profile_photo_url: `${SITE_ORIGIN}/images/smarter-poker-logo.png`,
       settings: { qualification_fixture: true },
     });
-    if (made.status !== 201) throw new Error(`group creation returned ${made.status}: ${JSON.stringify(made.json).slice(0, 300)}`);
+    if (made.status !== 201) throw new Error(`group creation returned ${made.status}`);
     group = await findQaGroup(admin, host.userId);
     assert.ok(group, 'the created group did not read back');
+    if (walkthrough) assert.equal(made.json?.group?.id, group.id);
   }
   assert.equal(group.is_private, true, 'the QA group must stay private');
   // Never discoverable: its auto-created social page stays private.
-  const page = await admin.from('social_pages').select('id, is_public, metadata')
+  const page = await admin.from('social_pages').select('id, is_public, owner_id')
     .eq('linked_entity_type', 'home_group').eq('linked_entity_id', String(group.id)).maybeSingle();
   if (page.error) throw new Error(`QA social page lookup failed: ${page.error.message}`);
+  if (walkthrough) {
+    assert.equal(page.data?.owner_id, host.userId, 'expected a linked social page owned by the fixture');
+    assert.equal(page.data.is_public, false, 'walkthrough social page must be private at creation');
+  }
   if (page.data && page.data.is_public !== false) {
     const hidden = await admin.from('social_pages').update({ is_public: false }).eq('id', page.data.id);
     if (hidden.error) throw new Error(`QA social page could not be made private: ${hidden.error.message}`);
   }
   // Membership through the production join and approval routes.
-  const member = async () => (await admin.from('commander_home_members').select('id, status')
-    .eq('group_id', group.id).eq('user_id', player.userId).maybeSingle()).data;
+  const member = async () => {
+    const { data, error } = await admin.from('commander_home_members').select('id, status, role')
+      .eq('group_id', group.id).eq('user_id', player.userId).maybeSingle();
+    if (error) throw new Error('QA membership read failed');
+    if (walkthrough && data) assert.equal(data.role, 'member', 'the player must not be staff');
+    return data;
+  };
   let m = await member();
+  const joinedNow = !m;
   if (!m) {
     const code = group.club_code || group.invite_code;
     assert.ok(code, 'the QA group has no join code');
     const joined = await api(playerSession, 'POST', `/api/commander/home-games/join/${encodeURIComponent(code)}`, {});
-    if (joined.status >= 300) throw new Error(`join returned ${joined.status}: ${JSON.stringify(joined.json).slice(0, 300)}`);
+    if (joined.status >= 300) throw new Error(`join returned ${joined.status}`);
     m = await member();
+    if (walkthrough) {
+      assert.equal(joined.json?.group?.id, group.id);
+      assert.equal(joined.json?.status, m?.status, 'join result differs from stored membership');
+    }
   }
   assert.ok(m, 'the player membership did not read back');
+  const initialMembership = m.status;
   if (m.status !== 'approved') {
+    assert.equal(m.status, 'pending', 'only pending requests may be approved');
+    assert.ok(m.id);
     const approved = await api(hostSession, 'PUT', `/api/commander/home-games/groups/${group.id}/members`, { member_id: m.id, action: 'approve' });
-    if (approved.status >= 300) throw new Error(`approval returned ${approved.status}: ${JSON.stringify(approved.json).slice(0, 300)}`);
+    if (approved.status >= 300) throw new Error(`approval returned ${approved.status}`);
     m = await member();
   }
   assert.equal(m?.status, 'approved', 'the player is not an approved member');
-  return { hostId: host.userId, playerId: player.userId, groupId: group.id, created: { host: host.created, player: player.created } };
+  return {
+    hostId: host.userId, playerId: player.userId, groupId: group.id,
+    created: { host: host.created, player: player.created, group: groupCreated, membership: joinedNow },
+    ...(walkthrough && {
+      walkthrough: true, termsAccepted: true, privateGroup: true, privateSocialPage: true,
+      initialMembership, approved: true,
+    }),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -269,7 +326,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const anon = createClient(AUTH_ORIGIN, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
     if (command === 'setup') {
       assert.equal(env.HOME_GAMES_QA_SETUP, '1', 'Explicit fixture setup required (HOME_GAMES_QA_SETUP=1)');
-      console.log(JSON.stringify({ status: 'ready', ...(await setupHomeGamesQa({ admin, anon, createClient })) }));
+      const receipt = { status: 'ready', ...(await setupHomeGamesQa({ admin, anon, createClient })) };
+      if (walkthrough) {
+        const dir = path.join(env.RUNNER_TEMP, 'home-games-live');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'setup.json'), JSON.stringify(receipt), { mode: 0o600 });
+      }
+      console.log(JSON.stringify(receipt));
     } else {
       const out = process.argv[3];
       assert.ok(out && path.isAbsolute(out), 'mint-sessions needs an absolute output file');

@@ -215,7 +215,7 @@ class RuntimeProof(unittest.TestCase):
                 self.assertEqual(value['StandardErrorPath'], '/dev/null')
                 self.assertTrue(value['RunAtLoad'])
                 if suffix == 'tour-scraper':
-                    self.assertEqual(value['StartInterval'], 259200)
+                    self.assertEqual(value['StartInterval'], 86400)
                 else:
                     self.assertTrue(value['KeepAlive'])
 

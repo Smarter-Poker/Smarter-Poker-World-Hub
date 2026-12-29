@@ -821,3 +821,19 @@ test('map coverage passes taps through to pins except on interactive actions', a
   assert.match(css, /\.pnm-map-coverage--overlay \{\s*pointer-events: none;/);
   assert.match(css, /\.pnm-map-overlay-stack > :not\(\.pnm-map-coverage--overlay\),\s*[^{}]*\.pnm-map-coverage__actions button \{\s*pointer-events: auto;/);
 });
+
+test('Home Games can reframe only eligible public points after a phone pan',async()=>{
+  const directory=await source('pages/hub/home-games.js');
+  const map=await source('src/components/poker-near-me/VenueMap.jsx');
+  assert.match(directory,/homeGameDirectory\s+radiusMiles=\{userLocation && Number\(filters.radius\)\s*>\s*0 \? filters.radius : undefined\}/);
+  assert.match(map,/minZoom: homeGameDirectory \? 2 : 4/);
+  const reset=map.slice(map.indexOf('const fitHomeGames'),map.indexOf('const recenter ='));
+  const fits=[];
+  const run = new Function('mapInstanceRef','homeGameDirectory','venuesRef','isVenueMapEligible','toLeafletLatLng','window',reset+';return fitHomeGames');
+  const mapRef={current:{invalidateSize(){},fitBounds:points=>fits.push(points)}};
+  const venues={current:[{latitude:42,longitude:-88},{lat:36,lng:-115},{held:true,latitude:1,longitude:1}]};
+  const args=[venues,v=>!v.held,(a,b)=>[a,b],{L:{latLngBounds:p=>p}}];
+  run(mapRef,false,...args)();
+  run(mapRef,true,...args)();
+  assert.deepEqual(fits,[[[42,-88],[36,-115]]]);
+});

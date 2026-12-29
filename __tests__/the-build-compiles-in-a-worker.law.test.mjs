@@ -212,3 +212,20 @@ test('only the production Node compiler avoids scope hoisting across server rout
     assert.deepEqual(actual.optimization, { concatenateModules: expected, usedExports: true });
   }
 });
+
+test('production Node avoids recursively indexing nested JSON records and keeps other compiler defaults', () => {
+  const source = read('next.config.js');
+  const start = source.indexOf('    // Webpack recursively indexes');
+  const end = source.indexOf('    // CSS and font url()s', start);
+  assert.ok(start > 0 && end > start);
+  const configure = Function('config', 'dev', 'isServer', 'nextRuntime', source.slice(start, end));
+  for (const [dev, server, runtime, depth] of [
+    [false, true, 'nodejs', 1], [false, true, 'edge', undefined],
+    [false, false, undefined, undefined], [true, true, 'nodejs', undefined],
+  ]) {
+    const config = { module: { parser: { json: { parse: JSON.parse } } } };
+    configure(config, dev, server, runtime);
+    assert.equal(config.module.parser.json.exportsDepth, depth);
+    assert.equal(config.module.parser.json.parse, JSON.parse);
+  }
+});

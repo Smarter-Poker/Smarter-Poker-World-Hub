@@ -2040,6 +2040,7 @@ class RetryCohortTests(unittest.TestCase):
         # PostgREST reject the entire cohort before the first website fetch.
         expected = set("id name state city address venue_type website poker_atlas_url "
                        "pokeratlas_url pokeratlas_slug scrape_url schedule_scrape_url "
+                       "hours hours_weekday hours_weekend is_claimed commander_enabled is_sandbox "
                        "schedule_last_scraped_at has_tournaments is_suppressed scrape_status".split())
         with mock.patch.object(DAEMON, "sb_get_checked", return_value=[]) as read:
             DAEMON.load_venues()
@@ -2062,7 +2063,8 @@ class RetryCohortTests(unittest.TestCase):
         retry = calls[1]
         self.assertIn("has_tournaments=not.is.true", retry)
         self.assertIn("scrape_status.eq.no_tournaments", retry)
-        self.assertIn("website.not.is.null", retry)
+        for key in ("website", "pokeratlas_slug", "pokeratlas_url", "poker_atlas_url", "scrape_url", "schedule_scrape_url"):
+            self.assertIn(f"{key}.not.is.null", retry)
         self.assertLessEqual(DAEMON.CYCLE_SLEEP, 86400)
         self.assertIn("schedule_last_scraped_at.is.null", retry)
         self.assertNotIn("+", retry)
@@ -2954,6 +2956,116 @@ class Wave3CollectorHardeningTests(unittest.TestCase):
         self.assertEqual(html_recs[0]["guaranteed"], 5000)
         self.assertEqual(html_recs[0]["structure_sheet_url"], "https://www.pokeratlas.com/structures/mon.pdf")
         self.assertEqual(html_recs[1]["buy_in"], 80)
+
+
+class PokerRoomHoursTests(unittest.TestCase):
+    # The linked popup shape observed in PA's Lodge San Antonio and Eugene
+    # snapshots. A single open-now label is intentionally insufficient.
+    @staticmethod
+    def page(values):
+        rows = "".join(
+            f'<dt class="">{day}</dt> <dd class="today"> {value} </dd>\n'
+            for day, value in zip(DAEMON.PA_HOUR_DAYS, values))
+        return (LODGE_EMPTY_PAGE + '<dl class="tables-hours-age"><dt class="tables">Poker Tables:</dt>'
+                '<dd>30 Tables</dd><dt class="hours">Hours:</dt><dd>'
+                '<a href="#" id="venue-open-hours-11388">Open Now (All Day)</a></dd></dl>'
+                '<dl class="venue-open-hours-popper-11388 venue-hours">' + rows + '</dl>')
+
+    def test_uses_full_week_for_midnight_spans_and_closed_days(self):
+        values = ["Closed"] + ["10:00am - 1:45am"] * 4 + ["All Day"] * 2
+        proof = DAEMON.pokeratlas_room_hours(self.page(values))
+        self.assertEqual(proof["hours"], "Sun Closed, Mon-Thu 10am-1:45am, Fri-Sat 24 hours")
+        self.assertEqual(DAEMON.pokeratlas_room_hours(self.page(["All Day"] * 7))["hours"], "24/7")
+
+    def test_partial_unknown_unlinked_and_malformed_hours_stay_unpublished(self):
+        for value in ["TBD - TBD", "10:00am - TBD", "12:00pm - 12:30pm", "2:62am - 9:00pm", "9pm"]:
+            partial = DAEMON.pokeratlas_room_hours(self.page([value] + ["All Day"] * 6))
+            self.assertEqual(len(partial["days"]), 6)
+            self.assertNotIn("hours", partial)
+        page = self.page(["All Day"] * 7)
+        for broken in [page + page, page.replace("Poker Tables:", "Casino:"),
+                       page.replace("11388", "0000", 1), page.replace("Monday", "Sunday"),
+                       self.page(["All Day"] * 6), self.page(["Closed"] * 7)]:
+            self.assertNotIn("hours", DAEMON.pokeratlas_room_hours(broken))
+
+    def test_only_identity_checked_configured_room_gets_proof_and_existing_data_wins(self):
+        venue = {"id":1969, "name":"Lodge Poker Club", "city":"Austin", "state":"TX",
+                 "venue_type":"poker_club", "scrape_url":LODGE_URL,
+                 "pokeratlas_slug":DAEMON.pokeratlas_room_slug(LODGE_URL)}
+        page = self.page(["4:00pm - 2:00am"] * 7)
+        with mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "save_evidence"), \
+                mock.patch.object(DAEMON, "save_html_snapshot"), \
+                mock.patch.object(DAEMON.urllib.request, "urlopen") as write:
+            for change in [{}, {"hours_weekend":"Club schedule"}, {"is_claimed":True},
+                           {"pokeratlas_slug":"other-room"}, {"venue_type":"tour"}]:
+                session = PokerAtlasProbeAccountingTests.Session({LODGE_URL:page})
+                result = DAEMON.scrape_venue(dict(venue, **change), session, "batch", {}, {})
+                if change:
+                    self.assertNotIn("room_hours", result)
+                else:
+                    self.assertEqual(result["room_hours"]["hours"], "Daily 4pm-2am")
+                    self.assertEqual(result["room_hours"]["html_hash"], DAEMON.sha256h(page.encode()))
+                    self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
+            write.assert_not_called()
+
+    def test_only_exact_bulk_pairs_are_replaced_with_prior_proof_and_atomic_guards(self):
+        for weekday, weekend in [("24/7", None), ("10:00am - 2:00am", "10:00am - 4:00am")]:
+            old = {"hours":None, "hours_weekday":weekday, "hours_weekend":weekend}
+            proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"]*7))
+            proof["slug"] = "full-house-poker-eugene"
+            row = {"vid":42, "room_hours":proof, "original_room_hours":old}
+            patch = {"hours":"Daily 4pm-2am", "hours_weekday":None, "hours_weekend":None}
+            with mock.patch.object(DAEMON.urllib.request,"urlopen") as request, \
+                    mock.patch.object(DAEMON,"sb_insert_audit_rows",return_value=True) as audit:
+                response = request.return_value.__enter__.return_value
+                response.status = 200
+                response.read.return_value = json.dumps([{"id":42, **patch}]).encode()
+                DAEMON.persist_verified_room_hours([row],"batch")
+                req = request.call_args.args[0]
+                query = DAEMON.urllib.parse.parse_qs(DAEMON.urllib.parse.urlsplit(req.full_url).query)
+                self.assertEqual(query["hours"],["is.null"])
+                self.assertEqual(query["hours_weekday"],["eq." + weekday])
+                self.assertEqual(query["hours_weekend"],["eq."+weekend if weekend else "is.null"])
+                self.assertEqual(json.loads(req.data),patch)
+                self.assertEqual([call.args[0][0]["action"] for call in audit.call_args_list],
+                                 ["OBSERVE","UPDATE"])
+                self.assertEqual(audit.call_args.args[0][0]["old_data"],old)
+                request.reset_mock()
+                audit.reset_mock()
+                for edit in [{"hours":"Daily"}, {"hours_weekend":"Open"}, {"hours_weekday":weekday+" "}]:
+                    DAEMON.persist_verified_room_hours([{**row,"original_room_hours":{**old,**edit}}],"batch")
+                DAEMON.persist_verified_room_hours([{**row,"room_hours":{**proof,"days":{}}}],"batch")
+                audit.assert_not_called()
+                request.assert_not_called()
+                with mock.patch.object(DAEMON,"WRITE_FAILURES",0),mock.patch.object(DAEMON,"log"):
+                    audit.return_value = False
+                    DAEMON.persist_verified_room_hours([row],"batch")
+                    self.assertEqual(DAEMON.WRITE_FAILURES,1)
+                    request.assert_not_called()
+
+    def test_flush_preserves_claims_and_records_only_confirmed_hour_writes(self):
+        proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"]*7))
+        proof["slug"] = "full-house-poker-eugene"
+        rows = [{"vid":42, "room_hours":proof, "records":[], "found":True}]
+        with mock.patch.object(DAEMON.urllib.request, "urlopen") as request, \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True) as audit, \
+                mock.patch.object(DAEMON, "log"):
+            response = request.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b'[]'
+            DAEMON.persist_verified_room_hours(rows, "batch")
+            audit.assert_not_called()
+            response.read.return_value = b'[{"id":42,"hours":"Daily 4pm-2am"}]'
+            DAEMON.flush_chunk(rows, "batch")
+            req = request.call_args.args[0]
+            for guard in ("id=eq.42", "pokeratlas_slug=eq.full-house-poker-eugene", "hours=is.null",
+                          "hours_weekday=is.null", "hours_weekend=is.null", "commander_enabled=eq.false",
+                          "is_claimed=eq.false", "canonical_venue_id=is.null", "is_active=eq.true",
+                          "is_sandbox=eq.false", "is_suppressed=eq.false", "retired_at=is.null"):
+                self.assertIn(guard, req.full_url)
+            self.assertEqual(json.loads(req.data), {"hours":"Daily 4pm-2am"})
+            self.assertEqual(audit.call_args.args[0][0]["scrape_proof"], proof)
 
 
 if __name__ == "__main__":

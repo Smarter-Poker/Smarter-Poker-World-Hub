@@ -89,6 +89,9 @@ test('automatic nearby tournament digests respect explicit consent, local starts
       update venue_daily_tournaments set day_of_week='Daily' where is_recurring;
     `);
     sql(readFileSync(migration,'utf8'));
+    sql(readFileSync(join(root,'supabase/migrations/20261229053030_pnm_digest_delivery_options.sql'),'utf8'));
+    assert.equal(sql("select digest_frequency || ':' || digest_paused::text from tournament_alert_preferences"),'earliest:false');
+    assert.throws(()=>sql("update tournament_alert_preferences set digest_frequency='hourly'"),/pnm_valid_digest_delivery/);
     const tick = "select smarter_private.pnm_queue_tournament_digests(now()+interval '2 minutes')";
     assert.equal(sql(tick),'0');
     assert.throws(()=>sql('update tournament_alert_preferences set enabled=true'),/pnm_valid_alert_filters/);
@@ -120,11 +123,49 @@ test('automatic nearby tournament digests respect explicit consent, local starts
       and link='/hub/venues/1?pnm_digest='||(data->>'pnm_digest_id')`),'1');
     assert.equal(sql(`begin; update tournament_alert_preferences set distance_mi=9;
       select status from push_outbox; rollback`),'skipped');
+    for (const edit of ["digest_paused=true", "snoozed_until=now()+interval '24 hours'", "digest_frequency='weekly'"]) {
+      assert.equal(sql(`begin; update tournament_alert_preferences set ${edit}; select status from push_outbox; rollback`),'skipped');
+    }
     sql('update tournament_alert_preferences set enabled=false');
     assert.equal(sql('select center_lat is null and center_lng is null and push_after is null from tournament_alert_preferences'),'t');
     assert.equal(sql("select status from push_outbox"),'skipped');
     sql(arm);
     assert.equal(sql(tick),'0');
+    // Fixed UTC boundaries independent of the runner clock. The only regular
+    // event is in five days, so a weekly digest must pick it up without
+    // relaxing the 24-hour interval or the account's suppression rules.
+    sql(`delete from pnm_follow_alert_deliveries;
+      delete from venue_daily_tournaments;
+      insert into venue_daily_tournaments(venue_id,tournament_name,buy_in,game_type,event_date,start_time,timezone,flags)
+      values (1,'Future Weekly',75,'NLH','2099-01-06','12:30','UTC','[]'),
+        (1,'Cancelled',75,'NLH','2099-01-01','12:30','UTC','["cancelled"]');
+      update tournament_alert_preferences set digest_frequency='weekly',digest_paused=true;`);
+    const check = (when) => sql("select smarter_private.pnm_queue_tournament_digests('2099-01-" + when + "+00')");
+    assert.equal(check('01 08:00'),'0');
+    sql("update tournament_alert_preferences set digest_paused=false,snoozed_until='2099-01-01 07:00:00Z'");
+    assert.equal(check('01 06:59'),'0');
+    assert.equal(check('01 07:59'),'0');
+    sql("update notification_preferences set quiet_hours_tz='Invalid'");
+    assert.equal(check('01 08:00'),'0');
+    sql("update notification_preferences set quiet_hours_tz='UTC',quiet_hours_start=21,quiet_hours_end=9");
+    assert.equal(check('01 08:00'),'0');
+    sql("update tournament_alert_preferences set digest_frequency='daily'");
+    assert.equal(check('01 09:00'),'0');
+    sql("update tournament_alert_preferences set digest_frequency='weekly'");
+    assert.equal(check('01 09:00'),'1');
+    assert.equal(sql("select count(*) from notifications where data->>'digest_frequency'='weekly' and data->>'total'='1' and message like '%Future Weekly%'"),'1');
+    assert.equal(sql('select digest_horizon_hours from pnm_follow_alert_deliveries'),'168');
+    sql(`delete from notifications;
+      update pnm_follow_alert_deliveries set delivered_at='2099-01-01 09:00:00Z';
+      update tournament_alert_preferences set digest_frequency='earliest'`);
+    assert.equal(check('06 09:00'),'0');
+    sql("delete from pnm_follow_alert_deliveries;update notification_preferences set quiet_hours_start=0,quiet_hours_end=0");
+    sql("update tournament_alert_preferences set digest_frequency='daily'");
+    assert.equal(check('06 07:59'),'0');
+    sql("update tournament_alert_preferences set digest_frequency='earliest'");
+    assert.equal(check('06 07:59'),'1');
+    sql("update tournament_alert_preferences set digest_paused=true,snoozed_until=null; update tournament_alert_preferences set enabled=false");
+    assert.equal(sql('select not digest_paused and snoozed_until is null and center_lat is null from tournament_alert_preferences'),'t');
   } finally {
     if (started) execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore',env:postgresEnv()});
     rmSync(scratch,{recursive:true,force:true});

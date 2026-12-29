@@ -585,3 +585,96 @@ test('empty nights distinguish pending membership and give a way back to upcomin
   assert.equal(view.button('Upcoming').props['aria-pressed'],true);
   await view.close();
 });
+
+async function openCommanderIndex({ user = null, query = {}, tab = 'my-games', access, groups = [] } = {}) {
+  const env = world({ user, server: ({ url }) => {
+    if (url === '/api/check-access') return { status: 200, body: { confirmed: true, hasAccess: access } };
+    return { status: 200, body: { groups, events: [] } };
+  } });
+  const page = load('pages/hub/commander/home-games/index.js', env, {
+    openClubCommander: { resolveCommanderHref: path => 'https://commander.test' + path },
+    usePersistedFilters: { usePersistedFilters: () => ({ filters: { filter: 'all', activeTab: tab }, setFilter() {} }) },
+  });
+  Object.assign(env.router.query, query);
+  env.router.replace = env.router.push;
+  env.window.location.replace = href => { env.window.location.href = href; };
+  const view = await mount(page.default, {}, env);
+  return { env, view, click: label => view.do(() => view.button(label).props.onClick()) };
+}
+
+test('guests see sign-in instead of a retry loop and never read age terms or enter a code before login', async () => {
+  const { env, view, click } = await openCommanderIndex();
+  assert.match(view.text(), /Sign In To View Your Games/);
+  assert.equal(view.button('Retry'), undefined);
+  await click('JOIN BY CODE');
+  assert.equal(view.find('AgeConfirmation').length, 0);
+  assert.equal(view.root.findAllByProps({ id: 'home-games-join-code' }).length, 0);
+  await click('Sign In');
+  assert.deepEqual(env.pushed, ['/auth/login?redirect=%2Fhub%2Fcommander%2Fhome-games%3Fjoin%3D1']);
+  assert.equal(env.requests.length, 0);
+  await view.close();
+});
+
+test('returning by code asks for confirmation and a different account cannot inherit the code or consent', async () => {
+  const { env, view, click } = await openCommanderIndex({ user: 'ana', query: { join: '1' } });
+  const code = () => view.root.findByProps({ id: 'home-games-join-code' });
+  await view.do(() => code().props.onChange({ target: { value: 'ABC123' } }));
+  await view.do(() => view.find('AgeConfirmation')[0].props.onChange(true));
+  await view.do(() => env.signedIn('other'));
+  assert.equal(view.find('AgeConfirmation').length, 0);
+  await click('JOIN BY CODE');
+  assert.equal(code().props.value, '');
+  assert.equal(view.find('AgeConfirmation')[0].props.checked, false);
+  assert.ok(env.requests.every(req => req.method !== 'POST'));
+  await view.close();
+});
+
+test('a guest returns to the selected room after login without sending private fields or accepting a redirect', async () => {
+  const groups = [{ ...room, slug: 'safe-room', invite_code: 'secret' }, { ...room, id: 'r2', slug: '//evil.test' }];
+  const { env, view } = await openCommanderIndex({ tab: 'discover', groups });
+  for (const card of view.find('GroupCard')) await view.do(() => card.props.onClick());
+  assert.deepEqual(env.pushed.map(decodeURIComponent), [
+    '/auth/login?redirect=/hub/home-games/safe-room',
+    '/auth/login?redirect=/hub/commander/home-games/r2',
+  ]);
+  await view.close();
+});
+
+test('hosting reuses Commander registration only for guests or confirmed non-subscribers', async () => {
+  for (const user of [null, 'ana']) {
+    const { env, view, click } = await openCommanderIndex({ user, access: false });
+    assert.match(view.text(), /\$1 First Month, Then \$49\/Month/);
+    await click('HOST GAME');
+    const target = new URL(env.window.location.href);
+    assert.equal(target.pathname, '/commander/register');
+    assert.equal(target.searchParams.get('tier'), 'home_game');
+    assert.equal(target.searchParams.get('return'), '/hub/commander/home-games/create');
+    assert.equal(env.requests.filter(r => r.url === '/api/check-access').length, user ? 1 : 0);
+    await view.close();
+  }
+});
+
+test('resuming Host Game honors existing access and never sends unknown access to checkout', async () => {
+  for (const access of [true, undefined]) {
+    const { env, view } = await openCommanderIndex({ user: 'ana', query: { host: '1' }, access });
+    assert.deepEqual(env.pushed, access ? ['/hub/commander/home-games/create'] : []);
+    assert.equal(env.window.location.href, '');
+    if (!access) assert.match(view.text(), /Unable To Check Hosting Access/);
+    await view.close();
+  }
+});
+
+test('a delayed hosting decision cannot navigate another account', async () => {
+  const { env, view } = await openCommanderIndex({ user: 'ana' });
+  let answer;
+  const delayed = new Promise(resolve => { answer = resolve; });
+  env.server = ({ url }) => url === '/api/check-access' ? delayed : { status: 200, body: { groups: [], events: [] } };
+  await view.do(() => { void view.button('HOST GAME').props.onClick(); });
+  assert.equal(view.button('HOST GAME').props.disabled, true);
+  await view.do(() => env.signedIn('other'));
+  await view.do(() => answer({ status: 200, body: { confirmed: true, hasAccess: true } }));
+  assert.equal(view.button('HOST GAME').props.disabled, false);
+  assert.deepEqual(env.pushed, []);
+  assert.equal(env.window.location.href, '');
+  await view.close();
+});

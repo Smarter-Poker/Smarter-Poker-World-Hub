@@ -379,6 +379,19 @@ _legacy_sql/
 /scripts/pnm_post_deploy_verify.mjs
 /scripts/test_pnm_ops_tools.py
 /scripts/test_tournament_schedule_daemon.py
+/scripts/test_pnm_pokeratlas_freerolls.py
+/scripts/test_local_scraper_runtime.py
+/scripts/test_poker_series_scraper.py
+/scripts/test_tour_stealth_scraper.py
+/scripts/test_scraper_data_truth.py
+/scripts/test_scraper_watchdog.py
+/scripts/test_pokeratlas_atomic_ingest.py
+/scripts/test_pokeratlas_discovery_ingest.py
+/scripts/test_pokeratlas_persistence.py
+/scripts/test_bravo_live_persistence.py
+/scripts/test_bravo_simulator_persistence.py
+# Local collector launchd manifests ship with the Mac runtime, outside Vercel.
+/scripts/com.smarter-poker.*.plist
 # One-off scratch queries and scraper probes at the repo root. Nothing at
 # build or run time reads them (no-credential-literals reads the one kept).
 /scratch-*.js
@@ -646,6 +659,21 @@ _legacy_sql/
 /scripts/agent-*.sh
 /scripts/charity_*.py
 /scripts/bravo-*.py
+# Offline artwork preparation and logo collection only.
+/scripts/art/crop-pnm-console-sheet.py
+/scripts/art/seat-pnm-console-crest.py
+/scripts/clean_icons_opencv.py
+/scripts/clean_tablet_icons.py
+/scripts/composite_icons_perfect.py
+/scripts/download_tour_logos.py
+/scripts/enrich_venue_logos.py
+/scripts/fix_icons_perfect.py
+/scripts/generate_series_logos.py
+/scripts/rembg-trivia.py
+/scripts/remove-avatar-backgrounds.py
+/scripts/scrape-venue-logos-v2.py
+/scripts/scrape-venue-logos.py
+/scripts/venue-logo-scraper.py
 # Offline Python scrapers, OpenClaw cron workers, and Python test suites under /scripts/
 # (never imported or executed by Next.js runtime or build:vercel; /scripts/ci/measure-build-memory.py
 # lives in /scripts/ci/ and remains explicitly re-included above).

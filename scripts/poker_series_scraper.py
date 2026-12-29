@@ -481,6 +481,11 @@ def parse_pa_series_page_header(page_html: str) -> dict:
     venue = _pa_card_field(address, "name")
     if venue:
         header["venue_name"] = venue[:120]
+        room = re.search(
+            r"""<span class=["']name["']>\s*<a[^>]*?\shref=["'](?:https://(?:www\.)?pokeratlas\.com)?"""
+            r"""/poker-room/([a-z0-9-]+)/?["']""", address, re.I)
+        if room:
+            header["room_slug"] = room.group(1).lower()
     location = re.fullmatch(r"(.+?),\s*([A-Z]{2})", _pa_card_field(address, "location"))
     if location:
         header["city"], header["state"] = location.group(1).strip()[:80], location.group(2)
@@ -664,6 +669,166 @@ def pa_series_listing_page_url(page: int) -> str:
 
 
 PA_SERIES_LISTING_MAX_PAGES = 10
+
+
+# Private review only. The runtime's data link points to persistent state,
+# outside the release. Nothing in the public directory reads this database.
+# Review with sqlite3 -readonly <state>/scrape-evidence/series-scraper/review/candidates.sqlite3
+# "SELECT * FROM candidates WHERE status='pending' ORDER BY last_seen DESC".
+def _review_key(value):
+    return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold().replace("&", " and ")))
+
+
+def _review_catalog():
+    # Include suppressed, inactive and canonicalized identities so discovery
+    # cannot silently resurrect one under the same name. No account data.
+    rooms = sb_get_paged("poker_venues", "?select=name,city,state,venue_type,pokeratlas_slug"
+                         "&venue_type=not.in.(home_game,series)&order=id.asc")
+    registry = sb_get_paged("tour_source_registry", "?select=tour_name,tour_code&order=id.asc")
+    if not rooms or not registry:
+        raise ValueError("incomplete discovery reference data")
+    room_keys, slugs, tours = set(), set(), set()
+    for room in rooms:
+        if room.get("venue_type") == "tour":
+            tours.add(_review_key(str(room.get("name") or "").split("(")[0]))
+            continue
+        room_keys.add(tuple(_review_key(room.get(k)) for k in ("name", "city", "state")))
+        if room.get("pokeratlas_slug"):
+            slugs.add((str(room["pokeratlas_slug"]).lower(), _review_key(room.get("state"))))
+    for tour in registry:
+        tours.add(_review_key(str(tour.get("tour_name") or "").split("(")[0]))
+        tours.add(_review_key(tour.get("tour_code")))
+    return room_keys, slugs, tours
+
+
+def _tour_label(title):
+    # Require an explicit named tour or circuit. "Tournament", a city,
+    # edition year, or isolated generic "Poker Tour" is not a tour identity.
+    title = re.sub(r"^(?:(?:20\d{2}|the)\s+)+", "", title.strip(), flags=re.I)
+    match = re.match(r"^([\w’'.&-]+(?:\s+[\w’'.&-]+){0,6}?)\s+(Tour|Circuit)\b", title, re.I)
+    if not match:
+        return ""
+    words = set(_review_key(match.group(1)).split())
+    if not words - {"poker", "worldwide", "the", "a", "and", "series", "casino", "live"}:
+        return ""
+    return match.group(0)
+
+
+def _review_candidates(row, today):
+    url = row.get("source_url") or ""
+    digest = row.get("page_hash") or ""
+    if not re.fullmatch(re.escape(PA_SERIES_LISTING_URL) + r"/[a-z0-9-]{6,200}", url):
+        return []
+    listing = row.get("listing_url")
+    if listing and listing not in {pa_series_listing_page_url(i) for i in range(1, PA_SERIES_LISTING_MAX_PAGES + 1)}:
+        return []
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        return []
+    try:
+        first = date_cls.fromisoformat(row.get("start_date") or "")
+        last = date_cls.fromisoformat(row.get("end_date") or "")
+    except (TypeError, ValueError):
+        return []
+    # One day grace covers all North American local clocks relative to UTC.
+    if first > last or last < today - timedelta(days=1) or first > today + timedelta(days=730):
+        return []
+    title, room, city, state = [str(row.get(k) or "").strip() for k in ("name","venue_name","city","state")]
+    if state not in STATE_TZ or not 2 <= len(city) <= 80 or not 2 <= len(title) <= 180:
+        return []
+    if any(re.search(r"[<>@\x00-\x1f]|https?://", text, re.I) for text in (title, room, city)):
+        return []
+    result = []
+    if 2 <= len(room) <= 120 and _review_key(room) not in {
+            "", "tba", "tbd", "unknown", "various", "multiple venues", "to be announced"}:
+        result.append(("venue", room))
+    tour = _tour_label(title)
+    if tour:
+        result.append(("tour", tour))
+    return result
+
+
+class SeriesDiscoveryReview:
+    """One private, persistent queue per collector, one catalog read per run."""
+    def __init__(self, dry_run, directory=None, *, daemon=True):
+        self.enabled = daemon and not dry_run
+        self.directory = directory or EVIDENCE_DIR / "review"
+        self.catalog = None
+        self.summary = {"state": "idle" if self.enabled else ("dry_run" if dry_run else "one_shot")}
+
+    def record(self, rows):
+        if not self.enabled or not rows:
+            return
+        try:
+            if self.catalog is None:
+                self.catalog = _review_catalog()
+            self._store(rows)
+        except Exception as exc:
+            # Never stop tournament ingestion or repeatedly retry a failed
+            # private queue. Its health is separately visible in the heartbeat.
+            self.enabled = False
+            self.summary = {"state":"failed", "reason":type(exc).__name__}
+            RUN_ERRORS["series_errors"] += 1
+            log(f"  [DISCOVERY] private review failed: {type(exc).__name__}")
+
+    def _store(self, rows):
+        import sqlite3
+        from contextlib import closing
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.directory.is_symlink():
+            raise ValueError("review path is a symlink")
+        rooms, slugs, tours = self.catalog
+        now = datetime.now(timezone.utc)
+        stamp = now.isoformat()
+        path = self.directory / "candidates.sqlite3"
+        if path.is_symlink():
+            raise ValueError("review database is a symlink")
+        with closing(sqlite3.connect(path, timeout=3)) as db, db:
+            path.chmod(0o600)
+            db.execute("""CREATE TABLE IF NOT EXISTS candidates (
+                kind TEXT NOT NULL, identity TEXT NOT NULL, name TEXT NOT NULL,
+                city TEXT, state TEXT, source_url TEXT NOT NULL, room_url TEXT,
+                series_title TEXT NOT NULL, page_hash TEXT NOT NULL, observed_url TEXT NOT NULL,
+                first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','dismissed','matched')),
+                PRIMARY KEY(kind,identity))""")
+            for row in rows:
+                for kind, name in _review_candidates(row, now.date()):
+                    key = _review_key(name)
+                    slug = row.get("room_slug") if kind == "venue" else None
+                    if not re.fullmatch(r"[a-z0-9-]{2,180}", slug or ""):
+                        slug = None
+                    if kind == "venue":
+                        loc = key, _review_key(row["city"]), _review_key(row["state"])
+                        key = "|".join(loc)
+                        # Listing URLs end in the linked room slug and edition
+                        # year. A verified room link takes precedence over a
+                        # suffix. Avoid guessing from generic casino words.
+                        stem = re.sub(r"-20\d{2}$", "", row["source_url"].rsplit("/",1)[-1])
+                        known_slug = (slug, loc[2]) in slugs if slug else any(
+                            st == loc[2] and stem.endswith("-" + candidate)
+                            for candidate, st in slugs)
+                        known = loc in rooms or known_slug
+                    else:
+                        known = key in tours or key.removesuffix(" tour") in tours
+                    if known:
+                        db.execute("UPDATE candidates SET status='matched' WHERE kind=? AND identity=? AND status='pending'",
+                                   (kind,key))
+                        continue
+                    room_url = f"https://www.pokeratlas.com/poker-room/{slug}" if slug else None
+                    observed_url = row.get("listing_url") or row["source_url"]
+                    db.execute("""INSERT INTO candidates
+                        (kind,identity,name,city,state,source_url,room_url,series_title,page_hash,
+                         observed_url,first_seen,last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                        ON CONFLICT(kind,identity) DO UPDATE SET
+                          last_seen=excluded.last_seen,room_url=excluded.room_url,city=excluded.city,state=excluded.state,
+                          source_url=excluded.source_url, series_title=excluded.series_title,
+                          page_hash=excluded.page_hash, observed_url=excluded.observed_url
+                        WHERE candidates.status='pending'
+                          AND (candidates.room_url IS NULL OR excluded.room_url IS NOT NULL)""",
+                        (kind,key,name,row["city"],row["state"],row["source_url"],room_url,row["name"],
+                         row["page_hash"],observed_url,stamp,stamp))
+            counts = dict(db.execute("SELECT kind,count(*) FROM candidates WHERE status='pending' GROUP BY kind"))
+        self.summary = {"state":"ok", "pending_venues":counts.get("venue",0), "pending_tours":counts.get("tour",0)}
 
 
 def merge_series_catalog(master: list[dict], discovered: list[dict]) -> list[dict]:
@@ -3297,6 +3462,9 @@ def scrape_series(series: dict, session, batch_id: str,
             for key in ("venue_name", "city", "state"):
                 if page_header.get(key):
                     result[key] = page_header[key]
+            if page_header.get("room_slug"):
+                result["_review"] = {**page_header, "page_hash":html_hash, "source_url":pa_url,
+                                     "name":result["canonical_series_name"]}
             if window_reason == "page_window":
                 # Same page, same dates: lets reconciliation retire rows that
                 # fall outside this edition even when they are in the past.
@@ -3898,6 +4066,10 @@ def main():
     p.add_argument("--series-timeout", type=int, default=600,
                    help="Soft per-series time cap in seconds (default 600)")
     args = p.parse_args()
+    # Only the existing six-hour daemon owns durable operator state. CI and
+    # manual one-shots must not fork the private queue or query its catalogs.
+    review = SeriesDiscoveryReview(args.dry_run, daemon=args.daemon)
+    RUN_STATS["discovery"] = review.summary
 
     deadline = (time.time() + args.max_minutes * 60) if args.max_minutes > 0 else None
 
@@ -3972,6 +4144,9 @@ def main():
                 ]
                 if not page_rows:
                     break
+                review.record([{**row, "page_hash":page_hash,
+                                "listing_url":pa_series_listing_page_url(listing_page)} for row in page_rows])
+                RUN_STATS["discovery"] = review.summary
                 discovered_series.extend(page_rows)
                 log(
                     f"  Live PokerAtlas listing page {listing_page}: "
@@ -3979,6 +4154,8 @@ def main():
                 )
             if listing_status == 200:
                 if discovered_series:
+                    if args.daemon:
+                        log(f"  [DISCOVERY] private review {review.summary}")
                     pending = sum(
                         1 for row in discovered_series
                         if row.get("schedule_status") == "pending"
@@ -4083,6 +4260,9 @@ def main():
             series_started = time.time()
             try:
                 sr = scrape_series(series, session, batch_id, args.enrich)
+                if sr.get("_review"):
+                    review.record([sr.pop("_review")])
+                    RUN_STATS["discovery"] = review.summary
                 chunk_buf.append(sr)
                 if sr["found"]:
                     pass_found += 1
@@ -4315,6 +4495,7 @@ def run_daemon():
                         "records_attempted": attempted_count,
                         "records_rejected": rejected_count,
                         "series_resolved": int(RUN_STATS.get("series_resolved") or 0),
+                        "discovery": RUN_STATS.get("discovery"),
                         "errors": dict(RUN_ERRORS),
                     }, hf, indent=2)
                 os.replace(tmp_path, hb_path)

@@ -4,6 +4,8 @@
  * fields. Never fabricates open/closed status when operating hours are unavailable.
  */
 
+import { MIN_OPEN_HOURS, reliableVenueHours } from './venueHours.mjs';
+
 const DAY_INDEX = {
   Sun: 0,
   Mon: 1,
@@ -38,16 +40,18 @@ export function formatMinutesClock(totalMinutes) {
 }
 
 export function parseVenueHoursRange(rawText) {
-  const text = String(rawText || '').trim();
+  const text = String(rawText || '').trim()
+    .replace(/^daily\s+/i, '')
+    .replace(/\s+\((?:holiday hours vary|last hands \d{1,2}:\d{2}[ap]m)\)$/i, '');
   if (!text || /\b(?:not|no|except|excluding)\b/i.test(text)) return null;
-  if (/\b(24\s*\/?\s*7|24\s*hours?|open\s*24|always\s*open)\b/i.test(text)) {
+  if (/^(?:(?:open\s+)?24\s*(?:\/\s*7|hours?)|always\s*open)$/i.test(text)) {
     return { is24Hours: true, openMin: 0, closeMin: 1440, label: '24 Hours' };
   }
-  if (/^closed\b/i.test(text)) {
+  if (/^closed$/i.test(text)) {
     return { is24Hours: false, closed: true, openMin: null, closeMin: null, label: 'Closed' };
   }
   const rangeMatch = text.match(
-    /(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)/i,
+    /^(?:open\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)$/i,
   );
   if (!rangeMatch) return null;
   const closeMer = rangeMatch[6].replace(/\./g, '').toLowerCase();
@@ -56,9 +60,7 @@ export function parseVenueHoursRange(rawText) {
   const openMin = parseClockMinutes(rangeMatch[1], rangeMatch[2], openMer);
   const closeMin = parseClockMinutes(rangeMatch[4], rangeMatch[5], closeMer);
   if (openMin === null || closeMin === null) return null;
-  if (openMin === closeMin) {
-    return { is24Hours: true, openMin: 0, closeMin: 1440, label: '24 Hours' };
-  }
+  if ((closeMin - openMin + 1440) % 1440 < MIN_OPEN_HOURS * 60) return null;
   return {
     is24Hours: false,
     closed: false,
@@ -91,19 +93,62 @@ function getLocalClock(timeZone, now) {
   }
 }
 
-function hoursForDay(venue, day) {
-  const weekend = [0,6].includes(day);
-  const hours = weekend ? venue.hours_weekend : venue.hours_weekday;
-  return hours || venue.hours || '';
+const DAY_NAMES = Object.keys(DAY_INDEX).map(name => name.toLowerCase());
+
+// Expand only explicit selectors. A slash lists individual days and a dash
+// includes both endpoints, even when the range crosses Saturday midnight.
+function weeklyRanges(text) {
+  const single = parseVenueHoursRange(text);
+  if (single) return Array(7).fill(single);
+  const week = Array(7).fill(null);
+  for (const part of text.split(/[,;]/)) {
+    const match = part.trim().match(/^([a-z]{3}(?:\s*[-–—/]\s*[a-z]{3})*)\s+(.+)$/i);
+    if (!match) return null;
+    const range = parseVenueHoursRange(match[2]);
+    const days = match[1].toLowerCase().split(/\s*[-–—/]\s*/).map(day => DAY_NAMES.indexOf(day));
+    if (!range || days.includes(-1)) return null;
+    if (/[-–—]/.test(match[1])) {
+      if (days.length !== 2) return null;
+      const [start, end] = days;
+      days.length = 0;
+      for (let i = 0; i <= (end - start + 7) % 7; i++) days.push((start + i) % 7);
+    }
+    for (const day of days) {
+      if (week[day]) return null;
+      week[day] = range;
+    }
+  }
+  return week;
 }
 
-// At 1am on a Friday the room may still be serving Thursday's session.
-// Never borrow a later shift's closing time for the current morning.
+function venueWeek(venue) {
+  const rows = reliableVenueHours(venue)?.rows;
+  if (!rows) return null;
+  const general = rows.find(row => row.label === 'Hours');
+  const base = general ? weeklyRanges(general.value) : Array(7).fill(null);
+  if (!base) return null;
+  for (const row of rows) {
+    if (row === general) continue;
+    const ranges = weeklyRanges(row.value);
+    for (let day = 0; day < 7; day++) {
+      if ([0,6].includes(day) === (row.label === 'Weekends')) base[day] = ranges?.[day] ?? null;
+    }
+  }
+  return base;
+}
+
+// A local filter can still evaluate a uniform daily range without a timezone.
+// Day-specific ranges require the room's actual calendar day, never the viewer's.
 function sessionAt(venue, clock, minute) {
-  const today = parseVenueHoursRange(clock ? hoursForDay(venue, clock.dayIdx) : venue.hours);
-  if (today?.is24Hours) return today;
+  const week = venueWeek(venue);
+  if (!week) return null;
+  const uniform = week.every(range => range === week[0]);
+  if (!clock && !uniform) return null;
+  const day = clock?.dayIdx ?? 0;
+  const today = week[day];
+  if (today?.is24Hours) return {...today, always:week.every(range => range?.is24Hours)};
   if (minute == null) return null;
-  const yesterday = parseVenueHoursRange(clock ? hoursForDay(venue, (clock.dayIdx+6)%7) : venue.hours);
+  const yesterday = week[(day+6)%7];
   if (yesterday?.overnight && minute < yesterday.closeMin &&
       (!today || today.closed || minute < today.openMin)) {
     return {...yesterday, carried:true};
@@ -119,16 +164,15 @@ export function getVenueOpenStatus(venue, now = new Date()) {
   if (!clock && (venue.hours_weekday || venue.hours_weekend)) {
     return {state:'unknown', label:null, opensAt:null, closesAt:null, hoursLabel:null, is24Hours:false};
   }
-  const rawHours = clock ? hoursForDay(venue, clock.dayIdx) : venue.hours;
   const parsed = sessionAt(venue, clock, clock?.minutes);
   if (!parsed) {
-    return { state: 'unknown', label: null, closesAt: null, opensAt: null, hoursLabel: rawHours ? String(rawHours).trim() : null, is24Hours: false };
+    return { state: 'unknown', label: null, closesAt: null, opensAt: null, hoursLabel: null, is24Hours: false };
   }
   if (parsed.is24Hours) {
     if (['charity','home_game'].includes(venue.venue_type)) {
       return {state:'unknown', label:null, opensAt:null, closesAt:null, hoursLabel:null, is24Hours:false};
     }
-    return { state: 'open_24h', label: 'Open 24 Hours', closesAt: null, opensAt: null, hoursLabel: '24 Hours', is24Hours: true };
+    return { state: 'open_24h', label: 'Open 24 Hours', closesAt: null, opensAt: null, hoursLabel: '24 Hours', is24Hours: true, always:parsed.always };
   }
   if (parsed.closed) {
     return { state: 'closed', label: 'Closed Today', closesAt: null, opensAt: null, hoursLabel: 'Closed', is24Hours: false };

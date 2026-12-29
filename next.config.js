@@ -905,6 +905,15 @@ const nextConfig = {
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
     }
+    // Webpack recursively indexes every nested JSON field in production.
+    // The directory alone has hundreds of room objects. Keep the top-level
+    // exports and all values, without building a graph for every room field
+    // in the Node worker (4 GiB heap exhaustion in job 162284407871).
+    if (!dev && isServer && nextRuntime === 'nodejs') {
+      config.module.parser ??= {};
+      config.module.parser.json ??= {};
+      config.module.parser.json.exportsDepth = 1;
+    }
     // CSS and font url()s carry ?dpl=<deployment id>; key those loaders to the
     // deployment so a restored build cache cannot ship CSS that points at an
     // earlier deployment (it made every page download its fonts twice). See
