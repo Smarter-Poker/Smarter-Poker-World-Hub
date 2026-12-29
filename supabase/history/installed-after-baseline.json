@@ -3457,6 +3457,12 @@
       "sha256": "44e2aac01f622f0b9e200a31712ce11f483a51bd91da7ab3ad74bcaf448eee89",
       "installedVersion": "20261229022638",
       "installedName": "poker_growth_lead_engine_phase3"
+    },
+    {
+      "path": "supabase/migrations/20261229023500_pnm_ballys_lincoln_resort.sql",
+      "sha256": "3c0e3f20ab05da8b71bd2f1865aec92d9bed55bb867eec777c3f1e4b17c4a625",
+      "installedVersion": "20261229024026",
+      "installedName": "pnm_ballys_lincoln_resort"
     }
   ]
 }

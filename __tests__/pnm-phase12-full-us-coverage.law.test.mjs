@@ -19,10 +19,15 @@ test('Phase 12 Law 1: daily-tournaments API sorts day=all by (event_date, start_
   assert.match(api, /slug:\s*t\.home_group_slug \?\? t\.slug \?\? null/);
 });
 
-test('Phase 12 Law 2: tournament-schedule-daemon.py selects bravo_slug/bravo_url, scans 250KB HTML, parses K-shorthand chips / Through Level N late reg / inline level minutes, and visits up to 15 detail pages', () => {
+test('Phase 12 Law 2: tournament-schedule-daemon.py uses real venue columns and retains Bravo URL handling, scans 250KB HTML, parses K-shorthand chips / Through Level N late reg / inline level minutes, and visits up to 15 detail pages', () => {
   const daemon = readRepo('scripts/tournament-schedule-daemon.py');
   assert.match(daemon, /TOURN_KW\.search\(html\[:250000\]\)/);
-  assert.match(daemon, /pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url/);
+  const fields = daemon.match(/SCHEDULE_VENUE_FIELDS = \(([\s\S]*?)\n\)/)?.[1];
+  assert.match(fields, /pokeratlas_url,pokeratlas_slug,/);
+  assert.doesNotMatch(fields, /bravo_slug|bravo_url/);
+  assert.equal(daemon.match(/select=\{SCHEDULE_VENUE_FIELDS\}/g)?.length, 3);
+  assert.match(daemon, /venue\.get\("bravo_slug"\)/);
+  assert.match(daemon, /venue\.get\("bravo_url"\)/);
   assert.match(daemon, /Through\|End\\s\+of\|Until\|Start\\s\+of/);
   assert.match(daemon, /unique_details\[:(?:15|25)\]/);
 });
