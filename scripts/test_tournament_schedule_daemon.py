@@ -3374,28 +3374,46 @@ class AlternateTournamentSourceTests(unittest.TestCase):
             self.assertEqual(rejected["read_causes"]["windy_pa_" + reason], 1)
             self.assertTrue(DAEMON.venue_read_failed(rejected))
 
-    def test_cash_directories_verify_address_and_never_replace_primary_or_retire(self):
-        for vid, (name, city, street, url, address, statement, source) in DAEMON.CASH_ROOM_LISTINGS.items():
+    def test_cash_directories_only_cover_today_and_never_replace_primary_or_retire(self):
+        for vid, (name, city, street, address, statement) in DAEMON.CASH_ROOM_LISTINGS.items():
             venue = dict(id=vid, name=name, city=city, address=street, state="TX", venue_type="poker_club")
-            page = f"<h1>{name}</h1>{address} {statement}"
+            reason, url = DAEMON.WINDOW_SOURCES[vid]
+            suffix = " Poker Room" if vid == 2928 else ": San Antonio"
+            page = f"<h1>{name}{suffix}</h1>{address} {statement}"
             if vid == 2939:
                 page += " There's no tournament schedule"
+            games = "23535 I-10 West Suite 3002, San Antonio"
+
+            def scrape(body, change=None, operator=games):
+                with mock.patch.object(DAEMON, "room_index_page", return_value=body) as lookup:
+                    result = self.scrape({**venue, **(change or {})}, {url:body, DAEMON.OFFICE_GAMES:operator})
+                    self.assertLessEqual(lookup.call_count, 1)
+                    self.assertFalse(result["valid_empty"])
+                    return result
+
             for bad in (page.replace(address, "other address"), page.replace(name, "Other Room"),
                         page + " Saturday tournament", page.replace(statement, "Cash tables"),
                         page.replace(statement, f"<script>{statement}</script>"), page + " permanently closed"):
-                self.assertFalse(self.scrape(venue, {url: bad})["valid_empty"])
+                self.assertNotIn("scope_check", scrape(bad))
             for change in ({"is_claimed":True}, {"address":"Moved"}, {"state":"AZ"}):
-                self.assertFalse(self.scrape({**venue, **change}, {url:page})["valid_empty"])
-            result = self.scrape(venue, {url:page})
-            self.assertTrue(result["valid_empty"])
-            self.assertEqual(result["cash_listing"]["url"], url)
+                self.assertNotIn("scope_check", scrape(page, change))
+            if vid == 2939:
+                for bad in ("", games+" Tuesday tournament"):
+                    self.assertNotIn("scope_check", scrape(page, operator=bad))
+            result = scrape(page)
+            check = result["scope_check"]
+            self.assertEqual((check["url"], check["reason"]), (url, reason))
+            self.assertEqual(check["start"], self.today.isoformat())
+            self.assertEqual(check["start"], check["end"])
             with (mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as write,
+                  mock.patch.object(DAEMON, "local_today", return_value=self.today),
+                  mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True),
                   mock.patch.object(DAEMON, "deactivate_stale_rows") as retire):
-                self.assertEqual(DAEMON.persist_confirmed_empty_schedules([result], self.batch), 1)
-                patch = write.call_args.args[1]
-                self.assertEqual(patch["scrape_source"], source)
-                self.assertNotIn("schedule_scrape_url", patch)
-                self.assertNotIn("scrape_url", patch)
+                self.assertEqual(DAEMON.persist_confirmed_empty_schedules([result], self.batch), 0)
+                DAEMON.persist_schedule_windows([result], self.batch)
+                write.assert_called_once()
+                self.assertEqual(set(write.call_args.args[1]), {"scrape_status","schedule_last_scraped_at"})
+                self.assertEqual(write.call_args.args[1]["scrape_status"], "window_checked")
                 retire.assert_not_called()
 
     def test_rustlers_week_message_never_retires_later_tournaments(self):
@@ -3486,14 +3504,18 @@ class ScheduleWindowTests(unittest.TestCase):
                 self.assertEqual(result["scope_check"]["end"],"2026-12-31")
 
     def test_cash_only_requires_explicit_copy(self):
-        for vid,copy in ((2928,"PrymeTyme Poker House 17445 FM 17, Canton, TX cash games only (no tournaments)"),
-                         (2939,"The Office Card House 23535 I-10 West There's no tournament schedule")):
-            for body in (copy,copy[:30]):
+        for vid, (name, city, street, address, statement) in DAEMON.CASH_ROOM_LISTINGS.items():
+            venue = dict(id=vid, state="TX", name=name, city=city, address=street, venue_type="poker_club")
+            title = name + (" Poker Room" if vid == 2928 else ": San Antonio")
+            body = f"<h1>{title}</h1> {address} {statement}"
+            if vid == 2939:
+                body += " There's no tournament schedule"
+            for page in (body, body[:30]):
                 result = {}
-                with mock.patch.object(DAEMON,"room_index_page",return_value=body), mock.patch.object(
-                        DAEMON,"exact_event_page",side_effect=["23535 I-10 West Suite 3002, San Antonio",body]):
-                    DAEMON.schedule_window({"id":vid,"state":"TX"},None,"batch",result)
-                self.assertEqual(bool(result),body==copy)
+                with mock.patch.object(DAEMON,"room_index_page",return_value=page), mock.patch.object(
+                        DAEMON,"exact_event_page",side_effect=[page,"23535 I-10 West Suite 3002, San Antonio"]):
+                    DAEMON.schedule_window(venue,None,"batch",result)
+                self.assertEqual(bool(result),page==body)
 
 
 if __name__ == "__main__":
