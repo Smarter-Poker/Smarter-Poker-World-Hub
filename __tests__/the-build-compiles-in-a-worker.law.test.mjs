@@ -193,3 +193,22 @@ test('production server compilation caps concurrent module work and preserves lo
   const source = read('next.config.js');
   assert.match(source, /if \(!dev && isServer\) \{\s*config\.parallelism = Math\.min\(config\.parallelism \?\? 100, 16\);\s*\}/);
 });
+
+test('only the production Node compiler avoids scope hoisting across server routes', () => {
+  const source = read('next.config.js');
+  const start = source.indexOf('webpack: (config,');
+  const end = source.indexOf('if (!dev && !isServer)', start);
+  assert.ok(start > 0 && end > start);
+  // Exercise the compiler policy before the browser and CSS plugins load.
+  const configure = Function('return ({' + source.slice(start, end) + 'return config; }}).webpack')();
+  for (const [dev, isServer, nextRuntime, expected] of [
+    [false, true, 'nodejs', false],
+    [false, true, 'edge', true],
+    [false, false, undefined, true],
+    [true, true, 'nodejs', true],
+  ]) {
+    const optimization = { concatenateModules: true, usedExports: true };
+    const actual = configure({ optimization }, { dev, isServer, nextRuntime });
+    assert.deepEqual(actual.optimization, { concatenateModules: expected, usedExports: true });
+  }
+});

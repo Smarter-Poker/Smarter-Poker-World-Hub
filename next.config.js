@@ -886,12 +886,19 @@ const nextConfig = {
   // applies to both Vercel production builds AND local dev builds.
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
-  webpack: (config, { dev, isServer, buildId, config: nextConfig }) => {
+  webpack: (config, { dev, isServer, buildId, config: nextConfig, nextRuntime }) => {
     // Server compilation peaked above 6 GB before client compilation on
     // Academy build 52031352755. Bound concurrent module work (webpack
     // defaults to 100) without overriding a smaller upstream limit.
     if (!dev && isServer) {
       config.parallelism = Math.min(config.parallelism ?? 100, 16);
+    }
+
+    // Cold server builds exhausted the 4096 MB worker heap in jobs
+    // 162173597794 and 162183794651. Avoid combining route modules into
+    // larger scopes on Node. Preserve export analysis and browser bundling.
+    if (!dev && isServer && nextRuntime === 'nodejs') {
+      config.optimization.concatenateModules = false;
     }
 
     if (!dev && !isServer) {
