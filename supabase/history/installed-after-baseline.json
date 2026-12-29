@@ -3565,6 +3565,12 @@
       "sha256": "39baacff9fe9c9d07066d7647c7065a74009b38acb5c2657dab164a5688a8ee2",
       "installedVersion": "20261229130805",
       "installedName": "home_game_offer_queue"
+    },
+    {
+      "path": "supabase/migrations/20261229131000_home_game_offer_authority_proof.sql",
+      "sha256": "090349c04706ce79568598c15e6b56fb2904b3e278148181a08dc9e1e0ecba37",
+      "installedVersion": "20261229131034",
+      "installedName": "home_game_offer_authority_proof"
     }
   ]
 }
