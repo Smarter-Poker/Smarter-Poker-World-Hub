@@ -12,6 +12,7 @@ import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallP
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   US_STATE_REGISTRY,
   getActiveDailyTournamentStates,
@@ -36,8 +37,8 @@ const FAQS = [
   },
 ];
 
-export async function getServerSideProps({ res }) {
-  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+export async function getServerSideProps({ req, res }) {
+  setPublicSeoHtmlCache(res, { sMaxAge: 900, staleWhileRevalidate: 86400, req });
 
   const stateCountsMap = new Map();
   let totalTournaments = 0;

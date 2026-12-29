@@ -10,6 +10,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -1284,6 +1285,16 @@ function CompareHubPage() {
               calculatorLabel: 'Meet The 4 Research & Audit Desks',
               markdownHref: '/authors.md',
             },
+          ]}
+        />
+
+        <NextStepSessionChain
+          heading="Try Smarter.Poker Free Tools & Software"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
+            { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+            { href: '/auth/signup?redirect=/compare&src=session-chain', label: 'Free Account + 500 Diamonds' },
           ]}
         />
 

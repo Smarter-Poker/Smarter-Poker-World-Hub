@@ -8,6 +8,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
@@ -18,8 +19,8 @@ import {
   SERIES_2027_SCHEDULES,
 } from '../../../src/content/guides/series2027Schedules';
 
-export async function getServerSideProps({ res }) {
-  setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+export async function getServerSideProps({ req, res }) {
+  setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, req });
   return { props: {} };
 }
 
@@ -200,6 +201,16 @@ export default function PokerSeries2027IndexPage() {
           embedUrl="https://smarter.poker/embed/series-2027"
           label="Embed Live 2027 Major Poker Series Schedules On Your Site"
           height={420}
+        />
+
+        <NextStepSessionChain
+          heading="Prepare For The 2027 Poker Tournament Season"
+          steps={[
+            { href: '/daily-tournaments', label: 'Daily U.S. Poker Tournaments' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+            { href: '/auth/signup?redirect=/poker-series/2027&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
         />
 
         <SmarterAccountUnlockGate
