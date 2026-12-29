@@ -140,7 +140,7 @@ const reachableRouteOverrides: Record<string, string> = {
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
   // "sample" is not a tournament intent, so the page 404s before the footer
-  // is painted. Illinois under $100 is a live page with that footer.
+  // is painted. Prefer a qualifying state from the live sample below.
   '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   // oak-lawn has no weekend tournament page, so the generic city sample 404s.
   // Las Vegas does, and it renders the Poker Near Me footer.
@@ -202,12 +202,14 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
   return payload.player.path;
 }
 
+const STATE_TOURNAMENT_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
 const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
 
 /** Pick a city route that the same live tournament inventory says currently exists. */
 async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
   complete: boolean;
   path: string | null;
+  statePath: string | null;
 }> {
   const dates = weekendWindowDates();
   const results = await Promise.all(dates.map(async (date) => {
@@ -222,14 +224,19 @@ async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
     };
   }));
   if (results.length === 0 || results.some((result) => !result.ok)) {
-    return { complete: false, path: null };
+    return { complete: false, path: null, statePath: null };
   }
 
-  const page = tournamentIntentInventory(results.flatMap((result) => result.rows), {
+  const inventory = tournamentIntentInventory(results.flatMap((result) => result.rows), {
     budgetDates: [],
     weekendDates: dates,
-  }).find((entry) => entry.city);
-  return { complete: true, path: page?.path || null };
+  });
+  // A state can qualify even when no individual city has enough games.
+  // Sample the busiest qualifying state independently of the city picker.
+  const page = inventory.find((entry) => entry.city);
+  const state = inventory.filter((entry) => !entry.city && entry.intent === 'this-weekend')
+    .sort((a, b) => b.count - a.count)[0];
+  return { complete: true, path: page?.path || null, statePath: state?.path || null };
 }
 
 // The watch page requires a verified catalog ID. A generic "sample" renders
@@ -548,6 +555,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
         batch.map(async ({ sourceRoute, reachableRoute, world }) => {
           const sampledRoute = sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
             ? cityWeekendSample.path
+            : sourceRoute === STATE_TOURNAMENT_SOURCE_ROUTE && cityWeekendSample.statePath
+              ? cityWeekendSample.statePath
             : sourceRoute === NEWS_ARCHIVE_PAGE_SOURCE_ROUTE
               ? newsArchivePageRoute
               : sourceRoute === VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE
@@ -559,6 +568,9 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
             timeout: 30_000,
           });
           expect(response.status(), `${sourceRoute} returned a server error`).toBeLessThan(500);
+          if (sourceRoute === STATE_TOURNAMENT_SOURCE_ROUTE) {
+            expect(response.status(), 'The selected state tournament route must exist').toBe(200);
+          }
           if (sourceRoute === '/hub/merch-store/[productId]') {
             expect(response.status(), `${sampledRoute} must be an approved detail page`).toBe(200);
           }
