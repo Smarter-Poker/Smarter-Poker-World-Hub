@@ -901,6 +901,11 @@ const nextConfig = {
     // larger scopes on Node. Preserve export analysis and browser bundling.
     if (!dev && isServer && nextRuntime === 'nodejs') {
       config.optimization.concatenateModules = false;
+      // A cold Node worker still exhausted 4096 MiB at parallelism 8
+      // (job 162689573967). Zero memory generations drops old entries,
+      // but a filesystem pack still queues the current compilation for
+      // serialization. Skip that pack in this single-pass worker only.
+      config.cache = false;
     }
 
     if (!dev && !isServer) {
