@@ -369,6 +369,15 @@ export default function HomeGameOperationsAdmin() {
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Home Game Operations</h1>
           <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Counts Only, Except Safety And Age Review. No Address Appears Here.</p>
+          {state.data?.cohorts?.ok && (
+            <section aria-label="Channel Conversion And Retention Cohorts" style={{ marginTop: 14, padding: 12, borderRadius: 10, border: `1px solid ${C.border}`, background: C.panelSoft, fontSize: 13 }}>
+              <strong style={{ color: C.cyan }}>Live Self-Health &amp; 30-Day Retention Cohorts:</strong>{' '}
+              Active Players: {state.data.cohorts.cohorts?.active_30d_players ?? 0} ·
+              Repeat Players (2+ Games): {state.data.cohorts.cohorts?.repeat_30d_players ?? 0} ·
+              Open Local Requests: {state.data.cohorts.cohorts?.open_local_requests ?? 0} ·
+              Channels Tracked: {(state.data.cohorts.channels || []).length}
+            </section>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             <button type="button" disabled={state.loading} onClick={() => load()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>
               {state.loading ? 'Refreshing...' : 'Refresh'}

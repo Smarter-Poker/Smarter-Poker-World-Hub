@@ -5,7 +5,9 @@ import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import { supabase } from '../../../lib/supabase';
 import HomeCommunity from '../HomeCommunity';
+import dynamic from 'next/dynamic';
 import MembershipCheck from '../MembershipCheck';
+const HostRosterPhase3Tools = dynamic(() => import('../HostRosterPhase3Tools'), { ssr: false });
 import HomeRoster from '../HomeRoster';
 import { FlagUnderage } from '../HostTools';
 import ReputationChip from '../ReputationChip';
@@ -222,7 +224,7 @@ export default function MembersTab({
       const map = {};
       for (const row of data.members) if (row?.user_id) map[row.user_id] = row;
       setReliabilityByUser(map);
-    }).catch(() => {});
+    }, () => {});
     return () => { active = false; };
   }, [id, isGroupStaff]);
 
@@ -230,6 +232,7 @@ export default function MembersTab({
     <div className="space-y-4">
       {isGroupStaff && <MembershipCheck key={id+currentUserId} groupId={id} members={approvedMembers}/>}
       {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id}/> }
+      {isGroupStaff && <HostRosterPhase3Tools groupId={id} groupCity={group?.city || ''} groupState={group?.state || ''} members={approvedMembers} isStaff={Boolean(isGroupStaff)} />}
       <HomeCommunity groupId={id} userId={currentUserId} manage />
       {pendingMembers.length > 0 && (
         <div className="cmd-panel">
