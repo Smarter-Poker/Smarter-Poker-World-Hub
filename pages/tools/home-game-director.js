@@ -410,7 +410,7 @@ export default function HomeGameDirectorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Home Game Tournament Director';
   const pageDesc =
-    'Run Your Live Home Game Poker Tournament With A Full-Screen Blind Clock, Rebuy And Add-On Prize Pool Counter, Table Average M-Ratio Monitor, And Payout Splitter.';
+    'Run Your Live Home Game Poker Tournament With A Full-Screen Blind Clock, Rebuy Prize Pool Counter, Table M-Ratio Monitor, And Instant Payout Splitter.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
