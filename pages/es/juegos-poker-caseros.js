@@ -4,6 +4,7 @@ import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 
 const PAGE_URL = 'https://smarter.poker/es/juegos-poker-caseros';
 const PAGE_TITLE = 'Juegos De Poker Caseros Y Software Para Ligas | Smarter.Poker';
@@ -153,6 +154,15 @@ export default function EsHomeGamesPage() {
           </div>
         </section>
 
+        <NextStepSessionChain
+          heading="Organiza Tu Partida Casera De Poker Gratis"
+          steps={[
+            { href: '/tools/home-game-director', label: 'Reloj De Ciegas En Vivo' },
+            { href: '/tools/home-game-kit', label: 'Calculadora De Fichas' },
+            { href: '/es/herramientas-poker', label: 'Herramientas De Poker Gratis' },
+            { href: '/auth/signup?redirect=/es/juegos-poker-caseros&src=session-chain', label: 'Cuenta Gratis + 500 Diamantes' },
+          ]}
+        />
         <HomeGameSeoFooterKit
           canonicalPath="/es/juegos-poker-caseros"
           title={PAGE_TITLE}

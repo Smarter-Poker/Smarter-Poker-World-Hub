@@ -21,6 +21,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   HUD_STATS,
@@ -282,6 +283,15 @@ export default function PokerHudStatsIndexPage() {
           </div>
         </section>
         <AcademyContextualBridge topic="hud-stats" />
+        <NextStepSessionChain
+          heading="Turn HUD Stats Into Table Decisions"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+            { href: '/auth/signup?redirect=/learn/hud-stats&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-hud-stats-index"
@@ -376,7 +386,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: {} };
 }
 

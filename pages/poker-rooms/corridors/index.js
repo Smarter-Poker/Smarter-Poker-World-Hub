@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -48,7 +49,7 @@ export async function getServerSideProps(context) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(context.res);
+  setPublicSeoHtmlCache(context.res, { req: context.req });
   return { props: {} };
 }
 
@@ -379,6 +380,15 @@ export default function PokerTravelCorridorsIndexPage() {
             variant="map"
             label="Regional Poker Corridors"
             redirectPath="/poker-rooms/corridors"
+          />
+          <NextStepSessionChain
+            heading="Explore Regional Poker Trips & Nightly Schedules"
+            steps={[
+              { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/auth/signup?redirect=/poker-rooms/corridors&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
