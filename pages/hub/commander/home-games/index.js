@@ -23,7 +23,7 @@ import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/h
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../../../../src/lib/home-games/hostAccess.mjs';
+import { checkCommanderAccess, HOME_GAME_OFFER } from '../../../../src/lib/home-games/signupIntent.mjs';
 import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';

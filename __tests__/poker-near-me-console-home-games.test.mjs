@@ -1395,7 +1395,7 @@ test('listing the same room twice never gives a second pin or raw coordinates', 
   assert.deepEqual(pins[0],pins[1]);
 });
 
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/hostAccess.mjs';
+import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/signupIntent.mjs';
 
 test('hosting distinguishes a confirmed negative from a broken access check end to end', async () => {
   assert.equal(HOME_GAME_OFFER, 'New Plans · $1 First Month, Then $49/Month');

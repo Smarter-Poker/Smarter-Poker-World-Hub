@@ -23,7 +23,7 @@ import { useRouter } from 'next/router';
 import { getAuthUser, getAccessToken } from '../../lib/authUtils';
 import { resolveCommanderHref } from '../../lib/commander/openClubCommander';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../../lib/home-games/hostAccess.mjs';
+import { checkCommanderAccess, HOME_GAME_OFFER } from '../../lib/home-games/signupIntent.mjs';
 import styles from './PokerNearMeHomeGameConsole.module.css';
 
 const WIZARD_PATH = '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate';
