@@ -1,3 +1,4 @@
+import * as windowRules from '../src/lib/poker-near-me/alertWindow.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -101,7 +102,7 @@ test('real Alerts component limits history to its account, explains distance and
     let reads=0, owner='me';
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
         react:React,authUtils:{getFreshAccessToken:async()=>'session'},
-        'tournamentValue.mjs':value,'normalize-game':games,
+        'alertWindow.mjs':windowRules,'tournamentValue.mjs':value,'normalize-game':games,
         'showTournamentMatch.mjs':foreground,'localDiscovery.mjs':discovery,
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},
     },{window:new EventTarget(),localStorage:{getItem:()=>null,setItem(){}},
@@ -119,7 +120,9 @@ test('real Alerts component limits history to its account, explains distance and
         }});
     const element=(radius,userId='me')=>React.createElement(Alerts,{
         userId,authToken:'session',userLocation:{lat:41,lng:-87},searchRadius:radius,
-        dailyTournaments:[{venue_id:12,tournament_name:'Deepstack',buy_in:60}],
+        dailyTournaments:[{id:528,venue_id:12,tournament_name:'Deepstack',buy_in:60,
+            timezone:'Etc/UTC',event_date:new Date(Date.now()+3600000).toISOString().slice(0,10),
+            start_time:new Date(Date.now()+3600000).toISOString().slice(11,16)}],
         venues:[{id:12,latitude:41.25,longitude:-87}],
     });
     let tree;
@@ -127,6 +130,8 @@ test('real Alerts component limits history to its account, explains distance and
     const press=label=>renderer.act(async()=>{tree.root.findAllByType('button').find(b=>b.children.some(child=>typeof child==='string' && child.trim()===label)).props.onClick();});
     await renderer.act(async()=>{tree=renderer.create(element(25));});
     assert.match(text(),/Deepstack/);
+    assert.match(text(),/tournament_ids=528%7E/);
+    assert.doesNotMatch(text(),/calendar-feed\?venue_id=12/);
     assert.match(text(),/17\.3/);
     assert.equal(reads,0);
     await press('Alert History');

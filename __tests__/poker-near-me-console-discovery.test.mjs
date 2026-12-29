@@ -22,6 +22,7 @@ function dailyHydrationFixture() {
   const chrome = () => null;
   const dependencies = {
     '../../src/components/poker-near-me/useOriginPicker': { __esModule: true, default: () => ({manual:false, picker:null, open:assert.fail}) },
+    '../../src/lib/poker-near-me/calendarSchedule.mjs': require('../src/lib/poker-near-me/calendarSchedule.mjs'),
     '../../src/lib/poker-near-me/manualOrigin.mjs': require('../src/lib/poker-near-me/manualOrigin.mjs'),
     'next/link': ({ children, ...props }) => React.createElement('a', props, children),
     'next/router': { useRouter: () => ({ pathname: '/hub/daily-tournaments', query: {} }) },
@@ -216,7 +217,7 @@ test('the live games feed controls print on plates and keep their handlers', () 
   const ctas = liveGames.match(/className="pnm-console-cta"/g) || [];
   assert.ok(ctas.length >= 4, `expected the flat feed buttons on plates, found ${ctas.length}`);
   assert.match(liveGames, /onClick=\{\(\) => fetchGlobalLiveData\(true\)\}/);
-  assert.match(liveGames, /onClick=\{\(\) => toggleBreakdown\(venueSlug\)\}/);
+  assert.match(liveGames, /onClick=\{event => \{ event\.stopPropagation\(\); toggleBreakdown\(venueSlug\); \}\}/);
   assert.match(liveGames, /onClick=\{\(\) => setLiveVisibleCount\(\(n\) => n \+ PAGE_SIZE_LIVE\)\}/);
   assert.match(liveGames, /aria-busy=\{isRefreshing\}/);
   assert.match(liveGames, /onChange=\{\(e\) => handleSearchInput\(e\.target\.value\)\}/);

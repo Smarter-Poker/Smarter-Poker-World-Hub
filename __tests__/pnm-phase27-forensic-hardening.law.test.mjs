@@ -37,7 +37,8 @@ test('Phase 27 Law 1: venues.js clears CDN-Cache-Control and Vercel-CDN-Cache-Co
 test('Phase 27 Law 2: daily-tournaments Webcal link uses selectedState.abbr + valid day fallback, removes duplicate / listener, fixes @media print selectors, and enforces 16px modal inputs', () => {
   const dt = read('pages/hub/daily-tournaments.js');
   assert.doesNotMatch(dt, /encodeURIComponent\(selectedState\)/, 'daily-tournaments must never pass selectedState object directly to encodeURIComponent');
-  assert.match(dt, /selectedState\?\.abbr \? `state=\$\{encodeURIComponent\(selectedState\.abbr\)\}` : `day=\$\{encodeURIComponent\(selectedDay \|\| 'today'\)\}`/, 'Webcal link must always pass valid state abbr or day param');
+  assert.ok(dt.includes("selectedState ? `state=${encodeURIComponent(selectedState.abbr)}&` : ''}day=${encodeURIComponent((selectedDay || 'all').toLowerCase())}"), 'Webcal must always include the selected day, even with a state filter');
+  assert.ok(dt.includes('calendar-feed?day=all&${exactSelection}'), 'additional filters require a public event selection');
   assert.doesNotMatch(dt, /onSlashKey/, 'daily-tournaments must not register a duplicate / keydown listener');
   assert.match(dt, /@media print \{\s*\.space-bg, \.space-overlay, \.dt-header/, '@media print must target actual daily-tournaments classes (.dt-page, .dt-header, .day-selector)');
   assert.match(dt, /formatRoomTimezoneAbbr\(t\.state, t\.timezone \|\| t\.venue_timezone\)/, 'TournamentCard must pass t.timezone || t.venue_timezone');

@@ -460,7 +460,7 @@ export function dailyTournamentDedupKey(tournament) {
 }
 
 /** Public profiles must qualify the same source rows as daily discovery. */
-export function qualifyVenueTournamentRows(rows, nowMs = Date.now()) {
+export function qualifyVenueTournamentRows(rows, nowMs = Date.now(), venueDay = null) {
   // Daily discovery and directory previews use the Eastern business day.
   // UTC midnight must not retire an event while that day is still in progress.
   const dateParts = new Intl.DateTimeFormat('en-US', {
@@ -478,7 +478,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now()) {
     if (!isRecurringScheduleRow(row)) {
       const parsed = Date.parse(`${eventDate}T00:00:00Z`);
       if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== eventDate
-        || eventDate < today) return [];
+        || eventDate < (venueDay?.(row) || today)) return [];
     }
     return [{ ...row, tournament_name: name }];
   });

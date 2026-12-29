@@ -1,10 +1,10 @@
-import { localRows, matchesBlinds, cashRoomSearch, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { localRows, cashRoomSearch, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
-import { haversineMiles, timeAgo, getHeatLevel, parseMinStake, getVenueLogoUrl, getVenueLogoFallback, estimateWaitTime, saveFilters, loadFilters, isStaleData } from './pnm-utils';
-import { normalizeGameName } from './normalize-game';
+import { haversineMiles, timeAgo, getHeatLevel, getVenueLogoUrl, getVenueLogoFallback, saveFilters, loadFilters, isStaleData } from './pnm-utils';
+import { cashRoomView, cashStatuses, cashVariants } from '../../lib/poker-near-me/cashGameView.mjs';
 import { PAGE_SIZE_LIVE, INITIAL_VISIBLE_LIVE } from './discoveryController';
 import { busEmit } from '../../engine/EventBus';
 import ReportGameModal from './ReportGameModal';
@@ -184,36 +184,31 @@ function SourceBadge({ source, dataMode }) {
     );
 }
 
-// PERF/DEAD-CODE FIX: GAME_TYPE_FILTERS and STAKES_FILTERS were the chip definitions for
-// filter rows that moved to the parent page; neither array had a consumer left in this file.
-function matchesGameType(gameName, filterKey) {
-    if (!filterKey || filterKey === 'all') return true;
-    if (filterKey === 'none') return false; 
-    const g = ((gameName || '')).toLowerCase();
-    if (filterKey === 'nlh') return g.includes('hold') || g.includes('nlh') || g.includes('no limit holdem') || g.includes('no-limit hold');
-    if (filterKey === 'plo') return g.includes('omaha') || g.includes('plo') || g.includes('big o');
-    if (filterKey === 'plo8') return g.includes('plo8') || g.includes('omaha hi') || g.includes('omaha 8') || g.includes('o8') || g.includes('big o');
-    if (filterKey === 'mixed') return g.includes('mix') || g.includes('horse') || g.includes('triple draw') || g.includes('2-7') || g.includes('badugi');
-    if (filterKey === 'stud') return g.includes('stud');
-    if (filterKey === 'other') return !g.includes('hold') && !g.includes('nlh') && !g.includes('omaha') && !g.includes('plo') && !g.includes('stud'); // anything not NLH/PLO/Stud
-    return false;
-}
-
-// ─── STAKES PARSING ───
-// parseMinStake is now imported from ./pnm-utils
-
-function venueHasStakes(games, minStake) {
-    if (minStake === 'any' || !minStake) return true;
-    const threshold = parseInt(minStake);
-    return (games || []).some(g => {
-        if (!g) return false;
-        // Primary: parse stakes from the game name (e.g. "NLH 1/2", "PLO 2/5")
-        const fromName = g.game ? parseMinStake(g.game) : 0;
-        if (fromName >= threshold) return true;
-        // Fallback: parse from g.buyin field — PokerAtlas stores "1/2" or "$1/$2" here
-        const fromBuyin = g.buyin ? parseMinStake(String(g.buyin)) : 0;
-        return fromBuyin >= threshold;
-    });
+function CashGameLine({ facts }) {
+    const { label, status, tables, waiting, seats, seated, buyin, schedule, updated } = facts;
+    const quantity = tables === 1 ? '1 Table' : tables + ' Tables';
+    const activity = status === 'running' ? quantity + ' Running'
+        : status === 'estimated' ? quantity + ' Estimated'
+        : status === 'interest' ? 'Interest List'
+        : status === 'inactive' ? 'No Tables Running' : 'Listed';
+    return (
+        <div style={{ padding: '9px 0', borderBottom: '1px solid #93c3ff22', overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'baseline', gap:'3px 8px' }}>
+                <strong style={{color:'#edf7ff',fontSize:15}}>{label}</strong>
+                <span style={{fontSize:13,fontWeight:700,color:status === 'running' ? '#73ebbe' : '#a5d9ff'}}>{activity}</span>
+            </div>
+            {buyin && <div style={{ color:'#dcefff',fontSize:14 }}>Buy-In · {buyin}</div>}
+            {schedule && <div style={{ color:'#afc6d9',fontSize:13 }}>Usual Schedule · {schedule}</div>}
+            {(status === 'running' || status === 'interest') && (
+                <div style={{ fontSize:13,color:'#c4e6ff',marginTop:4 }}>
+                    {[seats != null && (seats === 1 ? '1 Open Seat' : seats + ' Open Seats'),
+                        seated != null && seated + ' Seated',
+                        waiting != null ? waiting + ' Waiting' : 'Waitlist Unknown'].filter(Boolean).join(' · ')}
+                </div>
+            )}
+            {tables !== null && <small style={{ color:'#adc5da',fontSize:12 }}>{status === 'estimated' ? 'Estimate' : 'Reported'} · {timeAgo(new Date(updated).toISOString())}</small>}
+        </div>
+    );
 }
 
 function LiveGamesFeed({
@@ -293,7 +288,7 @@ function LiveGamesFeed({
     
     // If globalFilters are provided by the parent, use them. Otherwise, fall back to internal local state.
     const [internalFilterState, setInternalFilterState] = useState(savedFilters.filterState || 'all');
-    const [internalFilterRadius, setInternalFilterRadius] = useState(() => {
+    const [internalFilterRadius] = useState(() => {
         // Cap any persisted radius at 150 miles — old localStorage may hold stale values (250, 500)
         const raw = savedDiscovery()?.radius ?? savedFilters.filterRadius;
         if (!raw || raw === 'any') {
@@ -326,6 +321,8 @@ function LiveGamesFeed({
         : internalFilterStakes;
 
     const filterSort = internalFilterSort;
+    const [cashVariant, setCashVariant] = useState('all');
+    const [cashStatus, setCashStatus] = useState('all');
     // DEAD-CODE FIX: setFilterRadius / setFilterSort had no consumer — the radius change
     // path that survives lives in the handler further down (see setGlobalFilters below).
 
@@ -349,10 +346,6 @@ function LiveGamesFeed({
     const debounceTimerRef = useRef(null);
     const lastLiveFetchAtRef = useRef(0);
     const countdownRef = useRef(null);
-    // FIX: locationAppliedRef was used in handleResetFilters (line 699) but never declared.
-    // Without this, handleResetFilters() throws a ReferenceError in strict mode / React 18.
-    const locationAppliedRef = useRef(!!userLocation);
-
     // ─── CONSOLIDATED DISTANCE CALC (uses effectiveLocation) ───
     const calcDist = useCallback((v) => {
         if (!effectiveLocation || !v.latitude || !v.longitude) return 99999;
@@ -457,7 +450,7 @@ function LiveGamesFeed({
                     setGlobalStats({
                         venues: json.metadata.venues_with_live_data || 0,
                         tables: json.metadata.total_tables_running || 0,
-                        waiting: json.metadata.total_players_waiting || 0,
+                        waiting: json.metadata.total_players_waiting ?? null,
                         lastScrape: json.metadata.last_scrape || null,
                         // Preserve the API's observed versus modeled classification.
                         dataMode: json.metadata.data_mode || null,
@@ -584,15 +577,15 @@ function LiveGamesFeed({
             'pa-horseshoe-hammond': 'horseshoe-hammond-hammond'
         };
 
-        const findParentVenue = (bravoSlug, venueName) => {
+        const findParentVenue = ({bravo_slug: bravoSlug, venue_name: venueName, venue_id, state}) => {
             const direct = findVenueDirectoryEntry({
-                bravo_slug: bravoSlug,
+                bravo_slug: bravoSlug, venue_id, state,
                 venue_name: decodeHtmlEntities(venueName || ''),
             }, directoryIndex);
-            if (direct) return direct;
+            if (direct || venue_id != null) return direct;
             const aliasedSlug = bravoSlug && KNOWN_ALIASES[bravoSlug];
             return aliasedSlug
-                ? findVenueDirectoryEntry({ bravo_slug: aliasedSlug }, directoryIndex)
+                ? findVenueDirectoryEntry({ bravo_slug: aliasedSlug, state }, directoryIndex)
                 : null;
         };
 
@@ -600,24 +593,19 @@ function LiveGamesFeed({
 
         // PRIMARY: map current observed or modeled activity when available.
         const liveMapped = liveEntries.map(liveEntry => {
-            const parentVenue = findParentVenue(liveEntry.bravo_slug, liveEntry.venue_name);
+            const parentVenue = findParentVenue(liveEntry);
             const logoUrl = getVenueLogoUrl(parentVenue || { website: null });
-            const waitEst = liveEntry.live_count_known !== false && liveEntry.totalWait > 0
-                ? estimateWaitTime(liveEntry.totalWait, liveEntry.totalTables) 
-                : null;
-            
             return {
                 bravo_slug: liveEntry.bravo_slug,
                 name: parentVenue?.name || decodeHtmlEntities(liveEntry.venue_name),
                 venue_name: parentVenue?.name || decodeHtmlEntities(liveEntry.venue_name),
-                totalTables: liveEntry.live_count_known === false ? null : (liveEntry.totalTables || 0),
-                totalWait: liveEntry.live_count_known === false ? null : (liveEntry.totalWait || 0),
+                last_activity_updated: liveEntry.last_activity_updated,
                 games: liveEntry.games || [],
                 last_updated: liveEntry.last_updated,
                 primarySource: liveEntry.primarySource || 'bravo',
                 id: parentVenue?.id || liveEntry.bravo_slug,
-                latitude: parentVenue?.latitude || null,
-                longitude: parentVenue?.longitude || null,
+                latitude: parentVenue?.latitude ?? null,
+                longitude: parentVenue?.longitude ?? null,
                 state: parentVenue?.state || null,
                 city: parentVenue?.city || null,
                 venue_type: parentVenue?.venue_type || 'casino',
@@ -632,7 +620,6 @@ function LiveGamesFeed({
                 // Carried through so the card can show the venue's REAL spread when
                 // the live feed reports no games (see the stakes fallback below).
                 stakes_cash: parentVenue?.stakes_cash || null,
-                waitEstimate: waitEst,
                 // Preserve API provenance so an estimate never receives live styling.
                 is_simulated: !!liveEntry.is_simulated,
                 has_simulated_data: !!liveEntry.has_simulated_data,
@@ -641,10 +628,6 @@ function LiveGamesFeed({
                 has_catalog_data: !!liveEntry.has_catalog_data,
                 is_stale: !!liveEntry.is_stale,
                 _hasParentVenue: !!parentVenue,
-                _hasPublishedActivity: !liveEntry.is_stale && liveEntry.totalTables > 0,
-                _isLive: !liveEntry.is_stale
-                    && liveEntry.totalTables > 0
-                    && (liveEntry.data_mode === 'live' || liveEntry.data_mode === 'mixed'),
             };
         });
 
@@ -696,7 +679,6 @@ function LiveGamesFeed({
                     is_social_page: v.is_social_page || false,
                     social_page_id: v.social_page_id || null,
                     stakes_cash: v.stakes_cash || null,
-                    waitEstimate: null,
                     is_simulated: false,
                     has_simulated_data: false,
                     data_mode: 'catalog',
@@ -723,23 +705,11 @@ function LiveGamesFeed({
             list = effectiveLocation ? localRows(list, effectiveLocation, filterRadius) : [];
         }
 
-        // Both requirements must be met by the same game. Never print the
-        // totals or wait estimate of the entire room next to a filtered subset.
-        if (filterGameType !== 'all' || filterStakes !== 'any') {
-            list = list.flatMap(venue => {
-                const games = (venue.games || []).filter(game => {
-                    if (!game || !matchesGameType(game.game, filterGameType)) return false;
-                    if (filterStakes === 'any') return true;
-                    if (!String(filterStakes).includes('/')) return venueHasStakes([game], filterStakes);
-                    return matchesBlinds(game.game, filterStakes) || matchesBlinds(game.buyin, filterStakes);
-                });
-                if (!games.length) return [];
-                if (games.length === venue.games.length) return [venue];
-                const known = venue.live_count_known && games.every(g => Number.isFinite(g.tables_running));
-                return [{...venue, games, totalTables: known ? games.reduce((sum,g) => sum + g.tables_running,0) : null,
-                    live_count_known: Boolean(known), totalWait:null, waitEstimate:null}];
-            });
-        }
+        // Apply all constraints on each game before counting tables, waiting
+        // players or open seats. A room's other games cannot satisfy a filter.
+        const now = Date.now();
+        const scope = { gameType: filterGameType, stakes: filterStakes, variant: cashVariant, status: cashStatus };
+        list = list.map(venue => cashRoomView(venue, scope, now)).filter(Boolean);
 
         // 5. Sort (null-safe for unknown catalog counts; falls back from distance to
         //    activity order when no location is active so live rooms surface first)
@@ -775,7 +745,7 @@ function LiveGamesFeed({
         });
 
         return list;
-    }, [venues, liveData, filterState, filterRadius, filterSort, filterGameType, filterStakes, effectiveLocation, calcDist]);
+    }, [venues, liveData, filterState, filterRadius, filterSort, filterGameType, filterStakes, effectiveLocation, calcDist, cashVariant, cashStatus]);
 
     // ─── SEARCH LOGIC ───
     // Suggestions, map, count and cards share the same current result set.
@@ -785,7 +755,7 @@ function LiveGamesFeed({
     const searchSuggestions = searchQuery.trim().length >= 2 && !selectedVenue
         ? mergedVenues.slice(0, 8).map(v => ({
             id: v.id || v.bravo_slug, bravo_slug: v.bravo_slug || v.id,
-            name: decodeHtmlEntities(v.name), totalTables: v.totalTables || 0,
+            name: decodeHtmlEntities(v.name), totalTables: v.observedTables,
         }))
         : [];
 
@@ -808,26 +778,25 @@ function LiveGamesFeed({
     };
 
     const handleResetFilters = () => {
-        const newRadius = effectiveLocation ? '50' : 'any';
+        setCashVariant('all');
+        setCashStatus('all');
         if (globalFilters && setGlobalFilters) {
             // Delegate to parent global state — reset all applicable filters
             setGlobalFilters(prev => ({
                 ...prev,
-                radius: String(newRadius).toLowerCase() === 'any' ? 'any' : Number(newRadius),
                 gameType: 'all',
                 stakes: 'all',
                 selectedState: 'all',
             }));
         } else {
             // Standalone mode — reset internal filter state
-            setInternalFilterRadius(newRadius);
             setInternalFilterState('all');
             setInternalFilterGameType('all');
             setInternalFilterStakes('any');
         }
         setSearchQuery('');
         setSelectedVenue(null);
-        locationAppliedRef.current = !!effectiveLocation; // Prevent auto-snap from re-firing
+        setShowSuggestions(false);
     };
 
     const toggleBreakdown = (slug) => {
@@ -840,9 +809,7 @@ function LiveGamesFeed({
         
         const isExpanded = expandedBreakdowns[venueSlug];
         const needsCollapse = venueGames.length > COLLAPSE_THRESHOLD;
-        const displayGames = needsCollapse && !isExpanded 
-            ? [...venueGames].sort((a, b) => ((b && b.tables_running) || 0) - ((a && a.tables_running) || 0)).slice(0, COLLAPSE_THRESHOLD) 
-            : venueGames;
+        const displayGames = needsCollapse && !isExpanded ? venueGames.slice(0, COLLAPSE_THRESHOLD) : venueGames;
         const hiddenCount = venueGames.length - COLLAPSE_THRESHOLD;
 
         return (
@@ -850,45 +817,13 @@ function LiveGamesFeed({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, paddingBottom: 5, borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(224,232,240,0.7)', letterSpacing: '0.5px' }}>Game Breakdown</span>
                 </div>
-                {displayGames.map((g, i) => {
-                    if (!g || typeof g.game !== 'string') return null;
-                    const normalized = normalizeGameName(g.game);
-                    const isPASource = g.source === 'pokeratlas';
-                    return (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3, fontSize: 12, padding: '2px 0' }}>
-                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', marginRight: 8 }}>
-                            <span style={{ color: '#8b949e', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
-                                {normalized.canonical !== 'Unknown' ? normalized.canonical : g.game}
-                            </span>
-                            {g.buyin && (
-                                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
-                                    Buy-In: {g.buyin}
-                                </span>
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
-                            {g.players_waiting > 0 && <span style={{ color: '#ffffff', fontSize: 12 }}>{g.players_waiting} Waiting</span>}
-                            {g.observation_kind === 'catalog' || g.live_count_known === false ? (
-                                <span style={{ color: '#d8e4ec', fontWeight: 600, whiteSpace: 'nowrap', fontSize: 12 }}>
-                                    {g.runs || 'Live Count Unknown'}
-                                </span>
-                            ) : isPASource ? (
-                                <span style={{ color: '#ffffff', fontWeight: 600, whiteSpace: 'nowrap', fontSize: 12 }}>
-                                    {g.runs || `Est. ${g.tables_running}`}
-                                </span>
-                            ) : (
-                                <span style={{ color: '#3fb950', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.tables_running} {g.tables_running === 1 ? 'Table' : 'Tables'}</span>
-                            )}
-                        </div>
-                    </div>
-                    );
-                })}
+                {displayGames.map((g, i) => <CashGameLine key={g.game + '-' + i} facts={g.facts} />)}
                 {needsCollapse && (
                     <button
                         type="button"
-                        onClick={() => toggleBreakdown(venueSlug)}
+                        onClick={event => { event.stopPropagation(); toggleBreakdown(venueSlug); }}
                         className="pnm-console-cta"
-                        aria-expanded={isExpanded}
+                        aria-expanded={Boolean(isExpanded)}
                         style={{ marginTop: 6 }}
                     >
                         {isExpanded ? 'Show Less' : `Show All ${venueGames.length} Games (+${hiddenCount} More)`}
@@ -898,25 +833,12 @@ function LiveGamesFeed({
         );
     };
 
-    // ─── GAME TYPE COLOR MAPPING ───
-    const getGameChipStyle = (gameName) => {
-        if (!gameName || typeof gameName !== 'string') return {};
-        const upper = gameName.toUpperCase();
-        if (upper.includes('PLO') || upper.includes('OMAHA')) return { bg: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: 'rgba(59,130,246,0.22)' }; // Blue for PLO
-        if (upper.includes('NLH') || upper.includes('NO LIMIT') || upper.includes('HOLDEM') || upper.includes("HOLD'EM")) return { bg: 'rgba(255,255,255,0.12)', color: '#ffffff', border: 'rgba(255,255,255,0.22)' };
-        if (upper.includes('LIMIT') && !upper.includes('NO LIMIT')) return { bg: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: 'rgba(59,130,246,0.22)' };
-        if (upper.includes('MIXED') || upper.includes('HORSE') || upper.includes('8-GAME')) return { bg: 'rgba(6,182,212,0.12)', color: '#22d3ee', border: 'rgba(6,182,212,0.22)' };
-        if (upper.includes('STUD')) return { bg: 'rgba(248,113,113,0.12)', color: '#f87171', border: 'rgba(248,113,113,0.22)' }; // Red for 7-Stud
-        if (upper.includes('BIG O')) return { bg: 'rgba(148,163,184,0.12)', color: '#cbd5e1', border: 'rgba(148,163,184,0.22)' };
-        return {};
-    };
-
     // ─── RENDER: LIVE VENUE CARD (PREMIUM UPGRADE) ───
     const renderLiveVenueCard = (v, index) => {
         const dist = calcDist(v);
         // Only current count-bearing evidence contributes to heat. Catalog room
         // capacity is carried separately and never becomes a running-table count.
-        const heat = getHeatLevel(v._isLive ? v.totalTables : 0);
+        const heat = getHeatLevel(v.observedTables);
         const isFav = Boolean(favorites && (favorites['venue-' + v.id] || favorites[v.id]));
         // WIRING FIX: keyed by String(id), matching VenuesTabPanel.jsx.
         const checkinCount = (checkinCounts && Number(checkinCounts[String(v.id)])) || 0;
@@ -948,20 +870,6 @@ function LiveGamesFeed({
         else if (['poker_tour', 'tour', 'tour_stop', 'series'].includes(vType)) venueAccentColor = '#ef4444';
         
         const venueBorder = `2px solid ${venueAccentColor}`;
-        // Collect unique game type chips from breakdown
-        const gameTypeChips = (() => {
-            if (!v.games || v.games.length === 0) return [];
-            const seen = new Set();
-            return v.games.map(g => {
-                if (!g || !g.game || typeof g.game !== 'string') return null;
-                const norm = normalizeGameName(g.game);
-                const label = norm.canonical !== 'Unknown' ? norm.canonical : g.game;
-                if (seen.has(label)) return null;
-                seen.add(label);
-                return label;
-            }).filter(Boolean).slice(0, 5);
-        })();
-        
         return (
             <div 
                 key={v.bravo_slug || v.id || `venue-${index}`} 
@@ -1105,14 +1013,11 @@ function LiveGamesFeed({
                             )
                         )}
 
-                        {/* GAP FIX: venue-level waitlist size and the derived wait estimate were
-                            computed for every live venue in mergedVenues and then never rendered —
-                            players_waiting only surfaced inside the collapsed per-game breakdown. */}
-                        {v._isLive && v.totalWait > 0 ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
-                                {v.totalWait} Waiting{v.waitEstimate && v.waitEstimate.label ? ` - ${v.waitEstimate.label}` : ''}
+                        {v.totalWait > 0 ? (
+                            <span style={{ padding:'3px 9px',fontSize:13,fontWeight:700,color:'#d1eaff' }}>
+                                {v.totalWait} Waiting
                             </span>
-                        ) : v._isLive && v.totalTables > 0 ? (
+                        ) : v.walkIn ? (
                             <span data-testid="live-walkin-pill" style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(56,189,248,0.14)', color: '#bae6fd', border: '1px solid rgba(56,189,248,0.35)' }}>
                                 Walk-In Friendly
                             </span>
@@ -1138,23 +1043,6 @@ function LiveGamesFeed({
                             </span>
                         )}
                     </div>
-
-                    {/* === GAME TYPE CHIPS (color-coded) === */}
-                    {gameTypeChips.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                            {gameTypeChips.map((g, idx) => {
-                                const chipStyle = getGameChipStyle(g);
-                                return (
-                                    <span key={g || idx} style={{
-                                        padding: '4px 10px', borderRadius: 5, fontSize: 12, fontWeight: 600,
-                                        background: chipStyle.bg || 'rgba(255,255,255,0.06)',
-                                        color: chipStyle.color || 'rgba(255,255,255,0.65)',
-                                        border: `1px solid ${chipStyle.border || 'rgba(255,255,255,0.1)'}`,
-                                    }}>{g}</span>
-                                );
-                            })}
-                        </div>
-                    )}
 
                     {/* Game Breakdown — COLLAPSIBLE (flex-grow pushes rest to bottom) */}
                     <div style={{ flex: 1 }}>
@@ -1360,6 +1248,22 @@ function LiveGamesFeed({
                 </div>
             </div>
 
+            <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(136px,100%),1fr))',gap:8,margin:'0 16px 12px' }}>
+                {[
+                    ['Cash Game Variant', cashVariants, cashVariant, setCashVariant],
+                    ['Table Availability', cashStatuses, cashStatus, setCashStatus],
+                ].map(([title, options, value, change]) => (
+                    <label key={title} style={{display:'grid',gap:5,fontSize:13,fontWeight:700,color:'#adcbeb',minWidth:0}}>
+                        {title}
+                        <select value={value} aria-label={title} onChange={event => { change(event.target.value); setLiveVisibleCount(INITIAL_VISIBLE_LIVE); }}
+                            style={{ minWidth:0,width:'100%',minHeight:44,padding:'0 8px',font:'inherit',fontSize:16,color:'#e5f4ff',colorScheme:'dark',
+                                border:'1px solid #537b9c',borderRadius:10,background:'linear-gradient(170deg,#173756,#091728)',boxShadow:'inset 0 1px 0 #afdbff44,0 3px 7px #0006' }}>
+                            {options.map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                    </label>
+                ))}
+            </div>
+
             {/* GPS Location Banner removed — now displayed at top of sidebar in parent page */}
 
             {/* ─── SCRAPER OFFLINE BANNER ─── */}
@@ -1377,7 +1281,7 @@ function LiveGamesFeed({
                     <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: LGF_CAUTION.ink }}>Using Cached Data - Intelligence Engines Are Syncing</div>
                         <div style={{ fontSize: 12, color: LGF_CAUTION.inkSoft, marginTop: 1 }}>
-                            Live Scrapers Are Temporarily Offline. Last-Known Rows Remain Visible With Freshness Labels.
+                            Showing Saved Listings While The Feed Is Unavailable.
                         </div>
                     </div>
                     <button
@@ -1467,9 +1371,9 @@ function LiveGamesFeed({
                                 radiusMiles={filterRadius}
                                 mapEyebrow="Cash Game Signal Grid"
                                 mapTitle="Where Games Usually Run"
-                                mapDetail={globalStats.dataMode === 'live'
-                                    ? 'Current Verified Reports · Select A Room For Table Details'
-                                    : 'Historical Estimates Are Labeled · Select A Room For Source Details'}
+                                mapDetail={mergedVenues.some(v => v._isLive)
+                                    ? 'Select A Room For Table Counts And Waitlists'
+                                    : 'Select A Room For Listed Games And Report Details'}
                             />
                         </div>
                     )}
@@ -1537,8 +1441,8 @@ function LiveGamesFeed({
                                 <div style={{ width: 64, height: 64, borderRadius: 32, background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
                                 </div>
-                                <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>No Games In This Area</p>
-                                <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>Try Expanding Your Filters Or Search Radius.</p>
+                                <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>{cashStatus === 'all' ? 'No Games Match Your Filters' : 'No Confirmed Matches'}</p>
+                                <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>{cashStatus === 'all' ? 'Try Another Game Or Stake.' : 'Choose All Listings To Include Games Without Current Counts.'}</p>
                                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
                                     <DiscoveryNextSteps kind="cash" context="empty" title="No Live Game Nearby? Sit At A Table Now" />
                                 </div>
@@ -1564,16 +1468,16 @@ function LiveGamesFeed({
                                    `.lgf-venue-grid`, which collapses to one column <= 768px. */
                                 <>
                                 <div className="lgf-venue-grid" style={{ display: 'grid', gap: 14, paddingBottom: 24, alignItems: 'stretch' }}>
-                                    {mergedVenues.slice(0, Math.min(200, liveVisibleCount)).map((v, i) => renderLiveVenueCard(v, i))}
+                                    {mergedVenues.slice(0, liveVisibleCount).map((v, i) => renderLiveVenueCard(v, i))}
                                 </div>
-                                {mergedVenues.length > liveVisibleCount && liveVisibleCount < 200 && (
+                                {mergedVenues.length > liveVisibleCount && (
                                     <button
                                         type="button"
                                         className="lgf-show-more"
                                         onClick={() => setLiveVisibleCount((n) => n + PAGE_SIZE_LIVE)}
                                         style={{ marginBottom: 16 }}
                                     >
-                                        Show More Venues ({Math.min(200, mergedVenues.length) - liveVisibleCount} More)
+                                        Show More Venues ({mergedVenues.length - liveVisibleCount} More)
                                     </button>
                                 )}
                                 </>

@@ -341,6 +341,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
 
       const marker = L.marker(coords, {
         icon: venueIcon,
+        roomLogo: isTourStop || v.is_private || v.is_home_game || v.venue_type==='home_game' ? null : v.logo_url,
         zIndexOffset: isTourStop ? 500 : 0,
         keyboard: true,
         title: v.name || 'Poker venue',

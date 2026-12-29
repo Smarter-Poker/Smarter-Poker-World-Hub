@@ -1,5 +1,5 @@
 import Head from 'next/head';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from '../../styles/VenueIntegrityConsole.module.css';
 import { getSessionToken } from '../../src/lib/authUtils';
 import { adminFetch, buildAdminMfaHref, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
@@ -9,20 +9,26 @@ export async function getServerSideProps() {
   // A fixture-backed render path for local visual regression. It is impossible
   // to enable in production and never bypasses the API's real admin/MFA gate.
   if (process.env.NODE_ENV === 'development' && process.env.PNM_INTEGRITY_PREVIEW === '1') {
-    const [{ default: snapshot }, { buildVenueIntegrityQueue }] = await Promise.all([
+    const [{ default: snapshot }, { signalDetails }, { buildVenueIntegrityStateRows }] = await Promise.all([
       import('../../data/poker-venue-directory-snapshot.json'),
       import('../../src/lib/poker-near-me/venueIntegrityOperations'),
+      import('../../src/lib/poker-near-me/venueIntegrityState'),
     ]);
-    const previewRevision = new Date().toISOString();
-    const queue = buildVenueIntegrityQueue((snapshot.venues || []).map((venue) => ({
-      ...venue,
-      location_integrity_revision: previewRevision,
-    })));
+    const venues = snapshot.venues || [];
+    const index = new Map(venues.map(venue => [venue.id, venue]));
+    const records = buildVenueIntegrityStateRows(venues).filter(row => row.active);
+    const issues = records.map(row => {
+      const venue = index.get(row.venue_id);
+      return { ...row, ...venue, revision: row.revision || null, ...signalDetails(row, venue, 'all') };
+    });
+    const summary = { input: records.length, actionable: records.filter(row => row.primary_issue).length };
+    for (const [key] of FILTERS) {
+      summary[key] = issues.filter(row => row.issue_types.includes(key)).length;
+    }
     return {
       props: {
         previewQueue: {
-          summary: queue.summary,
-          issues: queue.issues,
+          summary, issues,
           recentCorrections: [],
           generatedAt: new Date().toISOString(),
         },
@@ -33,21 +39,24 @@ export async function getServerSideProps() {
 }
 
 const FILTERS = [
-  ['all', 'All signals'],
-  ['conflict', 'Held'],
-  ['missing', 'Missing'],
-  ['duplicate', 'Duplicates'],
-  ['unverified', 'Boundary pending'],
-  ['incomplete', 'Incomplete'],
-  ['stale', 'Stale sources'],
+  ['all', 'Indexed Issues', 'Records To Review'],
+  ['unmapped', 'Off Map', 'Location Check'],
+  ['conflict', 'State Conflicts', 'Outside Boundary'],
+  ['missing', 'Missing Pins', 'Need Coordinates'],
+  ['unverified', 'Unverified', 'Boundary Pending'],
+  ['duplicate', 'Duplicate Rows', 'Identity Groups'],
+  ['incomplete', 'Incomplete', 'Directory Fields'],
+  ['logo', 'Missing Logo', 'Source Logo URL'],
+  ['hours', 'Missing Hours', 'No Hours Listed'],
+  ['feed', 'Feed Errors', 'Scrape Failed'],
+  ['stale', 'Stale Sources', 'Over 30 Days Or Undated'],
 ];
 
 const MISSING_FIELD_FILTERS = [
-  ['all', 'All Missing Fields'],
   ['photo', 'Missing Photo'],
   ['phone', 'Missing Phone'],
   ['website', 'Missing Website'],
-  ['hours', 'Missing Hours'],
+  ['address', 'Missing Address'],
 ];
 
 function readAccessToken() {
@@ -61,12 +70,14 @@ function readAccessToken() {
 }
 
 function issueLabel(type) {
-  return ({ conflict: 'Held', missing: 'Missing', duplicate: 'Duplicate', unverified: 'Boundary pending', incomplete: 'Incomplete', stale: 'Stale source' })[type] || type;
+  return ({ hours: 'Hours', logo: 'Logo', feed: 'Feed Error', unmapped: 'Off Map', conflict: 'Held', missing: 'Missing', duplicate: 'Duplicate', unverified: 'Boundary pending', incomplete: 'Incomplete', stale: 'Stale source' })[type] || type;
 }
 
 function formatAge(value) {
   if (!value) return 'revision unavailable';
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+  const recorded = new Date(value).getTime();
+  if (!Number.isFinite(recorded) || recorded > Date.now()) return 'time unavailable';
+  const minutes = Math.round((Date.now() - recorded) / 60000);
   if (minutes < 1) return 'updated just now';
   if (minutes < 60) return `updated ${minutes}m ago`;
   const hours = Math.round(minutes / 60);
@@ -88,7 +99,7 @@ function formFromIssue(issue) {
     logo_url: issue?.logo_url || '',
     source_url: '',
     confidence: '0.85',
-    canonical_venue_id: issue?.related_ids?.[0] || '',
+    canonical_venue_id: '',
     reason: '',
   };
 }
@@ -98,7 +109,8 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
     ? { loading: false, error: '', ...previewQueue }
     : { loading: true, error: '', summary: null, issues: [], recentCorrections: [], recentEnrichments: [], recentRetirements: [], pagination: null, generatedAt: null });
   const [status, setStatus] = useState('all');
-  const [missingFieldFilter, setMissingFieldFilter] = useState('all');
+  const requestNumber = useRef(0);
+  const correctionPanel = useRef(null);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(formFromIssue(null));
@@ -107,7 +119,9 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   const [needsMfaAction, setNeedsMfaAction] = useState(false);
   const [needsMfaEnroll, setNeedsMfaEnroll] = useState(false);
 
-  const loadQueue = useCallback(async ({ preserveSelection = false, page = 1 } = {}) => {
+  const loadQueue = useCallback(async ({ preserveSelection = null, page = 1 } = {}) => {
+    const request = ++requestNumber.current;
+    if (!preserveSelection) setSelected(null);
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
       const params = new URLSearchParams({ pageSize: '100', page: String(page), status });
@@ -115,10 +129,14 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       const { response, redirected } = await adminFetch(`/api/admin/venue-integrity?${params}`, {
         redirectPath: '/admin/venue-integrity',
       });
-      if (redirected || !response) return;
+      if (redirected) return;
+      if (!response) throw new Error('Registry Request Unavailable. Reload The Queue To Check Its Status.');
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || `Queue request failed (${response.status})`);
-      const nextIssues = payload.issues || [];
+      if (request !== requestNumber.current) return;
+      if (!response.ok || !payload.summary || !Array.isArray(payload.issues)) {
+        throw new Error(payload.error || `Queue request failed (${response.status})`);
+      }
+      const nextIssues = payload.issues;
       setState({
         loading: false,
         error: '',
@@ -130,63 +148,70 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
         pagination: payload.pagination || null,
         generatedAt: payload.generated_at,
       });
-      if (!preserveSelection) {
-        setSelected(null);
-        setForm(formFromIssue(null));
-      } else {
-        setSelected((currentSelected) => {
-          if (!currentSelected) return null;
-          const refreshed = nextIssues.find((item) => String(item.id) === String(currentSelected.id)) || null;
-          if (refreshed) {
-            setForm(formFromIssue(refreshed));
-          }
-          return refreshed;
-        });
-      }
+      const refreshed = nextIssues.find(item => preserveSelection != null &&
+        String(item.id) === String(preserveSelection)) || null;
+      setSelected(refreshed);
+      setForm(formFromIssue(refreshed));
     } catch (error) {
-      setState((current) => ({ ...current, loading: false, error: error?.message || 'Unable to load venue integrity queue' }));
+      if (request !== requestNumber.current) return;
+      setSelected(null);
+      setState((current) => ({ ...current, summary: null, issues: [], pagination: null, generatedAt: null,
+        recentCorrections: [], recentEnrichments: [], recentRetirements: [], loading: false, error: error?.message || 'Unable to load venue integrity queue' }));
     }
   }, [search, status]);
 
   useEffect(() => {
     if (previewQueue) return undefined;
     const timer = pacedTimeout(VENUE_INTEGRITY_QUEUE, () => loadQueue(), 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestNumber.current++;
+    };
   }, [loadQueue, previewQueue]);
 
   const visibleIssues = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const base = !previewQueue
-      ? state.issues
-      : state.issues.filter((issue) => {
-          if (status !== 'all' && !(issue.issue_types || [issue.issue_type]).includes(status)) return false;
-          if (!term) return true;
-          return [issue.id, issue.name, issue.address, issue.city, issue.state].some((value) => String(value ?? '').toLowerCase().includes(term));
-        });
-    if (missingFieldFilter === 'all') return base;
-    return base.filter((issue) => {
-      const fields = Array.isArray(issue?.missing_fields)
-        ? issue.missing_fields.map((f) => String(f || '').toLowerCase())
-        : [];
-      if (missingFieldFilter === 'photo') {
-        return fields.some((f) => f.includes('photo') || f.includes('logo') || f.includes('image')) || (!issue.profile_photo_url && !issue.cover_photo_url && !issue.logo_url);
-      }
-      if (missingFieldFilter === 'phone') return fields.includes('phone') || !issue.phone;
-      if (missingFieldFilter === 'website') return fields.includes('website') || !issue.website;
-      if (missingFieldFilter === 'hours') return fields.some((f) => f.includes('hour')) || (!issue.hours && !issue.hours_weekday);
-      return true;
-    });
-  }, [previewQueue, search, state.issues, status, missingFieldFilter]);
+    if (!previewQueue) return state.issues;
+    return state.issues.filter(issue => {
+      if (status === 'all' && !issue.primary_issue) return false;
+      const field = status === 'photo' ? 'artwork' : status;
+      if (status !== 'all' && !(issue.issue_types || [issue.issue_type]).includes(status)
+          && !issue.missing_fields?.includes(field)) return false;
+      return !term || [issue.id, issue.name, issue.address, issue.city, issue.state]
+        .some(value => String(value ?? '').toLowerCase().includes(term));
+    }).map(issue => issue.issue_types?.includes(status) ? { ...issue, issue_type: status } : issue);
+  }, [previewQueue, search, state.issues, status]);
+
+  function switchQueue(nextStatus, nextSearch) {
+    if (status === nextStatus && search === nextSearch) return;
+    requestNumber.current++;
+    setSelected(null);
+    setForm(formFromIssue(null));
+    setNotice('');
+    if (!previewQueue) setState(current => ({ ...current, loading: true, error: '', pagination: null }));
+    setStatus(nextStatus);
+    setSearch(nextSearch);
+  }
 
   function selectIssue(issue) {
     setSelected(issue);
     setForm(formFromIssue(issue));
+    correctionPanel.current?.focus({preventScroll:true});
+    correctionPanel.current?.scrollIntoView({block:'nearest'});
     setNotice('');
+  }
+
+  function recordChange(payload, message) {
+    setSelected(null);
+    setForm(formFromIssue(null));
+    setNotice(payload.index_current === false
+      ? 'Saved. The Queue Could Not Refresh. Use Rescan Registry Before Making Further Changes.'
+      : message);
   }
 
   async function submitCorrection(event) {
     event.preventDefault();
-    if (!selected || selected.issue_type === 'duplicate') return;
+    if (!selected || state.loading || saving || selected.issue_type === 'duplicate' || previewQueue) return;
     setSaving(true);
     setNotice('');
     try {
@@ -200,7 +225,8 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
           ...form,
         }),
       });
-      if (redirected || !response) return;
+      if (redirected) return;
+      if (!response) throw new Error('Registry Request Unavailable. Reload The Queue To Check Its Status.');
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -212,7 +238,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       }
       setNeedsMfaAction(false);
       setNeedsMfaEnroll(false);
-      setNotice(`${selected.name} is now ${payload.location_quality?.status || 'verified'} and eligible for the next directory refresh.`);
+      recordChange(payload, `${selected.name} is now ${payload.location_quality?.status || 'verified'} and eligible for the next directory refresh.`);
       await loadQueue();
     } catch (error) {
       setNotice(error?.message || 'Correction could not be applied');
@@ -223,7 +249,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   async function submitEnrichment(event) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || state.loading || saving || previewQueue) return;
     setSaving(true);
     setNotice('');
     try {
@@ -233,7 +259,8 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: selected.id, expected_revision: selected.revision, ...form }),
       });
-      if (redirected || !response) return;
+      if (redirected) return;
+      if (!response) throw new Error('Registry Request Unavailable. Reload The Queue To Check Its Status.');
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -245,7 +272,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       }
       setNeedsMfaAction(false);
       setNeedsMfaEnroll(false);
-      setNotice(`${selected.name} enrichment was applied and recorded with source evidence.`);
+      recordChange(payload, `${selected.name} enrichment was applied and recorded with source evidence.`);
       await loadQueue();
     } catch (error) {
       setNotice(error?.message || 'Enrichment could not be applied');
@@ -255,7 +282,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   }
 
   async function retireDuplicate() {
-    if (!selected) return;
+    if (!selected || state.loading || saving || previewQueue || !selected.related_ids?.some(id => String(id) === form.canonical_venue_id)) return;
     setSaving(true);
     setNotice('');
     try {
@@ -269,7 +296,8 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
           expected_revision: selected.revision, reason: form.reason,
         }),
       });
-      if (redirected || !response) return;
+      if (redirected) return;
+      if (!response) throw new Error('Registry Request Unavailable. Reload The Queue To Check Its Status.');
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -281,7 +309,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       }
       setNeedsMfaAction(false);
       setNeedsMfaEnroll(false);
-      setNotice(`Venue ${selected.id} now permanently redirects to canonical venue ${form.canonical_venue_id}.`);
+      recordChange(payload, `Venue ${selected.id} now permanently redirects to canonical venue ${form.canonical_venue_id}.`);
       await loadQueue();
     } catch (error) {
       setNotice(error?.message || 'Duplicate retirement could not be applied');
@@ -301,7 +329,8 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'refresh' }),
       });
-      if (redirected || !response) return;
+      if (redirected) return;
+      if (!response) throw new Error('Registry Request Unavailable. Reload The Queue To Check Its Status.');
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -322,10 +351,12 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
     }
   }
 
-  const summary = state.summary || { input: 0, actionable: 0, conflict: 0, missing: 0, duplicate: 0, unverified: 0, incomplete: 0, stale: 0 };
+  const summary = state.summary || {};
+  const queueLabel = [...FILTERS, ...MISSING_FIELD_FILTERS].find(([key]) => key === status)?.[1];
   const isDuplicate = selected?.issue_type === 'duplicate';
   const needsLocation = !!selected?.issue_types?.some((type) => ['conflict', 'missing', 'unverified'].includes(type));
-  const needsEnrichment = !!selected?.issue_types?.some((type) => ['incomplete', 'stale'].includes(type));
+  const needsEnrichment = !!selected?.issue_types?.some((type) => ['incomplete', 'stale', 'logo'].includes(type));
+  const matched = state.pagination?.total ?? visibleIssues.length;
   const recentEnrichments = state.recentEnrichments || [];
   const recentRetirements = state.recentRetirements || [];
 
@@ -344,7 +375,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
             <div className={styles.heroCopy}>
               <div>
                 <h1>Venue Integrity Operations</h1>
-                <p>Quarantined Map Signals, Missing Coordinates And Duplicate Identities-Resolved Through One Auditable Control Surface.</p>
+                <p>Choose A Queue To See Matching Rooms. Counts Overlap When A Room Has Several Issues.</p>
                 <nav className={styles.opsNav} aria-label="Venue Operations Navigation">
                   <a className={`${styles.opsNavLink} ${styles.opsNavActive}`} href="/admin/venue-integrity" aria-current="page">Venue Integrity</a>
                   <a className={styles.opsNavLink} href="/admin/venue-reports">Venue Reports &amp; Hygiene</a>
@@ -352,49 +383,47 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
                   <a className={styles.opsNavLink} href="/hub/poker-near-me/map">Live Map</a>
                 </nav>
               </div>
-              <div className={styles.livePlate} data-queue-health={summary.actionable ? 'attention' : 'clear'}>
+              <div className={styles.livePlate} data-queue-health={state.summary && !summary.actionable ? 'clear' : 'attention'}>
                 <span className={styles.liveDot} />
-                <div><strong>{summary.actionable}</strong><small>Signals Require Attention</small></div>
+                <div><strong>{summary.input ?? (state.error ? 'N/A' : '…')}</strong><small>Active Registry Records</small></div>
               </div>
             </div>
           </div>
         </header>
 
         <section className={styles.console}>
-          <div className={styles.metricRail} aria-label="Venue integrity summary">
-            <div><small>Active Registry</small><strong>{summary.input}</strong><span>Source Records</span></div>
-            <div className={styles.critical}><small>Held From Map</small><strong>{summary.conflict}</strong><span>State Conflicts</span></div>
-            <div><small>Coordinates Missing</small><strong>{summary.missing}</strong><span>Cannot Be Mapped</span></div>
-            <div><small>Duplicate Rows</small><strong>{summary.duplicate}</strong><span>{summary.duplicate_groups || 0} Identity Groups</span></div>
-            <div><small>Coverage Pending</small><strong>{summary.unverified}</strong><span>Boundary Unavailable</span></div>
-            <div><small>Profiles Incomplete</small><strong>{summary.incomplete}</strong><span>Missing Directory Fields</span></div>
-            <div><small>Sources Stale</small><strong>{summary.stale}</strong><span>Older Than 30 Days</span></div>
+          <div className={styles.metricRail} role="group" aria-label="Venue integrity summary">
+            {FILTERS.map(([key, label, detail]) => {
+              const total = summary[key === 'all' ? 'actionable' : key];
+              const detailText = key === 'duplicate' && summary.duplicate_groups != null
+                ? summary.duplicate_groups + ' ' + detail : detail;
+              return (
+                <button type="button" key={key} aria-pressed={status === key} disabled={saving}
+                  onClick={() => switchQueue(key, '')}>
+                  <small>{label}</small><strong>{total ?? (state.error ? 'N/A' : '…')}</strong><span>{detailText}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className={styles.toolbar}>
-            <div className={styles.segmented} role="group" aria-label="Filter integrity issues">
-              {FILTERS.map(([value, label]) => (
-                <button key={value} type="button" className={status === value ? styles.activeSegment : ''} onClick={() => setStatus(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
             <label className={styles.search}>
               <span>Search</span>
-              <input value={search} onChange={(event) => setSearch(event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }} placeholder="Venue, city, state or ID" />
+              <input disabled={saving} value={search} onChange={(event) => switchQueue(status, event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); switchQueue(status, ''); } }} placeholder="Venue, city, state or ID" />
             </label>
-            <button type="button" className={styles.refresh} onClick={() => loadQueue({ preserveSelection: true })} disabled={state.loading}>Reload Queue</button>
-            {!previewQueue && <button type="button" className={styles.refresh} onClick={refreshIndex} disabled={saving}>Rescan Registry</button>}
+            {!previewQueue && <button type="button" className={styles.refresh} onClick={() => loadQueue({ preserveSelection: selected?.id, page: state.pagination?.page || 1 })} disabled={state.loading || saving}>Reload Queue</button>}
+            {!previewQueue && <button type="button" className={styles.refresh} onClick={refreshIndex} disabled={saving || state.loading}>Rescan Registry</button>}
           </div>
-          {(status === 'all' || status === 'incomplete') && (
             <div className={styles.toolbar} style={{ marginTop: '-6px' }} role="group" aria-label="Filter by missing directory fields">
               <div className={styles.segmented}>
                 {MISSING_FIELD_FILTERS.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
-                    className={missingFieldFilter === value ? styles.activeSegment : ''}
-                    onClick={() => setMissingFieldFilter(value)}
+                    className={status === value ? styles.activeSegment : ''}
+                    aria-pressed={status === value}
+                    disabled={saving}
+                    onClick={() => switchQueue(status === value ? 'all' : value, '')}
                   >
                     {label}
                   </button>
@@ -402,7 +431,6 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               </div>
               <a className={styles.refresh} href="/admin/venue-reports?tab=hygiene">Open Hygiene Audit ↗</a>
             </div>
-          )}
 
           {state.error && <div className={styles.error} role="alert">{state.error}</div>}
           {notice && (
@@ -427,20 +455,23 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
           <div className={styles.workspace}>
             <section className={styles.queue} aria-label="Venue remediation queue">
               <div className={styles.panelHeader}>
-                <div><span>Operational Queue</span><strong>{visibleIssues.length} Visible</strong></div>
-                <small>{state.generatedAt ? `Assessed ${formatAge(state.generatedAt).replace('updated ', '')}` : 'Live assessment'}</small>
+                <div aria-live="polite"><span>{queueLabel}</span><strong>{state.loading ? 'Loading' : state.error ? 'Unavailable' : matched + (matched === 1 ? ' Match' : ' Matches')}</strong></div>
+                <small>{state.generatedAt ? `Loaded ${formatAge(state.generatedAt).replace('updated ', '')}` : ''}</small>
               </div>
               <div className={styles.queueList}>
                 {state.loading && <div className={styles.empty}>Scanning Venue Boundaries And Identity Keys…</div>}
-                {!state.loading && visibleIssues.length === 0 && (
-                  <div className={styles.empty}><strong>Signal Path Clear</strong><span>No Records Match This Queue View.</span></div>
+                {!state.loading && !state.error && visibleIssues.length === 0 && (
+                  <div className={styles.empty}>
+                    <strong>No Matching Venues</strong>
+                    {(status !== 'all' || search) && <button type="button" className={styles.refresh} onClick={() => switchQueue('all', '')}>Show Indexed Issues</button>}
+                  </div>
                 )}
                 {!state.loading && visibleIssues.map((issue) => (
                   <button
                     type="button"
                     key={`${issue.issue_type}-${issue.id}`}
                     className={`${styles.issue} ${selected?.id === issue.id ? styles.selectedIssue : ''}`}
-                    onClick={() => selectIssue(issue)}
+                    disabled={saving} onClick={() => selectIssue(issue)}
                     aria-pressed={selected?.id === issue.id}
                   >
                     <span className={`${styles.issueCode} ${styles[issue.issue_type]}`}>{issueLabel(issue.issue_type)}</span>
@@ -459,21 +490,21 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               </div>
               {state.pagination?.pages > 1 && (
                 <div className={styles.toolbar} aria-label="Queue pagination">
-                  <button type="button" className={styles.refresh} disabled={state.loading || state.pagination.page <= 1} onClick={() => loadQueue({ page: state.pagination.page - 1 })}>Previous</button>
+                  <button type="button" className={styles.refresh} disabled={state.loading || saving || state.pagination.page <= 1} onClick={() => loadQueue({ page: state.pagination.page - 1 })}>Previous</button>
                   <span>Page {state.pagination.page} Of {state.pagination.pages} · {state.pagination.total} Records</span>
-                  <button type="button" className={styles.refresh} disabled={state.loading || state.pagination.page >= state.pagination.pages} onClick={() => loadQueue({ page: state.pagination.page + 1 })}>Next</button>
+                  <button type="button" className={styles.refresh} disabled={state.loading || saving || state.pagination.page >= state.pagination.pages} onClick={() => loadQueue({ page: state.pagination.page + 1 })}>Next</button>
                 </div>
               )}
             </section>
 
-            <aside className={styles.repair} aria-label="Correction workspace">
+            <aside ref={correctionPanel} tabIndex={-1} className={styles.repair} aria-label="Correction workspace">
               <div className={styles.panelHeader}>
                 <div><span>Correction Bay</span><strong>{selected ? `Venue ${selected.id}` : 'Standby'}</strong></div>
                 <small>{selected ? formatAge(selected.revision) : 'Select a signal'}</small>
               </div>
               {!selected && (
                 <div className={styles.repairStandby}>
-                  <span aria-hidden="true">⌖</span>
+
                   <strong>Select A Queue Record</strong>
                   <p>Inspect Its Source Coordinates, Then Apply A Boundary-Verified Correction With A Permanent Audit Reason.</p>
                 </div>
@@ -482,11 +513,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
                 <div className={styles.duplicatePanel}>
                   <span className={styles.issueCode}>Identity Merge</span>
                   <h2>{selected.name}</h2>
-                  <p>This Row Shares Its Normalized Identity With {selected.related_ids.length} Source Record(S). Retirement Preserves Every Referenced Schedule, Claim And Review, Suppresses This Alias, And Installs A Permanent Canonical Redirect.</p>
-                  <div className={styles.related}>Related IDs: {selected.related_ids.join(', ') || 'none reported'}</div>
+                  <p>This Row Shares Its Normalized Identity With {selected.related_ids?.length || 0} Source Record(S). Retirement Preserves Every Referenced Schedule, Claim And Review, Suppresses This Alias, And Installs A Permanent Canonical Redirect.</p>
+                  <div className={styles.related}>
+                    {(selected.related_ids || []).map(id => <a key={id} href={`/hub/venues/${id}`} target="_blank" rel="noreferrer">Compare Venue {id} ↗</a>)}
+                  </div>
                   <label><span>Canonical Venue ID</span><input inputMode="numeric" value={form.canonical_venue_id} onChange={(event) => setForm({ ...form, canonical_venue_id: event.target.value })} /></label>
                   <label><span>Audit Reason</span><textarea required minLength={12} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="Compared source identities and selected the canonical record…" /></label>
-                  <button className={styles.commit} type="button" onClick={retireDuplicate} disabled={saving || !form.canonical_venue_id || form.reason.trim().length < 12}>{saving ? 'Retiring alias…' : 'Retire into canonical venue'}</button>
+                  <button className={styles.commit} type="button" onClick={retireDuplicate} disabled={previewQueue != null || state.loading || saving || !selected.revision || !selected.related_ids?.some(id => String(id) === form.canonical_venue_id) || form.reason.trim().length < 12}>{saving ? 'Retiring alias…' : 'Retire into canonical venue'}</button>
                   <a href={`/hub/venues/${selected.id}`} target="_blank" rel="noreferrer">Inspect Public Venue ↗</a>
                 </div>
               )}
@@ -495,6 +528,14 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
                   <div className={styles.formTitle}>
                     <div><span className={`${styles.issueCode} ${styles[selected.issue_type]}`}>{issueLabel(selected.issue_type)}</span><h2>{selected.name}</h2></div>
                     <a href={`/hub/venues/${selected.id}`} target="_blank" rel="noreferrer">Public Record ↗</a>
+                  </div>
+                  <div className={styles.safetyNote}>
+                    <span>Index Check</span> {formatAge(selected.assessed_at)}.
+                    {selected.last_scraped_at && <p>Last Scrape {formatAge(selected.last_scraped_at).replace('updated ', '')}</p>}
+                    {selected.location_reason && <p>{selected.location_reason}</p>}
+                    {selected.issue_types?.includes('feed') && <p>Scrape Failed. Check The Venue Source Before Relying On Its Schedule.</p>}
+                    {selected.issue_types?.includes('hours') && <p>Hours Are Missing. Confirm Weekday And Weekend Hours With The Room.</p>}
+                    <a className={styles.opsNavLink} href="/admin/venue-reports?tab=gaps">Review Directory Gaps</a>
                   </div>
                   {needsLocation && (
                     <form className={styles.form} onSubmit={submitCorrection}>
@@ -509,7 +550,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
                       </div>
                       <label><span>Location Audit Reason</span><textarea required minLength={12} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="Boundary source checked and reason for correction…" /></label>
                       <div className={styles.safetyNote}><span>Atomic Write</span> The Venue Revision Is Checked Again Before Coordinates Change. Every Correction Stores Before/After Evidence And The Acting Admin.</div>
-                      <button className={styles.commit} type="submit" disabled={saving || form.reason.trim().length < 12 || !selected.revision}>{saving ? 'Verifying and applying…' : 'Verify boundary & commit'}</button>
+                      <button className={styles.commit} type="submit" disabled={previewQueue != null || state.loading || saving || form.reason.trim().length < 12 || !selected.revision}>{saving ? 'Verifying and applying…' : 'Verify boundary & commit'}</button>
                     </form>
                   )}
                   {needsEnrichment && (
@@ -527,7 +568,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
                         <label><span>Confidence (0-1)</span><input required inputMode="decimal" value={form.confidence} onChange={(event) => setForm({ ...form, confidence: event.target.value })} /></label>
                       </div>
                       <label><span>Enrichment Audit Reason</span><textarea required minLength={12} maxLength={500} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="Official source reviewed and fields verified…" /></label>
-                      <button className={styles.commit} type="submit" disabled={saving || !form.source_url || form.reason.trim().length < 12}>{saving ? 'Recording evidence…' : 'Apply enrichment with evidence'}</button>
+                      <button className={styles.commit} type="submit" disabled={previewQueue != null || state.loading || saving || !selected.revision || !form.source_url || form.reason.trim().length < 12}>{saving ? 'Recording evidence…' : 'Apply enrichment with evidence'}</button>
                     </form>
                   )}
                 </div>
@@ -535,6 +576,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
             </aside>
           </div>
 
+          {state.summary && <>
           <section className={styles.history} aria-label="Recent venue integrity corrections">
             <div className={styles.panelHeader}>
               <div><span>Immutable Audit Trail</span><strong>Recent Verified Corrections</strong></div>
@@ -574,6 +616,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               ))}
             </div>
           </section>
+          </>}
         </section>
       </main>
     </>

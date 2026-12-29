@@ -110,7 +110,7 @@ function roomClock(zone, time) {
   } catch { return NaN; }
 }
 
-function startInstant(zone, wall) {
+export function tournamentStartInstant(zone, wall) {
   const key = zone + ':' + wall;
   if (starts.has(key)) return starts.get(key);
   const options = new Set();
@@ -184,7 +184,7 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
     if (delta > 720) date -= DAY;
     if (delta < -720) date += DAY;
   }
-  const start = startInstant(zone, date + minutes * MINUTE);
+  const start = tournamentStartInstant(zone, date + minutes * MINUTE);
   if (!Number.isFinite(start)) return inactive();
   const until = Math.ceil((start - now.getTime()) / MINUTE);
   if (until > 0) return until <= 180

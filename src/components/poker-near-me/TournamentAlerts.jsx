@@ -4,9 +4,10 @@
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
+import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
-import { normalizeGameName } from './normalize-game';
+import { weekdayOfIsoDate } from '../../lib/poker-near-me/pnmToday.mjs';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
@@ -57,64 +58,26 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     return json.prefs;
 }
 
-/**
- * Normalize a tournament day_of_week value to a 'Sun'..'Sat' abbreviation.
- * The API emits mixed-case names ('saturday', 'MONDAY'), the literal 'Daily'
- * for recurring events, and raw date strings for charity / tour / home rows,
- * so exact-string comparison against the DAYS constants never matched.
- * Returns 'DAILY' for always-on events and null when nothing can be resolved.
- */
-function normalizeDayToken(value) {
-    if (value == null) return null;
-    const raw = String(value).trim();
-    if (!raw) return null;
-    const lower = raw.toLowerCase();
-    if (lower === 'daily' || lower === 'everyday' || lower === 'every day') return 'DAILY';
-
-    // ISO date ('2026-03-05' / '2026-03-05T18:00:00Z') — parse as a calendar
-    // date so a timezone offset cannot shift it to the previous weekday.
-    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (isoMatch) {
-        const dt = new Date(Date.UTC(+isoMatch[1], +isoMatch[2] - 1, +isoMatch[3]));
-        if (!Number.isNaN(dt.getTime())) return DAYS[dt.getUTCDay()];
-    }
-
-    const idx = DAYS.findIndex(d => lower.startsWith(d.toLowerCase()));
-    if (idx >= 0) return DAYS[idx];
-
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) return DAYS[parsed.getDay()];
-    return null;
+function MatchCalendarLinks({ event }) {
+    const href = calendarLinkForMatch(event);
+    if (!href) return null;
+    return (
+        <span className="ta-match-links">
+            <a href={href} className="ta-chip small">Calendar (ICS)</a>
+            <a href={buildWebcalFeedUrl(href)} className="ta-chip small">Subscribe Live</a>
+        </span>
+    );
 }
 
 function matchesTournament(prefs, tournament, userLocation, venueCoords) {
-    if (!prefs || !prefs.enabled) return false;
-    // Game type filter — normalize both sides so 'NLH' matches "No Limit Hold'em",
-    // 'Omaha Hi-Lo' matches "PLO8"/"Omaha 8", etc. (substring matching failed here).
-    if ((prefs.gameTypes || []).length > 0) {
-        const tType = normalizeGameName(tournament.game_type || tournament.game || '').type;
-        const matchesType = prefs.gameTypes.some(g => {
-            const pType = normalizeGameName(g).type;
-            if (tType === pType) return true;
-            // Family matches: a 'Stud' alert covers Stud Hi-Lo too
-            if (pType === 'Stud' && tType === 'Stud8') return true;
-            return false;
-        });
-        if (!matchesType) return false;
-    }
+    if (!prefs?.enabled || !alertGameMatches(prefs.gameTypes,tournament.game_type)) return false;
     // Buy-in range
     const buyIn = tournament.buy_in ?? tournament.buyin;
     if ((prefs.minBuyin !== '' || prefs.maxBuyin !== '') && (buyIn == null || !String(buyIn).trim() || !Number.isFinite(Number(buyIn)))) return false;
     if (prefs.minBuyin !== '' && Number(buyIn) < Number(prefs.minBuyin)) return false;
     if (prefs.maxBuyin !== '' && Number(buyIn) > Number(prefs.maxBuyin)) return false;
-    // Day filter — normalize both sides ('saturday'/'MONDAY'/'Daily'/date strings
-    // vs the 'Sun'..'Sat' chips). 'Daily' events always match.
-    if ((prefs.days || []).length > 0 && prefs.days.length < 7) {
-        const tDay = tournament.day_of_week != null && String(tournament.day_of_week).trim()
-            ? normalizeDayToken(tournament.day_of_week)
-            : DAYS[new Date().getDay()];
-        if (!tDay || (tDay !== 'DAILY' && !prefs.days.includes(tDay))) return false;
-    }
+    // A dated Daily listing only qualifies on the weekday it actually starts.
+    if (prefs.days?.length && !prefs.days.includes(weekdayOfIsoDate(tournament.event_date)?.slice(0,3))) return false;
     return withinAlertRadius(userLocation, tournament, venueCoords, prefs.distanceMi);
 }
 
@@ -297,7 +260,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             const lat = v?.latitude ?? v?.lat;
             const lng = v?.longitude ?? v?.lng;
             if (v?.id != null && lat != null && lng != null) {
-                map.set(String(v.id), { lat, lng });
+                map.set(String(v.id), { lat, lng, timezone:v.timezone, state:v.state, venue_type:v.venue_type, is_private:v.is_private, is_home_game:v.is_home_game });
             }
         });
         return map;
@@ -347,13 +310,23 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
         window.addEventListener('pnm:alert-area-saved', saved);
         return () => window.removeEventListener('pnm:alert-area-saved', saved);
     }, [account]);
+    const [previewTime, setPreviewTime] = useState(Date.now);
+    useEffect(() => {
+        if (!loaded || !prefs.enabled || !dailyTournaments.length || typeof document === 'undefined') return;
+        const tick = () => { if (!document.hidden) setPreviewTime(Date.now()); };
+        tick();
+        const timer = setInterval(tick, 30000);
+        document.addEventListener('visibilitychange', tick);
+        return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+    }, [loaded, prefs.enabled, dailyTournaments]);
     // Keep the rendered list and the notification tied to the same area.
     // Waiting for an effect here briefly exposed rows from the previous radius.
     const matches = useMemo(() => {
         if (!loaded || !prefs.enabled || !center || !dailyTournaments.length) return EMPTY_LIST;
         const filters = searchRadius ? {...prefs, distanceMi:searchRadius} : prefs;
-        return dailyTournaments.filter(t => matchesTournament(filters, t, center, venueCoords));
-    }, [loaded, prefs, searchRadius, dailyTournaments, center, venueCoords]);
+        const local = dailyTournaments.filter(t => matchesTournament(filters, t, center, venueCoords));
+        return upcomingAlertMatches(local, venueCoords, Math.max(previewTime, Date.now()));
+    }, [loaded, prefs, searchRadius, dailyTournaments, center, venueCoords, previewTime]);
 
     useEffect(() => {
         const matched = matches;
@@ -365,7 +338,8 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
 
         let cancelled = false;
         const claimDisplay = () => {
-            if (cancelled || displayClaimed.current || window.Notification?.permission !== 'granted') return false;
+            if (cancelled || displayClaimed.current || window.Notification?.permission !== 'granted' ||
+                upcomingAlertMatches(matched, venueCoords, Date.now()).length !== matched.length) return false;
             displayClaimed.current = true;
             return true;
         };
@@ -374,7 +348,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             if (!cancelled) setNotificationError('Could Not Show This Alert. Check Device Notifications And Try Again.');
         });
         return () => { cancelled = true; };
-    }, [matches, prefs.pushEnabled, digest, loaded, requesting, account]);
+    }, [matches, prefs.pushEnabled, digest, loaded, requesting, account, venueCoords]);
 
     const toggleGameType = (type) => {
         setPrefs(p => ({
@@ -507,6 +481,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                     {showHistory ? 'Hide Alert History' : 'Alert History'}
                     <PokerNearMeConsoleIcon name="back" className={'pnm-console-tool__disclosure' + (showHistory ? ' is-open' : '')} />
                 </button>
+                <a className="pnm-console-cta" href="/hub/settings/notifications">Device Push And Quiet Hours</a>
                 {showHistory && <DigestHistory account={account} authToken={authToken} active={!!digest} />}
             </>}
 
@@ -515,7 +490,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                 <div className="ta-matches-banner">
                     <div className="ta-matches-pulse" />
                     <PokerNearMeConsoleIcon name="calendar" />
-                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'Matching Tournaments' : 'Matching Tournament'} · Preview</span>
+                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'Matching Tournaments' : 'Matching Tournament'} · Next 24 Hours</span>
                 </div>
             )}
 
@@ -612,22 +587,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                                     {t.start_time && <span> · {t.start_time}</span>}
                                     {t.day_of_week && <span> · {t.day_of_week}</span>}
                                 </span>
-                                {t.venue_id && /^\d+$/.test(String(t.venue_id)) && (
-                                    <span className="ta-match-links">
-                                        <a
-                                            href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
-                                            className="ta-chip small"
-                                        >
-                                            Calendar (ICS)
-                                        </a>
-                                        <a
-                                            href={buildWebcalFeedUrl(`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`)}
-                                            className="ta-chip small"
-                                        >
-                                            Subscribe Live
-                                        </a>
-                                    </span>
-                                )}
+                                <MatchCalendarLinks event={t} />
                             </div>
                         </div>
                     ))}

@@ -178,6 +178,7 @@ export default function VenueMap({
   mapControls,
   allowFullscreen = true,
   onSearchBounds = null,
+  daylight = false,
   rememberView = false,
 }) {
   // A state-only location has no coordinates: it filters the list, it is never a pin.
@@ -338,6 +339,7 @@ export default function VenueMap({
     const session = createPokerMapSession({
       L,
       container,
+      tileStyle: rememberView ? 'dark_all' : 'dark_nolabels',
       onTileStatus: ({ status }) => { if (sessionActive) setTileStatus(status); },
       mapOptions: {
         maxBounds: usBounds.pad(0.05),
@@ -634,6 +636,7 @@ export default function VenueMap({
       // zIndexOffset below, so tour pins now render at their real position.
       const marker = L.marker(venueCoords, {
         icon: finalIcon,
+        roomLogo: isTourStop || venue.is_private || venue.is_home_game || venue.venue_type==='home_game' ? null : venue.logo_url,
         zIndexOffset: isTourStop ? 1000 : isFav ? 500 : 0,
         keyboard: true,
         title: venue.name || 'Poker venue',
@@ -863,6 +866,17 @@ export default function VenueMap({
   // dossiers use. A page that forces one uniform venue colour gets that
   // colour in its key too, so the legend never describes colours the map
   // is not showing.
+  // Tone belongs to the street tiles only. Venue art, attribution and the
+  // user's camera remain intact when switching between night and daylight.
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapInstanceRef.current;
+    for (const key of ['tilePane', 'pnmReferencePane']) {
+      const pane = map?.getPane?.(key);
+      if (pane) pane.style.filter = daylight ? 'invert(1) contrast(1.08)' : '';
+    }
+  }, [mapReady, daylight]);
+
   const legendItems = POKER_MAP_LEGEND_ITEMS.map((item) => (
     normalizedUniformColor && item.type !== 'tour_stop'
       ? { ...item, color: normalizedUniformColor }

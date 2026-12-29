@@ -10,7 +10,8 @@ import { TOURNAMENT_ALERTS_SAVE } from '../../../src/lib/requestPace/pacedRouteB
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
-import { venueTodayIso } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { alertGameMatches, alertOccurrences } from '../../../src/lib/poker-near-me/alertWindow.mjs';
+import { milesFrom } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -65,17 +66,6 @@ function isSchemaMissing(error) {
     // PGRST204 column not in schema cache, PGRST205 table not in schema cache.
     return ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(error.code)
         || /does not exist|schema cache/i.test(error.message || '');
-}
-
-/** Great-circle distance in miles. */
-function haversineMiles(lat1, lng1, lat2, lng2) {
-    const R = 3959;
-    const toRad = (d) => (d * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a = Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 // The delivery ledger records in-app notices, even when quiet hours or a
@@ -174,130 +164,74 @@ try {
 
                   const prefs = toClientPrefs(prefsRow);
 
-                  // Query the tournaments table DIRECTLY.
-                  //
-                  // This used to `fetch()` this app's own public URL from inside
-                  // the serverless handler — a full round trip out through the
-                  // CDN and back into another function, with no timeout and no
-                  // abort, and on preview deploys (NEXT_PUBLIC_SITE_URL unset)
-                  // it read PRODUCTION data.
-                  let tq = getSupabase()
-                      .from('venue_daily_tournaments')
-                      .select('id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, tournament_name, guaranteed, source_url')
-                      .eq('is_active', true)
-                      .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
-                      .or('is_suppressed.is.null,is_suppressed.eq.false');
-
-                  if (prefs.min_buyin != null) tq = tq.gte('buy_in', prefs.min_buyin);
-                  if (prefs.max_buyin != null) tq = tq.lte('buy_in', prefs.max_buyin);
-
-                  const { data: tournaments, error: tErr } = await tq
-                      .order('start_time', { ascending: true })
-                      .limit(500);
-
-                  if (tErr) {
-                      console.warn('[tournament-alerts] tournament query failed:', tErr.message);
-                      return res.status(200).json({ success: true, matches: [], prefs, degraded: true });
+                  // Select listed rooms inside the exact circle BEFORE limiting
+                  // schedules. A national first page could hide every local game.
+                  const override = ['lat','lng'].some(key => req.query[key] != null);
+                  const inputs = [override ? req.query.lat : prefs.center_lat,
+                      override ? req.query.lng : prefs.center_lng, req.query.radius ?? prefs.distance_mi];
+                  const [lat,lng,radius] = inputs.map(Number);
+                  if (inputs.some(value => value == null || Array.isArray(value) || !String(value).trim() || !Number.isFinite(Number(value))) ||
+                      Math.abs(lat)>90 || Math.abs(lng)>180 || (!lat && !lng) || radius<=0 || radius>150) {
+                      return res.status(400).json({success:false,error:'Choose a location and radius.'});
                   }
-
-                  // Only LISTED rooms' tournaments match an alert, and never a date
-                  // that is already over at the venue.
-                  const alertVenueIds = [...new Set(
-                      (tournaments || []).map(t => Number(t.venue_id)).filter(n => Number.isInteger(n) && n > 0)
-                  )];
-                  const listedById = new Map();
-                  for (let i = 0; i < alertVenueIds.length; i += 300) {
-                      const { data: listedRows, error: listedErr } = await applyListedRoomFilter(getSupabase()
-                          .from('poker_venues')
-                          .select('id, state, timezone'))
-                          .in('id', alertVenueIds.slice(i, i + 300));
-                      if (listedErr) {
-                          console.warn('[tournament-alerts] listed venue lookup failed:', listedErr.message);
-                          return res.status(200).json({ success: true, matches: [], prefs, degraded: true });
+                  const days = [req.query.days].flat().filter(Boolean).join(',').split(',').map(d=>d.trim().toLowerCase().slice(0,3)).filter(Boolean);
+                  const savedDays = (prefs.days || []).map(day=>day.toLowerCase().slice(0,3));
+                  const venueTokens = (prefs.venues_filter || []).map(v=>String(v).trim().toLowerCase()).filter(Boolean);
+                  const unavailable = () => res.status(503).json({success:false,error:'Could Not Load Nearby Matches.'});
+                  const rooms = new Map();
+                  // Latitude band is deliberately wider than the circle. Longitude
+                  // stays in the distance calculation across the antimeridian.
+                  for (let offset=0; offset<5000; offset+=500) {
+                      const {data,error} = await applyListedRoomFilter(getSupabase().from('poker_venues')
+                          .select('id,name,latitude,longitude,state,timezone,venue_type'))
+                          .gte('latitude',lat-radius/68).lte('latitude',lat+radius/68)
+                          .order('id').range(offset,offset+499);
+                      if (error || !data) return unavailable();
+                      for (const room of data) {
+                          if (!(milesFrom({lat,lng},room)<=radius)) continue;
+                          if (venueTokens.length && !venueTokens.includes(String(room.id)) &&
+                              !venueTokens.includes(String(room.name).trim().toLowerCase())) continue;
+                          rooms.set(Number(room.id),room);
                       }
-                      (listedRows || []).forEach(v => listedById.set(Number(v.id), v));
+                      if (data.length<500) break;
+                      if (offset===4500) return unavailable();
                   }
-                  const servableTournaments = (tournaments || []).filter(t => {
-                      const listedVenue = listedById.get(Number(t.venue_id));
-                      if (!listedVenue) return false;
-                      const eventDate = String(t.event_date || '').slice(0, 10);
-                      if (!eventDate || eventDate === '1970-01-01') return true;
-                      return eventDate >= venueTodayIso(listedVenue);
-                  });
-
-                  const safeDaysQ = req.query.days ?? prefs.days;
-                  const rawDays = Array.isArray(safeDaysQ) ? safeDaysQ.join(',') : (safeDaysQ || '');
-                  const wantedDays = String(rawDays)
-                      .split(',')
-                      .map(d => d.toLowerCase().trim())
-                      .filter(Boolean);
-
-                  const venueFilterTokens = Array.isArray(prefs.venues_filter)
-                      ? prefs.venues_filter.map(v => String(v || '').trim().toLowerCase()).filter(Boolean)
-                      : [];
-
-                  let matches = servableTournaments.filter(t => {
-                      // Optional venue filter (supports venue IDs or venue names)
-                      if (venueFilterTokens.length > 0) {
-                          const tVid = t.venue_id != null ? String(t.venue_id).trim().toLowerCase() : '';
-                          const tVname = String(t.venue_name || '').trim().toLowerCase();
-                          const matchedVenue = venueFilterTokens.some(tok =>
-                              (tVid && tVid === tok) || (tVname && tVname.includes(tok))
-                          );
-                          if (!matchedVenue) return false;
-                      }
-                      // Game type (stored in preferred_formats)
-                      const gameTypes = prefs.game_types || [];
-                      if (gameTypes.length > 0) {
-                          const tGame = (t.game_type || t.tournament_name || '').toLowerCase();
-                          if (!gameTypes.some(g => tGame.includes(String(g).toLowerCase()))) return false;
-                      }
-                      // Day of week ('Daily' rows always qualify)
-                      if (wantedDays.length > 0) {
-                          const tDay = String(t.day_of_week || '').toLowerCase().trim();
-                          if (tDay !== 'daily' && !wantedDays.some(day => day.slice(0, 3) === tDay.slice(0, 3))) return false;
-                      }
-                      return true;
-                  });
-
-                  const lat = req.query.lat ?? prefs.center_lat;
-                  const lng = req.query.lng ?? prefs.center_lng;
-                  const radius = req.query.radius ?? prefs.distance_mi;
-                  const userLat = Number(lat);
-                  const userLng = Number(lng);
-                  const maxMiles = Number(radius);
-                  if ((lat != null || lng != null || radius != null) && ([lat, lng, radius].some(v => v == null || Array.isArray(v) || !String(v).trim() || !Number.isFinite(Number(v)))
-                      || (userLat === 0 && userLng === 0) || Math.abs(userLat) > 90 || Math.abs(userLng) > 180 || maxMiles <= 0 || maxMiles > 150)) {
-                      return res.status(400).json({success:false, error:'Choose a location and radius.'});
-                  }
-                  let distanceApplied = false;
-
-                  if (Number.isFinite(userLat) && Number.isFinite(userLng) && maxMiles) {
-                      const venueIds = [...new Set(
-                          matches.map(t => Number(t.venue_id)).filter(n => Number.isFinite(n) && n > 0)
-                      )];
-                      if (!venueIds.length) matches = [];
-                      if (venueIds.length > 0) {
-                          const coordsById = new Map();
-                          for (let i = 0; i < venueIds.length; i += 300) {
-                              const { data: venueRows } = await getSupabase()
-                                  .from('poker_venues')
-                                  .select('id, latitude, longitude')
-                                  .in('id', venueIds.slice(i, i + 300));
-                              (venueRows || []).forEach(v => coordsById.set(Number(v.id), v));
+                  const ids = [...rooms.keys()];
+                  const now = Date.now();
+                  const starts = [];
+                  const seen = new Set();
+                  for (let i=0; i<ids.length; i+=100) {
+                      for (let offset=0; offset<5000; offset+=500) {
+                          let tq = getSupabase().from('venue_daily_tournaments')
+                              .select('id,venue_id,venue_name,day_of_week,event_date,start_time,buy_in,game_type,tournament_name,guaranteed,source_url,timezone,is_recurring,flags,last_scraped,scrape_timestamp')
+                              .in('venue_id',ids.slice(i,i+100)).eq('is_active',true)
+                              .eq('pnm_reader_static_servable',true)
+                              .in('data_quality',['scraped_verified','scraped_inferred','manual_research'])
+                              .or('is_suppressed.is.null,is_suppressed.eq.false');
+                          if (prefs.min_buyin!=null) tq=tq.gte('buy_in',prefs.min_buyin);
+                          if (prefs.max_buyin!=null) tq=tq.lte('buy_in',prefs.max_buyin);
+                          const {data,error}=await tq.order('id').range(offset,offset+499);
+                          if (error || !data) return unavailable();
+                          for (const row of data) {
+                              const room = rooms.get(Number(row.venue_id));
+                              if (!room) continue;
+                              if (!alertGameMatches(prefs.game_types,row.game_type)) continue;
+                              for (const {event,at} of alertOccurrences(row,room,now,true)) {
+                                  const day=event.day_of_week.slice(0,3).toLowerCase();
+                                  if ((days.length && !days.includes(day)) || (savedDays.length && !savedDays.includes(day))) continue;
+                                  const key=JSON.stringify([event.venue_id,at,event.tournament_name,event.buy_in]);
+                                  if (seen.has(key)) continue;
+                                  seen.add(key);
+                                  const {flags,last_scraped,scrape_timestamp,...match}=event;
+                                  starts.push({at,match});
+                              }
                           }
-                          matches = matches.filter(t => {
-                              const v = coordsById.get(Number(t.venue_id));
-                              const vLat = v ? parseFloat(v.latitude) : NaN;
-                              const vLng = v ? parseFloat(v.longitude) : NaN;
-                              if (!Number.isFinite(vLat) || !Number.isFinite(vLng) || Math.abs(vLat) > 90 || Math.abs(vLng) > 180 || (!vLat && !vLng)) return false;
-                              return haversineMiles(userLat, userLng, vLat, vLng) <= maxMiles;
-                          });
-                          distanceApplied = true;
+                          if (data.length<500) break;
+                          if (offset===4500) return unavailable();
                       }
                   }
-
-                  return res.status(200).json({ success: true, matches, prefs, distance_applied: distanceApplied });
+                  const matches=starts.sort((a,b)=>a.at-b.at).slice(0,500).map(entry=>entry.match);
+                  return res.status(200).json({success:true,matches,prefs,distance_applied:true,truncated:starts.length>500});
               }
 
               // Default: return just the prefs

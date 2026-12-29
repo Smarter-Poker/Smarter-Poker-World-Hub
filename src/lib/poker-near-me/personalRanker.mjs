@@ -54,7 +54,7 @@ export function normalizePersonalPrefs(raw) {
 }
 
 export function readPnmPersonalPrefs() {
-  if (typeof window === 'undefined' || !window.localStorage) return { ...DEFAULT_PERSONAL_PREFS };
+  if (typeof window === 'undefined') return { ...DEFAULT_PERSONAL_PREFS };
   try {
     const raw = window.localStorage.getItem(PNM_PERSONAL_PREFS_KEY);
     return raw ? normalizePersonalPrefs(JSON.parse(raw)) : { ...DEFAULT_PERSONAL_PREFS };
@@ -65,7 +65,7 @@ export function readPnmPersonalPrefs() {
 
 export function writePnmPersonalPrefs(prefs) {
   const clean = normalizePersonalPrefs(prefs);
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(PNM_PERSONAL_PREFS_KEY, JSON.stringify(clean));
       window.dispatchEvent(new CustomEvent(PNM_PERSONAL_PREFS_EVENT, { detail: clean }));
@@ -74,6 +74,19 @@ export function writePnmPersonalPrefs(prefs) {
     }
   }
   return clean;
+}
+
+// Only a named variant is evidence. Neither an unlabelled event nor a
+// fixed-limit game can stand in for no-limit hold'em.
+export function matchesPokerVariant(value, variant) {
+  if (!variant || variant === 'ALL') return true;
+  const text = String(value || '').toLowerCase();
+  const mixed = /\b(mix(?:ed)?|h\.?o\.?r\.?s\.?e|stud|razz|o8|badugi|8.game|dealer.?s choice)\b/.test(text);
+  if (variant === 'MIXED') return mixed;
+  if (mixed) return false;
+  const omaha = /\b(plo[4568]?|pot[ -]?limit omaha)\b/.test(text);
+  if (variant === 'PLO') return omaha;
+  return variant === 'NLH' && !omaha && /\b(nlhe?|no[ -]?limit hold.?em|hold.?em no[ -]?limit)\b/.test(text);
 }
 
 export function rankTopPicksTonight(tournaments = [], prefsInput = DEFAULT_PERSONAL_PREFS, limit = 5) {
@@ -92,27 +105,10 @@ export function rankTopPicksTonight(tournaments = [], prefsInput = DEFAULT_PERSO
     const gameType = String(t.game_type || '').toLowerCase();
     const dist = parseDistanceNumber(t.distance_mi ?? t._distanceMi);
 
-    if (Number.isFinite(buyin) && buyin > 0) {
-      if (buyin <= prefs.maxBuyin) score += 25;
-      else if (buyin <= prefs.maxBuyin * 1.35) score += 5;
-      else score -= 35;
-    }
-
-    if (prefs.preferredGame !== 'ALL') {
-      const text = `${name} ${gameType}`;
-      const isPlo = /\bplo\b|omaha/.test(text);
-      const isMixed = /\bmixed\b|\bhorse\b|\bstud\b|\brazz\b|\bo8\b/.test(text);
-      const isNlh = !isPlo && !isMixed;
-      if (
-        (prefs.preferredGame === 'PLO' && isPlo) ||
-        (prefs.preferredGame === 'MIXED' && isMixed) ||
-        (prefs.preferredGame === 'NLH' && isNlh)
-      ) {
-        score += 30;
-      } else {
-        score -= 25;
-      }
-    }
+    if (!Number.isFinite(buyin) || buyin < 0 || buyin > prefs.maxBuyin) continue;
+    if (Number.isFinite(dist) && dist > prefs.maxDistanceMi) continue;
+    if (!matchesPokerVariant(name + ' ' + gameType,prefs.preferredGame)) continue;
+    score += 25;
 
     if (Number.isFinite(gtd) && gtd > 0 && Number.isFinite(buyin) && buyin > 0) {
       const ratio = gtd / buyin;
@@ -121,8 +117,7 @@ export function rankTopPicksTonight(tournaments = [], prefsInput = DEFAULT_PERSO
     }
 
     if (Number.isFinite(dist) && dist >= 0) {
-      if (dist <= prefs.maxDistanceMi) score += Math.max(0, 20 - Math.round(dist / 3));
-      else score -= 30;
+      score += Math.max(0, 20 - Math.round(dist / 3));
     }
 
     scored.push({ tournament: t, score });

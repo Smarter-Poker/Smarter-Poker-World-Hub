@@ -17,7 +17,7 @@ function missingFields(venue) {
 function staleSource(venue, now) {
   const candidates = [venue.last_verified_at, venue.last_scraped_at, venue.last_scraped]
     .map((v) => (v ? new Date(v).getTime() : NaN))
-    .filter((ts) => Number.isFinite(ts));
+    .filter((ts) => Number.isFinite(ts) && ts <= now);
   if (candidates.length === 0) return true;
   const freshest = Math.max(...candidates);
   return now - freshest > 30 * 24 * 60 * 60 * 1000;
@@ -42,7 +42,7 @@ export function buildVenueIntegrityStateRows(venues = [], now = Date.now()) {
   }
 
   return source.map((venue) => {
-    const active = venue.is_active !== false && venue.is_suppressed !== true;
+    const active = venue.is_active !== false && venue.is_suppressed !== true && venue.canonical_venue_id == null;
     const location = assessVenueLocation(venue);
     const missing = missingFields(venue);
     const related = duplicatesById.get(String(venue.id)) || [];
@@ -93,7 +93,25 @@ export async function syncVenueIntegrityState(supabase, { venueIds = null } = {}
     if (!data || data.length < pageSize) break;
   }
   const requested = venueIds ? new Set(venueIds.map(String)) : null;
-  const stateRows = buildVenueIntegrityStateRows(rows).filter((row) => !requested || requested.has(String(row.venue_id)));
+  const affected = new Set(requested);
+  // Editing an identity can both remove an old duplicate and create a new
+  // one. The changed venue may already have lost its old related_ids when
+  // the database trigger ran, so follow references from its former peers.
+  if (requested) {
+    const ids = [...requested].map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+    for (let index = 0; index < ids.length; index += 100) {
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from('venue_location_integrity_state')
+          .select('venue_id').overlaps('related_ids', ids.slice(index, index + 100))
+          .order('venue_id', { ascending: true }).range(from, from + pageSize - 1);
+        if (error) throw error;
+        for (const peer of data || []) affected.add(String(peer.venue_id));
+        if (!data || data.length < pageSize) break;
+      }
+    }
+  }
+  const stateRows = buildVenueIntegrityStateRows(rows).filter(row => !requested ||
+    affected.has(String(row.venue_id)) || row.related_ids.some(id => requested.has(String(id))));
   for (let index = 0; index < stateRows.length; index += 200) {
     const { error } = await supabase.from('venue_location_integrity_state')
       .upsert(stateRows.slice(index, index + 200), { onConflict: 'venue_id' });

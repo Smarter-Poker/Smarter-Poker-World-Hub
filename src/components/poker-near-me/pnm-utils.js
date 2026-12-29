@@ -1,3 +1,4 @@
+import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 /**
  * pnm-utils.js — Shared utilities for Poker Near Me components
@@ -230,133 +231,16 @@ function unknownOpenStatus() {
  * @param {object} venue - Venue object with hours, hours_weekday, hours_weekend, timezone
  * @returns {{ open: boolean|null, label: string|null, always: boolean, nextChange: string|null, unknown?: boolean } | null}
  */
-export function getOpenStatus(venue) {
+export function getOpenStatus(venue, now = new Date()) {
     if (!venue) return null;
-
-    // Venue types that NEVER operate 24/7:
-    // - Charity rooms always have cut-off times (legal requirement)
-    // - Home games run on a schedule set by the host
-    const NEVER_24_7_TYPES = ['charity', 'home_game'];
-    const isNever24 = NEVER_24_7_TYPES.includes(venue.venue_type);
-    
-    // 24/7 venues — only for casinos, card rooms, poker clubs
-    if (!isNever24 && (venue.is_24_hours || venue.hours === '24/7' || venue.hours_weekday === '24/7')) {
-        return { open: true, label: 'Open 24/7', always: true, nextChange: null };
-    }
-    
-    // "Now" in the ROOM's timezone, not the viewer's. null = zone unknown/invalid.
-    // BUG FIX: this read venue.timezone directly, so every venue with a NULL
-    // poker_venues.timezone lost its Open/Closed pill entirely — even though the same
-    // card's hours line already resolves the zone via resolveVenueTimeZone (timezone,
-    // falling back to the state's zone). The two paths disagreed on the same venue.
-    // resolveVenueTimeZone returns null only when the venue has neither a timezone nor a
-    // state we recognise; those rows still fall through to unknownOpenStatus(). Split
-    // states resolve to the state's dominant zone (the same approximation the hours line
-    // and /api/poker/venue-predictions-batch already make), so a room in a minority zone
-    // can read up to an hour off — still better than the viewer's clock, and consistent
-    // with every other wall-clock surface on the card.
-    const zoned = getZonedNow(resolveVenueTimeZone(venue));
-
-    // Pick the right hours string.
-    // `hasPostedHours` tracks whether the venue posts ANY hours at all — a venue that
-    // posts hours but none that apply to the resolved day is "unknown", never 24/7.
-    const hasPostedHours = !!(venue.hours_weekend || venue.hours_weekday || venue.hours);
-    let hoursStr = null;
-    if (zoned) {
-        const dayOfWeek = zoned.dayOfWeek; // 0=Sun, 6=Sat
-        // [BUG FIX] dayOfWeek === 5 is FRIDAY, not a weekend day.
-        // Saturday = 6, Sunday = 0. Friday erroneously used weekend_hours.
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-        if (isWeekend && venue.hours_weekend) {
-            hoursStr = venue.hours_weekend;
-        } else if (venue.hours_weekday) {
-            hoursStr = venue.hours_weekday;
-        } else if (venue.hours) {
-            hoursStr = venue.hours;
-        }
-    } else {
-        // Without the venue clock we do not even know which day it is there, so
-        // weekday-vs-weekend cannot be chosen. Only the day-independent cases
-        // survive: nothing posted at all, or every posted window is 24/7.
-        const posted = [venue.hours_weekend, venue.hours_weekday, venue.hours].filter(Boolean);
-        if (posted.length === 0) {
-            hoursStr = null;
-        } else if (posted.every((h) => h === '24/7')) {
-            hoursStr = '24/7';
-        } else {
-            return unknownOpenStatus();
-        }
-    }
-
-    if (!hoursStr || hoursStr === '24/7') {
-        // BUG FIX: a venue that posts ONLY hours_weekend (common for weekend-only
-        // clubs) resolved hoursStr to null on a weekday and then fell through to the
-        // "assume 24/7" branch — a room explicitly closed Mon-Fri advertised
-        // "Open 24/7". The 24/7 assumption is only safe when NOTHING is posted.
-        if (!hoursStr && hasPostedHours) return unknownOpenStatus();
-        // For charity/home_game: no hours data = show nothing (never assume 24/7)
-        if (isNever24) return null;
-        // For casinos/card_rooms/poker_clubs: safe to assume 24/7
-        // (timezone-independent — no wall-clock comparison involved)
-        return { open: true, label: 'Open 24/7', always: true, nextChange: null };
-    }
-
-    // Past this point every branch compares against a wall clock.
-    if (!zoned) return unknownOpenStatus();
-
-    // Parse "12:00pm - 4:00am" or "12pm-4am" or "10am - 2am" format
-    const timePattern = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*[---to]+\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i;
-    const match = hoursStr.match(timePattern);
-    if (!match) return null;
-    
-    let openHour = parseInt(match[1]);
-    const openMin = parseInt(match[2] || '0');
-    const openAmPm = match[3].toLowerCase();
-    let closeHour = parseInt(match[4]);
-    const closeMin = parseInt(match[5] || '0');
-    const closeAmPm = match[6].toLowerCase();
-    
-    // Convert to 24h
-    if (openAmPm === 'pm' && openHour !== 12) openHour += 12;
-    if (openAmPm === 'am' && openHour === 12) openHour = 0;
-    if (closeAmPm === 'pm' && closeHour !== 12) closeHour += 12;
-    if (closeAmPm === 'am' && closeHour === 12) closeHour = 0;
-    
-    const openMinutes = openHour * 60 + openMin;
-    const closeMinutes = closeHour * 60 + closeMin;
-    const nowMinutes = zoned.minutes;
-    
-    let isOpen;
-    if (closeMinutes > openMinutes) {
-        // Same-day hours (e.g., 10am - 10pm)
-        isOpen = nowMinutes >= openMinutes && nowMinutes < closeMinutes;
-    } else {
-        // Overnight hours (e.g., 12pm - 4am)
-        isOpen = nowMinutes >= openMinutes || nowMinutes < closeMinutes;
-    }
-    
-    // Format next change time
-    const formatTime = (h, m) => {
-        const hr = h % 12 || 12;
-        const ampm = h >= 12 ? 'PM' : 'AM';
-        return m > 0 ? `${hr}:${String(m).padStart(2, '0')} ${ampm}` : `${hr} ${ampm}`;
+    const status = getVenueOpenStatus(venue, now);
+    if (status.state === 'unknown') return unknownOpenStatus();
+    if (status.is24Hours) return { open:true, label:status.label, always:!venue.hours_weekday && !venue.hours_weekend, nextChange:null };
+    const open = status.state === 'open' || status.state === 'closing_soon';
+    return {
+        open, label:status.label, always:false,
+        nextChange:status.state === 'open' && status.closesAt ? 'Closes ' + status.closesAt : null,
     };
-    
-    if (isOpen) {
-        return {
-            open: true,
-            label: 'Open Now',
-            always: false,
-            nextChange: `Closes ${formatTime(closeHour, closeMin)}`,
-        };
-    } else {
-        return {
-            open: false,
-            label: 'Closed',
-            always: false,
-            nextChange: `Opens ${formatTime(openHour, openMin)}`,
-        };
-    }
 }
 
 /**

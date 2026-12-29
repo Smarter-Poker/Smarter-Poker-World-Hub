@@ -2659,6 +2659,8 @@ export default function PokerNearMeLobby() {
 
           {/* Layer 2 — UI Overlay */}
           <LobbyOverlay
+            favorites={favorites}
+            signedIn={Boolean(userId)}
             onPodSelect={handlePodClick}
             center={userLocation}
             areaReady={areaReady}

@@ -59,3 +59,13 @@ export function redactPublicVenue(venue) {
 export function redactPublicVenues(venues) {
   return Array.isArray(venues) ? venues.map(redactPublicVenue) : venues;
 }
+
+// Share only a canonical public venue path. The current browser URL may include
+// referral tokens, location parameters or the identifier of a private group.
+export function publicVenueShareUrl(venue) {
+  if (!venue || venue.is_private || venue.is_home_game || venue.address_redacted ||
+      venue.is_social_page || venue.venue_type === 'home_game' || venue.venueType === 'home_game' ||
+      isUnverifiedSelfRegistration(venue)) return null;
+  const id = String(venue.id ?? '');
+  return /^[a-z0-9_-]+$/i.test(id) ? 'https://smarter.poker/hub/venues/' + id : null;
+}
