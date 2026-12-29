@@ -66,3 +66,23 @@ test('the committed snapshot is judged against directory migrations, not the cal
   assert.match(check, /PNM_MAX_SNAPSHOT_AGE_DAYS \? Number\(process\.env\.PNM_MAX_SNAPSHOT_AGE_DAYS\) : Infinity/);
   assert.match(check, /newestPnmMigrationAt/);
 });
+
+test('each build reads fresh health and every directory page under one unique request key', async () => {
+  const { buildSnapshotPayload } = await import('../scripts/refresh-pnm-directory-snapshot.mjs');
+  const directory = fakeDirectory(1001);
+  const keys = new Set();
+  for (let build = 0; build < 2; build++) {
+    const requests = [];
+    const payload = await buildSnapshotPayload({fetchImpl: (url, options) => {
+      requests.push([url.searchParams.get('_refresh'), options.cache, url.pathname]);
+      return directory(url);
+    }});
+    assert.equal(payload.venues.length, 1001);
+    assert.equal(requests.filter(([, , path]) => path === '/api/poker/venues').length, 2);
+    assert.equal(requests.filter(([, , path]) => path === '/api/health').length, 1);
+    const key = requests[0][0];
+    assert.ok(key && !keys.has(key));
+    assert.ok(requests.every(([value, cache]) => value === key && cache === 'no-store'));
+    keys.add(key);
+  }
+});

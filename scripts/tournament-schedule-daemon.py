@@ -3214,8 +3214,21 @@ def pokeratlas_room_hours(html: str) -> dict:
     pairs = re.findall(r'<dt [^>]*>([^<]+)</dt>\s*<dd [^>]*>([^<]+)</dd>', block)
     if tuple(day for day, _ in pairs) != PA_HOUR_DAYS:
         return {}
+    # Some rooms publish door times but let the last game decide closing.
+    # Require all seven cells to explicitly agree on this convention or be
+    # closed. A missing/malformed end in an otherwise timed week stays unknown.
+    door_times = {}
+    for day, raw in pairs:
+        door = re.fullmatch(PA_HOUR_CLOCK + r" - TBD", " ".join(raw.split()))
+        if door:
+            hour, minute, meridian = door.groups()
+            door_times[day] = "opens " + hour + (":" + minute if minute != "00" else "") + meridian
+    opening_only = bool(door_times) and all(day in door_times or raw.strip() == "Closed" for day, raw in pairs)
     days = {}
     for day, value in pairs:
+        if opening_only and day in door_times:
+            days[day] = door_times[day]
+            continue
         value = " ".join(value.split())
         if value in ("All Day", "Closed"):
             days[day] = "24 hours" if value == "All Day" else value
@@ -3245,6 +3258,9 @@ def pokeratlas_room_hours(html: str) -> dict:
         hours = "24/7" if runs[0][2] == "24 hours" else "Daily " + runs[0][2]
     else:
         hours = ", ".join((a if a == b else f"{a}-{b}") + " " + value for a, b, value in runs)
+    if opening_only:
+        hours += " (call for closing)"
+        proof["opening_only"] = True
     if len(hours) <= 80:  # reliableVenueHours rejects longer labels
         proof["hours"] = hours
     return proof
@@ -3294,6 +3310,7 @@ def same_hours_publisher(vid, old, proof):
     previous = prior.get("scrape_proof") or {}
     return (prior.get("agent_id") == "DAILY VENUE TOURNAMENT SCRAPER"
             and isinstance(previous, dict)
+            and (not proof.get("opening_only") or previous.get("opening_only") is True)
             and prior.get("new_data", {}).get("hours") == old["hours"] == previous.get("hours")
             and previous.get("room_key") == proof["room_key"]
             and previous.get("slug") == proof["slug"]
@@ -4408,6 +4425,47 @@ def rotating_schedule(venue,session,batch_id):
 
 
 
+# A secondary directory can identify a cash-only room. It cannot replace
+# an organizer's feed, retire any dates, or certify a week-only message.
+CASH_ROOM_LISTINGS = {
+    2928: ("PrymeTyme Poker House", "Canton", "17445 FM 17",
+           "https://pokerlog.app/poker-rooms/texas/prymetyme-poker-house-poker-room",
+           "17445 FM 17, Canton, TX 75103", "cash games only (no tournaments)", "pokerlog"),
+    2939: ("The Office Card House", "San Antonio", "23535 W I-10, Suite 3002",
+           "https://texangambler.com/clubs/the-office-card-house-san-antonio/",
+           "23535 I-10 West Suite 3002, San Antonio, TX 78257", "A cash-game-only card house", "texangambler"),
+}
+
+
+def cash_room_listing(venue, session):
+    entry = CASH_ROOM_LISTINGS.get(venue.get("id"))
+    if not entry or venue.get("state") != "TX" or venue.get("venue_type") != "poker_club":
+        return None
+    name, city, street, url, address, statement, source = entry
+    if (any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox", "is_suppressed"))
+            or (venue.get("name"), venue.get("city"), venue.get("address")) != (name, city, street)):
+        return None
+    try:
+        html = session.fetch_page(url, timeout=12000, wait_until="domcontentloaded")
+        if not html or last_fetch_status(session) != 200 or session.last_fetch_final_url != url:
+            return None
+        copy = event_copy(html).replace("’", "'")
+        headings = re.findall(r"<h1\b[^>]*>(.*?)</h1>", html, re.I | re.S)
+        if len(headings) != 1 or not event_copy(headings[0]).startswith(name) or address not in copy:
+            return None
+        # Any other tournament reference invalidates this negative statement.
+        marker = statement if source == "pokerlog" else "There's no tournament schedule"
+        if statement not in copy or marker not in copy or re.search(
+                r"tournament|tourney|buy.in event|freeroll|permanently closed|formerly cash|no longer",
+                copy.replace(marker, "", 1), re.I):
+            return None
+        return {"source": source, "url": url, "html_hash": sha256h(html.encode()), "address": address}
+    except Exception as exc:
+        note_source_error(session, "cash_listing_exception")
+        log(f"      [Cash listing] {type(exc).__name__}")
+        return None
+
+
 # ── Per-venue scraper (returns records, does NOT upsert) ─────────────────────
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                  name_states:dict[str, set[str]] | None=None) -> dict:
@@ -4865,6 +4923,12 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         result["read_causes"] = venue_read_causes(session, causes_before, probes_before)
         return result
 
+    if not (result["found"] or result["records"] or result["valid_empty"] or result.get("undated_only")):
+        listing = cash_room_listing(venue, session)
+        if listing:
+            result["cash_listing"] = listing
+            mark_valid_empty(listing["source"], listing["url"])
+
     if result["found"] or result.get("undated_only"):
         result["valid_empty"] = False
     result["source_unresolvable"] = (
@@ -4881,6 +4945,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         "valid_empty":result["valid_empty"],
         "primary_source":result["source"],"primary_url":result["primary_url"],
         "official_site":result.get("official_site"),
+        "cash_listing":result.get("cash_listing"),
         "records":result["records"],
         "timestamp":datetime.now(timezone.utc).isoformat(),
     })
@@ -5025,11 +5090,13 @@ def persist_confirmed_empty_schedules(chunk_results: list, batch_id: str) -> int
             "scrape_source": vr.get("source", "") or "",
             "scrape_status": "no_tournaments",
         }
-        if primary_url:
+        if primary_url and not vr.get("cash_listing"):
             patch["scrape_url"] = primary_url
             patch["schedule_scrape_url"] = primary_url
         if sb_patch_venue(vid, patch):
             stamped += 1
+            if vr.get("cash_listing"):
+                continue  # A directory cannot cancel another source’s events.
             # The source says there is nothing to list, so rows this run did
             # not re-confirm retire under the same 14-day grace as a populated
             # venue. Rows from a source that still lists them were re-confirmed

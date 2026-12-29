@@ -123,3 +123,21 @@ test('midnight starts and door times never imply an unverified daily closing tim
   check(hoursFor(2870),0,121,'closed');
   for (const id of [2850,2953,3362,3078]) check(hoursFor(id),6,720,'unknown');
 });
+
+test('directory listings without days or closing times never assert open now', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229130000_pnm_reviewed_directory_hours.sql', import.meta.url), 'utf8');
+  const records = [...sql.matchAll(/^    \((\d+), .*?, '([^']+)', '(operator|pokerlog)'\)/gm)];
+  assert.equal(records.length, 74);
+  assert.equal(new Set(records.map(m => m[1])).size, records.length);
+  for (const [, , hours] of records) {
+    assert.ok(hours.length <= 80);
+    if (/confirm days|call for|until last/i.test(hours)) {
+      for (let day = 0; day < 7; day++) check(room(hours), day, 1200, 'unknown');
+    }
+  }
+  for (const guard of ['s.address=v.address', 's.site is not distinct from v.website',
+    'v.is_claimed is false', 'v.commander_enabled is false', 'v.hours is null',
+    'v.is_suppressed is false', 'v.retired_at is null', 'v.canonical_venue_id is null']) {
+    assert.ok(sql.includes(guard), guard);
+  }
+});

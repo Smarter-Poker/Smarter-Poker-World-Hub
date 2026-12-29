@@ -3040,6 +3040,21 @@ class PokerRoomHoursTests(unittest.TestCase):
         self.assertEqual(proof["hours"], "Sun Closed, Mon-Thu 10am-1:45am, Fri-Sat 24 hours")
         self.assertEqual(DAEMON.pokeratlas_room_hours(self.page(["All Day"] * 7))["hours"], "24/7")
 
+    def test_explicit_opening_times_do_not_imply_closing_or_replace_complete_schedules(self):
+        values = ["Closed"] * 2 + ["5:30pm - TBD"] * 5
+        proof = DAEMON.pokeratlas_room_hours(self.page(values))
+        self.assertEqual(proof["hours"], "Sun-Mon Closed, Tue-Sat opens 5:30pm (call for closing)")
+        self.assertEqual(len(proof["days"]), 7)
+        self.assertTrue(proof["opening_only"])
+        for invalid in ["TBD - TBD", "1:75pm - TBD", "All Day", "5:30pm - 1:00am"]:
+            self.assertNotIn("hours", DAEMON.pokeratlas_room_hours(self.page([invalid] + values[1:])))
+        proof.update(slug="club", html_hash="hash", source_url="url")
+        old = {"hours":"24/7"}
+        receipt = dict(agent_id="DAILY VENUE TOURNAMENT SCRAPER", new_data=old,
+                       scrape_proof={**proof, **old, "opening_only":False})
+        with mock.patch.object(DAEMON, "_hours_publishers", {"poker_venues:42":receipt}):
+            self.assertFalse(DAEMON.same_hours_publisher(42, old, proof))
+
     def test_partial_unknown_unlinked_and_malformed_hours_stay_unpublished(self):
         for value in ["TBD - TBD", "10:00am - TBD", "12:00pm - 12:30pm", "2:62am - 9:00pm", "9pm"]:
             partial = DAEMON.pokeratlas_room_hours(self.page([value] + ["All Day"] * 6))
@@ -3298,6 +3313,30 @@ class AlternateTournamentSourceTests(unittest.TestCase):
             self.assertFalse(rejected["records"])
             self.assertEqual(rejected["read_causes"]["windy_pa_" + reason], 1)
             self.assertTrue(DAEMON.venue_read_failed(rejected))
+
+    def test_cash_directories_verify_address_and_never_replace_primary_or_retire(self):
+        for vid, (name, city, street, url, address, statement, source) in DAEMON.CASH_ROOM_LISTINGS.items():
+            venue = dict(id=vid, name=name, city=city, address=street, state="TX", venue_type="poker_club")
+            page = f"<h1>{name}</h1>{address} {statement}"
+            if vid == 2939:
+                page += " There's no tournament schedule"
+            for bad in (page.replace(address, "other address"), page.replace(name, "Other Room"),
+                        page + " Saturday tournament", page.replace(statement, "Cash tables"),
+                        page.replace(statement, f"<script>{statement}</script>"), page + " permanently closed"):
+                self.assertFalse(self.scrape(venue, {url: bad})["valid_empty"])
+            for change in ({"is_claimed":True}, {"address":"Moved"}, {"state":"AZ"}):
+                self.assertFalse(self.scrape({**venue, **change}, {url:page})["valid_empty"])
+            result = self.scrape(venue, {url:page})
+            self.assertTrue(result["valid_empty"])
+            self.assertEqual(result["cash_listing"]["url"], url)
+            with (mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as write,
+                  mock.patch.object(DAEMON, "deactivate_stale_rows") as retire):
+                self.assertEqual(DAEMON.persist_confirmed_empty_schedules([result], self.batch), 1)
+                patch = write.call_args.args[1]
+                self.assertEqual(patch["scrape_source"], source)
+                self.assertNotIn("schedule_scrape_url", patch)
+                self.assertNotIn("scrape_url", patch)
+                retire.assert_not_called()
 
     def test_rustlers_week_message_never_retires_later_tournaments(self):
         url = "https://rustlersclub.cardopz.com/"
