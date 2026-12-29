@@ -22,6 +22,7 @@ import {
   isOwnerActionAttentionItem,
   weeklyUpdateRows,
 } from '../src/lib/dailyDigest/render.mjs';
+import { resendInternalEmailAudit } from '../src/lib/dailyDigest/delivery.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 
@@ -155,4 +156,45 @@ test('Law 6: Daily Digest renders Independent Signups, Owner Action triage, Audi
   const ow = weekly.find((r) => r[0] === 'Offerwall Weekly Summary');
   assert.ok(ow, 'expected Offerwall Weekly Summary row');
   assert.match(ow[1], /2026-12-21/);
+});
+
+test('Law 7: resendInternalEmailAudit counts 24h internal emails, detects unexpected leaks, fails open, and renders in Daily Digest', async () => {
+  const fakeFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      data: [
+        { created_at: '2026-12-28T13:00:00Z', to: ['admin@smarter.poker'], subject: 'Smarter.Poker Daily Digest - Dec 27' },
+        { created_at: '2026-12-28T15:00:00Z', to: ['support@smarter.poker'], subject: '[MEDIUM] Support Ticket #1234' },
+        { created_at: '2026-12-28T16:00:00Z', to: ['admin@smarter.poker'], subject: 'Rogue External Script Alert' },
+        { created_at: '2026-12-28T17:00:00Z', to: ['player@gmail.com'], subject: 'Welcome to Smarter.Poker' },
+        { created_at: '2026-12-20T12:00:00Z', to: ['admin@smarter.poker'], subject: 'Old Out-of-Window Email' },
+      ],
+    }),
+  });
+  const res = await resendInternalEmailAudit('2026-12-28', {
+    fetchImpl: fakeFetch,
+    env: { RESEND_BULK_API_KEY: 're_test_key' },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.total, 3);
+  assert.equal(res.unexpected, 1);
+  assert.equal(res.by_recipient['admin@smarter.poker'], 2);
+  assert.equal(res.by_recipient['support@smarter.poker'], 1);
+  assert.deepEqual(res.sample_unexpected, ['Rogue External Script Alert']);
+
+  const failOpen = await resendInternalEmailAudit('2026-12-28', {
+    fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }),
+    env: { RESEND_BULK_API_KEY: 're_test_key' },
+  });
+  assert.equal(failOpen.ok, false);
+  assert.match(failOpen.error, /500/);
+
+  const rows = dailyUpdateRows({
+    day: '2026-12-28',
+    metrics: { growth: {}, sales: {}, money: {}, play: {}, diamonds: {} },
+    internal_email_audit: res,
+  });
+  const auditRow = rows.find((r) => r[0] === 'Internal Alerts & Email Audit');
+  assert.equal(auditRow[1], '3 Sent (1 Unexpected)');
 });

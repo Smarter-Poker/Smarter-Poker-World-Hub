@@ -2035,6 +2035,21 @@ class HtmlSnapshotTests(unittest.TestCase):
 
 
 class RetryCohortTests(unittest.TestCase):
+    def test_all_venue_reads_select_real_directory_columns(self):
+        # Keep in sync with public.poker_venues. One missing field makes
+        # PostgREST reject the entire cohort before the first website fetch.
+        expected = set("id name state city address venue_type website poker_atlas_url "
+                       "pokeratlas_url pokeratlas_slug scrape_url schedule_scrape_url "
+                       "schedule_last_scraped_at has_tournaments is_suppressed scrape_status".split())
+        with mock.patch.object(DAEMON, "sb_get_checked", return_value=[]) as read:
+            DAEMON.load_venues()
+            DAEMON.load_missing_venues([1])
+        self.assertEqual(read.call_count, 3)
+        for call in read.call_args_list:
+            table, query = call.args
+            self.assertEqual(table, "poker_venues")
+            self.assertEqual(set(query.split("select=")[1].split("&")[0].split(",")), expected)
+
     def test_confirmed_empty_unproven_rooms_are_reread_daily(self):
         calls = []
 

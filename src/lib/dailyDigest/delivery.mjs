@@ -477,3 +477,55 @@ export function viewUrlFor(day) {
     const base = trim(process.env.DIGEST_PUBLIC_BASE_URL) || 'https://smarter.poker';
     return `${base}/api/digest/view?t=${encodeURIComponent(t)}`;
 }
+
+export const INTERNAL_AUDIT_RECIPIENTS = Object.freeze(['admin@smarter.poker', 'support@smarter.poker']);
+const EXPECTED_INTERNAL_SUBJECT_RE = /Daily Digest|Support Ticket|Bug Report/i;
+
+/**
+ * Live 24h Resend audit of emails delivered to internal owner/support mailboxes
+ * (`admin@smarter.poker`, `support@smarter.poker`) during the Chicago digest day.
+ * Catches unexpected leaks from out-of-repo scripts or Edge Functions. Fail-open.
+ */
+export async function resendInternalEmailAudit(day, { fetchImpl = fetch, env = process.env } = {}) {
+    const apiKey = resendApiKey(env);
+    if (!apiKey) return { ok: false, day, error: 'RESEND_API_KEY not configured' };
+    const range = chicagoDayUnixRange(day);
+    if (!range) return { ok: false, day, error: 'Invalid digest day' };
+    try {
+        const res = await fetchImpl('https://api.resend.com/emails?limit=100', {
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal: AbortSignal.timeout(6000),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) return { ok: false, day, error: `Resend HTTP ${res.status}` };
+        const rows = Array.isArray(body?.data) ? body.data : [];
+        const byRecipient = { 'admin@smarter.poker': 0, 'support@smarter.poker': 0 };
+        const unexpectedSubjects = [];
+        let total = 0;
+        for (const row of rows) {
+            const tsSec = Math.floor(Date.parse(String(row?.created_at || '')) / 1000);
+            if (!Number.isFinite(tsSec) || tsSec < range.start || tsSec >= range.end) continue;
+            const tos = (Array.isArray(row?.to) ? row.to : [row?.to])
+                .map((x) => String(x || '').trim().toLowerCase())
+                .filter(Boolean);
+            const matched = tos.filter((addr) => INTERNAL_AUDIT_RECIPIENTS.includes(addr));
+            if (!matched.length) continue;
+            total += 1;
+            for (const addr of matched) byRecipient[addr] = (byRecipient[addr] || 0) + 1;
+            const subj = String(row?.subject || '').trim();
+            if (!EXPECTED_INTERNAL_SUBJECT_RE.test(subj)) {
+                unexpectedSubjects.push(subj.slice(0, 90) || '(no subject)');
+            }
+        }
+        return {
+            ok: true,
+            day,
+            total,
+            unexpected: unexpectedSubjects.length,
+            by_recipient: byRecipient,
+            sample_unexpected: unexpectedSubjects.slice(0, 5),
+        };
+    } catch (err) {
+        return { ok: false, day, error: String(err?.message || err).slice(0, 120) };
+    }
+}
