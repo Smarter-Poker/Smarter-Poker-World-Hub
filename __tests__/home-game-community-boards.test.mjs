@@ -276,21 +276,22 @@ test('approval alone cannot override a ban or a roster-only membership',async()=
   const {checkMembership}=await import('../src/lib/home-games/membershipProof.server.mjs');
   const member={group_id:'g',id:'m',user_id:'player',status:'approved',joined_at:'2026-01-01'};
   const admin={group_id:'g',id:'a',user_id:'staff',status:'approved',role:'admin'};
+  for(const row of [member,admin])Object.assign(row,{banned_at:null,is_roster_only:false});
   const db={from(name){
     let rows=name==='commander_home_groups'?[{id:'g',owner_id:'owner',is_active:true}]:[member,admin];
-    return {select(){return this;},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},async maybeSingle(){return {data:rows[0]}}};
+    return {select(){return this;},is(k,v){return this.eq(k,v);},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},async maybeSingle(){return {data:rows[0]}}};
   }};
-  const check=(actor,code)=>checkMembership(db,actor,'g','m',code,'fixture');
+  const check=(actor,code)=>checkMembership(db,actor,'g','m',code,'fixture',db);
   const issued=await check('player');
   assert.ok((await check('staff',issued.code)).membershipId);
   for(const [key,value] of [['banned_at','2026-12-20'],['is_roster_only',true]]){
     admin[key]=value;
     assert.equal(await check('staff',issued.code),null);
-    delete admin[key];
+    admin[key]=key==='banned_at'?null:false;
     member[key]=value;
     assert.equal(await check('player'),null);
     assert.equal(await check('owner',issued.code),null);
-    delete member[key];
+    member[key]=key==='banned_at'?null:false;
   }
 });
 

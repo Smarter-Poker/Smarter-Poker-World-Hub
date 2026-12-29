@@ -420,13 +420,26 @@ test('membership proofs use current approval and the selected roster row, never 
   const member={id:'membership-id',group_id:'group-id',user_id:'player-id',status:'approved',joined_at:'2026-01-01'};
   const host={id:'admin-id',group_id:'group-id',user_id:'staff-id',status:'approved',role:'admin'};
   const room={id:'group-id',owner_id:'host-id',is_active:true};
-  const db={from(table){
+  const restricted=[];
+  const client=server=>({from(table){
     let rows=table==='commander_home_groups'?[room]:[member,host];
-    return {select(){return this;},eq(key,value){rows=rows.filter(r=>r[key]===value);return this;},
-      async maybeSingle(){return {data:rows[0]||null,error:null};}};
-  }};
-  const call=(id,code,at=now,groupId='group-id')=>membershipProof.checkMembership(db,id,groupId,member.id,code,'test-only',()=>at);
+    let columns;
+    return {select(list){
+      if(server){assert.equal(table,'commander_home_members');assert.equal(list,'id');restricted.push(list);}
+      else assert.doesNotMatch(list,/banned_at|is_roster_only/);
+      columns=list.split(',').map(s=>s.trim());return this;
+    },is(key,value){assert.ok(server);return this.eq(key,value);},
+    eq(key,value){if(!server)assert.doesNotMatch(key,/banned_at|is_roster_only/);
+      rows=rows.filter(r=>r[key]===value);return this;},
+      async maybeSingle(){return {data:rows[0]?Object.fromEntries(columns.map(c=>[c,rows[0][c]])):null,error:null};}};
+  }});
+  const db=client(false), authority=client(true);
+  for(const row of [member,host])Object.assign(row,{banned_at:null,is_roster_only:false});
+  const call=(id,code,at=now,groupId='group-id')=>membershipProof.checkMembership(db,id,groupId,member.id,code,'test-only',authority,()=>at);
+  assert.equal(await call('stranger'),null);
+  assert.equal(restricted.length,0);
   const issued=await call('player-id');
+  assert.equal(restricted.length,1);
   assert.equal(issued.validMs,120000);
   assert.match(issued.code,/^[0-9A-F]{32}$/);
   assert.equal(await call('staff-id'),null);
@@ -458,6 +471,7 @@ test('a private membership check rejects an unauthenticated caller, malformed co
   let auth={ok:false,status:401,body:{success:false}},reads=0;
   const api=load('pages/api/home-games/membership-proof.js',env,{
     rpcBridge:{bridgeRequest:async()=>auth,LIMITS:{write:{}}},
+    supabaseServerClient:{createClient:()=>({})},
     serviceRoleKey:{requireServiceRoleKey:()=> 'test-only',sendServiceKeyMissing:()=>false},
     'membershipProof.server':{checkMembership:async()=>{reads++;if(reads===1)return null;throw Error('private details');}},
   }).default;

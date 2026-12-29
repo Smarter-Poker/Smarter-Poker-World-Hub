@@ -31,26 +31,40 @@ export function proofTimeLeft(secret, row, value, now) {
 
 // The selected account and membership must both match the current group.
 // A removed, banned or re-created membership invalidates the old code.
-export async function checkMembership(db, actor, groupId, membershipId, code, key, now = Date.now) {
+async function eligible(authority, groupId, userId, membershipId, staff=false) {
+  // Only after the caller's own RLS read. The two restricted columns are
+  // filters, never returned. The server cannot broaden the caller's selection.
+  let query=authority.from('commander_home_members').select('id')
+    .eq('id',membershipId).eq('group_id',groupId).eq('user_id',userId)
+    .eq('status','approved').is('banned_at',null).eq('is_roster_only',false);
+  if (staff) query=query.eq('role','admin');
+  const result=await query.maybeSingle();
+  if (result.error) throw result.error;
+  return !!membershipId && result.data?.id===membershipId;
+}
+
+export async function checkMembership(db, actor, groupId, membershipId, code, key, authority, now = Date.now) {
   const group = await db.from('commander_home_groups').select('id, owner_id, is_active')
     .eq('id',groupId).maybeSingle();
   if (group.error) throw group.error;
   if (!actor || group.data?.id !== groupId || group.data.is_active !== true) return null;
   if (code !== undefined && group.data.owner_id !== actor) {
-    const viewer = await db.from('commander_home_members').select('status, role, banned_at, is_roster_only')
+    const viewer = await db.from('commander_home_members').select('id, status, role')
       .eq('group_id',groupId).eq('user_id',actor).maybeSingle();
     if (viewer.error) throw viewer.error;
-    if (viewer.data?.status !== 'approved' || viewer.data.role !== 'admin' || viewer.data.banned_at || viewer.data.is_roster_only) return null;
+    if (viewer.data?.status !== 'approved' || viewer.data.role !== 'admin' || !viewer.data.id ||
+        !await eligible(authority,groupId,actor,viewer.data.id,true)) return null;
   }
-  let query = db.from('commander_home_members').select('id, user_id, group_id, joined_at, status, banned_at, is_roster_only')
+  let query = db.from('commander_home_members').select('id, user_id, group_id, joined_at, status')
     .eq('group_id',groupId).eq('id',membershipId);
   if (code === undefined) query = query.eq('user_id',actor);
   const { data: row, error } = await query.maybeSingle();
   if (error) throw error;
   if (!approved(row) || row.group_id !== groupId || row.id !== membershipId) return null;
+  if (code === undefined && row.user_id !== actor) return null;
+  if (!await eligible(authority,groupId,row.user_id,membershipId)) return null;
   const time = now();
   if (code === undefined) {
-    if (row.user_id !== actor) return null;
     const proof = membershipProof(key,row,time);
     return proof ? { code:proof, validMs:proofTimeLeft(key,row,proof,time) } : null;
   }
