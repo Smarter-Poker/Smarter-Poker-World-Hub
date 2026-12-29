@@ -15,11 +15,9 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { runMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
 import { alertEventKey, openFiringAlertIdsBySource, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
-import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 
 const PROBE_NAME = 'meta-oauth-canary';
 const WATCHER_SILENCE_MS = 6 * 60 * 60 * 1000;
-const DEFAULT_ALERT_EMAIL = 'support@smarter.poker';
 
 async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -57,23 +55,9 @@ async function handler(req, res) {
         if (Number(leadHealth.total_leads) > 0 && ageMs > WATCHER_SILENCE_MS) {
           const hrs = Number.isFinite(ageMs) ? Math.round(ageMs / 3600_000) : 'unknown';
           report.warnings.push(`mac_lead_watcher_silent_${hrs}h`);
-          const dayBucket = new Date().toISOString().slice(0, 10);
-          const alertRecipient = String(
-            process.env.LEAD_WATCHER_ALERT_EMAIL ||
-            process.env.OPS_ALERT_EMAIL ||
-            process.env.OWNER_SIGNUP_ALERT_EMAIL ||
-            DEFAULT_ALERT_EMAIL
-          ).trim();
-          const mailRes = await sendTransactionalEmail({
-            to: alertRecipient,
-            subject: `Smarter.Poker Lead Watcher Offline Warning (${hrs}h silent)`,
-            text: `The Mac Studio Lead Watcher has not synced with Supabase for ${hrs} hours (last seen: ${leadHealth.watcher_last_used_at || 'never'}). Check the Mac Studio or run: bash ~/.smarter-poker/lead-watcher/install.sh`,
-            html: `<p>The Mac Studio Lead Watcher has not synced with Supabase for <strong>${hrs} hours</strong> (last seen: ${leadHealth.watcher_last_used_at || 'never'}).</p><p>Check that the Mac Studio is awake and online, or run <code>bash ~/.smarter-poker/lead-watcher/install.sh</code>.</p>`,
-            idempotencyKey: `lead-watcher-offline-${dayBucket}`,
-          }).catch((e) => ({ ok: false, error: e?.message || 'send_threw' }));
-          if (!mailRes?.ok) {
-            console.warn('[meta-oauth-canary] offline alert email failed:', mailRes?.error || 'unknown');
-          }
+          // Standalone email retired (2026-12-28): recorded in probe_heartbeats
+          // warnings and rolled up into the single Daily Digest email.
+          console.warn(`[meta-oauth-canary] Mac Studio Lead Watcher silent for ${hrs}h; recorded for daily digest`);
         }
       }
     } catch (err) {

@@ -460,6 +460,34 @@ export function alertFixLines(it) {
     });
 }
 
+/**
+ * Classifies an open attention item as requiring the owner's personal action
+ * (billing/credits, domain/TLS renewal, Stripe discrepancy, manual ad-offer
+ * review, money integrity) versus system/fleet-handled operational alerts.
+ */
+export function isOwnerActionAttentionItem(it) {
+    if (!it || typeof it !== 'object') return false;
+    const rule = String(it.rule || '').toLowerCase();
+    const title = String(it.title || '').toLowerCase();
+    if (
+        rule === 'stripe_revenue_mismatch' ||
+        rule === 'magazine_writer_refused' ||
+        rule === 'meta_unmapped_ad_ids' ||
+        rule.includes('domain') ||
+        rule.includes('tls') ||
+        rule.includes('billing') ||
+        rule.includes('credit') ||
+        rule.includes('money') ||
+        rule.includes('supply') ||
+        rule.includes('ledger') ||
+        rule.includes('dispute') ||
+        rule.includes('promo_wallet')
+    ) {
+        return true;
+    }
+    return /anthropic|credit balance|renewal|stripe|manual review|dispute|promo wallet/i.test(title);
+}
+
 export function attentionHtml(digest) {
     const items = digest.attention || [];
     if (!items.length) {
@@ -468,6 +496,8 @@ export function attentionHtml(digest) {
     const s = digest.attention_status || {};
     const openItems = items.filter((it) => it.status !== 'fixed');
     const fixedItems = items.filter((it) => it.status === 'fixed');
+    const ownerActionItems = openItems.filter(isOwnerActionAttentionItem);
+    const fleetItems = openItems.filter((it) => !isOwnerActionAttentionItem(it));
     const allFixed = openItems.length === 0 && fixedItems.length > 0;
     const borderColor = allFixed ? C.green : C.red;
     const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
@@ -488,16 +518,25 @@ export function attentionHtml(digest) {
     };
     const subhead = (label, color) => `<tr><td style="padding:8px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${color};">${esc(label)}</td></tr>`;
     let list = '';
-    if (openItems.length && fixedItems.length) {
-        list = subhead(`Still Open (${openItems.length})`, C.amber)
-            + openItems.map(renderItem).join('')
-            + subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
+    if (openItems.length) {
+        if (ownerActionItems.length && fleetItems.length) {
+            list += subhead(`Requires Owner Action (${ownerActionItems.length})`, C.red)
+                + ownerActionItems.map(renderItem).join('')
+                + subhead(`Tracked by System & Fleet (${fleetItems.length})`, C.amber)
+                + fleetItems.map(renderItem).join('');
+        } else if (ownerActionItems.length) {
+            list += subhead(`Requires Owner Action (${ownerActionItems.length})`, C.red)
+                + ownerActionItems.map(renderItem).join('');
+        } else if (fixedItems.length) {
+            list += subhead(`Still Open (${openItems.length})`, C.amber)
+                + openItems.map(renderItem).join('');
+        } else {
+            list += openItems.map(renderItem).join('');
+        }
+    }
+    if (fixedItems.length) {
+        list += subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
             + fixedItems.map(renderItem).join('');
-    } else if (allFixed) {
-        list = subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
-            + fixedItems.map(renderItem).join('');
-    } else {
-        list = openItems.map(renderItem).join('');
     }
     return `<tr><td style="padding:16px;border:1px solid ${borderColor};border-radius:10px;background:${bgColor};">${head}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">${list}</table></td></tr>`;
 }
@@ -878,6 +917,21 @@ export function dailyUpdateRows(digest, opts = {}) {
         ...(digest?.daily_results ? dailyResultsRows(digest) : [horse, ...dailyResultsRows(digest)]),
         ['Diamonds Given Out / Taken In', `${fmtInt(get(m, 'diamonds.given_out'))} / ${fmtInt(get(m, 'diamonds.taken_in'))}`, ''],
         ['Chips Minted / Burned', `${fmtNum(get(m, 'money.minted'))} / ${fmtNum(get(m, 'money.burned'))}`, ''],
+        (() => {
+            const pf = get(m, 'health.probe_failures');
+            const probeFailCount = pf && typeof pf === 'object'
+                ? Object.values(pf).reduce((acc, v) => acc + (Number(v) || 0), 0)
+                : 0;
+            const totalAttn = Array.isArray(digest?.attention) ? digest.attention.length : 0;
+            const ownerAttn = Array.isArray(digest?.attention)
+                ? digest.attention.filter((it) => it?.status !== 'fixed' && isOwnerActionAttentionItem(it)).length
+                : 0;
+            return [
+                'Internal Alerts & Email Audit',
+                '1 Daily Digest Email',
+                `Probes: ${fmtInt(probeFailCount)} failures · Owner actions: ${fmtInt(ownerAttn)} · Total alerts tracked: ${fmtInt(totalAttn)} (standalone cron/Alertmanager/signup emails retired)`,
+            ];
+        })(),
     ];
 }
 
@@ -943,6 +997,13 @@ export function weeklyUpdateRows(digest) {
         bbjRakeRow(digest, 'week'),
         ['Rakeback Paid', fmtNum(w.rakeback_paid), ''],
         ['Real Player Signups', fmtInt(w.signups), ''],
+        ...(digest?.offerwall_weekly && typeof digest.offerwall_weekly === 'object'
+            ? [[
+                'Offerwall Weekly Summary',
+                `Week of ${digest.offerwall_weekly.week_start || 'latest'}`,
+                `Active offers ${fmtInt(digest.offerwall_weekly.activeOffers ?? digest.offerwall_weekly.offers?.active ?? 0)}, net payouts tracked in offerwall_weekly_owner_summaries`,
+            ]]
+            : []),
         ['Hands Dealt', fmtInt(w.hands), ''],
         ['Diamonds Given Out / Taken In', `${fmtInt(w.diamonds_given)} / ${fmtInt(w.diamonds_taken)}`, ''],
         ['Chips Minted / Burned', `${fmtNum(w.minted)} / ${fmtNum(w.burned)}`, ''],
