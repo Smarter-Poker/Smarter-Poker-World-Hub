@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { getVenueOpenStatus, isVenueOpenAtMinutes, parseVenueHoursRange } from '../src/lib/poker-near-me/openNow.mjs';
+
+// 2027-01-03 is a Sunday. Central standard time is UTC-6 for this week.
+const room = hours => ({hours, timezone:'America/Chicago'});
+const at = (day, minute) => new Date(Date.UTC(2027, 0, 3 + day, 6, minute));
+function check(venue, day, minute, state) {
+  const now = at(day, minute);
+  const result = getVenueOpenStatus(venue, now);
+  assert.equal(result.state, state, JSON.stringify({venue, day, minute}));
+  assert.equal(isVenueOpenAtMinutes(venue, minute, at(day, 720)), ['open','open_24h','closing_soon'].includes(state));
+  return result;
+}
+
+test('overnight belongs to the previous local day even when the new day is closed', () => {
+  const venue = room('Sun-Mon Closed, Tue-Sat 12pm-2am');
+  assert.equal(check(venue, 0, 119, 'closing_soon').closesAt, '2:00 AM');
+  check(venue, 0, 120, 'closed');
+  check(venue, 1, 119, 'closed');
+  check(venue, 2, 119, 'closed');
+  check(venue, 2, 719, 'closed');
+  check(venue, 2, 720, 'open');
+  check(venue, 2, 1439, 'open');
+  check(venue, 3, 0, 'open');
+  assert.equal(getVenueOpenStatus({...venue,timezone:'America/Los_Angeles'},at(0,120)).state,'open');
+});
+
+test('slash lists, wrapped weeks, midnight, minutes and 24-hour segments stay local to their days', () => {
+  const club = room('Mon/Wed Closed, Tue 12pm-2am, Thu-Sun 12pm-3am');
+  assert.equal(check(club, 1, 150, 'closing_soon').closesAt,'3:00 AM');
+  check(club, 3, 150, 'closed');
+  check(club, 4, 75, 'closed');
+  check(club, 0, 810, 'open');
+  const mixed = room('Sun-Thu 8am-3am, Fri-Sat 24 hours');
+  assert.equal(check(mixed, 5, 350, 'open_24h').always,false);
+  check(mixed, 0, 350, 'closed');
+  assert.equal(check(room('24/7'), 0, 0, 'open_24h').always,true);
+  const timed = room('Sun-Thu 10am-1:45am, Fri-Sat 10am-3:45am');
+  check(timed,5,105,'closed');
+  check(timed,6,224,'closing_soon');
+  check(timed,6,225,'closed');
+  check(room('Sun 12pm-12am, Mon/Wed 6pm-12am, Tue/Thu 11am-12am, Fri 12pm-2am, Sat 6pm-2am'),1,0,'closed');
+});
+
+test('bulk defaults, malformed, contradictory and unlisted days do not create hours', () => {
+  for (const venue of [
+    {timezone:'UTC',hours_weekday:'24/7'},
+    {timezone:'UTC',hours_weekday:'10:00am - 2:00am',hours_weekend:'10:00am - 4:00am'},
+    {hours:'Sun-Thu 6pm-2am, Fri-Sat 24 hours'},
+    room('Sun 24 hours, Tue Closed'),
+    room('Mon 5pm-6pm'),
+    room('Mon 24 hours, Mon-Wed Closed'),
+    room('Mon 9am-6pm, garbage'),
+    room('Mon 24 hours except holidays'),
+  ]) check(venue,1,720,'unknown');
+  assert.equal(parseVenueHoursRange('Sun-Thu 8am-3am, Fri-Sat 24 hours'),null);
+  check({...room('Mon 6pm-12am'),hours_weekday:'24/7'},1,720,'closed');
+});
+
+test('all verified migration labels resolve on every day and agree with the local-time search filter', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229054008_pnm_verified_room_hours.sql',import.meta.url),'utf8');
+  const labels = new Set([...sql.matchAll(/\(\d+,\s*'[A-Z]{2}',\s*'[^']+',\s*'([^']+)'/g)].map(m=>m[1]));
+  assert.ok(labels.size >= 16);
+  for (const hours of labels) {
+    for (let day=0;day<7;day++) {
+      for (const minute of [60,810,1380]) {
+        const venue = room(hours);
+        const status = getVenueOpenStatus(venue,at(day,minute));
+        assert.notEqual(status.state, 'unknown', hours);
+        assert.equal(isVenueOpenAtMinutes(venue,minute,at(day,0)),status.state !== 'closed', hours);
+      }
+    }
+  }
+});

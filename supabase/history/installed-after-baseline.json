@@ -3487,6 +3487,30 @@
       "sha256": "ee10cc25e8884fea1084e7bec8904f58efcf46d891a13c59828c1f9bd5a5a362",
       "installedVersion": "20261229032543",
       "installedName": "home_game_pause_authority_proof"
+    },
+    {
+      "path": "supabase/migrations/20261229053342_pnm_verified_room_logos.sql",
+      "sha256": "d75305795066cd3b809935c5748543d4a1c8b19bcd11d9287c775c67a94454c2",
+      "installedVersion": "20261229054016",
+      "installedName": "pnm_verified_room_logos"
+    },
+    {
+      "path": "supabase/migrations/20261229053925_pnm_confirmed_source_routes.sql",
+      "sha256": "70fd57e7ecd7ea510ed3794e1f5dc10d2b81512725d0d4869560639cd151d5fd",
+      "installedVersion": "20261229054021",
+      "installedName": "pnm_confirmed_source_routes"
+    },
+    {
+      "path": "supabase/migrations/20261229054008_pnm_verified_room_hours.sql",
+      "sha256": "b9426285c67b09d012365ff5e44e310190f173234f219a2a8c7cb51068ae35b2",
+      "installedVersion": "20261229054022",
+      "installedName": "pnm_verified_room_hours"
+    },
+    {
+      "path": "supabase/migrations/20261229053030_pnm_digest_delivery_options.sql",
+      "sha256": "b6a3ac8109790876e8210a0bc6f645ceb2853dd04f589d3630061e4b0921c45f",
+      "installedVersion": "20261229054038",
+      "installedName": "pnm_digest_delivery_options"
     }
   ]
 }

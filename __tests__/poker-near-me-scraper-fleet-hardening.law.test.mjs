@@ -182,7 +182,7 @@ test('API routes and dashboards enforce multi-slice catalog health, per-daemon c
   assert.match(adminHealthSrc, /\.order\('cycle_start', \{ ascending: false \}\)\s*\.limit\(1000\)/);
   assert.match(adminHealthSrc, /id: 'tournament-schedule-daemon'[\s\S]*healthyMinutes: 1800,\s*deadMinutes: 2880,\s*dataTable: 'venue_daily_tournaments'/);
   assert.match(adminHealthSrc, /id: 'series-scraper'[\s\S]*healthyMinutes: 420,\s*deadMinutes: 900,\s*dataTable: 'poker_series'/);
-  assert.match(adminHealthSrc, /id: 'tour-scraper'[\s\S]*healthyMinutes: 4500,\s*deadMinutes: 8640,\s*dataTable: 'tour_source_registry'/);
+  assert.match(adminHealthSrc, /id: 'tour-scraper'[\s\S]*healthyMinutes: 1800,\s*deadMinutes: 2880,\s*dataTable: 'tour_source_registry'/);
   assert.match(adminHealthSrc, /healthyMinutes: daemonHealthyMin,\s*deadMinutes: daemonDeadMin/);
 
   // 3. /admin bootstraps deadScrapers on mount so the nav badge is truthful before visiting Scrapers tab.

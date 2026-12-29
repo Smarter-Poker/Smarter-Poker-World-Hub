@@ -2214,6 +2214,44 @@ def extract_pa_next_data(html:str, venue_name:str, vid, batch_id:str, url:str, s
     return results
 
 
+def _pa_freeroll_slots(schedule: str, url: str) -> set[tuple[str, str, str]]:
+    """Proof for the zero-fee NL Holdem layout, never a source of event dates.
+
+    PokerAtlas uses $0 for tests and placeholders too. Require the room's
+    own matching event path, exact weekly title, price, time, game and days.
+    No amount in a generic text block or calendar link alone qualifies.
+    """
+    if not POKERATLAS_SCHEDULE_URL_RE.fullmatch(url or ""):
+        return set()
+    slug = pokeratlas_room_slug(url)
+    if slug == "unknown":
+        return set()
+    slots = set()
+    for link in _PA_CAL_ANCHOR_RE.finditer(schedule):
+        body = link.group("body")
+        if (_element_texts_with_class(body, "name") != ["Freeroll"]
+                or _element_texts_with_class(body, "buy-in") != ["$0"]
+                or _element_texts_with_class(body, "type") != ["NL Holdem"]
+                or any("exception" in tokens for tokens in _class_tokens(body))
+                or re.search(r"\b(?:test|cancelled|canceled|postponed)\b", body, re.I)):
+            continue
+        hours = _element_texts_with_class(body, "hour")
+        if len(hours) != 1 or not re.fullmatch(r"(?:[1-9]|1[012]):[0-5]\d[ap]m", hours[0], re.I):
+            continue
+        st = normalize_time(hours[0])
+        token = hours[0].lower().replace(":", "")
+        path = f"/poker-tournament/{slug}-{token}-nl-holdem-freeroll-poker-tournament"
+        if not st or _pa_attr(link.group("attrs"), "href") != path:
+            continue
+        days = re.findall(r'<li\b[^>]*class="([^"]*)"[^>]*>\s*([A-Za-z])\s*</li>', body)
+        if "".join(label for _, label in days) != "MTWTFSS":
+            continue
+        for day, (classes, _) in zip(_PA_DAYS, days):
+            if "active" in classes.split():
+                slots.add((path, st, day))
+    return slots
+
+
 def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:str="") -> list:
     """Fallback HTML parser — used when __NEXT_DATA__ yields nothing."""
     if "tournament-schedule" not in html and "buy-in" not in html.lower(): return []
@@ -2270,7 +2308,14 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         except ValueError:
             buyin = None
         if buyin is None or buyin in KNOWN_CORRUPT_AMOUNTS: continue
-        if not (STRUCTURED_BUYIN_MIN if labelled else BUYIN_MIN) <= buyin <= BUYIN_MAX: continue
+        if buyin == 0:
+            if not labelled or raw_tname != "Freeroll" or _element_texts_with_class(block, "buy-in") != ["$0"]:
+                continue
+            freeroll_days = {day for _, time, day in _pa_freeroll_slots(section_html, url) if time == st}
+            if not freeroll_days:
+                continue
+        elif not (STRUCTURED_BUYIN_MIN if labelled else BUYIN_MIN) <= buyin <= BUYIN_MAX:
+            continue
         if bare_game_title and not labelled: continue
 
         # Game type
@@ -2361,6 +2406,8 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 pass
 
         for day in active:
+            if buyin == 0 and day not in freeroll_days:
+                continue
             dk = f"{day}-{st}-{buyin}-{game}"
             if dk in seen: continue
             seen.add(dk)
@@ -2742,6 +2789,7 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
     # list inside a block has <li> of its own).
     blocks = {}
     schedule = pokeratlas_schedule_section(html) or ""
+    freerolls = _pa_freeroll_slots(schedule, url) if "freeroll" in schedule.lower() else set()
     for block in re.split(r'(?=<a\b[^>]*\bhref=["\']/poker-tournament/)', schedule):
         link = re.search(r'<a\b[^>]*\bhref=(["\'])(?P<h>/poker-tournament/[^"\']+)\1', block, re.I)
         if not link:
@@ -2778,9 +2826,18 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                     buyin = int(bm.group("amount").replace(",", ""))
                 except ValueError:
                     continue
-                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not STRUCTURED_BUYIN_MIN <= buyin <= BUYIN_MAX:
+                if not st or buyin in KNOWN_CORRUPT_AMOUNTS:
                     continue
                 path = urllib.parse.urlsplit(href).path
+                if buyin == 0:
+                    # The visible price must be exactly $0, never $0.99, an
+                    # empty field, a default code, or a mismatched occurrence.
+                    if ((path, st, weekday_label(ev_date)) not in freerolls
+                            or not re.fullmatch(r"<b>\s*[^<]{1,12}\s*</b>\s*\$0NL", am.group("body").strip(), re.I)
+                            or not re.fullmatch(re.escape(path) + r"\?topid=[1-9]\d*-" + ev_date.isoformat(), href)):
+                        continue
+                elif not STRUCTURED_BUYIN_MIN <= buyin <= BUYIN_MAX:
+                    continue
                 block = blocks.get(path)
                 info = pa_calendar_event_details(href, room_slug, buyin)
                 if info["is_test"]:
@@ -2796,6 +2853,8 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                 if not rec:
                     continue
                 rec["flags"] = list(rec.get("flags") or []) + ["pa_calendar"]
+                if buyin == 0:
+                    rec["flags"].append("pa_verified_freeroll")
                 if info["is_series"]:
                     rec["is_special_event"] = True
                     rec["series_name"] = info["series_name"]
@@ -3106,6 +3165,139 @@ def venue_read_causes(session, causes_before: dict, probes_before: dict) -> dict
             if delta > 0:
                 out[cause] = out.get(cause, 0) + delta
     return out
+
+
+# PokerAtlas pairs the room's hidden weekly schedule with the Hours link
+# next to Poker Tables. "Open Now (All Day)" alone covers only today.
+PA_HOUR_DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+PA_HOUR_CLOCK = r"(1[0-2]|[1-9]):([0-5]\d)(am|pm)"
+PA_HOUR_SPAN = re.compile(PA_HOUR_CLOCK + r" - " + PA_HOUR_CLOCK)
+
+
+def pokeratlas_room_hours(html: str) -> dict:
+    """Read only the linked, room-local seven-day definition list. Fail closed on drift."""
+    headers = re.findall(r'<dl class="tables-hours-age">(.{1,2500}?)</dl>', html, re.S)
+    if len(headers) != 1 or '<dt class="tables">Poker Tables:</dt>' not in headers[0]:
+        return {}
+    links = re.findall(r'<dt class="hours">Hours:</dt>\s*<dd>\s*<a href="#" id="venue-open-hours-(\d+)">',
+                       headers[0])
+    if len(links) != 1:
+        return {}
+    token = f'<dl class="venue-open-hours-popper-{links[0]} venue-hours">'
+    if html.count(token) != 1:
+        return {}
+    block, end, _ = html.partition(token)[2][:3000].partition("</dl>")
+    if not end:
+        return {}
+    cells = re.fullmatch(r'(?:\s*<dt class="(?:today)?">[A-Za-z]+</dt>\s*'
+                         r'<dd class="(?:today)?">[^<>]{1,80}</dd>){7}\s*', block)
+    if not cells:
+        return {}
+    pairs = re.findall(r'<dt [^>]*>([^<]+)</dt>\s*<dd [^>]*>([^<]+)</dd>', block)
+    if tuple(day for day, _ in pairs) != PA_HOUR_DAYS:
+        return {}
+    days = {}
+    for day, value in pairs:
+        value = " ".join(value.split())
+        if value in ("All Day", "Closed"):
+            days[day] = "24 hours" if value == "All Day" else value
+            continue
+        span = PA_HOUR_SPAN.fullmatch(value)
+        if not span:
+            continue  # TBD, unknown end time, or malformed clock
+        clocks = []
+        minutes = []
+        for h, m, suffix in (span.groups()[:3], span.groups()[3:]):
+            minutes.append((int(h) % 12 + (12 if suffix == "pm" else 0)) * 60 + int(m))
+            clocks.append(h + (":" + m if m != "00" else "") + suffix)
+        if (minutes[1] - minutes[0]) % 1440 >= 180:
+            days[day] = "-".join(clocks)
+
+    # Keep incomplete readings for diagnosis without publishing them as a week.
+    proof = {"days": days, "basis": "venue_local", "room_key": links[0]}
+    if len(days) != 7 or all(value == "Closed" for value in days.values()):
+        return proof
+    runs = []
+    for day, value in days.items():
+        if runs and runs[-1][2] == value:
+            runs[-1][1] = day[:3]
+        else:
+            runs.append([day[:3], day[:3], value])
+    if len(runs) == 1:
+        hours = "24/7" if runs[0][2] == "24 hours" else "Daily " + runs[0][2]
+    else:
+        hours = ", ".join((a if a == b else f"{a}-{b}") + " " + value for a, b, value in runs)
+    if len(hours) <= 80:  # reliableVenueHours rejects longer labels
+        proof["hours"] = hours
+    return proof
+
+
+# Keep exactly aligned with src/lib/poker-near-me/venueHours.mjs.
+# Every other spelling or combination may be a meaningful room edit.
+BULK_ROOM_HOURS = (
+    ("10:00am - 2:00am", "10:00am - 4:00am"),
+    ("24/7", None),
+)
+
+
+def missing_room_hours(row):
+    pair = row.get("hours_weekday"), row.get("hours_weekend")
+    return row.get("hours") is None and (pair == (None, None) or pair in BULK_ROOM_HOURS)
+
+
+def persist_verified_room_hours(results: list, batch_id: str):
+    """Fill empty public room fields only; concurrent claims and edits always win."""
+    global WRITE_FAILURES
+    for result in results:
+        proof = result.get("room_hours") or {}
+        hours = proof.get("hours")
+        vid = result.get("vid")
+        slug = proof.get("slug")
+        if not hours or not isinstance(vid, int) or vid <= 0 or not re.fullmatch(r"[a-z0-9-]+", slug or ""):
+            continue
+        old = result.get("original_room_hours", {"hours": None})
+        if not missing_room_hours(old) or len(proof.get("days") or {}) != 7:
+            continue
+        patch = {"hours": hours}
+        if old.get("hours_weekday") is not None:
+            patch.update(hours_weekday=None, hours_weekend=None)
+        audit = {
+            "table_name": "poker_venues", "batch_id": batch_id,
+            "agent_id": "DAILY VENUE TOURNAMENT SCRAPER", "record_id": f"poker_venues:{vid}",
+            "old_data": old, "scrape_proof": proof,
+        }
+        try:
+            # Retain the prior pair and verified observation before clearing
+            # either field. A race can leave an observation but no UPDATE.
+            if old.get("hours_weekday") is not None and not sb_insert_audit_rows([
+                    {**audit, "action": "OBSERVE", "new_data": None}]):
+                raise ValueError("observation audit rejected")
+            guards = urllib.parse.urlencode({
+                key: "is.null" if old.get(key) is None else "eq." + old[key]
+                for key in ("hours", "hours_weekday", "hours_weekend")
+            })
+            params = (f"?select=id,{','.join(patch)}&id=eq.{vid}&pokeratlas_slug=eq.{slug}&{guards}"
+                      "&venue_type=in.(casino,poker_club,poker_room)&is_active=eq.true"
+                      "&is_suppressed=eq.false&canonical_venue_id=is.null&retired_at=is.null"
+                      "&is_claimed=eq.false&commander_enabled=eq.false&is_sandbox=eq.false")
+            req = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/poker_venues{params}",
+                data=json.dumps(patch).encode(), method="PATCH",
+                headers={**SB_HDRS, "Prefer": "return=representation"},
+            )
+            with urllib.request.urlopen(req, timeout=20) as response:
+                if response.status != 200:
+                    raise ValueError("unconfirmed status")
+                rows = json.loads(response.read())
+            if rows == []:
+                continue  # guarded update lost a race
+            if rows != [{"id": vid, **patch}]:
+                raise ValueError("unconfirmed write")
+            if not sb_insert_audit_rows([{**audit, "action": "UPDATE", "new_data": patch}]):
+                raise ValueError("audit rejected")
+        except Exception as exc:
+            WRITE_FAILURES += 1
+            log(f"  [ROOM HOURS ERR] venue {vid}: {type(exc).__name__}")
 
 
 def pokeratlas_room_slug(url: str) -> str:
@@ -3941,6 +4133,21 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                     note_probe_outcome(session, f"pa_guessed_slug_{identity_reason}")
                 log(f"      PA IDENTITY REJECT [{identity_reason}]: {pa_url}")
                 continue
+            room_hours = {}
+            slug = pokeratlas_room_slug(final_url)
+            if (configured and slug == venue.get("pokeratlas_slug")
+                    and venue.get("venue_type") in ("casino", "poker_club", "poker_room")
+                    and missing_room_hours(venue)
+                    and not any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox"))):
+                room_hours = pokeratlas_room_hours(html)
+                if room_hours:
+                    room_hours.update(slug=slug, source_url=f"https://www.pokeratlas.com/poker-room/{slug}/tournaments",
+                                      observed_at=datetime.now(timezone.utc).isoformat(),
+                                      html_hash=sha256h(html.encode("utf-8", "ignore")))
+                    result["original_room_hours"] = {
+                        key: venue.get(key) for key in ("hours", "hours_weekday", "hours_weekend")
+                    }
+                    result["room_hours"] = room_hours
             for origin in external_origins:
                 venue.setdefault("_extra_origins", []).append(origin)
             recurring_schedule_empty, empty_reason = pokeratlas_schedule_confirms_empty(
@@ -3986,6 +4193,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             save_evidence(name, "pokeratlas", {
                 "url": final_url, "records_found": len(recs),
                 "calendar_records": len(cal_recs),
+                "room_hours": room_hours,
                 "next_month_calendar": PA_NEXT_MONTH_SECTION_CLASS in html,
                 "html_hash": sha256h(html.encode('utf-8','ignore')),
                 "configured_url": bool(configured),
@@ -4288,6 +4496,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
 
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
+    persist_verified_room_hours(chunk_results, batch_id)
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
     persist_unresolvable_sources(chunk_results)
     persist_failed_reads(chunk_results, batch_id)
@@ -4562,7 +4771,7 @@ def _sb_get_all_checked(table: str, base_params: str, page_size: int = 1000, max
 # field rejects every room, including those with a valid official website.
 SCHEDULE_VENUE_FIELDS = (
     "id,name,state,city,address,venue_type,website,poker_atlas_url,"
-    "pokeratlas_url,pokeratlas_slug,"
+    "pokeratlas_url,pokeratlas_slug,hours,hours_weekday,hours_weekend,is_claimed,commander_enabled,is_sandbox,"
     "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
 )
 
@@ -4591,7 +4800,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     # permanently locked out 103 venues (WinStar, Choctaw, River Spirit,
     # Live! Philadelphia…). Unproven venues now get a retry every
     # RETRY_UNPROVEN_DAYS instead of never.
-    # Every eligible room with an official site is in every daily cycle,
+    # Every eligible room with a directory feed or official site is in every daily cycle,
     # including rooms whose site yielded no dated tournament last time.
     RETRY_UNPROVEN_DAYS = 5
     # NB: strftime-Z, not isoformat() — the "+00:00" offset breaks the raw
@@ -4604,7 +4813,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         "&canonical_venue_id=is.null"
         f"{excluded_clause}"
         f"&and=(or({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED}),"
-        f"or(website.not.is.null,schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
+        f"or(website.not.is.null,pokeratlas_slug.not.is.null,pokeratlas_url.not.is.null,poker_atlas_url.not.is.null,scrape_url.not.is.null,schedule_scrape_url.not.is.null,schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
         "&has_tournaments=not.is.true"
         "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
@@ -4615,8 +4824,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     seen={v["id"] for v in rows}
     retry_rows=[v for v in retry_rows if v["id"] not in seen]
     if retry_rows:
-        log(f"  +{len(retry_rows)} unproven venues due for retry (no data yet; last attempt >" 
-            f"{RETRY_UNPROVEN_DAYS}d or never)")
+        log(f"  +{len(retry_rows)} unproven venues due for daily discovery or retry")
     rows=rows+retry_rows
 
     before=len(rows)

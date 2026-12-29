@@ -34,6 +34,13 @@
     "kind": "PokerAtlas listing image",
     "reviewed": "2026-12-01"
   },
+  "2286": {
+    "name": "Ace 1 Social Club",
+    "source_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/D4jmfSShC18JtMaogsIiaQ",
+    "found_on": "https://www.pokeratlas.com/poker-room/ace-1-social-club-corpus-christi/",
+    "kind": "PokerAtlas listing image",
+    "reviewed": "2026-12-28"
+  },
   "2809": {
     "name": "River Room Players Club",
     "source_url": "https://riverroompoker.net/airo-assets/images/logo/horizontal",
@@ -993,6 +1000,13 @@
     "found_on": "https://www.pokeratlas.com/poker-room/tri-state-social-henderson",
     "kind": "PokerAtlas listing image",
     "reviewed": "2026-12-01"
+  },
+  "3666": {
+    "name": "Tropicana Casino",
+    "source_url": "https://s202.q4cdn.com/508919455/files/images/fact-sheets-images/TropicanaAtlanticCity/tropicana-logo.png",
+    "found_on": "https://newsroom.caesars.com/Property-Fact-Sheets/Tropicana-Atlantic-City/",
+    "kind": "official website",
+    "reviewed": "2026-12-28"
   },
   "3667": {
     "name": "Ute Mountain Casino",

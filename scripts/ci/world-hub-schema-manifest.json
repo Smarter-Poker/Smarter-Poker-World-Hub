@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectRef": "kuklfnapbkmacvwxktbh",
-  "generatedAt": "2026-12-28",
+  "generatedAt": "2026-12-29",
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
@@ -9290,6 +9290,7 @@
       "columns": [
         "alert_key",
         "delivered_at",
+        "digest_horizon_hours",
         "notification_id",
         "user_id"
       ]
@@ -12329,6 +12330,8 @@
         "center_lng",
         "created_at",
         "days",
+        "digest_frequency",
+        "digest_paused",
         "distance_mi",
         "enabled",
         "id",
@@ -12338,6 +12341,7 @@
         "notify_via_push",
         "preferred_formats",
         "push_after",
+        "snoozed_until",
         "updated_at",
         "user_id",
         "venues_filter"

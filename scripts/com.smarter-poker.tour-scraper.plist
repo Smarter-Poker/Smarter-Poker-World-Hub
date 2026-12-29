@@ -28,6 +28,6 @@
 	<key>StandardOutPath</key>
 	<string>/dev/null</string>
 	<key>StartInterval</key>
-	<integer>259200</integer>
+	<integer>86400</integer>
 </dict>
 </plist>

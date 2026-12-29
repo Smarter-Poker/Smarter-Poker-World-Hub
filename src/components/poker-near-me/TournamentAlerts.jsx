@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
+import { savedAreas } from '../../lib/poker-near-me/manualOrigin.mjs';
 import { alertDates, loadAlertSchedule } from '../../lib/poker-near-me/alertSchedule.mjs';
 import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
@@ -16,6 +17,11 @@ import { TOURNAMENT_ALERTS_SAVE, pacedTimeout } from '../../lib/requestPace/pace
 
 const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const CADENCE = {
+    earliest: ['Earliest Eligible', 'Next 24 Hours · First Eligible Match · At Most Once Per 24 Hours'],
+    daily: ['Daily', 'Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
+    weekly: ['Weekly', 'Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
+};
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
 const EMPTY_LIST = Object.freeze([]);
@@ -37,13 +43,39 @@ function writePrefsLocal(prefs, account) {
     } catch { /* ignore */ }
 }
 
+// Associate only filter choices with a named bookmark on this device. Never
+// persist coordinates, subscription status or a pause in an area preset.
+function areaPreset(account, point, prefs) {
+    if (!account || !point) return null;
+    try {
+        const areas = savedAreas(localStorage, account);
+        const area = areas.find(a => a.lat === point.lat && a.lng === point.lng);
+        if (!area) return null;
+        const key = storageKey(account) + ':area-filters';
+        const existing = JSON.parse(localStorage.getItem(key) || '[]');
+        const records = Array.isArray(existing) ? existing.filter(x => areas.some(a => a.name === x?.name)) : [];
+        if (prefs) {
+            const {gameTypes, days, minBuyin, maxBuyin, frequency} = prefs;
+            const item = {name:area.name, gameTypes, days, minBuyin, maxBuyin, frequency};
+            localStorage.setItem(key, JSON.stringify([item,...records.filter(x => x.name !== area.name)].slice(0,12)));
+        }
+        const found = records.find(x => x.name === area.name);
+        if (!found || !Object.hasOwn(CADENCE,found.frequency)
+            || !Array.isArray(found.days) || !found.days.every(day => DAYS.includes(day))
+            || !Array.isArray(found.gameTypes) || !found.gameTypes.every(game => GAME_TYPES.includes(game))
+            || ![found.minBuyin,found.maxBuyin].every(v => v === '' || (Number.isSafeInteger(v) && v >= 0))) return null;
+        const {gameTypes, days, minBuyin, maxBuyin, frequency} = found;
+        return {name:area.name, filters:{gameTypes, days, minBuyin, maxBuyin, frequency}};
+    } catch { return null; }
+}
+
 async function syncPrefsToServer(prefs, authToken, account, action) {
     const token = await getFreshAccessToken() || authToken;
     if (!token) throw new Error('Sign In To Save Automatic Alerts.');
     const response = await fetch('/api/poker/tournament-alerts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
+        body: JSON.stringify(action?.delivery_action ? {account,...action} : {
             game_types: prefs.gameTypes,
             min_buyin: prefs.minBuyin === '' ? null : prefs.minBuyin,
             max_buyin: prefs.maxBuyin === '' ? null : prefs.maxBuyin,
@@ -90,6 +122,7 @@ const DEFAULT_ALERT_PREFS = {
     distanceMi: 50,
     days: [],
     pushEnabled: false,
+    frequency: 'earliest',
 };
 
 const DELIVERY_LABELS = {
@@ -104,7 +137,7 @@ function formatNoticeTime(value) {
     });
 }
 
-function DigestHistory({ account, authToken, active }) {
+function DigestHistory({ account, authToken, active, digest }) {
     const [history, setHistory] = useState(null);
     const [request, setRequest] = useState(0);
     useEffect(() => {
@@ -126,7 +159,9 @@ function DigestHistory({ account, authToken, active }) {
         load().catch(() => { if (!signal.aborted) setHistory({error:true}); });
         return () => controller.abort();
     }, [account, authToken, request]);
-    const earliest = Date.parse(history?.items?.[0]?.created) + 24 * 60 * 60 * 1000;
+    const weekly = digest?.digest_frequency === 'weekly';
+    const earliest = Math.max(Date.parse(digest?.snoozed_until) || 0, Date.parse(history?.weeklyUntil) || 0,
+        (Date.parse(history?.items?.[0]?.created) || 0) + (weekly ? 168 : 24) * 3600000);
     if (!history) return <p role="status" className="ta-empty">Checking Recent Alerts…</p>;
     return (
         <div className="ta-match-list">
@@ -135,9 +170,9 @@ function DigestHistory({ account, authToken, active }) {
                     {history.registered == null ? 'Device Registration Unavailable.'
                         : history.registered ? 'Push Registered On Your Account.'
                             : 'No Active Push Device. Check Notification Settings.'}
-                    {' '}Up To One Digest Every 24 Hours When Tournaments Qualify. Quiet Hours Apply.
+                    {' '}Up To One Digest Every {weekly ? '7 Days' : '24 Hours'} When Tournaments Qualify. Quiet Hours Apply.
                 </p>}
-                {active && earliest > Date.now() && <p className="ta-empty">
+                {active && !digest?.digest_paused && earliest > Date.now() && <p className="ta-empty">
                     Next Eligible Check After {formatNoticeTime(new Date(earliest).toISOString())}
                 </p>}
                 {!history.items.length && <p className="ta-empty">No Recent Tournament Alerts.</p>}
@@ -194,6 +229,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
     useEffect(() => {
         let cancelled = false;
         const local = { ...DEFAULT_ALERT_PREFS, ...loadPrefs(account) };
+        if (!Object.hasOwn(CADENCE,local.frequency)) local.frequency = 'earliest';
         const token = authToken || getAccessToken();
         setDigest(null);
         setLoaded(false);
@@ -231,6 +267,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                 restore({
                     ...local,
                     enabled: active || local.enabled,
+                    frequency: Object.hasOwn(CADENCE,sp.digest_frequency) ? sp.digest_frequency : 'earliest',
                     pushEnabled: !active && local.pushEnabled,
                     distanceMi: sp.distance_mi ?? local.distanceMi,
                     days: active ? (sp.days || []) : local.days,
@@ -409,9 +446,12 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             const next = {...prefs, distanceMi:searchRadius ?? prefs.distanceMi, enabled:on, pushEnabled:false};
             const row = await syncPrefsToServer({...next, pushEnabled:on}, authToken, account, {
                 background_enabled:on, version:version.current,
+                ...(on ? {digest_frequency:next.frequency} : {}),
                 center_lat:on ? point.lat : null, center_lng:on ? point.lng : null,
             });
-            if (row.enabled !== on || row.notify_via_push !== on) throw new Error('Check Your Alert Settings.');
+            if (row.user_id !== account || row.enabled !== on || row.notify_via_push !== on
+                || (on && row.digest_frequency !== next.frequency)) throw new Error('Check Your Alert Settings.');
+            if (on) areaPreset(account, point, next);
             version.current = row.updated_at;
             lastSyncedRef.current = JSON.stringify(next);
             setDigest(on ? row : null);
@@ -420,6 +460,26 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
         } catch (error) {
             setNotificationError(error.message || 'Could Not Save Alerts. Retry Or Reload.');
         } finally { setRequesting(false); }
+    };
+
+    const preset = useMemo(() => loaded ? areaPreset(account,center) : null, [loaded,account,center]);
+    const snoozed = Date.parse(digest?.snoozed_until) > previewTime;
+    const changeDelivery = async action => {
+        if (!digest || !loaded || requesting || !account || !version.current) return;
+        if (typeof requireOnline === 'function' && !requireOnline()) return;
+        setRequesting(true);
+        setNotificationError('');
+        try {
+            const row = await syncPrefsToServer(null, authToken, account, {delivery_action:action, version:version.current});
+            if (row.user_id !== account || !row.enabled || !row.notify_via_push || !row.updated_at
+                || row.digest_paused !== (action === 'pause')
+                || (action.startsWith('snooze_') ? !(Date.parse(row.snoozed_until) > Date.now()) : row.snoozed_until != null)) {
+                throw new Error('Could Not Verify Alert Timing. Reload Alerts.');
+            }
+            version.current = row.updated_at;
+            setDigest(row);
+        } catch (error) { setNotificationError(error.message || 'Alert Timing Not Saved.'); }
+        finally { setRequesting(false); }
     };
 
     const enablePush = async () => {
@@ -473,9 +533,11 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             </div>
 
             <p className="ta-empty" role="status">
-                {digest ? `Automatic Alerts On · ${digest.distance_mi} Mi From Your Saved Location`
+                {digest?.digest_paused ? 'Automatic Alerts Paused · Resume When Ready'
+                    : snoozed ? 'Snoozed Until ' + formatNoticeTime(digest.snoozed_until)
+                    : digest ? `Automatic Alerts On · ${digest.distance_mi} Mi From Your Saved Location`
                     : account && prefs.enabled ? 'Match Preview On · Automatic Push Off'
-                    : 'Get One Daily Push When Nearby Tournaments Start In The Next 24 Hours, Even With The App Closed.'}
+                    : 'Get Nearby Tournament Alerts Even With The App Closed.'}
             </p>
             {account && loaded && (
                 <div className="ta-pref-group">
@@ -483,6 +545,32 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                         {digest ? 'Save Changes To Apply New Filters. Turn Off Above To Remove Your Saved Location.'
                             : `Save This Search Location And Your ${searchRadius ?? prefs.distanceMi} Mi Radius For Alerts. No Background GPS Tracking.`}
                     </p>
+                    <div className="ta-chips" role="group" aria-label="Automatic Alert Frequency">
+                        {Object.entries(CADENCE).map(([key,[label]]) => (
+                            <button type="button" key={key} disabled={requesting}
+                                className={'ta-chip' + (prefs.frequency === key ? ' active' : '')}
+                                aria-pressed={prefs.frequency === key}
+                                onClick={() => setPrefs(p => ({...p,frequency:key}))}>{label}</button>
+                        ))}
+                    </div>
+                    <p className="ta-no-matches__hint">
+                        {CADENCE[prefs.frequency]?.[1]}. Quiet Hours Apply. Times Use Your Notification Time Zone (Central By Default).
+                        {prefs.frequency === 'weekly' && ' The Preview Below Covers Only The Next 24 Hours.'}
+                        {digest && prefs.frequency !== (digest.digest_frequency || 'earliest') && ' Save Changes To Apply This Frequency.'}
+                    </p>
+                    {digest && <div className="ta-chips" role="group" aria-label="Pause Or Resume Automatic Alerts">
+                        {digest.digest_paused || snoozed ? (
+                            <button type="button" className="ta-chip" disabled={requesting} onClick={() => changeDelivery('resume')}>Resume Alerts</button>
+                        ) : <>
+                            <button type="button" className="ta-chip" disabled={requesting} onClick={() => changeDelivery('snooze_24h')}>Snooze 24 Hours</button>
+                            <button type="button" className="ta-chip" disabled={requesting} onClick={() => changeDelivery('snooze_7d')}>Snooze 7 Days</button>
+                            <button type="button" className="ta-chip" disabled={requesting} onClick={() => changeDelivery('pause')}>Pause Alerts</button>
+                        </>}
+                    </div>}
+                    {preset && <button type="button" className="ta-setup-toggle" disabled={requesting}
+                        onClick={() => setPrefs(p => ({...p,...preset.filters}))}>
+                        Load {preset.name} Filters From This Device
+                    </button>}
                     {center ? <button type="button" className="ta-setup-toggle" disabled={requesting}
                         onClick={() => saveDigest(true)}>
                         <PokerNearMeConsoleIcon name="calendar" />
@@ -504,7 +592,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                     <PokerNearMeConsoleIcon name="back" className={'pnm-console-tool__disclosure' + (showHistory ? ' is-open' : '')} />
                 </button>
                 <a className="pnm-console-cta" href="/hub/settings/notifications">Device Push And Quiet Hours</a>
-                {showHistory && <DigestHistory account={account} authToken={authToken} active={!!digest} />}
+                {showHistory && <DigestHistory account={account} authToken={authToken} active={!!digest} digest={digest} />}
             </>}
 
             {/* Alert matches banner */}
