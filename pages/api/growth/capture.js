@@ -37,12 +37,14 @@ import {
   assignAndBalanceMultiTableSeats,
   calculateCharityPlan,
   classifyB2BDomainAndScore,
+  classifyEmailDomainTier,
   detectEventMonthAndAnniversary,
   evaluateCaptureBotSignals,
   generateCreatorCode,
   generateTableCode,
   normalizeGrowthLang,
   parseOptedInRosterText,
+  rankB2BDomainTier,
   slugifyCharityEvent,
   toDbGrowthRoleType,
   toDbGrowthVertical,
@@ -78,10 +80,39 @@ const ALLOWED_ROLES = new Set([
 
 const ALLOWED_RECURRENCE = new Set(['none', 'weekly', 'biweekly', 'monthly']);
 const REF_CODE_RE = /^lf_[a-z0-9_]{4,32}$/i;
-const TABLE_CODE_RE = /^[A-Z]{2}-[A-Z0-9]{4,12}$/;
+const TABLE_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{4,16}$/;
 const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
 const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,12}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROTECTED_STEP1_TOOL_KEYS = [
+  'verticalSubtype',
+  'roleSubtype',
+  'emailDomain',
+  'b2bDomainTier',
+  'whaleScore',
+  'matchedVenueId',
+  'matchedVenueName',
+  'creatorCode',
+  'creatorReferralCode',
+  'firstTouchUtm',
+  'ownerAlertedAt',
+  'reengageAlertedAt',
+  'lastReengagedAt',
+  'reengageCount',
+  'demoRequestedAt',
+  'demoPreferredWindow',
+  'hourlyDigestIncludedAt',
+  'nurtureD2SentAt',
+  'nurtureD7SentAt',
+  'guestRecapSentAt',
+  'triageStatus',
+  'triageSnoozedUntil',
+  'mergedIntoLeadId',
+  'mergedLeadIds',
+  'mergedTableCodes',
+  'clockMetadata',
+  'hostPin',
+];
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -396,7 +427,7 @@ async function promoteOldestWaitlistPlayer(adm, tableCode, hostMaxSeats = 9) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'POST');
 
   if (req.method !== 'POST') {
@@ -412,12 +443,13 @@ export default async function handler(req, res) {
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const skipOwnerAlert = Boolean(body.skipOwnerAlert);
+    const incomingCaptureToken = body.captureToken || body.leadToken || '';
 
     // ── Action: Request 1-on-1 Club Commander Demo ──
     if (body.action === 'request_commander_demo') {
       const preferredWindow =
         cleanStr(body.preferredWindow, 120) || 'Next Available 15-Minute Floor Walkthrough';
-      const tokenHash = body.captureToken ? hashProgressiveCaptureToken(body.captureToken) : null;
+      const tokenHash = incomingCaptureToken ? hashProgressiveCaptureToken(incomingCaptureToken) : null;
       const rawLeadId = String(body.leadId || '').trim();
       const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
       const rawTableCode = String(body.tableCode || '').trim().toUpperCase();
@@ -485,7 +517,7 @@ export default async function handler(req, res) {
 
     // ── Action: Record viral post-capture table/buddy invites ──
     if (body.action === 'record_invite') {
-      const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+      const tokenHash = hashProgressiveCaptureToken(incomingCaptureToken);
       if (!tokenHash) {
         return res.status(400).json({ error: 'Valid Capture Token Is Required.' });
       }
@@ -520,7 +552,7 @@ export default async function handler(req, res) {
 
     // ── Action: Two-Way Seat RSVP Toggle (IN / OUT with Automatic Waitlist Promotion) ──
     if (body.action === 'rsvp_toggle') {
-      const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+      const tokenHash = hashProgressiveCaptureToken(incomingCaptureToken);
       if (!tokenHash) {
         return res.status(400).json({ error: 'Valid Capture Token Is Required.' });
       }
@@ -642,7 +674,7 @@ export default async function handler(req, res) {
 
     // ── Action: Host Resets Recurring Game Night Roster ──
     if (body.action === 'reset_recurring_roster') {
-      const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+      const tokenHash = hashProgressiveCaptureToken(incomingCaptureToken);
       if (!tokenHash) {
         return res.status(400).json({ error: 'Valid Host Capture Token Is Required.' });
       }
@@ -710,7 +742,7 @@ export default async function handler(req, res) {
 
     // ── Action: 1-Click Opted-In CSV/Paste Roster Importer ──
     if (body.action === 'import_roster') {
-      const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+      const tokenHash = hashProgressiveCaptureToken(incomingCaptureToken);
       if (!tokenHash) {
         return res.status(400).json({ error: 'Valid Host Capture Token Is Required.' });
       }
@@ -885,7 +917,7 @@ export default async function handler(req, res) {
 
     // ── STEP 2: Progressive Enrichment Authenticated By Capture Token ──
     if (step === 2) {
-      const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+      const tokenHash = hashProgressiveCaptureToken(incomingCaptureToken);
       if (!tokenHash) {
         return res.status(400).json({ error: 'Valid Capture Token Is Required For Step 2.' });
       }
@@ -893,13 +925,53 @@ export default async function handler(req, res) {
       const { data: lead, error: leadErr } = await adm
         .from('growth_captured_leads')
         .select(
-          'id, vertical, role_type, table_code, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, tool_config'
+          'id, vertical, role_type, table_code, display_name, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, tool_config'
         )
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
 
       if (leadErr || !lead) {
         return res.status(404).json({ error: 'Capture Session Expired Or Not Found.' });
+      }
+
+      let effectiveEmail = lead.email || null;
+      let effectivePhone = lead.phone_e164 || null;
+      if (
+        (typeof body.email === 'string' && body.email.trim()) ||
+        (typeof body.phone === 'string' && body.phone.trim())
+      ) {
+        const step2BotCheck = evaluateCaptureBotSignals({
+          honeypot: body.website_url || body.honeypot,
+          elapsedMs: null,
+          email: body.email || '',
+        });
+        if (!step2BotCheck.ok) {
+          return res.status(400).json({ error: step2BotCheck.error, reason: step2BotCheck.reason });
+        }
+        const step2Contact = validateAndNormalizeContact({
+          email: typeof body.email === 'string' && body.email.trim() ? body.email : effectiveEmail,
+          phone: typeof body.phone === 'string' && body.phone.trim() ? body.phone : effectivePhone,
+        });
+        if (!step2Contact.ok) {
+          return res.status(400).json({ error: step2Contact.error, suggestion: step2Contact.suggestion });
+        }
+        const supChecks = [step2Contact.email, step2Contact.phoneE164].filter(Boolean);
+        if (supChecks.length > 0) {
+          const { data: supHit, error: supErr } = await adm
+            .from('growth_suppressions')
+            .select('id')
+            // in-list: bounded max 2 normalized email/phone values on Step-2 enrichment
+            .in('normalized_value', supChecks)
+            .limit(1);
+          if (supErr) {
+            return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
+          }
+          if (Array.isArray(supHit) && supHit.length > 0) {
+            return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
+          }
+        }
+        effectiveEmail = step2Contact.email || effectiveEmail;
+        effectivePhone = step2Contact.phoneE164 || effectivePhone;
       }
 
       const authedUser = await resolveAuthenticatedCaptureUser(req, adm);
@@ -943,21 +1015,43 @@ export default async function handler(req, res) {
       });
 
       const b2bScore = classifyB2BDomainAndScore({
-        email: lead.email,
+        email: effectiveEmail,
         vertical: logicalVertical,
         roleType: requestedRole || existingTc.roleSubtype || lead.role_type,
         organizationName: orgName,
         expectedPlayers: expectedPlayersVal,
         tableCount: tableCountVal,
         stepCompleted: 2,
-        matchedVenue: matchedVenue || (existingTc.matchedVenueName ? { name: existingTc.matchedVenueName } : null),
+        matchedVenue:
+          matchedVenue ||
+          (existingTc.matchedVenueId || existingTc.matchedVenueName
+            ? { id: existingTc.matchedVenueId, name: existingTc.matchedVenueName }
+            : null),
       });
 
-      let creatorCode = existingTc.creatorCode || null;
+      // Monotonic B2B domain tier & whaleScore upgrades (never downgrade Step-1 signal!)
+      const incomingEmailTier = effectiveEmail ? classifyEmailDomainTier(effectiveEmail) : { emailDomain: null, b2bDomainTier: 'freemail' };
+      const prevTier = existingTc.b2bDomainTier || 'freemail';
+      const candidateTier =
+        rankB2BDomainTier(incomingEmailTier.b2bDomainTier) >= rankB2BDomainTier(b2bScore.b2bDomainTier)
+          ? incomingEmailTier.b2bDomainTier
+          : b2bScore.b2bDomainTier;
+      const finalB2BDomainTier =
+        rankB2BDomainTier(candidateTier) >= rankB2BDomainTier(prevTier) ? candidateTier : prevTier;
+      const finalEmailDomain =
+        rankB2BDomainTier(candidateTier) >= rankB2BDomainTier(prevTier)
+          ? (incomingEmailTier.emailDomain || b2bScore.emailDomain || existingTc.emailDomain || null)
+          : (existingTc.emailDomain || incomingEmailTier.emailDomain || b2bScore.emailDomain || null);
+      const prevWhaleScore = Number.isFinite(Number(existingTc.whaleScore))
+        ? Number(existingTc.whaleScore)
+        : 0;
+      const finalWhaleScore = Math.max(prevWhaleScore, b2bScore.whaleScore);
+
+      let creatorCode = existingTc.creatorCode || existingTc.creatorReferralCode || null;
       if (logicalVertical === 'creators') {
         creatorCode = await ensureCreatorPartnerCardForUser(adm, {
           userId: authedUser?.id || lead.converted_user_id || null,
-          displayName: cleanStr(body.displayName, 120) || orgName,
+          displayName: cleanStr(body.displayName, 120) || lead.display_name || orgName,
           city,
           state,
           preferredCode:
@@ -971,22 +1065,59 @@ export default async function handler(req, res) {
           ? body.calculatorPayload
           : existingTc.calculatorPayload || null;
 
-      const mergedConfig =
+      // Deep-preserve protected Step-1 tool_config attributes while merging incoming Step-2 toolConfig
+      const incomingTc =
         body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-          ? { ...existingTc, ...body.toolConfig }
-          : { ...existingTc };
+          ? body.toolConfig
+          : {};
+      const sanitizedIncomingTc = { ...incomingTc };
+      for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
+        if (existingTc[protectedKey] !== undefined && existingTc[protectedKey] !== null) {
+          delete sanitizedIncomingTc[protectedKey];
+        }
+      }
+
+      const mergedConfig = {
+        ...existingTc,
+        ...sanitizedIncomingTc,
+      };
       if (body.prizeMode) mergedConfig.prizeMode = prizeMode;
       if (logicalVertical === 'creators') mergedConfig.verticalSubtype = 'creators';
       if (requestedRole === 'creator_partner' || logicalVertical === 'creators') {
         mergedConfig.roleSubtype = 'creator_partner';
       }
-      mergedConfig.emailDomain = b2bScore.emailDomain;
-      mergedConfig.b2bDomainTier = b2bScore.b2bDomainTier;
-      mergedConfig.whaleScore = b2bScore.whaleScore;
-      if (matchedVenue?.id != null) mergedConfig.matchedVenueId = String(matchedVenue.id);
-      if (matchedVenue?.name) mergedConfig.matchedVenueName = matchedVenue.name;
-      if (creatorCode || creatorReferralInput) {
-        mergedConfig.creatorCode = creatorCode || creatorReferralInput;
+      mergedConfig.emailDomain = finalEmailDomain;
+      mergedConfig.b2bDomainTier = finalB2BDomainTier;
+      mergedConfig.whaleScore = finalWhaleScore;
+      if (matchedVenue?.id != null) {
+        mergedConfig.matchedVenueId = String(matchedVenue.id);
+      } else if (existingTc.matchedVenueId != null) {
+        mergedConfig.matchedVenueId = existingTc.matchedVenueId;
+      }
+      if (matchedVenue?.name) {
+        mergedConfig.matchedVenueName = matchedVenue.name;
+      } else if (existingTc.matchedVenueName) {
+        mergedConfig.matchedVenueName = existingTc.matchedVenueName;
+      }
+      const resolvedCreatorRef =
+        creatorCode ||
+        creatorReferralInput ||
+        existingTc.creatorCode ||
+        existingTc.creatorReferralCode ||
+        null;
+      if (resolvedCreatorRef) {
+        mergedConfig.creatorCode = resolvedCreatorRef;
+        mergedConfig.creatorReferralCode = resolvedCreatorRef;
+      }
+      if (existingTc.firstTouchUtm) {
+        mergedConfig.firstTouchUtm = existingTc.firstTouchUtm;
+      } else if (body.utmSource || body.utmMedium || body.utmCampaign) {
+        mergedConfig.firstTouchUtm = {
+          utmSource: cleanStr(body.utmSource, 80),
+          utmMedium: cleanStr(body.utmMedium, 80),
+          utmCampaign: cleanStr(body.utmCampaign, 120),
+          utmContent: cleanStr(body.utmContent, 120),
+        };
       }
       if (calculatorPayload) mergedConfig.calculatorPayload = calculatorPayload;
       if (body.channelHandle) mergedConfig.channelHandle = cleanStr(body.channelHandle, 80);
@@ -1013,9 +1144,13 @@ export default async function handler(req, res) {
         tool_config: mergedConfig,
         updated_at: nowIso,
       };
+      if (effectiveEmail && effectiveEmail !== lead.email) patch.email = effectiveEmail;
+      if (effectivePhone && effectivePhone !== lead.phone_e164) patch.phone_e164 = effectivePhone;
       if (dbRoleType) patch.role_type = dbRoleType;
       if (body.language !== undefined) patch.language = normalizeGrowthLang(body.language);
-      if (creatorCode || dealerReferralCode) patch.dealer_referral_code = creatorCode || dealerReferralCode;
+      if (resolvedCreatorRef || dealerReferralCode) {
+        patch.dealer_referral_code = resolvedCreatorRef || dealerReferralCode;
+      }
       if (maxSeats !== null) patch.max_seats = maxSeats;
       if (recurrenceRule) patch.recurrence_rule = recurrenceRule;
       if (recurrenceWeekday !== null) patch.recurrence_weekday = recurrenceWeekday;
@@ -1134,9 +1269,9 @@ export default async function handler(req, res) {
             req,
             leadId: updated.id,
             step: 2,
-            vertical: updated.vertical,
-            email: lead.email,
-            phoneE164: lead.phone_e164,
+            vertical: logicalVertical,
+            email: effectiveEmail,
+            phoneE164: effectivePhone,
             smsOptIn: Boolean(updated.sms_opt_in),
             contactKey: lead.contact_key,
             tableCode: updated.table_code,
@@ -1149,10 +1284,14 @@ export default async function handler(req, res) {
         ]);
       }
 
-      if (!skipOwnerAlert && b2bScore.isWhaleAlertEligible) {
+      const isInstitutionalOrB2B = Boolean(finalB2BDomainTier && finalB2BDomainTier !== 'freemail');
+      const newlyWhaleEligible =
+        finalWhaleScore >= 70 || isInstitutionalOrB2B || b2bScore.isWhaleAlertEligible;
+
+      if (!skipOwnerAlert && !existingTc.ownerAlertedAt && newlyWhaleEligible) {
         await sendInstantOwnerWhaleAlert(
           adm,
-          { ...lead, ...updated, tool_config: mergedConfig },
+          { ...lead, ...updated, email: effectiveEmail, phone_e164: effectivePhone, tool_config: mergedConfig },
           { reason: 'new_whale_capture' }
         ).catch(() => null);
       }
@@ -1163,10 +1302,12 @@ export default async function handler(req, res) {
         tableCode: updated.table_code,
         vertical: logicalVertical,
         stepCompleted: 2,
-        whaleScore: b2bScore.whaleScore,
-        b2bDomainTier: b2bScore.b2bDomainTier,
+        whaleScore: finalWhaleScore,
+        b2bDomainTier: finalB2BDomainTier,
+        emailDomain: finalEmailDomain,
+        matchedVenueId: mergedConfig.matchedVenueId || null,
         matchedVenueName: matchedVenue?.name || mergedConfig.matchedVenueName || null,
-        creatorCode: creatorCode || null,
+        creatorCode: resolvedCreatorRef || null,
         fastUnlocked: Boolean(updated.converted_user_id),
         tableTentUrl: `/table-tent/${updated.table_code}`,
         tableScanUrl: `/table-scan/${updated.table_code}`,
@@ -1362,6 +1503,15 @@ export default async function handler(req, res) {
     if (matchedVenue?.name) toolConfig.matchedVenueName = matchedVenue.name;
     if (creatorCode || creatorReferralInput) {
       toolConfig.creatorCode = creatorCode || creatorReferralInput;
+      toolConfig.creatorReferralCode = creatorCode || creatorReferralInput;
+    }
+    if (!toolConfig.firstTouchUtm && (body.utmSource || body.utmMedium || body.utmCampaign)) {
+      toolConfig.firstTouchUtm = {
+        utmSource: cleanStr(body.utmSource, 80),
+        utmMedium: cleanStr(body.utmMedium, 80),
+        utmCampaign: cleanStr(body.utmCampaign, 120),
+        utmContent: cleanStr(body.utmContent, 120),
+      };
     }
     if (calculatorPayload) toolConfig.calculatorPayload = calculatorPayload;
     if (body.channelHandle) toolConfig.channelHandle = cleanStr(body.channelHandle, 80);

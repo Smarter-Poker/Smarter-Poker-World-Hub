@@ -3040,6 +3040,21 @@ class PokerRoomHoursTests(unittest.TestCase):
         self.assertEqual(proof["hours"], "Sun Closed, Mon-Thu 10am-1:45am, Fri-Sat 24 hours")
         self.assertEqual(DAEMON.pokeratlas_room_hours(self.page(["All Day"] * 7))["hours"], "24/7")
 
+    def test_explicit_opening_times_do_not_imply_closing_or_replace_complete_schedules(self):
+        values = ["Closed"] * 2 + ["5:30pm - TBD"] * 5
+        proof = DAEMON.pokeratlas_room_hours(self.page(values))
+        self.assertEqual(proof["hours"], "Sun-Mon Closed, Tue-Sat opens 5:30pm (call for closing)")
+        self.assertEqual(len(proof["days"]), 7)
+        self.assertTrue(proof["opening_only"])
+        for invalid in ["TBD - TBD", "1:75pm - TBD", "All Day", "5:30pm - 1:00am"]:
+            self.assertNotIn("hours", DAEMON.pokeratlas_room_hours(self.page([invalid] + values[1:])))
+        proof.update(slug="club", html_hash="hash", source_url="url")
+        old = {"hours":"24/7"}
+        receipt = dict(agent_id="DAILY VENUE TOURNAMENT SCRAPER", new_data=old,
+                       scrape_proof={**proof, **old, "opening_only":False})
+        with mock.patch.object(DAEMON, "_hours_publishers", {"poker_venues:42":receipt}):
+            self.assertFalse(DAEMON.same_hours_publisher(42, old, proof))
+
     def test_partial_unknown_unlinked_and_malformed_hours_stay_unpublished(self):
         for value in ["TBD - TBD", "10:00am - TBD", "12:00pm - 12:30pm", "2:62am - 9:00pm", "9pm"]:
             partial = DAEMON.pokeratlas_room_hours(self.page([value] + ["All Day"] * 6))
@@ -3240,6 +3255,59 @@ class AlternateTournamentSourceTests(unittest.TestCase):
                       body.replace("EventScheduled","EventCancelled"),body.replace("TOURNAMENT","CASH")]:
             self.assertFalse(DAEMON.ccg_event_rows(self.ccg,self.batch,wrong,link,self.today))
 
+    def test_ccg_other_hosts_requires_complete_current_unfiltered_calendar(self):
+        cfg = dict(calendar_type="list",event_count=0,show_limit="no",event_location="all",
+                   event_type="all",event_organizer="all",event_status="all",search="",x_ids="",
+                   only_ft="no",fixed_year="2026",fixed_month="12",fixed_day="29",
+                   focus_start_date_range="1796104800",focus_end_date_range="1809147599")
+        target=DAEMON.CCG_EVENTS+"vfw-oak-lawn-64/"
+        street="9514 S 52nd Ave, Oak Lawn, IL 60453"
+        event={"@type":"Event","name":"VFW Oak Lawn","startDate":"2027-1-8T14:00-06:00",
+               "description":"Event Location: "+street+" Event Time: 2pm",
+               "location":[{"address":{"streetAddress":street}}],
+               "url":target,"eventStatus":"https://schema.org/EventScheduled"}
+        def listing(settings=cfg, item=event):
+            return ("<div class='evo_cal_data' data-sc='"+json.dumps(settings)+"'></div>"
+                    '<script type="application/ld+json">'+json.dumps(item)+'</script>'
+                    f'<a class="evcal_list_a" href="{target}">{street}</a>')
+        result=self.scrape(self.ccg,{DAEMON.CCG_EVENTS:listing()})
+        self.assertEqual(result["scope_check"]["end"],"2027-01-08")
+        self.assertFalse(result["valid_empty"] or result["found"] or result["records"])
+        for page in [listing(dict(cfg,show_limit="yes")),listing(dict(cfg,fixed_day="28")),
+                     listing(item=dict(event,location=[])),listing(item=dict(event,description="unknown")),
+                     listing().replace(street,"7800 Kingery Highway, Willowbrook, IL 60527"),
+                     listing().replace("evcal_list_a","missing"),listing()+listing()]:
+            self.assertNotIn("scope_check",self.scrape(self.ccg,{DAEMON.CCG_EVENTS:page}))
+
+    def test_windy_empty_requires_the_unfiltered_tournament_reply_and_rendered_window(self):
+        import asyncio
+        query={"option":"com_dpcalendar","view":"events","format":"raw","limit":"0",
+               "filter[calendars][]":"g-28","filter[search]":"","filter[location]":"","filter[created_by]":"",
+               "list[start-date]":"2026-12-29T00:00:00","list[end-date]":"2027-01-28T00:00:00"}
+        url="https://windycity.poker/index.php?"+DAEMON.urllib.parse.urlencode(query)
+        empty={"success":True,"data":{"events":[],"location":""}}
+        html='Windy City Poker - Tournaments <div class="fc-list-empty-cushion">No event found.</div>'
+        def check(feed=url,reply=empty,markup=html,status=200):
+            response=mock.Mock(url=feed,status=status,json=mock.AsyncMock(return_value=reply))
+            request=mock.Mock(url=feed,response=mock.AsyncMock(return_value=response))
+            page=mock.Mock(wait_for_selector=mock.AsyncMock(side_effect=TimeoutError()),
+                           requests=mock.AsyncMock(return_value=[request]))
+            def fetch(session,target,**kw):
+                if target!=DAEMON.WINDY_CALENDAR:
+                    return ""
+                asyncio.run(kw["page_action"](page))
+                return markup
+            with mock.patch.object(DAEMON,"exact_event_page",side_effect=fetch):
+                return self.scrape(self.windy,{})
+        result=check()
+        self.assertEqual(result["scope_check"]["end"],"2027-01-27")
+        self.assertFalse(result["found"] or result["valid_empty"] or result["records"])
+        for invalid in [check(url.replace("g-28","g-29")),check(url.replace("2027","2028")),
+                        check(url+"&filter[search]=cash"),check(reply=dict(empty,success=False)),
+                        check(reply={"success":True,"data":{"events":[{"name":"Event"}]}}),
+                        check(markup="No event found."),check(status=403)]:
+            self.assertNotIn("scope_check",invalid)
+
     def test_windy_calendar_waits_once_then_examines_available_links(self):
         import asyncio
         for failure in (None, TimeoutError()):
@@ -3249,7 +3317,10 @@ class AlternateTournamentSourceTests(unittest.TestCase):
                 'a[href*="/calendar/g-28-"]', state="attached", timeout=3500)
         with mock.patch.object(DAEMON, "exact_event_page", return_value="<div></div>") as fetch:
             result = self.scrape(self.windy, {})
-            self.assertIs(fetch.call_args_list[0].kwargs["page_action"], DAEMON.windy_calendar_page_action)
+            browser = object()
+            with mock.patch.object(DAEMON, "windy_calendar_page_action", new_callable=mock.AsyncMock) as action:
+                asyncio.run(fetch.call_args_list[0].kwargs["page_action"](browser))
+                action.assert_awaited_once_with(browser,{})
             self.assertEqual(result["read_causes"]["windy_official_no_links"], 1)
             self.assertFalse(result["valid_empty"])
 
@@ -3270,6 +3341,10 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         self.today=DAEMON.date(2026,11,20)
         result=self.scrape(self.windy,{DAEMON.WINDY_CALENDAR:f'<a href="{link}">Omaha</a>',link:page})
         self.assertEqual([(r["game_type"],r["buy_in"]) for r in result["records"]],[("PLO",115)])
+        self.assertIsNone(DAEMON.windy_event_row(self.windy,self.batch,page,link.replace("1800","1700"),self.today))
+        evening=page.replace("12:00 pm","7:00 pm").replace("6:00 pm","10:00 pm")
+        self.assertIsNotNone(DAEMON.windy_event_row(self.windy,self.batch,evening,
+                                                   link.replace("291800","300100"),self.today))
         for wrong in [page.replace("4201","4301"),page.replace("Hills","Hill"),page.replace("Buy-in","Addon")]:
             self.assertIsNone(DAEMON.windy_event_row(self.windy,self.batch,wrong,link,self.today))
 
@@ -3299,6 +3374,30 @@ class AlternateTournamentSourceTests(unittest.TestCase):
             self.assertEqual(rejected["read_causes"]["windy_pa_" + reason], 1)
             self.assertTrue(DAEMON.venue_read_failed(rejected))
 
+    def test_cash_directories_verify_address_and_never_replace_primary_or_retire(self):
+        for vid, (name, city, street, url, address, statement, source) in DAEMON.CASH_ROOM_LISTINGS.items():
+            venue = dict(id=vid, name=name, city=city, address=street, state="TX", venue_type="poker_club")
+            page = f"<h1>{name}</h1>{address} {statement}"
+            if vid == 2939:
+                page += " There's no tournament schedule"
+            for bad in (page.replace(address, "other address"), page.replace(name, "Other Room"),
+                        page + " Saturday tournament", page.replace(statement, "Cash tables"),
+                        page.replace(statement, f"<script>{statement}</script>"), page + " permanently closed"):
+                self.assertFalse(self.scrape(venue, {url: bad})["valid_empty"])
+            for change in ({"is_claimed":True}, {"address":"Moved"}, {"state":"AZ"}):
+                self.assertFalse(self.scrape({**venue, **change}, {url:page})["valid_empty"])
+            result = self.scrape(venue, {url:page})
+            self.assertTrue(result["valid_empty"])
+            self.assertEqual(result["cash_listing"]["url"], url)
+            with (mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as write,
+                  mock.patch.object(DAEMON, "deactivate_stale_rows") as retire):
+                self.assertEqual(DAEMON.persist_confirmed_empty_schedules([result], self.batch), 1)
+                patch = write.call_args.args[1]
+                self.assertEqual(patch["scrape_source"], source)
+                self.assertNotIn("schedule_scrape_url", patch)
+                self.assertNotIn("scrape_url", patch)
+                retire.assert_not_called()
+
     def test_rustlers_week_message_never_retires_later_tournaments(self):
         url = "https://rustlersclub.cardopz.com/"
         venue = {"id":2930,"name":"Rustlers Poker Club","state":"TX","city":"San Antonio","website":url}
@@ -3318,6 +3417,83 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         html = ('<a href="/schedule/">Game Schedule</a>'
                 '<a href="https://other.test/schedule">Game Schedule</a>')
         self.assertEqual(DAEMON.official_schedule_links(html, root), [root + "schedule/"])
+
+
+class ScheduleWindowTests(unittest.TestCase):
+    def setUp(self):
+        self.today = DAEMON.date(2026,12,29)
+        clock = mock.patch.object(DAEMON,"local_today",return_value=self.today)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def test_texas_exact_day_pagination_and_other_room_in_same_city(self):
+        item = ('<li class="tournament-item"><a class="venue" href="/poker-tournament/poker-house-burleson">'
+                '<h2 class="venue-name">Poker House Fort Worth</h2></a></li>')
+        def section(number, day, items):
+            label = "today" if day==29 else "upcoming"
+            return (f'<section id="upcoming-tournaments-list-{number}" class="{label}">'
+                    f'<h2 id="header-2026-12-{day}">Date</h2>{items}</section>')
+        page = (f'<link rel="canonical" href="{DAEMON.TX_DAY}">Texas Upcoming Tournaments'
+                + section(0,29,item*25) + section(1,29,item) + section(1,30,item))
+        aliases = DAEMON.TX_ROOMS[2934][-1]
+        self.assertEqual(DAEMON.texas_day_count(page,self.today,aliases),26)
+        for invalid in (page.replace(item,"",1),page.replace("Fort Worth","Double Deuce",1),
+                        page.replace("venue-name","bad",1),page.replace("12-30","12-31"),
+                        page.replace("list-1","list-2"),page.split(section(1,30,item))[0]):
+            self.assertFalse(DAEMON.texas_day_count(invalid,self.today,aliases))
+
+    def test_window_cannot_retire_or_promote_regional_observation(self):
+        for vid in DAEMON.WINDOW_SOURCES:
+            reason,url = DAEMON.WINDOW_SOURCES[vid]
+            result = dict(vid=vid,scope_check=dict(reason=reason,url=url,html_hash="a"*64,
+                          start="2026-12-29",end="2026-12-30"))
+            self.assertFalse(DAEMON.venue_read_failed(result))
+            with mock.patch.object(DAEMON,"sb_insert_audit_rows") as audit, mock.patch.object(DAEMON,"sb_patch_venue") as patch:
+                DAEMON.persist_schedule_windows([result],"batch")
+                audit.assert_called_once()
+                patch.assert_called_once()
+                fields = patch.call_args.args[1]
+                self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS)
+                self.assertNotIn("has_tournaments",fields)
+                self.assertNotIn("schedule_scrape_url",fields)
+            self.assertFalse(DAEMON.verified_window(dict(result,records=[{}])))
+            for field,value in (("end","2026-12-28"),("url","https://wrong.test"),("html_hash","")):
+                self.assertTrue(DAEMON.venue_read_failed(dict(result,scope_check=dict(result["scope_check"],**{field:value}))))
+
+    def test_commander_error_is_not_zero_and_broadcast_is_required(self):
+        for rows in (None,[],[{"id":1}]):
+            result = {}
+            with mock.patch.object(DAEMON,"sb_get_checked",side_effect=[[{"id":1996}],rows]) as get:
+                DAEMON.schedule_window({"id":1996},None,"batch",result)
+            query = get.call_args.args[1]
+            for clause in ("venue_id=eq.1996","broadcast_to_smarter.eq.true","is_test_data","test_batch","2026-12-29T05:00:00Z"):
+                self.assertIn(clause,query)
+            if rows is None:
+                self.assertFalse(result)
+            else:
+                self.assertEqual(result["scope_check"]["public_count"],len(rows))
+                self.assertNotIn("records",result)
+
+    def test_current_speakeasy_month_requires_explicit_empty_calendar(self):
+        page = ('76500 I-20, Gordon, TX<p id="evcal_cur"> December 2026</p>'
+                '<div class="eventon_list_event no_events"><p class="no_events">No Events</p></div>')
+        for html in (page,page.replace("December","November"),page.replace("No Events","Loading"),page+page):
+            result = {}
+            with mock.patch.object(DAEMON,"exact_event_page",return_value=html):
+                DAEMON.schedule_window({"id":2945,"state":"TX"},None,"batch",result)
+            self.assertEqual(bool(result),html == page)
+            if result:
+                self.assertEqual(result["scope_check"]["end"],"2026-12-31")
+
+    def test_cash_only_requires_explicit_copy(self):
+        for vid,copy in ((2928,"PrymeTyme Poker House 17445 FM 17, Canton, TX cash games only (no tournaments)"),
+                         (2939,"The Office Card House 23535 I-10 West There's no tournament schedule")):
+            for body in (copy,copy[:30]):
+                result = {}
+                with mock.patch.object(DAEMON,"room_index_page",return_value=body), mock.patch.object(
+                        DAEMON,"exact_event_page",side_effect=["23535 I-10 West Suite 3002, San Antonio",body]):
+                    DAEMON.schedule_window({"id":vid,"state":"TX"},None,"batch",result)
+                self.assertEqual(bool(result),body==copy)
 
 
 if __name__ == "__main__":

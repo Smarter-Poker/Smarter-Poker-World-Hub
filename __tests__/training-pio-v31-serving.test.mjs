@@ -1201,3 +1201,23 @@ test('flop coaching uses the exact rounded chip bet and all five visible cards',
   assert.match(flopTexture(['Kh', 'Qd', 'Jh'], ['8h', 'Qh']), /two-tone.*hearts.*one more/i);
   assert.match(flopTexture(['Jd', '6d', '4d'], ['8d', 'Qd']), /monotone.*diamonds.*already have a flush/i);
 });
+
+test('range coaching reads the signed manifest for a recorded flop and refuses a mismatched source', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { buildPioV31WhyAnalysis } = await import('../src/lib/training/pioV31WhyEngine.mjs');
+  const source = recordedFlopFixture('Ks7c7d');
+  for (const route of ['node-range-matrix', 'ask-matrix', 'texture-aggregate', 'rake-comparison', 'nodelock-diff', 'node-chain']) {
+    const api = readFileSync(new URL('../pages/api/training/' + route + '.js', import.meta.url), 'utf8');
+    const queries = [...api.matchAll(/\.select\('([^']*strategy_matrix_v2[^']*)'\)/g)];
+    assert.ok(queries.length, route + ' projection missing');
+    for (const [, columns] of queries) {
+      const row = Object.fromEntries(columns.split(/,\s*/).map(key => [key, source[key]]));
+      const validated = readPioV31Spot(row);
+      assert.equal(validated.ok, true, route + ' ' + validated.reason);
+      if (route === 'node-range-matrix') assert.ok(buildPioV31WhyAnalysis(validated, HERO));
+      for (const manifest_checksum of [undefined, 'wrong']) {
+        assert.equal(readPioV31Spot({ ...row, manifest_checksum }).reason, 'recorded_source_inconsistent');
+      }
+    }
+  }
+});

@@ -115,7 +115,7 @@ export default async function handler(req, res) {
       const { data, error } = await withTrainingQueryTimeout(
         supabase
           .from('solved_spots_gold')
-          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, solver_version, quality_status')
           .eq('game_type', gameType)
           .eq('quality_status', 'validated')
           .order('scenario_hash', { ascending: true })

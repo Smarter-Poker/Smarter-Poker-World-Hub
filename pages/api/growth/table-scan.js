@@ -22,11 +22,18 @@ import {
   calculateHomeGamePlan,
   evaluateCaptureBotSignals,
   generateTableCode,
+  inferVerticalFromTableCode,
   normalizeGrowthLang,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
-import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
-import { sendInstantOwnerWhaleAlert } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  hashProgressiveCaptureToken,
+  issueProgressiveCaptureToken,
+} from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import {
+  broadcastTableWebPush,
+  sendInstantOwnerWhaleAlert,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { vapidConfig } from '../../../src/lib/push/web-push.js';
 import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/push-endpoint.js';
 
@@ -80,6 +87,45 @@ async function recordHostHotReturnBestEffort(adm, hostRow) {
   }
 }
 
+function sanitizePublicLiveClock(clockRow) {
+  if (!clockRow || typeof clockRow !== 'object') return null;
+  const cleanPayouts = [];
+  let embeddedMeta = null;
+  if (Array.isArray(clockRow.payout_structure)) {
+    for (const item of clockRow.payout_structure) {
+      if (item && typeof item === 'object' && item.__clockMeta === true) {
+        embeddedMeta = item;
+      } else if (item && typeof item === 'object') {
+        cleanPayouts.push(item);
+      }
+    }
+  }
+  const sourceMeta =
+    (clockRow.metadata && typeof clockRow.metadata === 'object' && !Array.isArray(clockRow.metadata)
+      ? clockRow.metadata
+      : null) ||
+    embeddedMeta ||
+    {};
+  const publicMeta = {
+    seat_requests: Array.isArray(sourceMeta.seat_requests) ? sourceMeta.seat_requests : [],
+    rebuy_count: Math.max(Number(clockRow.rebuy_count || 0), Number(sourceMeta.rebuy_count || 0)),
+    addon_count: Math.max(0, Number(sourceMeta.addon_count || 0)),
+    bounty_claims_approved: Math.max(0, Number(sourceMeta.bounty_claims_approved || 0)),
+    player_bounties:
+      sourceMeta.player_bounties &&
+      typeof sourceMeta.player_bounties === 'object' &&
+      !Array.isArray(sourceMeta.player_bounties)
+        ? sourceMeta.player_bounties
+        : {},
+  };
+  return {
+    ...clockRow,
+    rebuy_count: publicMeta.rebuy_count,
+    payout_structure: cleanPayouts,
+    metadata: publicMeta,
+  };
+}
+
 function buildClockExtraFields(safeClock, sponsorSlots = []) {
   return {
     gameMode: safeClock?.game_mode || 'tournament',
@@ -96,7 +142,7 @@ function buildClockExtraFields(safeClock, sponsorSlots = []) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -154,7 +200,7 @@ export default async function handler(req, res) {
           .eq('seat_status', 'waitlist'),
       ]);
 
-      const safeClock = !clockErr && liveClock ? liveClock : null;
+      const safeClock = !clockErr && liveClock ? sanitizePublicLiveClock(liveClock) : null;
       const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
       const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
       const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
@@ -263,13 +309,7 @@ export default async function handler(req, res) {
 
       // Ad-hoc live clock code fallback so physical/TV QR scans never 404 mid-game
       const fallbackMax = safeClock?.max_seats || 9;
-      const fallbackVertical = code.startsWith('CH-')
-        ? 'charities'
-        : code.startsWith('PC-')
-          ? 'poker_clubs'
-          : code.startsWith('BL-')
-            ? 'bar_leagues'
-            : 'home_games';
+      const fallbackVertical = inferVerticalFromTableCode(code, 'home_games');
       return res.status(200).json({
         ok: true,
         liveClock: safeClock,
@@ -398,6 +438,145 @@ export default async function handler(req, res) {
       });
     }
 
+    if (action === 'rsvp_toggle') {
+      const tokenHash = hashProgressiveCaptureToken(body.captureToken || body.leadToken);
+      if (!tokenHash) {
+        return res.status(400).json({ error: 'Valid Capture Token Is Required.' });
+      }
+      const rawRequested = String(body.status || body.seatStatus || '').trim().toLowerCase();
+      const rsvpFlag = String(body.rsvp || '').trim().toUpperCase();
+      const requestedStatus =
+        rawRequested === 'declined' || rsvpFlag === 'OUT'
+          ? 'declined'
+          : rawRequested === 'confirmed' || rsvpFlag === 'IN'
+            ? 'confirmed'
+            : null;
+      if (!requestedStatus) {
+        return res.status(400).json({ error: 'Valid RSVP Status (confirmed or declined) Is Required.' });
+      }
+
+      const { data: playerLead, error: plErr } = await adm
+        .from('growth_captured_leads')
+        .select('id, table_code, parent_table_code, seat_status, contact_key, display_name')
+        .eq('capture_token_hash', tokenHash)
+        .maybeSingle();
+
+      if (plErr || !playerLead) {
+        return res.status(404).json({ error: 'Player Seat Session Not Found.' });
+      }
+
+      const rawCode = String(body.tableCode || body.code || '').trim().toUpperCase();
+      const targetTableCode = CODE_RE.test(rawCode)
+        ? rawCode
+        : (playerLead.parent_table_code || playerLead.table_code);
+
+      if (
+        rawCode &&
+        playerLead.parent_table_code &&
+        playerLead.parent_table_code !== targetTableCode &&
+        playerLead.table_code !== targetTableCode
+      ) {
+        return res.status(403).json({ error: 'Capture Token Does Not Match This Table Code.' });
+      }
+
+      let nextStatus = requestedStatus;
+      let hostMaxSeats = 9;
+      if (targetTableCode) {
+        const [
+          { data: hostRow, error: hostErr },
+          { count: confirmedCount, error: cntErr },
+        ] = await Promise.all([
+          adm
+            .from('growth_captured_leads')
+            .select('id, max_seats')
+            .eq('table_code', targetTableCode)
+            .maybeSingle(),
+          adm
+            .from('growth_captured_leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('parent_table_code', targetTableCode)
+            .eq('seat_status', 'confirmed')
+            .neq('id', playerLead.id),
+        ]);
+        hostMaxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
+        if (requestedStatus === 'confirmed' && !cntErr && Number(confirmedCount || 0) >= hostMaxSeats) {
+          nextStatus = 'waitlist';
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: updatedPlayer, error: updPlErr } = await adm
+        .from('growth_captured_leads')
+        .update({
+          seat_status: nextStatus,
+          ...(nextStatus !== 'confirmed'
+            ? { assigned_table_number: null, assigned_seat_number: null }
+            : {}),
+          updated_at: nowIso,
+        })
+        .eq('id', playerLead.id)
+        .select('id, seat_status')
+        .maybeSingle();
+
+      if (updPlErr || !updatedPlayer) {
+        return res.status(500).json({ error: 'Failed To Update Seat Status.' });
+      }
+
+      let promotedId = null;
+      let rsvpDelta = 0;
+      if (playerLead.seat_status === 'confirmed' && nextStatus === 'declined' && targetTableCode) {
+        const { data: waitCand, error: waitErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, display_name')
+          .eq('parent_table_code', targetTableCode)
+          .eq('seat_status', 'waitlist')
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (!waitErr && waitCand?.id) {
+          const { data: promRow, error: promErr } = await adm
+            .from('growth_captured_leads')
+            .update({ seat_status: 'confirmed', updated_at: nowIso })
+            .eq('id', waitCand.id)
+            .eq('seat_status', 'waitlist')
+            .select('id, display_name')
+            .maybeSingle();
+          if (!promErr && promRow?.id) {
+            promotedId = promRow.id;
+            await broadcastTableWebPush(adm, targetTableCode, {
+              title: `Seat Open At Table ${targetTableCode}`,
+              body: `${promRow.display_name || 'Waitlisted Player'} Promoted To Confirmed Seat.`,
+              url: `/table-scan/${encodeURIComponent(targetTableCode)}`,
+              tag: `waitlist-promoted-${targetTableCode}`,
+              data: { promotedLeadId: promRow.id },
+            }).catch(() => null);
+          }
+        }
+        rsvpDelta = promotedId ? 0 : -1;
+      } else if (playerLead.seat_status !== 'confirmed' && nextStatus === 'confirmed') {
+        rsvpDelta = 1;
+      }
+
+      if (rsvpDelta !== 0 && targetTableCode) {
+        const { data: cntData, error: cntRpcErr } = await adm.rpc('fn_growth_increment_event_counters', {
+          p_table_code: targetTableCode,
+          p_invite_delta: 0,
+          p_rsvp_delta: rsvpDelta,
+          p_sponsor_delta: 0,
+          p_sponsor_slot: null,
+        });
+        if (cntRpcErr) void cntData;
+      }
+
+      return res.status(200).json({
+        ok: true,
+        tableCode: targetTableCode,
+        seatStatus: updatedPlayer.seat_status,
+        promotedLeadId: promotedId,
+      });
+    }
+
     const code = String(body.tableCode || body.code || '').trim().toUpperCase();
     if (!CODE_RE.test(code)) {
       return res.status(400).json({ error: 'Invalid Table Code.' });
@@ -415,6 +594,22 @@ export default async function handler(req, res) {
     const contact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
     if (!contact.ok) {
       return res.status(400).json({ error: contact.error, suggestion: contact.suggestion });
+    }
+
+    const supValues = [contact.email, contact.phoneE164].filter(Boolean);
+    if (supValues.length > 0) {
+      const { data: supHit, error: supErr } = await adm
+        .from('growth_suppressions')
+        .select('id')
+        // in-list: bounded max 2 normalized email/phone values on table check-in
+        .in('normalized_value', supValues)
+        .limit(1);
+      if (supErr) {
+        return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
+      }
+      if (Array.isArray(supHit) && supHit.length > 0) {
+        return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
+      }
     }
 
     const onlineOptIn = body.onlineOptIn !== false;

@@ -1060,7 +1060,7 @@ export default function StartCasinoVendorPage() {
                         background: '#111827',
                         color: '#ffffff',
                         padding: '10px 12px',
-                        fontSize: '14px',
+                        fontSize: '16px',
                         boxSizing: 'border-box',
                         fontFamily: 'inherit',
                       }}
