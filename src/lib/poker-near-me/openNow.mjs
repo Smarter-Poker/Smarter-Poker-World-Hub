@@ -111,12 +111,12 @@ function weeklyRanges(text) {
       const last = DAY_NAMES.indexOf(span[3].toLowerCase());
       const length = (last - first + 7) % 7;
       const hours = parseVenueHoursRange(span[2] + '-' + span[4]);
-      if (first < 0 || last < 0 || length < 2 || !hours?.overnight) return null;
+      if (first < 0 || last < 0 || length < 2 || (!hours || (!hours.overnight && hours.openMin !== 0))) return null;
       for (let i = 0; i < length; i++) {
         const day = (first + i) % 7;
         if (assigned.has(day)) return null;
         assigned.add(day);
-        week[day] = i === 0 ? {...hours, continues:true}
+        week[day] = i === 0 ? {...hours, overnight:true, continues:true}
           : {...parseVenueHoursRange('24 hours'), overnight:i === length - 1, closeMin:hours.closeMin};
       }
       continue;
