@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alertGameMatches, alertOccurrences, upcomingAlertMatches } from '../src/lib/poker-near-me/alertWindow.mjs';
+import { calendarLinkForMatch, alertGameMatches, alertOccurrences, upcomingAlertMatches } from '../src/lib/poker-near-me/alertWindow.mjs';
 
 const now = Date.parse('2026-12-29T05:30:00Z'); // Monday 11:30 PM Central
 const room = {timezone:'America/Chicago'};
@@ -11,11 +11,11 @@ test('preview and deep link identify one local occurrence within the next 24 hou
     {...row,id:36,start_time:'11:31PM'},{...row,id:37,event_date:'2026-12-28',start_time:'11:30PM'}],rooms,now);
   assert.deepEqual(events.map(e=>e.id),[34,35]);
   assert.equal(events[0].day_of_week,'Tuesday');
-  const query = new URL(events[0].calendarLink,'https://smarter.poker').searchParams;
+  const query = new URL(calendarLinkForMatch(events[0]),'https://smarter.poker').searchParams;
   assert.equal(query.get('tournament_ids'),'34~2026-12-29');
   assert.equal(query.get('venue_ids'),'12');
   assert.equal(upcomingAlertMatches([row],rooms,now+45*60000).length,0);
-  assert.equal(upcomingAlertMatches([{...row,id:'unknown'}],rooms,now)[0].calendarLink,null);
+  assert.equal(calendarLinkForMatch({...row,id:'unknown'}),null);
 });
 test('no stale, cancelled, private, non-existent or ambiguous starts enter the alert window',()=>{
   for (const change of [{is_cancelled:true},{status:'postponed'},{is_suppressed:true},{is_private:true},{home_group_id:7},{flags:{cancelled:true}},{event_date:null},{start_time:'TBD'}]) {

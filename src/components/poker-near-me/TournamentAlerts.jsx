@@ -4,7 +4,7 @@
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
-import { alertGameMatches, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
+import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
 import { weekdayOfIsoDate } from '../../lib/poker-near-me/pnmToday.mjs';
@@ -56,6 +56,17 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     const json = await response.json();
     if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
     return json.prefs;
+}
+
+function MatchCalendarLinks({ event }) {
+    const href = calendarLinkForMatch(event);
+    if (!href) return null;
+    return (
+        <span className="ta-match-links">
+            <a href={href} className="ta-chip small">Calendar (ICS)</a>
+            <a href={buildWebcalFeedUrl(href)} className="ta-chip small">Subscribe Live</a>
+        </span>
+    );
 }
 
 function matchesTournament(prefs, tournament, userLocation, venueCoords) {
@@ -576,12 +587,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                                     {t.start_time && <span> · {t.start_time}</span>}
                                     {t.day_of_week && <span> · {t.day_of_week}</span>}
                                 </span>
-                                {t.calendarLink && (
-                                    <span className="ta-match-links">
-                                        <a href={t.calendarLink} className="ta-chip small">Calendar (ICS)</a>
-                                        <a href={buildWebcalFeedUrl(t.calendarLink)} className="ta-chip small">Subscribe Live</a>
-                                    </span>
-                                )}
+                                <MatchCalendarLinks event={t} />
                             </div>
                         </div>
                     ))}

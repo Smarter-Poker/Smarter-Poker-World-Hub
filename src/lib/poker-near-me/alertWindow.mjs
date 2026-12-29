@@ -43,6 +43,13 @@ export function alertOccurrences(row, room, now, raw = false) {
   });
 }
 
+// Only an explicit click opens the calendar. This constructs an href and
+// never fetches a feed while the preview is recalculating.
+export function calendarLinkForMatch(event) {
+  const query = tournamentSelectionQuery([event]);
+  return query ? '/api/poker/calendar-feed?day=all&'+query : null;
+}
+
 export function upcomingAlertMatches(rows, rooms, now) {
   const seen = new Set();
   return rows.flatMap(row=>alertOccurrences(row,rooms.get(String(row.venue_id)),now))
@@ -50,7 +57,6 @@ export function upcomingAlertMatches(rows, rooms, now) {
       const key = JSON.stringify([event.venue_id,at,event.tournament_name || event.name,event.buy_in,event.flight]);
       if (seen.has(key)) return [];
       seen.add(key);
-      const query = tournamentSelectionQuery([event]);
-      return [{...event,calendarLink:query ? '/api/poker/calendar-feed?day=all&'+query : null}];
+      return [event];
     });
 }
