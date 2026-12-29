@@ -231,7 +231,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
         ALTER COLUMN id SET DEFAULT gen_random_uuid(), ADD COLUMN name text;
       ALTER TABLE commander_home_seat_reservations ALTER COLUMN table_id TYPE uuid USING md5(table_id::text)::uuid,
         ADD COLUMN claimed_at timestamptz DEFAULT now();
-      ALTER TABLE commander_home_rsvps ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN bringing_guests int DEFAULT 0,
+      ALTER TABLE commander_home_rsvps ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN bringing_guests int DEFAULT 0, ADD COLUMN guest_names text[],
         ADD COLUMN is_confirmed boolean DEFAULT false, ADD COLUMN responded_at timestamptz DEFAULT now(),
         ADD COLUMN checked_in_at timestamptz, ADD COLUMN checked_in_by uuid, ADD UNIQUE(game_id,user_id);
       CREATE FUNCTION fn_home_is_group_staff(uuid,uuid) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
@@ -256,7 +256,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query(`ALTER TABLE commander_home_seat_reservations ADD PRIMARY KEY(id), ADD COLUMN guest_name text, ADD COLUMN seated_at timestamptz;
       ALTER TABLE commander_home_seats ADD COLUMN user_id uuid, ADD COLUMN game_id uuid, ADD COLUMN table_id uuid,
         ADD COLUMN status text, ADD COLUMN seated_at timestamptz, ADD COLUMN player_name text, ADD COLUMN away_since timestamptz;
-      ALTER TABLE commander_home_members ADD COLUMN display_name text, ADD COLUMN is_roster_only boolean DEFAULT false, ADD COLUMN banned_at timestamptz;
+      ALTER TABLE commander_home_members ADD COLUMN role text DEFAULT 'member', ADD COLUMN display_name text, ADD COLUMN is_roster_only boolean DEFAULT false, ADD COLUMN banned_at timestamptz;
       CREATE TABLE delivered(kind text,recipient uuid);
       CREATE FUNCTION smarter_private.hg_deliver_alert(g uuid,e uuid,k text,a text,t text,b text,o text,
        recipient uuid DEFAULT NULL,tbl uuid DEFAULT NULL,sender uuid DEFAULT NULL,push boolean DEFAULT true,expiry timestamptz DEFAULT NULL)
@@ -281,6 +281,9 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
     const action = (player,kind,input={}) => JSON.parse(caller(player,
       `SELECT hg_lineup_action('${seat}','${kind}','${JSON.stringify(input)}')`));
+    apply(join(root,'supabase/migrations/20261229130300_home_game_offer_queue.sql'));
+    const offerCard = (player,kind='read',input={}) => JSON.parse(caller(player,
+      `SELECT hg_waitlist_offer('${seat}','${kind}','${JSON.stringify(input)}')`));
     const game = player => JSON.parse(read(player)).events.find(g=>g.id===seat);
     // Explicit event timezone wins. Null or empty events use the room zone
     // for the published start, check-in deadline, ETA and automated expiry.
@@ -356,12 +359,36 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.throws(()=>caller(c,lock(1)),/SEAT_OFFER_REQUIRED/);
     assert.throws(()=>action(b,'accept',{offer:game(a).myQueue.offer}),/OFFER_UNAVAILABLE/);
     const oldOffer=game(a).myQueue.offer;
+    assert.throws(()=>offerCard(stranger),/GAME_UNAVAILABLE/);
+    assert.throws(()=>offerCard(a,'offer'),/HOST_ONLY/);
+    assert.equal(offerCard(a).can_manage,false);
+    query(`UPDATE commander_home_members SET role='admin' WHERE user_id='${c}'`);
+    assert.equal(offerCard(c).can_manage,true);
+    query(`UPDATE commander_home_members SET banned_at=now() WHERE user_id='${c}'`);
+    assert.throws(()=>offerCard(c),/GAME_UNAVAILABLE/);
+    query(`UPDATE commander_home_members SET role='member',banned_at=NULL WHERE user_id='${c}'`);
+    assert.deepEqual(offerCard(a).confirmed,[]);
+    assert.deepEqual(offerCard(a).waitlist,[]);
+    assert.deepEqual(offerCard(a).offers.map(o=>o.id),[oldOffer]);
+    assert.deepEqual(offerCard(owner,'offer').offers.map(o=>o.status),['pending','waiting']);
+    assert.equal(offerCard(owner,'offer',{user_id:b}).ok,false);
+    assert.throws(()=>offerCard(b,'claim',{offer_id:oldOffer}),/OFFER_UNAVAILABLE/);
+    assert.equal(offerCard(a,'decline',{offer_id:oldOffer}).ok,true);
+    assert.equal(game(b).myQueue.state,'offered');
+    assert.throws(()=>offerCard(a,'claim',{offer_id:oldOffer}),/OFFER_UNAVAILABLE/);
+    action(a,'wait');
+    offerCard(b,'decline',{offer_id:game(b).myQueue.offer});
+    action(b,'wait');
+    const renewed=game(a).myQueue.offer;
+    assert.notEqual(renewed,oldOffer);
     query("UPDATE hg_seat_queue SET offered_until=now()-interval '1 second' WHERE state='offered'");
-    assert.equal(action(a,'accept',{offer:oldOffer}).expired,true);
+    assert.equal(offerCard(a,'claim',{offer_id:renewed}).error,'OFFER_EXPIRED');
     assert.equal(game(a).response,'no');
     const offer=game(b).myQueue.offer;
     assert.ok(offer);
-    action(b,'accept',{offer});
+    assert.equal(offerCard(b,'claim',{offer_id:offer}).ok,true);
+    assert.ok(offerCard(owner).confirmed.some(row=>row.user_id===b));
+    assert.throws(()=>offerCard(b,'claim',{offer_id:offer}),/OFFER_UNAVAILABLE/);
     assert.throws(()=>action(b,'accept',{offer}),/OFFER_UNAVAILABLE/);
     const reservation=game(b).tables[0].seats.find(s=>s.mine).mine;
     action(owner,'rules',{minutes:5,arrival:10,paused:false});
@@ -528,7 +555,8 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.equal(held.state,'offered');
     assert.equal(held.seat,2);
     assert.throws(()=>action(owner,'cmd_admit',{offer:held.offer}),/OFFER_UNAVAILABLE/);
-    action(m4,'accept',{offer:held.offer});
+    assert.equal(offerCard(m4,'claim',{offer_id:held.offer}).ready,true);
+    assert.equal(offerCard(m4).offers[0].status,'ready');
     assert.ok(game(m4).myQueue.ready);
     assert.equal(mineOf(m4),undefined);
     assert.throws(()=>action(m4,'cmd_admit',{offer:held.offer}),/HOST_ONLY/);
@@ -578,7 +606,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.equal(query(`SELECT seat_number FROM commander_home_rsvps WHERE game_id='${extra}' AND user_id='${m3}'`),String(free[1]));
     assert.equal(nights(m3,true)[0].host_id,owner);
     assert.equal(nights(m3).find(e=>e.id===extra).coming,3);
-    query("ALTER TABLE commander_home_members ADD COLUMN role text DEFAULT 'member',ADD COLUMN joined_at timestamptz DEFAULT now()");
+    query("ALTER TABLE commander_home_members ADD COLUMN joined_at timestamptz DEFAULT now()");
     apply(join(root,'supabase/migrations/20261217031110_home_game_private_album.sql'));
     const album=(user,op='list',args={},gid=group)=>JSON.parse(query(
       `SET ROLE service_role; SELECT hg_album('${gid}','${user}','${op}','${JSON.stringify(args)}')`));

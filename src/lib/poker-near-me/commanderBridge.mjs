@@ -22,7 +22,8 @@ import {
 } from '../social/clubLiveSnapshot.mjs';
 import { parseCanonicalCashGame } from './gameTaxonomy.mjs';
 import { LIVE_FLOOR_FRESH_MS, liveCashTables } from '../social/clubLiveSnapshot.mjs';
-import { homeListingHidden } from '../home-games/publicVenueProjection.mjs';
+import { publicLocationFilter } from '../home-games/memberPrivacy.mjs';
+import { homeListingHidden, publicHomeGameSettings } from '../home-games/publicVenueProjection.mjs';
 import { isListedRoom } from './listedRooms.mjs';
 
 function roundApproxCoord(val) {
@@ -41,7 +42,11 @@ export function shieldPublicHomeGameAddress(row) {
   if (!row || typeof row !== 'object') return row;
   if (row.venue_type !== 'home_game') return row;
 
-  const out = { ...row };
+  const out = publicLocationFilter(row);
+  if (row.settings) out.settings = publicHomeGameSettings(row.settings);
+  delete out.full_address;
+  delete out._rawDistanceMi;
+  delete out._rawDistanceMiles;
   delete out.gate_code;
   delete out.exact_address;
   delete out.street_address;
@@ -54,7 +59,7 @@ export function shieldPublicHomeGameAddress(row) {
   out.zip_code = null;
   out.address_redacted = true;
   if (out.neighborhood === undefined) {
-    out.neighborhood = row.settings?.neighborhood || null;
+    out.neighborhood = publicLocationFilter(row.settings?.neighborhood, 'neighborhood') || null;
   }
 
   const approxLat = roundApproxCoord(out.approximate_lat ?? out.latitude ?? out.lat);

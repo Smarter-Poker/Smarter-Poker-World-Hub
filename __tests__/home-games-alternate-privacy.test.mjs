@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { homeGamePostAccess } from '../src/lib/home-games/socialPostAccessServer.mjs';
 import { isGroupPubliclyVisible } from '../src/lib/home-games/locationUtils.js';
+import { publicLocationFilter } from '../src/lib/home-games/memberPrivacy.mjs';
 import { homeListingHidden, publicVenueSocialPage, publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../src/lib/home-games/publicVenueProjection.mjs';
 import { homeGameSocialWriteAccess } from '../src/lib/home-games/socialPrivacyServer.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
@@ -219,7 +220,10 @@ async function publicNativePosts({ expired = false, paused = false, privateGroup
     commander_home_groups: [{ id: GROUP_ID, club_code: 'SHARE', created_at: expired ? '2000-01-01' : new Date().toISOString(), is_active: active, is_private: privateGroup }],
     social_pages: [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: GROUP_ID, is_public: listed, home_listing: { paused } }],
     commander_home_posts: [
-      { id: 'visible', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: false },
+      { id: 'visible', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: false,
+        content: 'Meet at 123 Main Street', author: { display_name: '123 Main Street' },
+        image_urls: ['https://example.org/room.jpg', 'https://example.org/123-Main-Street.jpg'],
+        video_url: 'https://maps.apple.com/?q=home' },
       { id: 'legacy-null', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: null },
       { id: 'hidden', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: true },
       { id: 'draft', group_id: GROUP_ID, is_published: false, visible_to: 'public', is_hidden: false },
@@ -251,6 +255,7 @@ async function publicNativePosts({ expired = false, paused = false, privateGroup
   const module = { exports: {} };
   const mocks = {
     '../../../../../src/lib/home-games/locationUtils.js': { isGroupPubliclyVisible },
+    '../../../../../src/lib/home-games/memberPrivacy.mjs': { publicLocationFilter },
     '../../../../../src/lib/home-games/publicVenueProjection.mjs': { homeListingHidden },
     '../../../../../src/lib/supabaseServerClient': { createClient: () => sb },
     '../../../../../src/lib/apiRateLimit': { LIMITS: { read: {} }, applyRateLimit: () => true },
@@ -282,6 +287,11 @@ test('public native feed excludes hidden/draft/member/foreign posts and keeps le
   const result = await publicNativePosts();
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.body.data.posts.map(post => post.id), ['visible', 'legacy-null']);
+  const [visible] = result.body.data.posts;
+  assert.match(visible.content, /Contact The Host Directly/);
+  assert.equal(visible.author.display_name, 'Host');
+  assert.deepEqual(visible.image_urls, ['https://example.org/room.jpg']);
+  assert.equal(visible.video_url, null);
   assert.equal(result.body.data.total, 2);
   assert.match(result.headers['Cache-Control'], /no-store/);
   const page = await publicNativePosts({ limit: 1, offset: 1 });
