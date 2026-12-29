@@ -274,7 +274,7 @@ function TrainingArenaSession({ router, game }) {
         if (!router.isReady) return { config: null, error: null };
         try {
             if (router.query.syncedHandId !== undefined && !syncedHandId) {
-                return { config: null, error: 'Invalid hand reference.' };
+                return { config: null, error: 'Invalid Hand Reference.' };
             }
             const baseConfig = syncedHandId ? null : customTrainingConfigFromQuery(router.query);
             const rawVariant = typeof router.query.variant === 'string'
@@ -848,12 +848,12 @@ function TrainingArenaSession({ router, game }) {
                     <span role="status">
                         {reference ? (
                             <>
-                                <strong>Ungraded hand</strong> · {reference.heroCards.join(' ')}
+                                <strong>Ungraded Hand</strong> · {reference.heroCards.join(' ')}
                                 {reference.boardCards.length > 0 && ` · Board ${reference.boardCards.join(' ')}`}
                                 <br />
-                                Only the 10 separate questions count.
+                                Only The 10 Separate Questions Count.
                             </>
-                        ) : 'Hand reference unavailable until verified.'}
+                        ) : 'Hand Reference Unavailable Until Verified.'}
                     </span>
                     <a
                         href={syncedHandReturnHref}
