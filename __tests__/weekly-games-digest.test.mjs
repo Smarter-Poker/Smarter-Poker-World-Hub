@@ -279,7 +279,7 @@ test('the list keeps this week, listed rooms and public games, and invents nothi
         venues: [ROOM, { ...ROOM, id: 11, name: 'Second Room' }, { ...ROOM, id: 99, name: 'Far Room', latitude: 34.05, longitude: -118.24 }],
         tournaments: [
             EVENT, { ...EVENT, id: 2, venue_id: 99 }, { ...EVENT, id: 3, event_date: '2027-02-10' }, { ...EVENT, id: 4, is_suppressed: true },
-            { ...EVENT, id: 5, venue_id: 11, tournament_name: 'No Price Listed', buy_in: null, event_date: null, day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
+            { ...EVENT, id: 5, venue_id: 11, tournament_name: 'No Price Listed', buy_in: null, event_date: '2027-01-01', day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
             { ...EVENT, id: 6, event_date: '2026-12-31' }, { ...EVENT, id: 7, event_date: '2027-01-01' }, { ...EVENT, id: 8, event_date: '2027-01-02' },
         ],
         commanderGroups: [group(), group({ id: 'b', name: 'Private Game', is_private: true })],
