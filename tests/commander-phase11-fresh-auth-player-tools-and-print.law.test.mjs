@@ -3,25 +3,32 @@
  * (`P11-13` .. `P11-17`)
  *
  * Covers:
- *   0. Route Budget Law: `+0` new files under `pages/`.
- *   1. P11-13: 3-repo vendor sync (`commander-shared@0.1.13`), 1-line pure re-export shims
- *      (`playerLocaleCatalog.js`, `CompBalanceCard.jsx`, `CompTransactionList.jsx`, `versionSkew.js`),
+ *   0. Route & Webpack Heap Budget Law: `+0` new files under `pages/`, `+0` new `.js`/`.jsx`
+ *      modules under `src/`, and `pages/_app.js` completely untouched vs `origin/main`.
+ *   1. P11-13: 3-repo vendor sync (`commander-shared@0.1.14`), 1-line pure re-export shims
+ *      (`playerLocaleCatalog.js`, `CompBalanceCard.jsx`, `CompTransactionList.jsx`),
  *      and 100% 5-locale (`en`/`es`/`vi`/`zh`/`ko`) parity across all 24 Phase 11 keys.
  *   2. P11-14: Zero remaining stale-only `getAccessToken` files across `pages/hub/commander/**`
  *      and `src/components/commander/**`; all 14 upgraded files resolve `getFreshAccessToken()`
  *      and enforce synchronous `useRef(false)` double-tap latches before the first `await`.
- *   3. P11-15: All 4 `#SMARTERDESIGN` Cobalt 5-locale player cards (`PlayerReceiptWalletAndVerifierCard`,
- *      `TournamentSatisfactionPulseCard`, `PlayerTableConciergeCard`, `LinkedClubAccountsAndPrefsCard`)
- *      with `AbortController`, `>=44px` targets, `minmax(min(100%, ...), 1fr)` grids, `role="status"`/
- *      `role="alert"`, synchronous `submittingRef` latches, and `next/dynamic(..., { ssr: false })` mounts.
+ *   3. P11-15: All 4 `#SMARTERDESIGN` Cobalt 5-locale player sections rendered directly inline
+ *      inside their existing host pages (`SignedReceiptsWalletSection` on `history/index.js`,
+ *      `TournamentSatisfactionPulseSection` on `tournament-hub.js` & `tournament/[id]/my-status.js`,
+ *      `InSeatTableConciergeSection` on `services/index.js`, `LinkedClubsAndPromoPrefsSection` on
+ *      `profile/index.js` & `profile/settings.js`) with `AbortController`, `>=44px` targets,
+ *      `minmax(min(100%, ...), 1fr)` grids, `role="status"`/`role="alert"`, and synchronous
+ *      `submittingRef` latches (`+0` new webpack modules or `next/dynamic` chunk groups).
  *   4. P11-16: Anti-truncation paging (> 1,200 rows) in `commander-evaluate-game-alerts.js` and
  *      `home-games/message-host.js` (with `.limit` fallback when `.range` is absent), explicit
- *      `Cache-Control: private, no-store, max-age=0` across all 18 uncovered Commander/Home-Games
- *      API routes, and `document.hidden` + `visibilitychange` guards in `GameNightPowerPack.jsx` &
- *      `PlayerPhase3Panel.jsx`.
- *   5. P11-17: Ink-safe `@media print` stylesheets via `dangerouslySetInnerHTML` + localized
- *      `window.print()` buttons on `tax-center.js` and `history/index.js`, plus `sessionStorage`-
- *      debounced `routeChangeError` chunk skew recovery wired to `/api/health`.
+ *      `Cache-Control: private, no-store, max-age=0` across all 16 direct routes + the 2 canonical
+ *      targets (`pages/api/commander/home-games/groups/[id]/posts.js` and
+ *      `pages/api/commander/tournaments/[[...path]].js`) while preserving pure re-export identity
+ *      on their 2 alias routes, and `document.hidden` + `visibilitychange` guards in
+ *      `GameNightPowerPack.jsx` & `PlayerPhase3Panel.jsx`.
+ *   5. P11-17: Ink-safe `@media print` stylesheet in `src/styles/commander-futuristic.css`, zero
+ *      `dangerouslySetInnerHTML` on `tax-center.js` and `history/index.js`, localized `>=44px`
+ *      `print:hidden` `window.print()` buttons, and inline `sessionStorage`-debounced
+ *      `routeChangeError` chunk skew recovery in `src/components/commander/CommanderPageShell.jsx`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +48,6 @@ import {
 import {
   getPlayerLocaleCatalog as getVendorLocaleCatalog,
 } from '../vendor/commander-shared/src/lib/commander/playerLocaleCatalog.js';
-import * as vendorVersionSkew from '../vendor/commander-shared/src/lib/commander/versionSkew.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -108,7 +114,14 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
     window:
       customMocks.window
       || {
-        location: { origin: 'https://smarter.poker', pathname: '/hub/commander', search: '' },
+        navigator: customMocks.navigator || { onLine: true, clipboard: { writeText: async () => {} } },
+        location: {
+          origin: 'https://smarter.poker',
+          pathname: '/hub/commander',
+          search: '',
+          assign: customMocks.onLocationAssign || (() => {}),
+          reload: customMocks.onLocationReload || (() => {}),
+        },
         localStorage: customMocks.localStorage || { getItem: () => null, setItem() {}, removeItem() {} },
         sessionStorage: customMocks.sessionStorage || { getItem: () => null, setItem() {}, removeItem() {} },
         print: customMocks.onPrint || (() => {}),
@@ -118,6 +131,8 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       || {
         visibilityState: 'visible',
         hidden: false,
+        body: {},
+        querySelector: () => null,
         addEventListener() {},
         removeEventListener() {},
       },
@@ -127,6 +142,12 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
     localStorage:
       customMocks.localStorage
       || { getItem: () => null, setItem() {}, removeItem() {} },
+    MutationObserver:
+      customMocks.MutationObserver
+      || class MutationObserver {
+        observe() {}
+        disconnect() {}
+      },
     process: customMocks.process || process,
     Response,
     Buffer,
@@ -145,6 +166,9 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec in customMocks) return customMocks[spec];
       if (spec === 'node:crypto' || spec === 'crypto') return crypto;
       if (spec === 'react' || spec === 'react/jsx-runtime' || spec === 'qrcode') return require(spec);
+      if (spec === 'react-dom') {
+        return { createPortal: (children) => children };
+      }
       if (spec === 'lucide-react') return iconProxy;
       if (spec === 'next/link') {
         return {
@@ -189,13 +213,21 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec.includes('playerLocaleCatalog')) {
         return { SUPPORTED_PLAYER_LOCALES, tPlayer, getPlayerLocaleCatalog };
       }
-      if (spec.includes('versionSkew')) {
-        return vendorVersionSkew;
-      }
       if (spec.endsWith('/SkeletonLoader')) {
         return { __esModule: true, default: () => React.createElement('div', { 'data-testid': 'skeleton' }) };
       }
-      if (spec.endsWith('/SEOHead')) return { __esModule: true, default: () => null };
+      if (spec.endsWith('/SEOHead') || spec.endsWith('/CommanderDiscoverySeoHead')) {
+        return { __esModule: true, default: () => null };
+      }
+      if (spec.endsWith('/UniversalHeader')) {
+        return { __esModule: true, default: () => React.createElement('div', { 'data-testid': 'universal-header' }) };
+      }
+      if (spec.endsWith('/headerHelp')) {
+        return { SD_HEADER_HELP_ICON: '/images/smarterdesign/help.webp' };
+      }
+      if (spec.includes('optimizedSrcSet')) {
+        return { optimizedSrcSet: (s) => s };
+      }
       if (spec.endsWith('/CommanderPageShell')) {
         return {
           __esModule: true,
@@ -238,8 +270,30 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
         const ch = { on: () => ch, subscribe: () => ch };
         return { supabase: customMocks.supabase || { channel: () => ch, removeChannel: () => {} } };
       }
-      if (spec.endsWith('/PostSessionGtoFlywheelCard')) {
+      if (
+        spec.endsWith('/PostSessionGtoFlywheelCard')
+        || spec.endsWith('/TournamentLiveMediaCard')
+        || spec.endsWith('/CalendarSubscribeButton')
+        || spec.endsWith('/TournamentCheckInCard')
+        || spec.endsWith('/TournamentStoryCard')
+        || spec.includes('InSeatServiceAndTransferPanel')
+        || spec.endsWith('/PlayerSeatPreferencesCard')
+        || spec.endsWith('/VerifiedCommanderSeal')
+        || spec.endsWith('/LeagueTrophyCase')
+      ) {
         return { __esModule: true, default: () => null };
+      }
+      if (spec.endsWith('/useTournamentRealtime')) {
+        return { __esModule: true, default: () => {} };
+      }
+      if (spec.endsWith('/pageOverlayStore')) {
+        return { openPageOverlay: () => {} };
+      }
+      if (spec.includes('serviceRequestFormat')) {
+        return {
+          formatServiceRequestDetails: () => '',
+          buildServiceRequestPayload: () => ({}),
+        };
       }
       if (spec.includes('ecosystemHelpers')) {
         return {
@@ -306,35 +360,65 @@ function fakeApiRes() {
   };
 }
 
-// ── 0. Route Budget Law (`+0` New Files Under `pages/`) ──────────────────────
+// ── 0. Route & Webpack Heap Budget Law (`+0` New Pages, `+0` New Modules) ─────
 
-test('Route Budget Law: Phase 11 adds +0 new files under pages/', () => {
-  const statusPages = execFileSync('git', ['status', '--porcelain', 'pages/'], {
+test('Route & Webpack Heap Budget Law: Phase 11 adds +0 files under pages/, +0 .js/.jsx modules under src/, and leaves pages/_app.js untouched', () => {
+  const diffPagesAdded = execFileSync(
+    'git',
+    ['diff', '--name-only', '--diff-filter=A', 'origin/main', '--', 'pages/'],
+    { cwd: ROOT, encoding: 'utf8' }
+  )
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const untrackedPages = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'pages/'], {
     cwd: ROOT,
     encoding: 'utf8',
-  });
-  const addedPages = statusPages
+  })
     .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('??') || line.startsWith('A ') || line.startsWith(' A'));
+    .map((l) => l.trim())
+    .filter(Boolean);
   assert.deepEqual(
-    addedPages,
+    [...diffPagesAdded, ...untrackedPages],
     [],
-    `ZERO (+0) new files allowed under pages/, found: ${addedPages.join(', ')}`
+    'ZERO (+0) new files allowed under pages/'
   );
+
+  const diffSrcAdded = execFileSync(
+    'git',
+    ['diff', '--name-only', '--diff-filter=A', 'origin/main', '--', 'src/'],
+    { cwd: ROOT, encoding: 'utf8' }
+  )
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => /\.(?:js|jsx|mjs|ts|tsx)$/.test(l));
+  const untrackedSrc = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'src/'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => /\.(?:js|jsx|mjs|ts|tsx)$/.test(l));
+  assert.deepEqual(
+    [...diffSrcAdded, ...untrackedSrc],
+    [],
+    'ZERO (+0) new .js/.jsx modules allowed under src/ (4,096 MB webpack server heap budget)'
+  );
+
+  const appDiff = execFileSync('git', ['diff', 'origin/main', '--', 'pages/_app.js'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).trim();
+  assert.equal(appDiff, '', 'pages/_app.js must remain 100% identical to origin/main');
 });
 
 // ── 1. P11-13: 3-Repo Vendor Sync, 1-Line Shims & 24 Phase 11 5-Locale Keys ──
 
-test('P11-13: vendor/commander-shared@0.1.13 sync, 1-line pure src/ shims, and 5-locale parity across all 24 Phase 11 keys', () => {
+test('P11-13: vendor/commander-shared@0.1.14 sync, 1-line pure src/ shims, and 5-locale parity across all 24 Phase 11 keys', () => {
   const pkg = JSON.parse(read('vendor/commander-shared/package.json'));
   assert.equal(pkg.name, '@smarter-poker/commander-shared');
-  assert.equal(pkg.version, '0.1.13');
+  assert.equal(pkg.version, '0.1.14');
 
-  assert.equal(
-    read('src/lib/commander/versionSkew.js').trim(),
-    "export * from '@smarter-poker/commander-shared/lib/commander/versionSkew';"
-  );
   assert.equal(
     read('src/components/commander/comps/CompBalanceCard.jsx').trim(),
     "export { default } from '@smarter-poker/commander-shared/components/commander/comps/CompBalanceCard';"
@@ -347,10 +431,15 @@ test('P11-13: vendor/commander-shared@0.1.13 sync, 1-line pure src/ shims, and 5
     read('src/lib/commander/playerLocaleCatalog.js'),
     /from '\.\.\/\.\.\/\.\.\/vendor\/commander-shared\/src\/lib\/commander\/playerLocaleCatalog\.js'/
   );
-  const evaluatedShim = evalTranspiledModule('src/lib/commander/versionSkew.js');
   assert.equal(
-    typeof evaluatedShim.installVersionSkewRecovery,
-    'function'
+    fs.existsSync(path.join(ROOT, 'src/lib/commander/versionSkew.js')),
+    false,
+    'src/lib/commander/versionSkew.js must not exist as an extra module'
+  );
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'vendor/commander-shared/src/lib/commander/versionSkew.js')),
+    false,
+    'vendor/commander-shared/src/lib/commander/versionSkew.js must not exist as an extra module'
   );
 
   const PHASE11_KEYS = [
@@ -380,6 +469,7 @@ test('P11-13: vendor/commander-shared@0.1.13 sync, 1-line pure src/ shims, and 5
     'print_session_ledger',
   ];
   assert.equal(PHASE11_KEYS.length, 24);
+  assert.match(tPlayer('receipt_verify_placeholder', 'es'), /\(Ej\.\s*RCP-2026-0001\)/);
 
   const enKeys = Object.keys(getPlayerLocaleCatalog('en')).sort();
   for (const locale of SUPPORTED_PLAYER_LOCALES) {
@@ -490,62 +580,60 @@ test('P11-14: Zero remaining stale-only getAccessToken player files and synchron
   assert.equal(patchCalls[0].auth, 'Bearer fresh-profile-edit-jwt');
 });
 
-// ── 3. P11-15: 4 New Cobalt 5-Locale Player Cards & Dynamic Mounts ───────────
+// ── 3. P11-15: 4 Inline Cobalt 5-Locale Player Sections (+0 Dynamic Splits) ──
 
-test('P11-15a: All 4 new player cards obey Cobalt palette, zero dashes, 44px touch targets, minmax clamping, and next/dynamic mounts', () => {
-  const CARDS = [
+test('P11-15a: All 4 player sections render inline inside their 6 host pages with Cobalt palette, zero dashes, 44px touch targets, minmax clamping, and +0 new dynamic chunk splits', () => {
+  const DELETED_SEPARATE_CARDS = [
     'src/components/commander/player/PlayerReceiptWalletAndVerifierCard.jsx',
     'src/components/commander/player/TournamentSatisfactionPulseCard.jsx',
     'src/components/commander/player/PlayerTableConciergeCard.jsx',
     'src/components/commander/player/LinkedClubAccountsAndPrefsCard.jsx',
   ];
-  const BANNED_HEX_RE = /#(?:1981EC|00D4FF|38BDF8|60A5FA|3B82F6|22D3EE|F59E0B|EAB308|FACC15)\b/i;
-
-  for (const rel of CARDS) {
-    transpileCommonJs(rel);
-    const src = read(rel);
-    assert.doesNotMatch(src, BANNED_HEX_RE, `${rel} must not contain banned cyan/baby-blue/yellow hexes`);
-    assert.doesNotMatch(src, /[\u2013\u2014]/, `${rel} must contain zero en/em-dashes`);
-    assert.match(src, /#1054AE/i, `${rel} must use #SMARTERDESIGN Cobalt #1054AE`);
-    assert.match(src, /min-h-\[44px\]/, `${rel} must enforce >=44px touch targets`);
-    assert.match(src, /minmax\(min\(100%,\s*\d+px\),\s*1fr\)/, `${rel} must clamp grids for 320px viewports`);
-    assert.match(src, /AbortController/, `${rel} must clean up requests with AbortController`);
-    assert.match(src, /submittingRef\.current/, `${rel} must guard mutations synchronously with submittingRef`);
-    assert.match(src, /\bgetFreshAccessToken\b/, `${rel} must use getFreshAccessToken`);
-    assert.match(src, /\busePlayerLocale\b/, `${rel} must localize via usePlayerLocale`);
+  for (const rel of DELETED_SEPARATE_CARDS) {
+    assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `${rel} must be inlined rather than a separate module`);
   }
 
-  const MOUNTS = [
-    ['pages/hub/commander/history/index.js', 'PlayerReceiptWalletAndVerifierCard'],
-    ['pages/hub/commander/tax-center.js', 'PlayerReceiptWalletAndVerifierCard'],
-    ['pages/hub/commander/tournament-hub.js', 'TournamentSatisfactionPulseCard'],
-    ['pages/hub/commander/tournament/[id]/my-status.js', 'TournamentSatisfactionPulseCard'],
-    ['pages/hub/commander/services/index.js', 'PlayerTableConciergeCard'],
-    ['pages/hub/commander/profile/index.js', 'LinkedClubAccountsAndPrefsCard'],
-    ['pages/hub/commander/profile/settings.js', 'LinkedClubAccountsAndPrefsCard'],
+  const INLINE_MOUNTS = [
+    ['pages/hub/commander/history/index.js', 'SignedReceiptsWalletSection', 'player-receipt-wallet-card'],
+    ['pages/hub/commander/tournament-hub.js', 'TournamentSatisfactionPulseSection', 'tournament-satisfaction-pulse-card'],
+    ['pages/hub/commander/tournament/[id]/my-status.js', 'TournamentSatisfactionPulseSection', 'tournament-satisfaction-pulse-card'],
+    ['pages/hub/commander/services/index.js', 'InSeatTableConciergeSection', 'player-table-concierge-card'],
+    ['pages/hub/commander/profile/index.js', 'LinkedClubsAndPromoPrefsSection', 'linked-club-accounts-prefs-card'],
+    ['pages/hub/commander/profile/settings.js', 'LinkedClubsAndPromoPrefsSection', 'linked-club-accounts-prefs-card'],
   ];
 
-  for (const [pageRel, compName] of MOUNTS) {
+  for (const [pageRel, fnName, testId] of INLINE_MOUNTS) {
     transpileCommonJs(pageRel);
     const src = read(pageRel);
-    assert.match(src, /import dynamic from 'next\/dynamic'/, `${pageRel} must import next/dynamic`);
-    assert.match(
-      src,
-      new RegExp(`const ${compName}\\s*=\\s*dynamic\\([\\s\\S]*?${compName}['"]\\)[\\s\\S]*?ssr:\\s*false`),
-      `${pageRel} must dynamically mount ${compName} with { ssr: false }`
-    );
-    assert.match(src, new RegExp(`<${compName}\\b`), `${pageRel} must render <${compName}>`);
+    assert.doesNotMatch(src, /[\u2013\u2014]/, `${pageRel} must contain zero en/em-dashes`);
+    assert.match(src, new RegExp(`export function ${fnName}\\b`), `${pageRel} must define inline ${fnName}`);
+    assert.match(src, new RegExp(`<${fnName}\\b`), `${pageRel} must render <${fnName}>`);
+    assert.match(src, new RegExp(`data-testid="${testId}"`), `${pageRel} must expose ${testId}`);
+    assert.match(src, /#1054AE/i, `${pageRel} must use #SMARTERDESIGN Cobalt #1054AE`);
+    assert.match(src, /min-h-\[44px\]/, `${pageRel} must enforce >=44px touch targets`);
+    assert.match(src, /minmax\(min\(100%,\s*\d+px\),\s*1fr\)/, `${pageRel} must clamp grids for 320px viewports`);
+    assert.match(src, /AbortController/, `${pageRel} must clean up requests with AbortController`);
+    assert.match(src, /submittingRef\.current/, `${pageRel} must guard mutations synchronously with submittingRef`);
+    assert.match(src, /\bgetFreshAccessToken\b/, `${pageRel} must use getFreshAccessToken`);
+    assert.match(src, /\busePlayerLocale\b/, `${pageRel} must localize via usePlayerLocale`);
+    if (pageRel !== 'pages/hub/commander/history/index.js') {
+      assert.doesNotMatch(src, /from 'next\/dynamic'/, `${pageRel} must have zero next/dynamic chunk splits`);
+    }
   }
+
+  // tax-center.js must have zero new imports (no next/dynamic, no playerLocaleCatalog)
+  const taxSrc = read('pages/hub/commander/tax-center.js');
+  assert.doesNotMatch(taxSrc, /from 'next\/dynamic'/, 'tax-center.js must not import next/dynamic');
+  assert.doesNotMatch(taxSrc, /playerLocaleCatalog/, 'tax-center.js must not import playerLocaleCatalog');
 });
 
-test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API contracts + double-tap protection', async (t) => {
-  // 1. PlayerReceiptWalletAndVerifierCard (Spanish 'es')
+test('P11-15b: Behavioral execution of all 4 inline player sections across 5 locales + API contracts + double-tap protection', async (t) => {
+  // 1. SignedReceiptsWalletSection in history/index.js (Spanish 'es')
   const receiptCalls = [];
-  const localeEs = { current: 'es' };
-  const receiptMod = evalTranspiledModule(
-    'src/components/commander/player/PlayerReceiptWalletAndVerifierCard.jsx',
+  const historyMod = evalTranspiledModule(
+    'pages/hub/commander/history/index.js',
     {
-      localeRef: localeEs,
+      localeRef: { current: 'es' },
       fetch: async (url, init = {}) => {
         const u = String(url);
         receiptCalls.push({ url: u, auth: init.headers?.Authorization });
@@ -595,7 +683,7 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
   let rTree;
   await renderer.act(async () => {
     rTree = renderer.create(
-      React.createElement(receiptMod.default, {
+      React.createElement(historyMod.SignedReceiptsWalletSection, {
         defaultVenueId: 1828,
         venues: [{ id: 1828, name: 'Lodge Card Club' }],
       })
@@ -636,10 +724,10 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
     new RegExp(tPlayer('receipt_verified_ok', 'es'))
   );
 
-  // 2. TournamentSatisfactionPulseCard (Vietnamese 'vi')
+  // 2. TournamentSatisfactionPulseSection in tournament-hub.js (Vietnamese 'vi')
   const pulsePosts = [];
-  const pulseMod = evalTranspiledModule(
-    'src/components/commander/player/TournamentSatisfactionPulseCard.jsx',
+  const pulseHostMod = evalTranspiledModule(
+    'pages/hub/commander/tournament-hub.js',
     {
       localeRef: { current: 'vi' },
       fetch: async (url, init = {}) => {
@@ -652,7 +740,7 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
   let pTree;
   await renderer.act(async () => {
     pTree = renderer.create(
-      React.createElement(pulseMod.default, { tournamentId: 'trn-uuid-99' })
+      React.createElement(pulseHostMod.TournamentSatisfactionPulseSection, { tournamentId: 'trn-uuid-99' })
     );
   });
   t.after(() => renderer.act(() => pTree.unmount()));
@@ -679,10 +767,10 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
     'status'
   );
 
-  // 3. PlayerTableConciergeCard (Chinese 'zh')
+  // 3. InSeatTableConciergeSection in services/index.js (Chinese 'zh')
   const conciergeCalls = [];
-  const conciergeMod = evalTranspiledModule(
-    'src/components/commander/player/PlayerTableConciergeCard.jsx',
+  const servicesHostMod = evalTranspiledModule(
+    'pages/hub/commander/services/index.js',
     {
       localeRef: { current: 'zh' },
       fetch: async (url, init = {}) => {
@@ -712,7 +800,7 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
   let cTree;
   await renderer.act(async () => {
     cTree = renderer.create(
-      React.createElement(conciergeMod.default, {
+      React.createElement(servicesHostMod.InSeatTableConciergeSection, {
         venueId: 1828,
         defaultTableNumber: 7,
         defaultSeatNumber: 4,
@@ -748,10 +836,10 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
     'status'
   );
 
-  // 4. LinkedClubAccountsAndPrefsCard (Korean 'ko')
+  // 4. LinkedClubsAndPromoPrefsSection in profile/settings.js (Korean 'ko')
   const prefPuts = [];
-  const linkedMod = evalTranspiledModule(
-    'src/components/commander/player/LinkedClubAccountsAndPrefsCard.jsx',
+  const settingsHostMod = evalTranspiledModule(
+    'pages/hub/commander/profile/settings.js',
     {
       localeRef: { current: 'ko' },
       fetch: async (url, init = {}) => {
@@ -794,7 +882,7 @@ test('P11-15b: Behavioral execution of all 4 player cards across 5 locales + API
 
   let lTree;
   await renderer.act(async () => {
-    lTree = renderer.create(React.createElement(linkedMod.default));
+    lTree = renderer.create(React.createElement(settingsHostMod.LinkedClubsAndPromoPrefsSection));
     await new Promise((r) => setTimeout(r, 15));
   });
   t.after(() => renderer.act(() => lTree.unmount()));
@@ -1011,10 +1099,10 @@ test('P11-16b: message-host.js paginates > 1,400 conversations beyond .limit(100
   );
 });
 
-test('P11-16c: All 18 World Hub Commander/Home-Games API routes explicitly set Cache-Control: private, no-store, max-age=0', async () => {
-  const ROUTES_18 = [
-    'pages/api/commander-tournaments/[[...path]].js',
-    'pages/api/home-games/groups/[id]/posts.js',
+test('P11-16c: All 18 World Hub Commander/Home-Games API routes enforce Cache-Control: private, no-store, max-age=0 while preserving pure re-export identity on the 2 alias routes', () => {
+  const CANONICAL_ROUTES_18 = [
+    'pages/api/commander/tournaments/[[...path]].js',
+    'pages/api/commander/home-games/groups/[id]/posts.js',
     'pages/api/home-games/message-host.js',
     'pages/api/home-games/roster.js',
     'pages/api/home-games/seats/[reservationId]/change.js',
@@ -1032,33 +1120,27 @@ test('P11-16c: All 18 World Hub Commander/Home-Games API routes explicitly set C
     'pages/api/public/home-games/[slug]/events/[eventId]/request-seat.js',
     'pages/api/public/home-games/[slug]/follow.js',
   ];
-  assert.equal(ROUTES_18.length, 18);
+  assert.equal(CANONICAL_ROUTES_18.length, 18);
 
-  for (const rel of ROUTES_18) {
+  for (const rel of CANONICAL_ROUTES_18) {
     transpileCommonJs(rel);
     const src = read(rel);
     assert.match(
       src,
       /res\.setHeader\(\s*['"]Cache-Control['"]\s*,\s*['"]private,\s*no-store,\s*max-age=0['"]\s*\)/,
-      `${rel} must set Cache-Control: private, no-store, max-age=0 at handler entry`
+      `${rel} must set Cache-Control: private, no-store, max-age=0`
     );
   }
 
-  // Runtime check on wrapper route pages/api/commander-tournaments/[[...path]].js
-  let upstreamInvoked = false;
-  const wrapperMod = evalTranspiledModule('pages/api/commander-tournaments/[[...path]].js', {
-    '../commander/tournaments/[[...path]]': {
-      __esModule: true,
-      default: async (_req, res) => {
-        upstreamInvoked = true;
-        return res.status(200).json({ ok: true });
-      },
-    },
-  });
-  const res = fakeApiRes();
-  await wrapperMod.default({ method: 'GET', query: {}, headers: {} }, res);
-  assert.equal(upstreamInvoked, true);
-  assert.equal(res.headers['cache-control'], 'private, no-store, max-age=0');
+  // Verify the 2 alias routes remain pure re-exports so alias.default === canonical.default
+  assert.match(
+    read('pages/api/home-games/groups/[id]/posts.js'),
+    /export\s*\{\s*default\s*\}\s*from\s*['"]\.\.\/\.\.\/\.\.\/commander\/home-games\/groups\/\[id\]\/posts['"]/
+  );
+  assert.match(
+    read('pages/api/commander-tournaments/[[...path]].js'),
+    /export\s*\{\s*default\s*\}\s*from\s*['"]\.\.\/commander\/tournaments\/\[\[\.\.\.path\]\]['"]/
+  );
 });
 
 test('P11-16d: GameNightPowerPack.jsx and PlayerPhase3Panel.jsx suppress hidden-tab intervals and resync on visibilitychange with clean listener teardown', () => {
@@ -1079,25 +1161,28 @@ test('P11-16d: GameNightPowerPack.jsx and PlayerPhase3Panel.jsx suppress hidden-
   }
 });
 
-// ── 5. P11-17: Ink-Safe @media print Statements & routeChangeError Skew Recovery
+// ── 5. P11-17: Ink-Safe @media print Stylesheet & Inline routeChangeError Skew Recovery
 
-test('P11-17a: tax-center.js and history/index.js inject ink-safe @media print via dangerouslySetInnerHTML and localize >=44px print:hidden window.print() buttons', async (t) => {
+test('P11-17a: commander-futuristic.css defines ink-safe @media print rules and tax-center.js & history/index.js expose localized >=44px print:hidden window.print() buttons with zero dangerouslySetInnerHTML', async (t) => {
+  const css = read('src/styles/commander-futuristic.css');
+  assert.match(css, /@media print\s*\{/, 'commander-futuristic.css must define @media print stylesheet');
+  const printBlock = css.slice(css.lastIndexOf('@media print'));
+  assert.match(printBlock, /#FFFFFF/i, 'print CSS must force #FFFFFF background');
+  assert.match(printBlock, /#000000/i, 'print CSS must force #000000 text');
+  assert.match(printBlock, /#999999/i, 'print CSS must force #999999 borders');
+  assert.match(printBlock, /max-height:\s*none\s*!important/, 'print CSS must unclip scroll containers');
+  assert.match(printBlock, /overflow:\s*visible\s*!important/, 'print CSS must set overflow: visible');
+  assert.match(printBlock, /break-inside:\s*avoid/, 'print CSS must avoid mid-row page splits');
+
   for (const [rel, localeKey, testId] of [
     ['pages/hub/commander/tax-center.js', 'print_cpa_statement', 'print-cpa-statement-btn'],
     ['pages/hub/commander/history/index.js', 'print_session_ledger', 'print-session-ledger-btn'],
   ]) {
     transpileCommonJs(rel);
     const src = read(rel);
-    assert.match(src, /<style\s+dangerouslySetInnerHTML=\{\{\s*__html:/, `${rel} must use dangerouslySetInnerHTML for <style>`);
-    assert.doesNotMatch(src, /<style>\{/, `${rel} must NEVER pass raw CSS text child to <style>`);
-    assert.match(src, /@media print/, `${rel} must define @media print stylesheet`);
-    assert.match(src, /#FFFFFF/i, `${rel} print CSS must force #FFFFFF background`);
-    assert.match(src, /#000000/i, `${rel} print CSS must force #000000 text`);
-    assert.match(src, /#999999/i, `${rel} print CSS must force #999999 borders`);
-    assert.match(src, /max-height:\s*none\s*!important/, `${rel} print CSS must unclip scroll containers`);
-    assert.match(src, /overflow:\s*visible\s*!important/, `${rel} print CSS must set overflow: visible`);
-    assert.match(src, /break-inside:\s*avoid/, `${rel} print CSS must avoid mid-row page splits`);
-    assert.match(src, new RegExp(`tPlayer\\('${localeKey}',\\s*locale\\)`), `${rel} must localize print button with ${localeKey}`);
+    assert.doesNotMatch(src, /dangerouslySetInnerHTML/, `${rel} must never use dangerouslySetInnerHTML`);
+    assert.doesNotMatch(src, /<style\b/, `${rel} must have zero inline <style> tags`);
+    assert.match(src, new RegExp(`tr\\('${localeKey}',`), `${rel} must localize print button with ${localeKey}`);
     assert.match(src, new RegExp(`data-testid="${testId}"`), `${rel} must expose ${testId}`);
   }
 
@@ -1136,92 +1221,76 @@ test('P11-17a: tax-center.js and history/index.js inject ink-safe @media print v
   assert.equal(printCount, 1, 'Clicking print button must invoke window.print()');
 });
 
-test('P11-17b: CommanderPageShell.jsx and pages/_app.js wire installVersionSkewRecovery to router.events & /api/health with sessionStorage cooldown protection', async () => {
+test('P11-17b: CommanderPageShell.jsx wires inline routeChangeError chunk skew recovery to router.events & /api/health with 60s sessionStorage cooldown', async (t) => {
   const shellSrc = read('src/components/commander/CommanderPageShell.jsx');
-  const appSrc = read('pages/_app.js');
+  assert.match(shellSrc, /routeChangeError/, 'CommanderPageShell.jsx must subscribe to routeChangeError');
+  assert.match(shellSrc, /commander_skew_reload_at/, 'CommanderPageShell.jsx must debounce via commander_skew_reload_at');
+  assert.match(shellSrc, /\/api\/health/, 'CommanderPageShell.jsx must probe /api/health');
 
-  for (const [label, src] of [['CommanderPageShell.jsx', shellSrc], ['pages/_app.js', appSrc]]) {
-    assert.match(src, /installVersionSkewRecovery/, `${label} must invoke installVersionSkewRecovery`);
-    assert.match(src, /router\?\.events/, `${label} must pass router?.events`);
-    assert.match(src, /healthPath:\s*'\/api\/health'/, `${label} must probe '/api/health'`);
-    assert.match(src, /disablePolling:\s*true/, `${label} must set disablePolling: true`);
-  }
-
-  // Behavioral execution of installVersionSkewRecovery in browser sandbox
   const routeHandlers = new Map();
   const routerEvents = {
     on(ev, fn) { routeHandlers.set(ev, fn); },
     off(ev, fn) { if (routeHandlers.get(ev) === fn) routeHandlers.delete(ev); },
   };
-
   const store = new Map();
   const sessionStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => { store.set(k, String(v)); },
   };
-
   const assignedUrls = [];
   let reloads = 0;
   const healthProbes = [];
 
-  const prevWindow = globalThis.window;
-  const prevDocument = globalThis.document;
-  const prevFetch = globalThis.fetch;
-
-  globalThis.document = {
-    visibilityState: 'visible',
-    fullscreenElement: null,
-    querySelector: () => null,
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  globalThis.window = {
-    navigator: { onLine: true, userAgent: 'Mozilla/5.0' },
+  const shellMod = evalTranspiledModule('src/components/commander/CommanderPageShell.jsx', {
+    routerEvents,
     sessionStorage,
-    location: {
-      assign: (u) => assignedUrls.push(u),
-      reload: () => { reloads += 1; },
+    onLocationAssign: (u) => assignedUrls.push(u),
+    onLocationReload: () => { reloads += 1; },
+    fetch: async (url, init) => {
+      healthProbes.push({ url, cache: init?.cache });
+      return { ok: true, status: 200 };
     },
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  globalThis.fetch = async (url, init) => {
-    healthProbes.push({ url, cache: init?.cache });
-    return { ok: true, status: 200 };
-  };
+  });
 
-  try {
-    const cleanup = vendorVersionSkew.installVersionSkewRecovery({
-      currentVersion: 'local',
-      disablePolling: true,
-      routerEvents,
-      healthPath: '/api/health',
-    });
+  let sTree;
+  await renderer.act(async () => {
+    sTree = renderer.create(
+      React.createElement(shellMod.default, null, React.createElement('div', null, 'Child'))
+    );
+  });
 
-    const onRouteChangeError = routeHandlers.get('routeChangeError');
-    assert.equal(typeof onRouteChangeError, 'function', 'Must subscribe to routeChangeError');
+  assert.equal(routeHandlers.has('routeChangeError'), true, 'Mounted shell must attach routeChangeError listener');
 
-    // 1. Cancelled route navigation -> ignored
-    await onRouteChangeError({ name: 'ChunkLoadError', message: 'Loading chunk 9 failed', cancelled: true }, '/hub/commander/tax-center');
-    assert.equal(healthProbes.length, 0);
-    assert.equal(assignedUrls.length, 0);
+  // 1. Cancelled route navigation -> ignored
+  const cancelledHandled = await shellMod.recoverCommanderRouteChunkError(
+    { name: 'ChunkLoadError', message: 'Loading chunk 9 failed', cancelled: true },
+    '/hub/commander/tax-center'
+  );
+  assert.equal(cancelledHandled, false);
+  assert.equal(healthProbes.length, 0);
+  assert.equal(assignedUrls.length, 0);
 
-    // 2. Real ChunkLoadError on routeChangeError -> probes /api/health (no-store) and navigates to target URL once
-    await onRouteChangeError(new Error('ChunkLoadError: Loading chunk 42 failed'), '/hub/commander/tax-center');
-    assert.equal(healthProbes.length, 1);
-    assert.deepEqual(healthProbes[0], { url: '/api/health', cache: 'no-store' });
-    assert.deepEqual(assignedUrls, ['/hub/commander/tax-center']);
-    assert.equal(reloads, 0);
+  // 2. Real ChunkLoadError -> probes /api/health (no-store) and navigates to target URL once
+  const firstHandled = await shellMod.recoverCommanderRouteChunkError(
+    new Error('ChunkLoadError: Loading chunk 42 failed'),
+    '/hub/commander/tax-center'
+  );
+  assert.equal(firstHandled, true);
+  assert.equal(healthProbes.length, 1);
+  assert.deepEqual(healthProbes[0], { url: '/api/health', cache: 'no-store' });
+  assert.deepEqual(assignedUrls, ['/hub/commander/tax-center']);
+  assert.equal(reloads, 0);
 
-    // 3. Immediate duplicate ChunkLoadError within 60s cooldown -> debounced via sessionStorage (no reload loop!)
-    await onRouteChangeError(new Error('Loading CSS chunk styles-99 failed'), '/hub/commander/history');
-    assert.equal(assignedUrls.length, 1, '60-second sessionStorage cooldown must block reload loop');
+  // 3. Duplicate ChunkLoadError within 60s cooldown -> blocked via sessionStorage
+  const duplicateHandled = await shellMod.recoverCommanderRouteChunkError(
+    new Error('Loading CSS chunk styles-99 failed'),
+    '/hub/commander/history'
+  );
+  assert.equal(duplicateHandled, false);
+  assert.equal(assignedUrls.length, 1, '60-second sessionStorage cooldown must block reload loop');
 
-    cleanup();
-    assert.equal(routeHandlers.has('routeChangeError'), false, 'Cleanup must detach routeChangeError listener');
-  } finally {
-    globalThis.window = prevWindow;
-    globalThis.document = prevDocument;
-    globalThis.fetch = prevFetch;
-  }
+  await renderer.act(async () => {
+    sTree.unmount();
+  });
+  assert.equal(routeHandlers.has('routeChangeError'), false, 'Unmount must detach routeChangeError listener');
 });

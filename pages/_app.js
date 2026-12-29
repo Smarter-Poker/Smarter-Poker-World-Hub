@@ -1091,26 +1091,6 @@ export default function App({ Component, pageProps }) {
   // One global header store per app instance (per request on the server).
   const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();
-
-  useEffect(() => {
-    let cleanup = null;
-    let cancelled = false;
-    import('../src/lib/commander/versionSkew')
-      .then((m) => {
-        if (cancelled) return;
-        cleanup = m.installVersionSkewRecovery({
-          currentVersion: 'local',
-          disablePolling: true,
-          routerEvents: router?.events || null,
-          healthPath: '/api/health',
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      if (typeof cleanup === 'function') cleanup();
-    };
-  }, [router?.events]);
   const { isOpen: isJarvisOpen, onClose: onJarvisClose } = useJarvis();
   const isCommander = router.asPath.startsWith('/commander');
 
