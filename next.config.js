@@ -891,7 +891,9 @@ const nextConfig = {
     // Academy build 52031352755. Bound concurrent module work (webpack
     // defaults to 100) without overriding a smaller upstream limit.
     if (!dev && isServer) {
-      config.parallelism = Math.min(config.parallelism ?? 100, 16);
+      // The cold Node worker still exhausted its heap at 16 (run 52570830908).
+      // Keep fewer module builds in flight there, leaving the Edge limit alone.
+      config.parallelism = Math.min(config.parallelism ?? 100, nextRuntime === 'nodejs' ? 8 : 16);
     }
 
     // Cold server builds exhausted the 4096 MB worker heap in jobs

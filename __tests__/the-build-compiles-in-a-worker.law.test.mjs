@@ -191,7 +191,19 @@ test('Vercel Build Parity enforces strict process-tree PSS and RSS ceilings belo
 
 test('production server compilation caps concurrent module work and preserves lower limits', () => {
   const source = read('next.config.js');
-  assert.match(source, /if \(!dev && isServer\) \{\s*config\.parallelism = Math\.min\(config\.parallelism \?\? 100, 16\);\s*\}/);
+  const start = source.indexOf('webpack: (config,');
+  const end = source.indexOf('if (!dev && !isServer)', start);
+  assert.ok(start > 0 && end > start);
+  const configure = Function('return ({' + source.slice(start, end) + 'return config; }}).webpack')();
+  for (const [dev, isServer, nextRuntime, cap] of [
+    [false, true, 'nodejs', 8], [false, true, 'edge', 16],
+    [false, false, undefined, null], [true, true, 'nodejs', null],
+  ]) {
+    for (const parallelism of [undefined, 4, 100]) {
+      const actual = configure({ parallelism, optimization: {} }, { dev, isServer, nextRuntime });
+      assert.equal(actual.parallelism, cap === null ? parallelism : Math.min(parallelism ?? 100, cap));
+    }
+  }
 });
 
 test('only the production Node compiler avoids scope hoisting across server routes', () => {
@@ -228,4 +240,10 @@ test('production Node avoids recursively indexing nested JSON records and keeps 
     assert.equal(config.module.parser.json.exportsDepth, depth);
     assert.equal(config.module.parser.json.parse, JSON.parse);
   }
+});
+
+test('venue trigger shares the server directory module instead of compiling a second copy', () => {
+  const trigger = read('pages/api/venue-scraper/trigger.js');
+  assert.match(trigger, /import allVenuesData from ['"]\.\.\/\.\.\/\.\.\/data\/poker-venue-directory-snapshot\.json['"]/);
+  assert.doesNotMatch(trigger, /public\/data\/poker-venue-directory-snapshot\.json/);
 });
