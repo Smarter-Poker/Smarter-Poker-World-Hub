@@ -83,6 +83,10 @@ test('known regression inputs survive .vercelignore while dead committed caches 
   const { isIgnored } = createVercelIgnoreMatcher(vercelignore, { repoRoot: ROOT });
 
   // Regression inputs from #3360 and #3374 must survive
+  // The training contract launches Python files relative to its subprocess cwd.
+  for (const script of ['test_release_bundle.py', 'test_build_release_bundle.py', 'test_bounded_canary.py']) {
+    assert.equal(isIgnored('scripts/preflop-deep/' + script), false, script);
+  }
   assert.equal(isIgnored('__tests__/helpers/postgres-scratch.mjs'), false);
   assert.equal(isIgnored('.agent/art/store-headers/store-diamonds-seal.jpg'), false);
   assert.equal(

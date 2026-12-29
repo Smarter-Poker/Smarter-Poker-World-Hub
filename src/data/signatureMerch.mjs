@@ -318,8 +318,54 @@ const graphicApparel = [
   ['tee', 'A12', 'The Read', 'Faded Black'],
   ['tee', 'A13', 'Chrome All In', 'True Royal'],
   ['tee', 'E09', 'Burn Card', 'Faded Black'],
+  ['pullover', 'R01', 'Original Steel', 'Black'],
+  ['pullover', 'R02', 'Black Ice', 'Black'],
+  ['pullover', 'R03', 'Sapphire Crown', 'Black'],
+  ['pullover', 'R04', 'Royal Edge', 'Black'],
+  ['pullover', 'R05', 'Crowned in Steel', 'Black'],
+  ['pullover', 'R06', 'Breakthrough', 'Black'],
+  ['pullover', 'R07', 'Liquid Chrome', 'Black'],
+  ['pullover', 'R08', 'Twin Kings', 'Black'],
+  ['pullover', 'R09', 'Sapphire Vault', 'Black'],
+  ['pullover', 'R10', 'Queen of Ice', 'Black'],
+  ['pullover', 'R11', 'Black Knight', 'Black'],
+  ['pullover', 'R12', 'Court Jester', 'Black'],
+  ['pullover', 'R13', 'Twin Lions', 'Black'],
+  ['pullover', 'R14', 'Dragon’s Hoard', 'Black'],
+  ['pullover', 'R15', 'King of the North', 'Black'],
+  ['pullover', 'R16', 'Phoenix Rising', 'Black'],
+  ['pullover', 'R17', 'Midnight Outlaw', 'Black'],
+  ['pullover', 'R18', 'The Oracle', 'Black'],
+  ['pullover', 'R19', 'Samurai King', 'Black'],
+  ['pullover', 'R20', 'Moonlit Royal', 'Black'],
+  ['pullover', 'R21', 'Vamos!', 'Black'],
+  ['pullover', 'R22', 'Not Like That!', 'Black'],
+  ['pullover', 'R23', 'Casino Royale', 'Black'],
   ['pullover', 'K01', 'Original Steel', 'Black'],
   ['pullover', 'A07', 'Liquid Heart', 'Black'],
+  ['full-zip', 'R01', 'Original Steel', 'Navy'],
+  ['full-zip', 'R02', 'Black Ice', 'Navy'],
+  ['full-zip', 'R03', 'Sapphire Crown', 'Navy'],
+  ['full-zip', 'R04', 'Royal Edge', 'Navy'],
+  ['full-zip', 'R05', 'Crowned in Steel', 'Navy'],
+  ['full-zip', 'R06', 'Breakthrough', 'Navy'],
+  ['full-zip', 'R07', 'Liquid Chrome', 'Navy'],
+  ['full-zip', 'R08', 'Twin Kings', 'Navy'],
+  ['full-zip', 'R09', 'Sapphire Vault', 'Navy'],
+  ['full-zip', 'R10', 'Queen of Ice', 'Navy'],
+  ['full-zip', 'R11', 'Black Knight', 'Navy'],
+  ['full-zip', 'R12', 'Court Jester', 'Navy'],
+  ['full-zip', 'R13', 'Twin Lions', 'Navy'],
+  ['full-zip', 'R14', 'Dragon’s Hoard', 'Navy'],
+  ['full-zip', 'R15', 'King of the North', 'Navy'],
+  ['full-zip', 'R16', 'Phoenix Rising', 'Navy'],
+  ['full-zip', 'R17', 'Midnight Outlaw', 'Navy'],
+  ['full-zip', 'R18', 'The Oracle', 'Navy'],
+  ['full-zip', 'R19', 'Samurai King', 'Navy'],
+  ['full-zip', 'R20', 'Moonlit Royal', 'Navy'],
+  ['full-zip', 'R21', 'Vamos!', 'Navy'],
+  ['full-zip', 'R22', 'Not Like That!', 'Navy'],
+  ['full-zip', 'R23', 'Casino Royale', 'Navy'],
   ['full-zip', 'K03', 'Sapphire Crown', 'Navy'],
   ['full-zip', 'K08', 'Pocket Kings', 'Navy'],
 ].map(([style, code, design, color]) => {
@@ -336,7 +382,7 @@ const graphicApparel = [
   if (style === 'tee') {
     const faded = color === 'Faded Black';
     const blank = code.startsWith('R')
-      ? 'AS Colour 5082 oversized tee, XS–3XL. Faded Coal and Faded Indigo, S–3XL. Dry Fit A4 N3142, S–4XL, in Black, Navy, Forest Green, Purple and Royal'
+      ? 'AS Colour 5082 oversized tee. Faded Black, Bone, Eucalyptus and Khaki in XS–3XL. Faded Coal, Grey, Indigo and White in S–3XL. Bella + Canvas 3001 Classic in 83 colors. Sizes vary by shade. Dry Fit A4 N3142 in all ten colors, S–4XL'
       : faded ? 'AS Colour 5082 oversized tee, XS–3XL' : 'Bella + Canvas 3001 tee, S–2XL';
     const sleeve = faded ? 'faded-black' : code.toLowerCase();
     return {
@@ -350,6 +396,7 @@ const graphicApparel = [
     return {
       ...item,
       name: brand + ' ' + design + ' Full Zip',
+      ...(code.startsWith('R') && { image: base + 'graphic-full-zip-navy-front.webp' }),
       backImage: base + key + '-back.webp',
       description: 'Navy Lane Seven LS14003 full zip, S–3XL. Smarter.Poker on the chest and ' + design + ' on the back. Printful mockups. Placement may vary.',
     };
@@ -357,7 +404,7 @@ const graphicApparel = [
   return {
     ...item,
     name: brand + ' ' + design + ' Pullover',
-    description: 'Black Cotton Heritage M2580 pullover hoodie, XS–4XL. ' + design + ' printed at the full 12-inch height above the pocket. Printful mockup. Placement may vary.',
+    description: 'Black Cotton Heritage M2580 pullover hoodie, XS–4XL. ' + design + ' scaled to fill the 12-inch print area in width or height above the pocket without cropping. Printful mockup. Placement may vary.',
   };
 });
 
@@ -570,6 +617,7 @@ export const teeColors = {
   }
 };
 
+// Classic colors are published separately because availability and sleeve ink vary by shade.
 // Preview choices are never order identifiers. A purchasable SKU must still come from the live catalog.
 export function teeChoice(key, fit, color) {
   if (!/^(signature|graphic)-tee-/.test(key) || !Object.hasOwn(teeColors, fit)) return null;
@@ -580,10 +628,8 @@ export function teeChoice(key, fit, color) {
   const linear = rgb.map(c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4);
   const light = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] > .179;
   const release = /^graphic-tee-r(0[1-9]|1[0-9]|2[0-3])$/.exec(key);
-  const published = Boolean(release && (
-    (fit === 'Oversized' && ['Faded Black', 'Faded Coal', 'Faded Indigo'].includes(color)) ||
-    (fit === 'Dry Fit' && ['Black', 'Navy', 'Forest Green', 'Purple', 'Royal'].includes(color))
-  ));
+  const unavailable = fit === 'Classic' && color === 'Heather Prism Peach';
+  const published = Boolean(release && !unavailable && ['Classic', 'Oversized', 'Dry Fit'].includes(fit));
   const photo = published && fit === 'Dry Fit' && color === 'Black' ? Number(release[1]) - 1 : null;
-  return { art, rgb, light: published ? false : light, fit, color, hex, photo, published, unavailable: color === 'Heather Prism Peach' };
+  return { art, rgb, light, fit, color, hex, photo, published, unavailable };
 }

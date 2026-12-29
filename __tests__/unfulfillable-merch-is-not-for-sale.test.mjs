@@ -44,7 +44,7 @@ test('every sale path filters inactive merchandise, so an off-sale row cannot be
 
 test('only approved identities reach new sales even if retired rows are reactivated', async () => {
   const { isApprovedMerch, approvedMerchById, signatureMerch: designs } = signatureMerch;
-  assert.equal(designs.length, 179);
+  assert.equal(designs.length, 225);
   for (const item of designs) {
     assert.equal(isApprovedMerch(item.key), true);
     assert.equal(approvedMerchById(item.key), item);
