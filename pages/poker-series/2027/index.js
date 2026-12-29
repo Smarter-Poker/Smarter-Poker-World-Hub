@@ -19,7 +19,7 @@ import {
   SERIES_2027_SCHEDULES,
 } from '../../../src/content/guides/series2027Schedules';
 
-export async function getServerSideProps({ res }) {
+export async function getServerSideProps({ req, res }) {
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, req });
   return { props: {} };
 }

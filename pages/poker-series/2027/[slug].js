@@ -21,7 +21,7 @@ import {
   getSeries2027BySlug,
 } from '../../../src/content/guides/series2027Schedules';
 
-export async function getServerSideProps({ params, res }) {
+export async function getServerSideProps({ params, req, res }) {
   const schedule = getSeries2027BySlug(params?.slug);
   if (!schedule) {
     return { notFound: true };

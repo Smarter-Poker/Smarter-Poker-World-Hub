@@ -269,6 +269,7 @@ export async function buildDailyTournamentFilterProps(filterKey, { req, res, que
   }
 
   if (res) {
+    res.setHeader('Vary', 'Accept');
     setPublicSeoHtmlCache(res, { sMaxAge: 900, staleWhileRevalidate: 86400, req });
   }
 
