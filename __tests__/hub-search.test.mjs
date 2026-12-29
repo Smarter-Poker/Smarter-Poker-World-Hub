@@ -182,6 +182,13 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
     }
     act(() => buttons[0].props.onClick());
   };
+  assert.equal(tree.root.findAll(node => typeof node.type === 'string' && node.props.href === '/hub/install').length, 1);
+  const section = () => tree.root.findAll(node => node.type === 'button' && node.props['aria-controls']?.startsWith('sp-sec-'))[0];
+  assert.equal(section().props['aria-expanded'], true);
+  act(() => section().props.onClick());
+  assert.equal(section().props['aria-expanded'], false);
+  act(() => section().props.onClick());
+  assert.equal(section().props['aria-expanded'], true);
   trigger('Watch Tutorial');
   search('iphone');
   trigger('Watch iPhone Web App Tutorial');
@@ -216,6 +223,13 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
   act(() => tree.update(view()));
   assert.equal(search('cashier').length, 0);
   assert.equal(search('messenger')[0].props.href, '/hub/messenger');
+  router.pathname = router.asPath = '/hub/social-media';
+  Object.assign(props, menus.getMenuConfig('social', null));
+  act(() => tree.update(view()));
+  search('');
+  const links = tree.root.findAll(node => typeof node.type === 'string' && node.props.href);
+  assert.deepEqual(links.filter(node => node.props.href.startsWith('/hub/reels')).map(node => node.props.href), ['/hub/reels']);
+  assert.equal(tree.root.findAll(node => node.props.className === 'sp-grid-description' && node.children[0] === 'Friends').length, 0);
 });
 
 test('the Hub capitalizing stylesheet never rewrites text marked verbatim, so iPhone stays iPhone', () => {

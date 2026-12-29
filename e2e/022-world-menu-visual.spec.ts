@@ -210,10 +210,20 @@ for (const world of WORLD_MENU_VISUAL_CASES) {
     expect(mobileContract.minControlHeight).toBeGreaterThanOrEqual(44);
 
     if (world.id === 'social-media') {
+      await expect(drawer).toHaveAttribute('data-menu-finish', 'navy');
       const socialTiles = await drawer.locator('.sp-grid-tile').evaluateAll((tiles) =>
-        tiles.map((tile) => getComputedStyle(tile).backgroundColor)
+        tiles.map((tile) => {
+          const style = getComputedStyle(tile);
+          return {
+            gradient: style.backgroundImage.includes('linear-gradient'),
+            rim: style.borderTopWidth, depth: style.boxShadow.includes('inset'),
+            color: style.color,
+          };
+        })
       );
-      expect(socialTiles.every((color) => ['rgb(255, 255, 255)', 'rgb(231, 243, 255)'].includes(color))).toBe(true);
+      for (const tile of socialTiles) {
+        expect(tile).toEqual({ gradient: true, rim: '1px', depth: true, color: 'rgb(244, 248, 255)' });
+      }
     }
     await expectDrawerSnapshot(page, drawer, `${world.id}-mobile.png`, {
       width: 320,

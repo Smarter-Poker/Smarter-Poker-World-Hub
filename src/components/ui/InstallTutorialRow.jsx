@@ -4,10 +4,11 @@ import styles from './InstallTutorialRow.module.css';
 export default function InstallTutorialRow({ onClose }) {
   return (
     <section className={styles.panel} aria-label="Install The Web App">
-      <div className={styles.title}>
+      <a className={styles.title} href="/hub/install" onClick={() => onClose?.()}>
         <img src="/icons/smarter-crest-192.png" alt="" width={41} height={41} />
         <span>Install The Web App<small>Watch With Geeves</small></span>
-      </div>
+        <span aria-hidden="true" className={styles.arrow}>›</span>
+      </a>
       {['iPhone', 'Android'].map(phone => (
         <button
           type="button"
