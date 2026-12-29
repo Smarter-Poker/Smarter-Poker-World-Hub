@@ -27,6 +27,7 @@ import {
     DEFAULT_POSTAL_ADDRESS,
     DEFAULT_PROMO_DRAFT,
     DEFAULT_PROMO_FROM,
+    DEFAULT_UNDER_15_MATCH_BONUS_DRAFT,
     DEFAULT_WELCOME_BACK_DRAFT,
     dispatchPromoCampaign,
     importMarketingLeads,
@@ -124,6 +125,7 @@ export default async function handler(req, res) {
                 viewerPhone: auth.phone || '',
                 defaultDraft: DEFAULT_PROMO_DRAFT,
                 welcomeBackDraft: DEFAULT_WELCOME_BACK_DRAFT,
+                under15MatchBonusDraft: DEFAULT_UNDER_15_MATCH_BONUS_DRAFT,
             });
         }
 
@@ -149,6 +151,11 @@ export default async function handler(req, res) {
                 ctaLabel: body.ctaLabel,
                 ctaUrl: body.ctaUrl,
                 smsBody: body.smsBody,
+                pushTitle: body.pushTitle,
+                pushBody: body.pushBody,
+                pushLink: body.pushLink,
+                dmBody: body.dmBody,
+                agentSenderId: body.agentSenderId,
                 postalAddress: body.postalAddress,
                 channels: body.channels,
                 scope: body.scope,

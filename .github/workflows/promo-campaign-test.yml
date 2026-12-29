@@ -35,6 +35,7 @@ on:
         options:
           - 'non_accounts'
           - 'inactive_21d'
+          - 'under_15_chips'
           - 'subscribers_only'
           - 'all'
       confirm_send:
