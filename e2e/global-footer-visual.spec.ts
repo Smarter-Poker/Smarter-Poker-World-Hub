@@ -6,7 +6,6 @@ import { signatureMerch } from '../src/data/signatureMerch.mjs';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
 import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
-import { budgetWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import { localHttpsTest } from './fixtures/loopbackHttps';
 
@@ -141,8 +140,8 @@ const reachableRouteOverrides: Record<string, string> = {
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
   // "sample" is not a tournament intent, so the page 404s before the footer
-  // is painted. Nevada under $100 is the fallback when live inventory is sampled.
-  '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/nv/tournaments/under-100',
+  // is painted. Prefer a qualifying state from the live sample below.
+  '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   // oak-lawn has no weekend tournament page, so the generic city sample 404s.
   // Las Vegas does, and it renders the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
@@ -203,41 +202,14 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
   return payload.player.path;
 }
 
+const STATE_TOURNAMENT_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
 const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
-const STATE_INTENT_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
-
-/** Pick a state tournament intent route that the same live tournament inventory says currently exists. */
-async function stateTournamentFooterSample(request: APIRequestContext): Promise<{
-  complete: boolean;
-  path: string | null;
-}> {
-  const dates = budgetWindowDates().filter((d): d is string => typeof d === 'string' && d.length > 0);
-  const results = await Promise.all(dates.map(async (date) => {
-    const response = await request.get(`/api/poker/daily-tournaments?exact_date=${encodeURIComponent(date)}`, {
-      failOnStatusCode: false,
-      timeout: 30_000,
-    });
-    const payload = await response.json().catch(() => null);
-    return {
-      ok: response.ok() && payload?.success !== false && Array.isArray(payload?.tournaments),
-      rows: Array.isArray(payload?.tournaments) ? payload.tournaments : [],
-    };
-  }));
-  if (results.length === 0 || results.some((result) => !result.ok)) {
-    return { complete: false, path: null };
-  }
-
-  const page = tournamentIntentInventory(results.flatMap((result) => result.rows), {
-    budgetDates: dates,
-    weekendDates: [],
-  }).find((entry) => !entry.city);
-  return { complete: true, path: page?.path || null };
-}
 
 /** Pick a city route that the same live tournament inventory says currently exists. */
 async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
   complete: boolean;
   path: string | null;
+  statePath: string | null;
 }> {
   const dates = weekendWindowDates();
   const results = await Promise.all(dates.map(async (date) => {
@@ -252,14 +224,19 @@ async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
     };
   }));
   if (results.length === 0 || results.some((result) => !result.ok)) {
-    return { complete: false, path: null };
+    return { complete: false, path: null, statePath: null };
   }
 
-  const page = tournamentIntentInventory(results.flatMap((result) => result.rows), {
+  const inventory = tournamentIntentInventory(results.flatMap((result) => result.rows), {
     budgetDates: [],
     weekendDates: dates,
-  }).find((entry) => entry.city);
-  return { complete: true, path: page?.path || null };
+  });
+  // A state can qualify even when no individual city has enough games.
+  // Sample the busiest qualifying state independently of the city picker.
+  const page = inventory.find((entry) => entry.city);
+  const state = inventory.filter((entry) => !entry.city && entry.intent === 'this-weekend')
+    .sort((a, b) => b.count - a.count)[0];
+  return { complete: true, path: page?.path || null, statePath: state?.path || null };
 }
 
 // The watch page requires a verified catalog ID. A generic "sample" renders
@@ -570,45 +547,36 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     const channelRoute = await channelFooterSample(request);
     const playerRoute = await playerFooterSample(request);
     const cityWeekendSample = await cityWeekendFooterSample(request);
-    const stateTournamentSample = await stateTournamentFooterSample(request);
     const newsArchivePageRoute = await archivePageFooterSample(request, '/hub/news/archive');
     const videoArchivePageRoute = await archivePageFooterSample(request, '/hub/video-library/archive');
     for (let offset = 0; offset < routeMatrix.length; offset += 8) {
-      const batch = routeMatrix.slice(offset + 0, offset + 8);
+      const batch = routeMatrix.slice(offset, offset + 8);
       await Promise.all(
         batch.map(async ({ sourceRoute, reachableRoute, world }) => {
           const sampledRoute = sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
             ? cityWeekendSample.path
-            : sourceRoute === STATE_INTENT_SOURCE_ROUTE && stateTournamentSample.path
-              ? stateTournamentSample.path
-              : sourceRoute === NEWS_ARCHIVE_PAGE_SOURCE_ROUTE
-                ? newsArchivePageRoute
-                : sourceRoute === VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE
-                  ? videoArchivePageRoute
-                  : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
+            : sourceRoute === STATE_TOURNAMENT_SOURCE_ROUTE && cityWeekendSample.statePath
+              ? cityWeekendSample.statePath
+            : sourceRoute === NEWS_ARCHIVE_PAGE_SOURCE_ROUTE
+              ? newsArchivePageRoute
+              : sourceRoute === VIDEO_ARCHIVE_PAGE_SOURCE_ROUTE
+                ? videoArchivePageRoute
+                : sourceRoute === VIDEO_WATCH_SOURCE_ROUTE ? watchRoute : reachableRoute;
           const channelSampledRoute = sourceRoute === VIDEO_CHANNEL_SOURCE_ROUTE ? channelRoute : sampledRoute;
           const response = await request.get(sourceRoute === VIDEO_PLAYER_SOURCE_ROUTE ? playerRoute : channelSampledRoute, {
             failOnStatusCode: false,
             timeout: 30_000,
           });
           expect(response.status(), `${sourceRoute} returned a server error`).toBeLessThan(500);
+          if (sourceRoute === STATE_TOURNAMENT_SOURCE_ROUTE) {
+            expect(response.status(), 'The selected state tournament route must exist').toBe(200);
+          }
           if (sourceRoute === '/hub/merch-store/[productId]') {
             expect(response.status(), `${sampledRoute} must be an approved detail page`).toBe(200);
           }
           const html = await response.text();
           if (sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && !cityWeekendSample.path) {
             if (cityWeekendSample.complete) {
-              expect(response.status(), `${sampledRoute} should be absent without qualifying tournaments`).toBe(404);
-              expect(html).not.toContain('data-global-bottom-nav="true"');
-            } else {
-              expect(response.status(), `${sampledRoute} should expose unavailable schedule data as 503`).toBe(503);
-              expect(html).toContain(`<nav`);
-              expect(html).toContain(`data-footer-world="poker-near-me"`);
-            }
-            return;
-          }
-          if (sourceRoute === STATE_INTENT_SOURCE_ROUTE && !stateTournamentSample.path) {
-            if (stateTournamentSample.complete) {
               expect(response.status(), `${sampledRoute} should be absent without qualifying tournaments`).toBe(404);
               expect(html).not.toContain('data-global-bottom-nav="true"');
             } else {

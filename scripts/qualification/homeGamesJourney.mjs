@@ -4,9 +4,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 import {
-  assertHomeGamesQaUser, HOME_GAMES_QA_GROUP_NAME, SITE_ORIGIN, isWalkthrough,
+  AUTH_ORIGIN, pendingWalkthroughRequest, assertHomeGamesQaUser, HOME_GAMES_QA_GROUP_NAME, SITE_ORIGIN, isWalkthrough,
 } from '../ci/home-games-qa-identity.mjs';
 
 const steps = [];
@@ -90,15 +91,30 @@ try {
       const requestId=randomUUID();
       const content='Home Games QA delivery check '+requestId.slice(0,12);
       let receipt;
-      await check('both private accounts can read the thread',async()=>{
-        for(const session of [sessions.host,sessions.player]){
-          const read=await messages(session,'get-messages');
-          assert.ok(Array.isArray(read.messages));
-        }
+      // Use the host's ordinary RLS-scoped view, just like Message
+      // Requests. A missing row or unexpected sender stops the test.
+      let pendingRequest;
+      await check('verify the host request and player thread',async()=>{
+        const hostDb=createClient(AUTH_ORIGIN,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{
+          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+          global:{headers:{Authorization:'Bearer '+sessions.host.access_token}},
+        });
+        const participant=await hostDb.from('social_conversation_participants').select('user_id')
+          .eq('user_id',sessions.host.user.id).eq('conversation_id',conversationId).single();
+        assert.equal(participant.data?.user_id,sessions.host.user.id);
+        const thread=await hostDb.from('social_conversations').select('id,is_group,is_request,request_sender_id')
+          .eq('id',conversationId).single();
+        pendingRequest=pendingWalkthroughRequest(thread.data,conversationId,sessions.player.user.id);
+        const read=await messages(sessions.player,'get-messages');
+        assert.ok(Array.isArray(read.messages));
       });
       await check('send one private message',async()=>{
         receipt=await messages(sessions.player,'send-message',{requestId,content,message_type:'text'});
         assert.ok(receipt.msgId);
+      });
+      if(pendingRequest) await check('host accepts the player request',async()=>{
+        const result=await messages(sessions.host,'request-action',{requestId:conversationId,action:'accept'});
+        assert.equal(result.action,'accepted');
       });
       await check('host reads the matching player message',async()=>{
         const read=await messages(sessions.host,'get-messages');
