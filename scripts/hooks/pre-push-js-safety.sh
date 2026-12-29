@@ -270,7 +270,7 @@ pages/api/auth/ensure-profile.js
 MISSING_AUTH=""
 for f in $AUTH_CRITICAL_FILES; do
     [ -z "$f" ] && continue
-    if [ ! -f "$f" ]; then
+    if ! git ls-tree "$CANDIDATE" -- "$f" | grep -Eq '^100(644|755) blob '; then
         MISSING_AUTH="${MISSING_AUTH}\n    - $f"
     fi
 done
