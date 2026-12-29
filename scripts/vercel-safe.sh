@@ -17,4 +17,39 @@ if [ ! -s "$AUTH" ]; then
   echo "vercel-safe: no CLI credentials at $AUTH — run 'vercel login' once." >&2
   exit 1
 fi
+# An unlinked verification directory must never become a new project.
+case "${1:-}" in
+  ''|link|deploy|create|-*)
+    echo "vercel-safe: specify a verification command first. Project setup is disabled." >&2
+    exit 2 ;;
+  project|projects)
+    if [[ ${2:-} == add || ${2:-} == create ]]; then
+      echo "vercel-safe: use the existing hub-vanguard project." >&2
+      exit 2
+    fi ;;
+esac
+
+# Only parse provider flags. Pass everything after -- to the child unchanged.
+valid_run_args() {
+  while [[ $# -ge 2 ]]; do
+    case "$1" in
+      --) [[ -n $2 ]]; return ;;
+      -e|--environment|--git-branch)
+        [[ -n $2 && $2 != -* ]] || return 1
+        shift 2 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+if [[ $1 == env && ${2:-} == run ]]; then
+  shift 2
+  if ! valid_run_args "$@"; then
+    echo "Usage: vercel-safe.sh env run [-e environment] [--git-branch branch] -- command" >&2
+    exit 2
+  fi
+  exec vercel env run --project prj_op66GkZyZcygXQKm76iyycfVFAQx \
+    --scope smarter-poker --non-interactive "$@"
+fi
 exec vercel "$@"
