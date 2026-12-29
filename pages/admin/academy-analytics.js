@@ -9,12 +9,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 
+const AcademyFilmInventory = dynamic(() => import('../../src/components/admin/AcademyFilmInventory'), { ssr: false });
 const DAY_RANGES = [7, 30, 90];
 const FIRST_WEEK_DAY_NUMS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -242,6 +244,7 @@ export default function AdminAcademyAnalyticsPage() {
               </section>
             )}
 
+            <AcademyFilmInventory />
             {/* 6 KPI Cards */}
             <section className={consoleStyles.panel} style={S.section} aria-label="Academy Key Performance Indicators">
               <h2 style={S.h2}>Key Metrics ({countLabel(days, 'Day')})</h2>

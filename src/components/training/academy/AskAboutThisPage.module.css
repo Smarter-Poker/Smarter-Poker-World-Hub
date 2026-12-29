@@ -55,3 +55,16 @@
 }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: rise .18s ease-out; } }
 @keyframes rise { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.sheet { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+.context { min-width: 0; }
+.practice, .calculator { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.practice button, .calculator select {
+  padding: 8px; min-height: 44px; width: 100%; border-radius: 8px;
+  border: 1px solid #5185a8; color: #e6f2ff; background: #112d44; font-size: 14px;
+  text-align: left; overflow-wrap: anywhere;
+}
+.practice button:hover { background: #1b486d; }
+.calculator input { min-height: 44px; width: 100%; margin: 0; accent-color: #66d4ff; }
+.calculator output { color: #8fe4ff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.calculator strong { float: right; }
+.sheet :is(button, input, select):focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }

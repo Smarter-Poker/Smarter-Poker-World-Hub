@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { authedFetch } from '../../../lib/authUtils';
 import { makeSpotReport } from '../../../lib/academy/reportedSpot.mjs';
 
-export default function AcademySpotReport({ label, href, excerpt, includeLab = false }) {
+export default function AcademySpotReport({ label, href, excerpt, includeLab = false, film = false, language = 'en' }) {
+  const es = language === 'es';
   const [state, setState] = useState('idle');
   const busy = useRef(false);
   useEffect(() => { setState('idle'); }, [href, label, excerpt]);
@@ -30,9 +31,10 @@ export default function AcademySpotReport({ label, href, excerpt, includeLab = f
 
   return <div>
     <button type="button" className="sd-button" style={{ minHeight: 44 }} disabled={state === 'sending' || state === 'sent'} onClick={send}>
-      {state === 'sending' ? 'Sending…' : state === 'sent' ? 'Report Sent' : state === 'failed' ? 'Retry Report' : 'Report A Confusing Spot'}
+      {es ? ({ idle: 'Enviar informe', sending: 'Enviando…', sent: 'Informe enviado', failed: 'Reintentar envío' })[state] :
+        state === 'sending' ? 'Sending…' : state === 'sent' ? 'Report Sent' : state === 'failed' ? 'Retry Report' : film ? 'Send Report' : 'Report A Confusing Spot'}
     </button>
-    <div role="status">{state === 'sent' ? 'The Course Team Received This Spot. You Can Keep Playing.' : state === 'failed' ? 'Your Report Could Not Be Confirmed.' : ''}</div>
+    <div role="status">{es ? ({ sent: 'El equipo recibió el informe.', failed: 'No pudimos confirmar el envío.' })[state] : state === 'sent' ? 'The Course Team Received This Spot. You Can Keep Playing.' : state === 'failed' ? 'Your Report Could Not Be Confirmed.' : ''}</div>
   </div>;
 }
 

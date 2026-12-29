@@ -1,6 +1,6 @@
 const origin = 'https://smarter.poker';
 const coursePath = /^\/hub\/(?:poker-academy|training\/academy(?:\/[a-zA-Z0-9_/-]+)?)$/;
-const allowedQuery = new Set(['lesson', 'tab', 'lab', 'tier', 'drill', 'step', 'answer', 'path', 'mode', 'question']);
+const allowedQuery = new Set(['lesson', 'tab', 'lab', 'tier', 'drill', 'step', 'answer', 'path', 'mode', 'question', 'lang']);
 
 export function academySpotPath(href) {
   try {
@@ -19,13 +19,18 @@ export function makeSpotReport(label, href, excerpt = '') {
   if (!path) return null;
   const title = String(label || 'Poker Academy').trim().slice(0, 120);
   const text = String(excerpt).trim().slice(0, 1250);
-  const fragment = new URLSearchParams({ spot: title });
-  if (text) fragment.set('example', text);
+  // The help endpoint bounds currentPage at 300 characters. Keep a valid
+  // fragment even when the full example needs to travel in the description.
+  const base = origin + path + '#';
+  const fragment = new URLSearchParams({ spot: title, ...(text ? { example: text } : {}) });
+  if (base.length + fragment.toString().length > 300) fragment.delete('example');
+  if (base.length + fragment.toString().length > 300) fragment.set('spot', 'Academy');
+  if (base.length + fragment.toString().length > 300) return null;
   return {
     subject: 'Poker Academy · ' + title,
     description: 'This spot was confusing.' + (text ? '\n\n' + text : ''),
     priority: 'low',
-    currentPage: origin + path + '#' + fragment,
+    currentPage: base + fragment,
   };
 }
 

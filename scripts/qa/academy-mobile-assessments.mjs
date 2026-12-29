@@ -11,7 +11,7 @@ async function answerAndGrade(page, questions, reviewedAnswers, measureSlowPhone
   // Exercise all four controls across a first attempt. A retake uses only the
   // feedback already visible to this learner after their graded submission.
   const flow = page.getByRole('article', { name: 'Assessment' });
-  const next = button(flow.getByRole('navigation', { name: 'Assessment pages' }), 'Next');
+  const next = flow.getByRole('navigation', { name: 'Assessment pages' }).getByRole('button', { name: /^Next\b/ });
   for (const [index, question] of questions.entries()) {
     await flow.getByRole('heading', { name: exact(question.prompt) }).waitFor();
     const label = reviewedAnswers?.get(question.prompt) ?? question.options[index % question.options.length].label;
@@ -65,14 +65,14 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
   }
   const pages = page.getByRole('navigation', { name: 'Assessment pages' });
   assert.ok(assessment.previousHref, target + ' must return to the adjacent earned course unit');
-  assert.equal(await button(pages, 'Previous').isEnabled(), true);
-  assert.equal(await button(pages, 'Next').isDisabled(), true);
+  assert.equal(await pages.getByRole('button', { name: /^Previous\b/ }).isEnabled(), true);
+  assert.equal(await pages.getByRole('button', { name: /^Next\b/ }).isDisabled(), true);
   await button(page, 'Course Menu').tap();
   await button(page, 'Flag For Review').tap();
   await button(page, 'Close Course Menu').tap();
   await button(page, questions[0].options[0].label).tap();
-  await button(pages, 'Next').tap();
-  await button(pages, 'Previous').tap();
+  await pages.getByRole('button', { name: /^Next\b/ }).tap();
+  await pages.getByRole('button', { name: /^Previous\b/ }).tap();
   await button(page, 'Course Menu').tap();
   assert.equal(await button(page, 'Flagged').getAttribute('aria-pressed'), 'true');
   await button(page, 'Close Course Menu').tap();
@@ -89,8 +89,16 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
       const answer = await best.count() ? best : row.locator('[data-chosen-answer]');
       review.set(question.prompt, (await answer.innerText()).trim());
     }
-    await button(page, 'Retake Assessment').tap();
-    graded = await answerAndGrade(page, questions, review);
+    const [delivery] = await Promise.all([
+      page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/assessment'),
+      button(page, 'Retake Assessment').tap(),
+    ]);
+    assert.equal(delivery.status(), 200);
+    const fresh = await delivery.json();
+    assert.ok(fresh.attempt?.id && fresh.attempt.id !== assessment.attempt?.id);
+    assert.deepEqual(fresh.questions.map(q => q.id).sort(), questions.map(q => q.id).sort());
+    graded = await answerAndGrade(page, fresh.questions, review);
+    assert.notEqual(graded.attemptId, attemptIds[0]);
     scores.push(graded.scorePct);
     submitToReviewMs.push(graded.submitToReviewMs);
     attemptIds.push(graded.attemptId);

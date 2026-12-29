@@ -66,3 +66,14 @@ test('overlapping exports isolate their video tracks and publish receipts atomic
   assert.match(renderer,/await fs\.rename\(mp4,[\s\S]+await fs\.rename\(scratch\+'\.receipt',result\)/);
   assert.doesNotMatch(renderer,/writeFile\(result,/);
 });
+
+test('same voice with changed cue timing or art must not reuse its old export',async()=>{
+  const { masterIdentity, reusableMaster }=await import('../scripts/academy-video/masterIdentity.mjs');
+  const item={topic:'meet-the-cards',index:1,lang:'es',page:{title:'A'},timings:[[250,1230],[1700,2400]]};
+  const id=(input,art='table')=>masterIdentity(input,'edition',art,'angle','same-voice');
+  assert.equal(id(item),id(structuredClone(item)));
+  assert.notEqual(id(item),id({...item,timings:[[250,1100],[1600,2400]]}));
+  assert.notEqual(id(item),id(item,'new-art'));
+  assert.notEqual(id(item),id({...item,page:{title:'B'}}));
+  assert.equal(await reusableMaster('.', {file:'../file.mp4',size:1,identity:id(item)},id(item)),false);
+});

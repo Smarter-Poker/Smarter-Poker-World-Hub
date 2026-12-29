@@ -2368,3 +2368,58 @@ test.describe('Installed Academy reader', () => {
     await expect(resumed.getByRole('button', { name: 'Save Chapter 1 Offline' })).toBeVisible();
   });
 });
+
+test('River Decision Lab replays the Arena pot and changes the best choice when the flush arrives', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab');
+  await page.getByRole('link', { name: 'River Decision Lab' }).click();
+  const lab = page.getByRole('region', { name: 'River Decision Lab' });
+  const button = (name: string) => lab.getByRole('button', { name, exact: true });
+  const pot = lab.locator('[data-arena-pot]');
+  const board = lab.locator('[data-arena-board] [data-arena-card]');
+  const review = lab.locator('[data-river-review]');
+  await expect(lab.locator('[data-arena-seat]')).toHaveCount(6);
+  await expect(pot).toContainText(/132 chips/i);
+  await button('Call 44').click();
+  await expect(review).toContainText('Call +44');
+  await expect(pot).toContainText(/176 chips/i);
+  await button('Replay Decision').click();
+  await button('Preflop').click();
+  await expect(pot).toContainText(/22 chips/i);
+  await expect(board).toHaveCount(0);
+  await button('Flop').click();
+  await expect(pot).toContainText(/44 chips/i);
+  await expect(board).toHaveCount(3);
+  await button('Turn').click();
+  await expect(pot).toContainText(/88 chips/i);
+  await expect(board).toHaveCount(4);
+  await button('9♦').click();
+  await expect(board).toHaveCount(5);
+  await button('Fold').click();
+  await expect(review).toContainText('Call -31.43');
+  await expect(lab).toContainText('Their Cards Stay Hidden');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('Nine-hand practice scores the first decision and each independent range count', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab?mode=decision');
+  const lab = page.getByRole('region', { name: 'River Decision Lab' });
+  await lab.getByRole('button', { name: 'Nine-Hand Challenge' }).click();
+  for (let i = 1; i <= 9; i++) {
+    await expect(lab).toContainText('Hand ' + i + ' Of 9');
+    const fold = lab.getByRole('button', { name: 'Fold', exact:true });
+    await expect(fold).toBeDisabled();
+    await lab.getByLabel('Hands You Beat').selectOption('0');
+    await lab.getByLabel('Hands You Tie').selectOption('0');
+    await fold.click();
+    await expect(lab.locator('[data-range-grade]')).toContainText(/First Choice · Fold/i);
+    if (i === 1) {
+      await lab.getByRole('button', { name: 'Replay Decision' }).click();
+      await lab.getByRole('button', { name: /^Call \d+$/ }).click();
+      await expect(lab.locator('[data-range-grade]')).toContainText(/First Choice · Fold/i);
+    }
+    await lab.getByRole('button', { name: 'Continue Challenge' }).click();
+  }
+  await expect(lab.locator('[data-challenge-results]')).toContainText('Correct Range Counts');
+});

@@ -641,14 +641,14 @@ export function narrationTextForPage(page, options = {}) {
  * `text` is exactly narrationTextForPage(page): the recordings are addressed
  * by its hash, so it must never change shape here.
  */
-export function narrationPartsForPage(page, { lang = 'en' } = {}) {
+export function narrationPartsForPage(page, { lang = 'en', loanwords = true } = {}) {
   if (!page || typeof page !== 'object') return { text: '', parts: [] };
   const language = langOf(lang);
   const ui = academyUi(language);
   const p = PHRASES[language];
   const parts = [];
   const add = (text, field = null) => parts.push({ text, field });
-  const say = (text, field = null) => { const spoken = speakable(text, language); if (spoken) add(sentence(spoken), field); };
+  const say = (text, field = null) => { const spoken = speakable(text, language, { loanwords }); if (spoken) add(sentence(spoken), field); };
   const finish = () => {
     const joined = parts.map((part) => part.text).join(' ');
     const text = capitalizeSentences(joined);
@@ -669,7 +669,7 @@ export function narrationPartsForPage(page, { lang = 'en' } = {}) {
     say(prompt, 'prompt');
     const cards = question.cards || page.cards;
     if (Array.isArray(cards) && cards.length && !hasCardText(prompt)) add(sentence(p.cardsShown + ' ' + cardList(cards, language)));
-    const options = (question.options || []).map((option) => speakable(typeof option === 'string' ? option : option?.label, language));
+    const options = (question.options || []).map((option) => speakable(typeof option === 'string' ? option : option?.label, language, { loanwords }));
     const choices = joinChoices(options, language);
     if (choices) add(p.chooseOne + ' ' + choices, 'options');
     return finish();
@@ -694,9 +694,9 @@ export function narrationPartsForPage(page, { lang = 'en' } = {}) {
     say(page.cards.caption);
   }
   for (const chip of page.chips || []) {
-    const label = chip.label ? speakable(chip.label, language).replace(/[\s,;:.]+$/, '') : '';
+    const label = chip.label ? speakable(chip.label, language, { loanwords }).replace(/[\s,;:.]+$/, '') : '';
     const amount = chip.count == null ? ui.chipDenomination(chip.denomination) : ui.chipCount(chip.count, chip.denomination);
-    add(sentence([label, speakable(amount, language)].filter(Boolean).join(', ')));
+    add(sentence([label, speakable(amount, language, { loanwords })].filter(Boolean).join(', ')));
   }
   if (Array.isArray(page.situation)) {
     for (const row of page.situation) say(Array.isArray(row) ? row.filter(Boolean).join(': ') : row);

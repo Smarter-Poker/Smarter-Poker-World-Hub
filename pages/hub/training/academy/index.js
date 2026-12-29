@@ -186,6 +186,7 @@ const AcademyFirstWeekPlan = dynamic(
   () => import('../../../../src/components/training/academy/AcademyFirstWeekPlan'),
   { ssr: false }
 );
+const ReviewConfidence = dynamic(() => import('../../../../src/components/training/academy/ReviewConfidence'), { ssr: false });
 const AcademyReviewQueue = dynamic(
   () => import('../../../../src/components/training/academy/AcademyReviewQueue'),
   { ssr: false }
@@ -1874,6 +1875,9 @@ function AcademyForReader({
             signedIn={Boolean(authUser?.id)} pathname={router.pathname} nextLesson={nextLesson}
             reviewTopics={Array.from(new Set([...(progress?.dueReviews || []), ...(progress?.beginnerLeakRadar || [])]
               .map(row => academyNavigationTitle('es', row.review_lesson_id || row.reviewLessonId, '')).filter(Boolean))).slice(0, 3)} />}
+          {authUser?.id && <AcademyWidgetErrorBoundary label="Confidence And Accuracy">
+            <ReviewConfidence key={authUser.id} owner={authUser.id} lang={courseLang} />
+          </AcademyWidgetErrorBoundary>}
           {/* Adaptive Spaced-Repetition Mistake Vault 2-Min Warm-Up */}
           {authUser?.id && (
             <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>

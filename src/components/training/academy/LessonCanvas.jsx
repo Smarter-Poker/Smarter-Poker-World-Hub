@@ -204,6 +204,7 @@ function GlossaryText({ text, maxHighlights, renderText }) {
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
 // The lesson video player loads only when a learner opens a page's video.
+const ReaderConfidence = dynamic(() => import('./ReaderConfidence'), { ssr: false });
 const LessonTrail = dynamic(() => import('./LessonTrail'));
 const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 // The page voice bar loads after the page; its slot keeps the same height.
@@ -1410,10 +1411,11 @@ export default function LessonCanvas({
         nextActivity={pages[pageNumber]?.kind === 'teaching' ? pageActivities[pageNumber] || null : null}
         deckStyle={resolveAcademyDeckStyle(deckPrefs)} totalPages={pages.length}
         onPrevPage={prevDisabled ? null : goPrev} onNextPage={nextDisabled ? null : goNext} />
-      {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
+      {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} lang={courseLang} />}
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
-        <div className={reader.path} aria-hidden="true">
+        <div className={reader.path} role="progressbar" aria-label={courseLang === 'es' ? 'Página De La Lección' : 'Lesson Page'}
+          aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={pages.length} aria-valuetext={courseLang === 'es' ? `${pageNumber} De ${pages.length}` : `${pageNumber} Of ${pages.length}`}>
           {pages.map((step, index) => <span key={index} data-stage={step.kind}
             data-position={index + 1 === pageNumber ? 'here' : index < pageNumber ? 'before' : 'after'} />)}
         </div>
@@ -1434,6 +1436,10 @@ export default function LessonCanvas({
         {page.kind === 'teaching' && activityPending && !pageActivities[pageNumber - 1] &&
           <div className={reader.activityHold} data-activity-hold="" aria-hidden="true" />}
 
+        {page.question && authoredKey && !readerAccountPending && <ReaderConfidence
+          key={JSON.stringify([readerUserId, authoredKey, page.kind])}
+          owner={readerUserId} topic={authoredKey} kind={page.kind} page={pageNumber} lang={courseLang}
+          correct={choice === null ? null : choice === answer} />}
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
             data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
