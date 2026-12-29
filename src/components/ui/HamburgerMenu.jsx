@@ -1089,6 +1089,7 @@ function HamburgerMenuContent({
         return (
           <div
             key={key}
+            data-menu-columns={item.columns || 2}
             data-world-primary-commands={item.worldPrimary ? activeWorld?.id : undefined}
             style={{
               display: 'grid',
@@ -2393,6 +2394,14 @@ function HamburgerMenuContent({
           white-space: normal;
           overflow-wrap: anywhere;
         }
+        .sp-drawer[data-menu-finish] [data-menu-columns="2"] > .sp-grid-tile:last-child:nth-child(odd) {
+          grid-column: 1 / -1;
+          flex-direction: row !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          gap: 12px !important;
+          min-height: 54px !important;
+        }
         .sp-drawer[data-menu-finish] .sp-grid-tile::after { content: none; }
         .sp-drawer[data-menu-finish] .sp-menu-row-copy > span:first-child { font-size: 16px !important; font-weight: 720 !important; }
         .sp-drawer[data-menu-finish] :is(.sp-menu-description, .sp-grid-description) { font-size: 13px !important; line-height: 1.3 !important; }
@@ -2543,6 +2552,7 @@ function HamburgerMenuContent({
           }
           .sp-command-title { max-width: 124px; font-size: 14px; }
           .sp-command-close-label { display: none; }
+          .sp-drawer[data-menu-finish] .sp-command-utility-button--close { width: 44px !important; }
           .sp-drawer[data-responsive-composition='adaptive'] .sp-command-utility-rail .sp-command-utility-button:last-child { width: 44px !important; }
           .sp-drawer[data-responsive-composition='adaptive'] {
             box-sizing: border-box;
