@@ -18,6 +18,7 @@ import QRCode from 'qrcode';
 import {
   MapPin,
   Clock,
+  Calendar,
   Users,
   Phone,
   Globe,
@@ -90,12 +91,13 @@ export async function getServerSideProps({ params, res }) {
   ).replace(/\/+$/, '');
 
   let venue = null;
+  let db = null;
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const serverKey = serviceRoleKeyOrNull('pages/clubs/[slug]');
 
   if (supabaseUrl && serverKey) {
     try {
-      const db = createClient(supabaseUrl, serverKey, {
+      db = createClient(supabaseUrl, serverKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       venue = await resolveClubVenueFromDb(db, rawSlug);
@@ -134,18 +136,77 @@ export async function getServerSideProps({ params, res }) {
 
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
 
-  const rawSnapshot = await fetchWithTimeout(
-    `${commanderOrigin}/api/commander/public/venue-live-snapshot?venue_id=${encodeURIComponent(String(venue.id))}`,
-    SNAPSHOT_TIMEOUT_MS
-  );
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const [rawSnapshot, featuredSeries] = await Promise.all([
+    fetchWithTimeout(
+      `${commanderOrigin}/api/commander/public/venue-live-snapshot?venue_id=${encodeURIComponent(String(venue.id))}`,
+      SNAPSHOT_TIMEOUT_MS
+    ),
+    (async () => {
+      if (!db || venue.id == null) return [];
+      try {
+        const { data: seriesRows, error: seriesErr } = await db
+          .from('commander_tournament_series')
+          .select(
+            'id, venue_id, name, description, slug, start_date, end_date, total_guaranteed_dollars, banner_url, is_published, metadata'
+          )
+          .eq('venue_id', venue.id)
+          .eq('is_published', true)
+          .gte('end_date', todayIsoDate)
+          .order('start_date', { ascending: true })
+          .limit(6);
+
+        if (seriesErr || !Array.isArray(seriesRows)) return [];
+        return seriesRows
+          .filter((row) => {
+            if (!row || !row.id || row.is_published === false) return false;
+            const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+            const st = String(meta.status || 'published').trim().toLowerCase();
+            return st !== 'draft' && st !== 'cancelled';
+          })
+          .map((row) => ({
+            id: String(row.id),
+            name: String(row.name || 'Tournament Series').trim(),
+            description: typeof row.description === 'string' && row.description.trim()
+              ? row.description.trim().slice(0, 180)
+              : null,
+            start_date: row.start_date || null,
+            end_date: row.end_date || null,
+            total_guaranteed_dollars: Number(row.total_guaranteed_dollars) || 0,
+            banner_url: safeExternalHttpUrl(row.banner_url),
+          }));
+      } catch {
+        return [];
+      }
+    })(),
+  ]);
   const snapshot = normalizeLiveSnapshotPayload(rawSnapshot);
 
   return {
     props: {
       venue,
       snapshot,
+      featuredSeries,
     },
   };
+}
+
+function formatSeriesDateRange(start, end) {
+  if (!start && !end) return 'Dates Announced Soon';
+  const fmt = (raw) => {
+    const ms = Date.parse(String(raw || ''));
+    if (!Number.isFinite(ms)) return null;
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(ms));
+  };
+  const s = fmt(start);
+  const e = fmt(end);
+  if (s && e && s !== e) return `${s} - ${e}`;
+  return s || e || 'Dates Announced Soon';
 }
 
 function formatTournamentTime(isoString, timeZone = 'America/Chicago') {
@@ -236,7 +297,7 @@ function collectMicrositeMysteryReveals(tournaments = [], rootReveals = []) {
   return items;
 }
 
-export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
+export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredSeries = [] }) {
   const [expressModalTournament, setExpressModalTournament] = useState(null);
   const [expressEntryType, setExpressEntryType] = useState('initial');
   const [expressLoading, setExpressLoading] = useState(false);
@@ -369,6 +430,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
   const cashTables = Array.isArray(snapshot?.cash_tables) ? snapshot.cash_tables : [];
   const waitBands = Array.isArray(snapshot?.wait_bands) ? snapshot.wait_bands : [];
   const tournaments = Array.isArray(snapshot?.tournaments) ? snapshot.tournaments : [];
+  const activeSeries = Array.isArray(featuredSeries) ? featuredSeries : [];
   const mysteryTournaments = useMemo(
     () => tournaments.filter(isClubMysteryBountyEvent),
     [tournaments]
@@ -486,6 +548,71 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+        {/* Featured Tournament Series Card Strip (P6-25) */}
+        {activeSeries.length > 0 && (
+          <section
+            data-testid="microsite-featured-series"
+            data-reduced-motion={reducedMotion ? 'true' : 'false'}
+            className="rounded-2xl bg-[#111827] border border-[#1E293B] overflow-hidden"
+          >
+            <div className="p-5 border-b border-[#1E293B] flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <Trophy className="w-5 h-5 text-[#2563EB]" aria-hidden="true" />
+                <div>
+                  <h2 className="text-lg font-extrabold text-[#F8FAFC]">
+                    Featured Tournament Series
+                  </h2>
+                  <p className="text-xs text-[#94A3B8]">
+                    Multi-Day Festivals, Guaranteed Prize Pools, And Series Standings
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {activeSeries.map((series) => (
+                <Link
+                  key={series.id}
+                  href={`/clubs/${encodeURIComponent(canonicalSlug)}/series/${encodeURIComponent(String(series.id))}`}
+                  data-testid={`microsite-series-card-${series.id}`}
+                  className={`group rounded-xl bg-[#0B1120] border border-[#1E293B] hover:border-[#2563EB] p-4 flex flex-col justify-between gap-3 ${
+                    reducedMotion
+                      ? 'motion-reduce:transition-none'
+                      : 'transition-colors duration-200'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#94A3B8]">
+                        <Calendar className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+                        <span>{formatSeriesDateRange(series.start_date, series.end_date)}</span>
+                      </span>
+                      {series.total_guaranteed_dollars > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] tabular-nums">
+                          {`$${series.total_guaranteed_dollars.toLocaleString('en-US')} GTD`}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-extrabold text-[#F8FAFC] group-hover:text-[#60A5FA]">
+                      {series.name}
+                    </h3>
+                    {series.description && (
+                      <p className="text-xs text-[#94A3B8] line-clamp-2">
+                        {series.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-[#1E293B] flex items-center justify-between text-xs font-extrabold text-[#60A5FA]">
+                    <span>View Series Hub</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Live Active Cash Tables & Calibrated P50-P80 Wait-Time Bands */}
         <section
           data-testid="microsite-live-cash-tables"
