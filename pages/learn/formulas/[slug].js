@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
@@ -217,6 +218,15 @@ export default function PokerFormulaDetailPage({ formula, allFormulas = [] }) {
           redirectPath={canonicalPath}
         />
         <AcademyContextualBridge topic="formulas" />
+        <NextStepSessionChain
+          heading="Run This Poker Formula In A Free Browser Calculator"
+          steps={[
+            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+            { href: '/auth/signup?redirect=/learn&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-formula-${formula.slug}`}
@@ -313,7 +323,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return {
     props: {
       formula,

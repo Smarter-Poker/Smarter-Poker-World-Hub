@@ -1,6 +1,13 @@
 import { tourCalendarToday, tourStopRange } from './tourStopCalendar.mjs';
 import { toLeafletLatLng } from './mapPoint.mjs';
 
+// Shared by the lobby, venue searches and their API requests. A stale
+// panel-specific selection must never override the current search area.
+export function lobbyRadius(filters = {}) {
+  const value = Number(filters.radius ?? filters.nmRadius);
+  return Number.isInteger(value) && value > 0 ? Math.min(value,150) : 50;
+}
+
 // Never compare the rounded distance printed on a card to a search boundary.
 export function milesFrom(center, row) {
   const a = toLeafletLatLng(center?.lat, center?.lng);
@@ -42,8 +49,11 @@ export function hostPoint(row, rooms = []) {
       (!norm(row.city || city) || norm(room.city) === norm(row.city || city)) &&
       (!norm(row.state || state) || norm(room.state) === norm(row.state || state)));
   if (hits.length !== 1) return ownPoint;
+  // Traveling organizers can have a permanent office in a different city.
+  // Use the stop's coordinates and never borrow a different site's branding.
+  if (ownPoint && milesFrom({lat:ownPoint.latitude,lng:ownPoint.longitude}, hits[0]) > 0.1) return ownPoint;
   const point = toLeafletLatLng(hits[0].latitude, hits[0].longitude);
-  return point ? {...hits[0], latitude:point[0], longitude:point[1]} : ownPoint;
+  return point ? {...hits[0], latitude:ownPoint?.latitude ?? point[0], longitude:ownPoint?.longitude ?? point[1]} : ownPoint;
 }
 
 export function localEvents(rows, center, radius, rooms) {

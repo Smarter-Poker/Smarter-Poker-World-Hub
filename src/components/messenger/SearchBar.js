@@ -1,17 +1,23 @@
 import React from 'react';
+import { matchedParts } from '../../lib/messenger/peopleSearch.mjs';
 import { defaultTheme } from './MessengerTheme';
 import { Avatar } from './Avatar';
 
 export function SearchBar({ 
     value, 
     onChange, 
-    onSearchUser, 
+    onSearchUser,
+    error,
+    onFocus,
     searchResults, 
     onSelectUser, 
     inputRef, 
     composing,
+    filteringDeposits,
     theme: C = defaultTheme 
 }) {
+    const highlight = text => matchedParts(text, value).map((part, index) =>
+        index % 2 ? <mark key={index} style={{ background: C.searchMatch, color: C.searchName }}>{part}</mark> : part);
     return (
         <div style={{ padding: '12px 16px', position: 'relative' }}>
             <div style={{
@@ -25,15 +31,17 @@ export function SearchBar({
                 <span style={{ color: C.textSec, marginRight: 8 }}></span>
                 <input
                     ref={inputRef}
+                    aria-label={filteringDeposits ? "Search Deposit Requests" : "Search By Name, Username Or Player Number"}
+                    onFocus={onFocus}
                     type="text"
                     value={value}
                     onChange={e => { onChange(e.target.value); onSearchUser?.(e.target.value); }}
                     autoComplete="off"
                     spellCheck={false}
                     onKeyDown={(e) => { if (e.key === 'Escape' && (value)) { e.preventDefault(); e.stopPropagation(); onChange(''); onSearchUser?.(''); } }}
-                    placeholder={composing ? "Type A Name To Start Chatting..." : "Search Messenger"}
+                    placeholder={filteringDeposits ? "Search Deposits" : composing ? "Type A Name To Start Chatting..." : "Search Messenger"}
                     style={{
-                        flex: 1,
+                        flex: 1, minWidth: 0,
                         border: 'none',
                         background: 'transparent',
                         padding: '10px 0',
@@ -45,6 +53,7 @@ export function SearchBar({
                 />
             </div>
 
+            {error && <div role="alert" style={{ color: C.text }}>People Search Unavailable. Try Again.</div>}
             {/* Search results dropdown */}
             {searchResults?.length > 0 && (
                 <div style={{
@@ -60,13 +69,15 @@ export function SearchBar({
                     overflowY: 'auto',
                 }}>
                     {searchResults.map(user => (
-                        <div
+                        <button
+                            type="button"
                             key={user.id}
                             onClick={() => onSelectUser?.(user)}
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 12,
+                                gap: 12, border: 0, background: 'transparent', width: '100%',
+                                textAlign: 'left', color: C.searchName, fontSize: 16,
                                 padding: '10px 16px',
                                 cursor: 'pointer',
                             }}
@@ -74,13 +85,16 @@ export function SearchBar({
                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                         >
                             <Avatar src={user.avatar_url} name={user.display_name || user.username} size={40} theme={C} />
-                            <div>
-                                <div style={{ fontWeight: 500, color: C.searchName }}>{user.display_name || user.username}</div>
+                            <span data-user-content style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                                <span style={{ display: 'block', fontWeight: 600, color: C.searchName }}>{highlight(user.display_name || user.username)}</span>
                                 {user.username && user.display_name && user.display_name !== user.username && (
-                                    <div style={{ fontSize: 13, color: C.searchName }}>@{user.username}</div>
+                                    <span style={{ display: 'block', fontSize: 13, color: C.searchName }}>@{highlight(user.username)}</span>
                                 )}
-                            </div>
-                        </div>
+                                {user.player_number != null && user.display_name !== 'Player #' + user.player_number && (
+                                    <span style={{ display: 'block', fontSize: 13, color: C.searchName }}>Player #{highlight(user.player_number)}</span>
+                                )}
+                            </span>
+                        </button>
                     ))}
                 </div>
             )}
