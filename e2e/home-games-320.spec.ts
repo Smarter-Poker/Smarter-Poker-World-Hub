@@ -466,7 +466,7 @@ test('host actions: switching games retires a slow RSVP read', async ({ browser,
     const first = route.request().url().includes(GAME_ID);
     if (first) await firstRead;
     const player = first ? ANA : BEN;
-    await route.fulfill({ json: { rsvps: [{ id: player.id, player_name: player.name, status: 'pending' }] } });
+    await route.fulfill({ json: { rsvps: [{ id: player.id, user_id: player.id, game_id: first ? GAME_ID : otherGame, player_name: player.name, status: 'pending' }] } });
     if (first) answered = true;
   });
   await page.goto(managePath);
