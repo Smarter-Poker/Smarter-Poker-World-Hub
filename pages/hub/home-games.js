@@ -700,6 +700,12 @@ export default function HomeGamesPage() {
                     title="Smarter.Poker Home Games Directory Hub RSS Feed"
                     href="https://smarter.poker/api/feeds/home-games.xml"
                 />
+                <link
+                    rel="alternate"
+                    type="application/feed+json"
+                    title="Smarter.Poker Home Games Directory Hub JSON Feed Feed"
+                    href="https://smarter.poker/api/feeds/home-games.json"
+                />
             </Head>
 
             <div className="hgd-backdrop" aria-hidden="true" />

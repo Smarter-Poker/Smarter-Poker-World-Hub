@@ -240,6 +240,7 @@ export default function HomeGameTemplatesPage() {
       />
       <Head>
         <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Templates RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
+        <link rel="alternate" type="application/feed+json" title="Smarter.Poker Home Game Templates JSON Feed Feed" href="https://smarter.poker/api/feeds/home-games.json" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}

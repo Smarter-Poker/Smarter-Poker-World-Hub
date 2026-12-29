@@ -308,6 +308,26 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp draw_home_game_seats: OK (10 players -> 2 balanced tables)');
+  const bountyMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tools/call',
+      params: {
+        name: 'calculate_home_game_bounty_payouts',
+        arguments: { entries: 10, buyIn: 50, bountyPerEntry: 10, currency: 'USD', knockouts: [{ player: 'Alex', kos: 3 }] },
+      },
+    }),
+  });
+  const bountyMcpJson = await bountyMcpRes.json();
+  const bountyPayload = bountyMcpJson?.result?.content?.[0]?.text ? JSON.parse(bountyMcpJson.result.content[0].text) : null;
+  if (!bountyMcpRes.ok || bountyMcpJson?.error || bountyPayload?.mainPool !== 400 || bountyPayload?.bountyPool !== 100) {
+    console.error('[full-live-audit] FAIL /api/mcp calculate_home_game_bounty_payouts:', JSON.stringify(bountyMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp calculate_home_game_bounty_payouts: OK (main=400, bounty=100)');
   const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
   const rssBody = await rssRes.text();
   const rssItems = (rssBody.match(/<item>/g) || []).length;
