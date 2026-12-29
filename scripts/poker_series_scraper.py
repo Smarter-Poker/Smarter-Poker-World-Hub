@@ -34,8 +34,9 @@ from pathlib import Path
 
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
+from scraper_data_truth import is_poker_tournament_event_text, classify_persisted_run
 from scraper_data_truth import (
-    is_poker_tournament_event_text, classify_persisted_run, US_STATE_NAME_TO_CODE,
+    US_STATE_NAME_TO_CODE,
     NON_US_POKERATLAS_VENUE_SLUGS, NON_PRODUCTION_POKERATLAS_VENUE_SLUGS,
     is_noise_venue_label, normalize_venue_label,
 )
