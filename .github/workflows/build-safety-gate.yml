@@ -2215,6 +2215,10 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/training-approved-lobby-interactions.test.mjs
+          __tests__/training-hand-what-if.test.mjs
+          __tests__/training-films.test.mjs
+          __tests__/training-skill-review.test.mjs
+          __tests__/training-skill-trends.test.mjs
           __tests__/training-approved-art.test.mjs
           __tests__/training-casino-realism-catalog.test.mjs
           __tests__/training-pio-v31-serving.test.mjs

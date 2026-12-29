@@ -78,3 +78,18 @@
   font-size: 16px;
 }
 .panel :is(button, select, summary):focus-visible { outline: 2px solid #afe4ff; outline-offset: 3px; }
+.history {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 16px;
+}
+.history table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.history caption { text-align: left; padding: 6px 0; }
+.history td, .history th { border-bottom: 1px solid #405d7b; padding: 5px 0; }
+.history a { color: #bce3ff; display: flex; align-items: center; min-height: 46px; }

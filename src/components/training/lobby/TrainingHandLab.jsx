@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getClubArenaTheme } from '../../../lib/clubArenaTheme';
 import { practiceTable, practiceQuestion } from '../../../lib/training/trainingHandLab.mjs';
 import { QuestionCards } from '../games/QuestionCardText';
@@ -29,12 +29,66 @@ function SpotCheck({ item, es }) {
   );
 }
 
+function WhatIf({ hand, es, onRestart, onUndo }) {
+  const [stack, setStack] = useState(String(hand.stack));
+  const [opponent, setOpponent] = useState(String(hand.opponentStack));
+  const [seat, setSeat] = useState(hand.seat);
+  const [variant, setVariant] = useState(hand.variant);
+  const valid = [stack, opponent].every(value => /^\d+$/.test(value) && +value >= 4 && +value <= 1000);
+  const details = useRef(null);
+  function restart() {
+    if (!valid) return;
+    details.current.open = false;
+    onRestart({ stack: Number(stack), opponentStack: Number(opponent), seat, variant });
+  }
+  return (
+    <details ref={details}>
+      <summary>{es ? 'Cambiar la mano' : 'What If I Change Seats or Stacks?'}</summary>
+      <div className={styles.setup}>
+        <label>{es ? 'Tu posición' : 'Your Seat'}
+          <select value={seat} onChange={event => setSeat(event.target.value)}>
+            <option value="button">{es ? 'Botón' : 'Button'}</option>
+            <option value="bb">{es ? 'Ciega grande' : 'Big Blind'}</option>
+          </select>
+        </label>
+        <label>{es ? 'Modalidad' : 'Game'}
+          <select value={variant} onChange={event => setVariant(event.target.value)}>
+            <option value="holdem">Hold’em</option>
+            <option value="plo">PLO</option>
+            <option value="plo5">PLO5</option>
+          </select>
+        </label>
+        <label>{es ? 'Tus fichas' : 'Your Chips'}
+          <input type="text" inputMode="numeric" value={stack} onChange={event => setStack(event.target.value)} />
+        </label>
+        <label>{es ? 'Fichas del rival' : 'Opponent Chips'}
+          <input type="text" inputMode="numeric" value={opponent} onChange={event => setOpponent(event.target.value)} />
+        </label>
+      </div>
+      <p role="status">{valid
+        ? (es ? 'Riesgo máximo por jugador: ' : 'Most Each Player Can Risk: ') + Math.min(+stack, +opponent)
+        : (es ? 'Usa de 4 a 1000 fichas enteras por jugador.' : 'Enter 4 to 1000 whole chips per player.')}</p>
+      <div className={styles.actions}>
+        {hand.history.length > 0 && (
+          <button type="button" className={lobby.chromeButton} onClick={() => {
+            details.current.open = false;
+            onUndo();
+          }}>{es ? 'Deshacer jugada' : 'Undo Last Move'}</button>
+        )}
+        <button type="button" className={lobby.chromeButton + ' ' + lobby.primaryButton} disabled={!valid} onClick={restart}>
+          {es ? 'Repetir reparto' : 'Replay Same Deal'}
+        </button>
+      </div>
+    </details>
+  );
+}
+
 function Table({ gameId, lang }) {
   const es = lang === 'es';
   const [round, setRound] = useState({ number: 0, moves: [] });
-  const { number, moves } = round;
-  const hand = practiceTable(gameId, number, moves, lang);
-  const [theme] = useState(() => getClubArenaTheme(hand.plo ? 'PLO' : 'NLH'));
+  const { number, moves, setup } = round;
+  const hand = practiceTable(gameId, number, moves, lang, setup);
+  const theme = useMemo(() => getClubArenaTheme(hand.plo ? 'PLO' : 'NLH'), [hand.plo]);
   const status = useRef(null);
   const panel = useRef(null);
   const first = useRef(true);
@@ -45,26 +99,33 @@ function Table({ gameId, lang }) {
   }, [round]);
   const { price, outcome, history, hero, rival, made, other, change } = hand;
   const previous = history[history.length - 1];
+  const bb = hand.seat === 'bb';
+  const dealer = (
+    <span role="img" aria-label={es ? 'Botón' : 'Dealer'} className={styles.dealer}
+      style={{ background: theme.dealerButton.bg, color: theme.dealerButton.color }}>D</span>
+  );
   const message = outcome ? resultNames[outcome][es ? 1 : 0] + ' (' + (change > 0 ? '+' : '') + change + ')'
+    : bb && !previous ? (es ? 'Ciegas 1 / 2. El botón sube a 4.' : 'Blinds 1 / 2. The button raises to 4.')
+    : bb ? (es ? 'Hablas primero.' : 'You act first.')
     : !previous ? (es ? 'Ciegas 1 / 2. Hablas primero.' : 'Blinds 1 / 2. You act first.')
     : price ? (es ? 'El rival apuesta ' : 'Opponent bets ') + price + '.'
     : es ? 'El rival pasa.' : 'Opponent checks.';
   function play(id) {
     // Only accept this decision once, even if its event is queued twice.
-    setRound(current => current === round ? { number, moves: [...moves, id] } : current);
+    setRound(current => current === round ? { ...round, moves: [...moves, id] } : current);
   }
 
   return (
     <div className={styles.table}>
       <div ref={panel} className={styles.play}>
         <div className={styles.header}>
-          <span>{hand.plo ? 'PLO' : 'Hold’em'} · {number + 1}</span>
+          <span>{hand.variant === 'plo5' ? 'PLO5' : hand.plo ? 'PLO' : 'Hold’em'} · {number + 1}</span>
           <span>{es ? 'Simulación sin puntos' : 'Ungraded Simulation'}</span>
         </div>
         <div className={styles.room} style={{ background: theme.backgroundLayers, backgroundSize: 'cover' }}>
           <div className={styles.felt} style={{ background: theme.feltLayers }}>
             <div className={styles.seat}>
-              <strong>{es ? 'Rival' : 'Opponent'} · {hand.opponentLeft}</strong>
+              <strong>{bb && dealer}{es ? 'Rival' : 'Opponent'} · {hand.opponentLeft}</strong>
               {rival ? <QuestionCards cards={rival} /> : (
                 <span className={styles.backs} aria-hidden="true">
                   {hero.map(card => <img key={card} src={theme.cardBackUrl} alt="" width="30" height="42" />)}
@@ -79,8 +140,7 @@ function Table({ gameId, lang }) {
             </div>
             <div className={styles.seat}>
               <strong>
-                <span role="img" aria-label={es ? 'Botón' : 'Dealer'} className={styles.dealer}
-                  style={{ background: theme.dealerButton.bg, color: theme.dealerButton.color }}>D</span>
+                {!bb && dealer}
                 {es ? 'Tú' : 'You'} · {hand.left}
               </strong>
               <QuestionCards cards={hero} />
@@ -101,17 +161,20 @@ function Table({ gameId, lang }) {
             </button>
           ))}
           {outcome && <>
-            <button className={lobby.chromeButton} type="button" onClick={() => setRound({ number, moves: [] })}>
+            <button className={lobby.chromeButton} type="button" onClick={() => setRound({ ...round, moves: [] })}>
               {es ? 'Repetir' : 'Replay'}
             </button>
             <button className={lobby.chromeButton + ' ' + lobby.primaryButton} type="button"
-              onClick={() => setRound({ number: number + 1, moves: [] })}>
+              onClick={() => setRound({ ...round, number: number + 1, moves: [] })}>
               {es ? 'Nueva mano' : 'New Hand'}
             </button>
           </>}
         </div>
       </div>
-      {!outcome && <SpotCheck es={es} key={moves.length} item={practiceQuestion(hand, number, lang)} />}
+      <WhatIf key={[number, hand.seat, hand.variant, hand.stack, hand.opponentStack].join('-')}
+        hand={hand} es={es} onRestart={settings => setRound({ number, moves: [], setup: settings })}
+        onUndo={() => setRound({ ...round, moves: moves.slice(0, -1) })} />
+      {!outcome && <SpotCheck es={es} key={[number, moves.length, hand.seat, hand.variant, hand.stack, hand.opponentStack].join('-')} item={practiceQuestion(hand, number, lang)} />}
       {outcome && (
         <details>
           <summary>{es ? 'Revisar la mano' : 'Review Hand'}</summary>

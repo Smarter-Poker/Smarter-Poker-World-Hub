@@ -169,3 +169,49 @@ export function projectTrainingLevelHistory(row) {
     hand_history: [],
   };
 }
+
+// Only initial decisions from completed non-practice attempts enter here.
+// Return counts and selectors for missed questions, never answer keys,
+// account identifiers or the underlying hand histories.
+export function projectSkillTrends(rows, now, limited) {
+  const day = 86400000;
+  const oldest = limited ? Date.parse(rows.at(-1)?.answered_at) : now - 180 * day;
+  const windows = [7, 30, 90].map(days => ({
+    days, complete: oldest <= now - days * day, priorComplete: oldest <= now - 2 * days * day,
+  }));
+  const seen = new Set();
+  const questions = new Map();
+  for (const row of rows) {
+    const time = Date.parse(row.answered_at);
+    const age = now - time;
+    const key = row.attempt_id + ':' + row.hand_ordinal;
+    if (seen.has(key) || !row.attempt_id || !Number.isInteger(row.hand_ordinal) || row.hand_ordinal < 1
+      || typeof row.is_correct !== 'boolean' || typeof row.question_id !== 'string' || !row.question_id
+      || !Number.isFinite(time) || age < 0 || age > 180 * day) throw new Error('Invalid skill history');
+    seen.add(key);
+    let item = questions.get(row.question_id);
+    if (!item) {
+      item = {
+        id: row.question_id, counts: windows.map(() => [0, 0, 0, 0]), latest: time,
+        miss: !row.is_correct && age < 90 * day ? {
+          parentAttemptId: row.attempt_id, level: row.training_attempts?.level,
+          at: time, number: row.hand_ordinal,
+        } : null,
+      };
+      questions.set(item.id, item);
+    } else if (time > item.latest) throw new Error('Unordered skill history');
+    else if (time === item.latest) item.miss = null;
+    windows.forEach(({ days }, index) => {
+      if (age >= days * 2 * day) return;
+      const offset = age < days * day ? 0 : 2;
+      if (row.is_correct) item.counts[index][offset]++;
+      item.counts[index][offset + 1]++;
+    });
+  }
+  return {
+    windows, limited,
+    questions: [...questions.values()].map(({ id, counts, miss }) => ({
+      id, counts, ...(miss && Number.isInteger(miss.level) ? { miss } : {}),
+    })),
+  };
+}
