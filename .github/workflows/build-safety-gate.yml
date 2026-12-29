@@ -530,6 +530,7 @@ jobs:
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
           __tests__/home-game-phase4-wiring-audit.law.test.mjs
+          __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
           __tests__/home-game-one-table.law.test.mjs

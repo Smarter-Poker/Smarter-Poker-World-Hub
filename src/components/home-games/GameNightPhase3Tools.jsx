@@ -22,6 +22,14 @@ import {
   isWithinQuietHours,
   parseJarvisHostCommand,
 } from '../../lib/home-games/phase3Supercharge.mjs';
+import {
+  WAITLIST_MODES,
+  buildNextWeekCloneDraft,
+  buildPrintableKitHtml,
+  computeFairMultiTableMove,
+  findNoShowCandidates,
+  subscribeHomeGameLive,
+} from '../../lib/home-games/phase5Upgrades.mjs';
 
 const SIDE_GAME_OPTIONS = [
   { key: 'bounty', label: 'Bounty / KO Tags' },
@@ -64,6 +72,12 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
   const [jarvisDraft, setJarvisDraft] = useState(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [offlineSavedAt, setOfflineSavedAt] = useState(null);
+  const [policy, setPolicy] = useState({ waitlist_priority_mode: 'fifo', noshow_grace_minutes: 20, rules_version: 1, rules_summary: '' });
+  const [rulesDraft, setRulesDraft] = useState('');
+  const [bumpVersion, setBumpVersion] = useState(false);
+  const [sponsoredGuests, setSponsoredGuests] = useState([]);
+  const [subhostAudit, setSubhostAudit] = useState([]);
+  const [clonePreview, setClonePreview] = useState(null);
 
   const roomTz = game?.timezone || row.zone;
   const quietNow = isWithinQuietHours(roomTz);
@@ -91,22 +105,115 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
   useEffect(() => {
     if (!gameId || dryRun) return undefined;
     let live = true;
-    offlineStore.load(gameId).then((saved) => {
-      if (live && saved?.payload?.sideGames) {
-        setSideGames(saved.payload.sideGames);
-        setOfflineSavedAt(saved.updatedAt);
-      }
-    }, () => {});
-    supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
-      if (live && !error && data?.ok) setPotluck(data.items || []);
-    }, () => {});
-    if (canManage) {
-      supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-        if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
+    const loadDesk = () => {
+      offlineStore.load(gameId).then((saved) => {
+        if (live && saved?.payload?.sideGames) {
+          setSideGames(saved.payload.sideGames);
+          setOfflineSavedAt(saved.updatedAt);
+        }
       }, () => {});
+      supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+        if (live && !error && data?.ok) setPotluck(data.items || []);
+      }, () => {});
+      if (canManage) {
+        supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+          if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
+        }, () => {});
+        supabase.rpc('hg_guest_sponsor_manage', { p_game: gameId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+          if (live && !error && data?.guests) setSponsoredGuests(data.guests || []);
+        }, () => {});
+        if (groupId) {
+          supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+            if (live && !error && data?.group_id) {
+              setPolicy(data);
+              setRulesDraft(data.rules_summary || '');
+            }
+          }, () => {});
+          supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+            if (live && !error && data?.entries) setSubhostAudit(data.entries || []);
+          }, () => {});
+        }
+      }
+    };
+    loadDesk();
+    const unsub = subscribeHomeGameLive(supabase, gameId, () => { if (live) loadDesk(); });
+    return () => { live = false; unsub(); };
+  }, [gameId, groupId, canManage, dryRun]);
+
+  const handleSavePolicy = async () => {
+    if (!groupId || dryRun) { setStatusMsg('Dry-Run Policy Preview Saved Locally'); return; }
+    const { data, error } = await supabase.rpc('hg_group_policy', {
+      p_group: groupId,
+      p_action: 'update',
+      p_data: {
+        waitlist_priority_mode: policy.waitlist_priority_mode,
+        noshow_grace_minutes: policy.noshow_grace_minutes,
+        rules_summary: rulesDraft,
+        bump_rules_version: bumpVersion,
+      },
+    });
+    if (!error && data?.group_id) {
+      setPolicy(data);
+      setBumpVersion(false);
+      setStatusMsg(`Saved Club Policy (Rules V${data.rules_version})`);
     }
-    return () => { live = false; };
-  }, [gameId, canManage, dryRun]);
+  };
+
+  const handleSweepExpiredOffers = async () => {
+    if (!gameId || dryRun) { setStatusMsg('Dry-Run Sweep Complete'); return; }
+    const { data, error } = await supabase.rpc('hg_waitlist_cascade_sweep', { p_game: gameId });
+    if (!error && data) {
+      setStatusMsg(`Swept ${data.expired_count || 0} Expired Waitlist Offers (${data.waitlist_priority_mode || 'fifo'})`);
+      setRefresh((v) => v + 1);
+    }
+  };
+
+  const handleGuestAction = async (id, action) => {
+    if (!gameId || dryRun) return;
+    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', { p_game: gameId, p_action: action, p_data: { id } });
+    if (!error && data?.guests) {
+      setSponsoredGuests(data.guests);
+      setStatusMsg(`Updated Sponsored Guest (${action})`);
+      if (groupId) {
+        supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'record', p_data: { game_id: gameId, event_action: `guest_${action}`, details: { guest_id: id } } }).then(() => {}, () => {});
+      }
+    }
+  };
+
+  const handleFairBalance = () => {
+    const half = Math.ceil(activeRoster.length / 2);
+    const move = computeFairMultiTableMove([
+      { id: 1, name: 'Table 1', buttonSeat: 1, players: activeRoster.slice(0, half + 1).map((p, i) => ({ ...p, seatNumber: i + 1 })) },
+      { id: 2, name: 'Table 2', buttonSeat: 1, players: activeRoster.slice(half + 1).map((p, i) => ({ ...p, seatNumber: i + 1 })) },
+    ]);
+    setStatusMsg(move ? `Move ${move.player.name} From ${move.fromTable} To ${move.toTable} (${move.reason})` : 'Tables Already Balanced');
+  };
+
+  const handleNoShowCheck = () => {
+    const startIso = game?.scheduled_date ? `${game.scheduled_date}T${String(game.start_time || '19:00').slice(0, 5)}:00` : '';
+    const noshows = findNoShowCandidates(activeRoster, startIso, policy.noshow_grace_minutes);
+    setStatusMsg(noshows.length ? `${noshows.length} Unchecked Players Past ${policy.noshow_grace_minutes}-Min Grace` : 'No Overdue No-Shows Right Now');
+  };
+
+  const handleCloneNextWeek = () => {
+    const draft = buildNextWeekCloneDraft(game || {}, activeRoster);
+    setClonePreview(draft);
+    setStatusMsg(`Prepared Next-Week Clone For ${draft.scheduled_date} (${draft.early_access_invitees.length} Regulars)`);
+  };
+
+  const handlePrintKit = () => {
+    const html = buildPrintableKitHtml({
+      groupName: game?.title || 'Home Game',
+      slug: game?.group_slug || '',
+      stakes: game?.stakes || '',
+      dateLabel: game?.scheduled_date || '',
+      rulesSummary: rulesDraft,
+      waitlistMode: policy.waitlist_priority_mode,
+    });
+    const w = typeof window !== 'undefined' ? window.open('', '_blank', 'noopener,noreferrer') : null;
+    if (w) { w.document.write(html); w.document.close(); w.focus(); }
+    setStatusMsg('Opened Printable Game-Night Kit');
+  };
 
   if (!canManage) return null;
 
@@ -487,6 +594,86 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
         )}
       </div>
 
+      {/* Phase 5 Host Operations: Waitlist Policy, Sweep, No-Show Grace, Multi-Table Balance, Clone & Print Kit */}
+      <div id="phase5-ops" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(56,189,248,0.22)' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
+          Waitlist Policy, Versioned Rules &amp; Game-Night Automation
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <select
+            aria-label="Waitlist Priority Mode"
+            value={policy.waitlist_priority_mode}
+            onChange={(e) => setPolicy((p) => ({ ...p, waitlist_priority_mode: e.target.value }))}
+            style={{ minHeight: 40, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          >
+            {WAITLIST_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+          <input
+            type="number"
+            min={5}
+            max={120}
+            aria-label="No-Show Grace Minutes"
+            value={policy.noshow_grace_minutes}
+            onChange={(e) => setPolicy((p) => ({ ...p, noshow_grace_minutes: Number(e.target.value) || 20 }))}
+            style={{ width: 90, minHeight: 40, padding: '0 8px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          />
+          <input
+            type="text"
+            value={rulesDraft}
+            onChange={(e) => setRulesDraft(e.target.value)}
+            placeholder="House Rules Summary (E.G., Bomb Pots On Dealer Change)"
+            style={{ flex: '1 1 200px', minHeight: 40, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          />
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+            <input type="checkbox" checked={bumpVersion} onChange={(e) => setBumpVersion(e.target.checked)} />
+            Require Re-Ack
+          </label>
+          <button type="button" onClick={handleSavePolicy} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+            Save Policy
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <button type="button" onClick={handleSweepExpiredOffers} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+            Sweep Expired Offers
+          </button>
+          <button type="button" onClick={handleNoShowCheck} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+            Check No-Shows
+          </button>
+          <button type="button" onClick={handleFairBalance} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+            Fair Table Balance
+          </button>
+          <button type="button" onClick={handleCloneNextWeek} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+            Clone Next Week
+          </button>
+          <button type="button" onClick={handlePrintKit} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+            Print Game-Night Kit
+          </button>
+        </div>
+        {clonePreview && (
+          <div style={{ fontSize: 12, color: '#7dd3fc', marginBottom: 6 }}>
+            Clone Ready: {clonePreview.title} On {clonePreview.scheduled_date} At {clonePreview.start_time} ({clonePreview.early_access_invitees.length} Regulars Pre-Selected)
+          </div>
+        )}
+        {sponsoredGuests.length > 0 && (
+          <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
+            <strong style={{ color: '#93c5fd' }}>Sponsored +1 Guests:</strong>{' '}
+            {sponsoredGuests.map((g) => (
+              <span key={g.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginRight: 8 }}>
+                {g.guest_name} ({g.status})
+                <button type="button" onClick={() => handleGuestAction(g.id, 'checkin')} style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 700 }}>Check In</button>
+                <button type="button" onClick={() => handleGuestAction(g.id, 'convert')} style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 700 }}>Convert</button>
+              </span>
+            ))}
+          </div>
+        )}
+        {subhostAudit.length > 0 && (
+          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+            Recent Sub-Host Audit: {subhostAudit.slice(0, 3).map((e) => e.action).join(' | ')}
+          </div>
+        )}
+      </div>
+
+      {statusMsg && <div role="status" aria-live="polite" style={{ marginTop: 10, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}
     </section>
   );
 }

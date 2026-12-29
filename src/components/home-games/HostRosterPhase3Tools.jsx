@@ -55,6 +55,18 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
     }
   };
 
+  const handleAtomicRevoke = async () => {
+    if (!selectedMember) return;
+    const { data, error } = await supabase.rpc('hg_atomic_member_revoke', {
+      p_group: groupId,
+      p_target_user: selectedMember,
+      p_reason: noteText || 'Host Removal Cascade',
+    });
+    if (!error && data) {
+      setMsg(`Atomic Revoke Complete: Cleared ${data.offers_revoked || 0} Offers, ${data.subhost_revoked || 0} Sub-Host Grants, ${data.guests_cancelled || 0} Guests`);
+    }
+  };
+
   return (
     <section
       data-testid="host-roster-phase3-tools"
@@ -106,8 +118,11 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
             <input type="checkbox" checked={vipRegular} onChange={(e) => setVipRegular(e.target.checked)} />
             VIP Early Access
           </label>
-          <button type="button" onClick={handleSaveNote} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+          <button type="button" onClick={handleSaveNote} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
             Save
+          </button>
+          <button type="button" onClick={handleAtomicRevoke} disabled={!selectedMember} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: 'transparent', color: '#fca5a5', border: '1px solid rgba(248,113,113,0.45)', fontWeight: 700, cursor: selectedMember ? 'pointer' : 'default' }}>
+            Atomic Revoke
           </button>
         </div>
       </div>
