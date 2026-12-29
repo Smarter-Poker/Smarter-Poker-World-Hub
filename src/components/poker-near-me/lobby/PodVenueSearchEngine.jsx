@@ -1,6 +1,8 @@
 import React, { useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { haversineMiles, getNearestTourDistance } from '../pnm-utils';
+import { lobbyRadius, milesFrom, localRows } from '../../../lib/poker-near-me/localDiscovery.mjs';
+import { pricedStarts } from '../../../lib/poker-near-me/lobbyGames.mjs';
+import { getNearestTourDistance } from '../pnm-utils';
 import { sortVenuesByLiveMetric } from '../../../lib/poker-near-me/commanderBridge.mjs';
 import LobbyPodConsole, {
   LobbyPodAction,
@@ -55,9 +57,7 @@ const PodVenueSearchEngine = ({
   const pVenueType = filters[`${prefix}VenueType`] || 'all';
   const pGameType = filters[`${prefix}GameType`] || 'all';
   const pCommanderOnly = Boolean(filters[`${prefix}CommanderOnly`]);
-  // Cap radius from filters state at 150mi — guards against stale localStorage values
-  const rawPRadius = manual ? filters.radius || '50' : filters[`${prefix}Radius`] || '100';
-  const pRadius = rawPRadius === 'any' ? 'any' : String(Math.min(parseInt(rawPRadius) || 100, 150));
+  const pRadius = String(lobbyRadius(filters));
   const pSort = filters[`${prefix}Sort`] || (userLocation ? 'distance' : 'trust');
   const pSearched = filters[`${prefix}Searched`] || false;
   
@@ -78,9 +78,20 @@ const PodVenueSearchEngine = ({
   const userLng = userLocation?.lng ?? null;
 
   const pDist = useCallback((v) => {
-    if (userLat == null || userLng == null || !v.latitude || !v.longitude) return 99999;
-    return haversineMiles(userLat, userLng, v.latitude, v.longitude);
+    return milesFrom({lat:userLat,lng:userLng},v);
   }, [userLat, userLng]);
+
+  const bounded = pMinBuyin !== '' || pMaxBuyin !== '';
+  const [now,setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    if (!showBuyIn) return undefined;
+    const timer = setInterval(() => setNow(Date.now()),30000);
+    return () => clearInterval(timer);
+  }, [showBuyIn]);
+  const starts = useMemo(() => pricedStarts(
+    localRows(dailyTournaments || [],userLocation,pRadius),pMinBuyin,pMaxBuyin,pGameType,now
+  ), [dailyTournaments,userLocation,pRadius,pMinBuyin,pMaxBuyin,pGameType,now]);
+  const hosts = useMemo(() => new Set(starts.map(t=>String(t.venue_id))),[starts]);
 
   const results = useMemo(() => {
     let out = venues || [];
@@ -91,7 +102,8 @@ const PodVenueSearchEngine = ({
       return v.venue_type === pVenueType;
     });
 
-    if (pGameType !== 'all') {
+    if (bounded) out = out.filter(v => v.id != null && hosts.has(String(v.id)));
+    else if (pGameType !== 'all') {
       out = out.filter(v => {
         const g = (v.games_offered || []).join(' ').toLowerCase();
         if (pGameType === 'nlh') return g.includes('nlh') || g.includes('hold');
@@ -108,10 +120,8 @@ const PodVenueSearchEngine = ({
     const hasLoc = userLat != null && userLng != null;
     // One haversine per venue, reused by both the radius filter and the sort.
     let decorated = out.map(v => ({ v, d: hasLoc ? pDist(v) : 99999 }));
-    if (hasLoc && pRadius !== 'any') {
-      const limit = Number(pRadius);
-      decorated = decorated.filter(x => x.d <= limit);
-    }
+    if (!hasLoc) return [];
+    decorated = decorated.filter(x => x.d <= Number(pRadius));
 
     if (['most_tables', 'shortest_wait', 'starting_soon'].includes(pSort)) {
       return sortVenuesByLiveMetric(decorated.map(x => x.v), pSort);
@@ -122,13 +132,12 @@ const PodVenueSearchEngine = ({
     else if (pSort === 'name') decorated.sort((a, b) => (a.v.name || '').localeCompare(b.v.name || ''));
 
     return decorated.map(x => x.v);
-  }, [venues, pState, pVenueType, pGameType, pCommanderOnly, pRadius, pSort, userLat, userLng, pDist]);
+  }, [venues, bounded, hosts, pState, pVenueType, pGameType, pCommanderOnly, pRadius, pSort, userLat, userLng, pDist]);
 
-  const pTournaments = useMemo(() => (dailyTournaments ? dailyTournaments.filter(t => {
-    if (pMinBuyin && (t.buy_in || 0) < Number(pMinBuyin)) return false;
-    if (pMaxBuyin && (t.buy_in || 0) > Number(pMaxBuyin)) return false;
-    return true;
-  }) : []), [dailyTournaments, pMinBuyin, pMaxBuyin]);
+  const pTournaments = useMemo(() => {
+    const ids = new Set(results.map(room=>String(room.id)));
+    return starts.filter(row=>ids.has(String(row.venue_id)));
+  }, [starts,results]);
 
   const handleSearch = () => {
     triggerSearch();
@@ -154,13 +163,14 @@ const PodVenueSearchEngine = ({
     const limit = pRadius === 'any' ? Infinity : Number(pRadius);
     return (series || [])
       .filter(s => s.latitude && s.longitude)
-      .map(s => ({ s, d: haversineMiles(userLat, userLng, s.latitude, s.longitude) }))
+      .map(s => ({ s, d: pDist(s) }))
       .filter(x => x.d <= limit)
       .sort((a, b) => a.d - b.d)
       .map(x => x.s);
-  }, [series, userLat, userLng, pRadius]);
+  }, [series, userLat, userLng, pRadius, pDist]);
 
-  const nearbyTourSeriesCount = nearbyTours.length + nearbySeries.length;
+  const nearbyTourSeriesCount = bounded || pState !== 'all' || pGameType !== 'all' || pVenueType !== 'all' || pCommanderOnly
+    ? 0 : nearbyTours.length + nearbySeries.length;
 
   return (
     <LobbyPodConsole className="pnm-lobby-pod--venue-search">
@@ -178,7 +188,7 @@ const PodVenueSearchEngine = ({
                 const value = e.target.value;
                 if (manual) onRadius(value);
                 setFilters(prev => ({ ...prev, [`${prefix}Radius`]: value,
-                  ...(manual ? {radius:Number(value),nmRadius:value} : {}) }));
+                  radius:Number(value),nmRadius:value }));
               }}
             >
               <option value="5">5 Miles</option>
@@ -187,7 +197,7 @@ const PodVenueSearchEngine = ({
               <option value="50">50 Miles</option>
               <option value="100">100 Miles</option>
               <option value="150">150 Miles</option>
-              {!manual && <option value="any">Any Distance</option>}
+              {!['5','10','25','50','100','150'].includes(pRadius) && <option value={pRadius}>{pRadius} Miles</option>}
             </select>
           </LobbyPodField>
           <LobbyPodField label="State" icon="filter">
@@ -325,12 +335,14 @@ const PodVenueSearchEngine = ({
           >
             {manual ? 'ZIP Or Pin' : gpsLoading ? 'Locating' : liveGps ? 'Refresh GPS' : 'Enable GPS'}
           </LobbyPodAction>
-          <LobbyPodAction variant="primary" onClick={handleSearch} disabled={loading}>
+          <LobbyPodAction variant="primary" onClick={handleSearch} disabled={loading || !userLocation}>
             {loading ? 'Searching' : title}
           </LobbyPodAction>
         </div>
       </LobbyPodControlPanel>
 
+      {!userLocation && <p role="status">Choose A Location To Search Within {pRadius} Miles.</p>}
+      {bounded && <p role="status">Only Rooms With Matching Upcoming Tournaments And Published Buy-Ins Are Shown.</p>}
       {fetchError && (
         <LobbyPodState
           kind="error"
@@ -348,7 +360,7 @@ const PodVenueSearchEngine = ({
       {pSearched ? (
         <>
           <LobbyPodResultsBar
-            onClear={() => setFilters(prev => ({ ...prev, [`${prefix}State`]: 'all', [`${prefix}VenueType`]: 'all', [`${prefix}GameType`]: 'all', [`${prefix}Radius`]: showBuyIn ? '50' : '100', [`${prefix}MinBuyin`]: '', [`${prefix}MaxBuyin`]: '', [`${prefix}Searched`]: false }))}
+            onClear={() => setFilters(prev => ({ ...prev, [`${prefix}State`]: 'all', [`${prefix}VenueType`]: 'all', [`${prefix}GameType`]: 'all', [`${prefix}MinBuyin`]: '', [`${prefix}MaxBuyin`]: '', [`${prefix}Searched`]: false }))}
             clearLabel="Clear Venue Filters"
           >
             <strong>{results.length.toLocaleString()}</strong> {results.length === 1 ? 'Venue' : 'Venues'}
@@ -462,7 +474,7 @@ const PodVenueSearchEngine = ({
                   );
                 })}
                 {nearbySeries.map((s, i) => {
-                  const sd = userLocation ? haversineMiles(userLocation.lat, userLocation.lng, s.latitude, s.longitude) : null;
+                  const sd = userLocation ? pDist(s) : null;
                   return (
                     <div key={`series-${s.id || i}`} className="pnm-lobby-pod__card-wrap">
                       {sd !== null && sd < 99999 && (
