@@ -17,6 +17,7 @@ import {
 } from './dockState.mjs';
 import { safeCopyToClipboard } from '../../../lib/clipboard';
 import {
+    confirmedAlertHides, receivedCriticalAlert,
     classifyOfficialThreadMessage,
     formatBatchOfficialHandoff,
     formatBugReportHandoff,
@@ -941,9 +942,13 @@ export default function MessengerChat({ actorId, identity, conversation, service
             });
             const data = await resp.json().catch(() => null);
             if (!resp.ok || data?.success !== true) throw new Error(data?.error || 'Could Not Clear Resolved Alerts');
-            const hidden = new Set(Array.isArray(data.hiddenIds) && data.hiddenIds.length ? data.hiddenIds : resolvedIds);
+            const hidden = confirmedAlertHides(resolvedIds, data);
             if (current()) {
+                // Discard any page read started before the hide committed.
+                ++sequence.current;
+                ++loadMutationSeq.current;
                 setMessages(prev => prev.filter(m => !hidden.has(m.id)));
+                setError(hidden.size < resolvedIds.length ? 'Some Alerts Could Not Be Deleted' : '');
                 services.broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
                 onRead();
             }
@@ -1105,6 +1110,12 @@ export default function MessengerChat({ actorId, identity, conversation, service
                             )
                             : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
+                        {receivedCriticalAlert(message, own) && (
+                            <button type="button" className="dock-official-btn dock-official-chip-danger"
+                                aria-label="Delete Message" disabled={clearingResolved}
+                                style={{ minHeight: 44, display: 'block', marginLeft: 'auto' }}
+                                onClick={() => handleDockClearResolved([message.id])}>Delete</button>
+                        )}
                     </div>
                     {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
                     {!officialBroadcaster && !message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuityOwner.edit(continuity, id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}

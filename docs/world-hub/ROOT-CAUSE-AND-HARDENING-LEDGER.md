@@ -85,3 +85,12 @@ counts distinct cash games and seated players, and reads the next public
 scheduled tournament for each displayed club. The Hub games and shortcuts
 tests cover club selection, totals and event links. worldHubLayoutBrowser
 checks both labels and clipping on phones and desktops.
+
+## 2026-12-29 Club switch races
+
+The hook keyed results by account alone and used a millisecond timestamp as
+a request identifier. A changed pin could reuse an old answer while loading,
+and two refreshes within one millisecond could finish in reverse order.
+Results now match the account and both club parameters. A sequence number
+orders reads independently of the refresh clock. hub-my-games.test.mjs
+exercises switching pins and accounts and completing an older response last.

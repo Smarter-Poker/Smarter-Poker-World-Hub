@@ -456,3 +456,43 @@ test('weekly summaries keep sections, individual entries and totals in the conve
         if (!agent) assert.doesNotMatch(bubble({ ...msg, sender_id: OTHER }), /data-weekly-summary/);
     }
 });
+
+test('both Messenger views recognize only incoming, persisted official alerts and accept only confirmed hides', () => {
+    const alert = message({media_metadata:{kind:'critical_page'}});
+    assert.equal(reliability.receivedCriticalAlert(alert, false), true);
+    assert.equal(reliability.receivedCriticalAlert(alert, true), false);
+    for (const change of [{id:null},{id:'temp-1'},{is_deleted:true},{sender_id:OTHER},{media_metadata:{kind:'ordinary'}}]) {
+        assert.equal(reliability.receivedCriticalAlert({...alert,...change}, false), false);
+    }
+    assert.deepEqual([...reliability.confirmedAlertHides([alert.id], {hiddenIds:[OTHER,alert.id]})],[alert.id]);
+    for (const result of [{}, {hiddenIds:[]}, {hiddenIds:[OTHER]}]) {
+        assert.throws(() => reliability.confirmedAlertHides([alert.id],result));
+    }
+    const dock = source('../src/components/messenger/dock/MessengerChat.jsx');
+    assert.match(dock,/receivedCriticalAlert\(message, own\)/);
+    assert.match(dock,/handleDockClearResolved\(\[message.id\]\)/);
+});
+
+test('official inbox preview follows the private message page after hiding an alert', async () => {
+    const { officialInboxPreview } = await import('../src/lib/server/officialInboxPreview.mjs');
+    const row = {id:message().conversation_id,otherUser:{id:PLATFORM},last_message_preview:'Hidden critical alert'};
+    const normal = {id:OTHER,otherUser:{id:OTHER},last_message_preview:'Unchanged'};
+    const inbox = {conversations:[row,normal],conversation:{...row}};
+    const calls = [];
+    const db = {rpc:async (name,args)=>{
+        calls.push([name,args]);
+        return {data:[message({content:'Earlier visible message'})]};
+    }};
+    await officialInboxPreview(db,OTHER,inbox);
+    assert.deepEqual(calls,[['fn_messenger_private_message_page',{p_user_id:OTHER,p_conversation_id:row.id,p_before:null,p_before_id:null,p_limit:1}]]);
+    assert.equal(row.last_message_preview,'Earlier visible message');
+    assert.equal(inbox.conversation.last_message_preview,row.last_message_preview);
+    for(const result of [{error:{}},{data:[]},{data:[message({is_deleted:true})]},{data:[message({conversation_id:OTHER})]}]){
+        row.last_message_preview='Hidden critical alert';
+        await officialInboxPreview({rpc:async()=>result},OTHER,inbox);
+        assert.equal(row.last_message_preview,null);
+    }
+    assert.equal(normal.last_message_preview,'Unchanged');
+    const route=source('../pages/api/messenger/get-conversations.js');
+    assert.match(route,/officialInboxPreview\(getSupabase\(\), userId, workspace\)/);
+});

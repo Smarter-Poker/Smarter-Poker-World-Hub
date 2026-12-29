@@ -630,3 +630,13 @@ and routed reports had their own Delete button. MessageBubble now gives
 received critical_page and chip_dump_review alerts from the verified sender
 the same account-only Delete. messenger-reliability-incident-controls.test.mjs
 renders both kinds and rejects spoofed, temporary and deleted messages.
+
+## 2026-12-29 Critical alerts in the dock and inbox
+
+The dock rendered plain official alerts separately. The inbox used a shared
+preview even when the account had hidden the message. An empty list of
+confirmed hides also fell back to every requested ID. Both views now share
+the sender, kind and receipt checks. The dock discards stale reads after a
+hide. The official preview comes from the latest private page for that
+recipient and clears when unavailable. messenger-reliability-incident-controls
+covers eligibility, denied and partial batches and scoped previews.

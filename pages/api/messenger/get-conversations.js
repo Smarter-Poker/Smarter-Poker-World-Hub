@@ -21,6 +21,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { officialInboxPreview } from '../../../src/lib/server/officialInboxPreview.mjs';
 import { getMessengerWorkspace } from '../../../src/lib/messengerWorkspace.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 import { messengerAccounts } from '../../../src/lib/server/messengerAccounts.mjs';
@@ -81,7 +82,7 @@ export default async function handler(req, res) {
                     // Account labels are optional. Keep the authorized public inbox usable.
                     console.warn('[get-conversations] Account lookup unavailable');
                 }
-                return res.status(200).json(workspace);
+                return res.status(200).json(await officialInboxPreview(getSupabase(), userId, workspace));
             } catch (error) {
                 return res.status(error.status || 500).json({ success: false, error: error.status ? error.message : 'Messenger Is Temporarily Unavailable' });
             }
@@ -224,7 +225,7 @@ export default async function handler(req, res) {
                     isRequest: meta?.is_request || false,
                 };
             });
-            return res.status(200).json({ success: true, conversations });
+            return res.status(200).json(await officialInboxPreview(getSupabase(), userId, { success: true, conversations }));
         }
 
         // RPC errored. Only fall back if the RPC itself is missing — every
@@ -384,7 +385,7 @@ export default async function handler(req, res) {
                 return timeB - timeA;
             });
 
-        return res.status(200).json({ success: true, conversations: validConversations });
+        return res.status(200).json(await officialInboxPreview(getSupabase(), userId, { success: true, conversations: validConversations }));
     } catch (err) {
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         // eslint-disable-next-line no-console

@@ -66,6 +66,7 @@ import {
     officialBugReportControls,
     parseOfficialBugReport,
     publishReliabilityIncidentTriage,
+    confirmedAlertHides,
     reliabilityIncidentControls,
 } from '../../src/lib/messenger/reliabilityIncident.mjs';
 import { safeCopyToClipboard } from '../../src/lib/clipboard';
@@ -2697,6 +2698,13 @@ function MessengerPage() {
         }
     };
 
+    const refreshOfficialPreview = (account, conversationId) => {
+        if (!isOfficialBroadcastAccount(activeConversationRef.current)) return;
+        setConversations(prev => prev.map(c => c.id === conversationId
+            ? { ...c, last_message_preview: null, lastMessage: null } : c));
+        loadConversationsRef.current?.(account, { invalidate: true });
+    };
+
     const handleClearResolvedOfficial = async (resolvedIds) => {
         if (!user || clearingResolved || !Array.isArray(resolvedIds) || resolvedIds.length === 0) return;
         const validIds = resolvedIds.filter(id => isMessageId(id));
@@ -2714,7 +2722,7 @@ function MessengerPage() {
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || result.success !== true) throw new Error('Clear Resolved Unavailable');
-            const confirmed = new Set(Array.isArray(result.hiddenIds) && result.hiddenIds.length > 0 ? result.hiddenIds : validIds);
+            const confirmed = confirmedAlertHides(validIds, result);
             const hiddenIds = getHiddenMessageIds();
             for (const id of confirmed) hiddenIds.add(id);
             try { localStorage.setItem(`sp-hidden-messages:${account}`, JSON.stringify([...hiddenIds])); } catch { /* in-memory tombstone remains */ }
@@ -2723,6 +2731,7 @@ function MessengerPage() {
                 if (cached) messageCacheRef.current.set(conversationId, cached.filter(m => !confirmed.has(m.id)));
                 setMessages(prev => prev.filter(m => !confirmed.has(m.id)));
                 setToast({ type: 'success', message: `Cleared ${confirmed.size} Resolved ${confirmed.size === 1 ? 'Alert' : 'Alerts'}` });
+                refreshOfficialPreview(account, conversationId);
                 busEmit.dataMutated('messenger');
                 refreshUnread?.();
                 broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
@@ -2772,6 +2781,7 @@ function MessengerPage() {
                 if (cached) messageCacheRef.current.set(conversationId, cached.filter(m => m.id !== messageId));
                 setMessages(prev => prev.filter(m => m.id !== messageId));
                 setToast({ type: 'success', message: deleteType === 'for_everyone' ? 'Message Deleted For Everyone' : 'Message Deleted' });
+                refreshOfficialPreview(account, conversationId);
                 busEmit.dataMutated('messenger');
                 refreshUnread?.();
                 broadcastSync('smarter_poker_unread_sync', 'refresh_unread');

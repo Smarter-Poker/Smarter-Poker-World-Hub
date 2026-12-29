@@ -18,7 +18,7 @@ import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimen
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import {
-    RELIABILITY_PLATFORM_SENDER_ID,
+    RELIABILITY_PLATFORM_SENDER_ID, receivedCriticalAlert,
     formatBugReportHandoff,
     officialBugReportControls,
     parseOfficialBugReport,
@@ -1766,9 +1766,7 @@ export function MessageBubble({
                     {(() => {
                         // These official alerts are plain messages, not incident cards.
                         // Hiding one must never decide the review or resolve the alert.
-                        const critical = isOfficialPlatformSender && !isOwn && !message.is_deleted
-                            && ['critical_page', 'chip_dump_review'].includes(message.media_metadata?.kind)
-                            && !officialBugReportControls(message);
+                        const critical = receivedCriticalAlert(message, isOwn);
                         const controls = reliabilityIncidentControls(message);
                         if (!controls && !critical) return null;
                         return <ReliabilityMessageDelete
