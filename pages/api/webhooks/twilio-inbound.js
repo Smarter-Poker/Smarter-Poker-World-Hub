@@ -265,14 +265,20 @@ export default async function handler(req, res) {
             const sb = createClient();
             const [clockCapRes, hostCapRes, charityCapRes] = await Promise.all([
                 Promise.resolve(
-                    sb.from('growth_live_clocks').select('max_seats, vertical').eq('table_code', targetCode).maybeSingle()
-                ).catch(() => ({ data: null })),
+                    sb.from('growth_live_clocks').select('max_seats, vertical').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
                 Promise.resolve(
-                    sb.from('growth_captured_leads').select('id, vertical, max_seats, tool_config').eq('table_code', targetCode).maybeSingle()
-                ).catch(() => ({ data: null })),
+                    sb.from('growth_captured_leads').select('id, vertical, max_seats, tool_config').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
                 Promise.resolve(
-                    sb.from('growth_charity_events').select('expected_players').eq('table_code', targetCode).maybeSingle()
-                ).catch(() => ({ data: null })),
+                    sb.from('growth_charity_events').select('expected_players').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
             ]);
 
             const maxSeats = Math.max(
@@ -311,23 +317,24 @@ export default async function handler(req, res) {
 
                     if (wasConfirmed) {
                         let promoted = false;
-                        const { data: waitCand, error: waitErr } = await sb
+                        const { data: waitCandRows, error: waitErr } = await sb
                             .from('growth_captured_leads')
                             .select('id, contact_key')
                             .eq('parent_table_code', targetCode)
                             .eq('seat_status', 'waitlist')
                             .order('created_at', { ascending: true })
-                            .limit(1)
-                            .maybeSingle();
+                            .limit(1);
+                        const waitCand = Array.isArray(waitCandRows) ? waitCandRows[0] || null : null;
 
                         if (!waitErr && waitCand?.id) {
-                            const { data: promRow, error: promErr } = await sb
+                            const { data: promRows, error: promErr } = await sb
                                 .from('growth_captured_leads')
                                 .update({ seat_status: 'confirmed', updated_at: nowIso })
                                 .eq('id', waitCand.id)
                                 .eq('seat_status', 'waitlist')
                                 .select('id, contact_key')
-                                .maybeSingle();
+                                .limit(1);
+                            const promRow = Array.isArray(promRows) ? promRows[0] || null : null;
                             if (!promErr && promRow?.id) {
                                 promoted = true;
                                 await assignBalancedSeatForInboundSms(sb, {
@@ -376,12 +383,13 @@ export default async function handler(req, res) {
                 const dbVertical = toDbGrowthVertical(logicalVertical);
                 const scopedContactKey = `table:${targetCode}:phone:${phone}`;
 
-                const { data: existingPlayer } = await sb
+                const { data: existingPlayerRows } = await sb
                     .from('growth_captured_leads')
                     .select('id, table_code, seat_status, parent_table_code, tool_config')
                     .eq('vertical', dbVertical)
                     .eq('contact_key', scopedContactKey)
-                    .maybeSingle();
+                    .limit(1);
+                const existingPlayer = Array.isArray(existingPlayerRows) ? existingPlayerRows[0] || null : null;
 
                 let confQ = sb
                     .from('growth_captured_leads')
@@ -539,15 +547,14 @@ export default async function handler(req, res) {
                         profileLabel ||
                         growthLabel ||
                         (lead?.leadgen_id ? `Meta Lead ...${phoneLast4}` : `SMS ...${phoneLast4}`);
-                    const targetCrmUrl = growthLead
-                        ? `/admin/growth-leads?tab=captured&search=${encodeURIComponent(phone)}`
-                        : '/admin/leads';
                     await notify(sb, {
                         userId: OWNER_USER_ID,
                         type: 'lead_sms_reply',
                         title: `Inbound SMS Reply From ${senderLabel}`,
                         body: `"...${phoneLast4}": ${cleanReply}`,
-                        url: targetCrmUrl,
+                        ...(growthLead
+                            ? { url: `/admin/growth-leads?tab=captured&search=${encodeURIComponent(phone)}` }
+                            : { url: '/admin/leads' }),
                         tag: dedupeKey,
                         data: {
                             dedupe_key: dedupeKey,
