@@ -37,8 +37,22 @@ export function hashProgressiveCaptureToken(token) {
   return crypto.createHash('sha256').update(clean).digest('hex');
 }
 
+export function normalizeUnsubscribeContactKey(rawKey) {
+  const clean = String(rawKey || '').trim();
+  if (!clean) return null;
+  const stripped = clean.replace(/^table:[A-Za-z0-9_-]+:/i, '');
+  if (
+    !stripped.startsWith('email:') &&
+    !stripped.startsWith('phone:') &&
+    !stripped.startsWith('handle:')
+  ) {
+    return null;
+  }
+  return stripped;
+}
+
 export function issueGrowthUnsubscribeToken(contactKey) {
-  const cleanKey = String(contactKey || '').trim();
+  const cleanKey = normalizeUnsubscribeContactKey(contactKey);
   if (!cleanKey) return null;
   const payload = Buffer.from(cleanKey, 'utf8').toString('base64url');
   const mac = crypto
@@ -66,10 +80,7 @@ export function verifyGrowthUnsubscribeToken(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const decoded = Buffer.from(payload, 'base64url').toString('utf8');
-    if (!decoded.startsWith('email:') && !decoded.startsWith('phone:') && !decoded.startsWith('handle:')) {
-      return null;
-    }
-    return decoded;
+    return normalizeUnsubscribeContactKey(decoded);
   } catch {
     return null;
   }
@@ -148,10 +159,74 @@ export function verifyOwnerLeadTriageToken(token) {
   }
 }
 
+const DEFAULT_ROLLCALL_RSVP_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function issueRollCallRsvpToken({
+  leadId,
+  tableCode,
+  ttlMs = DEFAULT_ROLLCALL_RSVP_TTL_MS,
+} = {}) {
+  const cleanId = String(leadId || '').trim();
+  const cleanCode = String(tableCode || '').trim().toUpperCase();
+  if (!cleanId || cleanId.length > 120 || !/^[A-Z0-9-]{4,24}$/.test(cleanCode)) {
+    return null;
+  }
+  const safeTtl =
+    Number.isFinite(Number(ttlMs)) && Number(ttlMs) > 0
+      ? Math.min(90 * 24 * 60 * 60 * 1000, Math.round(Number(ttlMs)))
+      : DEFAULT_ROLLCALL_RSVP_TTL_MS;
+  const payloadObj = {
+    id: cleanId,
+    c: cleanCode,
+    exp: Date.now() + safeTtl,
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const mac = crypto
+    .createHmac('sha256', getGrowthTokenSecret())
+    .update(`rsvp|${payload}`)
+    .digest('hex')
+    .slice(0, 40);
+  return `${payload}.${mac}`;
+}
+
+export function verifyRollCallRsvpToken(token) {
+  const clean = String(token || '').trim();
+  const dotIdx = clean.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const payload = clean.slice(0, dotIdx);
+  const sig = clean.slice(dotIdx + 1);
+  if (!/^[A-Za-z0-9_-]{8,600}$/.test(payload) || !/^[a-f0-9]{40}$/.test(sig)) return null;
+  const expected = crypto
+    .createHmac('sha256', getGrowthTokenSecret())
+    .update(`rsvp|${payload}`)
+    .digest('hex')
+    .slice(0, 40);
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (typeof parsed.id !== 'string' || !parsed.id.trim() || parsed.id.length > 120) return null;
+    const cleanCode = String(parsed.c || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,24}$/.test(cleanCode)) return null;
+    if (!Number.isFinite(Number(parsed.exp)) || Number(parsed.exp) <= Date.now()) return null;
+    return {
+      leadId: parsed.id.trim(),
+      tableCode: cleanCode,
+      expiresAt: Number(parsed.exp),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function hashHostPin(rawPin) {
   const clean = typeof rawPin === 'string' ? rawPin.trim() : '';
   if (clean.length < 4 || clean.length > 32) return null;
-  return crypto.createHash('sha256').update(clean, 'utf8').digest('hex');
+  const salt = crypto.randomBytes(8).toString('hex');
+  const digest = crypto.createHash('sha256').update(`${salt}:${clean}`, 'utf8').digest('hex');
+  return `sha256$${salt}$${digest}`;
 }
 
 export function isValidAssistantPin(rawPin) {
@@ -165,14 +240,41 @@ export function hashAssistantPin(rawPin) {
   return hashHostPin(clean);
 }
 
-export function verifyHostPin(candidatePin, expectedSha256Hex) {
-  const candDigest = hashHostPin(candidatePin);
-  if (!candDigest || typeof expectedSha256Hex !== 'string' || !expectedSha256Hex) return false;
-  const a = Buffer.from(candDigest, 'utf8');
-  const b = Buffer.from(expectedSha256Hex, 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+export function verifyHostPin(candidatePin, storedHash) {
+  const clean = typeof candidatePin === 'string' ? candidatePin.trim() : '';
+  if (clean.length < 4 || clean.length > 32 || typeof storedHash !== 'string' || !storedHash) {
+    return false;
+  }
+  const saltedMatch = /^sha256\$([a-f0-9]{16})\$([a-f0-9]{64})$/i.exec(storedHash);
+  if (saltedMatch) {
+    const salt = saltedMatch[1].toLowerCase();
+    const expectedHex = saltedMatch[2].toLowerCase();
+    const candDigest = crypto.createHash('sha256').update(`${salt}:${clean}`, 'utf8').digest('hex');
+    const a = Buffer.from(candDigest, 'utf8');
+    const b = Buffer.from(expectedHex, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  if (/^[a-f0-9]{64}$/i.test(storedHash)) {
+    const legacyDigest = crypto.createHash('sha256').update(clean, 'utf8').digest('hex');
+    const a = Buffer.from(legacyDigest, 'utf8');
+    const b = Buffer.from(storedHash.toLowerCase(), 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  return false;
 }
 
 export function generateSeatRequestId(nowMs = Date.now()) {
   return `req_${Number(nowMs).toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+}
+
+export function sha256HexDigest(rawInput) {
+  return crypto
+    .createHash('sha256')
+    .update(String(rawInput ?? ''), 'utf8')
+    .digest('hex');
+}
+
+export function generateRandomHex(numBytes = 8) {
+  const safeBytes = Math.max(1, Math.min(64, Math.round(Number(numBytes) || 8)));
+  return crypto.randomBytes(safeBytes).toString('hex');
 }

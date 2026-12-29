@@ -86,6 +86,23 @@ const EMAIL_VERIFY_TYPES = new Set([
     'recovery',
 ]);
 
+const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
+
+function readStoredGrowthPartnerCode() {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw =
+            (window.localStorage && window.localStorage.getItem('sp_growth_dealer_code')) ||
+            (window.sessionStorage && window.sessionStorage.getItem('sp_growth_dealer_code')) ||
+            '';
+        const normalized = String(raw).trim().toUpperCase();
+        if (GROWTH_PARTNER_CODE_RE.test(normalized)) return normalized;
+    } catch {
+        /* storage unavailable in private / sandboxed contexts */
+    }
+    return null;
+}
+
 export default function AuthCallback() {
     const router = useRouter();
     const [status, setStatus] = useState('Verifying…');
@@ -483,6 +500,7 @@ export default function AuthCallback() {
                     // alone); ensure-profile gives everyone else a unique
                     // Player handle they can change in Edit Profile.
                     const username = meta.poker_alias || meta.preferred_username || null;
+                    const storedDealerReferralCode = readStoredGrowthPartnerCode();
 
                     const resp = await fetch('/api/auth/ensure-profile', {
                         method: 'POST',
@@ -497,6 +515,7 @@ export default function AuthCallback() {
                             username,
                             avatar_url: meta.avatar_url || meta.picture || null,
                             metadata: meta,
+                            ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
                             // Defer owner signup alert until Step 6.4 UTM attribution and
                             // Step 6.6 / signup-details club-invite settlement finish so
                             // club-invited OAuth signups never trigger a false "No Club Joined" alert.
@@ -927,22 +946,30 @@ export default function AuthCallback() {
                     const expectedReferral = user.app_metadata?.signup_referral?.code || router.query.signup_referral;
                     if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
                     if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !expectedReferral && session?.access_token) {
+                        const storedDealerReferralCode = readStoredGrowthPartnerCode();
                         fetch('/api/auth/ensure-profile', {
                             method: 'POST',
                             keepalive: true,
                             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-                            body: JSON.stringify({ user_id: user.id }),
+                            body: JSON.stringify({
+                                user_id: user.id,
+                                ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
+                            }),
                         }).catch(() => null);
                     }
                     await router.replace(`/auth/signup?${params}`);
                     return;
                 }
                 if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !claimAttempted && session?.access_token) {
+                    const storedDealerReferralCode = readStoredGrowthPartnerCode();
                     fetch('/api/auth/ensure-profile', {
                         method: 'POST',
                         keepalive: true,
                         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-                        body: JSON.stringify({ user_id: user.id }),
+                        body: JSON.stringify({
+                            user_id: user.id,
+                            ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
+                        }),
                     }).catch(() => null);
                 }
                 const safeDest = typeof safeRedirectPath === 'function'

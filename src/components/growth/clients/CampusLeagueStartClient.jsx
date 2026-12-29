@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -62,6 +63,12 @@ export default function StartCampusLeaguePage() {
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
   const [discordCopied, setDiscordCopied] = useState(false);
+  const [rebookCode, setRebookCode] = useState('');
+  const [recurrenceRule, setRecurrenceRule] = useState('weekly');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const hydratedCodeRef = useRef('');
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -73,7 +80,61 @@ export default function StartCampusLeaguePage() {
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.city]);
+    if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
+      setStateCode(router.query.state.trim().toUpperCase());
+    }
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setTableCode(cleanCode);
+      setUnlocked(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) setCaptureToken(savedToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedTitle = body.table?.title || body.liveClock?.event_title || '';
+            if (savedTitle) setClubTitle(savedTitle);
+            const savedSeats = Number(body.maxSeats ?? body.table?.maxSeats ?? body.liveClock?.max_seats ?? 0);
+            if (Number.isFinite(savedSeats) && savedSeats >= 6) {
+              setFieldSize(Math.min(180, savedSeats));
+            }
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) setHydratedBlindLevels(blinds);
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+  ]);
 
   // 100 * sqrt(Field / Finish) Semester Leaderboard Preview
   const pointsPreview = useMemo(() => {
@@ -97,6 +158,11 @@ export default function StartCampusLeaguePage() {
     [fieldSize]
   );
 
+  const activeBlindLevels =
+    hydratedBlindLevels && hydratedBlindLevels.length > 0
+      ? hydratedBlindLevels
+      : turboPlan.blindLevels;
+
   const inviteLinks = useMemo(
     () =>
       buildGroupChatInviteLinks({
@@ -111,7 +177,7 @@ export default function StartCampusLeaguePage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -139,6 +205,7 @@ export default function StartCampusLeaguePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -157,6 +224,7 @@ export default function StartCampusLeaguePage() {
           onlineOptIn: true,
           ref,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -171,7 +239,7 @@ export default function StartCampusLeaguePage() {
             semesterWeeks,
             formula: '100 * sqrt(Field / Finish)',
             pointsPreview,
-            blindLevels: turboPlan.blindLevels,
+            blindLevels: activeBlindLevels,
           },
         }),
       });
@@ -205,6 +273,7 @@ export default function StartCampusLeaguePage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const cleanCircuit = circuitCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
       const normalizedCircuit = cleanCircuit
         ? cleanCircuit.startsWith('CIRCUIT-')
@@ -231,9 +300,10 @@ export default function StartCampusLeaguePage() {
           expectedPlayers: fieldSize,
           tableCount: turboPlan.tablesNeeded,
           durationHours: 2.5,
-          recurrenceRule: 'weekly',
+          recurrenceRule: recurrenceRule || 'weekly',
           maxSeats: fieldSize,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -242,7 +312,7 @@ export default function StartCampusLeaguePage() {
             semesterWeeks,
             formula: '100 * sqrt(Field / Finish)',
             pointsPreview,
-            blindLevels: turboPlan.blindLevels,
+            blindLevels: activeBlindLevels,
             isPublicLeague,
             circuitCode: normalizedCircuit || null,
             leagueCity: city || null,
@@ -282,6 +352,33 @@ export default function StartCampusLeaguePage() {
     }
   };
 
+  const handleResetRecurringRoster = async () => {
+    if (!tableCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Host Token Required On This Device To Reset Seat List.');
+        return;
+      }
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
+    }
+  };
+
   const copyDiscordInvite = async () => {
     try {
       if (navigator?.clipboard?.writeText) {
@@ -310,7 +407,7 @@ export default function StartCampusLeaguePage() {
 
   return (
     <>
-
+      <GrowthConversionBridge />
       <div
         style={{
           minHeight: '100vh',
@@ -606,7 +703,7 @@ export default function StartCampusLeaguePage() {
               {/* 2.5-HOUR WEEKNIGHT TURBO BLIND STRUCTURE */}
               <div>
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#cbd5e1', marginBottom: '8px' }}>
-                  {`2.5-Hour Weeknight Turbo Blind Clock (${turboPlan.blindLevels.length} Levels x ${turboPlan.levelMinutes}m)`}
+                  {`2.5-Hour Weeknight Turbo Blind Clock (${activeBlindLevels.length} Levels x ${turboPlan.levelMinutes}m)`}
                 </div>
                 <div
                   style={{
@@ -627,7 +724,7 @@ export default function StartCampusLeaguePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {turboPlan.blindLevels.map((lvl) => (
+                      {activeBlindLevels.map((lvl) => (
                         <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                           <td style={{ padding: '6px 10px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
                           <td style={{ padding: '6px 10px', fontWeight: 700 }}>
@@ -700,6 +797,9 @@ export default function StartCampusLeaguePage() {
                       city: city || undefined,
                       state: stateCode || undefined,
                       maxSeats: fieldSize,
+                      ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
+                      creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/campus-league',
                       ...resolveGrowthAttributionUtms({
                         query: router.query,
@@ -710,7 +810,7 @@ export default function StartCampusLeaguePage() {
                         semesterWeeks,
                         formula: '100 * sqrt(Field / Finish)',
                         pointsPreview,
-                        blindLevels: turboPlan.blindLevels,
+                        blindLevels: activeBlindLevels,
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -939,6 +1039,34 @@ export default function StartCampusLeaguePage() {
                         Open Online Weeknight Table
                       </a>
                     </div>
+
+                    {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                      <div style={{ marginTop: '12px', display: 'grid', gap: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={resetRosterLoading}
+                          onClick={handleResetRecurringRoster}
+                          style={{
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: '#1d4ed8',
+                            color: '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: resetRosterLoading ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                        </button>
+                        {resetRosterMsg && (
+                          <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                            {resetRosterMsg}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <form onSubmit={handleStep2Submit} style={{ display: 'grid', gap: '10px' }}>

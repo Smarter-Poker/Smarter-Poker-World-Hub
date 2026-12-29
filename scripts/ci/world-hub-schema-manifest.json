@@ -6461,6 +6461,7 @@
     "growth_dealer_ambassadors": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "converted_referral_users",
         "created_at",
         "dealer_code",
         "display_name",
@@ -6560,12 +6561,14 @@
         "converted_at",
         "created_at",
         "event_month",
+        "hourly_digest_included_at",
         "id",
         "language",
         "lead_tier",
         "matched_venue_name",
         "matched_venue_slug",
         "messaged_at",
+        "morning_playbook_included_at",
         "next_anniversary_remind_at",
         "normalized_handle",
         "outreach_message",

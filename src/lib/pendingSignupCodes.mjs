@@ -115,14 +115,18 @@ export function refFromRedirect(redirect) {
 
 const PLAYER_NUMBER = /^[0-9]{1,9}$/;
 const CREW_CODE = /^[A-Z0-9]{1,16}-[A-Z0-9]{1,16}$/;
+const GROWTH_TABLE_OR_PARTNER_CODE = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR|DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 
 /**
  * Is this sign-up code a referral rather than a promo code? A referral is a
  * player number (digits) or a Referral Crew code (SP-56737B, always with a
- * dash). No promo code contains a dash or is all digits.
+ * dash). Growth table codes (HG-*, BL-*, CR-*, etc.) and partner codes
+ * (DEALER-*, CREATOR-*) use dashes for organizer attribution, never Crew
+ * signup referral locks. No promo code contains a dash or is all digits.
  */
 export function isReferralInput(code) {
     const c = String(code || '').trim().toUpperCase();
+    if (GROWTH_TABLE_OR_PARTNER_CODE.test(c)) return false;
     return (PLAYER_NUMBER.test(c) && Number(c) > 0) || CREW_CODE.test(c);
 }
 

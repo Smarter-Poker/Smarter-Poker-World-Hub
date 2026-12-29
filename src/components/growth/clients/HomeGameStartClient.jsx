@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { supabase } from '../../../lib/supabase';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
@@ -116,9 +117,15 @@ export default function StartHomeGamePage() {
   // Group-Chat Share & Roster Importer State
   const [discordCopied, setDiscordCopied] = useState(false);
   const [rosterText, setRosterText] = useState('');
+  const [optedInConfirmed, setOptedInConfirmed] = useState(true);
   const [rosterImporting, setRosterImporting] = useState(false);
   const [rosterResult, setRosterResult] = useState(null);
   const [rosterError, setRosterError] = useState('');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [bragShareCopied, setBragShareCopied] = useState(false);
+  const hydratedCodeRef = useRef('');
 
   // Rainout Rescue & Podium 9:16 Brag Card Modal State
   const [fillWithAiHorses, setFillWithAiHorses] = useState(true);
@@ -178,11 +185,23 @@ export default function StartHomeGamePage() {
           if (Number.isFinite(saved.secondsLeft) && saved.secondsLeft > 0) {
             setSecondsLeft(saved.secondsLeft);
           }
-          if (typeof saved.tableCode === 'string' && saved.tableCode) setTableCode(saved.tableCode);
-          if (typeof saved.captureToken === 'string' && saved.captureToken) {
+          const urlParams = new URLSearchParams(window.location.search || '');
+          const incomingUrlCode = (urlParams.get('rebook') || urlParams.get('code') || '').trim().toUpperCase();
+          const hasValidUrlCode = Boolean(incomingUrlCode && /^[A-Z0-9-]{4,20}$/i.test(incomingUrlCode));
+          if (!hasValidUrlCode) {
+            if (typeof saved.tableCode === 'string' && saved.tableCode) setTableCode(saved.tableCode);
+            if (typeof saved.captureToken === 'string' && saved.captureToken) {
+              setCaptureToken(saved.captureToken);
+            }
+            if (saved.clockUnlocked || saved.tableCode) setClockUnlocked(true);
+          } else if (
+            typeof saved.tableCode === 'string' &&
+            saved.tableCode.toUpperCase() === incomingUrlCode &&
+            typeof saved.captureToken === 'string' &&
+            saved.captureToken
+          ) {
             setCaptureToken(saved.captureToken);
           }
-          if (saved.clockUnlocked || saved.tableCode) setClockUnlocked(true);
           if (typeof saved.displayName === 'string') setDisplayName(saved.displayName);
           if (typeof saved.organizationName === 'string') setOrganizationName(saved.organizationName);
           if (typeof saved.city === 'string' && saved.city) setCity(saved.city);
@@ -205,13 +224,70 @@ export default function StartHomeGamePage() {
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-    if (typeof router.query.rebook === 'string' && router.query.rebook.trim()) {
-      const cleanRebook = router.query.rebook.trim().toUpperCase();
-      setRebookCode(cleanRebook);
-      setTableCode((prev) => prev || cleanRebook);
-      setClockUnlocked(true);
+    if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
+      setStateCode(router.query.state.trim().toUpperCase());
     }
-  }, [router.isReady, router.query.lang, router.query.city, router.query.rebook]);
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setTableCode(cleanCode);
+      setClockUnlocked(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) {
+            setCaptureToken(savedToken);
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedTitle = body.table?.title || body.liveClock?.event_title || '';
+            if (savedTitle) setOrganizationName(savedTitle);
+            const savedSeats = Number(body.maxSeats ?? body.table?.maxSeats ?? body.liveClock?.max_seats ?? 0);
+            if (Number.isFinite(savedSeats) && savedSeats >= 2) {
+              setMaxSeats(Math.min(180, savedSeats));
+              setPlayers(Math.max(4, Math.min(90, savedSeats)));
+            }
+            if (Number.isFinite(Number(body.seatsTaken)) && Number(body.seatsTaken) >= 0) {
+              setSeatsTaken(Number(body.seatsTaken));
+            }
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) {
+              setHydratedBlindLevels(blinds);
+              setSecondsLeft((blinds[0]?.minutes || 20) * 60);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+  ]);
 
   const plan = useMemo(
     () =>
@@ -224,6 +300,11 @@ export default function StartHomeGamePage() {
       }),
     [players, buyIn, durationHours, smallestChip, rebuysExpected]
   );
+
+  const activeBlindLevels =
+    hydratedBlindLevels && hydratedBlindLevels.length > 0
+      ? hydratedBlindLevels
+      : plan.blindLevels;
 
   // Persist Offline Basement Mode state (`sp_hg_clock_v2`)
   useEffect(() => {
@@ -292,8 +373,8 @@ export default function StartHomeGamePage() {
           return Math.max(60, bombPotIntervalMinutes * 60);
         }
         setCurrentLevelIdx((idx) => {
-          const nextIdx = Math.min(plan.blindLevels.length - 1, idx + 1);
-          const nextLevel = plan.blindLevels[nextIdx] || plan.blindLevels[plan.blindLevels.length - 1];
+          const nextIdx = Math.min(activeBlindLevels.length - 1, idx + 1);
+          const nextLevel = activeBlindLevels[nextIdx] || activeBlindLevels[activeBlindLevels.length - 1];
           setSecondsLeft((nextLevel?.minutes || 20) * 60);
           if (soundEnabledRef.current && nextLevel) {
             playBlindClockChime('level_up');
@@ -311,7 +392,7 @@ export default function StartHomeGamePage() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [clockRunning, gameMode, bombPotIntervalMinutes, plan.blindLevels]);
+  }, [clockRunning, gameMode, bombPotIntervalMinutes, activeBlindLevels]);
 
   // Cleanup Realtime channel on unmount
   useEffect(() => {
@@ -364,8 +445,8 @@ export default function StartHomeGamePage() {
         cash_stakes: cashStakes,
         bombPotIntervalMinutes,
         bomb_pot_interval_minutes: bombPotIntervalMinutes,
-        blindStructure: plan.blindLevels,
-        blind_structure: plan.blindLevels,
+        blindStructure: activeBlindLevels,
+        blind_structure: activeBlindLevels,
         payoutStructure: plan.payouts,
         payout_structure: plan.payouts,
         ...(clubArenaRescueUrl ? { clubArenaRescueUrl, club_arena_rescue_url: clubArenaRescueUrl } : {}),
@@ -425,6 +506,7 @@ export default function StartHomeGamePage() {
       gameMode,
       cashStakes,
       bombPotIntervalMinutes,
+      activeBlindLevels,
       plan,
     ]
   );
@@ -440,8 +522,8 @@ export default function StartHomeGamePage() {
   };
 
   const selectLevel = (idx) => {
-    const clamped = Math.max(0, Math.min(plan.blindLevels.length - 1, idx));
-    const lvl = plan.blindLevels[clamped];
+    const clamped = Math.max(0, Math.min(activeBlindLevels.length - 1, idx));
+    const lvl = activeBlindLevels[clamped];
     const nextSecs = (lvl?.minutes || 20) * 60;
     setCurrentLevelIdx(clamped);
     setSecondsLeft(nextSecs);
@@ -452,18 +534,21 @@ export default function StartHomeGamePage() {
     });
   };
 
-  const activeLevel = plan.blindLevels[currentLevelIdx] || plan.blindLevels[0];
-  const nextLevel = plan.blindLevels[currentLevelIdx + 1] || null;
+  const activeLevel = activeBlindLevels[currentLevelIdx] || activeBlindLevels[0];
+  const nextLevel = activeBlindLevels[currentLevelIdx + 1] || null;
 
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}`, {
-        margin: 3,
-        pixelSize: fullScreenClock ? 210 : 168,
-        darkColor: '#070b14',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}?src=qr_tent`,
+        {
+          margin: 3,
+          pixelSize: fullScreenClock ? 210 : 168,
+          darkColor: '#070b14',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
@@ -509,7 +594,7 @@ export default function StartHomeGamePage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -537,6 +622,7 @@ export default function StartHomeGamePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -554,6 +640,7 @@ export default function StartHomeGamePage() {
           onlineOptIn,
           ref,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -569,7 +656,7 @@ export default function StartHomeGamePage() {
             durationHours,
             smallestChip,
             rebuysExpected: plan.rebuysExpected,
-            blindLevels: plan.blindLevels,
+            blindLevels: activeBlindLevels,
             maxSeats,
             gameMode,
             cashStakes,
@@ -629,6 +716,7 @@ export default function StartHomeGamePage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -649,6 +737,7 @@ export default function StartHomeGamePage() {
           recurrenceWeekday: recurrenceRule === 'none' ? null : Number(recurrenceWeekday),
           maxSeats: Number(maxSeats) || 9,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -658,7 +747,7 @@ export default function StartHomeGamePage() {
             durationHours,
             smallestChip,
             rebuysExpected: plan.rebuysExpected,
-            blindLevels: plan.blindLevels,
+            blindLevels: activeBlindLevels,
             recurrenceRule,
             recurrenceWeekday: recurrenceRule === 'none' ? null : Number(recurrenceWeekday),
             maxSeats: Number(maxSeats) || 9,
@@ -716,14 +805,47 @@ export default function StartHomeGamePage() {
     }
   };
 
+  const handleResetRecurringRoster = async () => {
+    if (!tableCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Host Token Required On This Device To Reset Seat List.');
+        return;
+      }
+      setSeatsTaken(1);
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
+    }
+  };
+
   const handleImportRoster = async (e) => {
     e.preventDefault();
     if (!captureToken || !rosterText.trim()) return;
+    if (!optedInConfirmed) {
+      setRosterError('Please Confirm Contacts Opted In Before Importing.');
+      return;
+    }
     setRosterImporting(true);
     setRosterError('');
     setRosterResult(null);
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -734,7 +856,9 @@ export default function StartHomeGamePage() {
           vertical: 'home_games',
           rosterText,
           rawText: rosterText,
+          optedInConfirmed: true,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -843,7 +967,7 @@ export default function StartHomeGamePage() {
 
   return (
     <>
-
+      <GrowthConversionBridge />
       <div
         style={{
           minHeight: '100vh',
@@ -987,23 +1111,48 @@ export default function StartHomeGamePage() {
                 </div>
               </div>
 
-              <Link
-                href={`/tv/${encodeURIComponent(rebookCode)}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: '42px',
-                  padding: '0 16px',
-                  borderRadius: '10px',
-                  background: '#10b981',
-                  color: '#070b14',
-                  textDecoration: 'none',
-                  fontWeight: 900,
-                  fontSize: '13.5px',
-                }}
-              >
-                Open 4K TV Clock Display
-              </Link>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  disabled={resetRosterLoading}
+                  onClick={handleResetRecurringRoster}
+                  style={{
+                    minHeight: '42px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                    cursor: resetRosterLoading ? 'wait' : 'pointer',
+                  }}
+                >
+                  {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                </button>
+                <Link
+                  href={`/tv/${encodeURIComponent(rebookCode)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: '42px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    background: '#10b981',
+                    color: '#070b14',
+                    textDecoration: 'none',
+                    fontWeight: 900,
+                    fontSize: '13.5px',
+                  }}
+                >
+                  Open 4K TV Clock Display
+                </Link>
+              </div>
+              {resetRosterMsg && (
+                <div style={{ width: '100%', fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                  {resetRosterMsg}
+                </div>
+              )}
             </div>
           )}
 
@@ -1294,7 +1443,7 @@ export default function StartHomeGamePage() {
                     <button
                       type="button"
                       onClick={() => selectLevel(currentLevelIdx + 1)}
-                      disabled={currentLevelIdx >= plan.blindLevels.length - 1}
+                      disabled={currentLevelIdx >= activeBlindLevels.length - 1}
                       style={{
                         minHeight: '48px',
                         padding: '0 14px',
@@ -1304,8 +1453,8 @@ export default function StartHomeGamePage() {
                         color: '#e2e8f0',
                         fontWeight: 700,
                         fontSize: '14px',
-                        cursor: currentLevelIdx >= plan.blindLevels.length - 1 ? 'not-allowed' : 'pointer',
-                        opacity: currentLevelIdx >= plan.blindLevels.length - 1 ? 0.5 : 1,
+                        cursor: currentLevelIdx >= activeBlindLevels.length - 1 ? 'not-allowed' : 'pointer',
+                        opacity: currentLevelIdx >= activeBlindLevels.length - 1 ? 0.5 : 1,
                       }}
                     >
                       {tr('Next Level', 'Siguiente Nivel', 'Proximo Nivel')}
@@ -1802,6 +1951,37 @@ export default function StartHomeGamePage() {
                     >
                       Open 9:16 Brag Card Image
                     </a>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const shareUrl = `https://smarter.poker/table-scan/${encodeURIComponent(
+                          tableCode || 'HG-LIVE01'
+                        )}?src=brag_card`;
+                        try {
+                          if (navigator?.clipboard?.writeText) {
+                            await navigator.clipboard.writeText(shareUrl);
+                            setBragShareCopied(true);
+                            window.setTimeout(() => setBragShareCopied(false), 2800);
+                          }
+                        } catch {
+                          /* ignore */
+                        }
+                      }}
+                      style={{
+                        minHeight: '48px',
+                        padding: '0 16px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: '#081121',
+                        color: '#38bdf8',
+                        fontWeight: 800,
+                        fontSize: '13.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {bragShareCopied ? 'Copied Brag Card Link!' : 'Copy Brag Card Share Link'}
+                    </button>
                   </div>
                 </form>
 
@@ -2259,7 +2439,10 @@ export default function StartHomeGamePage() {
                       min="4"
                       max="90"
                       value={players}
-                      onChange={(e) => setPlayers(Number(e.target.value))}
+                      onChange={(e) => {
+                        setHydratedBlindLevels(null);
+                        setPlayers(Number(e.target.value));
+                      }}
                       style={{ width: '100%', minHeight: '48px', accentColor: '#10b981', cursor: 'pointer' }}
                     />
                   </div>
@@ -2284,7 +2467,10 @@ export default function StartHomeGamePage() {
                       max="8"
                       step="0.5"
                       value={durationHours}
-                      onChange={(e) => setDurationHours(Number(e.target.value))}
+                      onChange={(e) => {
+                        setHydratedBlindLevels(null);
+                        setDurationHours(Number(e.target.value));
+                      }}
                       style={{ width: '100%', minHeight: '48px', accentColor: '#00d4ff', cursor: 'pointer' }}
                     />
                   </div>
@@ -2360,7 +2546,10 @@ export default function StartHomeGamePage() {
                         <button
                           key={denom}
                           type="button"
-                          onClick={() => setSmallestChip(denom)}
+                          onClick={() => {
+                            setHydratedBlindLevels(null);
+                            setSmallestChip(denom);
+                          }}
                           style={{
                             minHeight: '48px',
                             borderRadius: '12px',
@@ -2455,9 +2644,9 @@ export default function StartHomeGamePage() {
                 <div style={{ marginTop: '18px' }}>
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1', marginBottom: '10px' }}>
                     {tr(
-                      `Generated Blind Schedule (${plan.blindLevels.length} Levels x ${plan.levelMinutes} Min)`,
-                      `Estructura De Ciegas (${plan.blindLevels.length} Niveles De ${plan.levelMinutes} Min)`,
-                      `Estrutura De Blinds (${plan.blindLevels.length} Niveis De ${plan.levelMinutes} Min)`
+                      `Generated Blind Schedule (${activeBlindLevels.length} Levels x ${plan.levelMinutes} Min)`,
+                      `Estructura De Ciegas (${activeBlindLevels.length} Niveles De ${plan.levelMinutes} Min)`,
+                      `Estrutura De Blinds (${activeBlindLevels.length} Niveis De ${plan.levelMinutes} Min)`
                     )}
                   </div>
                   <div
@@ -2479,7 +2668,7 @@ export default function StartHomeGamePage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {plan.blindLevels.map((lvl) => (
+                        {activeBlindLevels.map((lvl) => (
                           <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                             <td style={{ padding: '8px 12px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
                             <td style={{ padding: '8px 12px', fontWeight: 700 }}>
@@ -2563,6 +2752,9 @@ export default function StartHomeGamePage() {
                         city: city || undefined,
                         state: stateCode || undefined,
                         maxSeats,
+                        ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                        dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
+                        creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                         landingPath: router.asPath || '/start/home-game',
                         ...resolveGrowthAttributionUtms({
                           query: router.query,
@@ -2574,7 +2766,7 @@ export default function StartHomeGamePage() {
                           durationHours,
                           smallestChip,
                           rebuysExpected: plan.rebuysExpected,
-                          blindLevels: plan.blindLevels,
+                          blindLevels: activeBlindLevels,
                           maxSeats,
                           gameMode,
                           cashStakes,
@@ -3049,6 +3241,34 @@ export default function StartHomeGamePage() {
                         >
                           {step2Loading ? 'Saving Table Profile...' : 'Save Recurring Schedule & Table-Tent'}
                         </button>
+
+                        {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                          <div style={{ display: 'grid', gap: '6px' }}>
+                            <button
+                              type="button"
+                              disabled={resetRosterLoading}
+                              onClick={handleResetRecurringRoster}
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '12px',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                background: '#1d4ed8',
+                                color: '#f8fafc',
+                                fontWeight: 900,
+                                fontSize: '14px',
+                                cursor: resetRosterLoading ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                            </button>
+                            {resetRosterMsg && (
+                              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                                {resetRosterMsg}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </form>
 
@@ -3099,9 +3319,32 @@ export default function StartHomeGamePage() {
                         }}
                       />
 
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '8px 10px',
+                          borderRadius: '10px',
+                          background: '#081121',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          fontSize: '12.5px',
+                          color: '#cbd5e1',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={optedInConfirmed}
+                          onChange={(e) => setOptedInConfirmed(e.target.checked)}
+                          style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                        />
+                        <span>I Confirm Every Imported Player Contact Explicitly Opted In</span>
+                      </label>
+
                       <button
                         type="submit"
-                        disabled={rosterImporting || !rosterText.trim()}
+                        disabled={rosterImporting || !rosterText.trim() || !optedInConfirmed}
                         style={{
                           minHeight: '46px',
                           borderRadius: '10px',

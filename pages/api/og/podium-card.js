@@ -47,7 +47,75 @@ function cleanBoundedInt(raw, fallback = 0, min = 0, max = 1000000) {
   return Math.max(min, Math.min(max, n));
 }
 
-export function buildPodiumCardModel(searchParams) {
+const CODE_LOOKUP_RE = /^[A-Z0-9-]{4,24}$/;
+
+async function fetchPublicPodiumDataByCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!CODE_LOOKUP_RE.test(code)) return null;
+  const baseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const serviceKey = String(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  ).trim();
+  if (!baseUrl || !serviceKey) return null;
+
+  const headers = {
+    apikey: serviceKey,
+    ...(serviceKey.startsWith('eyJ') ? { Authorization: `Bearer ${serviceKey}` } : {}),
+    Accept: 'application/json',
+  };
+
+  try {
+    const signal = AbortSignal.timeout(2500);
+    const clockEndpoint = `${baseUrl}/rest/v1/growth_live_clocks?table_code=eq.${encodeURIComponent(
+      code
+    )}&select=table_code,event_title,podium_winners,total_entrants&limit=1`;
+    const standingsEndpoint = `${baseUrl}/rest/v1/growth_league_standings?league_code=eq.${encodeURIComponent(
+      code
+    )}&select=display_name,season_label,season_points,wins_count,podiums_count&order=season_points.desc,wins_count.desc,podiums_count.desc&limit=50`;
+
+    const [clockResp, standingsResp] = await Promise.all([
+      fetch(clockEndpoint, { method: 'GET', headers, signal }).catch(() => null),
+      fetch(standingsEndpoint, { method: 'GET', headers, signal }).catch(() => null),
+    ]);
+
+    const clockRows = clockResp && clockResp.ok ? await clockResp.json().catch(() => []) : [];
+    const standingsRows =
+      standingsResp && standingsResp.ok ? await standingsResp.json().catch(() => []) : [];
+
+    const clockRow = Array.isArray(clockRows) && clockRows[0] ? clockRows[0] : null;
+    const standings = Array.isArray(standingsRows) ? standingsRows : [];
+    if (!clockRow && standings.length === 0) return null;
+
+    const winners = Array.isArray(clockRow?.podium_winners) ? clockRow.podium_winners : [];
+    const pickClockWinner = (place, idx) => {
+      const hit = winners.find((w) => Number(w?.place) === place) ?? winners[idx];
+      if (!hit) return '';
+      if (typeof hit === 'string') return hit;
+      return String(hit.name || hit.displayName || hit.player || '');
+    };
+
+    const clockFirst = pickClockWinner(1, 0);
+    const clockSecond = pickClockWinner(2, 1);
+    const clockThird = pickClockWinner(3, 2);
+
+    return {
+      title: clockRow?.event_title || null,
+      clockFirst: clockFirst || null,
+      clockSecond: clockSecond || null,
+      clockThird: clockThird || null,
+      clockPlayers: Number(clockRow?.total_entrants) >= 2 ? Number(clockRow.total_entrants) : null,
+      leagueFirst: standings[0]?.display_name || null,
+      leagueSecond: standings[1]?.display_name || null,
+      leagueThird: standings[2]?.display_name || null,
+      leaguePlayers: standings.length >= 2 ? standings.length : null,
+      seasonLabel: standings[0]?.season_label || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildPodiumCardModel(searchParams, dbHydration = null) {
   const get = (k) => {
     if (!searchParams) return null;
     if (typeof searchParams.get === 'function') return searchParams.get(k);
@@ -58,7 +126,11 @@ export function buildPodiumCardModel(searchParams) {
   const rawMode = cleanCardText(get('mode'), '', 24).toLowerCase();
   if (rawMode === 'player_rank') {
     const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
-    const title = cleanCardText(get('title'), 'Smarter.Poker Season League', 64);
+    const title = cleanCardText(
+      get('title') || dbHydration?.title,
+      'Smarter.Poker Season League',
+      64
+    );
     const player = cleanCardText(get('player') || get('name'), 'League Contender', 44);
     const rank = cleanBoundedInt(get('rank'), 1, 1, 10000);
     const total = Math.max(rank, cleanBoundedInt(get('total') || get('players'), Math.max(rank, 28), 1, 10000));
@@ -101,17 +173,45 @@ export function buildPodiumCardModel(searchParams) {
 
   const isLeague = rawMode === 'league';
   const mode = isLeague ? 'league' : 'podium';
+  const dbFirst = isLeague
+    ? (dbHydration?.leagueFirst || dbHydration?.clockFirst)
+    : (dbHydration?.clockFirst || dbHydration?.leagueFirst);
+  const dbSecond = isLeague
+    ? (dbHydration?.leagueSecond || dbHydration?.clockSecond)
+    : (dbHydration?.clockSecond || dbHydration?.leagueSecond);
+  const dbThird = isLeague
+    ? (dbHydration?.leagueThird || dbHydration?.clockThird)
+    : (dbHydration?.clockThird || dbHydration?.leagueThird);
+  const dbPlayers = isLeague
+    ? (dbHydration?.leaguePlayers || dbHydration?.clockPlayers)
+    : (dbHydration?.clockPlayers || dbHydration?.leaguePlayers);
+
   const title = cleanCardText(
-    get('title'),
+    get('title') || dbHydration?.title,
     isLeague ? 'Season Poker League Standings' : 'Poker Night Official Results',
     64
   );
-  const first = cleanCardText(get('first') || get('leader'), isLeague ? 'Season Points Leader' : 'Champion', 44);
-  const second = cleanCardText(get('second'), isLeague ? '2nd In Season Points' : 'Runner-Up', 44);
-  const third = cleanCardText(get('third'), isLeague ? '3rd In Season Points' : 'Third Place', 44);
-  const players = cleanPlayersInt(get('players'), isLeague ? 28 : 9);
+  const first = cleanCardText(
+    get('first') || get('leader') || dbFirst,
+    isLeague ? 'Season Points Leader' : 'Champion',
+    44
+  );
+  const second = cleanCardText(
+    get('second') || dbSecond,
+    isLeague ? '2nd In Season Points' : 'Runner-Up',
+    44
+  );
+  const third = cleanCardText(
+    get('third') || dbThird,
+    isLeague ? '3rd In Season Points' : 'Third Place',
+    44
+  );
+  const players = cleanPlayersInt(
+    get('players') ?? (dbPlayers ? String(dbPlayers) : null),
+    isLeague ? 28 : 9
+  );
   const code = cleanCardText(get('code'), isLeague ? 'BL-SEASON' : 'HG-LIVE01', 20).toUpperCase();
-  const season = cleanCardText(get('season'), 'Active Season', 32);
+  const season = cleanCardText(get('season') || dbHydration?.seasonLabel, 'Active Season', 32);
 
   return {
     mode,
@@ -143,7 +243,16 @@ export function buildPodiumCardModel(searchParams) {
 export default async function handler(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const model = buildPodiumCardModel(searchParams);
+    const rawCode = String(searchParams.get('code') || '').trim().toUpperCase();
+    const hasExplicitWinners = Boolean(
+      searchParams.get('first') ||
+        searchParams.get('leader') ||
+        searchParams.get('second') ||
+        searchParams.get('third')
+    );
+    const dbHydration =
+      rawCode && !hasExplicitWinners ? await fetchPublicPodiumDataByCode(rawCode) : null;
+    const model = buildPodiumCardModel(searchParams, dbHydration);
 
     if (model.isPlayerRank) {
       const accentColor = model.inPlayoffPosition ? '#10b981' : '#38bdf8';
@@ -557,7 +666,7 @@ export default async function handler(req) {
               color: '#86DAFF',
               marginTop: 12,
             },
-            'Run Free TV Blind Clocks, QR Seat Check-Ins & Charity Nights At Smarter.Poker/Start'
+            'Run Free TV Blind Clocks, QR Seat Check-Ins & Charity Nights At Smarter.Poker/Start/Hub'
           )
         )
       ),

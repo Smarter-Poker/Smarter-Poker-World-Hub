@@ -28,26 +28,33 @@ import {
 } from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
 import { normalizePhoneE164 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
-const PARTNER_REFERRAL_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
+const DEALER_REFERRAL_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
+const PARTNER_REFERRAL_CODE_RE = DEALER_REFERRAL_RE;
 
 function extractDealerReferralCode(body, authUser) {
     const candidates = [
+        body?.dealerReferralCode,
+        body?.creatorReferralCode,
+        body?.dealer_referral_code,
+        body?.creator_referral_code,
         body?.creatorCode,
         body?.creator_code,
         body?.dealerCode,
         body?.dealer_code,
+        body?.metadata?.dealer_referral_code,
         body?.metadata?.creator_referral_code,
         body?.metadata?.creator_code,
-        body?.metadata?.dealer_referral_code,
+        body?.metadata?.dealer_code,
         body?.metadata?.referral_code,
+        authUser?.user_metadata?.dealer_referral_code,
         authUser?.user_metadata?.creator_referral_code,
         authUser?.user_metadata?.creator_code,
-        authUser?.user_metadata?.dealer_referral_code,
+        authUser?.user_metadata?.dealer_code,
         authUser?.user_metadata?.referral_code,
     ];
     for (const candidate of candidates) {
         const raw = String(candidate || '').trim().toUpperCase();
-        if (PARTNER_REFERRAL_CODE_RE.test(raw)) return raw;
+        if (DEALER_REFERRAL_RE.test(raw)) return raw;
     }
     return null;
 }
@@ -211,7 +218,7 @@ export default async function handler(req, res) {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, avatar_url, arena_avatar_url, birth_year, social_profile_completed, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
+              .select('id, username, full_name, email, phone, avatar_url, arena_avatar_url, birth_year, social_profile_completed, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -402,11 +409,15 @@ export default async function handler(req, res) {
               const phoneVerifiedNow = existingProfile.phone_verified === true;
 
               const partnerCodeForExisting = extractDealerReferralCode(body, authUser);
-              if ((!presenceFresh || partnerCodeForExisting) && (submittedEmail || authUser?.phone || partnerCodeForExisting)) {
+              const existingResolvedPhone = authUser?.phone || existingProfile?.phone || null;
+              if (
+                  (isBrandNew || !presenceFresh || Boolean(partnerCodeForExisting))
+                  && (submittedEmail || existingResolvedPhone || partnerCodeForExisting)
+              ) {
                   await linkGrowthLeadConversionBestEffort(getSupabase(), {
                       userId: user_id,
-                      email: submittedEmail,
-                      phone: authUser?.phone || null,
+                      email: submittedEmail || existingProfile?.email || null,
+                      phone: existingResolvedPhone,
                       dealerCode: partnerCodeForExisting,
                   });
               }

@@ -76,6 +76,23 @@ export const ALLOWED_LEAD_STATUSES = Object.freeze([
   'suppressed',
 ]);
 
+export const ALLOWED_SOCIAL_SOURCE_KINDS = Object.freeze([
+  'post',
+  'comment',
+  'group_post',
+  'listing',
+  'review',
+  'inbound_comment',
+  'inbound_keyword',
+  'rss_feed',
+  'charity_calendar',
+  'event_feed',
+  'streamer_directory',
+  'bar_prospect',
+  'youtube_comment',
+  'manual',
+]);
+
 export const ALLOWED_QR_SCAN_SURFACES = Object.freeze([
   'qr_tent',
   'tv_bug',
@@ -156,7 +173,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Partidas En Casa',
     labelPt: 'Home Games Em Casa',
     keyword: 'CLOCK',
-    altKeywords: ['HOME', 'RELOJ', 'RELOGIO'],
+    altKeywords: ['HOME', 'TIMER', 'BLINDS', 'RELOJ', 'RELOGIO'],
     startPath: '/start/home-game',
     codePrefix: 'HG',
     baseWhaleScore: 68,
@@ -187,7 +204,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Clubes De Poker',
     labelPt: 'Clubes De Poker',
     keyword: 'CLUB',
-    altKeywords: ['COMMANDER', 'ROOM', 'CLUBE'],
+    altKeywords: ['COMMANDER', 'ROOM', 'WAITLIST', 'CARDHOUSE', 'CLUBE'],
     startPath: '/start/poker-club',
     codePrefix: 'PC',
     baseWhaleScore: 88,
@@ -245,7 +262,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Jugadores Online',
     labelPt: 'Jogadores Online',
     keyword: 'PLAY',
-    altKeywords: ['ONLINE', 'PLO', 'FREEROLL', 'JUGAR', 'JOGAR'],
+    altKeywords: ['ONLINE', 'PLO', 'FREEROLL', 'ARENA', 'JUGAR', 'JOGAR'],
     startPath: '/start/play-online',
     codePrefix: 'OP',
     baseWhaleScore: 48,
@@ -274,7 +291,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Eventos De Casino Y Ligas De Bar',
     labelPt: 'Aluguel De Mesas E Ligas De Bar',
     keyword: 'PARTNER',
-    altKeywords: ['VENDOR', 'RENTALS', 'RENTAL', 'LEAGUE', 'EVENTOS'],
+    altKeywords: ['VENDOR', 'RENTALS', 'RENTAL', 'LEAGUE', 'CASINONIGHT', 'EVENTOS'],
     startPath: '/start/casino-vendor',
     codePrefix: 'VN',
     baseWhaleScore: 95,
@@ -302,7 +319,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Clubes Universitarios Y Corporativos',
     labelPt: 'Clubes Universitarios E Corporativos',
     keyword: 'CAMPUS',
-    altKeywords: ['COLLEGE', 'TEAM', 'LIGA', 'FACULDADE', 'ATLETICA'],
+    altKeywords: ['COLLEGE', 'TEAM', 'OFFICE', 'LIGA', 'FACULDADE', 'ATLETICA'],
     startPath: '/start/campus-league',
     codePrefix: 'CC',
     baseWhaleScore: 80,
@@ -399,6 +416,34 @@ for (const cfg of Object.values(VERTICAL_CONFIG)) {
   }
 }
 
+const GENERIC_CONVERSATIONAL_KEYWORDS = new Set([
+  'PLAY',
+  'HOME',
+  'CLUB',
+  'ROOM',
+  'BAR',
+  'TEAM',
+  'ONLINE',
+  'PLO',
+  'YOUTUBE',
+  'TWITCH',
+  'STREAM',
+  'LEAGUE',
+]);
+
+const COMMENT_TRIGGER_VERBS = new Set([
+  'COMMENT',
+  'REPLY',
+  'SEND',
+  'DM',
+  'NEED',
+  'WANT',
+  'LINK',
+  'KEYWORD',
+  'SETUP',
+  'TOOL',
+]);
+
 export function matchCommentKeyword(commentText) {
   const raw = String(commentText || '').trim();
   if (!raw || raw.length > 500) return null;
@@ -407,13 +452,24 @@ export function matchCommentKeyword(commentText) {
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase();
   const tokens = normalized.split(/[^A-Z0-9]+/).filter(Boolean);
-  for (const token of tokens) {
-    if (KEYWORD_TO_VERTICAL.has(token)) {
-      return {
-        keyword: token,
-        vertical: KEYWORD_TO_VERTICAL.get(token),
-      };
+  const isLongConversational = tokens.length > 5;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (!KEYWORD_TO_VERTICAL.has(token)) continue;
+    if (isLongConversational && GENERIC_CONVERSATIONAL_KEYWORDS.has(token)) {
+      let hasPrecedingTriggerVerb = false;
+      for (let j = 0; j < i; j += 1) {
+        if (COMMENT_TRIGGER_VERBS.has(tokens[j])) {
+          hasPrecedingTriggerVerb = true;
+          break;
+        }
+      }
+      if (!hasPrecedingTriggerVerb) continue;
     }
+    return {
+      keyword: token,
+      vertical: KEYWORD_TO_VERTICAL.get(token),
+    };
   }
   return null;
 }
@@ -448,10 +504,12 @@ const PREFIX_TO_VERTICAL = Object.freeze({
   HG: 'home_games',
   PC: 'poker_clubs',
   CH: 'charities',
+  CP: 'charities',
   OP: 'online_players',
   CV: 'casino_vendors',
   VN: 'casino_vendors',
   CC: 'college_corporate',
+  CM: 'college_corporate',
   BL: 'bar_leagues',
   CR: 'creators',
 });
@@ -1305,6 +1363,7 @@ export function extractSocialCommentEvents(payload) {
           commenterId: val.from?.id ? String(val.from.id) : null,
           commenterHandle: val.from?.username ? String(val.from.username) : 'ig_commenter',
           mediaId: val.media?.id ? String(val.media.id) : null,
+          permalinkUrl: sanitizeHttpUrl(val.permalink_url || val.media?.permalink) || null,
         });
         continue;
       }
@@ -1323,6 +1382,7 @@ export function extractSocialCommentEvents(payload) {
           commenterId: val.from?.id ? String(val.from.id) : null,
           commenterHandle: val.from?.name ? String(val.from.name) : 'fb_commenter',
           mediaId: val.post_id ? String(val.post_id) : null,
+          permalinkUrl: sanitizeHttpUrl(val.permalink_url || val.post?.permalink_url) || null,
         });
       }
     }
@@ -1968,6 +2028,58 @@ const B2B_TIER_RANKS = Object.freeze({
   government_gov: 4,
 });
 
+const SYNTHETIC_TOKEN_RE = /(?:^|[^a-z0-9])probe-|postdeploy|crest_cert/i;
+
+export function isSyntheticOrInternalEmailDomain(rawDomain = '') {
+  const d = String(rawDomain || '').trim().toLowerCase().replace(/\.+$/, '');
+  if (!d) return false;
+  if (d === 'smarter.poker' || d.endsWith('.smarter.poker')) return true;
+  if (d === 'hydra.bot' || d.endsWith('.hydra.bot')) return true;
+  if (d === 'mail.tm' || d.endsWith('.mail.tm')) return true;
+  if (d.startsWith('example.') || d.includes('.example.')) return true;
+  if (d.endsWith('.invalid') || d.endsWith('.local')) return true;
+  return false;
+}
+
+export function isSyntheticOrInternalLeadContact({
+  email = '',
+  displayName = '',
+  organizationName = '',
+  userId = null,
+  ownerUserId = null,
+} = {}) {
+  if (
+    userId &&
+    ownerUserId &&
+    String(userId).trim() &&
+    String(userId).trim() === String(ownerUserId).trim()
+  ) {
+    return true;
+  }
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (cleanEmail) {
+    if (
+      cleanEmail.includes('@smarter.poker') ||
+      cleanEmail.includes('.smarter.poker') ||
+      cleanEmail.includes('@audit.smarter.poker') ||
+      cleanEmail.includes('@example.') ||
+      cleanEmail.endsWith('.invalid') ||
+      cleanEmail.endsWith('.local') ||
+      cleanEmail.includes('@hydra.bot') ||
+      cleanEmail.includes('@mail.tm')
+    ) {
+      return true;
+    }
+    const atIdx = cleanEmail.lastIndexOf('@');
+    const domain = atIdx > 0 ? cleanEmail.slice(atIdx + 1) : '';
+    if (isSyntheticOrInternalEmailDomain(domain)) return true;
+    if (SYNTHETIC_TOKEN_RE.test(cleanEmail)) return true;
+  }
+  if (SYNTHETIC_TOKEN_RE.test(String(displayName || ''))) return true;
+  if (SYNTHETIC_TOKEN_RE.test(String(organizationName || ''))) return true;
+  return false;
+}
+
 export function rankB2BDomainTier(tier) {
   return B2B_TIER_RANKS[String(tier || '').trim().toLowerCase()] ?? 0;
 }
@@ -1983,7 +2095,9 @@ export function classifyEmailDomainTier(email = '') {
   let b2bDomainTier = 'freemail';
   if (emailDomain && emailDomain.includes('.')) {
     const rootLabel = emailDomain.split('.')[0] || '';
-    if (/\.(gov|mil)(\.[a-z]{2})?$/i.test(emailDomain) || /\.gob\.[a-z]{2}$/i.test(emailDomain)) {
+    if (isSyntheticOrInternalEmailDomain(emailDomain)) {
+      b2bDomainTier = 'freemail';
+    } else if (/\.(gov|mil)(\.[a-z]{2})?$/i.test(emailDomain) || /\.gob\.[a-z]{2}$/i.test(emailDomain)) {
       b2bDomainTier = 'government_gov';
     } else if (/\.edu(\.[a-z]{2})?$/i.test(emailDomain) || /\.ac\.[a-z]{2}$/i.test(emailDomain)) {
       b2bDomainTier = 'education_edu';
@@ -2003,19 +2117,25 @@ export function classifyB2BDomainAndScore({
   vertical = 'home_games',
   roleType = 'player',
   organizationName = '',
+  displayName = '',
   expectedPlayers = null,
   tableCount = null,
   stepCompleted = 1,
   matchedVenue = null,
 } = {}) {
   const { emailDomain, b2bDomainTier } = classifyEmailDomainTier(email);
+  const isSynthetic =
+    isSyntheticOrInternalEmailDomain(emailDomain) ||
+    isSyntheticOrInternalLeadContact({ email, displayName, organizationName });
 
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   let score = cfg.baseWhaleScore || 55;
 
-  if (b2bDomainTier === 'nonprofit_org') score += 14;
-  else if (b2bDomainTier === 'corporate_custom') score += 12;
-  else if (b2bDomainTier === 'education_edu' || b2bDomainTier === 'government_gov') score += 10;
+  if (!isSynthetic) {
+    if (b2bDomainTier === 'nonprofit_org') score += 14;
+    else if (b2bDomainTier === 'corporate_custom') score += 12;
+    else if (b2bDomainTier === 'education_edu' || b2bDomainTier === 'government_gov') score += 10;
+  }
 
   const cleanRole = String(roleType || '').trim().toLowerCase();
   const isOrganizerRole = ORGANIZER_ROLE_TYPES.has(cleanRole);
@@ -2049,14 +2169,16 @@ export function classifyB2BDomainAndScore({
   if (safeStep >= 2) score += 5;
 
   const whaleScore = Math.max(0, Math.min(100, Math.round(score)));
-  const isNonFreemailB2B = Boolean(emailDomain && b2bDomainTier !== 'freemail');
-  const isWhaleAlertEligible = Boolean(
-    WHALE_ALERT_VERTICALS.has(vertical) ||
-      isNonFreemailB2B ||
-      hasMatchedVenue ||
-      (Number.isFinite(numPlayers) && numPlayers >= 20) ||
-      (safeStep >= 2 && (isOrganizerRole || cleanOrg.length >= 2))
-  );
+  const isNonFreemailB2B = Boolean(emailDomain && b2bDomainTier !== 'freemail' && !isSynthetic);
+  const isWhaleAlertEligible = isSynthetic
+    ? false
+    : Boolean(
+        WHALE_ALERT_VERTICALS.has(vertical) ||
+          isNonFreemailB2B ||
+          hasMatchedVenue ||
+          (Number.isFinite(numPlayers) && numPlayers >= 20) ||
+          (safeStep >= 2 && (isOrganizerRole || cleanOrg.length >= 2))
+      );
 
   return {
     emailDomain,
@@ -2319,18 +2441,35 @@ export function projectCapturedLeadRow(row) {
       ? row.dealer_referral_code.toUpperCase()
       : null);
 
+  const rawColTriage = typeof row.triage_status === 'string' ? row.triage_status.trim() : '';
+  const normalizedColTriage = rawColTriage === 'snooze_7d' ? 'snoozed' : rawColTriage;
+  const normalizedTcTriage = tc.triageStatus === 'snooze_7d' ? 'snoozed' : (tc.triageStatus || '');
+  const resolvedTriageStatus =
+    normalizedColTriage === 'suppressed' || normalizedTcTriage === 'suppressed'
+      ? 'suppressed'
+      : normalizedColTriage === 'converted' ||
+          normalizedTcTriage === 'converted' ||
+          (row.converted_user_id && (!normalizedTcTriage || normalizedTcTriage === 'new'))
+        ? 'converted'
+        : (normalizedColTriage && normalizedColTriage !== 'new' ? normalizedColTriage : '') ||
+          normalizedTcTriage ||
+          normalizedColTriage ||
+          'new';
+
   return {
     ...row,
     vertical: resolvedVertical,
     role_type: resolvedRole,
     email_domain: tc.emailDomain ?? null,
     b2b_domain_tier: tc.b2bDomainTier ?? 'freemail',
-    whale_score: Number.isFinite(Number(tc.whaleScore)) ? Number(tc.whaleScore) : cfg.baseWhaleScore,
+    whale_score: Number.isFinite(Number(tc.whaleScore ?? row.whale_score))
+      ? Number(tc.whaleScore ?? row.whale_score)
+      : cfg.baseWhaleScore,
     matched_venue_id: tc.matchedVenueId ?? null,
     matched_venue_name: tc.matchedVenueName ?? null,
     creator_referral_code: creatorCode,
     calculator_payload: tc.calculatorPayload ?? null,
-    triage_status: tc.triageStatus || (row.converted_user_id ? 'converted' : 'new'),
+    triage_status: resolvedTriageStatus,
     triage_snoozed_until: tc.triageSnoozedUntil ?? null,
     demo_preferred_window: tc.demoPreferredWindow ?? null,
     demo_requested_at: tc.demoRequestedAt ?? null,
@@ -2920,8 +3059,8 @@ export function projectSocialLeadRow(row) {
     urgencyBadgeLabel,
     urgency_tag: urgencyTag,
     approval_draft_text: meta.approvalDraftText || buildGovernanceSafeSocialDraft(enrichedBase),
-    hourly_digest_included_at: meta.hourlyDigestIncludedAt || null,
-    morning_playbook_included_at: meta.morningPlaybookIncludedAt || null,
+    hourly_digest_included_at: row.hourly_digest_included_at || meta.hourlyDigestIncludedAt || null,
+    morning_playbook_included_at: row.morning_playbook_included_at || meta.morningPlaybookIncludedAt || null,
     triage_status:
       meta.triageStatus ||
       (row.status === 'suppressed'

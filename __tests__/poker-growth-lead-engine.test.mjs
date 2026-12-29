@@ -1852,3 +1852,635 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
     assert.equal(optOutParsed.leagues[0].qrScansTotal, 14);
   }
 });
+
+test('Phase 7 End-to-End Notifications, Links, Wiring & Forensic Root-Cause Hardening (#52-#63)', async () => {
+  const vm = await import('node:vm');
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const receipts = await import('../src/lib/growth/growthReceiptDelivery.server.mjs');
+  const { isReferralInput } = await import('../src/lib/pendingSignupCodes.mjs');
+  const { buildAdminMfaHref } = await import('../src/lib/admin/adminClientFetch.js');
+  const { resolveNotificationRoute } = await import('../src/lib/notificationRoute.js');
+  const { buildHtml, buildText } = await import('../src/lib/dailyDigest/render.mjs');
+
+  // 0. Phase 7 migration explicit table access & SQL contract audit
+  const p7MigrationPath = join(
+    REPO_ROOT,
+    'supabase/migrations/20261229192656_poker_growth_lead_engine_phase7.sql'
+  );
+  assert.equal(existsSync(p7MigrationPath), true, 'Phase 7 SQL migration must exist');
+  const p7MigrationAudit = auditMigration(readFileSync(p7MigrationPath, 'utf8'));
+  assert.deepEqual(p7MigrationAudit, [], 'Phase 7 SQL migration must pass explicit table access law');
+
+  // 1. #52: Growth table/partner codes never trip isReferralInput or lock /auth/signup?ref=
+  for (const growthCode of [
+    'HG-88K9P2',
+    'PC-88K9P2',
+    'CH-88K9P2',
+    'CP-88K9P2',
+    'OP-88K9P2',
+    'CV-88K9P2',
+    'VN-88K9P2',
+    'CC-88K9P2',
+    'CM-88K9P2',
+    'BL-88K9P2',
+    'CR-88K9P2',
+    'DEALER-88K9P2',
+    'CREATOR-88K9P2',
+  ]) {
+    assert.equal(
+      isReferralInput(growthCode),
+      false,
+      `${growthCode} is a growth table/partner code and must never lock /auth/signup referral validation`
+    );
+  }
+  assert.equal(isReferralInput('1'), true);
+  assert.equal(isReferralInput('12345'), true);
+  assert.equal(isReferralInput('SP-56737B'), true);
+
+  const growthLinkScanTargets = [
+    'src/lib/growth/growthEventLifecycle.server.mjs',
+    'src/components/growth/clients/TableScanClient.jsx',
+    'src/components/growth/clients/TvSpectatorClient.jsx',
+    'src/components/growth/clients/LeagueStandingsClient.jsx',
+    'src/components/growth/clients/CharityEventClient.jsx',
+    'src/components/growth/clients/CreatorStartClient.jsx',
+    'src/components/growth/clients/EmbedHomeGameClockClient.jsx',
+    'src/components/growth/clients/EmbedLeagueStandingsClient.jsx',
+  ];
+  for (const rel of growthLinkScanTargets) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.equal(
+      src.includes('/auth/signup?ref='),
+      false,
+      `${rel} must use /auth/signup?table= instead of /auth/signup?ref= for table codes`
+    );
+  }
+
+  // 2. #53: 09:05 CT OpenClaw morning playbook schedule & 08:00-20:00 CT owner window (holding overnight)
+  const openclawSrc = readFileSync(join(REPO_ROOT, 'scripts/openclaw-cron-dispatcher.py'), 'utf8');
+  assert.match(openclawSrc, /growth-morning-playbook[\s\S]{0,200}hour=9,\s*minute=5/);
+  assert.match(openclawSrc, /['"]\/api\/cron\/live-reminders\?mode=growth-morning-playbook['"]:\s*55/);
+  assert.match(openclawSrc, /['"]\/api\/cron\/live-reminders\?mode=growth-harvester['"]:\s*55/);
+
+  const makePlaybookSb = () => ({
+    from() {
+      const q = {
+        select() { return q; },
+        eq() { return q; },
+        neq() { return q; },
+        in() { return q; },
+        is() { return q; },
+        gte() { return q; },
+        lte() { return q; },
+        order() { return q; },
+        limit: async () => ({ data: [], error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return q;
+    },
+  });
+
+  const overnightPlaybook = await lifecycle.runMorningLeadOutreachPlaybook(makePlaybookSb(), {
+    dry: false,
+    referenceDate: new Date('2026-12-29T08:00:00.000Z'), // 02:00 AM America/Chicago
+  });
+  assert.equal(overnightPlaybook.heldQuietHours, true, '02:00 AM CT must still hold morning playbook');
+
+  const eightAmPlaybook = await lifecycle.runMorningLeadOutreachPlaybook(makePlaybookSb(), {
+    dry: false,
+    referenceDate: new Date('2026-12-29T14:00:00.000Z'), // 08:00 AM America/Chicago
+  });
+  assert.equal(eightAmPlaybook.ok, true);
+  assert.notEqual(eightAmPlaybook.heldQuietHours, true, '08:00 AM CT must not hold internal owner morning playbook');
+
+  const nineOhFivePlaybook = await lifecycle.runMorningLeadOutreachPlaybook(makePlaybookSb(), {
+    dry: false,
+    referenceDate: new Date('2026-12-29T15:05:00.000Z'), // 09:05 AM America/Chicago
+  });
+  assert.equal(nineOhFivePlaybook.ok, true);
+  assert.notEqual(nineOhFivePlaybook.heldQuietHours, true, '09:05 AM CT must execute morning playbook cleanly');
+
+  // 3. #54: America/Chicago evening calendar guard (7:15 PM CT on Dec 29 must NOT fire recaps for tonight's Dec 29 event!)
+  const queriedEventDates = [];
+  const eveningLifecycleSb = {
+    from(tbl) {
+      const q = {
+        select() { return q; },
+        eq(col, val) {
+          if (tbl === 'growth_captured_leads' && col === 'event_date') queriedEventDates.push(val);
+          return q;
+        },
+        in() { return q; },
+        is() { return q; },
+        not() { return q; },
+        gte() { return q; },
+        lte() { return q; },
+        lt() { return q; },
+        order() { return q; },
+        limit: async () => ({ data: [], error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return q;
+    },
+  };
+  const eveningRunRes = await lifecycle.runGrowthEventLifecycle(eveningLifecycleSb, {
+    dryRun: true,
+    now: new Date('2026-12-30T01:15:00.000Z'), // 7:15 PM America/Chicago on 2026-12-29 (already Dec 30 in UTC!)
+  });
+  assert.equal(eveningRunRes.ok, true);
+  assert.equal(
+    queriedEventDates.includes('2026-12-28'),
+    true,
+    'At 7:15 PM CT on Dec 29 (01:15Z Dec 30), yesterdayIso for recaps must be 2026-12-28'
+  );
+  assert.equal(
+    queriedEventDates.includes('2026-12-29'),
+    false,
+    'At 7:15 PM CT on Dec 29, tonight event_date 2026-12-29 must NEVER be queried as yesterday recap'
+  );
+
+  // 4. #55: Step-2 Charity Event Kit bypasses 5-minute RECEIPT_COOLDOWN_MS & includes direct /tv/<CODE> link
+  const sentEmails = [];
+  const recentStep1Iso = new Date(Date.now() - 12_000).toISOString();
+  const receiptSb = {
+    from() {
+      const q = {
+        select() { return q; },
+        eq() { return q; },
+        in() { return q; },
+        update() { return q; },
+        limit: async () => ({ data: [], error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+        then: (done) => Promise.resolve({ data: [{ id: 'lead-step2-charity' }], error: null }).then(done),
+      };
+      return q;
+    },
+  };
+  const prevResendKey = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 're_fixture_not_a_secret';
+  try {
+    const step1Dup = await receipts.sendGrowthCaptureReceipt(receiptSb, {
+      leadId: '11111111-1111-4111-8111-111111111111',
+      vertical: 'charities',
+      tableCode: 'CH-STEP2T',
+      email: 'chair@austincharity.org',
+      step: 1,
+      existingLead: { receipt_sent_at: recentStep1Iso },
+      fetchImpl: async (_url, init) => {
+        sentEmails.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ id: 'em_1' }) };
+      },
+    });
+    assert.equal(step1Dup.skippedReason, 'cooldown_active', 'Duplicate Step-1 within 5 minutes must still honor cooldown');
+
+    const step2CharityKit = await receipts.sendGrowthCaptureReceipt(receiptSb, {
+      leadId: '11111111-1111-4111-8111-111111111111',
+      vertical: 'charities',
+      tableCode: 'CH-STEP2T',
+      email: 'chair@austincharity.org',
+      step: 2,
+      charitySlug: 'austin-rotary-gala-2027',
+      existingLead: { receipt_sent_at: recentStep1Iso },
+      fetchImpl: async (_url, init) => {
+        sentEmails.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ id: 'em_2' }) };
+      },
+    });
+    assert.equal(step2CharityKit.emailSent, true, 'Step-2 Charity Event Kit must bypass Step-1 cooldown');
+    assert.equal(sentEmails.length, 1);
+    assert.match(sentEmails[0].html, /\/charity\/austin-rotary-gala-2027/);
+    assert.match(sentEmails[0].html, /\/tv\/CH-STEP2T/);
+  } finally {
+    if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResendKey;
+  }
+
+  // 5. #57, #58, #59, #61, #62, #63: Salted PINs, Roll-Call tokens, Synthetic filtering, 7 Alt-Keywords, Admin MFA query, Live State URLs, Geo Allowlist & Daily Digest CTA
+  const saltedPin = tokens.hashHostPin('7391');
+  assert.match(saltedPin, /^sha256\$[0-9a-f]{16}\$[0-9a-f]{64}$/, 'New Host PINs must use salted sha256$<salt>$<digest>');
+  assert.equal(tokens.verifyHostPin('7391', saltedPin), true);
+  assert.equal(tokens.verifyHostPin('0000', saltedPin), false);
+  const legacyUnsalted = createHash('sha256').update('7391', 'utf8').digest('hex');
+  assert.equal(tokens.verifyHostPin('7391', legacyUnsalted), true, 'Legacy unsalted PIN hashes must verify seamlessly');
+
+  const rollCallTok = tokens.issueRollCallRsvpToken({
+    leadId: '22222222-2222-4222-8222-222222222222',
+    tableCode: 'HG-ROLL01',
+  });
+  const verifiedRoll = tokens.verifyRollCallRsvpToken(rollCallTok);
+  assert.ok(verifiedRoll, 'Roll-call RSVP token must verify cleanly');
+  assert.equal(verifiedRoll.leadId, '22222222-2222-4222-8222-222222222222');
+  assert.equal(verifiedRoll.tableCode, 'HG-ROLL01');
+
+  assert.equal(engine.isSyntheticOrInternalLeadContact({ email: 'probe-1@audit.smarter.poker' }), true);
+  assert.equal(
+    engine.isSyntheticOrInternalLeadContact({
+      userId: '47965354-0e56-43ef-931c-ddaab82af765',
+      ownerUserId: '47965354-0e56-43ef-931c-ddaab82af765',
+    }),
+    true
+  );
+  assert.equal(engine.isSyntheticOrInternalLeadContact({ email: 'founder@texascardhouse.com' }), false);
+
+  for (const [kw, expectedVert] of [
+    ['TIMER', 'home_games'],
+    ['BLINDS', 'home_games'],
+    ['WAITLIST', 'poker_clubs'],
+    ['CARDHOUSE', 'poker_clubs'],
+    ['ARENA', 'online_players'],
+    ['CASINONIGHT', 'casino_vendors'],
+    ['OFFICE', 'college_corporate'],
+  ]) {
+    const m = matchCommentKeyword(kw);
+    assert.ok(m && m.vertical === expectedVert, `Alt-keyword ${kw} must route to ${expectedVert}`);
+  }
+  assert.equal(
+    matchCommentKeyword('I love playing poker at home with my cousins every holiday season'),
+    null,
+    'Long conversational sentence containing "home" without trigger verb must not false-trigger'
+  );
+
+  assert.equal(
+    buildAdminMfaHref(false, '/admin/growth-leads?tab=captured&lead=11111111-1111-4111-8111-111111111111'),
+    '/auth/mfa?stepUp=1&next=%2Fadmin%2Fgrowth-leads%3Ftab%3Dcaptured%26lead%3D11111111-1111-4111-8111-111111111111'
+  );
+  assert.equal(
+    resolveNotificationRoute({
+      type: 'lead_sms_reply',
+      data: { growth_lead_id: '11111111-1111-4111-8111-111111111111' },
+    }),
+    '/admin/growth-leads?tab=captured'
+  );
+
+  const adminClientSrc = readFileSync(
+    join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'),
+    'utf8'
+  );
+  assert.match(adminClientSrc, /adminFetch\(/);
+  assert.equal(adminClientSrc.includes('room-${idx}'), false, 'Orphaned room links must never fabricate room-0 slugs');
+  assert.equal(adminClientSrc.includes('mailto:${encodeURIComponent('), false, 'mailto recipient must never be percent-encoded');
+
+  for (const [stCode, liveAgencyUrl] of [
+    ['IL', 'https://tax.illinois.gov/questionsandanswers/answer.305.html'],
+    ['NY', 'https://gaming.ny.gov/charitable-gaming'],
+    ['RI', 'https://www.ri.gov/'],
+    ['TX', 'https://www.texasattorneygeneral.gov/divisions/charitable-trusts'],
+    ['WI', 'https://doa.wi.gov/'],
+  ]) {
+    const g = getStateCharityGuide(stCode);
+    assert.equal(g?.agencyUrl, liveAgencyUrl, `${stCode} agency URL must point to live 200 endpoint`);
+  }
+
+  const middlewareSrc = readFileSync(join(REPO_ROOT, 'middleware.ts'), 'utf8');
+  const geoBlocksJson = readFileSync(join(REPO_ROOT, 'config/geo-blocks.json'), 'utf8');
+  for (const publicGrowthPrefix of ['/charity', '/leagues', '/league/', '/tv/', '/table-scan/', '/table-tent/']) {
+    assert.ok(middlewareSrc.includes(publicGrowthPrefix), `middleware.ts must allowlist ${publicGrowthPrefix}`);
+    assert.ok(geoBlocksJson.includes(publicGrowthPrefix), `geo-blocks.json must allowlist ${publicGrowthPrefix}`);
+  }
+
+  const digestSample = {
+    report_date: '2026-12-29',
+    metrics: {},
+    attention: [],
+    growth_lead_engine: {
+      capturedToday: 4,
+      step2Today: 3,
+      convertedToday: 2,
+      creatorPartners: 5,
+      upcomingCharityReminders: [],
+      readyVenueClaims: [],
+    },
+  };
+  const digestHtml = buildHtml(digestSample);
+  const digestTxt = buildText(digestSample);
+  assert.match(digestHtml, /https:\/\/smarter\.poker\/admin\/growth-leads/);
+  assert.match(digestTxt, /https:\/\/smarter\.poker\/admin\/growth-leads/);
+
+  const tableScanPageSrc = readFileSync(join(REPO_ROOT, 'pages/table-scan/[code].js'), 'utf8');
+  assert.match(tableScanPageSrc, /delete copy\.host_pin_hash/);
+  assert.match(tableScanPageSrc, /delete copy\.assistant_pin_hash/);
+  assert.match(tableScanPageSrc, /delete safeMeta\.host_pin_hash/);
+
+  for (const funnelRel of [
+    'src/components/growth/clients/HomeGameStartClient.jsx',
+    'src/components/growth/clients/CharityPokerStartClient.jsx',
+    'src/components/growth/clients/CasinoVendorStartClient.jsx',
+  ]) {
+    const fSrc = readFileSync(join(REPO_ROOT, funnelRel), 'utf8');
+    assert.match(fSrc, /optedInConfirmed:\s*true/, `${funnelRel} roster importer must send optedInConfirmed: true`);
+  }
+  const charityStartSrc = readFileSync(
+    join(REPO_ROOT, 'src/components/growth/clients/CharityPokerStartClient.jsx'),
+    'utf8'
+  );
+  assert.match(charityStartSrc, /plan\.netCharityRaise/);
+  const creatorStartSrc = readFileSync(
+    join(REPO_ROOT, 'src/components/growth/clients/CreatorStartClient.jsx'),
+    'utf8'
+  );
+  assert.match(creatorStartSrc, /inviteLinks\.whatsappUrl/);
+
+  // 6. VM Route Verification (#56 Host Takeover Protection, #59 Unsubscribe HEAD/HTML/POST-Confirm & Owner Immunity, #61 Roll-Call &rt= Seat Release, #62 fn_growth_record_qr_scan)
+  if (typeof vm.SourceTextModule === 'function') {
+    const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+    const homeGameSolvers = await import('../src/lib/home-games/homeGameSolvers.mjs');
+
+    const protectedTok = tokens.issueProgressiveCaptureToken('email:host@austinpoker.com', 'home_games');
+    const existingHostRow = {
+      id: '11111111-1111-4111-8111-111111111111',
+      vertical: 'home_games',
+      contact_key: 'email:host@austinpoker.com',
+      email: 'host@austinpoker.com',
+      table_code: 'HG-PROTEC',
+      referral_code: 'REF-PROTEC',
+      step_completed: 2,
+      capture_token_hash: protectedTok.tokenHash,
+      tool_config: { hostPinHash: saltedPin, customSetting: 'keep_me' },
+    };
+    const suppressionsWritten = [];
+    let rpcQrCalls = 0;
+    const rollGuests = [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        parent_table_code: 'HG-ROLL01',
+        table_code: 'HG-G1',
+        display_name: 'Confirmed Carl',
+        contact_key: 'table:HG-ROLL01:email:carl@example.com',
+        seat_status: 'confirmed',
+        created_at: '2026-12-29T18:00:00.000Z',
+      },
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        parent_table_code: 'HG-ROLL01',
+        table_code: 'HG-G2',
+        display_name: 'Waitlist Wanda',
+        contact_key: 'table:HG-ROLL01:email:wanda@example.com',
+        seat_status: 'waitlist',
+        created_at: '2026-12-29T18:05:00.000Z',
+      },
+    ];
+    let capturedTriageStatus = 'new';
+
+    const mockP7Sb = {
+      auth: {
+        admin: {
+          getUserById: async () => ({
+            data: { user: { id: '47965354-0e56-43ef-931c-ddaab82af765', email: 'owner-protected@smarter.poker' } },
+          }),
+        },
+      },
+      rpc: async (fnName, args) => {
+        if (fnName === 'fn_growth_record_qr_scan') {
+          rpcQrCalls += 1;
+          return {
+            data: {
+              ok: true,
+              table_code: args.p_table_code,
+              qr_scans_count: 1,
+              qr_scans_by_surface: { [args.p_surface || 'qr_tent']: 1 },
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      },
+      from(tbl) {
+        const st = { filters: {}, patch: null, upserted: null };
+        const q = {
+          select() { return q; },
+          eq(c, v) { st.filters[c] = v; return q; },
+          neq() { return q; },
+          in(c, v) { st.filters[c] = v; return q; },
+          ilike() { return q; },
+          gte() { return q; },
+          order() { return q; },
+          update(p) {
+            st.patch = p;
+            if (tbl === 'growth_captured_leads' && p?.triage_status) capturedTriageStatus = p.triage_status;
+            return q;
+          },
+          upsert(row) {
+            st.upserted = row;
+            if (tbl === 'growth_suppressions') suppressionsWritten.push(row);
+            return q;
+          },
+          insert(row) {
+            st.upserted = row;
+            return q;
+          },
+          limit(n) {
+            if (tbl === 'growth_captured_leads' && st.filters.parent_table_code === 'HG-ROLL01') {
+              let rows = rollGuests.filter(
+                (g) => !st.filters.seat_status || g.seat_status === st.filters.seat_status
+              );
+              return {
+                maybeSingle: async () => ({ data: rows[0] ? { ...rows[0] } : null, error: null }),
+                then: (done) => Promise.resolve({ data: rows.slice(0, n), error: null }).then(done),
+              };
+            }
+            return {
+              maybeSingle: async () => ({ data: null, error: null }),
+              then: (done) => Promise.resolve({ data: [], error: null }).then(done),
+            };
+          },
+          maybeSingle: async () => {
+            if (tbl === 'profiles' && st.filters.id === '47965354-0e56-43ef-931c-ddaab82af765') {
+              return { data: { email: 'owner-protected@smarter.poker', phone: '+13125550100' }, error: null };
+            }
+            if (tbl === 'growth_captured_leads') {
+              if (st.filters.id) {
+                if (st.filters.id === existingHostRow.id) {
+                  return { data: { ...existingHostRow, triage_status: capturedTriageStatus }, error: null };
+                }
+                const g = rollGuests.find((x) => x.id === st.filters.id);
+                if (g && st.patch) Object.assign(g, st.patch);
+                return { data: g ? { ...g } : null, error: null };
+              }
+              if (
+                st.filters.vertical === 'home_games' &&
+                st.filters.contact_key === 'email:host@austinpoker.com'
+              ) {
+                return { data: { ...existingHostRow }, error: null };
+              }
+              if (st.filters.table_code === 'HG-ROLL01') {
+                return {
+                  data: {
+                    id: '99999999-9999-4999-8999-999999999999',
+                    table_code: 'HG-ROLL01',
+                    vertical: 'home_games',
+                    display_name: 'Roll Call Host',
+                    max_seats: 1,
+                    tool_config: {},
+                  },
+                  error: null,
+                };
+              }
+            }
+            return { data: null, error: null };
+          },
+          single() { return q.maybeSingle(); },
+          then: (done) => {
+            if (tbl === 'growth_captured_leads' && st.patch && st.filters.id) {
+              const g = rollGuests.find((x) => x.id === st.filters.id);
+              if (g) Object.assign(g, st.patch);
+              return Promise.resolve({ data: g ? [{ ...g }] : [{ id: st.filters.id }], error: null }).then(done);
+            }
+            return Promise.resolve({ data: st.upserted ? [st.upserted] : [], count: 0, error: null }).then(done);
+          },
+        };
+        return q;
+      },
+    };
+
+    const p7Deps = {
+      apiSupabase: { getServiceSupabase: () => mockP7Sb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      'growthEventLifecycle.server': lifecycle,
+      'growthReceiptDelivery.server': {
+        sendGrowthCaptureReceipt: async () => ({ emailSent: false, smsSent: false }),
+      },
+      homeGameSolvers,
+      'web-push': { vapidConfig: () => ({ publicKey: null }) },
+      'push-endpoint': { validatePushEndpoint: () => true, validatePushKeys: () => true },
+      serverAuth: { getServerUserWithFallback: async () => ({ user: null }) },
+      firstTouch: { parseFirstTouchCookie: () => null },
+      indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+    };
+
+    const captureMod = await loadModule('pages/api/growth/capture.js', p7Deps, createRouteContext());
+    const unsubMod = await loadModule('pages/api/growth/unsubscribe.js', p7Deps, createRouteContext());
+    const scanMod = await loadModule('pages/api/growth/table-scan.js', p7Deps, createRouteContext());
+
+    // 6a. Unauthenticated Step-1 collision on an established Step-2 host NEVER leaks captureToken or rotates hash!
+    const takeoverAttemptRes = response();
+    await captureMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          step: 1,
+          vertical: 'home_games',
+          email: 'host@austinpoker.com',
+          elapsedMs: 3200,
+        },
+      },
+      takeoverAttemptRes
+    );
+    assert.equal(takeoverAttemptRes.statusCode, 200);
+    assert.equal(takeoverAttemptRes.body.existingProtectedSession, true);
+    assert.equal(
+      takeoverAttemptRes.body.captureToken,
+      undefined,
+      'Unauthenticated Step-1 collision must NEVER return a live captureToken for an established host'
+    );
+
+    // 6b. request_commander_demo without captureToken is refused with 403
+    const unauthDemoRes = response();
+    await captureMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'request_commander_demo',
+          leadId: existingHostRow.id,
+          preferredWindow: 'Morning',
+        },
+      },
+      unauthDemoRes
+    );
+    assert.equal(unauthDemoRes.statusCode, 403);
+
+    // 6c. unsubscribe.js HEAD returns 200 without mutating; GET invalid token returns text/html; Owner email is immune; GET suppressed triage renders POST confirmation form
+    const headUnsubRes = response();
+    await unsubMod.namespace.default({ method: 'HEAD', headers: {}, query: {} }, headUnsubRes);
+    assert.equal(headUnsubRes.statusCode, 200);
+    assert.equal(suppressionsWritten.length, 0);
+
+    const badGetUnsubRes = response();
+    await unsubMod.namespace.default(
+      { method: 'GET', headers: { accept: 'text/html' }, query: { t: 'invalid.token' } },
+      badGetUnsubRes
+    );
+    assert.equal(badGetUnsubRes.statusCode, 400);
+    assert.match(String(badGetUnsubRes.headers['content-type'] || badGetUnsubRes.headers['Content-Type'] || ''), /text\/html/i);
+
+    const ownerUnsubTok = tokens.issueGrowthUnsubscribeToken('email:owner-protected@smarter.poker');
+    const ownerUnsubRes = response();
+    await unsubMod.namespace.default(
+      { method: 'POST', headers: {}, query: { t: ownerUnsubTok }, body: { t: ownerUnsubTok } },
+      ownerUnsubRes
+    );
+    assert.equal(
+      suppressionsWritten.length,
+      0,
+      'Platform owner email must NEVER be inserted into growth_suppressions'
+    );
+
+    const suppressTriageTok = tokens.issueOwnerLeadTriageToken({
+      leadTable: 'captured',
+      leadId: existingHostRow.id,
+      action: 'suppressed',
+    });
+    const getSuppressTriageRes = response();
+    await unsubMod.namespace.default(
+      { method: 'GET', headers: { accept: 'text/html' }, query: { mode: 'owner_triage', t: suppressTriageTok } },
+      getSuppressTriageRes
+    );
+    assert.equal(getSuppressTriageRes.statusCode, 200);
+    assert.equal(
+      capturedTriageStatus,
+      'new',
+      'Scanner GET prefetch on suppressed owner_triage link must render confirmation form without mutating triage_status'
+    );
+    assert.match(String(getSuppressTriageRes.rawBody || getSuppressTriageRes.body || ''), /<form[^>]+method="POST"/i);
+
+    const postSuppressTriageRes = response();
+    await unsubMod.namespace.default(
+      {
+        method: 'POST',
+        headers: { accept: 'text/html' },
+        query: { mode: 'owner_triage', t: suppressTriageTok },
+        body: { mode: 'owner_triage', t: suppressTriageTok, confirm: '1' },
+      },
+      postSuppressTriageRes
+    );
+    assert.equal(postSuppressTriageRes.statusCode, 200);
+    assert.equal(capturedTriageStatus, 'suppressed', 'Confirmed POST owner_triage must persist suppressed status');
+
+    // 6d. Pre-clock QR scan invokes fn_growth_record_qr_scan RPC even when growth_live_clocks row did not exist yet (#62)
+    const preClockQrRes = response();
+    await scanMod.namespace.default(
+      { method: 'GET', headers: {}, query: { code: 'HG-ROLL01', track: '1', src: 'qr_tent' } },
+      preClockQrRes
+    );
+    assert.equal(preClockQrRes.statusCode, 200);
+    assert.equal(rpcQrCalls, 1, 'Tracked QR scan must invoke atomic fn_growth_record_qr_scan RPC');
+
+    // 6e. Signed 24h Roll-Call link (?rsvp=declined&rt=...) releases confirmed seat & promotes Waitlist Wanda (#61)
+    const rollOutRes = response();
+    await scanMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'rollcall_rsvp',
+          code: 'HG-ROLL01',
+          rsvp: 'OUT',
+          rt: rollCallTok,
+        },
+      },
+      rollOutRes
+    );
+    assert.equal(rollOutRes.statusCode, 200);
+    assert.equal(rollGuests[0].seat_status, 'declined');
+    assert.equal(rollGuests[1].seat_status, 'confirmed', 'Releasing seat via signed roll-call token must promote waitlist');
+  }
+});

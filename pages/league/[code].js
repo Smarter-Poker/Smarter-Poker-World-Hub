@@ -122,7 +122,22 @@ export default function LeagueSeasonLeaderboardPage({
 }) {
   const canonicalUrl = `https://smarter.poker/league/${encodeURIComponent(initialCode)}`;
   const ogTitle = `${initialLeagueTitle} (${initialCode}) | Smarter.Poker Standings`;
-  const ogImage = `https://smarter.poker/api/og/podium-card?mode=league&code=${encodeURIComponent(initialCode)}&title=${encodeURIComponent(initialLeagueTitle)}`;
+  const ogParams = new URLSearchParams({
+    mode: 'league',
+    code: initialCode,
+    title: initialLeagueTitle,
+  });
+  if (Array.isArray(initialStandings) && initialStandings.length > 0) {
+    const p1 = initialStandings[0]?.playerName || initialStandings[0]?.display_name || '';
+    const p2 = initialStandings[1]?.playerName || initialStandings[1]?.display_name || '';
+    const p3 = initialStandings[2]?.playerName || initialStandings[2]?.display_name || '';
+    if (p1) ogParams.set('first', String(p1));
+    if (p2) ogParams.set('second', String(p2));
+    if (p3) ogParams.set('third', String(p3));
+    ogParams.set('players', String(initialStandings.length));
+    if (initialSeasonLabel) ogParams.set('season', String(initialSeasonLabel));
+  }
+  const ogImage = `https://smarter.poker/api/og/podium-card?${ogParams.toString()}`;
 
   const jsonLd = useMemo(() => {
     const base = pokerLeadEngine.buildGrowthToolJsonLd({ name: `${initialLeagueTitle} | Smarter.Poker League Standings`, description: PAGE_DESC, canonicalPath: `/league/${initialCode}`, faqs: LEAGUE_FAQS });

@@ -58,6 +58,8 @@ const KNOWN_WORLD_HUB_ONLY = {
     // 2026-12-25: the sender itself never writes to a player who switched it off.
     micro_task_reminder: 'micro_task_reminder',
     micro_task_big_offer: 'micro_task_big_offer',
+    // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
+    lead_sms_reply: 'system',
 };
 
 test('every type the database function maps resolves to the same key in World Hub', () => {

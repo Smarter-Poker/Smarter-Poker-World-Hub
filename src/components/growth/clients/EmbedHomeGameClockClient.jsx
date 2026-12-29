@@ -408,22 +408,44 @@ export default function EmbedHomeGameClockClient() {
           color: '#cbd5e1',
         }}
       >
-        <button
-          type="button"
-          onClick={handleCopyEmbed}
-          style={{
-            minHeight: '40px',
-            padding: '0 12px',
-            borderRadius: '8px',
-            border: '1px solid rgba(56, 189, 248, 0.4)',
-            background: '#1d4ed8',
-            color: '#f8fafc',
-            fontWeight: 800,
-            cursor: 'pointer',
-          }}
-        >
-          {copiedEmbed ? 'Embed Code Copied' : 'Copy No-Cost Embed Code'}
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={handleCopyEmbed}
+            style={{
+              minHeight: '40px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: '#1d4ed8',
+              color: '#f8fafc',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            {copiedEmbed ? 'Embed Code Copied' : 'Copy No-Cost Embed Code'}
+          </button>
+
+          <a
+            href="https://smarter.poker/auth/signup?table=HG-EMBED"
+            target="_blank"
+            rel="noopener"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '40px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              background: '#081121',
+              color: '#10b981',
+              fontWeight: 800,
+              textDecoration: 'none',
+            }}
+          >
+            Create Free Host Account
+          </a>
+        </div>
 
         <a
           href={poweredByHref}

@@ -24,6 +24,7 @@ import {
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{3,80}$/;
 
@@ -125,7 +126,7 @@ export default async function handler(req, res) {
 
     const { data: ev, error: evErr } = await adm
       .from('growth_charity_events')
-      .select('id, slug, table_code, organization_name, event_title, city, state, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled, prize_mode, sponsor_slots')
+      .select('id, slug, table_code, organization_name, event_title, city, state, expected_players, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled, prize_mode, sponsor_slots')
       .eq('slug', slug)
       .eq('is_public', true)
       .maybeSingle();
@@ -143,20 +144,56 @@ export default async function handler(req, res) {
     const contactName = cleanStr(body.contactName || body.displayName, 120);
     const tableNumber = cleanInt(body.tableNumber, 1, 500) || 1;
     const vertical = 'charities';
-    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(contact.contactKey, vertical);
+    const scopedContactKey = `table:${ev.table_code}:${contact.contactKey}`;
+    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(scopedContactKey, vertical);
 
-    const { data: existingLead, error: exErr } = await adm
-      .from('growth_captured_leads')
-      .select('id, table_code')
-      .eq('vertical', vertical)
-      .eq('contact_key', contact.contactKey)
-      .maybeSingle();
+    const [
+      { data: existingLead, error: exErr },
+      clockCapRes,
+      hostCapRes,
+    ] = await Promise.all([
+      adm
+        .from('growth_captured_leads')
+        .select('id, table_code, role_type, seat_status, receipt_sent_at')
+        .eq('vertical', vertical)
+        .eq('contact_key', scopedContactKey)
+        .maybeSingle(),
+      Promise.resolve(
+        adm
+          .from('growth_live_clocks')
+          .select('max_seats')
+          .eq('table_code', ev.table_code)
+          .maybeSingle()
+      ).catch(() => ({ data: null, error: null })),
+      Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .select('max_seats')
+          .eq('table_code', ev.table_code)
+          .maybeSingle()
+      ).catch(() => ({ data: null, error: null })),
+    ]);
+
     if (exErr) {
       return res.status(500).json({ error: 'Unable To Check Existing Registration.' });
     }
 
+    const resolvedMaxSeats = Math.max(
+      2,
+      Number(
+        clockCapRes?.data?.max_seats ||
+          hostCapRes?.data?.max_seats ||
+          ev.expected_players ||
+          60
+      )
+    );
+    const maxPerTable = resolvedMaxSeats >= 2 && resolvedMaxSeats <= 10 ? resolvedMaxSeats : 9;
+
+    let seatStatus = 'confirmed';
     let assignedTableNumber = isSponsor ? tableNumber : null;
     let assignedSeatNumber = null;
+    const nowIso = new Date().toISOString();
+
     if (!isSponsor) {
       const { data: peers, error: peersErr } = await adm
         .from('growth_captured_leads')
@@ -167,35 +204,69 @@ export default async function handler(req, res) {
         .order('created_at', { ascending: true })
         .limit(500);
 
-      let running = [];
-      for (const peer of !peersErr && Array.isArray(peers) ? peers : []) {
-        if (existingLead?.id && peer.id === existingLead.id) continue;
-        const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
-        if (peer.assigned_table_number && peer.assigned_seat_number) {
-          running.push({
-            playerKey: pKey,
-            displayName: peer.display_name || 'Player',
-            tableNumber: peer.assigned_table_number,
-            seatNumber: peer.assigned_seat_number,
-          });
-        } else {
-          running = assignAndBalanceMultiTableSeats({
-            existingAssignments: running,
-            newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
-            maxPerTable: 9,
-          }).assignments;
+      const otherPeers = (!peersErr && Array.isArray(peers) ? peers : []).filter(
+        (peer) => !(existingLead?.id && peer.id === existingLead.id)
+      );
+
+      if (otherPeers.length >= resolvedMaxSeats) {
+        seatStatus = 'waitlist';
+        assignedTableNumber = null;
+        assignedSeatNumber = null;
+      } else {
+        seatStatus = 'confirmed';
+        const peerRowByKey = new Map();
+        let running = [];
+        for (const peer of otherPeers) {
+          const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+          peerRowByKey.set(pKey, peer);
+          if (peer.assigned_table_number && peer.assigned_seat_number) {
+            running.push({
+              playerKey: pKey,
+              displayName: peer.display_name || 'Player',
+              tableNumber: peer.assigned_table_number,
+              seatNumber: peer.assigned_seat_number,
+            });
+          } else {
+            running = assignAndBalanceMultiTableSeats({
+              existingAssignments: running,
+              newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+              maxPerTable,
+            }).assignments;
+          }
+        }
+        const newPlayerKey = scopedContactKey.toLowerCase();
+        const drawn = assignAndBalanceMultiTableSeats({
+          existingAssignments: running,
+          newPlayer: {
+            playerKey: newPlayerKey,
+            displayName: contactName || 'Player',
+          },
+          maxPerTable,
+        });
+        assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
+        assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
+
+        for (const finalSeat of drawn.assignments) {
+          if (finalSeat.playerKey === newPlayerKey) continue;
+          const peer = peerRowByKey.get(finalSeat.playerKey);
+          if (
+            peer &&
+            (peer.assigned_table_number !== finalSeat.tableNumber ||
+              peer.assigned_seat_number !== finalSeat.seatNumber)
+          ) {
+            const { data: peerUpd, error: peerErr } = await adm
+              .from('growth_captured_leads')
+              .update({
+                assigned_table_number: finalSeat.tableNumber,
+                assigned_seat_number: finalSeat.seatNumber,
+                updated_at: nowIso,
+              })
+              .eq('id', peer.id)
+              .select('id');
+            if (peerErr) void peerUpd;
+          }
         }
       }
-      const drawn = assignAndBalanceMultiTableSeats({
-        existingAssignments: running,
-        newPlayer: {
-          playerKey: contact.contactKey.toLowerCase(),
-          displayName: contactName || 'Player',
-        },
-        maxPerTable: 9,
-      });
-      assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
-      assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
     }
 
     const { data: savedLead, error: leadErr } = await adm
@@ -209,7 +280,7 @@ export default async function handler(req, res) {
           language: normalizeGrowthLang(body.language),
           email: contact.email,
           phone_e164: contact.phoneE164,
-          contact_key: contact.contactKey,
+          contact_key: scopedContactKey,
           display_name: contactName,
           organization_name: businessName || ev.organization_name,
           city: ev.city,
@@ -218,7 +289,7 @@ export default async function handler(req, res) {
           online_opt_in: Boolean(body.onlineOptIn),
           step_completed: 2,
           parent_table_code: ev.table_code,
-          seat_status: 'confirmed',
+          seat_status: seatStatus,
           assigned_table_number: assignedTableNumber,
           assigned_seat_number: assignedSeatNumber,
           landing_path: `/charity/${ev.slug}`,
@@ -227,46 +298,87 @@ export default async function handler(req, res) {
             pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
             ...(isSponsor ? { tableNumber, businessName: businessName || contactName || 'Local Sponsor' } : {}),
           },
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         },
         { onConflict: 'vertical,contact_key' }
       )
-      .select('id, assigned_table_number, assigned_seat_number')
+      .select('id, seat_status, assigned_table_number, assigned_seat_number')
       .maybeSingle();
 
     if (leadErr || !savedLead) {
       return res.status(500).json({ error: 'Failed To Record Registration.' });
     }
 
-    const sponsorSlot = isSponsor
-      ? {
-          tableNumber,
-          businessName: businessName || contactName || 'Local Sponsor',
-          pledgedAt: new Date().toISOString(),
-        }
-      : null;
+    const wasAlreadyConfirmedPlayer = Boolean(
+      existingLead &&
+        existingLead.role_type !== 'sponsor' &&
+        existingLead.seat_status === 'confirmed'
+    );
+    const wasAlreadySponsor = Boolean(existingLead && existingLead.role_type === 'sponsor');
+    const rsvpDelta =
+      !isSponsor && seatStatus === 'confirmed' && !wasAlreadyConfirmedPlayer ? 1 : 0;
+    const sponsorDelta = isSponsor && !wasAlreadySponsor ? 1 : 0;
 
-    const { data: counterRes, error: rpcErr } = await adm.rpc('fn_growth_increment_event_counters', {
-      p_table_code: ev.table_code,
-      p_invite_delta: 0,
-      p_rsvp_delta: isSponsor ? 0 : 1,
-      p_sponsor_delta: isSponsor ? 1 : 0,
-      p_sponsor_slot: sponsorSlot,
-    });
+    const sponsorSlot =
+      isSponsor && !wasAlreadySponsor
+        ? {
+            tableNumber,
+            businessName: businessName || contactName || 'Local Sponsor',
+            pledgedAt: nowIso,
+          }
+        : null;
 
-    if (rpcErr || !counterRes || counterRes.ok !== true) {
-      return res.status(500).json({ error: 'Registered Lead But Could Not Refresh Event Counter.' });
+    let rsvpPlayerCount = Number(ev.rsvp_player_count || 0);
+    let sponsorPledgeCount = Number(ev.sponsor_pledge_count || 0);
+
+    if (rsvpDelta > 0 || sponsorDelta > 0) {
+      const { data: counterRes, error: rpcErr } = await adm.rpc('fn_growth_increment_event_counters', {
+        p_table_code: ev.table_code,
+        p_invite_delta: 0,
+        p_rsvp_delta: rsvpDelta,
+        p_sponsor_delta: sponsorDelta,
+        p_sponsor_slot: sponsorSlot,
+      });
+
+      if (rpcErr || !counterRes || counterRes.ok !== true) {
+        return res.status(500).json({ error: 'Registered Lead But Could Not Refresh Event Counter.' });
+      }
+      rsvpPlayerCount = Number(counterRes.rsvp_player_count ?? rsvpPlayerCount + rsvpDelta);
+      sponsorPledgeCount = Number(counterRes.sponsor_pledge_count ?? sponsorPledgeCount + sponsorDelta);
     }
+
+    await sendGrowthCaptureReceipt(adm, {
+      req,
+      leadId: savedLead.id,
+      step: 1,
+      vertical,
+      email: contact.email,
+      phoneE164: contact.phoneE164,
+      smsOptIn: Boolean(body.smsOptIn),
+      contactKey: contact.contactKey,
+      tableCode: ev.table_code,
+      charitySlug: ev.slug,
+      displayName: contactName,
+      existingLead,
+    }).catch(() => null);
 
     return res.status(200).json({
       ok: true,
       pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
+      seatStatus: savedLead.seat_status || seatStatus,
       captureToken,
       assignedTableNumber: savedLead.assigned_table_number ?? assignedTableNumber,
       assignedSeatNumber: savedLead.assigned_seat_number ?? assignedSeatNumber,
-      rsvpPlayerCount: counterRes.rsvp_player_count,
-      sponsorPledgeCount: counterRes.sponsor_pledge_count,
-      sponsorSlot,
+      rsvpPlayerCount,
+      sponsorPledgeCount,
+      sponsorSlot:
+        sponsorSlot ||
+        (isSponsor
+          ? {
+              tableNumber,
+              businessName: businessName || contactName || 'Local Sponsor',
+            }
+          : null),
       poweredByUrl: buildPoweredByOrganizerUrl({
         surface: 'charity_page',
         vertical: 'charities',

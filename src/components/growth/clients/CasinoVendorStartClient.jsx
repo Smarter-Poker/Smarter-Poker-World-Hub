@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   buildGrowthToolJsonLd,
@@ -61,9 +62,16 @@ export default function StartCasinoVendorPage() {
 
   // Opted-In Roster Importer State
   const [rosterText, setRosterText] = useState('');
+  const [optedInConfirmed, setOptedInConfirmed] = useState(true);
   const [rosterImporting, setRosterImporting] = useState(false);
   const [rosterResult, setRosterResult] = useState(null);
   const [rosterError, setRosterError] = useState('');
+  const [rebookCode, setRebookCode] = useState('');
+  const [recurrenceRule, setRecurrenceRule] = useState('none');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const hydratedCodeRef = useRef('');
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -75,7 +83,68 @@ export default function StartCasinoVendorPage() {
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.city]);
+    if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
+      setStateCode(router.query.state.trim().toUpperCase());
+    }
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setTableCode(cleanCode);
+      setUnlocked(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) setCaptureToken(savedToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedBrand =
+              body.table?.cobrandVendorName ||
+              body.liveClock?.cobrand_vendor_name ||
+              body.table?.title ||
+              body.liveClock?.event_title ||
+              '';
+            if (savedBrand) setCompanyName(savedBrand);
+            const savedSeats = Number(body.maxSeats ?? body.table?.maxSeats ?? body.liveClock?.max_seats ?? 0);
+            if (Number.isFinite(savedSeats) && savedSeats >= 9) {
+              const perTable = seatsPerTable === 10 ? 10 : 9;
+              setFleetTables(Math.max(1, Math.min(40, Math.ceil(savedSeats / perTable))));
+            }
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) setHydratedBlindLevels(blinds);
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+    seatsPerTable,
+  ]);
 
   const fleetMetrics = useMemo(() => {
     const safeTables = Math.max(1, Math.min(40, Number(fleetTables) || 8));
@@ -105,17 +174,25 @@ export default function StartCasinoVendorPage() {
     };
   }, [fleetTables, seatsPerTable, durationHours]);
 
+  const activeBlindLevels =
+    hydratedBlindLevels && hydratedBlindLevels.length > 0
+      ? hydratedBlindLevels
+      : fleetMetrics.blindLevels;
+
   const previewCode = tableCode || 'VN-FLEET1';
   const brandLine = `Powered By ${companyName.trim() || 'Your Company'} x Smarter.Poker`;
 
   const qrSvg = useMemo(() => {
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(previewCode)}`, {
-        margin: 3,
-        pixelSize: 156,
-        darkColor: '#070b14',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(previewCode)}?src=qr_tent`,
+        {
+          margin: 3,
+          pixelSize: 156,
+          darkColor: '#070b14',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
@@ -124,7 +201,7 @@ export default function StartCasinoVendorPage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -152,6 +229,7 @@ export default function StartCasinoVendorPage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -170,11 +248,13 @@ export default function StartCasinoVendorPage() {
           onlineOptIn: true,
           ref,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
           state: stateCode || undefined,
+          maxSeats: fleetMetrics.totalPlayers,
           language: lang,
           landingPath: router.asPath || '/start/casino-vendor',
           ...utms,
@@ -184,7 +264,7 @@ export default function StartCasinoVendorPage() {
             dealersNeeded: fleetMetrics.dealersNeeded,
             chipCasesNeeded: fleetMetrics.chipCasesNeeded,
             cobrandVendorName: companyName.trim() || null,
-            blindLevels: fleetMetrics.blindLevels,
+            blindLevels: activeBlindLevels,
           },
         }),
       });
@@ -218,6 +298,7 @@ export default function StartCasinoVendorPage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -231,9 +312,11 @@ export default function StartCasinoVendorPage() {
           state: stateCode,
           tableCount: fleetMetrics.tables,
           expectedPlayers: fleetMetrics.totalPlayers,
+          maxSeats: fleetMetrics.totalPlayers,
           durationHours,
           cobrandVendorName: companyName.trim() || undefined,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -243,7 +326,7 @@ export default function StartCasinoVendorPage() {
             dealersNeeded: fleetMetrics.dealersNeeded,
             chipCasesNeeded: fleetMetrics.chipCasesNeeded,
             cobrandVendorName: companyName.trim() || null,
-            blindLevels: fleetMetrics.blindLevels,
+            blindLevels: activeBlindLevels,
           },
         }),
       });
@@ -261,14 +344,46 @@ export default function StartCasinoVendorPage() {
     }
   };
 
+  const handleResetRecurringRoster = async () => {
+    if (!tableCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Host Token Required On This Device To Reset Seat List.');
+        return;
+      }
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
+    }
+  };
+
   const handleImportRoster = async (e) => {
     e.preventDefault();
     if (!captureToken || !rosterText.trim()) return;
+    if (!optedInConfirmed) {
+      setRosterError('Please Confirm Contacts Opted In Before Importing.');
+      return;
+    }
     setRosterImporting(true);
     setRosterError('');
     setRosterResult(null);
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -279,7 +394,9 @@ export default function StartCasinoVendorPage() {
           vertical: 'casino_vendors',
           rosterText,
           rawText: rosterText,
+          optedInConfirmed: true,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -318,7 +435,7 @@ export default function StartCasinoVendorPage() {
 
   return (
     <>
-
+      <GrowthConversionBridge />
       <div
         style={{
           minHeight: '100vh',
@@ -708,6 +825,10 @@ export default function StartCasinoVendorPage() {
                       organizationName: companyName.trim() || undefined,
                       city: city || undefined,
                       state: stateCode || undefined,
+                      maxSeats: fleetMetrics.totalPlayers,
+                      ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
+                      creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/casino-vendor',
                       ...resolveGrowthAttributionUtms({
                         query: router.query,
@@ -719,7 +840,7 @@ export default function StartCasinoVendorPage() {
                         dealersNeeded: fleetMetrics.dealersNeeded,
                         chipCasesNeeded: fleetMetrics.chipCasesNeeded,
                         cobrandVendorName: companyName.trim() || null,
-                        blindLevels: fleetMetrics.blindLevels,
+                        blindLevels: activeBlindLevels,
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -930,6 +1051,51 @@ export default function StartCasinoVendorPage() {
                         Build Client Charity Page
                       </Link>
                     </div>
+
+                    {hydratedBlindLevels && hydratedBlindLevels.length > 0 && (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          padding: '8px 12px',
+                          borderRadius: '10px',
+                          background: '#081121',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          fontSize: '12.5px',
+                          fontWeight: 800,
+                          color: '#38bdf8',
+                        }}
+                      >
+                        {`Saved Fleet Schedule Loaded (${hydratedBlindLevels.length} Blind Levels)`}
+                      </div>
+                    )}
+
+                    {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                      <div style={{ marginTop: '12px', display: 'grid', gap: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={resetRosterLoading}
+                          onClick={handleResetRecurringRoster}
+                          style={{
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: '#1d4ed8',
+                            color: '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: resetRosterLoading ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                        </button>
+                        {resetRosterMsg && (
+                          <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                            {resetRosterMsg}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <form onSubmit={handleStep2Submit} style={{ display: 'grid', gap: '10px' }}>
@@ -1066,9 +1232,32 @@ export default function StartCasinoVendorPage() {
                       }}
                     />
 
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: '#081121',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        fontSize: '12.5px',
+                        color: '#cbd5e1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={optedInConfirmed}
+                        onChange={(e) => setOptedInConfirmed(e.target.checked)}
+                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <span>I Confirm Every Imported League Or Client Contact Explicitly Opted In</span>
+                    </label>
+
                     <button
                       type="submit"
-                      disabled={rosterImporting || !rosterText.trim()}
+                      disabled={rosterImporting || !rosterText.trim() || !optedInConfirmed}
                       style={{
                         minHeight: '44px',
                         borderRadius: '10px',

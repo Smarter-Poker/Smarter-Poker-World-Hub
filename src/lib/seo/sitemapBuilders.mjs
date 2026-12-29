@@ -1146,6 +1146,57 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
   return out;
 }
 
+export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
+  let rows = Array.isArray(supabaseOrRows) ? supabaseOrRows : null;
+  if (!rows) {
+    const sb = supabaseOrRows && typeof supabaseOrRows.from === 'function' ? supabaseOrRows : null;
+    try {
+      let client = sb;
+      if (!client) {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
+        if (!url || !key) return [];
+        client = getSitemapNewsServerClient(url, key);
+      }
+      const { data, error } = await client
+        .from('growth_live_clocks')
+        .select('table_code, is_public_league, updated_at')
+        .eq('is_public_league', true)
+        .order('updated_at', { ascending: false })
+        .limit(500);
+      if (!error && Array.isArray(data)) {
+        rows = data;
+      } else {
+        rows = [];
+      }
+    } catch {
+      rows = [];
+    }
+  }
+
+  const seen = new Set();
+  const out = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || row.is_public_league === false) continue;
+    const code = String(row.table_code || row.code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) || seen.has(code)) continue;
+    seen.add(code);
+    const entry = {
+      path: `/league/${code}`,
+      loc: `${SITE_URL}/league/${code}`,
+      priority: '0.78',
+      changefreq: 'weekly',
+    };
+    const evidence = row.updated_at || row.created_at || '';
+    const day = String(evidence).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      entry.lastmod = day;
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
 export async function buildPokerVenueUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
@@ -1258,6 +1309,7 @@ export async function buildPokerEventDetailUrls() {
         applyFilters: (query) => query.eq('is_active', true),
       }),
       buildPublicCharityEventUrls(supabase),
+      buildPublicLeagueStandingsUrls(supabase),
     ]);
 
     const claimedUids = new Set();
@@ -1298,6 +1350,13 @@ export async function buildPokerEventDetailUrls() {
     }
     if (results[3]?.status === 'fulfilled' && Array.isArray(results[3].value)) {
       results[3].value.forEach((entry) => {
+        if (entry && entry.path) {
+          urls.set(entry.path, entry);
+        }
+      });
+    }
+    if (results[4]?.status === 'fulfilled' && Array.isArray(results[4].value)) {
+      results[4].value.forEach((entry) => {
         if (entry && entry.path) {
           urls.set(entry.path, entry);
         }

@@ -13,14 +13,20 @@ import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 
 const DEALER_STORAGE_KEY = 'sp_growth_dealer_code';
 const CONVERSION_GUARD_PREFIX = 'sp_growth_conversion_linked_v1';
-const DEALER_CODE_RE = /^DEALER-[A-Z0-9]{4,16}$/i;
+const PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 
 export function readStoredDealerCode() {
   if (typeof window === 'undefined') return '';
   try {
     const params = new URLSearchParams(window.location.search || '');
-    const fromQuery = String(params.get('dealer') || '').trim().toUpperCase();
-    if (DEALER_CODE_RE.test(fromQuery)) {
+    const fromDealer = String(params.get('dealer') || '').trim().toUpperCase();
+    const fromCreator = String(params.get('creator') || '').trim().toUpperCase();
+    const fromQuery = PARTNER_CODE_RE.test(fromDealer)
+      ? fromDealer
+      : PARTNER_CODE_RE.test(fromCreator)
+        ? fromCreator
+        : '';
+    if (fromQuery) {
       try {
         window.sessionStorage.setItem(DEALER_STORAGE_KEY, fromQuery);
         window.localStorage.setItem(DEALER_STORAGE_KEY, fromQuery);
@@ -37,9 +43,15 @@ export function readStoredDealerCode() {
     try {
       const store = window[storeName];
       if (!store) continue;
-      for (const key of [DEALER_STORAGE_KEY, 'sp_dealer_code', 'sp_dealer_ref']) {
+      for (const key of [
+        DEALER_STORAGE_KEY,
+        'sp_growth_creator_code',
+        'sp_dealer_code',
+        'sp_dealer_ref',
+        'sp_creator_code',
+      ]) {
         const val = String(store.getItem(key) || '').trim().toUpperCase();
-        if (DEALER_CODE_RE.test(val)) return val;
+        if (PARTNER_CODE_RE.test(val)) return val;
       }
     } catch {
       /* ignore restricted storage */
@@ -134,6 +146,13 @@ export default function GrowthConversionBridge() {
               dealer: dealerCode,
               dealerCode,
               dealer_code: dealerCode,
+              ...(dealerCode.startsWith('CREATOR-')
+                ? {
+                    creator: dealerCode,
+                    creatorCode: dealerCode,
+                    creator_code: dealerCode,
+                  }
+                : {}),
             }
           : {}),
       }),

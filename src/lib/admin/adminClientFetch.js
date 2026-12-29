@@ -102,7 +102,11 @@ export async function clearStaleAdminAuthAndRedirect(targetPath) {
 }
 
 export function buildAdminMfaHref(requiresEnrollment, nextPath) {
-  const safeNext = nextPath || (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.hash || ''}` : '/admin/signup-health');
+  const safeNext =
+    nextPath ||
+    (typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search || ''}${window.location.hash || ''}`
+      : '/admin/signup-health');
   const encoded = encodeURIComponent(safeNext);
   if (requiresEnrollment) {
     return `/hub/settings?section=account&enroll=2fa&next=${encoded}`;

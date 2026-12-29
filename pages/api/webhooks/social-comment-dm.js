@@ -33,6 +33,7 @@ import {
   generateRefCode,
   matchCommentKeyword,
   normalizeHandle,
+  sanitizeHttpUrl,
   serializeSocialLeadMeta,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -89,20 +90,25 @@ async function sendMetaPrivateReply({ platform, commentId, messageText, accessTo
         }
       : { message: messageText };
 
-  const resp = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
 
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => '');
-    return { ok: false, error: `HTTP ${resp.status}: ${errText.slice(0, 220)}` };
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      return { ok: false, error: `HTTP ${resp.status}: ${errText.slice(0, 220)}` };
+    }
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || 'Meta Graph Request Timeout').slice(0, 220) };
   }
-  return { ok: true, error: null };
 }
 
 export default async function handler(req, res) {
@@ -176,19 +182,34 @@ export default async function handler(req, res) {
       const match = matchCommentKeyword(ev.text);
       if (!match) continue;
 
-      // Idempotency check
+      const normalizedCommenterHandle = normalizeHandle(ev.commenterHandle);
+
+      // Check handle suppression BEFORE dispatching Meta Private Reply DM
+      const { data: supRows, error: supErr } = await adm
+        .from('growth_suppressions')
+        .select('id')
+        .eq('suppression_type', 'handle')
+        .eq('normalized_value', normalizedCommenterHandle)
+        .limit(1);
+
+      if (!supErr && Array.isArray(supRows) && supRows.length > 0) {
+        results.push({ commentId: ev.commentId, status: 'suppressed_skipped' });
+        continue;
+      }
+
+      // Idempotency check (allow retrying previously 'failed' receipts on Meta webhook redelivery)
       const { data: existing, error: exErr } = await adm
         .from('growth_comment_dm_receipts')
-        .select('comment_id, dm_status')
+        .select('comment_id, dm_status, ref_code')
         .eq('comment_id', ev.commentId)
         .maybeSingle();
 
-      if (!exErr && existing?.comment_id) {
+      if (!exErr && existing?.comment_id && existing.dm_status !== 'failed') {
         results.push({ commentId: ev.commentId, status: 'duplicate_skipped' });
         continue;
       }
 
-      const refCode = generateRefCode();
+      const refCode = existing?.ref_code || generateRefCode();
       const detectedLang = inferKeywordLanguage(match.keyword);
       const cfg = VERTICAL_CONFIG[match.vertical] || VERTICAL_CONFIG.home_games;
       const assetPath = buildPrebuiltAssetPath({
@@ -227,18 +248,21 @@ export default async function handler(req, res) {
 
       const { data: receiptRow, error: recErr } = await adm
         .from('growth_comment_dm_receipts')
-        .insert({
-          comment_id: ev.commentId,
-          platform: ev.platform,
-          keyword_matched: match.keyword,
-          vertical: match.vertical,
-          commenter_id: ev.commenterId,
-          commenter_handle: ev.commenterHandle,
-          media_id: ev.mediaId,
-          ref_code: refCode,
-          dm_status: dmStatus,
-          error_detail: errorDetail,
-        })
+        .upsert(
+          {
+            comment_id: ev.commentId,
+            platform: ev.platform,
+            keyword_matched: match.keyword,
+            vertical: match.vertical,
+            commenter_id: ev.commenterId,
+            commenter_handle: ev.commenterHandle,
+            media_id: ev.mediaId,
+            ref_code: refCode,
+            dm_status: dmStatus,
+            error_detail: errorDetail,
+          },
+          { onConflict: 'comment_id' }
+        )
         .select('comment_id, dm_status')
         .maybeSingle();
 
@@ -260,7 +284,15 @@ export default async function handler(req, res) {
         urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
       });
 
-      const syntheticPostUrl = `https://www.${ev.platform}.com/comment/${encodeURIComponent(ev.commentId)}`;
+      const resolvedPostUrl =
+        sanitizeHttpUrl(ev.permalinkUrl) ||
+        `https://www.${ev.platform}.com/${encodeURIComponent(normalizedCommenterHandle)}`;
+      const computedWhaleScore = Math.min(
+        100,
+        Math.round((cfg.baseWhaleScore || 65) + Number(urgency.urgencyBoost || 0))
+      );
+      const nowIso = new Date().toISOString();
+
       const { data: leadRow, error: leadErr } = await adm
         .from('growth_social_leads')
         .upsert(
@@ -271,20 +303,20 @@ export default async function handler(req, res) {
             platform: ev.platform,
             source_kind: 'inbound_comment',
             author_handle: ev.commenterHandle,
-            normalized_handle: normalizeHandle(ev.commenterHandle),
-            post_url: syntheticPostUrl,
+            normalized_handle: normalizedCommenterHandle,
+            post_url: resolvedPostUrl,
             raw_text: ev.text.slice(0, 1000),
             quote_wish: [ev.text.slice(0, 200)],
             why_fit: `Inbound ${ev.platform} keyword trigger: ${match.keyword}`,
-            whale_score: Math.min(100, (cfg.baseWhaleScore || 65) + urgency.whaleBoost),
+            whale_score: computedWhaleScore,
             lead_tier: cfg.defaultTier,
             urgency_tier: urgency.urgencyTier,
             outreach_message: dmText,
             prebuilt_asset_path: assetPath,
             admin_notes: adminNotes || null,
             status: dmStatus === 'sent' ? 'messaged' : 'found',
-            messaged_at: dmStatus === 'sent' ? new Date().toISOString() : null,
-            updated_at: new Date().toISOString(),
+            messaged_at: dmStatus === 'sent' ? nowIso : null,
+            updated_at: nowIso,
           },
           { onConflict: 'platform,normalized_handle,post_url' }
         )

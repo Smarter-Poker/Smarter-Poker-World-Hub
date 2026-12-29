@@ -1,11 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import {
   GROWTH_UI_COPY,
   VERTICAL_CONFIG,
   normalizeGrowthLang,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
+
+const PRESERVED_QUERY_KEYS = [
+  'ref',
+  'city',
+  'state',
+  'lang',
+  'venue',
+  'q',
+  'dealer',
+  'creator',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+];
 
 const VERTICAL_CARDS = [
   {
@@ -143,15 +159,20 @@ export default function StartHubClient({ initialLang = 'en' }) {
   }, [router.isReady, router.query.lang]);
 
   const copy = GROWTH_UI_COPY[lang] || GROWTH_UI_COPY.en;
+  const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
+
   const preservedParams = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+      for (const k of PRESERVED_QUERY_KEYS) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    else if (params.get('lang')) params.set('lang', lang);
     return params.toString();
   }, [router.isReady, router.query, lang]);
 
@@ -170,15 +191,22 @@ export default function StartHubClient({ initialLang = 'en' }) {
 
   return (
     <div>
+      <GrowthConversionBridge />
       <header style={S.hdr}>
         <Link href="/" style={S.brand}>
           <span style={S.logo}>SP</span>
           <span>Smarter.Poker</span>
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Link href="/leagues" style={S.btnSteel}>Public Poker Leagues</Link>
-          <Link href="/charity" style={S.btnSteel}>Public Charity &amp; Bar Events</Link>
-          <Link href="/freerolls" style={S.btnSteel}>Daily Freerolls</Link>
+          <Link href={buildHref('/leagues')} style={S.btnSteel}>
+            {tr('Public Poker Leagues', 'Ligas Publicas De Poker', 'Ligas Publicas De Poker')}
+          </Link>
+          <Link href={buildHref('/charity')} style={S.btnSteel}>
+            {tr('Public Charity & Bar Events', 'Eventos Beneficos Y Bares', 'Eventos Beneficentes E Bares')}
+          </Link>
+          <Link href="/freerolls" style={S.btnSteel}>
+            {tr('Daily Freerolls', 'Freerolls Diarios', 'Freerolls Diarios')}
+          </Link>
           <div
             role="group"
             aria-label="Select Language"
@@ -236,18 +264,30 @@ export default function StartHubClient({ initialLang = 'en' }) {
       <section style={{ ...S.banner, marginTop: '6px', marginBottom: '18px' }}>
         <div style={{ maxWidth: '680px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
-            Live Public Event Directory
+            {tr('Live Public Event Directory', 'Directorio Publico De Eventos', 'Diretorio Publico De Eventos')}
           </div>
           <h2 style={{ margin: '4px 0', fontSize: '19px', fontWeight: 900 }}>
-            Browse Upcoming Charity Poker Galas And No-Cost Bar Poker Nights
+            {tr(
+              'Browse Upcoming Charity Poker Galas And No-Cost Bar Poker Nights',
+              'Explora Torneos De Poker Beneficos Y Noches De Poker En Bares Sin Costo',
+              'Explore Torneios De Poker Beneficentes E Ligas De Poker Em Bares Sem Custo'
+            )}
           </h2>
           <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
-            Explore Public Nonprofit Fundraisers, Sponsor An Official Charity Table, Or Find No-Cost Weeknight Pub Poker Leagues By State.
+            {tr(
+              'Explore Public Nonprofit Fundraisers, Sponsor An Official Charity Table, Or Find No-Cost Weeknight Pub Poker Leagues By State.',
+              'Descubre Eventos Beneficos Publicos, Patrocina Una Mesa Oficial O Encuentra Ligas De Poker En Bares Por Estado.',
+              'Descubra Eventos Beneficentes Publicos, Patrocine Uma Mesa Oficial Ou Encontre Ligas De Poker Em Bares Por Estado.'
+            )}
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-          <Link href={buildHref('/leagues')} style={S.btnCobalt}>Browse Public Leagues Directory</Link>
-          <Link href={buildHref('/charity')} style={S.btnSteel}>Browse Charity &amp; Bar Events</Link>
+          <Link href={buildHref('/leagues')} style={S.btnCobalt}>
+            {tr('Browse Public Leagues Directory', 'Ver Directorio De Ligas', 'Ver Diretorio De Ligas')}
+          </Link>
+          <Link href={buildHref('/charity')} style={S.btnSteel}>
+            {tr('Browse Charity & Bar Events', 'Ver Eventos Beneficos Y Bares', 'Ver Eventos Beneficentes E Bares')}
+          </Link>
         </div>
       </section>
 
@@ -300,19 +340,37 @@ export default function StartHubClient({ initialLang = 'en' }) {
       <section style={S.banner}>
         <div style={{ maxWidth: '620px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-            50-State + DC Reference &amp; No-Cookie Embed Widgets
+            {tr(
+              '50-State + DC Reference & No-Cookie Embed Widgets',
+              'Guia De 50 Estados + DC Y Widgets Embebibles Sin Cookies',
+              'Guia Dos 50 Estados + DC E Widgets Incorporaveis Sem Cookies'
+            )}
           </div>
           <h2 style={{ margin: '5px 0', fontSize: '19px', fontWeight: 900 }}>
-            50-State Charity Poker Guide And Live Embeddable Widgets
+            {tr(
+              '50-State Charity Poker Guide And Live Embeddable Widgets',
+              'Guia Estatal De Poker Benefico Y Widgets En Vivo Para Sitios Web',
+              'Guia Estadual De Poker Beneficente E Widgets Ao Vivo Para Sites'
+            )}
           </h2>
           <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
-            Review Official State Charitable Gaming Agency Links Or Embed Live Clocks, Charity Calculators, And Season League Standings On Any Website.
+            {tr(
+              'Review Official State Charitable Gaming Agency Links Or Embed Live Clocks, Charity Calculators, And Season League Standings On Any Website.',
+              'Consulta Enlaces Oficiales De Agencias Estatales O Inserta Relojes En Vivo, Calculadoras Beneficas Y Rankings De Liga En Cualquier Web.',
+              'Consulte Links Oficiais De Agencias Estaduais Ou Incorpore Relogios Ao Vivo, Calculadoras Beneficentes E Rankings De Liga Em Qualquer Site.'
+            )}
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-          <Link href="/guides/charity-poker-by-state" style={S.btnCobalt}>Browse 50-State Charity Guide</Link>
-          <Link href="/embed/home-game-clock" style={S.btnSteel}>Embed Clock Widget</Link>
-          <Link href="/embed/league-standings" style={S.btnSteel}>Embed League Standings</Link>
+          <Link href="/guides/charity-poker-by-state" style={S.btnCobalt}>
+            {tr('Browse 50-State Charity Guide', 'Ver Guia De 50 Estados', 'Ver Guia Dos 50 Estados')}
+          </Link>
+          <Link href="/embed/home-game-clock" style={S.btnSteel}>
+            {tr('Embed Clock Widget', 'Widget De Reloj', 'Widget De Relogio')}
+          </Link>
+          <Link href="/embed/league-standings" style={S.btnSteel}>
+            {tr('Embed League Standings', 'Widget De Ranking', 'Widget De Ranking')}
+          </Link>
         </div>
       </section>
     </div>
