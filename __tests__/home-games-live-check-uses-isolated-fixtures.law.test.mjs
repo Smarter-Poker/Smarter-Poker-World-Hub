@@ -112,6 +112,20 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
         assert.equal(args.p_action,'read');
         return {data:{ok:true,can_manage:who.endsWith('host'),confirmed:rosterLeak?[{}]:[],waitlist:[],offers:[]}};
       }
+      if (name==='hg_group_policy') {
+        return {data:{group_id:args.p_group,is_staff:who.endsWith('host'),waitlist_priority_mode:'fifo',noshow_grace_minutes:20,rules_version:1},error:null};
+      }
+      if (name==='hg_potluck_manage') {
+        return {data:{ok:true,items:[]},error:null};
+      }
+      if (name==='hg_guest_sponsor_manage') {
+        return {data:{game_id:args.p_game,guests:[]},error:null};
+      }
+      if (name==='hg_waitlist_cascade_sweep') {
+        return who.endsWith('host')
+          ? {data:{scope:'game',game_id:args.p_game,expired_count:0,waitlist_priority_mode:'fifo'},error:null}
+          : {data:null,error:{message:'FORBIDDEN'}};
+      }
       if (name==='hg_night') return {data:{private:true,owner:who.endsWith('host'),staff:staffLeak||who.endsWith('host'),posts:[]}};
       if (name.startsWith('hg_') && name.includes('search')) {
         calls.push(name);
