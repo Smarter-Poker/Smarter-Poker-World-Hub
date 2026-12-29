@@ -33,6 +33,8 @@ export default function AdminVenueReportsPage() {
   const [activeTab, setActiveTab] = useState('reports');
   const [statusFilter, setStatusFilter] = useState('open');
   const [reports, setReports] = useState([]);
+  const [reviewFilter, setReviewFilter] = useState('');
+  const [visibleRooms, setVisibleRooms] = useState(20);
   const [hygiene, setHygiene] = useState(null);
   const [gaps, setGaps] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,9 +88,14 @@ export default function AdminVenueReportsPage() {
         setError(json.error || `HTTP ${res.status}`);
         setHygiene(null);
       } else {
+        if (!json.success || !Array.isArray(json.coordinate_collisions) ||
+            !Array.isArray(json.stale_rooms) || !Array.isArray(json.review)) {
+          throw new Error('Incomplete Directory Report');
+        }
         setHygiene(json);
       }
     } catch (err) {
+      setHygiene(null);
       setError(err?.message || 'Unable To Load Directory Hygiene Audit');
     } finally {
       setLoading(false);
@@ -189,6 +196,9 @@ export default function AdminVenueReportsPage() {
   };
 
   const counts = hygiene?.counts || {};
+  const issues = [...new Set((hygiene?.review || []).flatMap(room => room.issues))].sort();
+  const issue = issues.includes(reviewFilter) ? reviewFilter : '';
+  const queue = (hygiene?.review || []).filter(room => !issue || room.issues.includes(issue));
 
   return (
     <>
@@ -391,6 +401,11 @@ export default function AdminVenueReportsPage() {
                   { label: 'Stale Rooms (>30d)', value: counts.stale_rooms ?? 0 },
                   { label: 'Invalid Websites', value: counts.invalid_website ?? 0 },
                   { label: 'Missing Hours', value: counts.missing_hours ?? 0 },
+                  { label: 'Missing Logos', value: counts.missing_logo },
+                  { label: 'Missing Pins', value: counts.missing_pin },
+                  { label: 'Unknown Schedule Date', value: counts.unknown_schedule },
+                  { label: 'Regional Only', value: counts.regional_only },
+                  { label: 'Read Errors', value: counts.read_errors },
                   { label: 'Missing Phone', value: counts.missing_phone ?? 0 },
                 ].map((m) => (
                   <div key={m.label} className={consoleStyles.metric} style={S.metricCard}>
@@ -399,6 +414,27 @@ export default function AdminVenueReportsPage() {
                   </div>
                 ))}
               </div>
+
+              <h2 style={S.h2}>Rooms To Review ({queue.length})</h2>
+              <label>Filter By Issue{' '}
+                <select value={issue} style={{ padding:10, minHeight:44, maxWidth:'100%', color:'#e6f4ff', background:'#0b2239', borderRadius:10 }}
+                  onChange={event=>{setReviewFilter(event.target.value);setVisibleRooms(20);}}>
+                  <option value="">All Issues</option>
+                  {issues.map(label=><option key={label} value={label}>{label}</option>)}
+                </select>
+              </label>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:10,marginTop:14}}>
+                {queue.slice(0,visibleRooms).map(room=>(
+                  <Link href={'/hub/venues/'+encodeURIComponent(room.id)} key={room.id}
+                    style={{...S.metricCard,display:'grid',gap:6,color:'#eef6ff',textDecoration:'none',background:'linear-gradient(155deg,#153754,#091728)',boxShadow:'inset 0 1px #6bbae74d,0 6px 16px #0003'}}>
+                    <strong>{room.name}</strong>
+                    <span style={S.muted}>{[room.city,room.state].filter(Boolean).join(', ')}</span>
+                    <span style={{color:'#ffda95'}}>{room.issues.join(' · ')}</span>
+                  </Link>
+                ))}
+              </div>
+              {queue.length > visibleRooms && <button type="button" style={{...S.opsNavLink,minHeight:44}}
+                onClick={()=>setVisibleRooms(value=>value+20)}>Show More Rooms</button>}
 
               <h2 style={S.h2}>Coordinate Collisions (&lt; 0.15 Miles)</h2>
               <div className={consoleStyles.tableWell} style={S.tableWell}>
@@ -412,10 +448,10 @@ export default function AdminVenueReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(hygiene.samples?.coordinate_collisions || []).length === 0 ? (
+                    {(hygiene.coordinate_collisions || []).length === 0 ? (
                       <tr><td colSpan={4} style={S.td}>No Coordinate Collisions Detected.</td></tr>
                     ) : (
-                      hygiene.samples.coordinate_collisions.map((c, idx) => (
+                      hygiene.coordinate_collisions.map((c, idx) => (
                         <tr key={`${c.a?.id}-${c.b?.id}-${idx}`}>
                           <td style={S.td}>{c.a?.name} (#{c.a?.id})</td>
                           <td style={S.td}>{c.b?.name} (#{c.b?.id})</td>
@@ -428,7 +464,7 @@ export default function AdminVenueReportsPage() {
                 </table>
               </div>
 
-              <h2 style={S.h2}>Stale Listed Rooms (&gt; 30 Days Since Last Scrape)</h2>
+              <h2 style={S.h2}>Stale Schedule Checks (&gt; 30 Days)</h2>
               <div className={consoleStyles.tableWell} style={S.tableWell}>
                 <table style={S.table}>
                   <thead>
@@ -440,10 +476,10 @@ export default function AdminVenueReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(hygiene.samples?.stale_rooms || []).length === 0 ? (
-                      <tr><td colSpan={4} style={S.td}>All Listed Rooms Updated Within 30 Days.</td></tr>
+                    {(hygiene.stale_rooms || []).length === 0 ? (
+                      <tr><td colSpan={4} style={S.td}>No Known Schedule Dates Older Than 30 Days.</td></tr>
                     ) : (
-                      hygiene.samples.stale_rooms.map((r) => (
+                      hygiene.stale_rooms.map((r) => (
                         <tr key={r.id}>
                           <td style={S.td}>{r.name} (#{r.id})</td>
                           <td style={S.td}>{[r.city, r.state].filter(Boolean).join(', ') || '-'}</td>

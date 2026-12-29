@@ -1,6 +1,6 @@
 /**
  * CompBalanceCard Component
- * Reference: IMPLEMENTATION_PHASES.md - Phase 5 / Phase 9 5-Locale Support
+ * Reference: IMPLEMENTATION_PHASES.md - Phase 5 / Phase 11 5-Locale & #SMARTERDESIGN Convergence
  * Dark industrial sci-fi gaming theme
  */
 import React from 'react';
@@ -36,9 +36,9 @@ export default function CompBalanceCard({
         <div className="flex items-center gap-3">
           <div
             className="w-10 h-10 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: '#22C55E20' }}
+            style={{ backgroundColor: '#1054AE20' }}
           >
-            <Wallet size={20} className="text-green-400" />
+            <Wallet size={20} className="text-[#F2F7FF]" />
           </div>
           <div>
             <div className="text-xs text-[#9FB3C8]">{tr('comp_balance_title', 'Comp Balance')}</div>
@@ -67,9 +67,9 @@ export default function CompBalanceCard({
           <div className="flex items-center gap-3">
             <div
               className="w-12 h-12 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: '#22C55E20' }}
+              style={{ backgroundColor: '#1054AE20' }}
             >
-              <Wallet size={24} className="text-green-400" />
+              <Wallet size={24} className="text-[#F2F7FF]" />
             </div>
             <div>
               <h3 className="font-semibold text-white">{tr('comp_balance_title', 'Comp Balance')}</h3>
@@ -89,7 +89,7 @@ export default function CompBalanceCard({
 
       {/* Balance */}
       <div className="p-6 text-center">
-        <div className="text-4xl font-bold text-green-400">
+        <div className="text-4xl font-bold text-[#F2F7FF]">
           ${currentBalance.toFixed(2)}
         </div>
         <div className="text-sm text-[#8FA6BE] mt-1">

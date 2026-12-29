@@ -35,6 +35,11 @@ from pathlib import Path
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
 from scraper_data_truth import is_poker_tournament_event_text, classify_persisted_run
+from scraper_data_truth import (
+    US_STATE_NAME_TO_CODE,
+    NON_US_POKERATLAS_VENUE_SLUGS, NON_PRODUCTION_POKERATLAS_VENUE_SLUGS,
+    is_noise_venue_label, normalize_venue_label,
+)
 
 
 def _runtime_identity() -> dict:
@@ -747,6 +752,101 @@ def _review_candidates(row, today):
     return result
 
 
+# This live listing also carries rooms with no tournaments or festival history.
+# The discovery daemon never publishes a room, changes its open status, or
+# synthesizes dates from these links. Only the existing private review sees them.
+PA_STATE_DIRECTORIES = {
+    code: "https://www.pokeratlas.com/poker-rooms/regions/" + label.lower().replace(" ", "-")
+    for label, code in US_STATE_NAME_TO_CODE.items()
+}
+DIRECTORY_BATCH = 8  # 51 jurisdictions in seven six-hour cycles, including DC.
+
+
+def directory_rooms(state, page):
+    url = PA_STATE_DIRECTORIES[state]
+    canonical = re.findall(r'<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"', page, re.I)
+    sections = re.findall(r'<section class="live-venues-list">(.*?)</section>', page, re.S)
+    if canonical != [url] or len(sections) != 1:
+        return []
+    listing = sections[0]
+    heading = re.search(r'<h2>Live Poker Rooms in ([^<]+)</h2>', listing)
+    if not heading or US_STATE_NAME_TO_CODE.get(heading[1].strip().upper()) != state:
+        return []
+    rows = {}
+    for slug, name, city, code in re.findall(
+            r'<li>\s*<a href="/poker-room/([a-z0-9-]{2,180})">([^<]+)</a>'
+            r'\s*\(([^<]+?), ([A-Z]{2})\)\s*</li>', listing):
+        name, city = (normalize_venue_label(value) for value in (name, city))
+        if (code != state or slug.isdigit() or slug in NON_US_POKERATLAS_VENUE_SLUGS
+                or slug in NON_PRODUCTION_POKERATLAS_VENUE_SLUGS or is_noise_venue_label(name)
+                or _review_key(name) in {"see all","view all","unknown","tba","tbd","multiple venues"}
+                or not 2 <= len(name) <= 120 or not 2 <= len(city) <= 80
+                or re.search(r"[<>@\x00-\x1f]|https?://", name + city, re.I)):
+            continue
+        rows[slug] = {"name":"", "venue_name":name, "city":city, "state":code, "room_slug":slug,
+                      "source_url":f"https://www.pokeratlas.com/poker-room/{slug}", "listing_url":url}
+    return list(rows.values())
+
+
+CHIPGUIDE_STATE = "https://chipguide.themogh.org/cg_state2.php?id="
+CHIPGUIDE_ROOM = "https://chipguide.themogh.org/cg_chip2.php?id="
+# Catalog aliases affect private deduplication only. Match the exact source ID,
+# label, locality and state, and require that alternate identity in the catalog.
+CHIPGUIDE_CATALOG_NAMES = {
+    (CHIPGUIDE_ROOM+"TXRIBR","broadway poker club","richmond","tx"): "broadway social club",
+    (CHIPGUIDE_ROOM+"TXBUDD","texas double deuce","burleson","tx"): "texas double deuce social club",
+}
+
+
+def chipguide_rooms(state, page):
+    """None means unreadable. Zero explicit open card rooms is not a closure finding."""
+    heading = re.findall(r'<font size="\+3"><b>(?:<a [^>]+>)?([^<,]+)(?:</a>)?, '
+                         r'<a href="cg_region.php\?id=US">United States</a>', page)
+    columns = [_visible_text(text) for text in re.findall(
+        r'<td class="casinolistheader"[^>]*>(.*?)</td>', page, re.S)]
+    if (len(heading) != 1 or US_STATE_NAME_TO_CODE.get(heading[0].upper()) != state
+            or columns[1:8] != ["Casinos and Non-Casinos","City","","Type","Opened","Closed","Status"]
+            or "</html>" not in page):
+        return None
+    parsed = 0
+    rows = {}
+    # No arbitrary outbound link, no neighboring status, no guessing activity
+    # at hotels, historical casinos or rooms with a contradictory closing date.
+    for code, row in re.findall(
+            r'<a href="cg_chip2\.php\?id=([A-Z0-9]{4,10})(?:&amp;v=\d+)?">(.*?)</a>', page, re.S):
+        if not code.startswith(state):
+            continue
+        cells = [_visible_text(text) for text in re.findall(
+            r'<td class="casinolist2?"[^>]*>(.*?)</td>', row, re.S)]
+        if len(cells) != 8:
+            continue
+        parsed += 1
+        name, city, _, kind, opened, closed, status, _ = cells
+        if kind != "Card Room" or status != "Open" or closed:
+            continue
+        name = re.sub(r"^(.+), The$", r"The \1", name)
+        if (is_noise_venue_label(name) or not 2 <= len(name) <= 120 or not 2 <= len(city) <= 80
+                or _review_key(name) in {"unknown","n a","tba","tbd","see all","view all"}
+                or re.search(r"[<>@\x00-\x1f]|https?://", name + city, re.I)):
+            continue
+        rows[code] = {"name":"", "venue_name":name, "city":city, "state":state,
+                      "source_url":CHIPGUIDE_ROOM + code, "listing_url":CHIPGUIDE_STATE + state}
+    return list(rows.values()) if parsed else None
+
+
+def read_directory(session, state, source, url):
+    try:
+        response = session.fetch(url, google_search=False, timeout=15000, wait_until="domcontentloaded")
+        if response.status == 200 and response.url == url and 0 < len(response.body) <= 4000000:
+            page = response.body.decode("utf-8")
+            rows = chipguide_rooms(state,page) if source == "chipguide" else directory_rooms(state,page) or None
+            if rows is not None:
+                return rows, sha256h(response.body)
+    except Exception as exc:
+        log(f"  [DISCOVERY] {state} {source} unavailable: {type(exc).__name__}")
+    return [], None
+
+
 class SeriesDiscoveryReview:
     """One private, persistent queue per collector, one catalog read per run."""
     def __init__(self, dry_run, directory=None, *, daemon=True):
@@ -770,7 +870,67 @@ class SeriesDiscoveryReview:
             RUN_ERRORS["series_errors"] += 1
             log(f"  [DISCOVERY] private review failed: {type(exc).__name__}")
 
-    def _store(self, rows):
+    def scan_directories(self, session):
+        """Rotate by last attempt across restarts. Preserve each source's last good read."""
+        if not self.enabled:
+            return
+        import sqlite3
+        from contextlib import closing
+        stats = {source:{"attempted":0,"read":0,"rooms":0,"unavailable":[]}
+                 for source in ("pokeratlas","chipguide")}
+        self.summary["directories"] = stats
+        try:
+            if self.catalog is None:
+                self.catalog = _review_catalog()
+            self._store([])
+            path = self.directory / "candidates.sqlite3"
+            with closing(sqlite3.connect(path, timeout=3)) as db:
+                db.execute("""CREATE TABLE IF NOT EXISTS directory_checks (
+                    state TEXT NOT NULL, source TEXT NOT NULL, source_url TEXT NOT NULL,
+                    last_attempt TEXT NOT NULL, last_success TEXT, last_hash TEXT, rooms INTEGER,
+                    PRIMARY KEY(state,source))""")
+                prior = dict(db.execute("SELECT state,MAX(last_attempt) FROM directory_checks GROUP BY state"))
+                first = ("TX","CA","NV","IL","OH","NY","FL","PA")
+                states = sorted(PA_STATE_DIRECTORIES,
+                                key=lambda s: (prior.get(s, ""), first.index(s) if s in first else len(first)))
+                deadline = time.monotonic() + 240
+                for state in states[:DIRECTORY_BATCH]:
+                    if STOP_REQUESTED or time.monotonic() >= deadline:
+                        break
+                    outcomes = []
+                    cards = []
+                    for source,url in (("pokeratlas",PA_STATE_DIRECTORIES[state]),("chipguide",CHIPGUIDE_STATE+state)):
+                        if STOP_REQUESTED:
+                            break
+                        counts = stats[source]
+                        counts["attempted"] += 1
+                        rows,digest = read_directory(session,state,source,url)
+                        stamp = datetime.now(timezone.utc).isoformat()
+                        if digest:
+                            cards.extend({**row,"page_hash":digest} for row in rows)
+                            counts["read"] += 1
+                            counts["rooms"] += len(rows)
+                        else:
+                            counts["unavailable"].append(state)
+                        outcomes.append((state,source,url,stamp,stamp if digest else None,
+                                         digest,len(rows) if digest else None))
+                    if cards:
+                        self._store(cards, directory=True)
+                    with db:
+                        db.executemany("""INSERT INTO directory_checks
+                            (state,source,source_url,last_attempt,last_success,last_hash,rooms) VALUES(?,?,?,?,?,?,?)
+                            ON CONFLICT(state,source) DO UPDATE SET last_attempt=excluded.last_attempt,
+                            source_url=excluded.source_url,
+                            last_success=COALESCE(excluded.last_success,last_success),
+                            last_hash=COALESCE(excluded.last_hash,last_hash),
+                            rooms=COALESCE(excluded.rooms,rooms)""", outcomes)
+        except Exception as exc:
+            stats["error"] = type(exc).__name__
+        complete = all(stats[key]["read"] == DIRECTORY_BATCH for key in ("pokeratlas","chipguide"))
+        stats["status"] = "ok" if complete and "error" not in stats else "degraded"
+        log(f"  [DISCOVERY] directory sweep {stats}")
+
+    def _store(self, rows, *, directory=False):
         import sqlite3
         from contextlib import closing
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -791,8 +951,23 @@ class SeriesDiscoveryReview:
                 first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','dismissed','matched')),
                 PRIMARY KEY(kind,identity))""")
+            if directory:
+                # Retain both sources, including observed links for catalogued rooms.
+                # No directory observation ever changes a public room or schedule.
+                db.execute("""CREATE TABLE IF NOT EXISTS directory_links (
+                    room_url TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL,
+                    state TEXT NOT NULL, observed_url TEXT NOT NULL,
+                    page_hash TEXT NOT NULL, last_seen TEXT NOT NULL)""")
+                db.executemany("""INSERT INTO directory_links
+                    (room_url,name,city,state,observed_url,page_hash,last_seen) VALUES(?,?,?,?,?,?,?)
+                    ON CONFLICT(room_url) DO UPDATE SET name=excluded.name, city=excluded.city,
+                    state=excluded.state,observed_url=excluded.observed_url,
+                    page_hash=excluded.page_hash,last_seen=excluded.last_seen""",
+                    [(row["source_url"],row["venue_name"],row["city"],row["state"],row["listing_url"],
+                      row["page_hash"],stamp) for row in rows])
             for row in rows:
-                for kind, name in _review_candidates(row, now.date()):
+                candidates = [("venue",row["venue_name"])] if directory else _review_candidates(row, now.date())
+                for kind, name in candidates:
                     key = _review_key(name)
                     slug = row.get("room_slug") if kind == "venue" else None
                     if not re.fullmatch(r"[a-z0-9-]{2,180}", slug or ""):
@@ -807,7 +982,11 @@ class SeriesDiscoveryReview:
                         known_slug = (slug, loc[2]) in slugs if slug else any(
                             st == loc[2] and stem.endswith("-" + candidate)
                             for candidate, st in slugs)
-                        known = loc in rooms or known_slug
+                        alias = CHIPGUIDE_CATALOG_NAMES.get((row["source_url"],*loc))
+                        known = loc in rooms or known_slug or (alias,loc[1],loc[2]) in rooms
+                        if directory and known_slug:
+                            # A second source may omit the PokerAtlas slug.
+                            rooms.add(loc)
                     else:
                         known = key in tours or key.removesuffix(" tour") in tours
                     if known:
@@ -824,11 +1003,12 @@ class SeriesDiscoveryReview:
                           source_url=excluded.source_url, series_title=excluded.series_title,
                           page_hash=excluded.page_hash, observed_url=excluded.observed_url
                         WHERE candidates.status='pending'
-                          AND (candidates.room_url IS NULL OR excluded.room_url IS NOT NULL)""",
+                          AND (candidates.room_url IS NULL OR excluded.room_url IS NOT NULL)
+                          AND (candidates.series_title='' OR excluded.series_title<>'')""",
                         (kind,key,name,row["city"],row["state"],row["source_url"],room_url,row["name"],
                          row["page_hash"],observed_url,stamp,stamp))
             counts = dict(db.execute("SELECT kind,count(*) FROM candidates WHERE status='pending' GROUP BY kind"))
-        self.summary = {"state":"ok", "pending_venues":counts.get("venue",0), "pending_tours":counts.get("tour",0)}
+        self.summary.update(state="ok", pending_venues=counts.get("venue",0), pending_tours=counts.get("tour",0))
 
 
 def merge_series_catalog(master: list[dict], discovered: list[dict]) -> list[dict]:
@@ -4152,6 +4332,9 @@ def main():
                     f"  Live PokerAtlas listing page {listing_page}: "
                     f"{len(page_rows)} series (hash {page_hash[:16]}...)"
                 )
+            if pass_num == 1 and args.daemon:
+                review.scan_directories(session)
+                RUN_STATS["discovery"] = review.summary
             if listing_status == 200:
                 if discovered_series:
                     if args.daemon:

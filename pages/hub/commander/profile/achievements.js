@@ -9,7 +9,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Award, Star, Lock } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -24,7 +24,10 @@ export default function AchievementsPage() {
   useTrainingBus('achievements');
 
   const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:achievements', async () => {
-    const token = getAccessToken();
+    const token =
+      (typeof getFreshAccessToken === 'function'
+        ? await getFreshAccessToken().catch(() => null)
+        : null) || getAccessToken();
     if (!token) return null;
     // 2026-07-25 audit fix: achievements live at data.profile.achievements
     // (not data.achievements) and the API only returns earned ones - mark

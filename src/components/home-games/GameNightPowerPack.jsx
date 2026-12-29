@@ -1,12 +1,12 @@
 /**
- * GameNightPowerPack — Lazy-loaded Game Night tools for hosts and players:
+ * GameNightPowerPack - Lazy-loaded Game Night tools for hosts and players:
  *  - Non-Cash Chip & Rebuy Ledger (minimum-transfer chip math + Bankroll Manager handoff)
  *  - Side-Game Floor Timers (Bomb Pot & Dealer Shift with Web Audio chimes + High-Hand tracker)
  *  - Local Area Player Demand Radar (k >= 3 anonymized buckets) & 90-Day Source Attribution
  *  - Multi-Season League Archive & Trophy Badges
  *  - 4-Hour Late-Cancel Fill Cascade, 60-Second End-Game Wrap-Up & Club Arena Online Bridge
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { hostReadiness } from '../../lib/home-games/hostForecast.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
@@ -22,6 +22,8 @@ function SideGameTimers({ groupId, gameId, userId }) {
   const [bombLeft, setBombLeft] = useState(0);
   const [dealerMin, setDealerMin] = useState(30);
   const [dealerLeft, setDealerLeft] = useState(0);
+  const bombEndsAtRef = useRef(0);
+  const dealerEndsAtRef = useRef(0);
   const [highHand, setHighHand] = useState(() => {
     if (typeof window === 'undefined') return '';
     try { return window.sessionStorage.getItem(recordKey) || ''; } catch { return ''; }
@@ -30,17 +32,46 @@ function SideGameTimers({ groupId, gameId, userId }) {
 
   useEffect(() => {
     if (bombLeft <= 0 && dealerLeft <= 0) return undefined;
-    const id = setInterval(() => {
+    const syncRemaining = () => {
+      const nowMs = Date.now();
       setBombLeft((n) => {
-        if (n === 1) playClockChime('bomb_pot');
-        return n > 0 ? n - 1 : 0;
+        if (n <= 0) return 0;
+        const remaining = bombEndsAtRef.current > 0
+          ? Math.max(0, Math.ceil((bombEndsAtRef.current - nowMs) / 1000))
+          : n - 1;
+        const next = Math.min(n - 1 >= 0 && remaining === n ? n - 1 : remaining, n);
+        if (next === 0 && n > 0) playClockChime('bomb_pot');
+        return Math.max(0, next);
       });
       setDealerLeft((n) => {
-        if (n === 1) playClockChime('level_up');
-        return n > 0 ? n - 1 : 0;
+        if (n <= 0) return 0;
+        const remaining = dealerEndsAtRef.current > 0
+          ? Math.max(0, Math.ceil((dealerEndsAtRef.current - nowMs) / 1000))
+          : n - 1;
+        const next = Math.min(n - 1 >= 0 && remaining === n ? n - 1 : remaining, n);
+        if (next === 0 && n > 0) playClockChime('level_up');
+        return Math.max(0, next);
       });
+    };
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncRemaining();
     }, 1000);
-    return () => clearInterval(id);
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden && document.visibilityState !== 'hidden') {
+        syncRemaining();
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      clearInterval(id);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [bombLeft > 0, dealerLeft > 0]);
 
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -57,8 +88,8 @@ function SideGameTimers({ groupId, gameId, userId }) {
               <label className="text-xs">Minutes
                 <input className={inputCls} type="number" min={5} max={120} value={bombMin} onChange={(e) => setBombMin(Math.max(5, Math.min(120, Number(e.target.value) || 30)))} />
               </label>
-              <button type="button" className={primaryBtn} onClick={() => setBombLeft(bombMin * 60)}>Start Bomb Pot Timer</button>
-              {bombLeft > 0 && <button type="button" className={btn} onClick={() => setBombLeft(0)}>Stop</button>}
+              <button type="button" className={primaryBtn} onClick={() => { bombEndsAtRef.current = Date.now() + bombMin * 60 * 1000; setBombLeft(bombMin * 60); }}>Start Bomb Pot Timer</button>
+              {bombLeft > 0 && <button type="button" className={btn} onClick={() => { bombEndsAtRef.current = 0; setBombLeft(0); }}>Stop</button>}
             </div>
           </div>
           <div className="p-3 rounded-lg border border-[#456582] bg-[#091a31]">
@@ -68,8 +99,8 @@ function SideGameTimers({ groupId, gameId, userId }) {
               <label className="text-xs">Minutes
                 <input className={inputCls} type="number" min={10} max={120} value={dealerMin} onChange={(e) => setDealerMin(Math.max(10, Math.min(120, Number(e.target.value) || 30)))} />
               </label>
-              <button type="button" className={primaryBtn} onClick={() => setDealerLeft(dealerMin * 60)}>Start Dealer Timer</button>
-              {dealerLeft > 0 && <button type="button" className={btn} onClick={() => setDealerLeft(0)}>Stop</button>}
+              <button type="button" className={primaryBtn} onClick={() => { dealerEndsAtRef.current = Date.now() + dealerMin * 60 * 1000; setDealerLeft(dealerMin * 60); }}>Start Dealer Timer</button>
+              {dealerLeft > 0 && <button type="button" className={btn} onClick={() => { dealerEndsAtRef.current = 0; setDealerLeft(0); }}>Stop</button>}
             </div>
           </div>
         </div>

@@ -16,10 +16,15 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 const isLiveStatus = status => ['running', 'paused', 'break', 'final_table', 'hand_for_hand'].includes(status);
 const registrationOpen = status => ['registering', 'registration'].includes(status);
@@ -165,7 +170,7 @@ export default function PlayerTournamentsHub() {
 
   // Gate SWR until mounted so swrLocalStorageProvider never hydrates ahead of SSR.
   const { data: swrData, error, isLoading, mutate: refreshTournaments } = useSWR(mounted ? '/api/commander/tournaments?status=active' : null, async (url) => {
-    const token = getAccessToken();
+    const token = await resolveToken();
     // Every branch must expose .json(): the old catch fallback returned
     // { ok: false } with no json, so ONE failed /my request threw a TypeError
     // and blanked the entire tournament list.
@@ -209,7 +214,7 @@ export default function PlayerTournamentsHub() {
         await router.push('/auth/login?redirect=/hub/commander/tournaments');
         return;
       }
-      const token = getAccessToken();
+      const token = await resolveToken();
       const res = await fetch(`/api/commander/tournaments/${tournament.id}/entries`, {
         method: 'POST',
         headers: {

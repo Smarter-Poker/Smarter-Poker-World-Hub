@@ -1099,6 +1099,151 @@ class PrivateDiscoveryTests(unittest.TestCase):
             self.assertEqual(review.summary["state"],"failed")
             self.assertFalse(self.target.exists())
 
+    @staticmethod
+    def directory_fixture(code="TX", name="New Poker Club", slug="new-poker-club", city="Dallas"):
+        url = scraper.PA_STATE_DIRECTORIES[code]
+        state = next(label for label, value in scraper.US_STATE_NAME_TO_CODE.items() if value == code)
+        return (f'<link rel="canonical" href="{url}">'
+                f'<section class="live-venues-list"><h2>Live Poker Rooms in {state.title()}</h2>'
+                f'<ul><li><a href="/poker-room/{slug}">{name}</a> ({city}, {code})</li></ul></section>')
+
+    def test_rooms_outside_series_require_canonical_state_and_explicit_live_list(self):
+        html = self.directory_fixture()
+        rows = scraper.directory_rooms("TX",html)
+        self.assertEqual(len(rows),1)
+        self.assertNotIn("start_date",rows[0])
+        self.assertEqual(rows[0]["source_url"],"https://www.pokeratlas.com/poker-room/new-poker-club")
+        for bad in (html.replace("Dallas, TX","Dallas, CA"),html.replace("Texas","Alaska"),
+                    html.replace("live-venues-list","related"),html.replace("regions/texas","regions/nevada"),
+                    html.replace("new-poker-club","../a"),html+html,
+                    self.directory_fixture(slug="patc-las-vegas"),self.directory_fixture(slug="club-montmartre-paris"),
+                    self.directory_fixture(name="&lt;bad&gt;"),self.directory_fixture(name="See All")):
+            self.assertEqual(scraper.directory_rooms("TX",bad),[],bad)
+
+    @staticmethod
+    def chip_fixture(code="TX", name="New Poker Club", city="Dallas", status="Open", closed="", kind="Card Room"):
+        state = next(label for label, value in scraper.US_STATE_NAME_TO_CODE.items() if value == code)
+        heading = f'<font size="+3"><b>{state.title()}, <a href="cg_region.php?id=US">United States</a></b></font>'
+        headers = ["","Casinos and Non-Casinos","City","","Type","Opened","Closed","Status"]
+        columns = "".join(f'<td class="casinolistheader">{text}</td>' for text in headers)
+        cells = "".join(f'<td class="casinolist2">{text}</td>' for text in
+                        [name,city,"",kind,"2025",closed,status,""])
+        return heading + columns + f'<a href="cg_chip2.php?id={code}XZ12&amp;v=42"><table>{cells}</table></a></html>'
+
+    def test_chipguide_rejects_non_rooms_closed_cross_state_and_changed_markup(self):
+        page = self.chip_fixture(name="Rabbit, The")
+        rows = scraper.chipguide_rooms("TX",page)
+        self.assertEqual(rows[0]["source_url"],scraper.CHIPGUIDE_ROOM+"TXXZ12")
+        self.assertEqual(rows[0]["venue_name"],"The Rabbit")
+        for other in (self.chip_fixture(status="Closed"),self.chip_fixture(status="Unknown"),
+                      self.chip_fixture(closed="2025"),self.chip_fixture(kind="Casino"),
+                      self.chip_fixture(kind="Social Club"),self.chip_fixture(status="Open later")):
+            self.assertEqual(scraper.chipguide_rooms("TX",other),[])
+        for bad in (page.replace("Texas","Oregon"),page.replace("TXXZ12","AKXZ12"),page.replace("Status","Unclear"),
+                    page.replace("cg_chip2.php","https://evil.test"),page[:-10]):
+            self.assertIsNone(scraper.chipguide_rooms("TX",bad))
+        self.assertEqual(scraper.chipguide_rooms("TX",self.chip_fixture(status="Closed").replace(
+            "</html>",'<a href="cg_chip2.php?id=TXZ1">Open</a></html>')),[])
+
+    def test_chipguide_keeps_second_url_and_supplements_missing_listing(self):
+        session = mock.Mock()
+        def fetch(url,**kwargs):
+            if url.startswith(scraper.CHIPGUIDE_STATE):
+                state = url[-2:]
+                html = self.chip_fixture(code=state)
+            else:
+                html = self.directory_fixture() if url.endswith("/texas") else "missing"
+            return mock.Mock(status=200,url=url,body=html.encode())
+        session.fetch.side_effect = fetch
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]),
+              mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",2),
+              mock.patch.object(scraper.urllib.request,"urlopen") as write):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.scan_directories(session)
+            write.assert_not_called()
+            self.assertEqual(self.read("SELECT count(*) FROM directory_links"),[(3,)])
+            self.assertEqual(self.read("SELECT state FROM candidates ORDER BY state"),[("CA",),("TX",)])
+            self.assertEqual(self.read("SELECT source_url FROM candidates WHERE state='CA'"),
+                             [(scraper.CHIPGUIDE_ROOM+"CAXZ12",)])
+            self.assertEqual(review.summary["directories"]["pokeratlas"]["read"],1)
+            self.assertEqual(review.summary["directories"]["chipguide"]["read"],2)
+            self.assertEqual(review.summary["directories"]["status"],"degraded")
+
+    def test_chipguide_alias_requires_known_local_identity_and_matching_id(self):
+        review = scraper.SeriesDiscoveryReview(False,self.path)
+        review.catalog = ({("broadway social club","richmond","tx"),
+                           ("texas double deuce social club","burleson","tx")},set(),set())
+        def card(code,name,city):
+            page = self.chip_fixture(name=name,city=city).replace("TXXZ12",code)
+            return {**scraper.chipguide_rooms("TX",page)[0],"page_hash":"d"*64}
+        records = [card("TXRIBR","Broadway Poker Club","Richmond"),
+                   card("TXBUDD","Texas Double Deuce","Burleson")]
+        review._store(records,directory=True)
+        self.assertEqual(self.read("SELECT count(*) FROM directory_links"),[(2,)])
+        self.assertEqual(review.summary["pending_venues"],0)
+        review._store([card("TXRIBR","Broadway Poker Club","Dallas"),
+                       card("TXBUXX","Texas Double Deuce","Burleson")],directory=True)
+        self.assertEqual(review.summary["pending_venues"],2)
+        review.catalog = (set(),set(),set())
+        review._store(records,directory=True)
+        self.assertEqual(review.summary["pending_venues"],3)
+
+    def test_directory_rotation_survives_restart_and_never_projects_or_publishes(self):
+        session = mock.Mock()
+        urls = []
+        def fetch(url,**kwargs):
+            if url.startswith(scraper.CHIPGUIDE_STATE):
+                return mock.Mock(status=200,url=url,body=self.chip_fixture(code=url[-2:],status="Closed").encode())
+            urls.append(url)
+            code = next(state for state,value in scraper.PA_STATE_DIRECTORIES.items() if value == url)
+            if code == "CA":
+                raise TimeoutError()
+            if code == "NV":
+                return mock.Mock(status=200,url=url,body=self.directory_fixture("NV","Wynn","wynn-las-vegas","Las Vegas").encode())
+            if code == "IL":
+                return mock.Mock(status=200,url=url+"?redirect",body=self.directory_fixture("IL").encode())
+            return mock.Mock(status=200,url=url,body=self.directory_fixture(code).encode())
+        session.fetch.side_effect = fetch
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]*7),
+              mock.patch.object(scraper.urllib.request,"urlopen") as write, mock.patch.object(scraper,"log")):
+            scraper.SeriesDiscoveryReview(True,self.path).scan_directories(session)
+            scraper.SeriesDiscoveryReview(False,self.path,daemon=False).scan_directories(session)
+            self.assertFalse(urls)
+            for cycle in range(7):
+                review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.scan_directories(session)
+                stats = review.summary["directories"]["pokeratlas"]
+                self.assertEqual(stats["attempted"],8)
+                if cycle == 0:
+                    self.assertEqual(stats["unavailable"],["CA","IL"])
+                    self.assertEqual(review.summary["pending_venues"],5)
+                    self.assertEqual(review.summary["pending_tours"],0)
+                    self.read("UPDATE candidates SET status='dismissed' WHERE state='TX'")
+            self.assertEqual(len(set(urls[:51])),51)
+            self.assertEqual(self.read("SELECT count(*) FROM directory_checks WHERE last_success IS NULL"),[(2,)])
+            self.assertEqual(self.read("SELECT status FROM candidates WHERE state='TX'"),[("dismissed",)])
+            self.assertFalse(self.read("SELECT name FROM candidates WHERE state IN ('NV','IL','CA')"))
+            write.assert_not_called()
+
+    def test_directory_does_not_replace_series_link_or_conflate_read_errors_with_empty(self):
+        session = mock.Mock()
+        url = scraper.PA_STATE_DIRECTORIES["TX"]
+        session.fetch.return_value = mock.Mock(url=url,status=200,body=self.directory_fixture().encode())
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]),
+              mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",1)):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.record([self.row])
+            review.scan_directories(session)
+            stamp = self.read("SELECT last_success FROM directory_checks WHERE state='TX' AND source='pokeratlas'")
+            self.assertTrue(stamp[0][0])
+            self.assertEqual(self.read("SELECT source_url FROM candidates WHERE kind='venue'"),[(self.row["source_url"],)])
+            self.read("UPDATE directory_checks SET last_attempt='1900' WHERE state='TX'")
+            with mock.patch.object(scraper,"PA_STATE_DIRECTORIES",{"TX":url}):
+                session.fetch.return_value = mock.Mock(url=url,status=404,body=b"missing")
+                review.scan_directories(session)
+            self.assertEqual(review.summary["directories"]["pokeratlas"]["unavailable"],["TX"])
+            self.assertEqual(self.read("SELECT last_success FROM directory_checks WHERE state='TX' AND source='pokeratlas'"),stamp)
+
     def test_daemon_discovery_runs_before_a_no_work_exit_without_public_writes(self):
         year = self.today.year + 1
         card = f"""<a href="/poker-tournament-series/2026-new-poker-club-dallas-2026">
@@ -1118,6 +1263,7 @@ class PrivateDiscoveryTests(unittest.TestCase):
             scraper.main()
             write.assert_not_called()
             self.assertEqual(scraper.RUN_STATS["discovery"]["pending_tours"],1)
+            self.assertEqual(scraper.RUN_STATS["discovery"]["directories"]["pokeratlas"]["attempted"],8)
             self.assertEqual(self.read("SELECT count(*) FROM candidates"),[(2,)])
 
 

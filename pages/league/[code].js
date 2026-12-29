@@ -41,6 +41,8 @@ export async function getServerSideProps({ req, res, params, query }) {
 
   let initialLeagueTitle = 'Poker Season Points & Standings';
   let initialSeasonLabel = '2027 Season 1';
+  let initialCircuitCode = '';
+  let initialQualifyingSpots = 9;
   let initialStandings = [];
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -50,7 +52,7 @@ export async function getServerSideProps({ req, res, params, query }) {
     try {
       const adm = createClient(supabaseUrl);
       const [clockRes, standingsRes] = await Promise.all([
-        adm.from('growth_live_clocks').select('table_code, event_title, vertical, cobrand_vendor_name').eq('table_code', initialCode).maybeSingle(),
+        adm.from('growth_live_clocks').select('table_code, event_title, vertical, cobrand_vendor_name, payout_structure').eq('table_code', initialCode).maybeSingle(),
         adm
           .from('growth_league_standings')
           .select('league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at')
@@ -59,7 +61,18 @@ export async function getServerSideProps({ req, res, params, query }) {
           .order('wins_count', { ascending: false })
           .limit(25),
       ]);
-      if (!clockRes.error && clockRes.data?.event_title) initialLeagueTitle = String(clockRes.data.event_title);
+      if (!clockRes.error && clockRes.data) {
+        if (clockRes.data.event_title) initialLeagueTitle = String(clockRes.data.event_title);
+        const meta = Array.isArray(clockRes.data.payout_structure)
+          ? clockRes.data.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) || {}
+          : {};
+        if (typeof meta.circuit_code === 'string' && meta.circuit_code.trim()) {
+          initialCircuitCode = meta.circuit_code.trim().toUpperCase();
+        }
+        if (Number(meta.qualifying_spots) > 0) {
+          initialQualifyingSpots = Number(meta.qualifying_spots);
+        }
+      }
       if (!standingsRes.error && Array.isArray(standingsRes.data)) {
         if (standingsRes.data[0]?.season_label) initialSeasonLabel = String(standingsRes.data[0].season_label);
         initialStandings = standingsRes.data.map((row, idx) => {
@@ -96,13 +109,15 @@ export async function getServerSideProps({ req, res, params, query }) {
   }
 
   if (res) res.setHeader('Vary', 'Accept');
-  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialStandings } };
+  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings } };
 }
 
 export default function LeagueSeasonLeaderboardPage({
   initialCode = 'BL-SEASON',
   initialLeagueTitle = 'Poker Season Points & Standings',
   initialSeasonLabel = '2027 Season 1',
+  initialCircuitCode = '',
+  initialQualifyingSpots = 9,
   initialStandings = [],
 }) {
   const canonicalUrl = `https://smarter.poker/league/${encodeURIComponent(initialCode)}`;
@@ -143,7 +158,14 @@ export default function LeagueSeasonLeaderboardPage({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </Head>
       <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
-        <LeagueStandingsClient initialCode={initialCode} initialLeagueTitle={initialLeagueTitle} initialSeasonLabel={initialSeasonLabel} initialStandings={initialStandings} />
+        <LeagueStandingsClient
+          initialCode={initialCode}
+          initialLeagueTitle={initialLeagueTitle}
+          initialSeasonLabel={initialSeasonLabel}
+          initialCircuitCode={initialCircuitCode}
+          initialQualifyingSpots={initialQualifyingSpots}
+          initialStandings={initialStandings}
+        />
         <FaqSection faqs={LEAGUE_FAQS} />
       </div>
     </div>

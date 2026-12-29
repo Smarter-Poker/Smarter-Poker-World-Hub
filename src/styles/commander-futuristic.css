@@ -1,12 +1,4 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   CLUB COMMANDER — INDUSTRIAL SCI-FI GAMING UI
-   Dark navy panels, thick metallic chrome frames, rivets, glowing accents
-   Inspired by mech cockpit / spaceship control panel aesthetic
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   COLOR VARIABLES
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* CLUB COMMANDER — INDUSTRIAL SCI-FI GAMING UI */
 :root {
   /* Dark Navy Backgrounds */
   --cmd-bg-deep: #0B1426;
@@ -37,9 +29,7 @@
   --cmd-error: #EF4444;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   ANIMATIONS
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* ANIMATIONS */
 @keyframes cmd-glow-pulse {
   0%, 100% { opacity: 0.7; }
   50% { opacity: 1; }
@@ -55,9 +45,7 @@
   100% { transform: translateX(100%); }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   PAGE BACKGROUND
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* PAGE BACKGROUND */
 .cmd-page {
   min-height: 100vh;
   background: var(--cmd-bg-deep);
@@ -68,10 +56,7 @@
   color: var(--cmd-text-white);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   METALLIC FRAME PANEL — The core card element
-   Thick chrome border with rivets, dark navy interior
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* METALLIC FRAME PANEL */
 .cmd-panel {
   position: relative;
   background: linear-gradient(180deg, var(--cmd-bg-panel) 0%, var(--cmd-bg-dark) 100%);
@@ -111,9 +96,7 @@
   padding: 4px;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   RIVETS — Decorative metallic bolts
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* RIVETS */
 .cmd-rivet {
   width: 10px;
   height: 10px;
@@ -135,9 +118,7 @@
   height: 7px;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   CORNER GLOW LIGHTS — Cyan accent lights at corners
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* CORNER GLOW LIGHTS */
 .cmd-corner-lights {
   position: relative;
 }
@@ -180,9 +161,7 @@
   animation: cmd-glow-pulse 2s ease-in-out infinite;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   BEVELED HEADER BAR — Hexagonal title plate
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* BEVELED HEADER BAR */
 .cmd-header-bar {
   display: inline-flex;
   align-items: center;
@@ -245,9 +224,7 @@
   animation: cmd-glow-pulse 2s ease-in-out infinite;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   INSET PANELS — Recessed dark input areas
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* INSET PANELS */
 .cmd-inset {
   background: var(--cmd-bg-input);
   border: 2px solid var(--cmd-chrome-dark);
@@ -258,9 +235,7 @@
     0 1px 0 rgba(192, 205, 224, 0.1);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   INPUTS — Dark recessed with chrome border
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* INPUTS */
 .cmd-input {
   width: 100%;
   padding: 16px 20px;
@@ -291,17 +266,7 @@
   color: var(--cmd-text-muted);
 }
 
-/* Dan-fix/select-display (2026-05-11): on iOS Safari and macOS Safari, native
-   <select> elements use OS-level styling for the closed-state text that does
-   NOT inherit `color` from the CSS class. On dark backgrounds the selected
-   value ends up rendered as dark-grey-on-dark and is effectively invisible.
-   The fix is `appearance: none` (so the browser doesn't draw native chrome)
-   plus an explicit `color` override that wins over UA defaults, plus a
-   custom chevron drawn via background-image so the user still sees a hint
-   that the input is a dropdown. The `select.cmd-input option` rule ensures
-   the open-state list items also render with our dark theme palette
-   (without it, Safari/Chrome on some OSes render the dropdown list with
-   the system default which clashes hard with the surrounding UI). */
+/* Safari dark <select> closed/open contrast fix */
 select.cmd-input {
   appearance: none;
   -webkit-appearance: none;
@@ -328,9 +293,7 @@ select.cmd-input option {
   color: var(--cmd-text-white);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   BUTTONS — Beveled metallic with glow
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* BUTTONS */
 .cmd-btn {
   display: inline-flex;
   align-items: center;
@@ -406,9 +369,7 @@ select.cmd-input option {
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   ICON BOX — Circular metallic porthole
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* ICON BOX */
 .cmd-icon-box {
   display: inline-flex;
   align-items: center;
@@ -460,9 +421,7 @@ select.cmd-input option {
   border: 3px solid var(--cmd-chrome-dark);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   BADGES — Status indicators
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* BADGES */
 .cmd-badge {
   display: inline-flex;
   align-items: center;
@@ -515,9 +474,7 @@ select.cmd-input option {
     0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   METALLIC PIPE RAIL — Side decorations
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* METALLIC PIPE RAIL */
 .cmd-pipe {
   width: 12px;
   background: linear-gradient(
@@ -548,9 +505,7 @@ select.cmd-input option {
   border-radius: 6px;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   DIVIDER — Metallic separator with glow
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* DIVIDER */
 .cmd-divider {
   height: 4px;
   background: linear-gradient(
@@ -569,9 +524,7 @@ select.cmd-input option {
   position: relative;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   STAT DISPLAY — Large numbers
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* STAT DISPLAY */
 .cmd-stat-value {
   font-family: var(--font-inter), sans-serif;
   font-size: 44px;
@@ -592,9 +545,7 @@ select.cmd-input option {
   margin-top: 8px;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   LIVE PULSE DOT
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* LIVE PULSE DOT */
 .cmd-live-dot {
   width: 12px;
   height: 12px;
@@ -604,9 +555,7 @@ select.cmd-input option {
   animation: cmd-light-flicker 1.5s ease-in-out infinite;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   UTILITY
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* UTILITY */
 .cmd-text-glow {
   text-shadow: 0 0 15px rgba(34, 211, 238, 0.5), 0 0 30px rgba(34, 211, 238, 0.2);
 }
@@ -618,13 +567,9 @@ select.cmd-input option {
   background-clip: text;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   GLOBAL BORDER ENFORCEMENT — Thick, Defined Frames
-   Upgrades all Commander borders from thin 1px to thick 2-3px
-   with brighter edge colors for maximum visual definition
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* GLOBAL BORDER ENFORCEMENT */
 
-/* ── Exterior panels: bg-[#0A1829] with border-[#445E77] ── */
+/* Exterior panels */
 [class*="border-[#445E77]"] {
   border-width: 2px !important;
   border-color: #4A5568 !important;
@@ -728,18 +673,7 @@ select.cmd-input option {
   border-bottom-width: 5px !important;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
-   #SMARTERDESIGN LAYER (Dan, 2026-11-27)
-   "CLUB COMMANDER NEEDS THE SAME #SMARTERDESIGN UPGRADE TO EVERY SINGLE PAGE,
-   SUBPAGE, BUTTON AND EVERYTHING ELSE, EXACTLY LIKE WE'VE DONE FOR EVERY OTHER
-   WORLD HUB PAGE."
-   Every /hub/commander/* page is built from the classes above. This layer
-   turns them into docs/SMARTERDESIGN.md: one steel rim per surface, the page
-   image header (seal, live title, scene from CommanderPageShell's
-   --sd-scene, painted "?"), cobalt primary actions, the chrome row for
-   secondary actions, ink inputs. Rivets, corner lights, glow strips and pipes
-   are the retired decoration and never render.
-   ══════════════════════════════════════════════════════════════════════════ */
+/* #SMARTERDESIGN LAYER (Dan, 2026-11-27) */
 .cmd-page {
   background: radial-gradient(ellipse at 50% -10%, #12304f 0, transparent 55%), #040d18;
   color: #f2f7ff;
@@ -953,4 +887,64 @@ header.cmd-header-bar .cmd-icon-box {
 .cmd-input:focus { border-color: #86daff; box-shadow: 0 0 0 2px #86daff55; }
 @media (prefers-reduced-motion: reduce) {
   .cmd-page *, .cmd-page *::before, .cmd-page *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Ink-Safe White-Paper Print Stylesheet For CPA Win/Loss & Session Ledgers (P11-17) */
+@media print {
+  @page { margin: 12mm; }
+  html,
+  body,
+  .cmd-page,
+  .cmd-panel,
+  .cmd-inset,
+  header.cmd-header-full,
+  header.cmd-header-bar {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-page *,
+  .cmd-panel *,
+  .cmd-inset * {
+    color: #000000 !important;
+    border-color: #999999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-panel,
+  .cmd-inset,
+  [data-testid^="commander-session-card-"],
+  [data-testid^="tracked-cash-session-row-"],
+  [data-testid^="w2g-event-card-"],
+  [data-testid^="satellite-voucher-card-"],
+  [data-testid^="promo-1099-venue-row-"],
+  [data-testid^="signed-receipt-row-"],
+  tr {
+    border: 1px solid #999999 !important;
+    border-image: none !important;
+    background: #FFFFFF !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  nav,
+  footer,
+  .cmd-back-row,
+  .sd-header-help,
+  .sd-header-scene-img,
+  [data-no-print="true"],
+  .print\:hidden,
+  button {
+    display: none !important;
+  }
+  [class*="overflow-"],
+  [class*="max-h-"],
+  .cmd-page,
+  .cmd-panel,
+  main {
+    max-height: none !important;
+    overflow: visible !important;
+  }
 }

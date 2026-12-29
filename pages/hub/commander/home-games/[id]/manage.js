@@ -19,7 +19,7 @@ import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocal
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import { tabChunk, dialogChunk } from '../../../../../src/components/home-games/manage/tabChunk';
 import { supabase } from '../../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 import { keepDraft, refusesAccess } from '../../../../../src/lib/home-games/hostConsole.mjs';
@@ -109,6 +109,7 @@ function HostSession({router,id,currentUserId,authChecking}) {
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   // bug-hunt-zero/B-MGR-7: re-entry guard for the irreversible delete-group action.
   const deletingGroupRef = useRef(false);
+  const togglingActiveRef = useRef(false);
 
   // Phase 41 - seat reservation + host modals
   const dirty = settingsDraft && settingsDraft.id === id && settingsDraft?.user === currentUserId;
@@ -152,7 +153,7 @@ function HostSession({router,id,currentUserId,authChecking}) {
     const retired = () => signal?.aborted || read !== latestRead.current;
 
     try {
-        const token = getAccessToken();
+      const token = (typeof getFreshAccessToken === 'function' ? await getFreshAccessToken().catch(() => null) : null) || getAccessToken();
       const headers = { Authorization: `Bearer ${token}` };
 
       const fo = signal ? { headers, signal } : { headers };
@@ -493,15 +494,18 @@ function HostSession({router,id,currentUserId,authChecking}) {
                 void fetchData();
               }} group={group} members={members} isGroupOwner={isGroupOwner}
               onSetActive={async (nextActive) => {
-                if (!isGroupOwner || stale || typeof nextActive !== 'boolean') return;
-                const { data, error } = await supabase.rpc('hg_set_group_active', { p_group: id, p_active: nextActive });
-                if (error || data?.id !== id || data.is_active !== nextActive) {
-                  void fetchData();
-                  toast.error(nextActive ? 'Could Not Reactivate Group.' : 'Could Not Archive Group.');
-                  return;
-                }
-                toast.success(nextActive ? 'Group Reactivated' : 'Group Archived');
-                await fetchData();
+                if (!isGroupOwner || stale || typeof nextActive !== 'boolean' || togglingActiveRef.current) return;
+                togglingActiveRef.current = true;
+                try {
+                  const { data, error } = await supabase.rpc('hg_set_group_active', { p_group: id, p_active: nextActive });
+                  if (error || data?.id !== id || data.is_active !== nextActive) {
+                    void fetchData();
+                    toast.error(nextActive ? 'Could Not Reactivate Group.' : 'Could Not Archive Group.');
+                    return;
+                  }
+                  toast.success(nextActive ? 'Group Reactivated' : 'Group Archived');
+                  await fetchData();
+                } finally { togglingActiveRef.current = false; }
               }}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}
               deletingGroupRef={deletingGroupRef} deleteError={deleteError} setDeleteError={setDeleteError}

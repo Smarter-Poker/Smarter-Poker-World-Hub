@@ -30,6 +30,11 @@ import {
   findNoShowCandidates,
   subscribeHomeGameLive,
 } from '../../lib/home-games/phase5Upgrades.mjs';
+import {
+  buildWebcalUrl,
+  computeAttributionFunnel,
+  isClubInactiveNudgeDue,
+} from '../../lib/home-games/phase6Polish.mjs';
 
 const SIDE_GAME_OPTIONS = [
   { key: 'bounty', label: 'Bounty / KO Tags' },
@@ -671,6 +676,23 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
             Recent Sub-Host Audit: {subhostAudit.slice(0, 3).map((e) => e.action).join(' | ')}
           </div>
         )}
+        {(() => {
+          const funnel = computeAttributionFunnel({
+            views: Math.max(activeRoster.length, Number(game?.views_count) || activeRoster.length),
+            follows: activeRoster.length,
+            seats: drawnSeats.length || activeRoster.length,
+            checkins: activeRoster.filter((m) => m.checked_in).length,
+          });
+          const webcal = buildWebcalUrl(game?.group_slug || '');
+          const staleClub = isClubInactiveNudgeDue(game?.scheduled_date || '');
+          return (
+            <div style={{ marginTop: 8, fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <span>Funnel: {funnel.views} Views | {funnel.seats} Seats ({funnel.followToSeatPct}% Fill)</span>
+              {webcal && <a href={webcal} style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>Subscribe Calendar Feed</a>}
+              {staleClub && <span style={{ color: '#7dd3fc' }}>Tip: Schedule Next Week To Stay Active In Discovery</span>}
+            </div>
+          );
+        })()}
       </div>
 
       {statusMsg && <div role="status" aria-live="polite" style={{ marginTop: 10, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}

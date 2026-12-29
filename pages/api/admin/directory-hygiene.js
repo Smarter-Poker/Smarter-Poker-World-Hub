@@ -68,7 +68,7 @@ async function handler(req, res) {
       applyListedRoomFilter(
         supabase
           .from('poker_venues')
-          .select('id, slug, name, city, state, phone, website, hours, hours_weekday, hours_weekend, games_offered, stakes_cash, latitude, longitude, schedule_last_scraped_at, last_scraped')
+          .select('id, slug, name, city, state, phone, website, logo_url, scrape_status, hours, hours_weekday, hours_weekend, games_offered, stakes_cash, latitude, longitude, schedule_last_scraped_at, last_scraped')
           .order('id', { ascending: true }),
       ),
     );

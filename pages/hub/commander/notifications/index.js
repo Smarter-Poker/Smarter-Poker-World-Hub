@@ -3,7 +3,7 @@
  * Unified Club Commander + Canonical World Hub Notification Feed (P2-32)
  * UI: Dark industrial sci-fi gaming theme, zero emojis, zero em/en-dashes, Title Case
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -171,15 +171,21 @@ export default function PlayerNotificationsPage() {
 
   const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'commander' | 'world_hub'
   const [notifications, setNotifications] = useState([]);
+  const markReadSubmittingRef = useRef(false);
+  const deleteSubmittingRef = useRef(false);
+  const submittingRef = useRef(false);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/notifications');
   useTrainingBus('notifications');
 
-  const getToken = () => getAccessToken();
+  const resolveToken = async () =>
+    typeof getFreshAccessToken === 'function'
+      ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+      : getAccessToken();
   const { isLoading: loading, mutate: refreshNotifications } = useSWR(
     authChecking ? null : 'commander:unified-notifications',
     async () => {
-      const token = getToken();
+      const token = await resolveToken();
       if (!token) return null;
       const authHeaders = { Authorization: `Bearer ${token}` };
 
@@ -216,7 +222,7 @@ export default function PlayerNotificationsPage() {
     let cancelled = false;
     const start = async () => {
       try {
-        const token = getAccessToken();
+        const token = await resolveToken();
         if (token && typeof supabase.realtime?.setAuth === 'function') {
           await supabase.realtime.setAuth(token);
         }
@@ -259,6 +265,8 @@ export default function PlayerNotificationsPage() {
   }, [user?.id, refreshNotifications]);
 
   async function handleMarkRead(notification) {
+    if (markReadSubmittingRef.current) return;
+    markReadSubmittingRef.current = true;
     const prevReadAt = notification.read_at || null;
     const nowIso = new Date().toISOString();
     setNotifications((prev) =>
@@ -266,7 +274,7 @@ export default function PlayerNotificationsPage() {
     );
 
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const target = resolveNotificationMutationTarget(notification, 'mark_read');
       const res = await fetch(target.url, {
         method: target.method,
@@ -288,15 +296,19 @@ export default function PlayerNotificationsPage() {
         prev.map((n) => (n.id === notification.id ? { ...n, read_at: prevReadAt } : n))
       );
       refreshNotifications();
+    } finally {
+      markReadSubmittingRef.current = false;
     }
   }
 
   async function handleDelete(notification) {
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
     const prevNotifications = [...notifications];
     setNotifications((prev) => prev.filter((n) => n.id !== notification.id));
 
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const target = resolveNotificationMutationTarget(notification, 'delete');
       const headers = { Authorization: `Bearer ${token}` };
       if (target.body) headers['Content-Type'] = 'application/json';
@@ -316,10 +328,13 @@ export default function PlayerNotificationsPage() {
       console.warn('Delete failed:', err);
       setNotifications(prevNotifications);
       refreshNotifications();
+    } finally {
+      deleteSubmittingRef.current = false;
     }
   }
 
   async function handleMarkAllRead() {
+    if (submittingRef.current) return;
     const prevNotifications = [...notifications];
     const unreadCommander = notifications.filter((n) => !n.read_at && n.source !== 'world_hub');
     const unreadHubIds = notifications
@@ -328,6 +343,7 @@ export default function PlayerNotificationsPage() {
       .filter(Boolean);
 
     if (unreadCommander.length === 0 && unreadHubIds.length === 0) return;
+    submittingRef.current = true;
 
     const nowIso = new Date().toISOString();
     setNotifications((prev) =>
@@ -335,7 +351,7 @@ export default function PlayerNotificationsPage() {
     );
 
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const requests = [];
 
       if (unreadCommander.length > 0) {
@@ -369,6 +385,8 @@ export default function PlayerNotificationsPage() {
       console.warn('Mark all read failed:', err);
       setNotifications(prevNotifications);
       refreshNotifications();
+    } finally {
+      submittingRef.current = false;
     }
   }
 
@@ -379,14 +397,16 @@ export default function PlayerNotificationsPage() {
     }
     const seatAckTarget = extractSeatCallAckTargetFromNotification(notification);
     if (seatAckTarget) {
-      const token = getToken();
-      if (token) {
-        void acknowledgeWaitlistSeatCall({
-          waitlistId: seatAckTarget.waitlistId,
-          venueId: seatAckTarget.venueId,
-          token,
-        });
-      }
+      void (async () => {
+        const token = await resolveToken();
+        if (token) {
+          await acknowledgeWaitlistSeatCall({
+            waitlistId: seatAckTarget.waitlistId,
+            venueId: seatAckTarget.venueId,
+            token,
+          });
+        }
+      })();
     }
     router.push(notification.link);
   }

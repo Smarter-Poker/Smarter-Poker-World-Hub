@@ -27,6 +27,36 @@ import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 import { optimizedSrcSet } from '../../lib/images/optimizedSrcSet.mjs';
 
 const HEADER_SCENE_SIZES = '(max-width: 800px) 57vw, 57vw';
+const CHUNK_SKEW_RE =
+  /ChunkLoadError|Loading\s+(?:CSS\s+)?chunk\b[^\n]*failed|Failed\s+to\s+fetch\s+dynamically\s+imported\s+module|Failed\s+to\s+load\s+script\b[^\n]*\/_next\/static\//i;
+const CHUNK_SKEW_STORAGE_KEY = 'commander_skew_reload_at';
+const CHUNK_SKEW_COOLDOWN_MS = 60_000;
+
+export async function recoverCommanderRouteChunkError(err, url) {
+  if (!err || err.cancelled === true || typeof window === 'undefined') return false;
+  if (window.navigator?.onLine === false) return false;
+  const text = `${err?.name || ''} ${err?.message || String(err)}`;
+  if (!CHUNK_SKEW_RE.test(text)) return false;
+  try {
+    const now = Date.now();
+    const prev = Number(window.sessionStorage?.getItem(CHUNK_SKEW_STORAGE_KEY) || 0);
+    if (!window.sessionStorage || (Number.isFinite(prev) && prev > 0 && now - prev < CHUNK_SKEW_COOLDOWN_MS)) {
+      return false;
+    }
+    window.sessionStorage.setItem(CHUNK_SKEW_STORAGE_KEY, String(now));
+  } catch {
+    return false;
+  }
+  if (typeof fetch === 'function') {
+    await fetch('/api/health', { cache: 'no-store' }).catch(() => null);
+  }
+  if (typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && typeof window.location?.assign === 'function') {
+    window.location.assign(url);
+  } else if (typeof window.location?.reload === 'function') {
+    window.location.reload();
+  }
+  return true;
+}
 
 /*
  * #SMARTERDESIGN (Dan, 2026-11-27): every /hub/commander page header is a
@@ -117,6 +147,20 @@ function CommanderPageShellFrame({ children }) {
     const sceneSrc = `/images/smarterdesign/headers/${scene}-scene.webp`;
     const [header, setHeader] = useState(null);
     const [pageTitle, setPageTitle] = useState('This Page');
+
+    useEffect(() => {
+        const events = router?.events;
+        if (!events || typeof events.on !== 'function') return undefined;
+        const onRouteChangeError = (err, url) => {
+            void recoverCommanderRouteChunkError(err, url);
+        };
+        events.on('routeChangeError', onRouteChangeError);
+        return () => {
+            if (typeof events.off === 'function') {
+                events.off('routeChangeError', onRouteChangeError);
+            }
+        };
+    }, [router?.events]);
 
     // The page renders its own header (sometimes only after data loads);
     // follow it so the painted "?" always sits in the current one.

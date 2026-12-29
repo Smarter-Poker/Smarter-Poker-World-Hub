@@ -61,6 +61,8 @@ const NOT_LOADERS = {
   'src/components/home-games/listenToLineup.js': 'the shared subscription; it holds no data',
   'src/components/home-games/manage/tabChunk.jsx': 'downloads code, not data, and retries by itself',
   'pages/hub/commander/home-games/[id]/manage.js': 'the host console; its reads are pinned by home-game-manage-split.test.mjs',
+  'src/components/home-games/GameNightPowerPack.jsx': 'recalculates local bomb-pot and dealer countdown clocks on visibility; reads nothing',
+  'src/components/home-games/PlayerPhase3Panel.jsx': 'updates local waitlist offer countdown clock on visibility; reads nothing',
 };
 
 async function open(row) {

@@ -145,9 +145,12 @@ export default async function handler(req, res) {
           triageSnoozedUntil: triage.action === 'snooze_7d' ? snoozeUntilIso : null,
         };
 
+        const dbTriageCol = ['new', 'contacted', 'vip_starred', 'snooze_7d', 'suppressed'].includes(triage.action)
+          ? triage.action
+          : 'contacted';
         const { data: updCap, error: updCapErr } = await adm
           .from('growth_captured_leads')
-          .update({ tool_config: nextTc, updated_at: nowIso })
+          .update({ tool_config: nextTc, triage_status: dbTriageCol, updated_at: nowIso })
           .eq('id', capRow.id)
           .select('id')
           .maybeSingle();

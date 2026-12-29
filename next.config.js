@@ -891,7 +891,9 @@ const nextConfig = {
     // Academy build 52031352755. Bound concurrent module work (webpack
     // defaults to 100) without overriding a smaller upstream limit.
     if (!dev && isServer) {
-      config.parallelism = Math.min(config.parallelism ?? 100, 16);
+      // The cold Node worker still exhausted its heap at 16 (run 52570830908).
+      // Keep fewer module builds in flight there, leaving the Edge limit alone.
+      config.parallelism = Math.min(config.parallelism ?? 100, nextRuntime === 'nodejs' ? 8 : 16);
     }
 
     // Cold server builds exhausted the 4096 MB worker heap in jobs
@@ -899,6 +901,11 @@ const nextConfig = {
     // larger scopes on Node. Preserve export analysis and browser bundling.
     if (!dev && isServer && nextRuntime === 'nodejs') {
       config.optimization.concatenateModules = false;
+      // A cold Node worker still exhausted 4096 MiB at parallelism 8
+      // (job 162689573967). Zero memory generations drops old entries,
+      // but a filesystem pack still queues the current compilation for
+      // serialization. Skip that pack in this single-pass worker only.
+      config.cache = false;
     }
 
     if (!dev && !isServer) {

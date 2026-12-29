@@ -425,7 +425,10 @@ export default function ScraperHealthDashboard() {
           {health?.directory_hygiene && (
             <div data-testid="directory-hygiene-summary" style={{ marginTop: 14, padding: '14px 18px', borderRadius: 12, background: 'rgba(13,17,23,0.7)', border: '1px solid rgba(121,192,255,0.16)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#e0e8f0' }}>Directory Hygiene</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#e0e8f0' }}>Directory Hygiene · Build Snapshot</span>
+                <Link href="/admin/venue-reports?tab=hygiene" style={{ fontSize: 13, color: '#91ccff', padding:'12px 0' }}>
+                  Review Current Listings
+                </Link>
                 <Link href="/admin/venue-integrity" style={{ fontSize: 12, fontWeight: 700, color: '#79c0ff', textDecoration: 'none' }}>
                   Open Venue Integrity
                 </Link>

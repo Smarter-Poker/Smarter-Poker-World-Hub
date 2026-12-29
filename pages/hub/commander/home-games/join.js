@@ -29,11 +29,16 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 export default function JoinHomeGame() {
   const router = useRouter();
@@ -83,6 +88,7 @@ export default function JoinHomeGame() {
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [message, setMessage] = useState('');
   const [slug, setSlug] = useState(null);
+  const submittingRef = useRef(false);
   const joinOperation = useRef(null);
   if (!joinOperation.current) {
     joinOperation.current = createHomeGameJoinOperation(() =>
@@ -97,7 +103,10 @@ export default function JoinHomeGame() {
 
   // confirmedAge is true only from the age step's button (click handlers pass an event).
   const doJoin = useCallback(async (confirmedAge) => {
-    const token = getAccessToken();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+    const token = await resolveToken();
     if (!token) return; // useRequireAuth handles the redirect
 
     // The database refuses a join request without the player age
@@ -177,6 +186,9 @@ export default function JoinHomeGame() {
     } catch (err) {
       setState('unknown');
       setMessage('Your Request Could Not Be Confirmed. Review Your Home Games Before Retrying.');
+    }
+    } finally {
+      submittingRef.current = false;
     }
   }, [rawCode, rawSlug, pass, router.query.pass]);
 
