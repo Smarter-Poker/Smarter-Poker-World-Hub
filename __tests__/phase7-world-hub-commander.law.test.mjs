@@ -135,6 +135,6 @@ test('LAW-RC82: GameAlertSubscribeWidget follows #SMARTERDESIGN rules and is mou
   assert.doesNotMatch(widgetSrc, /\p{Extended_Pictographic}/u);
 
   // Mounted cleanly on pages/clubs/[slug].js
-  assert.ok(clubPageSrc.includes("import GameAlertSubscribeWidget from '../../src/components/clubs/GameAlertSubscribeWidget'"));
+  assert.ok(clubPageSrc.includes("import('../../src/components/clubs/GameAlertSubscribeWidget')"));
   assert.ok(clubPageSrc.includes('<GameAlertSubscribeWidget'));
 });

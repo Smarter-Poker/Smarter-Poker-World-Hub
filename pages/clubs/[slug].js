@@ -14,6 +14,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import QRCode from 'qrcode';
 import {
   MapPin,
@@ -34,7 +35,10 @@ import {
   X,
 } from 'lucide-react';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
-import GameAlertSubscribeWidget from '../../src/components/clubs/GameAlertSubscribeWidget';
+const GameAlertSubscribeWidget = dynamic(
+  () => import('../../src/components/clubs/GameAlertSubscribeWidget'),
+  { ssr: false }
+);
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { usePrefersReducedMotion } from '../../src/hooks/usePrefersReducedMotion';
 import { createClient } from '../../src/lib/supabaseServerClient.js';
