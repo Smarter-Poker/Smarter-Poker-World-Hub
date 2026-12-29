@@ -3613,6 +3613,12 @@
       "sha256": "5ccd0080be10a7da4bbc4e8acfd787f659297141bc033ee8fbfc45f68f91ba05",
       "installedVersion": "20261229211847",
       "installedName": "pnm_reviewed_inactive_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql",
+      "sha256": "adda8f7149ad66933b60a163f6abd41d46307b35072381db3caf4525e3661040",
+      "installedVersion": "20261229222043",
+      "installedName": "pnm_reviewed_room_visibility"
     }
   ]
 }
