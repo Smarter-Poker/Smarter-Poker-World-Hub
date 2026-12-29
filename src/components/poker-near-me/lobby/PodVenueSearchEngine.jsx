@@ -341,8 +341,8 @@ const PodVenueSearchEngine = ({
         </div>
       </LobbyPodControlPanel>
 
-      {!userLocation && <p role="status">Choose a location to search within {pRadius} miles.</p>}
-      {bounded && <p role="status">Only rooms with matching upcoming tournaments and published buy-ins are shown.</p>}
+      {!userLocation && <p role="status">Choose A Location To Search Within {pRadius} Miles.</p>}
+      {bounded && <p role="status">Only Rooms With Matching Upcoming Tournaments And Published Buy-Ins Are Shown.</p>}
       {fetchError && (
         <LobbyPodState
           kind="error"

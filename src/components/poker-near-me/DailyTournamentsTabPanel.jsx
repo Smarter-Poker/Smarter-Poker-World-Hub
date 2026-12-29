@@ -204,7 +204,7 @@ export default function DailyTournamentsTabPanel({
                         </button>
                     ))}
                 </div>
-                <p style={{ color: '#bed6ec', fontSize: 13 }}>Limits require published figures. Exclusions hide matching listings only.</p>
+                <p style={{ color: '#bed6ec', fontSize: 13 }}>Limits Require Published Figures. Exclusions Hide Matching Listings Only.</p>
                 <button type="button" className="daily-filter-chip" style={{ width: '100%' }} onClick={clearDaily}>Clear Daily Filters</button>
             </>}
 

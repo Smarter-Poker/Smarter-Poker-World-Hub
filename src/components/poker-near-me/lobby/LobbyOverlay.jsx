@@ -143,7 +143,7 @@ export default function LobbyOverlay({
         <button type="button" aria-pressed={choices.open} onClick={()=>changeChoice('open',!choices.open)}>Cash Rooms Open Now</button>
         {signedIn && <button type="button" aria-pressed={choices.saved} onClick={()=>changeChoice('saved',!choices.saved)}>Saved Venues Only</button>}
         <button type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>
-        <small>{storageError ? 'Filters apply here but could not be saved.' : 'Lobby filters are remembered on this device.'} Travel time is your estimate. Starts use each room’s local time.</small>
+        <small>{storageError ? 'Filters Could Not Be Saved On This Device.' : 'Lobby Filters Are Remembered On This Device.'} Travel Time Is Your Estimate. Starts Use Each Room’s Local Time.</small>
       </section>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
@@ -165,7 +165,7 @@ export default function LobbyOverlay({
               {report !== 'Listed' && <small style={{display:"block"}}>{Math.max(0,Math.floor((now-Date.parse(room.live_data.last_activity_updated || room.live_data.last_updated))/60000))} Min Ago</small>}</span>
           </a>)}
         {cash.length>2 && <button className={styles.more} type="button" aria-expanded={moreCash} onClick={()=>setMoreCash(!moreCash)}>{moreCash ? 'Show Fewer Cash Games' : 'See More Cash Games'}</button>}
-        {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : choices.live ? 'No confirmed live cash games within '+radius+' mi. Turn off Live Only to include listed games.' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
+        {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : choices.live ? 'No Confirmed Live Cash Games Within '+radius+' Mi. Turn Off Live Only To Include Listed Games.' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
         <h2>Next Tournaments <a href="/hub/events-calendar">Calendar</a></h2>
         {picks.slice(0,moreStarts ? 20 : 3).map(({row, date, time, at}) =>
           <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"
