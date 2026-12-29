@@ -211,7 +211,7 @@ async function stateTournamentFooterSample(request: APIRequestContext): Promise<
   complete: boolean;
   path: string | null;
 }> {
-  const dates = budgetWindowDates();
+  const dates = budgetWindowDates().filter((d): d is string => typeof d === 'string' && d.length > 0);
   const results = await Promise.all(dates.map(async (date) => {
     const response = await request.get(`/api/poker/daily-tournaments?exact_date=${encodeURIComponent(date)}`, {
       failOnStatusCode: false,
