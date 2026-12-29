@@ -628,29 +628,42 @@ export default function HomeGameDetailPage() {
   const dmBusy = useRef(false);
   const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
-    if (!targetUserId || targetUserId === currentUserId || dmBusy.current) return;
+    if (!targetUserId || targetUserId === currentUserId || dmBusy.current ||
+        stale || group.id !== id || (!isHost && !isMember)) return;
     dmBusy.current = true;
     setMessaging(true);
     const origin = router.asPath;
     try {
-      const token = await getAccessToken();
-      const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'X-Idempotency-Key': makeIdemKey(),
-        },
-        body: JSON.stringify({ target_user_id: targetUserId })
-      });
-      const data = await res.json();
-      if (router.asPath !== origin) return;
-      if (!res.ok || data?.success !== true || data.error || typeof data.dm_url !== 'string' ||
-          !/^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
-        toast.error(typeof data?.error === 'string' ? data.error : 'Failed To Start Message');
+      // The roster RPC accepts owners and admins only. Members use the
+      // same personal conversation and request rules as the public room.
+      const roster = isHost || (userMembership?.role === 'admin' && targetUserId !== group.owner_id);
+      const token = await getFreshAccessToken();
+      if (!token || (await ensureAuthReady(supabase))?.id !== currentUserId) {
+        toast.error('Sign In Again To Send A Message');
         return;
       }
-      await router.push(data.dm_url);
+      if (router.asPath !== origin) return;
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'X-Idempotency-Key': makeIdemKey(),
+      };
+      const res = roster
+        ? await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
+            method: 'POST', headers, body: JSON.stringify({ target_user_id: targetUserId }),
+          })
+        : await fetch('/api/messenger/start-conversation', {
+            method: 'POST', headers, body: JSON.stringify({ otherUserId: targetUserId }),
+          });
+      const data = await res.json();
+      if (router.asPath !== origin || (await ensureAuthReady(supabase))?.id !== currentUserId) return;
+      const conversation = roster ? data?.conversation_id : data?.conversationId;
+      if (!res.ok || data?.success !== true || data.error || typeof conversation !== 'string' ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(conversation)) {
+        toast.error('Could Not Start Message. Check Your Access And Try Again.');
+        return;
+      }
+      await router.push('/hub/messenger?conversation=' + conversation);
     } catch {
       toast.error('Failed To Start Message');
     } finally {
@@ -883,7 +896,7 @@ export default function HomeGameDetailPage() {
               {!isHost && isMember && (
                 <button
                   type="button"
-                  disabled={messaging || !group.owner_id}
+                  disabled={messaging || stale || group.id !== id || !group.owner_id}
                   onClick={() => handleStartDm(group.owner_id)} // 2026-07-25 audit fix: owner_id, not host_id
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
                   title="Message Host"
@@ -1091,7 +1104,7 @@ export default function HomeGameDetailPage() {
                   member={member}
                   // 2026-07-25 audit fix: owner_id, not host_id
                   isHost={member.user_id === group.owner_id}
-                  onMessage={!messaging && member.user_id && member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
+                  onMessage={!messaging && !stale && (isMember || isHost) && member.user_id && member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
                 />
               ))}
             </div>
