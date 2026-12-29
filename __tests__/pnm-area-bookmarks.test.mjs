@@ -47,7 +47,7 @@ test('one venue-local upcoming start per flight, excluding cancellations and imp
 test('a game never inherits another variant’s table count or stale evidence',()=>{
   const now=Date.now();
   const feed={live_count_known:true,data_mode:'live',tables_running:8,last_updated:new Date(now).toISOString(),
-    games:[{game:'NLH',tables_running:3},{game:'PLO',tables_running:5}]};
+    games:[{game:'NLH',source:'bravo',tables_running:3},{game:'PLO',source:'bravo',tables_running:5}]};
   const pick=(data,q='PLO')=>cashPicks([{live_data:data,stakes_cash:['Mixed']}],q,now)[0].status;
   assert.equal(pick(feed),'5 Live');
   const mixed = {...feed,games:[...feed.games,{game:'Mixed',observation_kind:'catalog'}]};

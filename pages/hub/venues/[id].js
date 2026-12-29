@@ -17,7 +17,7 @@ import {
   deriveEventEndDate,
   deriveOfferValidFrom,
 } from '../../../src/lib/seo/eventSchemaHelpers.mjs';
-import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { toLeafletLatLng } from '../../../src/lib/poker-near-me/mapPoint.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -1118,6 +1118,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Fast-load follow state from localStorage (instant, before API round-trip)
   const [isFollowed, setIsFollowed] = useState(false);
+  const [manualCopyUrl, setManualCopyUrl] = useState(null);
   const [copySuccess, setCopySuccess] = useState(false);
   const [friendState, setFriendState] = useState('none');
   const [friendBusy, setFriendBusy] = useState(false);
@@ -2179,21 +2180,18 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     });
   };
 
+  const shareUrl = publicVenueShareUrl(venue);
   var handleShare = async function () {
+    if (!shareUrl) return;
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopySuccess(true);
-      setTimeout(function () { setCopySuccess(false); }, 2000);
-    } catch (e) {
-      var textarea = document.createElement('textarea');
-      textarea.value = window.location.href;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-      setCopySuccess(true);
-      setTimeout(function () { setCopySuccess(false); }, 2000);
+      await navigator.clipboard.writeText(shareUrl);
+      setManualCopyUrl(null);
+    } catch {
+      setManualCopyUrl(shareUrl);
+      return;
     }
+    setCopySuccess(true);
+    setTimeout(function () { setCopySuccess(false); }, 2000);
   };
 
   var handleStakeAlert = function () {
@@ -2635,7 +2633,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // venue is seeded from getServerSideProps.
   // Home games stay noindex: their public SEO surface is /hub/home-games and
   // this route does not apply the privacy filters that page does.
-  var isIndexable = !!venue && venue.venue_type !== 'home_game';
+  var isIndexable = !!shareUrl;
   var seo = buildVenueSeo(venue, id || routeId, countSchedules(venue));
   var venueFacts = venueSeoFacts(venue);
   var venueHours = reliableVenueHours(venue);
@@ -3172,7 +3170,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </button>
                   </>
                 )}
-                <button className="action-btn share-btn" onClick={handleShare}>
+                {shareUrl && <button className="action-btn share-btn" onClick={handleShare}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="18" cy="5" r="3" />
                     <circle cx="6" cy="12" r="3" />
@@ -3181,7 +3179,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                   </svg>
                   {copySuccess ? 'Copied!' : 'Share'}
-                </button>
+                </button>}
+                {shareUrl && manualCopyUrl === shareUrl && (
+                  <input aria-label="Copy Venue Link" readOnly value={shareUrl}
+                    onFocus={(event) => event.target.select()} />
+                )}
                 {socialPageSlug && (
                   <button className="action-btn social-page-btn" onClick={function () { router.push('/hub/social-pages/' + socialPageSlug); }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

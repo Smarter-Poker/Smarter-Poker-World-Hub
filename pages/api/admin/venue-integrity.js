@@ -7,12 +7,13 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { VENUE_INTEGRITY_QUEUE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
+import { coverageFilters, profileFilters, venueSignalQuery, signalDetails } from '../../../src/lib/poker-near-me/venueIntegrityOperations.js';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { invalidatePokerVenueLocationCache } from '../../../src/lib/poker-near-me/locationPages';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
-const ISSUE_TYPES = ['conflict', 'missing', 'duplicate', 'unverified', 'incomplete', 'stale'];
-const VENUE_FIELDS = 'id,name,venue_type,address,city,state,latitude,longitude,lat,lng,location_integrity_revision,data_quality,scrape_status,is_active,phone,website,profile_photo_url,cover_photo_url,logo_url,canonical_venue_id';
+const ISSUE_TYPES = ['conflict', 'missing', 'duplicate', 'unverified', 'incomplete', 'stale', ...coverageFilters];
+const VENUE_FIELDS = 'id,name,venue_type,address,city,state,latitude,longitude,lat,lng,location_integrity_revision,data_quality,scrape_status,is_active,phone,website,profile_photo_url,cover_photo_url,logo_url,hours,hours_weekday,hours_weekend,canonical_venue_id';
 const STATE_FIELDS = 'venue_id,name,venue_type,address,city,state,latitude,longitude,revision,active,location_status,location_reason,mappable,issue_types,primary_issue,priority,related_ids,missing_fields,completeness_score,last_scraped_at,data_quality,scrape_status,assessed_at,updated_at';
 let _supabase = null;
 
@@ -96,28 +97,27 @@ function rpcErrorResponse(res, error) {
 
 async function queueSummary(supabase) {
   const count = async (issue) => {
-    let query = supabase.from('venue_location_integrity_state').select('venue_id', { count: 'exact', head: true }).eq('active', true);
-    if (issue) query = query.contains('issue_types', [issue]);
-    const { count: value, error } = await query;
+    const { count: value, error } = await venueSignalQuery(supabase, issue, 'venue_id', true);
     if (error) throw error;
-    return value || 0;
+    if (!Number.isSafeInteger(value)) throw new Error('Missing venue queue count');
+    return value;
   };
-  const [input, ...counts] = await Promise.all([count(null), ...ISSUE_TYPES.map(count)]);
-  const summary = { input };
+  const [input, actionable, ...counts] = await Promise.all([count(null), count('all'), ...ISSUE_TYPES.map(count)]);
+  const summary = { input, actionable };
   ISSUE_TYPES.forEach((issue, index) => { summary[issue] = counts[index]; });
-  const { count: actionable, error } = await supabase.from('venue_location_integrity_state')
-    .select('venue_id', { count: 'exact', head: true }).eq('active', true).not('primary_issue', 'is', null);
-  if (error) throw error;
-  summary.actionable = actionable || 0;
-  const { data: duplicateRows, error: duplicateError } = await supabase
-    .from('venue_location_integrity_state')
-    .select('venue_id,related_ids')
-    .eq('active', true)
-    .contains('issue_types', ['duplicate']);
-  if (duplicateError) throw duplicateError;
-  summary.duplicate_groups = new Set((duplicateRows || []).map((row) => (
-    [row.venue_id, ...(row.related_ids || [])].map(Number).sort((a, b) => a - b).join(':')
-  ))).size;
+  // A single unpaged read is silently capped by PostgREST. Keep both halves
+  // of a duplicate pair together even when they fall on separate pages.
+  const groups = new Set();
+  for (let offset = 0; offset < summary.duplicate; offset += 500) {
+    const { data, error } = await supabase.from('venue_location_integrity_state')
+      .select('venue_id,related_ids').eq('active', true).contains('issue_types', ['duplicate'])
+      .order('venue_id', { ascending: true }).range(offset, offset + 499);
+    if (error) throw error;
+    for (const row of data || []) {
+      groups.add([row.venue_id, ...(row.related_ids || [])].map(Number).sort((a, b) => a - b).join(':'));
+    }
+  }
+  summary.duplicate_groups = groups.size;
   return summary;
 }
 
@@ -125,16 +125,14 @@ async function handleGet(req, res, supabase) {
   const page = clampInt(req.query.page, 1, 1, 100000);
   const pageSize = clampInt(req.query.pageSize, 50, 10, 100);
   const requestedStatus = normalizedString(req.query.status, 20).toLowerCase();
-  const status = ISSUE_TYPES.includes(requestedStatus) ? requestedStatus : 'all';
+  const status = [...ISSUE_TYPES, ...profileFilters].includes(requestedStatus) ? requestedStatus : 'all';
   const search = normalizedString(req.query.search, 120);
   const from = (page - 1) * pageSize;
-  let query = supabase.from('venue_location_integrity_state').select(STATE_FIELDS, { count: 'exact' })
-    .eq('active', true).not('primary_issue', 'is', null);
-  if (status !== 'all') query = query.contains('issue_types', [status]);
+  let query = venueSignalQuery(supabase, status, STATE_FIELDS);
   if (search) query = query.textSearch('search_vector', search, { type: 'websearch', config: 'simple' });
 
   const [queueResult, summary, correctionsResult, enrichmentsResult, retirementsResult] = await Promise.all([
-    query.order('priority', { ascending: true }).order('state', { ascending: true }).order('city', { ascending: true }).range(from, from + pageSize - 1),
+    query.order('priority', { ascending: true }).order('state', { ascending: true }).order('city', { ascending: true }).order('venue_id', { ascending: true }).range(from, from + pageSize - 1),
     queueSummary(supabase),
     supabase.from('venue_location_integrity_log').select('id,venue_id,reason,integrity_status,integrity_reason,after_record,created_at').order('created_at', { ascending: false }).limit(12),
     supabase.from('venue_directory_enrichment_log').select('id,venue_id,reason,source_url,confidence,after_record,created_at').order('created_at', { ascending: false }).limit(12),
@@ -148,7 +146,7 @@ async function handleGet(req, res, supabase) {
   const ids = stateRows.map((row) => row.venue_id);
   let venueById = new Map();
   if (ids.length) {
-    const { data: venues, error } = await supabase.from('poker_venues').select(VENUE_FIELDS).in('id', ids);
+    const { data: venues, error } = await supabase.from('poker_venues').select(VENUE_FIELDS).in('id', ids.slice(0, pageSize));
     if (error) throw error;
     venueById = new Map((venues || []).map((venue) => [venue.id, venue]));
   }
@@ -160,7 +158,7 @@ async function handleGet(req, res, supabase) {
       id: row.venue_id,
       latitude: venue?.latitude ?? venue?.lat ?? row.latitude ?? null,
       longitude: venue?.longitude ?? venue?.lng ?? row.longitude ?? null,
-      issue_type: row.primary_issue,
+      ...signalDetails(row, venue, status),
     };
   });
   return res.status(200).json({
@@ -173,6 +171,17 @@ async function handleGet(req, res, supabase) {
     recent_retirements: retirementsResult.data || [],
     generated_at: new Date().toISOString(),
   });
+}
+
+// The audited RPC has committed before reindexing begins. A failed follow-up
+// must not invite a second mutation or claim that the index was refreshed.
+async function afterCommit(rebuild) {
+  try {
+    await rebuild();
+    return { index_current: true };
+  } catch {
+    return { index_current: false };
+  }
 }
 
 async function handleLocationCorrection(req, res, supabase, admin) {
@@ -205,8 +214,8 @@ async function handleLocationCorrection(req, res, supabase, admin) {
   });
   if (error) return rpcErrorResponse(res, error);
   invalidatePokerVenueLocationCache();
-  await syncVenueIntegrityState(supabase, { venueIds: [id] });
-  return res.status(200).json({ success: true, result: data, location_quality: locationQuality });
+  const sync = await afterCommit(() => syncVenueIntegrityState(supabase, { venueIds: [id] }));
+  return res.status(200).json({ success: true, ...sync, result: data, location_quality: locationQuality });
 }
 
 async function handleEnrichment(req, res, supabase, admin) {
@@ -242,8 +251,8 @@ async function handleEnrichment(req, res, supabase, admin) {
   });
   if (error) return rpcErrorResponse(res, error);
   invalidatePokerVenueLocationCache();
-  try { await syncVenueIntegrityState(supabase, { venueIds: [id] }); } catch (_syncErr) { /* best-effort state sync */ }
-  return res.status(200).json({ success: true, result: data });
+  const sync = await afterCommit(() => syncVenueIntegrityState(supabase, { venueIds: [id] }));
+  return res.status(200).json({ success: true, ...sync, result: data });
 }
 
 async function handlePost(req, res, supabase, admin) {
@@ -267,8 +276,8 @@ async function handlePost(req, res, supabase, admin) {
   });
   if (error) return rpcErrorResponse(res, error);
   invalidatePokerVenueLocationCache();
-  try { await syncVenueIntegrityState(supabase, { venueIds: [id, canonicalId] }); } catch (_syncErr) { /* best-effort state sync */ }
-  return res.status(200).json({ success: true, result: data });
+  const sync = await afterCommit(() => syncVenueIntegrityState(supabase, { venueIds: [id, canonicalId] }));
+  return res.status(200).json({ success: true, ...sync, result: data });
 }
 
 async function handler(req, res) {
@@ -283,11 +292,11 @@ async function handler(req, res) {
     const admin = await requirePlatformAdmin(req, res);
     if (!admin) return;
     const supabase = getSupabase();
-    if (req.method === 'GET') return handleGet(req, res, supabase);
+    if (req.method === 'GET') return await handleGet(req, res, supabase);
     if (!(await requireMutationMfa(req, res, supabase, admin))) return;
-    if (req.method === 'PATCH') return handleLocationCorrection(req, res, supabase, admin);
-    if (req.method === 'PUT') return handleEnrichment(req, res, supabase, admin);
-    return handlePost(req, res, supabase, admin);
+    if (req.method === 'PATCH') return await handleLocationCorrection(req, res, supabase, admin);
+    if (req.method === 'PUT') return await handleEnrichment(req, res, supabase, admin);
+    return await handlePost(req, res, supabase, admin);
   } catch (error) {
     if (error?.status === 400 && !res.headersSent) {
       return res.status(400).json({ success: false, error: error.message || 'Invalid request body' });

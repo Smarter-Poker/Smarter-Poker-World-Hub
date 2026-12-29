@@ -498,6 +498,7 @@ export default async function handler(req, res) {
       const basis = activityRowBasis(row);
       const isSim = basis === 'estimated';
       const isCatalog = basis === 'catalog';
+      if (!isCatalog && (!Number.isSafeInteger(row.tables_running) || row.tables_running < 0)) continue;
       // Only genuinely scraped Bravo rows carry real-time authority.
       const isRealBravo = basis === 'observed';
 
@@ -543,8 +544,9 @@ export default async function handler(req, res) {
           canonical: parseCanonicalCashGame(gameName, row.buyin_range || null),
           // A PokerAtlas catalog row is game identity, not a zero-table
           // observation. Keep the count unknown all the way to the client.
-          tables_running: isCatalog ? null : Math.max(0, Number(row.tables_running) || 0),
-          players_waiting: isCatalog ? null : Math.max(0, Number(row.players_waiting) || 0),
+          tables_running: isCatalog ? null : row.tables_running,
+          players_waiting: !isCatalog && Number.isSafeInteger(row.players_waiting) && row.players_waiting >= 0
+            ? row.players_waiting : null,
           source: src,
           buyin: row.buyin_range || null,
           runs: row.runs_schedule || null,
@@ -817,20 +819,16 @@ export default async function handler(req, res) {
     // Counting only live here is what made the page read 0 tables while the
     // list underneath it was full of games.
     // ─────────────────────────────────────────────────────────────────────────
-    const liveWaiting = mergedBaseVenues.reduce(
-      (sum, v) => sum + (Array.isArray(v.games) ? v.games : []).reduce((s, g) => (
-        s + (g.observation_kind === 'observed'
-          && g.live_count_known !== false
-          && g.is_stale !== true ? (g.players_waiting || 0) : 0)
-      ), 0), 0
-    );
-    const simulatedWaiting = mergedBaseVenues.reduce(
-      (sum, v) => sum + (Array.isArray(v.games) ? v.games : []).reduce((s, g) => (
-        s + (g.observation_kind === 'estimated'
-          && g.live_count_known !== false
-          && g.is_stale !== true ? (g.players_waiting || 0) : 0)
-      ), 0), 0
-    );
+    // A partial feed cannot establish a total waitlist, even when all
+    // available reports say zero. Keep unknown distinct in every API shape.
+    const waitingTotal = games => games.length && games.every(game =>
+      Number.isSafeInteger(game.players_waiting) && game.players_waiting >= 0)
+      ? games.reduce((total, game) => total + game.players_waiting, 0) : null;
+    const currentRows = games => games.filter(game => game.live_count_known !== false &&
+      !game.is_stale && ['observed', 'estimated'].includes(game.observation_kind));
+    const currentActivity = currentRows(mergedBaseVenues.flatMap(v => v.games || []));
+    const liveWaiting = waitingTotal(currentActivity.filter(game => game.observation_kind === 'observed'));
+    const simulatedWaiting = waitingTotal(currentActivity.filter(game => game.observation_kind === 'estimated'));
 
     const dataMode = venuesWithObservedEvidence > 0
       ? (venuesWithEstimatedEvidence > 0 ? 'mixed' : 'live')
@@ -846,11 +844,7 @@ export default async function handler(req, res) {
       : totalLiveTables > 0
         ? totalLiveTables + totalSimulatedTables
         : totalSimulatedTables;
-    const totalPlayersWaiting = dataMode === 'catalog'
-      ? null
-      : (totalLiveTables > 0 || liveWaiting > 0)
-        ? liveWaiting + simulatedWaiting
-        : simulatedWaiting;
+    const totalPlayersWaiting = waitingTotal(currentActivity);
 
     const dataAgeMinutes = newestStamp === null ? null : Math.round((now - newestStamp) / 60000);
     const oldestDataAgeMinutes = oldestStamp === null ? null : Math.round((now - oldestStamp) / 60000);
@@ -957,9 +951,7 @@ export default async function handler(req, res) {
       outputVenues = outputVenues.map((v) => {
         const gamesList = Array.isArray(v.games) ? v.games : [];
         const knownLive = Boolean(v.live_count_known);
-        const totalWaiting = knownLive
-          ? gamesList.reduce((acc, g) => acc + (Number(g.players_waiting) || 0), 0)
-          : null;
+        const totalWaiting = knownLive ? waitingTotal(currentRows(gamesList)) : null;
         return {
           venue_id: v.venue_id ?? null,
           venue_slug: v.venue_slug || null,

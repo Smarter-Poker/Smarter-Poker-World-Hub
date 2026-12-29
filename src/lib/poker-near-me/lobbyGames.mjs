@@ -1,4 +1,26 @@
+import { cashGameFacts } from './cashGameView.mjs';
 import { tournamentStartDate } from './eventSchema.mjs';
+
+import { matchesPokerVariant, parseMoneyNumber } from './personalRanker.mjs';
+import { getVenueOpenStatus } from './openNow.mjs';
+
+export { getVenueOpenStatus };
+export const defaultLobbyChoices = Object.freeze({game:'ALL', cap:0, lead:0, saved:false, open:false});
+
+export function eligibleTournament({row, at}, choices, favorites, now) {
+  if (choices.saved && !favorites?.['venue-'+row.venue_id]) return false;
+  if (choices.lead && at < now + choices.lead * 60000) return false;
+  if (choices.cap) {
+    const buyIn = parseMoneyNumber(row.buy_in);
+    if (!(buyIn >= 0 && buyIn <= choices.cap)) return false;
+  }
+  return matchesPokerVariant([row.game_type,row.tournament_name].join(' '),choices.game);
+}
+
+export function eligibleRoom(room, choices, favorites, now) {
+  if (choices.saved && !favorites?.['venue-'+room.id]) return false;
+  return !choices.open || ['open','open_24h','closing_soon'].includes(getVenueOpenStatus(room,new Date(now)).state);
+}
 
 function matches(query, ...values) {
   const text = values.flat().filter(Boolean).join(' ').toLowerCase().replaceAll('$', '');
@@ -7,7 +29,7 @@ function matches(query, ...values) {
 }
 
 // Never pair separate arrays of stakes and variants. Only a game row establishes a pair.
-export function cashPicks(rooms, query, now = Date.now()) {
+export function cashPicks(rooms, query, now = Date.now(), gameFilter = 'ALL') {
   return rooms.flatMap(room => {
     const feed = room.live_data;
     const labels = [];
@@ -18,7 +40,7 @@ export function cashPicks(rooms, query, now = Date.now()) {
     let observed = 0;
     let estimated = 0;
     const add = label => {
-      if (typeof label === 'string' && label.trim() && matches(query, room.name, room.city, room.state, label)) {
+      if (typeof label === 'string' && label.trim() && matchesPokerVariant(label, gameFilter) && matches(query, room.name, room.city, room.state, label)) {
         labels.push(label.trim());
       }
     };
@@ -26,11 +48,15 @@ export function cashPicks(rooms, query, now = Date.now()) {
       if (game?.is_stale || game?.observation_kind === 'unqualified') continue;
       const before = labels.length;
       add(game?.canonical?.canonicalLabel || game?.game);
-      if (before === labels.length || game?.live_count_known === false || game?.observation_kind === 'catalog') continue;
-      const count = Number(game?.tables_running);
-      if (!Number.isSafeInteger(count) || count < 1) continue;
-      if (game.is_simulated || ['estimated','modeled','modelled','simulated'].includes(game.observation_kind)) { estimated += count; counted.push(labels.at(-1)); }
-      else if (game.observation_kind === 'observed' || (!game.observation_kind && String(game.source).toLowerCase() !== 'pokeratlas')) { observed += count; confirmed.push(labels.at(-1)); counted.push(labels.at(-1)); }
+      if (before === labels.length) continue;
+      const facts = cashGameFacts(game,feed,now);
+      if (!(facts.tables > 0)) continue;
+      if (facts.status === 'estimated') estimated += facts.tables;
+      else if (facts.status === 'running') {
+        observed += facts.tables;
+        confirmed.push(labels.at(-1));
+      } else continue;
+      counted.push(labels.at(-1));
     }
     const matchedFeed = labels.length > 0;
     if (!labels.length && Array.isArray(room.stakes_cash)) {
@@ -38,7 +64,7 @@ export function cashPicks(rooms, query, now = Date.now()) {
     }
     if (!labels.length) return [];
     let status = 'Listed';
-    if (matchedFeed && feed?.live_count_known && !expired && feed.tables_running > 0) {
+    if (matchedFeed && feed?.live_count_known && !expired && Number.isSafeInteger(Number(feed.tables_running)) && feed.tables_running > 0) {
       if (feed.data_mode === 'live' && !feed.is_simulated && observed) status = Math.min(observed,feed.tables_running) + ' Live';
       if (feed.data_mode === 'estimated' && (estimated || observed)) status = 'Approx. ' + Math.min(estimated+observed,feed.tables_running);
     }

@@ -232,7 +232,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         .limit(500);
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
-    }),
+    }, null),
     runBridgeQuery(() => {
       let q = supabase
         .from('commander_table_sessions')
@@ -242,7 +242,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         .limit(1000);
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
-    }),
+    }, null),
     runBridgeQuery(() => {
       let q = supabase
         .from('commander_waitlist')
@@ -253,7 +253,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         .limit(1000);
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
-    }),
+    }, null),
     filterVenueId
       ? Promise.resolve([])
       : runBridgeQuery(() => {
@@ -269,6 +269,12 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         }),
   ]);
 
+  // Capped reads and request failures cannot prove empty seats or a zero queue.
+  // Callers may still show positive observations without claiming availability.
+  const floorComplete = Array.isArray(cmdTables) && cmdTables.length < 500
+    && Array.isArray(cmdSessions) && cmdSessions.length < 1000;
+  const queueComplete = Array.isArray(cmdWaitlist) && cmdWaitlist.length < 1000;
+  if (!floorComplete || !queueComplete) markDegraded();
   const freshByVenue = new Map();
   for (const sess of cmdSessions || []) {
     const vid = Number(sess.venue_id);
@@ -278,7 +284,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   const cashTables = (cmdTables || [])
     .filter((t) => !isTournamentTable(t))
     .filter((t) => liveCashTables([t], freshByVenue.get(Number(t.venue_id)) || []).length > 0);
-  const validWaitlist = (cmdWaitlist || []).filter((w) => !isExpiredWebWaitlistEntry(w, nowMs));
+  const validWaitlist = (floorComplete && queueComplete ? cmdWaitlist : []).filter((w) => !isExpiredWebWaitlistEntry(w, nowMs));
 
   const venueIds = [
     ...new Set([
@@ -386,7 +392,12 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     const seatedNames = sessionsByVenueTable.get(`${vid}::${t.table_number}`) || [];
     g.tables_running += 1;
     g.players_seated += seatedNames.length;
-    g.max_seats += Number(t.max_seats) || 9;
+    const capacity = Number(t.max_seats);
+    if (g.max_seats === null || !Number.isSafeInteger(capacity) || capacity < 1 || capacity < seatedNames.length) {
+      g.max_seats = null;
+    } else {
+      g.max_seats += capacity;
+    }
     g.redacted_players.push(...seatedNames.slice(0, 9));
   }
 
@@ -417,16 +428,17 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
 
   for (const vb of byVenue.values()) {
     const games = Array.from(vb.gamesByKey.values()).map((g) => {
-      const waitMinutes = estimateWaitMinutes(g.players_waiting, g.tables_running);
+      const waitMinutes = queueComplete && floorComplete && g.tables_running > 0
+        ? estimateWaitMinutes(g.players_waiting, g.tables_running) : null;
       return {
         game: g.label,
         game_type: g.game_type,
         stakes: g.stakes,
         canonical: parseCanonicalCashGame(g.label, null),
         tables_running: g.tables_running,
-        players_waiting: g.players_waiting,
-        players_seated: g.players_seated,
-        open_seats: Math.max(0, g.max_seats - g.players_seated),
+        players_waiting: queueComplete ? g.players_waiting : null,
+        players_seated: floorComplete ? g.players_seated : null,
+        open_seats: floorComplete && g.max_seats > 0 ? g.max_seats - g.players_seated : null,
         estimated_wait_minutes: waitMinutes,
         source: 'commander',
         is_commander_live: true,

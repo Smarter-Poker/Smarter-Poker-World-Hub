@@ -102,3 +102,49 @@ export const venueIntegrityOperationsContract = Object.freeze({
   issueTypes: Object.keys(ISSUE_PRIORITY),
   correctionStatuses: ['verified', 'border'],
 });
+
+// An indexed issue may overlap a source gap, but a source gap can also be
+// the only problem. Use the same predicate for the rail totals and queue,
+// before pagination. Never interpolate a user-supplied field or expression.
+const PROFILE_GAPS = Object.freeze({ photo: 'artwork', website: 'website', phone: 'phone', address: 'address' });
+const SOURCE_GAPS = Object.freeze({
+  logo: ['logo_url'],
+  hours: ['hours', 'hours_weekday', 'hours_weekend'],
+});
+export const coverageFilters = Object.freeze(['unmapped', 'feed', ...Object.keys(SOURCE_GAPS)]);
+export const profileFilters = Object.freeze(Object.keys(PROFILE_GAPS));
+
+export function venueSignalQuery(db, status, fields = 'venue_id', head = false) {
+  const sourceFields = Object.hasOwn(SOURCE_GAPS, status) ? SOURCE_GAPS[status] : null;
+  const projection = sourceFields ? fields + ',poker_venues!inner(id)' : fields;
+  const query = db.from('venue_location_integrity_state')
+    .select(projection, { count: 'exact', head }).eq('active', true);
+  if (sourceFields) {
+    // An empty weekday field does not prove hours are absent. Respect both
+    // general hours and weekend-only listings, including legacy empty strings.
+    const blank = sourceFields.map(field => `or(${field}.is.null,${field}.eq."")`);
+    return query.or('and(' + blank.join(',') + ')', { referencedTable: 'poker_venues' });
+  }
+  if (status === 'feed') return query.eq('scrape_status', 'error');
+  if (status === 'unmapped') return query.eq('mappable', false);
+  if (Object.hasOwn(PROFILE_GAPS, status)) return query.contains('missing_fields', [PROFILE_GAPS[status]]);
+  if (status === 'all') return query.not('primary_issue', 'is', null);
+  return status ? query.contains('issue_types', [status]) : query;
+}
+
+export function signalDetails(row, venue, status) {
+  const issues = new Set(row.issue_types || []);
+  if (row.primary_issue) issues.add(row.primary_issue);
+  if (row.scrape_status === 'error') issues.add('feed');
+  if (row.mappable === false) issues.add('unmapped');
+  if (venue) {
+    for (const [key, columns] of Object.entries(SOURCE_GAPS)) {
+      if (columns.every(column => !safeText(venue[column]))) issues.add(key);
+    }
+  }
+  const focus = Object.hasOwn(PROFILE_GAPS, status) ? 'incomplete' : status;
+  return {
+    issue_types: [...issues],
+    issue_type: issues.has(focus) ? focus : row.primary_issue || [...issues][0],
+  };
+}

@@ -1,3 +1,4 @@
+import { calendarDay, calendarRevision, calendarStart, calendarStatus, privateCalendarEntry } from './calendarSchedule.mjs';
 /**
  * CALENDAR EXPORT HELPERS (Phase 3: Calendar & Sharing)
  * Generates standards-compliant .ics (iCalendar) payloads and Google Calendar web intent URLs
@@ -12,14 +13,14 @@ export function cleanIcsText(str) {
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n')
+    .replace(/\r\n|[\r\n]/g, '\\n')
     .trim();
 }
 
 function parseYmd(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
-  if (!match) return null;
+  if (!match || !calendarDay(dateStr)) return null;
   return {
     year: parseInt(match[1], 10),
     month: parseInt(match[2], 10),
@@ -49,19 +50,20 @@ function addDays(parsed, count) {
  * Builds standard RFC 5545 iCalendar content (.ics file)
  */
 export function buildSeriesIcs(series, options = {}) {
-  if (!series || !series.name) return null;
+  if (!series || !series.name || privateCalendarEntry(series)) return null;
   const startParsed = parseYmd(series.startDate || series.start_date);
   if (!startParsed) return null;
 
   const rawEnd = series.endDate || series.end_date;
-  const endParsed = parseYmd(rawEnd) || startParsed;
+  const endParsed = rawEnd ? parseYmd(rawEnd) : startParsed;
+  if (!endParsed || formatIcsDay(endParsed) < formatIcsDay(startParsed)) return null;
   // RFC 5545 DATE value for DTEND is non-inclusive, so add 1 day to the end date
   const exclusiveEnd = addDays(endParsed, 1);
 
   const dtStart = formatIcsDay(startParsed);
   const dtEnd = formatIcsDay(exclusiveEnd);
 
-  const uid = `series-${series.id || 'poker'}@smarter.poker`;
+  const uid = `series-${encodeURIComponent(series.id || 'poker')}@smarter.poker`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const title = cleanIcsText(series.name);
   const venueLabel = series.venue || series.venue_name || series.venueName || '';
@@ -96,7 +98,8 @@ export function buildSeriesIcs(series, options = {}) {
     description ? `DESCRIPTION:${description}` : '',
     location ? `LOCATION:${location}` : '',
     `URL:${url}`,
-    'STATUS:CONFIRMED',
+    ...calendarRevision(series),
+    'STATUS:' + calendarStatus(series),
     'TRANSP:TRANSPARENT',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -107,12 +110,13 @@ export function buildSeriesIcs(series, options = {}) {
  * Builds Google Calendar web intent URL
  */
 export function buildGoogleCalendarUrl(series) {
-  if (!series || !series.name) return null;
+  if (!series || !series.name || privateCalendarEntry(series) || calendarStatus(series) !== 'CONFIRMED') return null;
   const startParsed = parseYmd(series.startDate || series.start_date);
   if (!startParsed) return null;
 
   const rawEnd = series.endDate || series.end_date;
-  const endParsed = parseYmd(rawEnd) || startParsed;
+  const endParsed = rawEnd ? parseYmd(rawEnd) : startParsed;
+  if (!endParsed || formatIcsDay(endParsed) < formatIcsDay(startParsed)) return null;
   const exclusiveEnd = addDays(endParsed, 1);
 
   const dates = `${formatIcsDay(startParsed)}/${formatIcsDay(exclusiveEnd)}`;
@@ -367,9 +371,9 @@ export function buildFreerollGoogleCalendarUrl(event = {}) {
  * Builds standard RFC 5545 iCalendar feed (.ics) for a Poker Tour and all of its scheduled stops.
  */
 export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
-  const code = String(seo?.code || 'TOUR').trim().toUpperCase();
+  const code = String(seo?.code || 'TOUR').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'TOUR';
   const tourName = String(seo?.name || `${code} Poker Tour`).trim();
-  const canonicalPath = seo?.canonical || `/hub/tours/${encodeURIComponent(code)}`;
+  const canonicalPath = typeof seo?.canonical === 'string' && /^(?:https:\/\/smarter\.poker)?\/(?!\/)[^\s\\]*$/.test(seo.canonical) ? seo.canonical : `/hub/tours/${encodeURIComponent(code)}`;
   const tourUrl = canonicalPath.startsWith('http')
     ? canonicalPath
     : `https://smarter.poker${canonicalPath}`;
@@ -388,7 +392,7 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
 
   for (let i = 0; i < (stops || []).length; i += 1) {
     const stop = stops[i];
-    if (!stop || !stop.name) continue;
+    if (!stop || !stop.name || privateCalendarEntry(stop)) continue;
     let range = null;
     try {
       range = parseStopDates(stop.dates);
@@ -422,7 +426,7 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
       `DESCRIPTION:${cleanIcsText(descParts.join('\n'))}`,
       location ? `LOCATION:${location}` : '',
       `URL:${tourUrl}`,
-      'STATUS:CONFIRMED',
+      'STATUS:' + calendarStatus(stop),
       'TRANSP:TRANSPARENT',
       'END:VEVENT'
     );
@@ -431,7 +435,7 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
   if (vevents.length === 0 && Array.isArray(events)) {
     for (let i = 0; i < events.length; i += 1) {
       const ev = events[i];
-      if (!ev || !ev.name) continue;
+      if (!ev || !ev.name || privateCalendarEntry(ev)) continue;
       let range = null;
       try {
         range = parseStopDates(ev.dates);
@@ -451,7 +455,7 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
         `SUMMARY:${cleanIcsText(`${ev.name} (${code})`)}`,
         `DESCRIPTION:${cleanIcsText(`${tourName} Event: ${ev.name}${ev.buyin ? ` ($${Number(ev.buyin).toLocaleString('en-US')} Buy-In)` : ''}. Schedule: ${tourUrl}`)}`,
         `URL:${tourUrl}`,
-        'STATUS:CONFIRMED',
+        'STATUS:' + calendarStatus(ev),
         'TRANSP:TRANSPARENT',
         'END:VEVENT'
       );
@@ -476,11 +480,14 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
  * Builds an RFC 5545 .ics calendar payload for a single tournament event inside a series.
  */
 export function buildSingleEventIcs(ev, series = {}) {
-  if (!ev) return null;
-  const rawDate = ev.start_date || ev.event_date || ev.startDate || series.start_date || series.startDate;
+  if (!ev || privateCalendarEntry(ev) || privateCalendarEntry(series)) return null;
+  const rawDate = ev.start_date || ev.event_date || ev.startDate;
   const startParsed = parseYmd(rawDate);
   if (!startParsed) return null;
-  const exclusiveEnd = addDays(startParsed, 1);
+  const last = ev.end_date ? parseYmd(ev.end_date) : startParsed;
+  if (!last || formatIcsDay(last) < formatIcsDay(startParsed)) return null;
+  const exclusiveEnd = addDays(last, 1);
+  const start = calendarStart({...ev,event_date:rawDate},series);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const evName = ev.event_name || ev.name || 'Tournament Event';
   const buyinNum = Number(ev.buy_in || ev.buyin || 0);
@@ -502,7 +509,7 @@ export function buildSingleEventIcs(ev, series = {}) {
     ev.game_type ? `Game: ${ev.game_type}` : '',
     `Full Schedule: ${url}`,
   ].filter(Boolean).join('\n'));
-  const uid = `series-ev-${series.id || 's'}-${ev.id || ev.event_number || formatIcsDay(startParsed)}@smarter.poker`;
+  const uid = `series-ev-${encodeURIComponent(series.id || 's')}-${encodeURIComponent(ev.id || ev.event_number || formatIcsDay(startParsed))}@smarter.poker`;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -512,13 +519,16 @@ export function buildSingleEventIcs(ev, series = {}) {
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${formatIcsDay(startParsed)}`,
-    `DTEND;VALUE=DATE:${formatIcsDay(exclusiveEnd)}`,
+    ...(start ? [`DTSTART;TZID=${start.zone}:${start.local}`] : [
+      `DTSTART;VALUE=DATE:${formatIcsDay(startParsed)}`,
+      `DTEND;VALUE=DATE:${formatIcsDay(exclusiveEnd)}`,
+    ]),
     `SUMMARY:${summary}`,
     desc ? `DESCRIPTION:${desc}` : '',
     location ? `LOCATION:${location}` : '',
     `URL:${url}`,
-    'STATUS:CONFIRMED',
+    ...calendarRevision(ev),
+    'STATUS:' + (calendarStatus(series) === 'CANCELLED' ? 'CANCELLED' : calendarStatus(ev)),
     'TRANSP:TRANSPARENT',
     'END:VEVENT',
     'END:VCALENDAR',

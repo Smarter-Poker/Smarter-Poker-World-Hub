@@ -1,3 +1,4 @@
+import { offlineStateSchedule, calendarDay, calendarStart, calendarStatus, planEventKey, privateCalendarEntry, tournamentSelectionQuery } from '../../src/lib/poker-near-me/calendarSchedule.mjs';
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
@@ -55,11 +56,12 @@ function readDailyOfflineCache(key) {
 }
 
 function writeDailyOfflineCache(key, data) {
-    if (typeof window === 'undefined' || !key || !data) return;
+    if (typeof window === 'undefined' || !key || !data) return false;
     try {
-        window.localStorage?.setItem(`pnm_offline_v1:${key}`, JSON.stringify({ cachedAt: Date.now(), data }));
+        window.localStorage.setItem(`pnm_offline_v1:${key}`, JSON.stringify({ cachedAt: Date.now(), data }));
+        return true;
     } catch {
-        /* ignore quota */
+        return false;
     }
 }
 import { homeGameUrl } from '../../src/lib/home-games/urls';
@@ -254,6 +256,9 @@ export default function DailyTournaments() {
     const [submitReference, setSubmitReference] = useState('');
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
+    const [sharedPreview, setSharedPreview] = useState(null);
+    const [planNotice, setPlanNotice] = useState('');
+    const planSelection = tournamentSelectionQuery(plannedEvents);
     const cloudPlanMetaRef = useRef({ id: null, revision: 0, hydrated: false });
     const distanceUnit = useDistanceUnit();
     const [searchQuery, setSearchQuery] = useState('');
@@ -301,8 +306,8 @@ export default function DailyTournaments() {
             if (sharedPlanRaw) {
                 const decoded = JSON.parse(sharedPlanRaw);
                 if (Array.isArray(decoded) && decoded.length > 0) {
-                    const sanitized = decoded.slice(0, 12).map((p) => ({
-                        _planKey: String(p._planKey || `${p.venue_id || p.venue_name || ''}|${p.start_time || ''}|${p.tournament_name || ''}|${p.buy_in || ''}`),
+                    const sanitized = decoded.slice(0, 12).filter(p => p && !privateCalendarEntry(p)).map((p) => ({
+                        _planKey: planEventKey(p),
                         id: p.id ?? null,
                         venue_id: p.venue_id ?? null,
                         venue_name: String(p.venue_name || '').slice(0, 120),
@@ -314,23 +319,20 @@ export default function DailyTournaments() {
                         guaranteed: Number(p.guaranteed) || 0,
                         city: p.city ? String(p.city).slice(0, 60) : null,
                         state: p.state ? String(p.state).slice(0, 8) : null,
-                        latitude: p.latitude != null && Number.isFinite(Number(p.latitude)) ? Number(p.latitude) : null,
-                        longitude: p.longitude != null && Number.isFinite(Number(p.longitude)) ? Number(p.longitude) : null,
                     }));
-                    setPlannedEvents(sanitized);
-                    window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(sanitized));
+                    if (tournamentSelectionQuery(sanitized)) setSharedPreview(sanitized);
+                    else setPlanNotice('This Link Has No Valid Dated Public Plan.');
                 }
-            } else {
-                const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
-                if (savedPlan) {
-                    const parsed = JSON.parse(savedPlan);
-                    if (Array.isArray(parsed) && parsed.length > 0) setPlannedEvents(parsed.slice(0, 12));
-                } else {
-                    const offlinePlan = readDailyOfflineCache('saved_session_plan_v1');
-                    if (Array.isArray(offlinePlan?.data?.tournaments) && offlinePlan.data.tournaments.length > 0) {
-                        setPlannedEvents(offlinePlan.data.tournaments.slice(0, 12));
-                    }
-                }
+            }
+        } catch {
+            setPlanNotice('This Plan Link Is Invalid.');
+        }
+        // A shared URL can preview a plan but must never overwrite a saved plan.
+        try {
+            const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
+            const parsed = savedPlan ? JSON.parse(savedPlan) : readDailyOfflineCache('saved_session_plan_v1')?.data?.tournaments;
+            if (Array.isArray(parsed)) {
+                setPlannedEvents(parsed.filter(p => p && !privateCalendarEntry(p)).slice(0, 12));
             }
         } catch { /* non-fatal */ }
         // Best-effort signed-in cross-device sync via existing player-plans search contract
@@ -402,12 +404,21 @@ export default function DailyTournaments() {
 
     const togglePlannedEvent = useCallback((t) => {
         if (!t) return;
-        const key = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
+        setPlanNotice('');
+        if (privateCalendarEntry(t)) {
+            setPlanNotice('Private Games Cannot Be Added To A Shareable Plan.');
+            return;
+        }
+        if (plannedEvents.length >= 12 && !plannedEvents.some(p => planEventKey(p) === planEventKey(t))) {
+            setPlanNotice('Your Plan Has 12 Events. Remove One Before Adding Another.');
+            return;
+        }
+        const key = planEventKey(t);
         setPlannedEvents((prev) => {
-            const exists = prev.some((p) => p._planKey === key);
+            const exists = prev.some((p) => planEventKey(p) === key);
             const next = exists
-                ? prev.filter((p) => p._planKey !== key)
-                : [...prev.slice(0, 11), {
+                ? prev.filter((p) => planEventKey(p) !== key)
+                : [...prev, {
                     _planKey: key,
                     id: t.id ?? null,
                     venue_id: t.venue_id ?? null,
@@ -427,15 +438,19 @@ export default function DailyTournaments() {
             syncCloudPlan(next);
             return next;
         });
-    }, [syncCloudPlan]);
+    }, [plannedEvents, syncCloudPlan]);
 
     const clearPlannedEvents = useCallback(() => {
+        setPlanNotice('');
         setPlannedEvents([]);
-        try { window.localStorage?.removeItem('sp_pnm_daily_plan_v1'); } catch { /* non-fatal */ }
+        try {
+            window.localStorage?.removeItem('pnm_offline_v1:saved_session_plan_v1');
+            window.localStorage?.removeItem('sp_pnm_daily_plan_v1');
+        } catch { setPlanNotice('Unable To Clear The Stored Plan.'); }
         syncCloudPlan([]);
     }, [syncCloudPlan]);
 
-    const plannedKeySet = useMemo(() => new Set(plannedEvents.map((p) => p._planKey)), [plannedEvents]);
+    const plannedKeySet = useMemo(() => new Set(plannedEvents.map(planEventKey)), [plannedEvents]);
     const [planLinkCopied, setPlanLinkCopied] = useState(false);
 
     const plannedConflicts = useMemo(() => {
@@ -446,6 +461,7 @@ export default function DailyTournaments() {
             let h = parseInt(m[1], 10);
             const mins = m[2] ? parseInt(m[2], 10) : 0;
             const ap = (m[3] || '').toLowerCase();
+            if (ap && (h < 1 || h > 12)) return null;
             if (ap === 'pm' && h < 12) h += 12;
             if (ap === 'am' && h === 12) h = 0;
             if (h < 0 || h > 23 || mins < 0 || mins > 59) return null;
@@ -456,12 +472,10 @@ export default function DailyTournaments() {
             for (let j = i + 1; j < plannedEvents.length; j += 1) {
                 const a = plannedEvents[i];
                 const b = plannedEvents[j];
-                const sameDay = !a.event_date || !b.event_date || a.event_date === b.event_date;
-                if (!sameDay) continue;
-                const ma = toMins(a.start_time);
-                const mb = toMins(b.start_time);
-                if (ma === null || mb === null) continue;
-                const diff = Math.abs(ma - mb);
+                const ma = calendarStart(a, null, toMins(a.start_time));
+                const mb = calendarStart(b, null, toMins(b.start_time));
+                if (!ma || !mb) continue;
+                const diff = Math.abs(ma.instant - mb.instant) / 60000;
                 const hasBothCoords = a.latitude != null && a.longitude != null && b.latitude != null && b.longitude != null;
                 const distMi = hasBothCoords ? haversine(Number(a.latitude), Number(a.longitude), Number(b.latitude), Number(b.longitude)) : 0;
                 const estDriveMin = Number.isFinite(distMi) && distMi > 2 ? Math.round((distMi / 45) * 60) : 0;
@@ -495,40 +509,48 @@ export default function DailyTournaments() {
     const handleSavePlanOffline = useCallback(() => {
         if (typeof window === 'undefined' || plannedEvents.length === 0) return;
         try {
-            writeDailyOfflineCache('saved_session_plan_v1', {
+            const saved = writeDailyOfflineCache('saved_session_plan_v1', {
                 tournaments: plannedEvents.slice(0, 12),
                 savedAt: Date.now(),
             });
+            if (!saved) { setPlanNotice('Unable To Save This Plan Offline.'); return; }
+            setPlanNotice('');
             setPlanOfflineSaved(true);
             setTimeout(() => setPlanOfflineSaved(false), 2500);
         } catch { /* ignore storage quota */ }
     }, [plannedEvents]);
 
-    const handleCopyPlanLink = useCallback(() => {
+    const handleCopyPlanLink = useCallback(async () => {
         if (typeof window === 'undefined' || plannedEvents.length === 0) return;
         try {
+            if (!planSelection) {
+                setPlanNotice('Choose Dated Public Tournaments To Share Your Plan.');
+                return;
+            }
             const compact = plannedEvents.slice(0, 12).map((p) => ({
+                id: p.id,
+                timezone: p.timezone || null,
                 venue_id: p.venue_id ?? null,
                 venue_name: p.venue_name || '',
                 city: p.city || '',
                 state: p.state || '',
-                latitude: p.latitude ?? null,
-                longitude: p.longitude ?? null,
                 tournament_name: p.tournament_name || 'Daily Tournament',
                 start_time: p.start_time || '',
                 event_date: p.event_date || null,
                 buy_in: Number(p.buy_in) || 0,
                 guaranteed: Number(p.guaranteed) || 0,
             }));
-            const url = new URL(window.location.href);
+            const url = new URL('/hub/daily-tournaments', window.location.origin);
             url.searchParams.set('plan', JSON.stringify(compact));
-            if (navigator.clipboard?.writeText) {
-                navigator.clipboard.writeText(url.toString()).catch(() => {});
-            }
+            await navigator.clipboard.writeText(url.toString());
+            setPlanNotice('');
             setPlanLinkCopied(true);
             setTimeout(() => setPlanLinkCopied(false), 2500);
-        } catch { /* non-fatal */ }
-    }, [plannedEvents]);
+        } catch {
+            setPlanLinkCopied(false);
+            setPlanNotice('Could Not Copy Your Plan. Check Clipboard Access And Retry.');
+        }
+    }, [plannedEvents, planSelection]);
 
     const menuConfig = useMemo(() => getMenuConfig('tournaments', null, {}, {}), []);
 
@@ -633,7 +655,6 @@ export default function DailyTournaments() {
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
@@ -737,7 +758,8 @@ export default function DailyTournaments() {
 
     // Do not persist GPS coordinates in offline cache keys.
     const offlineCacheKey = selectedDay && !swrParams.has('lat') ? `daily_tournaments:${swrParams.toString()}` : null;
-    const [offlineDailyFallback, setOfflineDailyFallback] = useState(null);
+    const [offlineSchedule, setOfflineDailyFallback] = useState(null);
+    const offlineDailyFallback = offlineCacheKey && offlineSchedule?.key === offlineCacheKey ? offlineSchedule : null;
     const hydrateVenueMetaPayload = useCallback((d) => {
         if (!d || !Array.isArray(d.tournaments) || !d.venueMeta || typeof d.venueMeta !== 'object') return d;
         return {
@@ -775,32 +797,21 @@ export default function DailyTournaments() {
         }
     );
     useEffect(() => {
-        if (!offlineCacheKey || liveSwrData) {
-            if (offlineDailyFallback) setOfflineDailyFallback(null);
+        if (!offlineCacheKey || liveSwrData || (!error && !isBrowserOffline())) {
+            setOfflineDailyFallback(null);
             return;
         }
-        if (error || isBrowserOffline()) {
-            const cached = readDailyOfflineCache(offlineCacheKey);
-            if (cached?.data) {
-                setOfflineDailyFallback(cached);
-                return;
-            }
-            const stateCode = selectedState?.abbr || listSavedOfflineStates()[0]?.stateCode || '';
-            const statePack = stateCode ? getSavedOfflineState(stateCode) : null;
-            if (statePack?.data && Array.isArray(statePack.data.tournaments)) {
-                setOfflineDailyFallback({
-                    cachedAt: statePack.cachedAt || Date.now(),
-                    data: {
-                        tournaments: statePack.data.tournaments,
-                        stats: {
-                            total: statePack.data.tournaments.length,
-                            venueCount: Array.isArray(statePack.data.venues) ? statePack.data.venues.length : 0,
-                        },
-                    },
-                });
-            }
+        const cached = readDailyOfflineCache(offlineCacheKey);
+        if (cached?.data) {
+            setOfflineDailyFallback({ ...cached, key: offlineCacheKey });
+            return;
         }
-    }, [offlineCacheKey, liveSwrData, error, selectedState?.abbr]);
+        const stateCode = swrParams.get('state');
+        const available = stateCode && listSavedOfflineStates().some(pack => pack.stateCode === stateCode);
+        const statePack = available ? getSavedOfflineState(stateCode) : null;
+        const data = offlineStateSchedule(statePack?.data, swrParams);
+        setOfflineDailyFallback(data ? { key: offlineCacheKey, data, cachedAt: statePack.cachedAt } : null);
+    }, [offlineCacheKey, liveSwrData, error, swrParams]);
     const swrData = liveSwrData || offlineDailyFallback?.data || null;
     const loading = !selectedDay || (scheduleLoading && !swrData);
 
@@ -1034,11 +1045,26 @@ export default function DailyTournaments() {
             : '/hub/poker-near-me/compare?mode=tournaments';
     }, [sortedTournaments]);
 
+    // A calendar provider must never receive a player's location or free-text search.
+    // A narrowed feed follows only the public event IDs shown when subscribing.
+    const narrowedFeed = distanceFilter !== 'all' || selectedDate || selectedType || searchQuery || debouncedSearch ||
+        selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed ||
+        lateRegOpenOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly;
+    const exactSelection = narrowedFeed && !loading && !error && searchQuery.trim() === debouncedSearch.trim()
+        ? tournamentSelectionQuery(sortedTournaments) : null;
+    const subscriptionHref = narrowedFeed
+        ? (exactSelection ? `webcal://smarter.poker/api/poker/calendar-feed?day=all&${exactSelection}` : null)
+        : `webcal://smarter.poker/api/poker/calendar-feed?${selectedState ? `state=${encodeURIComponent(selectedState.abbr)}&` : ''}day=${encodeURIComponent((selectedDay || 'all').toLowerCase())}`;
+
     const handleExportPlanIcs = useCallback(() => {
         if (typeof window === 'undefined' || !plannedEvents.length) return;
         const now = new Date();
         const dtstamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-        const localFallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (plannedEvents.some(p => privateCalendarEntry(p) || !calendarDay(p?.event_date))) {
+            setPlanNotice('Choose Dated Public Tournaments To Export Your Plan.');
+            return;
+        }
+        setPlanNotice('');
         const nextYmd = (iso) => {
             const [y, m, d] = iso.split('-').map(Number);
             const dt = new Date(Date.UTC(y, m - 1, d + 1));
@@ -1046,16 +1072,18 @@ export default function DailyTournaments() {
         };
         const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/[\r\n]+/g, ' ').replace(/,/g, '\\,').replace(/;/g, '\\;');
         const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-        plannedEvents.forEach((p, idx) => {
-            const rawDate = typeof p?.event_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.event_date)
-                ? p.event_date.slice(0, 10)
-                : localFallbackDate;
-            const ymd = rawDate.replace(/-/g, '');
+        plannedEvents.forEach(p => {
+            const rawDate = calendarDay(p.event_date);
+            const start = calendarStart(p);
             lines.push('BEGIN:VEVENT');
-            lines.push(`UID:sp-plan-${ymd}-${idx}@smarter.poker`);
+            lines.push(`UID:sp-plan-${encodeURIComponent(planEventKey(p))}@smarter.poker`);
             lines.push(`DTSTAMP:${dtstamp}`);
-            lines.push(`DTSTART;VALUE=DATE:${ymd}`);
-            lines.push(`DTEND;VALUE=DATE:${nextYmd(rawDate)}`);
+            lines.push('STATUS:' + calendarStatus(p));
+            if (start) lines.push(`DTSTART;TZID=${start.zone}:${start.local}`);
+            else {
+                lines.push(`DTSTART;VALUE=DATE:${rawDate.replace(/-/g, '')}`);
+                lines.push(`DTEND;VALUE=DATE:${nextYmd(rawDate)}`);
+            }
             lines.push(`SUMMARY:${escIcs(`${p.tournament_name || 'Daily Tournament'} (${p.start_time || 'TBD'})`)}`);
             lines.push(`LOCATION:${escIcs(p.venue_name || '')}`);
             lines.push(`DESCRIPTION:${escIcs(`Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`)}`);
@@ -1457,14 +1485,6 @@ export default function DailyTournaments() {
                             <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>
                         )}
 
-                        <a
-                            href={`webcal://smarter.poker/api/poker/calendar-feed?${selectedState ? `state=${encodeURIComponent(selectedState.abbr)}&` : ''}day=${encodeURIComponent((selectedDay || 'all').toLowerCase())}`}
-                            className="pnm-filter-select dt-subscribe-link"
-                            title="Subscribe In Apple Calendar, Google Calendar, Or Outlook"
-                        >
-                            Subscribe Calendar
-                        </a>
-
                         <label htmlFor="dt-time-slot-filter" className="dt-sr-only">Time Of Day</label>
                         <select
                             id="dt-time-slot-filter"
@@ -1520,13 +1540,14 @@ export default function DailyTournaments() {
                             </a>
                         </Link>
 
-                        <a
-                            href={`webcal://smarter.poker/api/poker/calendar-feed?${selectedState?.abbr ? `state=${encodeURIComponent(selectedState.abbr)}` : `day=${encodeURIComponent(selectedDay || 'today')}`}`}
-                            className="pnm-filter-select dt-subscribe-link"
-                            data-testid="daily-webcal-subscribe-link"
-                        >
-                            Subscribe Calendar
-                        </a>
+                        {subscriptionHref ? (
+                            <a href={subscriptionHref} className="pnm-filter-select dt-subscribe-link"
+                                data-testid="daily-webcal-subscribe-link">
+                                {narrowedFeed ? 'Subscribe To These Events' : 'Subscribe Calendar'}
+                            </a>
+                        ) : !loading && sortedTournaments.length > 0 ? (
+                            <span role="status">Add Up To 12 Dated Public Events To Your Plan To Subscribe.</span>
+                        ) : null}
 
                         {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
@@ -1572,7 +1593,31 @@ export default function DailyTournaments() {
                                 </div>
                             );
                         })()}
-                        {plannedEvents.length > 0 && (
+                        {sharedPreview && (
+                            <section aria-label="Shared Plan Preview">
+                                <strong>Shared Plan · Review Before Saving</strong>
+                                <ul>{sharedPreview.map((event, index) => (
+                                    <li key={index}>{event.event_date} · {event.venue_name} · {event.tournament_name} {event.start_time}</li>
+                                ))}</ul>
+                                <button type="button" className="pnm-filter-select" onClick={() => {
+                                    const events = [...new Map([...sharedPreview, ...plannedEvents].map(p => [planEventKey(p), p])).values()];
+                                    if (events.length > 12) {
+                                        setPlanNotice('Remove Some Events First. Plans Hold Up To 12 Events.');
+                                        return;
+                                    }
+                                    try {
+                                        window.localStorage.setItem('sp_pnm_daily_plan_v1', JSON.stringify(events));
+                                        setPlannedEvents(events);
+                                        syncCloudPlan(events);
+                                        setPlanNotice('Shared Events Saved To Your Plan.');
+                                        setSharedPreview(null);
+                                    } catch { setPlanNotice('Cannot Save This Plan On Your Device.'); }
+                                }}>Add To My Plan</button>
+                                <button type="button" className="pnm-filter-select" onClick={() => setSharedPreview(null)}>Dismiss</button>
+                            </section>
+                        )}
+                        {planNotice && <p role="status">{planNotice}</p>}
+                            {plannedEvents.length > 0 && (
                             <section
                                 aria-label="Tonight's Tournament Plan"
                                 data-testid="daily-session-plan-tray"
@@ -1661,13 +1706,13 @@ export default function DailyTournaments() {
                                                 Open In Maps
                                             </a>
                                         ) : null)}
-                                        <a
-                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState?.abbr || 'NV')}&day=today`}`}
+                                        {planSelection && <a
+                                            href={`webcal://smarter.poker/api/poker/calendar-feed?day=all&${planSelection}`}
                                             data-testid="daily-subscribe-feed-link"
                                             style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#bae6fd', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                         >
                                             Subscribe Live Feed
-                                        </a>
+                                        </a>}
                                         <Link
                                             href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(plannedEvents[0]?.venue_name || '')}&buy_in=${encodeURIComponent(plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0))}&description=${encodeURIComponent(`Session Plan (${plannedEvents.length} Events)`)}`}
                                             legacyBehavior
@@ -1758,7 +1803,7 @@ export default function DailyTournaments() {
                             </section>
                         )}
                         {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
-                            <TopPicksTonightCard tournaments={sortedTournaments} />
+                            <TopPicksTonightCard tournaments={sortedTournaments} viewerNow={viewerNow} center={userLocation} />
                         )}
                         {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
@@ -1795,7 +1840,7 @@ export default function DailyTournaments() {
                                             ? [highlightedMatch, ...baseSlice]
                                             : baseSlice;
                                         return renderList.map((t, i) => {
-                                            const planKey = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
+                                            const planKey = planEventKey(t);
                                             const isHighlighted = Boolean(highlightedId && String(t?.id || '') === highlightedId);
                                             return (
                                                 <TournamentCard

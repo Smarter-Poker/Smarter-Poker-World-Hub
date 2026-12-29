@@ -2,6 +2,7 @@
  * MapTabPanel — Full Map view with compact, reachable map filters.
  */
 import React from 'react';
+import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import dynamic from 'next/dynamic';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
@@ -21,17 +22,7 @@ const MAP_FILTER_OPTIONS = [
     ['topRated', 'Top Rated'],
 ];
 
-// SCHEMA FIX: the "Open 24 Hours" chip used to test `v.is_24_hours` and
-// `v.hours_of_operation`. Neither column exists on poker_venues (the real columns
-// are `hours`, `hours_weekday`, `hours_weekend`) and /api/poker/venues does not
-// synthesise them, so the predicate was always false and the chip emptied the map.
-// This is the same signal pnm-utils getOpenStatus() uses for its "Open 24/7" pill.
-const isOpen24Hours = (v) => {
-    if (!v) return false;
-    if (v.hours === '24/7' || v.hours_weekday === '24/7') return true;
-    const raw = String(v.hours || v.hours_weekday || '');
-    return /24\s*\/?\s*7|24\s*hours/i.test(raw);
-};
+const isOpen24Hours = venue => getVenueOpenStatus(venue).is24Hours;
 
 export default function MapTabPanel({
     allVenuesForMap,
@@ -46,6 +37,14 @@ export default function MapTabPanel({
     setIframeModal,
     openVenueModal,
 }) {
+    const [daylight, setDaylight] = React.useState(false);
+    React.useEffect(() => {
+        try { setDaylight(window.localStorage.getItem('pnm-map-tone') === 'day'); } catch { /* Optional */ }
+    }, []);
+    function changeTone(value) {
+        setDaylight(value);
+        try { window.localStorage.setItem('pnm-map-tone',value ? 'day' : 'night'); } catch { /* Session only */ }
+    }
     const scope = [userLocation?.lat, userLocation?.lng, filters.radius].join('/');
     const boundsFilter = mapFilters?.[AREA]?.scope === scope ? mapFilters[AREA].bounds : null;
     const setBoundsFilter = (bounds) => {
@@ -128,11 +127,16 @@ export default function MapTabPanel({
                         ))}
                         <button type="button" onClick={resetMapFilters} disabled={activeMapFilterCount === 0}>Reset Map Filters</button>
                     </div>
+                    <div className="pnm-map-filter-options" role="group" aria-label="Map Appearance">
+                        <button type="button" aria-pressed={!daylight} onClick={()=>changeTone(false)}>Night Map</button>
+                        <button type="button" aria-pressed={daylight} onClick={()=>changeTone(true)}>Day Map</button>
+                    </div>
                 </details>
                 <div className="map-tab-container" style={{ position: 'relative' }}>
                     <MapErrorBoundary>
                         <VenueMap
                             key="map-tab-main"
+                            daylight={daylight}
                             rememberView
                             venues={filteredVenues}
                             userLocation={userLocation}

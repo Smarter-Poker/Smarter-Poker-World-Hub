@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { upcomingPicks } from '../../lib/poker-near-me/lobbyGames.mjs';
+import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
+import PokerIdentityMark from './PokerIdentityMark';
+import { getVenueLogoUrl } from './pnm-utils';
 import {
   DEFAULT_PERSONAL_PREFS,
   PNM_PERSONAL_PREFS_EVENT,
@@ -13,10 +17,10 @@ import {
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
 /**
- * Zero-Login "Top Picks For You Tonight" Personal Ranker Card.
+ * Zero-Login "Upcoming Picks For You" Personal Ranker Card.
  * Stores lightweight game & buy-in preferences locally and ranks matching events.
  */
-export default function TopPicksTonightCard({ tournaments = [] }) {
+export default function TopPicksTonightCard({ tournaments = [], viewerNow, center }) {
   const [prefs, setPrefs] = useState(DEFAULT_PERSONAL_PREFS);
   const [exportStatus, setExportStatus] = useState('');
   const [showRestore, setShowRestore] = useState(false);
@@ -39,7 +43,16 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
     setPrefs(next);
   };
 
-  const picks = useMemo(() => rankTopPicksTonight(tournaments, prefs, 5), [tournaments, prefs]);
+  const picks = useMemo(() => {
+    if (!viewerNow || !Array.isArray(tournaments)) return [];
+    const eligible = upcomingPicks(tournaments, '', Number(viewerNow)).flatMap(({row, date, time}) => {
+      if (row.is_home_game || row.is_private || row.address_redacted || row.venueType === 'home_game') return [];
+      const distance = center ? milesFrom(center,row) : undefined;
+      if (center && !(distance <= prefs.maxDistanceMi)) return [];
+      return [{...row, distance_mi:distance, startLabel:date + ' · ' + time}];
+    });
+    return rankTopPicksTonight(eligible, prefs, 5);
+  }, [tournaments, prefs, viewerNow, center]);
 
   if (!Array.isArray(tournaments) || tournaments.length === 0) return null;
 
@@ -77,24 +90,25 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
 
   return (
     <section
-      aria-label="Top Picks For You Tonight"
+      aria-label="Upcoming Picks For You"
       data-testid="top-picks-tonight-card"
       style={{
         margin: '12px 0 16px',
         padding: '14px 16px',
         borderRadius: '12px',
         border: '1px solid rgba(56, 189, 248, 0.3)',
-        background: 'rgba(15, 23, 42, 0.88)',
+        background: 'radial-gradient(ellipse at top left,#1a3c65,#081728 70%)',
+        boxShadow:'inset 0 1px 0 #99ceff55,0 10px 24px #0005',
         color: '#f8fafc',
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#ffffff' }}>
-            Top Picks For You Tonight
+            Upcoming Picks For You
           </h3>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#cbd5e1' }}>
-            Ranked Locally By Your Game &amp; Buy-In Comfort Zone (No Login Needed)
+            Your Game · Up To ${prefs.maxBuyin}{center ? ' · Within ' + prefs.maxDistanceMi + ' Mi' : ''} · Venue Local Time
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
@@ -236,7 +250,15 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+      {center && <label>Maximum Distance{' '}
+        <select aria-label="Maximum Pick Distance" value={prefs.maxDistanceMi}
+          onChange={e=>updatePref({maxDistanceMi:Number(e.target.value)})}
+          style={{minHeight:44,padding:'0 12px',color:'#fff',background:'#102847',border:'1px solid #366a99',borderRadius:12}}>
+          {[...new Set([10,25,50,100,150,prefs.maxDistanceMi])].sort((a,b)=>a-b).map(mi=><option key={mi} value={mi}>{mi} Mi</option>)}
+        </select>
+      </label>}
+      {!picks.length && <p role="status">No Upcoming Starts Match These Preferences In This Schedule.</p>}
+      <div style={{ marginTop:10,display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,220px), 1fr))', gap: '8px' }}>
         {picks.map((t, idx) => {
           const venueSlugOrId = t.venue_slug || t.venue_id;
           const buyInNum = parseMoneyNumber(t.buy_in ?? t.buyin);
@@ -247,18 +269,21 @@ export default function TopPicksTonightCard({ tournaments = [] }) {
               style={{
                 padding: '10px 12px',
                 borderRadius: '10px',
-                background: 'rgba(30, 41, 59, 0.72)',
+                background:'linear-gradient(155deg,#214568,#071727 78%)',
+                boxShadow:'inset 0 1px 0 #bfe2ff55,0 4px 10px #0004',
                 border: '1px solid rgba(56, 189, 248, 0.2)',
                 fontSize: '12px',
               }}
             >
+              <PokerIdentityMark src={getVenueLogoUrl(t)} name={t.venue_name} size={40}/>
               <div style={{ fontWeight: 700, color: '#ffffff', marginBottom: '2px' }}>
                 {t.tournament_name || t.event_name || 'Daily Tournament'}
               </div>
               <div style={{ color: '#cbd5e1', marginBottom: '6px' }}>
                 {[
                   t.venue_name,
-                  t.start_time,
+                  t.startLabel,
+                  Number.isFinite(t.distance_mi) ? t.distance_mi.toFixed(1)+' Mi' : null,
                   Number.isFinite(buyInNum) && buyInNum > 0 ? `$${Math.round(buyInNum).toLocaleString()}` : null,
                   Number.isFinite(gtdNum) && gtdNum > 0 ? `$${Math.round(gtdNum).toLocaleString()} GTD` : null,
                 ].filter(Boolean).join(' · ')}

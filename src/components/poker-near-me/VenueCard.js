@@ -18,7 +18,7 @@ import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import toast from '../../stores/toastStore';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
-import { getVenueLogoUrl, getVenueLogoFallback, getOpenStatus, getCrowdLevel, estimateWaitTime, isStaleData, getZonedNow, resolveVenueTimeZone } from './pnm-utils';
+import { getVenueLogoUrl, getVenueLogoFallback, getOpenStatus, getCrowdLevel, estimateWaitTime, isStaleData } from './pnm-utils';
 import { openNativeMaps } from '../../utils/openNativeMaps';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { cashGameCountLabel, isModeledCashGameData } from '../../lib/poker-near-me/liveCashGameData';
@@ -673,21 +673,11 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                 )}
                 {/* Hours below */}
                 {(() => {
-                    const is247 = (venue.hours === '24/7' || venue.hours_weekday === '24/7');
-                    const isCharityOrHome = ['charity', 'home_game'].includes(venue.venue_type);
-                    const effective247 = is247 && !isCharityOrHome;
-
-                    if (effective247 || !(venue.hours || venue.hours_weekday || venue.hours_weekend)) return null;
-
-                    // BUG FIX: this always printed hours_weekday || hours, so the posted
-                    // weekend string was never shown — not even on Saturday or Sunday.
-                    // Pick from the same zoned day getOpenStatus resolves; fall back to
-                    // the previous order when the venue timezone is unknown.
-                    const zonedNow = getZonedNow(resolveVenueTimeZone(venue));
-                    const isWeekend = zonedNow ? (zonedNow.dayOfWeek === 0 || zonedNow.dayOfWeek === 6) : false;
-                    const hoursText = isWeekend
-                        ? (venue.hours_weekend || venue.hours_weekday || venue.hours)
-                        : (venue.hours_weekday || venue.hours || venue.hours_weekend);
+                    if (openStatus?.always) return null;
+                    const hoursText = venue.hours_weekday || venue.hours_weekend
+                        ? [venue.hours_weekday && 'Weekdays: ' + venue.hours_weekday,
+                           venue.hours_weekend && 'Weekends: ' + venue.hours_weekend].filter(Boolean).join(' · ')
+                        : venue.hours;
                     if (!hoursText) return null;
 
                     return (

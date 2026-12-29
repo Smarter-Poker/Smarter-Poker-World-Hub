@@ -15,11 +15,16 @@ import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
-import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { readVenueTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
-import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
+import { formatCommanderStartInZone, fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 import { foldIcsLine } from '../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
+
+import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { venueTodayIso, weekdayOfIsoDate, venueTimeZone } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { calendarDay, calendarStart, calendarStatus, calendarRevision, cancelledEvent, privateCalendarEntry,
+  readTournamentSelection, calendarOccurrences } from '../../../src/lib/poker-near-me/calendarSchedule.mjs';
 
 export { foldIcsLine };
 
@@ -38,24 +43,27 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_VENUE_IDS = 12;
 const MAX_EVENTS = 120;
 
-function formatIcsLocalDateTime(isoDate, minutesOfDay) {
-  const ymd = String(isoDate).replace(/-/g, '');
-  const hh = String(Math.floor(minutesOfDay / 60) % 24).padStart(2, '0');
-  const mm = String(minutesOfDay % 60).padStart(2, '0');
-  return `${ymd}T${hh}${mm}00`;
+// Hash the complete rendered schedule except its per-request generation stamp.
+// Changes to venue, timezone, structure and cancellation must invalidate 304s too.
+function feedHash(ics) {
+  return crypto.createHash('sha256').update(ics.replace(/^DTSTAMP:[0-9TZ]+\r?$/gm, '')).digest('hex').slice(0,24);
 }
 
-function addMinutesToYmd(isoDate, startMinutes, deltaMinutes) {
-  const total = startMinutes + deltaMinutes;
-  const dayOverflow = Math.floor(total / 1440);
-  const rem = ((total % 1440) + 1440) % 1440;
-  if (dayOverflow === 0) return formatIcsLocalDateTime(isoDate, rem);
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + dayOverflow));
-  const nextYmd = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
-  const hh = String(Math.floor(rem / 60)).padStart(2, '0');
-  const mm = String(rem % 60).padStart(2, '0');
-  return `${nextYmd}T${hh}${mm}00`;
+async function commanderCancellations(sb, venuesById, startIso) {
+  const {data,error} = await sb.from('commander_tournaments')
+    .select('id, venue_id, scheduled_start, updated_at, settings')
+    .eq('broadcast_to_smarter',true).eq('status','cancelled')
+    .in('venue_id',[...venuesById.keys()].slice(0,50))
+    .gte('scheduled_start',startIso).order('scheduled_start',{ascending:true}).limit(MAX_EVENTS);
+  if (error) throw error;
+  return (data || []).flatMap(row => {
+    const venue = venuesById.get(Number(row.venue_id));
+    if (!venue?.commander_enabled || row.settings?.test_batch != null || row.settings?.is_test_data === true) return [];
+    const local = formatCommanderStartInZone(row.scheduled_start, venueTimeZone(venue));
+    // Keep the original UID but never publish registration links or private details.
+    return local ? [{...local,id:'cmd_' + row.id,venue_id:venue.id,updated_at:row.updated_at,
+      tournament_name:'Cancelled Tournament',status:'cancelled'}] : [];
+  });
 }
 
 export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments, generatedAt = new Date() }) {
@@ -72,12 +80,16 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     'X-PUBLISHED-TTL:PT6H',
   ];
 
-  const rows = (tournaments || []).slice(0, MAX_EVENTS);
+  const seen = new Set();
+  const rows = tournaments || [];
   for (const t of rows) {
-    const eventDate = t.event_date ? String(t.event_date).slice(0, 10) : null;
-    if (!eventDate || !ISO_DATE_RE.test(eventDate)) continue;
-    const venue = venuesById.get(Number(t.venue_id)) || {};
-    const tz = venue.timezone || 'America/Chicago';
+    if (seen.size >= MAX_EVENTS) break;
+    const eventDate = calendarDay(t.event_date);
+    const venue = venuesById.get(Number(t.venue_id));
+    if (!eventDate || !venue || privateCalendarEntry(venue) || privateCalendarEntry(t)) continue;
+    const cancelled = cancelledEvent(t);
+    const starts = calendarStart(t, venue);
+    if (t.start_time && !starts && !cancelled && parseTimeToMinutes(t.start_time) != null) continue;
     const startMin = parseTimeToMinutes(t.start_time);
     const titleParts = [
       t.buy_in ? `$${Number(t.buy_in).toLocaleString('en-US')}` : null,
@@ -86,7 +98,8 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     ].filter(Boolean);
     const summary = `${venue.name || t.venue_name || 'Poker Room'} - ${titleParts.join(' ')}`;
     const location = [venue.name || t.venue_name, venue.address, venue.city, venue.state].filter(Boolean).join(', ');
-    const cmdTournamentId = t.commander_tournament_id ? encodeURIComponent(String(t.commander_tournament_id)) : null;
+    const registrationId = cancelled ? null : t.commander_tournament_id || null;
+    const cmdTournamentId = registrationId ? encodeURIComponent(String(registrationId)) : null;
     const cmdRegisterUrl = cmdTournamentId
       ? `https://smarter.poker/hub/commander/tournament/${cmdTournamentId}/register`
       : null;
@@ -108,16 +121,20 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
         : `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
     ].filter(Boolean);
 
+    const uid = encodeURIComponent(String(t.id || [t.venue_id,eventDate,startMin ?? 0,t.tournament_name].join('-')));
+    if (seen.has(uid)) continue;
+    seen.add(uid);
     lines.push('BEGIN:VEVENT');
-    lines.push(`UID:pnm-vdt-${t.id || `${t.venue_id}-${eventDate}-${startMin ?? 0}`}@smarter.poker`);
-    lines.push(`DTSTAMP:${dtstamp}`);
-    if (startMin != null) {
-      lines.push(`DTSTART;TZID=${tz}:${formatIcsLocalDateTime(eventDate, startMin)}`);
-      lines.push(`DTEND;TZID=${tz}:${addMinutesToYmd(eventDate, startMin, 240)}`);
+    lines.push(`UID:pnm-vdt-${uid}@smarter.poker`);
+    lines.push(`DTSTAMP:${dtstamp}`, ...calendarRevision(t), 'STATUS:' + calendarStatus(t));
+    if (starts) {
+      lines.push(`DTSTART;TZID=${starts.zone}:${starts.local}`);
+      // Tournament duration is not a fixed four hours. Publish the actual start only.
     } else {
       const ymd = eventDate.replace(/-/g, '');
+      const last = calendarDay(t.end_date);
       lines.push(`DTSTART;VALUE=DATE:${ymd}`);
-      lines.push(`DTEND;VALUE=DATE:${nextIsoDayCompact(eventDate)}`);
+      lines.push(`DTEND;VALUE=DATE:${nextIsoDayCompact(last && last >= eventDate ? last : eventDate)}`);
     }
     lines.push(`SUMMARY:${cleanIcsText(summary)}`);
     if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
@@ -155,6 +172,7 @@ export default async function handler(req, res) {
     return;
   }
 
+  const selection = req.query.tournament_ids == null ? null : readTournamentSelection(req.query.tournament_ids);
   const rawVenueId = Array.isArray(req.query.venue_id) ? req.query.venue_id[0] : req.query.venue_id;
   const rawVenueIds = Array.isArray(req.query.venue_ids) ? req.query.venue_ids[0] : req.query.venue_ids;
   const rawSeriesIds = Array.isArray(req.query.series_ids) ? req.query.series_ids[0] : req.query.series_ids;
@@ -186,6 +204,13 @@ export default async function handler(req, res) {
   const hasSeriesMode = !hasVenueMode && seriesTokens.length > 0;
   const hasStateOrDayMode = !hasVenueMode && !hasSeriesMode && (Boolean(stateToken) || Boolean(dayToken));
 
+  if (['venue_id','venue_ids','series_ids','event_ids','tournament_ids','state','day','start','end'].some(k => Array.isArray(req.query[k])) ||
+      (req.query.tournament_ids != null && (!selection || !hasVenueMode)) ||
+      (hasVenueMode && seriesTokens.length) || (rawEventIds != null && (!hasSeriesMode || !eventFilterSet?.size)) ||
+      (hasSeriesMode && (stateToken || dayToken)) || (hasVenueMode && stateToken)) {
+    res.setHeader('Cache-Control','private, no-store');
+    return res.status(400).json({success:false,error:'Invalid or conflicting calendar filters'});
+  }
   if (!hasVenueMode && !hasSeriesMode && !hasStateOrDayMode) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(400).json({
@@ -299,7 +324,7 @@ export default async function handler(req, res) {
       if (seriesUids.length > 0) {
         const { data: evRows, error: evErr } = await sb
           .from('poker_events')
-          .select('id, event_number, event_name, start_date, start_time, buy_in, guarantee, game_type, series_uid, venue_name')
+          .select('id, event_number, event_name, start_date, end_date, start_time, timezone, updated_at, flags, buy_in, guarantee, game_type, series_uid, venue_name')
           // in-list: bounded max 6 series UIDs
           .in('series_uid', seriesUids.slice(0, 6))
           .order('start_date', { ascending: true })
@@ -320,14 +345,7 @@ export default async function handler(req, res) {
           const parent = seriesByUid.get(String(ev.series_uid)) || activeSeries[0];
           const parentRouteId = parent.route_id ?? parent.id;
           const synthVenueId = Number(parentRouteId) || (idx + 1);
-          const st = String(parent.state || '').trim().toUpperCase();
-          const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
-            ? 'America/Los_Angeles'
-            : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
-              ? 'America/Denver'
-              : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
-                ? 'America/Chicago'
-                : 'America/New_York';
+          const seriesTz = venueTimeZone(parent);
           if (!venuesById.has(synthVenueId)) {
             venuesById.set(synthVenueId, {
               id: synthVenueId,
@@ -341,7 +359,11 @@ export default async function handler(req, res) {
             id: ev.id || `series-${parentRouteId}-${ev.event_number || idx}`,
             venue_id: synthVenueId,
             series_id: parentRouteId,
-            event_date: ev.start_date ? String(ev.start_date).slice(0, 10) : (parent.start_date ? String(parent.start_date).slice(0, 10) : null),
+            event_date: calendarDay(ev.start_date),
+            end_date: calendarDay(ev.end_date),
+            updated_at: ev.updated_at,
+            flags: ev.flags,
+            timezone: ev.timezone,
             start_time: ev.start_time || null,
             buy_in: ev.buy_in ?? null,
             guaranteed: ev.guarantee ?? null,
@@ -369,14 +391,7 @@ export default async function handler(req, res) {
           .map((parent, idx) => {
             const parentRouteId = parent.route_id ?? parent.id;
             const synthVenueId = Number(parentRouteId) || (idx + 1);
-            const st = String(parent.state || '').trim().toUpperCase();
-            const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
-              ? 'America/Los_Angeles'
-              : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
-                ? 'America/Denver'
-                : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
-                  ? 'America/Chicago'
-                  : 'America/New_York';
+            const seriesTz = venueTimeZone(parent);
             if (!venuesById.has(synthVenueId)) {
               venuesById.set(synthVenueId, {
                 id: synthVenueId,
@@ -390,7 +405,8 @@ export default async function handler(req, res) {
               id: `series-parent-${parentRouteId}`,
               venue_id: synthVenueId,
               series_id: parentRouteId,
-              event_date: String(parent.start_date).slice(0, 10),
+              event_date: calendarDay(parent.start_date),
+              end_date: calendarDay(parent.end_date),
               start_time: null,
               buy_in: null,
               guaranteed: null,
@@ -403,27 +419,21 @@ export default async function handler(req, res) {
       const calName = activeSeries.length === 1
         ? `${activeSeries[0].series_name} Itinerary`
         : `Smarter.Poker Series Itinerary (${activeSeries.length} Series)`;
-      const etagHash = crypto
-        .createHash('sha256')
-        .update(JSON.stringify({
-          calName,
-          seriesIds,
-          eventFilter: eventFilterSet ? [...eventFilterSet].sort() : null,
-          events: normalized.slice(0, MAX_EVENTS).map((t) => [t.id, t.event_date, t.start_time, t.buy_in, t.guaranteed, t.tournament_name]),
-        }))
-        .digest('hex')
-        .slice(0, 24);
+      const now = new Date();
+      normalized = normalized.filter(t => (t.end_date || t.event_date) >= venueTodayIso(
+        {...venuesById.get(t.venue_id), ...(t.timezone ? {timezone:t.timezone} : {})}, now));
+      const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: normalized });
+      const etagHash = feedHash(ics);
       const etag = `W/"cal-s-${etagHash}"`;
       res.setHeader('ETag', etag);
       res.setHeader('Vary', 'Accept-Encoding');
-      res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=7200');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, must-revalidate');
       if (req.headers['if-none-match'] === etag) {
         return res.status(304).end();
       }
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-itinerary.ics"');
       if (req.method === 'HEAD') return res.status(200).end();
-      const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: normalized });
       return res.status(200).send(ics);
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
@@ -440,7 +450,7 @@ export default async function handler(req, res) {
     if (hasStateOrDayMode) {
       let stateQuery = sb
         .from('poker_venues')
-        .select('id, name, address, city, state, timezone, is_active, is_suppressed, has_tournaments')
+        .select('id, name, address, city, state, timezone, is_active, is_suppressed, commander_enabled, canonical_venue_id, data_quality, source, venue_type, home_group_id, has_tournaments')
         .eq('is_active', true)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .is('canonical_venue_id', null)
@@ -452,7 +462,7 @@ export default async function handler(req, res) {
         .order('id', { ascending: true })
         .limit(50);
       if (svErr) throw svErr;
-      activeVenues = (stateVenues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
+      activeVenues = (stateVenues || []).filter(v => isListedRoom(v) && !privateCalendarEntry(v));
       if (activeVenues.length === 0) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(404).json({ success: false, error: 'No active tournament venues found for that filter' });
@@ -460,12 +470,12 @@ export default async function handler(req, res) {
     } else {
       const { data: venues, error: vErr } = await sb
         .from('poker_venues')
-        .select('id, name, address, city, state, timezone, is_active, is_suppressed')
+        .select('id, name, address, city, state, timezone, is_active, is_suppressed, commander_enabled, canonical_venue_id, data_quality, source, venue_type, home_group_id')
         // in-list: bounded max MAX_VENUE_IDS (12) venue IDs
         .in('id', venueIds.slice(0, MAX_VENUE_IDS));
       if (vErr) throw vErr;
 
-      activeVenues = (venues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
+      activeVenues = (venues || []).filter(v => isListedRoom(v) && !privateCalendarEntry(v));
       if (activeVenues.length === 0) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(404).json({ success: false, error: 'No active venues found' });
@@ -477,31 +487,34 @@ export default async function handler(req, res) {
     const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const startBound = rawStart ? String(rawStart).trim() : todayIso;
     const endBound = rawEnd ? String(rawEnd).trim() : null;
-    const weekdayName = dayToken && dayToken !== 'all' && dayToken !== 'today' ? dayToken : null;
+    const weekdayName = dayToken && !['all','today','daily'].includes(dayToken) ? dayToken : null;
+    const now = new Date();
+    const rangeStartIso = new Date(Date.parse(`${startBound}T00:00:00.000Z`) - 86400000).toISOString();
 
-    const [{ rows, error: tErr }, cmdResult] = await Promise.all([
+    const [{ rows, error: tErr, truncated }, cmdResult, cancelled] = await Promise.all([
       readVenueTournamentRows(sb, activeIds),
       fetchCommanderTournamentsForPnm(sb, {
-        rangeStartIso: new Date(Date.parse(`${startBound}T00:00:00.000Z`) - 24 * 60 * 60 * 1000).toISOString(),
+        rangeStartIso,
         rangeEndIso: endBound
           ? new Date(Date.parse(`${endBound}T23:59:59.999Z`) + 24 * 60 * 60 * 1000).toISOString()
           : undefined,
         venueIds: activeIds,
       }),
+      activeVenues.some(v => v.commander_enabled) ? commanderCancellations(sb,venuesById,rangeStartIso) : [],
     ]);
     if (tErr) throw tErr;
+    if (truncated) throw new Error('Incomplete calendar rows');
 
-    const filterByCalendarBounds = (t) => {
-      const d = t.event_date ? String(t.event_date).slice(0, 10) : null;
-      if (!d) return false;
-      if (d < startBound) return false;
-      if (endBound && d > endBound) return false;
-      if (dayToken === 'today' && d !== todayIso) return false;
-      if (weekdayName) {
-        const dow = String(t.day_of_week || '').trim().toLowerCase();
-        if (dow && dow !== 'daily' && dow !== weekdayName) return false;
-      }
-      return true;
+    const filterByCalendarBounds = t => {
+      const venue = venuesById.get(Number(t.venue_id));
+      if (!venue || privateCalendarEntry(t)) return false;
+      const d = calendarDay(t.event_date);
+      const today = venueTodayIso(venue, now);
+      if (!d || d < today || (startDate && d < startDate) || (endBound && d > endBound)) return false;
+      if (dayToken === 'today' && d !== today) return false;
+      // A row labelled Daily still has a particular weekday once dated.
+      if (weekdayName && weekdayOfIsoDate(d)?.toLowerCase() !== weekdayName) return false;
+      return dayToken !== 'daily' || String(t.day_of_week || '').toLowerCase() === 'daily';
     };
 
     const cmdSlotTimeKey = (st) => {
@@ -509,19 +522,31 @@ export default async function handler(req, res) {
       return mins != null ? String(mins) : String(st || '').toLowerCase().trim();
     };
     const cmdQualified = (!cmdResult?.degraded && Array.isArray(cmdResult?.rows))
-      ? cmdResult.rows.filter(filterByCalendarBounds)
+      ? cmdResult.rows.filter(t => (!selection || selection.has(String(t.id))) && filterByCalendarBounds(t))
       : [];
     const cmdSlotKeys = new Set(
       cmdQualified.map((ct) => `${ct.venue_id}|${ct.event_date}|${cmdSlotTimeKey(ct.start_time)}`)
     );
 
+    const seen = new Set();
+    // Use the room day without shifting the freshness clock for source evidence.
+    const dayByVenue = new Map(activeVenues.map(v => [Number(v.id),venueTodayIso(v,now)]));
+    const sourceRows = qualifyVenueTournamentRows(rows || [], now.getTime(), row => dayByVenue.get(Number(row.venue_id)));
     const qualified = [
-      ...qualifyVenueTournamentRows(rows || []).filter((t) => {
+      ...sourceRows.flatMap(t => {
+        const floor = dayByVenue.get(Number(t.venue_id));
+        if (!floor) return [];
+        return calendarOccurrences(t, selection, startDate > floor ? startDate : floor, endBound);
+      }).filter(t => {
         if (!filterByCalendarBounds(t)) return false;
-        const d = String(t.event_date || '').slice(0, 10);
-        return !cmdSlotKeys.has(`${t.venue_id}|${d}|${cmdSlotTimeKey(t.start_time)}`);
+        if (cmdSlotKeys.has(`${t.venue_id}|${t.event_date}|${cmdSlotTimeKey(t.start_time)}`)) return false;
+        const key = dailyTournamentDedupKey({...t,start_time:cmdSlotTimeKey(t.start_time)});
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
       }),
       ...cmdQualified,
+      ...cancelled.filter(t => (!selection || selection.has(t.id)) && filterByCalendarBounds(t)),
     ];
 
     qualified.sort((a, b) => {
@@ -542,41 +567,19 @@ export default async function handler(req, res) {
       : (activeVenues.length === 1
         ? `${activeVenues[0].name} Poker Schedule`
         : `Smarter.Poker Trip Schedule (${activeVenues.length} Rooms)`);
-    const etagHash = crypto
-      .createHash('sha256')
-      .update(JSON.stringify({
-        calName,
-        stateToken: stateToken || null,
-        dayToken: dayToken || null,
-        startBound,
-        endBound,
-        ids: activeIds,
-        events: qualified.slice(0, MAX_EVENTS).map((t) => [
-          t.id,
-          t.event_date,
-          t.start_time,
-          t.buy_in,
-          t.guaranteed,
-          t.tournament_name,
-          t.commander_tournament_id || null,
-          t.late_registration || null,
-        ]),
-      }))
-      .digest('hex')
-      .slice(0, 24);
+    const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: qualified });
+    const etagHash = feedHash(ics);
     const etag = `W/"cal-${etagHash}"`;
     res.setHeader('Vary', 'Accept-Encoding');
     if (cmdResult?.degraded) {
       res.setHeader('Cache-Control', 'private, no-store');
     } else {
       res.setHeader('ETag', etag);
-      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, must-revalidate');
       if (req.headers['if-none-match'] === etag) {
         return res.status(304).end();
       }
     }
-
-    const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: qualified });
 
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-schedule.ics"');

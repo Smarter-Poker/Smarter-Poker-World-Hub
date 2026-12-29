@@ -1,3 +1,5 @@
+import { calendarDay, cancelledEvent, privateCalendarEntry } from './calendarSchedule.mjs';
+
 /**
  * Offline-Resilient Casino Mode Cache for Poker Near Me.
  *
@@ -95,7 +97,13 @@ export async function prewarmStateOffline(stateCode, { fetchImpl = globalThis.fe
         commander_enabled: v.commander_enabled === true,
         commander_venue_id: v.commander_venue_id || null,
       })),
-      tournaments: tournaments.slice(0, 200).map((t) => ({
+      tournaments: tournaments.filter(t => t?.state === st && !privateCalendarEntry(t) && !cancelledEvent(t)).slice(0, 200).map((t) => ({
+        state: t.state,
+        city: t.city || null,
+        event_date: calendarDay(t.event_date),
+        timezone: t.timezone || t.venue_timezone || null,
+        game_type: t.game_type || null,
+        format: t.format || null,
         id: t.id || null,
         venue_id: t.venue_id || null,
         venue_name: t.venue_name || '',

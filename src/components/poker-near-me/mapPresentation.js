@@ -1,3 +1,4 @@
+import { cashRoomView } from '../../lib/poker-near-me/cashGameView.mjs';
 import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import { escapeHtml, getOpenStatus } from './pnm-utils.js';
@@ -219,6 +220,15 @@ export function createPokerTourIcon(L, venue, options = {}) {
 export function createPokerClusterIcon(L, cluster, options = {}) {
   const compact = options.variant === 'compact';
   const count = cluster.getChildCount();
+  const logos = new Set();
+  if (count <= 24) {
+    for (const marker of cluster.getAllChildMarkers?.() || []) {
+      const logo = safeImageUrl(marker.options?.roomLogo);
+      if (logo) logos.add(logo);
+      if (logos.size === 2) break;
+    }
+  }
+  const art = [...logos].map(url=>`<img src="${escapeHtml(url)}" data-pnm-fallback="logo" alt="" style="width:19px;height:19px;object-fit:contain;background:white;display:block" />`).join('');
   // A 48px target keeps the physical 44px floor even when Leaflet placement
   // produces fractional DOM bounds. Paint and pointer geometry stay identical.
   const tiers = compact
@@ -226,7 +236,7 @@ export function createPokerClusterIcon(L, cluster, options = {}) {
     : [[100, 58, 15], [50, 48, 14], [20, 48, 13], [10, 48, 12], [0, 48, 12]];
   const [, size, fontSize] = tiers.find(([minimum]) => count >= minimum);
   return L.divIcon({
-    html: `<div data-pnm-cluster-count="${count}" aria-hidden="true" class="pnm-painted-cluster${count >= 50 ? ' pnm-painted-cluster--dense' : ''}" style="--pnm-cluster-size:${size}px;--pnm-cluster-font:${fontSize}px;"><span>${count}</span></div>`,
+    html: `<div data-pnm-cluster-count="${count}" aria-hidden="true" class="pnm-painted-cluster${count >= 50 ? ' pnm-painted-cluster--dense' : ''}" style="--pnm-cluster-size:${size}px;--pnm-cluster-font:${fontSize}px;">${art ? `<span style="display:flex;gap:1px">${art}</span>` : ''}<span>${count}</span></div>`,
     className: compact ? 'vmp-cluster-icon' : 'venue-cluster-icon',
     iconSize: [size, size],
   });
@@ -309,29 +319,30 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const city = escapeHtml(venue?.city || '');
   const state = escapeHtml(venue?.state || '');
   const logo = escapeHtml(venueLogo(venue));
-  const liveGames = Array.isArray(venue?.live_data?.games) ? venue.live_data.games : [];
-  const cashLabel = cashGameCountLabel(venue?.live_data);
-  const modeledCash = isModeledCashGameData(venue?.live_data);
-  const catalogCash = venue?.live_data?.data_mode === 'catalog';
-  const unavailableCash = venue?.live_data?.live_count_known === false && !catalogCash;
-  const gameLabels = liveGames.slice(0, 3).map((game) => {
-    if (typeof game === 'string') return game;
-    if (game?.observation_kind === 'catalog' || game?.live_count_known === false) {
-      return `${game?.game || 'Cash game'}: live count unknown`;
-    }
-    const count = Number(game?.tables_running) || 0;
-    return `${game?.game || 'Cash game'}: ${game?.is_simulated ? 'approx. ' : ''}${count}`;
+  const room = venue?.live_data ? cashRoomView(venue.live_data) : null;
+  const cashLabel = room ? cashGameCountLabel({...room,tables_running:room.totalTables}) : null;
+  const modeledCash = isModeledCashGameData(room);
+  const catalogCash = room?.data_mode === 'catalog';
+  const unavailableCash = room?.live_count_known === false && !catalogCash;
+  const gameLabels = (room?.games || []).slice(0,3).map(({game,facts}) => {
+    if (facts.tables == null) return game + ': live count unknown';
+    if (facts.status === 'interest') return game + ': interest list only';
+    return game + ': ' + (facts.status === 'estimated' ? 'approx. ' : '') + facts.tables;
   });
   const open = getOpenStatus(venue);
   const status = open?.open === true ? 'Open' : open?.open === false ? 'Closed' : '';
   const trust = trustLevel(Number(venue?.trust_score));
   const detailPath = escapeHtml(venueDetailPath(venue));
   const address = encodeURIComponent(`${venue?.address || ''} ${venue?.name || ''} ${venue?.city || ''} ${venue?.state || ''}`.trim());
-  const phone = venue?.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
+  const restricted = venue?.is_private || venue?.is_home_game || venue?.address_redacted ||
+    venue?.venue_type === 'home_game' || venue?.venueType === 'home_game' || venue?.is_social_page;
+  const coords = restricted ? null : toLeafletLatLng(venue?.latitude ?? venue?.lat,venue?.longitude ?? venue?.lng);
+  const satellite = coords && !compact ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/@?api=1&amp;map_action=map&amp;center=${coords.join(',')}&amp;zoom=17&amp;basemap=satellite">Satellite View</a>` : '';
+  const phone = !restricted && venue?.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}</span>`
     : '';
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${venue?.venue_type === 'home_game' ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
 }
 

@@ -66,6 +66,12 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
       });
       return m;
     }
+    if (/\/(?:calendarSchedule|listedRooms|pnmToday)\.mjs$/.test(specifier)) {
+      const module = await import('../src/lib/poker-near-me/' + specifier.split('/').pop());
+      return new vm.SyntheticModule(Object.keys(module), function () {
+        for (const [k,v] of Object.entries(module)) this.setExport(k,v);
+      });
+    }
     if (specifier.includes('calendarExport')) {
       return new vm.SyntheticModule(Object.keys(calendarExport), function () {
         for (const [k, v] of Object.entries(calendarExport)) this.setExport(k, v);
@@ -280,4 +286,63 @@ test('Round 3 ecosystem bridges, aliases, and Past Editions stay wired in source
 
   const tourPage = read('pages/hub/tours/[code].js');
   assert.match(tourPage, /Past Editions/);
+});
+
+test('public subscriptions bind the exact selection, local weekday, cancellations and revalidation to returned events', async () => {
+  const venue = {id:31, name:'Phoenix Room', venue_type:'casino', is_active:true, commander_enabled:true,
+    state:'AZ', address:'Main Street', timezone:'America/Phoenix'};
+  const hidden = {...venue, id:33, venue_type:'home_group', address:'Secret Street', home_group_id:71};
+  const row = {id:'200',venue_id:31,event_date:'2099-01-01',start_time:'11:15 AM',day_of_week:'Daily',
+    tournament_name:'First Event',data_quality:'manual_research',is_active:true};
+  const cancelled = {id:'900',venue_id:31,scheduled_start:'2099-01-01T22:15:00Z',updated_at:'2098-12-25T02:15:00Z'};
+  const db = {from(table){
+    let cancellation = false, broadcast = false;
+    return {
+      select(){return this;},in(){return this;},or(){return this;},order(){return this;},limit(){return this;},
+      range(){return this;},gte(){return this;},lte(){return this;},not(){return this;},is(){return this;},
+      eq(field,value){
+        if (field==='status' && value==='cancelled') cancellation=true;
+        if (field==='broadcast_to_smarter' && value===true) broadcast=true;
+        return this;
+      },
+      then(resolve, reject){
+        if (table==='poker_venues') return resolve({data:[venue,hidden]});
+        if (table==='commander_tournaments') {
+          if (cancellation && !broadcast) return reject(new Error('Missing public broadcast boundary'));
+          return resolve({data:cancellation ? [cancelled,{...cancelled,id:'999',settings:{is_test_data:true}}] : []});
+        }
+        if (table==='venue_daily_tournaments') return resolve({data:[row,{...row,venue_id:33,id:'712',tournament_name:'Private Game'},
+          {...row,id:'201',tournament_name:'Another Event'},{...row,id:'202',event_date:'2020-01-01',tournament_name:'Expired'}]});
+        return reject(new Error('Unexpected calendar table ' + table));
+      },
+    };
+  }};
+  const {default:handler}=await loadCalendarFeedModule(db);
+  async function get(query, tag) {
+    const res=createMockRes();
+    await handler({method:'GET',query,headers:{'if-none-match':tag}},res);
+    return res;
+  }
+  const selected={venue_ids:'31,33',day:'all',tournament_ids:'200~2099-01-01,cmd_900~2099-01-01'};
+  const initial=await get(selected);
+  assert.equal(initial._status,200);
+  assert.equal(initial._body.match(/BEGIN:VEVENT/g).length,2);
+  assert.match(initial._body,/UID:pnm-vdt-cmd_900@smarter.poker/);
+  assert.match(initial._body,/LAST-MODIFIED:20981225T021500Z\r\nSTATUS:CANCELLED/);
+  assert.match(initial._body,/DTSTART;TZID=America\/Phoenix:20990101T111500/);
+  assert.doesNotMatch(initial._body,/Secret Street|Private Game|Another Event|Expired|cmd_999|\/register/);
+  assert.equal((await get(selected,initial._headers.etag))._status,304);
+  venue.address='Moved Room';
+  const moved = await get(selected,initial._headers.etag);
+  assert.equal(moved._status,200);
+  assert.match(moved._body,/Moved Room/);
+  row.event_date='2099-01-02';
+  const changed = await get(selected,moved._headers.etag);
+  assert.match(changed._body,/UID:pnm-vdt-200@smarter.poker/);
+  assert.match(changed._body,/DTSTART;TZID=America\/Phoenix:20990102T111500/);
+  assert.doesNotMatch((await get({venue_id:'31',day:'Monday'}))._body,/BEGIN:VEVENT/);
+  assert.equal((await get({...selected,tournament_ids:'bad'}))._status,400);
+  assert.equal((await get({...selected,day:['Friday','Monday']}))._status,400);
+  assert.equal((await get({venue_id:'31',event_ids:'1'}))._status,400);
+  assert.equal((await get({...selected,series_ids:'54'}))._status,400);
 });

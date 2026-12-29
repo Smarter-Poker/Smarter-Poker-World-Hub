@@ -21,6 +21,7 @@ function parseClockMinutes(hourStr, minStr, ampm) {
     return null;
   }
   const mer = String(ampm || '').toLowerCase();
+  if (mer && (h < 1 || h > 12)) return null;
   if (mer === 'pm' && h < 12) h += 12;
   if (mer === 'am' && h === 12) h = 0;
   return h * 60 + m;
@@ -38,7 +39,7 @@ export function formatMinutesClock(totalMinutes) {
 
 export function parseVenueHoursRange(rawText) {
   const text = String(rawText || '').trim();
-  if (!text) return null;
+  if (!text || /\b(?:not|no|except|excluding)\b/i.test(text)) return null;
   if (/\b(24\s*\/?\s*7|24\s*hours?|open\s*24|always\s*open)\b/i.test(text)) {
     return { is24Hours: true, openMin: 0, closeMin: 1440, label: '24 Hours' };
   }
@@ -69,7 +70,8 @@ export function parseVenueHoursRange(rawText) {
 }
 
 function getLocalClock(timeZone, now) {
-  const tz = timeZone || 'America/New_York';
+  if (!timeZone) return null;
+  const tz = timeZone;
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
@@ -85,8 +87,28 @@ function getLocalClock(timeZone, now) {
     const dayIdx = DAY_INDEX[map.weekday] ?? now.getUTCDay();
     return { dayIdx, minutes: h * 60 + m, timeZone: tz };
   } catch {
-    return { dayIdx: now.getUTCDay(), minutes: now.getUTCHours() * 60 + now.getUTCMinutes(), timeZone: 'UTC' };
+    return null;
   }
+}
+
+function hoursForDay(venue, day) {
+  const weekend = [0,6].includes(day);
+  const hours = weekend ? venue.hours_weekend : venue.hours_weekday;
+  return hours || venue.hours || '';
+}
+
+// At 1am on a Friday the room may still be serving Thursday's session.
+// Never borrow a later shift's closing time for the current morning.
+function sessionAt(venue, clock, minute) {
+  const today = parseVenueHoursRange(clock ? hoursForDay(venue, clock.dayIdx) : venue.hours);
+  if (today?.is24Hours) return today;
+  if (minute == null) return null;
+  const yesterday = parseVenueHoursRange(clock ? hoursForDay(venue, (clock.dayIdx+6)%7) : venue.hours);
+  if (yesterday?.overnight && minute < yesterday.closeMin &&
+      (!today || today.closed || minute < today.openMin)) {
+    return {...yesterday, carried:true};
+  }
+  return today;
 }
 
 export function getVenueOpenStatus(venue, now = new Date()) {
@@ -94,13 +116,18 @@ export function getVenueOpenStatus(venue, now = new Date()) {
     return { state: 'unknown', label: null, closesAt: null, opensAt: null, hoursLabel: null, is24Hours: false };
   }
   const clock = getLocalClock(venue.timezone, now);
-  const isWeekend = clock.dayIdx === 0 || clock.dayIdx === 5 || clock.dayIdx === 6;
-  const rawHours = (isWeekend ? (venue.hours_weekend || venue.hours_weekday || venue.hours) : (venue.hours_weekday || venue.hours || venue.hours_weekend)) || '';
-  const parsed = parseVenueHoursRange(rawHours);
+  if (!clock && (venue.hours_weekday || venue.hours_weekend)) {
+    return {state:'unknown', label:null, opensAt:null, closesAt:null, hoursLabel:null, is24Hours:false};
+  }
+  const rawHours = clock ? hoursForDay(venue, clock.dayIdx) : venue.hours;
+  const parsed = sessionAt(venue, clock, clock?.minutes);
   if (!parsed) {
     return { state: 'unknown', label: null, closesAt: null, opensAt: null, hoursLabel: rawHours ? String(rawHours).trim() : null, is24Hours: false };
   }
   if (parsed.is24Hours) {
+    if (['charity','home_game'].includes(venue.venue_type)) {
+      return {state:'unknown', label:null, opensAt:null, closesAt:null, hoursLabel:null, is24Hours:false};
+    }
     return { state: 'open_24h', label: 'Open 24 Hours', closesAt: null, opensAt: null, hoursLabel: '24 Hours', is24Hours: true };
   }
   if (parsed.closed) {
@@ -114,7 +141,7 @@ export function getVenueOpenStatus(venue, now = new Date()) {
     if (cur >= parsed.openMin) {
       isOpen = true;
       minsUntilClose = (1440 - cur) + parsed.closeMin;
-    } else if (cur < parsed.closeMin) {
+    } else if (parsed.carried && cur < parsed.closeMin) {
       isOpen = true;
       minsUntilClose = parsed.closeMin - cur;
     }
@@ -137,7 +164,7 @@ export function getVenueOpenStatus(venue, now = new Date()) {
 
   return {
     state: 'closed',
-    label: `Opens At ${formatMinutesClock(parsed.openMin)}`,
+    label: cur >= parsed.closeMin && !parsed.overnight ? 'Closed For Today' : `Opens At ${formatMinutesClock(parsed.openMin)}`,
     closesAt: formatMinutesClock(parsed.closeMin),
     opensAt: formatMinutesClock(parsed.openMin),
     hoursLabel: parsed.label,
@@ -149,16 +176,12 @@ export function getVenueOpenStatus(venue, now = new Date()) {
  * Determine whether a venue is open at a specific local minute-of-day (0..1439),
  * e.g. for "open after 9pm" (1260) natural-language discovery filters.
  */
-export function isVenueOpenAtMinutes(venue, targetMinutes) {
-  if (!venue || !Number.isFinite(targetMinutes)) return false;
-  const mins = ((Math.round(targetMinutes) % 1440) + 1440) % 1440;
-  const rawHours = venue.hours || venue.hours_weekday || venue.hours_weekend || '';
-  const parsed = parseVenueHoursRange(rawHours);
-  if (!parsed) return false;
-  if (parsed.is24Hours) return true;
-  if (parsed.closed) return false;
-  if (parsed.overnight) {
-    return mins >= parsed.openMin || mins < parsed.closeMin;
-  }
-  return mins >= parsed.openMin && mins < parsed.closeMin;
+export function isVenueOpenAtMinutes(venue, targetMinutes, now = new Date()) {
+  if (!venue || !Number.isInteger(targetMinutes) || targetMinutes < 0 || targetMinutes >= 1440) return false;
+  const clock = getLocalClock(venue.timezone, now);
+  if (!clock && (venue.hours_weekday || venue.hours_weekend)) return false;
+  const parsed = sessionAt(venue, clock, targetMinutes);
+  if (!parsed || parsed.closed || (parsed.is24Hours && ['charity','home_game'].includes(venue.venue_type))) return false;
+  return !!(parsed.is24Hours || parsed.carried ||
+    (targetMinutes >= parsed.openMin && (parsed.overnight || targetMinutes < parsed.closeMin)));
 }

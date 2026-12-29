@@ -34,7 +34,8 @@ test('saved map filters have real pressed controls and reset restores the same m
   let mapped;
   const Map = props => { mapped = props.venues; return React.createElement('div', { 'data-map-list-ids': props.venues.map(v => v.id).join(',') }, props.mapControls); };
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === 'react') return { ...React, useMemo: fn => fn() };
+    if (name === 'react') return { ...React, useMemo: fn => fn(), useState: initial=>[initial,()=>{}], useEffect:()=>{} };
+    if (name.endsWith('/openNow.mjs')) return require('../src/lib/poker-near-me/openNow.mjs');
     if (name === 'next/dynamic') return () => Map;
     if (name === './VenueMap') return { MapErrorBoundary: props => props.children };
     if (name === './PokerNearMeConsole') return { PokerNearMeConsoleIcon: () => null };
@@ -57,7 +58,9 @@ test('saved map filters have real pressed controls and reset restores the same m
   let tree = render(); let html = renderToStaticMarkup(tree);
   assert.deepEqual(mapped.map(v => v.id), ['high']);
   assert.match(html, /<details[^>]*pnm-map-filter-disclosure/); assert.match(html, /Map Filters[^<]*1 Active/);
-  assert.equal(buttons(tree).filter(button => 'aria-pressed' in button.props).length, 5);
+  const pressed = buttons(tree).filter(button => 'aria-pressed' in button.props);
+  assert.equal(pressed.length, 7);
+  assert.deepEqual(pressed.slice(5).map(b=>[b.props.children,b.props['aria-pressed']]),[['Night Map',true],['Day Map',false]]);
   const rated = buttons(tree).find(button => button.props.children === 'Top Rated');
   assert.ok(rated); assert.equal(rated.props['aria-pressed'], true); rated.props.onClick();
   html = renderToStaticMarkup(render()); assert.deepEqual(mapped.map(v => v.id), ['high', 'low']);
@@ -375,6 +378,7 @@ test('painted map dossiers keep truth labels and delegated actions as live HTML'
     trust_score: 4.8,
     phone: '+1 702 555 0100',
     live_data: {
+      last_updated:new Date().toISOString(),
       games: [{ game: '1/3 NLH', tables_running: 3, is_simulated: true }],
       tables_running: 3,
       data_mode: 'estimated',

@@ -9,7 +9,10 @@ const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 test('Phase 21 Law 1: daily-tournaments UI fixes webcal selectedState.abbr, single-decode ?plan=, and HH:MM:SS / hour-only PM conflict parser', () => {
     const src = read('pages/hub/daily-tournaments.js');
 
-    assert.match(src, /encodeURIComponent\(selectedState\?\.abbr\s*\|\|\s*'NV'\)/, 'webcal subscribe link must serialize selectedState?.abbr, never [object Object]');
+    assert.match(src, /encodeURIComponent\(selectedState\.abbr\)/, 'calendar links must serialize the state abbreviation');
+    assert.doesNotMatch(src, /selectedState\?\.abbr\s*\|\|\s*'NV'/, 'missing plan IDs must never subscribe someone to Nevada');
+    assert.match(src, /tournamentSelectionQuery\(plannedEvents\)/);
+    assert.match(src, /tournamentSelectionQuery\(sortedTournaments\)/);
     assert.doesNotMatch(src, /JSON\.parse\(decodeURIComponent\(sharedPlanRaw\)\)/, 'URLSearchParams.get("plan") is already decoded once; never double-decode');
     assert.match(src, /JSON\.parse\(sharedPlanRaw\)/, 'shared ?plan= must parse URLSearchParams value directly');
     assert.match(src, /\^\(\\d\{1,2\}\)\(\?::\(\\d\{2\}\)\(\?::\\d\{2\}\)\?\)\?\\s\*\(am\|pm\)\?\$/, 'plannedConflicts toMins must support hour-only AM/PM and HH:MM:SS AM/PM');
