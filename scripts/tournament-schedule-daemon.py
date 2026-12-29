@@ -4966,6 +4966,81 @@ def persist_schedule_windows(results, batch_id):
             log(f"  [WINDOW] venue {vid} {vr['scope_check']['reason']}")
 
 
+
+PETES_ROOM = "https://dirtystackpoker.com/rooms/petes-881-club"
+PETES_OPERATOR = "https://petes881club.com/pages/poker-room"
+
+
+def petes_dated_events(venue, session, batch_id):
+    """Join dated event pages to the operator timetable, never project a weekly listing."""
+    if (venue.get("id"), venue.get("name"), venue.get("address"), venue.get("city"),
+        venue.get("state"), venue.get("website")) != (
+            2883, "Pete's 881 Club", "721 Lincoln Avenue", "San Rafael", "CA",
+            "https://petes881club.com/"):
+        return []
+    operator = event_copy(exact_event_page(session, PETES_OPERATOR))
+    # The aggregator has advertised a different Sunday start. Require agreement
+    # on the specific weekday, time, game and price before showing any date.
+    if "(415) 453-5888" not in operator:
+        return []
+    slots = set()
+    for day, clock, amount in re.findall(
+            r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Hours: "
+            r"[\d:apm –-]{4,32} Tournament: (\d{1,2}(?::\d{2})?[ap]m) "
+            r"No[- ]Limit Hold['’]em Entry: \$(\d{2,4})\b", operator):
+        slots.add((day, canonical_start_time(clock), int(amount)))
+    if not slots:
+        return []
+    listing = exact_event_page(session, PETES_ROOM)
+    if "Pete's 881 Club 721 Lincoln Ave, San Rafael, CA" not in event_copy(listing):
+        return []
+    today = local_today("America/Los_Angeles")
+    records = {}
+    links = re.findall(r'<a\b[^>]*\bhref="(/tournaments/[a-f0-9-]{36}/(\d{2,4})-nl)"[^>]*>(.*?)</a>',
+                       listing, re.I | re.S)
+    for path, price, card in links[:12]:
+        summary = event_copy(card)
+        match = re.fullmatch(r"(\d{1,2} [A-Z][a-z]{2}) \$" + price +
+                             r" NL NL Hold['’]em · \$" + price + r" buy-in (\d{1,2}:\d{2} [AP]M)", summary)
+        if not match:
+            continue
+        clock = canonical_start_time(match[2])
+        if not any(slot[1:] == (clock, int(price)) for slot in slots):
+            continue
+        url = "https://dirtystackpoker.com" + path
+        page = exact_event_page(session, url)
+        if not page:
+            if last_fetch_status(session) in (403, 429):
+                break
+            continue
+        copy = event_copy(page)
+        if (re.search(r"\b(cancel(?:l?ed)?|postponed|rescheduled)\b", copy, re.I)
+                or "Room Pete's 881 Club 721 Lincoln Ave, San Rafael, CA" not in copy
+                or f"Overview Buy-in ${price} buy-in" not in copy):
+            continue
+        date_match = re.search(r"\$" + price + r" NL ([A-Za-z]+), ([A-Za-z]+ \d{1,2}, \d{4}) at "
+                               + re.escape(match[2]) + r" Pete's 881 Club · San Rafael, CA\b", copy)
+        if not date_match:
+            continue
+        try:
+            start = datetime.strptime(date_match[2], "%B %d, %Y").date()
+        except ValueError:
+            continue
+        if (not today <= start <= today + timedelta(days=60)
+                or start.strftime("%A") != date_match[1]
+                or start.strftime("%d %b").lstrip("0") != match[1].lstrip("0")
+                or (date_match[1], clock, int(price)) not in slots):
+            continue
+        row = make_rec(venue["name"], venue["id"], batch_id, weekday_label(start),
+                       start.isoformat(), clock, int(price), "NLH", None, None,
+                       "No Limit Hold'em", url, "dirtystack", sha256h(page.encode()),
+                       state="CA", buyin_labelled=True, quality="scraped_verified")
+        if row:
+            records[dedup_key(row)] = row
+    return list(records.values())
+
+
+
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                  name_states:dict[str, set[str]] | None=None) -> dict:
     """
@@ -5182,6 +5257,13 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             log(f"      [PA] {str(e)[:60]}")
         time.sleep(0.5)
 
+    if vid == 2883 and not result["found"] and not result["valid_empty"]:
+        try:
+            add(petes_dated_events(venue, session, batch_id), "dirtystack", PETES_ROOM)
+        except Exception as exc:
+            note_source_error(session, "dated_listing_unavailable")
+            log(f"  [CALENDAR] venue {vid}: {type(exc).__name__}")
+
     # ── Source 2: Bravo Poker Live ───────────────────────────────────────────
     city_slug = slugify(city) if city else ""
     bravo_slugs = []
@@ -5260,7 +5342,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
     # Preserve the property path on sites shared by multiple casinos.
     SCRAPER_DOMAINS = {
         "pokeratlas.com", "bravopokerlive.com", "cardplayer.com",
-        "thehendonmob.com", "pokernews.com", "hendonmob.com",
+        "thehendonmob.com", "pokernews.com", "hendonmob.com", "dirtystackpoker.com",
     }
     def url_to_origin(u: str) -> str | None:
         """Extract scheme+host from any URL. Returns None if invalid or a scraper domain."""

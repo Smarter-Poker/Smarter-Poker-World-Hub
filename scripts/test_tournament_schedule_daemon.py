@@ -3227,6 +3227,36 @@ class AlternateTournamentSourceTests(unittest.TestCase):
               mock.patch.object(DAEMON,"save_evidence")):
             return DAEMON.scrape_venue(venue,session,self.batch,{},{})
 
+    def test_petes_requires_agreement_on_price_time_address_and_date(self):
+        venue = dict(id=2883, name="Pete's 881 Club", state="CA", city="San Rafael",
+                     address="721 Lincoln Avenue", website="https://petes881club.com/")
+        path = "/tournaments/00000000-0000-4000-8000-000000000001/100-nl"
+        detail = "https://dirtystackpoker.com" + path
+        operator = "(415) 453-5888 Monday Hours: 6pm – 2am Tournament: 6pm No Limit Hold’em Entry: $100"
+        address = "Pete's 881 Club 721 Lincoln Ave, San Rafael, CA"
+        card = f'{address}<a href="{path}">4 Jan $100 NL NL Hold&#39;em · $100 buy-in 6:00 PM</a>'
+        page = ("$100 NL Monday, January 4, 2027 at 6:00 PM Pete's 881 Club · San Rafael, CA "
+                "Overview Buy-in $100 buy-in Room " + address)
+        pages = {DAEMON.PETES_OPERATOR:operator, DAEMON.PETES_ROOM:card, detail:page}
+        result = self.scrape(venue, pages)
+        self.assertEqual(result["complete_sources"], [])
+        self.assertEqual([(r["event_date"], r["buy_in"], r["start_time"], r["source_url"])
+                          for r in result["records"]], [("2027-01-04",100,"6:00PM",detail)])
+        self.assertEqual(result["source"], "dirtystack")
+        for key, wrong in [
+            (detail,page+" Cancelled"), (detail,page.replace("2027","2026")),
+            (detail,page.replace("Monday","Tuesday")), (detail,page.replace("721","722")),
+            (detail,page.replace("6:00","6:30")), (detail,page.replace("$100 buy-in","$120 buy-in")),
+            (DAEMON.PETES_ROOM,card.replace("4 Jan","5 Jan")),
+            (DAEMON.PETES_OPERATOR,operator.replace("Tournament: 6pm","Tournament: 6:30pm")),
+            (DAEMON.PETES_OPERATOR,operator.replace("$100","$105")),
+            (DAEMON.PETES_OPERATOR,""), (detail,""),
+        ]:
+            with self.subTest(key=key, wrong=wrong):
+                self.assertFalse(self.scrape(venue,{**pages,key:wrong})["records"])
+        self.assertFalse(self.scrape({**venue,"address":"Other address"},pages)["records"])
+
+
     def test_public_rcg_calendar_is_bound_to_both_addresses_and_exact_offers(self):
         with mock.patch.object(DAEMON.urllib.request,"urlopen") as request:
             response = request.return_value.__enter__.return_value

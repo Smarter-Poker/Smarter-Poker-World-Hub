@@ -65,6 +65,18 @@ test('source corrections preserve place identity, require exclusive ownership an
     assert.notEqual(previous, destination);
     assert.ok(!['2803', '3479', '3480'].includes(id), 'rotating hosts need independent address evidence');
     const room = venues.find(v => String(v.id) === id);
+    // The historical mapping remains attributable to its original address
+    // after the room closes. Neither slug may move to another venue.
+    if (id === '3122' || id === '3452') {
+      const retirement = read('supabase/migrations/20261229211830_pnm_reviewed_inactive_rooms.sql');
+      const proof = retirement.split('\n').find(line => line.startsWith('  (' + id + ','));
+      assert.ok(proof?.includes("'" + state + "', '" + address + "'"), 'closure must match original location');
+      assert.ok(proof.includes('Poker room closed') || proof.includes('Classic poker room closed'));
+      assert.equal(room, undefined);
+      assert.ok(!venues.some(v => [previous, destination].includes(v.pokeratlas_slug)));
+      continue;
+    }
+    assert.ok(room, 'missing current venue for original mapping ' + id);
     assert.equal(room.state, state);
     assert.equal(room.address, address);
     assert.equal(room.pokeratlas_slug, destination);

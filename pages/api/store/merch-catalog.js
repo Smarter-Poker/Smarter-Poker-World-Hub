@@ -38,7 +38,7 @@ const {
     isPrintfulReady,
     resolvePrintfulMapping,
 } = require('../../../src/lib/store/printfulFulfillment');
-const { withTransientRetry } = require('../../../src/lib/store/marketplaceReadiness');
+const { withTransientRetry, readAllActive, DEFAULT_MAX_VARIANTS } = require('../../../src/lib/store/marketplaceReadiness');
 
 let _supabase = null;
 function getSupabase() {
@@ -52,9 +52,9 @@ function getSupabase() {
 }
 
 const DIAMONDS_PER_DOLLAR = 100;
-// Match the operator catalog bound. The approved collection alone has 225 designs.
+// Match the operator catalog bound. Retired items may still be present.
 const MAX_ITEMS = 500;
-const MAX_VARIANTS = 1_000;
+const VARIANT_PAGE_SIZE = 500;
 
 /**
  * The catalog migration may not be applied yet. A missing table must degrade to
@@ -121,18 +121,17 @@ export default async function handler(req, res) {
                 // Supabase round trip from cold storefront invocations.
                 const [itemResult, variantResult] = await Promise.all([
                     itemQuery,
-                    supabase
-                        .from('merchandise_item_variants')
-                        .select('id, item_id, sku, size, color, price_usd, price_diamonds, stock, sort_order, metadata')
-                        .eq('is_active', true)
-                        .order('sort_order', { ascending: true })
-                        .order('sku', { ascending: true })
-                        .limit(MAX_VARIANTS + (strict ? 1 : 0)),
+                    readAllActive(
+                        supabase, 'merchandise_item_variants',
+                        'id, item_id, sku, size, color, price_usd, price_diamonds, stock, sort_order, metadata',
+                        DEFAULT_MAX_VARIANTS, VARIANT_PAGE_SIZE, ['sort_order', 'sku']
+                    ).catch(error => ({ error })),
                 ]);
                 if (itemResult.error) throw itemResult.error;
                 return {
                     itemRows: itemResult.data,
-                    variantRows: variantResult.data,
+                    variantRows: variantResult.rows,
+                    variantOverflow: variantResult.complete === false,
                     variantErr: variantResult.error,
                 };
             });
@@ -179,9 +178,15 @@ export default async function handler(req, res) {
                 // still render, they just render without a size picker.
                 variantsAvailable = false;
             } else {
-                if (strict && (variantRows || []).length > MAX_VARIANTS) {
+                if (catalogRows.variantOverflow) {
                     res.setHeader('Cache-Control', 'no-store');
                     return res.status(503).json({ success: false, error: 'The Active Merchandise Variant Catalog Exceeds Its Verified Release Bound.' });
+                }
+                // A concurrent change to the order can repeat a row across pages.
+                // Never double-count inventory or return an incomplete selection.
+                if (new Set(variantRows.map(v => v.id)).size !== variantRows.length) {
+                    res.setHeader('Cache-Control', 'no-store');
+                    return res.status(503).json({ success: false, error: 'Catalog changed. Please refresh.' });
                 }
                 (variantRows || []).forEach(v => {
                     if (!isStoreOption(v.item_id, v.color)) return;

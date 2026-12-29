@@ -3,7 +3,8 @@ const DEFAULT_MAX_ATTEMPTS = 2;
 const DEFAULT_RETRY_DELAY_MS = 125;
 const DEFAULT_PAGE_SIZE = 250;
 const DEFAULT_MAX_ITEMS = 2_500;
-const DEFAULT_MAX_VARIANTS = 10_000;
+// Count before storefront palette filtering, including retained provider options.
+const DEFAULT_MAX_VARIANTS = 20_000;
 const MARKETPLACE_PHASE7_SCHEMA_MARKER = 'marketplace_phase7_vip_acquisition_mutex:v1';
 const { inspectStripeRuntime } = require('./stripeRuntimeMode');
 
@@ -93,17 +94,17 @@ async function fetchHealth(url, { fetchImpl, headers = {}, timeoutMs = DEFAULT_T
   return lastResult;
 }
 
-async function readAllActive(client, table, columns, maxRows, pageSize) {
+async function readAllActive(client, table, columns, maxRows, pageSize, orderBy = []) {
   const rows = [];
 
   // Fetch one bounded sentinel row instead of asking PostgreSQL for an exact
   // count. Exact counts caused cold readiness probes to scan the full table
   // and occasionally time out even though the storefront query was healthy.
   for (let offset = 0; offset <= maxRows; offset += pageSize) {
-    const { data, error } = await client
-      .from(table)
-      .select(columns)
-      .eq('is_active', true)
+    let query = client.from(table).select(columns).eq('is_active', true);
+    for (const column of orderBy) query = query.order(column, { ascending: true });
+    // Always end with a unique key so tied sort positions cannot move between pages.
+    const { data, error } = await query
       .order('id', { ascending: true })
       .range(offset, Math.min(offset + pageSize - 1, maxRows));
     if (error) throw error;
@@ -509,6 +510,7 @@ module.exports = {
   DEFAULT_TIMEOUT_MS,
   MARKETPLACE_PHASE7_SCHEMA_MARKER,
   catalogReadiness,
+  readAllActive,
   describeReadinessFailure,
   rpcReadiness: schemaVersionReadiness,
   runMarketplaceReadiness,
