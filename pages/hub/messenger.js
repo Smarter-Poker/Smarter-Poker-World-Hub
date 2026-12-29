@@ -1789,8 +1789,10 @@ function MessengerPage() {
                 [...nextByConv.entries()].some(([id, cnt]) => (previous.get(id) || 0) !== cnt)
                 || [...previous.entries()].some(([id, cnt]) => !nextByConv.has(id) && cnt > 0)
             );
+            const messagesChanged = hadPreviousForWorkspace &&
+                Number(result.unreadCounts?.messages || 0) !== Number(prevSnapshot.counts?.messages || 0);
             const countsChanged = hadPreviousForWorkspace && (
-                Number(result.unreadCounts?.messages || 0) !== Number(prevSnapshot.counts?.messages || 0)
+                messagesChanged
                 || Number(result.unreadCounts?.invoices || 0) !== Number(prevSnapshot.counts?.invoices || 0)
                 || Number(result.noticeBoardUnread || 0) !== Number(prevSnapshot.noticeBoardUnread || 0)
             );
@@ -1801,9 +1803,10 @@ function MessengerPage() {
                 noticeBoardUnread: result.noticeBoardUnread ?? null,
             };
             if (convUnreadChanged || countsChanged) {
-                void depositInbox.refresh();
                 announceMessengerActivity();
             }
+            // Do not re-read private deposit receipts for invoice or notice badge changes alone.
+            if (convUnreadChanged || messagesChanged) void depositInbox.refresh();
             setConnectionStatus('connected');
             setClubAccess({ userId, clubs: Array.isArray(result.clubs) ? result.clubs : [] });
             setConversations(result.conversations);
