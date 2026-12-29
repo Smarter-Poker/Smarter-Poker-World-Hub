@@ -1,0 +1,133 @@
+/**
+ * Shared Twilio SMS validation, sender-compatibility, body-length, and
+ * permanent-error classification helpers.
+ *
+ * Zero imports on purpose so this module is safe in server routes, crons,
+ * unit tests, and client bundles (see client-bundles-never-import-node-crypto).
+ *
+ * Root causes hardened here (Twilio Health Score audit, 2026-12-28):
+ *   - 21211: fictional NANP 555 area-code / 555-01xx test numbers dialed
+ *   - 21408 / 21612: US Toll-Free (+18xx) sender dialing non-NANP (+44/+30) numbers
+ *   - 21610: opted-out (STOP) recipients retried repeatedly or never suppressed on sync 400
+ *   - 21617: outbound SMS body exceeding Twilio's 1,600-character limit
+ */
+
+export const MAX_TWILIO_SMS_BODY = 1550;
+
+export const PERMANENT_TWILIO_ERROR_CODES = new Set([
+    21211, // Invalid 'To' Phone Number
+    21408, // Permission to send an SMS has not been enabled for the region
+    21610, // Attempt to send to unsubscribed recipient (STOP)
+    21612, // Message cannot be sent with the current combination of 'To' and/or 'From'
+    21614, // 'To' number is not a valid mobile number
+    30003, // Unreachable destination handset
+    30004, // Message blocked
+    30005, // Unknown destination handset
+    30006, // Landline or unreachable carrier
+]);
+
+/** Error codes that permanently disqualify the recipient number across all campaigns. */
+export const SUPPRESSIBLE_TWILIO_ERROR_CODES = new Set([
+    21211,
+    21610,
+    21614,
+    30004,
+    30005,
+    30006,
+]);
+
+const US_TOLL_FREE_RE = /^\+1(800|833|844|855|866|877|888)\d{7}$/;
+const PERMANENT_CODE_RE = /\b(21211|21408|21610|21612|21614|30003|30004|30005|30006)\b/;
+const PERMANENT_TEXT_RE = /suppressed|refused by the carrier|unsubscribed|permission to send an sms has not been enabled|cannot be sent with the current combination|not a valid phone number|invalid 'to' phone number|not a valid mobile number|phone number cannot be dialed|toll-free sender cannot text/i;
+
+export function isUsTollFreeNumber(e164) {
+    return US_TOLL_FREE_RE.test(String(e164 || '').trim());
+}
+
+/**
+ * Normalize a raw phone string to E.164, rejecting undialable, malformed, and
+ * fictional NANP test numbers (e.g. area code 555, 555-0100..0199, invalid
+ * NPA/NXX starting with 0 or 1, trunk-zero national numbers, all-same-digit).
+ */
+export function normalizeSendablePhone(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.startsWith('0')) return null; // trunk-zero national number has no country code
+    if (digits.length < 10 || digits.length > 15) return null;
+    if (/^(\d)\1+$/.test(digits)) return null; // all identical digits (e.g. 1111111111)
+
+    let normalized;
+    if (digits.length === 10) {
+        normalized = `+1${digits}`;
+    } else if (digits.length === 11 && digits.startsWith('1')) {
+        normalized = `+${digits}`;
+    } else {
+        normalized = `+${digits}`;
+    }
+
+    // Strict NANP validation for +1 numbers
+    if (normalized.startsWith('+1')) {
+        if (normalized.length !== 12) return null;
+        const npa = normalized.slice(2, 5);
+        const nxx = normalized.slice(5, 8);
+        const line = normalized.slice(8, 12);
+        if (npa[0] < '2' || nxx[0] < '2') return null; // NANP NPA and NXX must start with 2-9
+        if (npa === '555') return null; // Area code 555 does not exist in NANP (seed/test numbers)
+        if (nxx === '555' && line >= '0100' && line <= '0199') return null; // Fictional NANP 555-01xx range
+        if (/^(\d)\1{9}$/.test(normalized.slice(2))) return null;
+    }
+
+    return normalized;
+}
+
+/**
+ * Validate a destination phone number against NANP/E.164 rules and, when a
+ * sender `from` is provided, US Toll-Free regional compatibility.
+ */
+export function validateSmsDestination(to, from = null) {
+    const normalized = normalizeSendablePhone(to);
+    if (!normalized) {
+        return {
+            ok: false,
+            permanent: true,
+            code: 'INVALID_PHONE',
+            reason: 'permanent: invalid or fictional phone number',
+        };
+    }
+    if (from && isUsTollFreeNumber(from) && !normalized.startsWith('+1')) {
+        return {
+            ok: false,
+            permanent: true,
+            code: 'TOLL_FREE_UNSUPPORTED_REGION',
+            reason: `permanent: US toll-free sender cannot text non-NANP destination (${normalized.slice(0, 4)}...)`,
+        };
+    }
+    return { ok: true, to: normalized };
+}
+
+/** Guarantee an SMS body stays safely below Twilio's 1,600-character hard limit. */
+export function truncateSmsBody(body, maxLen = MAX_TWILIO_SMS_BODY) {
+    const text = String(body ?? '');
+    const limit = Math.max(16, Math.min(Number(maxLen) || MAX_TWILIO_SMS_BODY, MAX_TWILIO_SMS_BODY));
+    if (text.length <= limit) return text;
+    return `${text.slice(0, limit - 3)}...`;
+}
+
+export function isPermanentTwilioErrorCode(code) {
+    const n = Number(code);
+    return Number.isFinite(n) && PERMANENT_TWILIO_ERROR_CODES.has(n);
+}
+
+export function isSuppressibleTwilioErrorCode(code) {
+    const n = Number(code);
+    return Number.isFinite(n) && SUPPRESSIBLE_TWILIO_ERROR_CODES.has(n);
+}
+
+/** True when an error string represents a permanent SMS failure that must never be retried. */
+export function isPermanentSmsError(err) {
+    const s = String(err || '').trim();
+    if (!s) return false;
+    if (s.toLowerCase().startsWith('permanent:')) return true;
+    if (PERMANENT_CODE_RE.test(s)) return true;
+    return PERMANENT_TEXT_RE.test(s);
+}

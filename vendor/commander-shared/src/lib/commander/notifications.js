@@ -5,7 +5,7 @@
  * Delegates SMS sending to the shared twilio.js module to avoid
  * duplicate client initialization.
  */
-import { sendSMS, isTwilioConfigured } from './twilio';
+import { sendSMS, isTwilioConfigured, formatPhoneNumber } from './twilio.js';
 
 /**
  * Send SMS notification for seat availability
@@ -61,22 +61,7 @@ export async function sendSms(phone, message) {
  * @returns {string|null} - Normalized number or null
  */
 export function normalizePhoneNumber(phone) {
-  if (!phone) return null;
-
-  // Remove all non-numeric characters
-  const digits = phone.replace(/\D/g, '');
-
-  // Check for valid US number (10 digits or 11 with leading 1)
-  if (digits.length === 10) {
-    return `+1${digits}`;
-  } else if (digits.length === 11 && digits[0] === '1') {
-    return `+${digits}`;
-  } else if (digits.length > 10 && digits[0] !== '1') {
-    // International number - assume it's already correct
-    return `+${digits}`;
-  }
-
-  return null;
+  return formatPhoneNumber(phone);
 }
 
 /**
