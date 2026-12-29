@@ -229,6 +229,14 @@ function normalizeExternalTrainingSessionId(value) {
   return normalized || null;
 }
 
+// These use batch-preload's ten-question custom contract. The independent
+// single-question endpoint and the campaign cache cannot reproduce it.
+function requiresTenHandBatch(config) {
+  return Boolean(config?.syncedHandId || config?.duelToken
+    || (Number(config?.questionsCount) === 10 && !isCustomTrainerConfig(config)
+      && !config?.drillPackToken && !config?.artifactId && config?.studyMode !== 'adaptive'));
+}
+
 function createDeliveryFamilyKey(gameId, level, trainerConfig) {
   const explicitTargetPos = trainerConfig?.targetPositions || trainerConfig?.position || '';
   const normalizedTargetPos = Array.isArray(explicitTargetPos)
@@ -247,6 +255,8 @@ function createDeliveryFamilyKey(gameId, level, trainerConfig) {
     format: String(trainerConfig?.format || '').toLowerCase() || null,
     duelToken: String(trainerConfig?.duelToken || '').trim() || null,
     syncedHandId: String(trainerConfig?.syncedHandId || '').trim() || null,
+    // Keep existing campaign resume keys intact while separating warmups.
+    ...(requiresTenHandBatch(trainerConfig) ? { questionsCount: 10 } : {}),
     studyMode: String(trainerConfig?.studyMode || '').trim().toLowerCase() || null,
     artifactId: String(trainerConfig?.artifactId || '').trim() || null,
     holding: String(trainerConfig?.holding || '').trim() || null,
@@ -679,7 +689,7 @@ export default function useGTOTrainer(
   const prefetchNextLevel = useCallback(async () => {
     if (prefetchTriggeredRef.current) return;
     if (selectedLevel >= TOTAL_LEVELS) return; // Max campaign level, nothing to prefetch
-    if (isCustomTrainerConfig(trainerConfig)) return; // Custom trainers don't auto-advance
+    if (isCustomTrainerConfig(trainerConfig) || requiresTenHandBatch(trainerConfig)) return;
     if (trainerConfig?.artifactId || trainerConfig?.drillPackToken || trainerConfig?.studyMode === 'adaptive') return;
 
     prefetchTriggeredRef.current = true;
@@ -1113,6 +1123,9 @@ export default function useGTOTrainer(
       questions: cachedQuestions,
     };
     assertSignedTrainingDelivery(cachedPayload, cachedSessionId);
+    if (cachedSessionKind !== 'campaign') {
+      throw new Error('This saved round belongs to a different drill.');
+    }
     const sameSession = cachedQuestions.every(
       (question) => String(question?._gradingContext?.sessionId || '') === trainingSessionId,
     );
@@ -1172,7 +1185,8 @@ export default function useGTOTrainer(
     setError(null);
 
     const resumeFamily = createDeliveryFamilyKey(gameId, effectiveLevel, trainerConfig);
-    const resume = readTrainingAttemptResume(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, launchFamily);
+    const isBoundDrillSession = requiresTenHandBatch(trainerConfig);
+    const resume = isBoundDrillSession ? null : readTrainingAttemptResume(trainingAttemptBrowserStorage(), resumeKey, resumeFamily, launchFamily);
     if (resume) {
       if (resume.sessionId !== requestSessionId) {
         activateFreshTrainingSession('browser-resume', resume.sessionId);
@@ -1308,7 +1322,8 @@ export default function useGTOTrainer(
       const rawInitPack = trainerConfig?.drillPackToken || spInit?.get('pack') || '';
       const activeSignedPack = rawInitPack && !String(rawInitPack).startsWith('sp1.') ? rawInitPack : null;
       if (
-        !isCustomTrainerConfig(trainerConfig)
+        !isBoundDrillSession
+        && !isCustomTrainerConfig(trainerConfig)
         && ((activeArtId && consumedArtifactIdRef.current !== activeArtId) || activeStudyMode === 'adaptive' || activeSignedPack)
       ) {
         await fetchSingleQuestion(effectiveLevel, 1);
@@ -1376,7 +1391,8 @@ export default function useGTOTrainer(
         params = new URLSearchParams({
           gameId,
           level: effectiveLevel.toString(),
-          count: effectiveQuestionsPerLevel.toString(),
+          // State may still contain the previous round's target during a config change.
+          count: String(isBoundDrillSession ? 10 : trainerConfig?.questionsCount || QUESTIONS_PER_LEVEL),
           sessionId: trainingSessionId,
           gameMode: trainerConfig?.gameMode || 'full',
           handSelection: trainerConfig?.handSelection || 'all',
@@ -1441,8 +1457,7 @@ export default function useGTOTrainer(
         && (!trainerConfig?.variant || trainerConfig.variant === 'nlh')
         && (!trainerConfig?.bettingStructure || trainerConfig.bettingStructure === 'no_limit');
       const isStandardSession = !isCustomTrainerConfig(trainerConfig)
-        && !trainerConfig?.syncedHandId
-        && !trainerConfig?.duelToken
+        && !isBoundDrillSession
         && !trainerConfig?.artifactId
         && !trainerConfig?.studyMode
         && !trainerConfig?.drillPackToken
@@ -1499,8 +1514,6 @@ export default function useGTOTrainer(
         }
       }
 
-      const isBoundDrillSession = Boolean(trainerConfig?.syncedHandId || trainerConfig?.duelToken);
-
       if ((response && !response.ok) || !data.questions || data.questions.length === 0) {
         const responseError = trainingApiResponseError(
           data,
@@ -1524,7 +1537,19 @@ export default function useGTOTrainer(
       if (!isTrainingLeaseActive(requestLease)) return;
       assertSignedTrainingDelivery(data, trainingSessionId);
 
-      if (data?.syncedHand && typeof window !== 'undefined') {
+      if (isBoundDrillSession && (data.sessionKind !== 'custom' || Number(data.targetHands) !== 10
+        || data.questions[0]?._gradingContext?.sessionKind !== 'custom')) {
+        throw new Error('This drill requires a signed 10-question round.');
+      }
+      if (trainerConfig?.syncedHandId && (
+        data.syncedHand?.participantVerified !== true
+        || data.syncedHand.handId !== trainerConfig.syncedHandId
+        || data.syncedHand.sessionId !== trainingSessionId
+        || data.syncedHand.gameId !== gameId
+      )) {
+        throw new Error('Unable to verify this hand for this session.');
+      }
+      if (trainerConfig?.syncedHandId && typeof window !== 'undefined') {
         try {
           window.dispatchEvent(new CustomEvent('sp-training-synced-hand', { detail: data.syncedHand }));
         } catch (_) { /* ignore custom event error */ }
@@ -1601,7 +1626,9 @@ export default function useGTOTrainer(
         setError(err);
         return;
       }
-      if (!isCustomTrainerConfig(trainerConfig)) {
+      // A missing or refused hand reference must not adopt an unrelated
+      // attempt from the same game's campaign cache.
+      if (!isBoundDrillSession && !isCustomTrainerConfig(trainerConfig)) {
         const cachedQuestions = await getOfflineQuestions(
           gameId,
           effectiveLevel,
@@ -1648,7 +1675,7 @@ export default function useGTOTrainer(
       if (!isTrainingLeaseActive(requestLease)) return;
       setPreloadComplete(false);
       setLoading(false);
-      if (isCustomTrainerConfig(trainerConfig) || trainerConfig?.syncedHandId || trainerConfig?.duelToken) {
+      if (isBoundDrillSession || isCustomTrainerConfig(trainerConfig)) {
         setError(err?.message || 'Training questions could not be delivered.');
         return;
       }
