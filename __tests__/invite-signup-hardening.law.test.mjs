@@ -151,8 +151,10 @@ test('Root Cause 6: club invites keep Google FIRST unless Google is hard-blocked
 test('Root Cause 7 & Phase 2: completion screen has big username, Copy, one-tap sms: button, SMS prefill, and Meta ViewContent retargeting', () => {
     const signup = read('pages/auth/signup.js');
     assert.match(signup, /data-testid="club-invite-username"/);
+    assert.match(signup, /data-testid="club-invite-dm-btn"/);
     assert.match(signup, /data-testid="club-invite-sms-btn"/);
-    assert.match(signup, /href=\{`sms:\?&body=\$\{encodeURIComponent/);
+    assert.match(signup, /href=\{`sms:\$\{hostSmsNumber\}\?&body=\$\{encodeURIComponent/);
+    assert.match(signup, /href=\{`\/hub\/messenger\?recipientId=/);
     const promoSrc = read('src/lib/clubInvitePromo.mjs');
     assert.match(promoSrc, /Send This Username To Your Host/);
     assert.match(signup, /resolveClubInvitePromo/);
