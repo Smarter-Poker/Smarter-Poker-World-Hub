@@ -24,9 +24,18 @@ test('no stale, cancelled, private, non-existent or ambiguous starts enter the a
   for (const [date,time] of [['2026-11-01','1:30AM'],['2026-03-08','2:30AM']]) {
     assert.deepEqual(alertOccurrences({...row,event_date:date,start_time:time},room,Date.parse(date)),[]);
   }
-  const template={...row,event_date:null,is_recurring:true,last_scraped:new Date(now).toISOString()};
-  assert.equal(alertOccurrences(template,room,now,true).length,1);
-  assert.deepEqual(alertOccurrences({...template,last_scraped:'2026-09-01'},room,now,true),[]);
+});
+test('a fresh weekly read never creates an alert or calendar link without a published date',()=>{
+  const dated={...row,is_recurring:true,last_scraped:new Date(now).toISOString()};
+  assert.equal(alertOccurrences(dated,room,now,true).length,1);
+  assert.deepEqual(alertOccurrences({...dated,last_scraped:'2026-09-01'},room,now,true),[]);
+  for (const change of [{event_date:null},{event_date:'1970-01-01'},
+    {flags:['pnm_recurring_projection']},{flags:{pnm_recurring_projection:true}}]) {
+    const candidate={...dated,...change};
+    assert.deepEqual(alertOccurrences(candidate,room,now,true),[]);
+    assert.deepEqual(upcomingAlertMatches([candidate],rooms,now),[]);
+    assert.equal(calendarLinkForMatch(candidate),null);
+  }
 });
 test('preview aliases match digest semantics without crossing game families',()=>{
   assert.ok(!alertGameMatches(['PLO'],'PLO8'));

@@ -67,7 +67,7 @@ export async function getServerSideProps({ query, res }) {
     for (let i = 0; i < venueIds.length; i += 200) {
       const { data: rows } = await supabase
         .from('venue_daily_tournaments')
-        .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type, is_active, is_suppressed, data_quality, event_date, source_url, scrape_source, human_verified')
+        .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type, is_active, is_suppressed, data_quality, event_date, source_url, scrape_source, human_verified, flags, is_recurring, last_scraped, scrape_timestamp')
         .in('venue_id', venueIds.slice(i, i + 200))
         .eq('is_active', true)
         .limit(200);
@@ -86,7 +86,7 @@ export async function getServerSideProps({ query, res }) {
           city: v.city,
           venueType: v.venueType,
           name: r.tournament_name || `${r.game_type || 'NLH'} Daily`,
-          day: r.day_of_week || 'Daily',
+          day: r.event_date,
           time: r.start_time || 'TBD',
           buyIn: buyInVal,
           gtd: r.guaranteed ? `$${Number(r.guaranteed).toLocaleString('en-US')}` : '-',

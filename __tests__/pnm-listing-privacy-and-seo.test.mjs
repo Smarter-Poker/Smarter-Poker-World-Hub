@@ -188,14 +188,15 @@ test('total is the real number of listed rooms, never the page size', () => {
   assert.match(api, /matchedCount = Number\.isFinite\(dbCount\) \? dbCount : null/);
 });
 
-test('a dated projection runs on its date only, and a card lists each tournament once', () => {
+test('a published tournament runs on its date only, and a card lists each tournament once', () => {
   const sundays = ['2026-11-29', '2026-12-06', '2026-12-13', '2026-12-20'].map((event_date) => ({
-    event_date, day_of_week: 'sunday', flags: ['pnm_recurring_projection'], start_time: '2:00PM', tournament_name: 'Green Chip Bounty', buy_in: 85, game_type: 'NLH',
+    event_date, day_of_week: 'sunday', flags: ['pa_calendar'], start_time: '2:00PM', tournament_name: 'Green Chip Bounty', buy_in: 85, game_type: 'NLH',
   }));
   const today = { date: '2026-11-29', dayOfWeek: 'sunday' };
   assert.deepEqual(sundays.filter((row) => matchesScheduleDay(row, today)).map((r) => r.event_date), ['2026-11-29']);
   const template = { day_of_week: 'sunday', is_recurring: true, start_time: '2:00 PM', tournament_name: 'Green Chip Bounty', buy_in: 85, game_type: 'NLH' };
-  assert.equal(matchesScheduleDay(template, today), true);
+  assert.equal(matchesScheduleDay(template, today), false);
+  assert.equal(matchesScheduleDay({ ...sundays[0], flags: ['pnm_recurring_projection'] }, today), false);
   assert.equal(uniqueScheduleEntries([template, sundays[0]]).length, 1);
 });
 

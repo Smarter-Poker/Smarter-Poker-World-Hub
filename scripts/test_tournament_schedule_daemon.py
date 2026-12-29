@@ -1907,6 +1907,21 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
                          {"https://example.test/lincoln/calendar.htm", "https://example.test/lincoln/poker",
                           "https://example.test/poker3"})
 
+    def test_homepage_teaser_does_not_skip_real_calendar_or_known_schedule(self):
+        base = "https://example.test/lincoln/"
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Lincoln", "state": "RI",
+                 "website": base, "schedule_scrape_url": base + "known"}
+        session = self.Session({base: '<a href="poker">Poker schedule</a>'})
+        with mock.patch.object(DAEMON, "official_website_page_identity", return_value=(True, "ok")), \
+             mock.patch.object(DAEMON, "has_tourn", return_value=True), \
+             mock.patch.object(DAEMON, "extract_html", return_value=[{
+                 "venue_id": 11, "event_date": "2027-01-01", "start_time": "6:20PM", "buy_in": 145,
+             }]):
+            self._scrape(venue, session)
+        self.assertCountEqual([url for url in session.fetched if url.startswith(base)],
+                              [base, base + "poker", base + "known"])
+        self.assertNotIn("website_page_exception", session.failure_causes)
+
     def test_property_path_precedes_guesses_on_shared_brand_domains(self):
         website = "https://example.test/lincoln/"
         venue = {"id": 11, "name": "Quiet Casino", "city": "Lincoln", "state": "RI",
@@ -2475,7 +2490,7 @@ class CollectorRootCauseTests(unittest.TestCase):
         def ensure_connected(self):
             return True
 
-    def _run_cycle(self, scrape_side_effect, venues, *, argv=("daemon",), sleep_until=None):
+    def _run_cycle(self, scrape_side_effect, venues, *, argv=("daemon",), sleep_until=None, retire=None):
         flushed = []
 
         def flush(chunk, _batch):
@@ -2493,7 +2508,7 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "sb_audit", return_value=True),
             mock.patch.object(DAEMON, "alert_push", return_value=True),
             mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
-            mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", return_value=True),
+            mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", side_effect=retire, return_value=True),
             mock.patch.object(DAEMON, "run_enrichment_pass", return_value=None),
             mock.patch.object(DAEMON, "log"),
             mock.patch.object(DAEMON.time, "sleep"),
@@ -2511,6 +2526,30 @@ class CollectorRootCauseTests(unittest.TestCase):
             for patcher in reversed(patches):
                 patcher.stop()
         return stopped.exception.code, flushed
+
+    def test_interrupted_pass_retires_generated_dates_before_first_fetch(self):
+        calls = []
+        def interrupt(*args, **kwargs):
+            calls.append("fetch")
+            raise DAEMON.ShutdownRequested(15)
+        def retire(**kwargs):
+            calls.append(kwargs)
+            return True
+        code, _ = self._run_cycle(interrupt, [{"id": 1, "name": "Lincoln"}], retire=retire)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [{"generated_only": True}, "fetch"])
+
+    def test_startup_sweep_pages_by_id_and_never_retires_weekly_or_verified_rows(self):
+        rows = [{"id": str(n)} for n in range(500)]
+        with mock.patch.object(DAEMON, "sb_get_checked", side_effect=[rows, [{"id":"500"}]]) as read, \
+             mock.patch.object(DAEMON, "sb_patch_rows", return_value=True) as update:
+            self.assertTrue(DAEMON.deactivate_stale_recurring_projections(generated_only=True))
+        self.assertIn("id=gt.499", read.call_args_list[1].args[1])
+        self.assertEqual(update.call_count, 11)
+        for call in update.call_args_list:
+            self.assertIn("human_verified=not.is.true", call.args[1])
+            self.assertIn("pnm_recurring_projection", call.args[1])
+            self.assertNotIn("is_recurring=", call.args[1])
 
     def test_stop_signal_mid_cycle_saves_every_finished_venue(self):
         venues = [{"id": n, "name": f"Room {n}"} for n in (101, 102, 103)]

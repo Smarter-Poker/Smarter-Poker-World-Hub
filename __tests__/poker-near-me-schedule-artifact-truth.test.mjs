@@ -25,7 +25,7 @@ test('preserves real titles, punctuation and safely decoded text', () => {
 });
 
 const api = readFileSync(new URL('../pages/api/poker/venues.js', import.meta.url), 'utf8');
-const base = { venue_id: 3458, data_quality: 'scraped_inferred', is_recurring: true,
+const base = { event_date: new Date(Date.now() + 86400000).toISOString().slice(0,10), venue_id: 3458, data_quality: 'scraped_inferred', is_recurring: true,
   last_scraped: new Date().toISOString(), start_time: '12PM', day_of_week: 'Monday', buy_in: 200 };
 const rows = [...artifacts.map(tournament_name => ({ ...base, tournament_name })),
   { ...base, tournament_name: 'Ladies &amp; Seniors', source_url: 'https://example.com/events' }];
@@ -55,9 +55,10 @@ test('actual directory preview grouping excludes contaminated rows too', () => {
 
 test('profiles and previews reject stale recurring evidence and unverified early times', () => {
   const now = Date.parse('2026-10-10T12:00:00Z');
-  const fresh = { ...base, tournament_name: 'Sunday Special', last_scraped: '2026-10-09T12:00:00Z' };
+  const fresh = { ...base, event_date: '2026-10-11', tournament_name: 'Sunday Special', last_scraped: '2026-10-09T12:00:00Z' };
   assert.equal(qualifyVenueTournamentRows([
-    fresh, { ...fresh, last_scraped: '2026-08-31T12:00:00Z' },
+    fresh, { ...fresh, event_date: null }, { ...fresh, flags: ['pnm_recurring_projection'] },
+    { ...fresh, last_scraped: '2026-08-31T12:00:00Z' },
     { ...fresh, start_time: '6AM' }, { ...fresh, start_time: '9AM' },
     { ...fresh, last_scraped: '2026-10-11T12:00:00Z' },
   ], now).length, 1);
@@ -65,18 +66,18 @@ test('profiles and previews reject stale recurring evidence and unverified early
 
 test('shared SSR/API grouping retains distinct days and titles, but not duplicate rows', () => {
   const now = Date.parse('2026-10-10T12:00:00Z');
-  const fresh = { ...base, event_date: '1970-01-01', tournament_name: 'Daily NLH', last_scraped: '2026-10-09T12:00:00Z' };
+  const fresh = { ...base, event_date: '2026-10-12', tournament_name: 'Daily NLH', last_scraped: '2026-10-09T12:00:00Z' };
   const [group] = groupVenueDailyTournamentRows([fresh, fresh,
-    { ...fresh, day_of_week: 'Tuesday' }, { ...fresh, tournament_name: 'Special NLH' }], now);
+    { ...fresh, event_date: '2026-10-13', day_of_week: 'Tuesday' }, { ...fresh, tournament_name: 'Special NLH' }], now);
   assert.equal(group.schedules.length, 3);
-  assert.deepEqual(group.schedules.map(t => t.day_of_week), ['Monday', 'Tuesday', 'Monday']);
+  assert.deepEqual(group.schedules.map(t => t.day_of_week), ['2026-10-12', '2026-10-13', '2026-10-12']);
   assert.match(api, /venue\.daily_tournaments = groupVenueDailyTournamentRows\(safeTourn\)/);
   const page = readFileSync(new URL('../pages/hub/venues/[id].js', import.meta.url), 'utf8');
   const fn = page.match(/function groupDailyTournamentRows\(rows\) \{[\s\S]*?\n\}/)[0];
   const actual = vm.runInNewContext(`${fn}; groupDailyTournamentRows`, {
     groupVenueDailyTournamentRows: input => groupVenueDailyTournamentRows(input, now),
   });
-  assert.deepEqual(actual([fresh, fresh, { ...fresh, day_of_week: 'Tuesday' }])[0].schedules.map(t => t.day_of_week), ['Monday', 'Tuesday']);
+  assert.deepEqual(actual([fresh, fresh, { ...fresh, event_date: '2026-10-13', day_of_week: 'Tuesday' }])[0].schedules.map(t => t.day_of_week), ['2026-10-12', '2026-10-13']);
 });
 
 test('dated one-offs retain source dates and cannot project past dates into future weeks', () => {

@@ -90,6 +90,11 @@ test('Phase 36: public/venue/[id], embed/daily-tournaments, commander/venues/[id
   assert.match(embedDaily, /isListedRoom\(v\)/);
   assert.match(embedDaily, /isServableDailyTournamentRow\(r\)/);
 
+  for (const reader of [embedDaily, read('pages/api/growth/home-city.js')]) {
+    assert.match(reader, /select\('[^']*event_date[^']*flags/);
+    assert.match(reader, /isServableDailyTournamentRow\(/);
+  }
+
   const cmdVenuePage = read('pages/hub/commander/venues/[id].js');
   assert.match(cmdVenuePage, /View Club Social Page/);
   assert.match(cmdVenuePage, /isVerifiedOwner/);

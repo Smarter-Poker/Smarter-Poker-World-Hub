@@ -1,4 +1,5 @@
-import { addDaysToIsoDate, isIsoCalendarDate, validTimeZone, venueTimeZone, weekdayOfIsoDate } from './pnmToday.mjs';
+import { isIsoCalendarDate, validTimeZone, venueTimeZone } from './pnmToday.mjs';
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import { parseTimeToMinutes, tournamentStartInstant } from './tournamentValue.mjs';
 
 // Subscriptions are public URLs. Never include device coordinates, street
@@ -63,7 +64,7 @@ export function tournamentSelectionQuery(rows) {
   const venues = new Set(), ids = new Set();
   for (const row of rows) {
     const day = calendarDay(row?.event_date);
-    if (!day || privateCalendarEntry(row) || !PUBLIC_ID.test(String(row.id)) ||
+    if (!hasPublishedTournamentDate(row) || privateCalendarEntry(row) || !PUBLIC_ID.test(String(row.id)) ||
         !/^[1-9]\d{0,8}$/.test(String(row.venue_id))) return null;
     venues.add(row.venue_id);
     ids.add(row.id + '~' + day);
@@ -72,19 +73,10 @@ export function tournamentSelectionQuery(rows) {
   return new URLSearchParams({venue_ids:[...venues].join(','),tournament_ids:[...ids].join(',')}).toString();
 }
 
-// A rescheduled dated tournament follows its authoritative ID. Recurring
-// templates have no unique occurrence ID, so pin those to the chosen date.
-export function calendarOccurrences(row, selection, floor, end) {
-  const dates = selection?.get(String(row.id));
-  if (selection && !dates) return [];
-  const day = calendarDay(row.event_date);
-  if (day) return [row];
-  if (row.is_recurring !== true || (row.event_date && row.event_date !== '1970-01-01')) return [];
-  const weekday = String(row.day_of_week || '').toLowerCase();
-  const candidates = dates || Array.from({length:28}, (_, i) => addDaysToIsoDate(floor, i));
-  return [...candidates].filter(date => date >= floor && (!end || date <= end) &&
-    (weekday === 'daily' || weekdayOfIsoDate(date)?.toLowerCase() === weekday))
-    .map(date => ({...row, id: row.id + '-' + date, event_date:date}));
+// Selection follows a rescheduled event's ID. Only its source supplies the date.
+export function calendarOccurrences(row, selection) {
+  if (!hasPublishedTournamentDate(row) || (selection && !selection.has(String(row.id)))) return [];
+  return [row];
 }
 
 export function calendarRevision(row) {
@@ -103,7 +95,7 @@ export function offlineStateSchedule(pack, params) {
   for (const key of params.keys()) {
     if (!['day', 'exact_date', 'state', 'compact'].includes(key)) return null;
   }
-  const tournaments = pack.tournaments.filter(row => row?.state === state && calendarDay(row.event_date) === date &&
+  const tournaments = pack.tournaments.filter(row => row?.state === state && hasPublishedTournamentDate(row) && row.event_date === date &&
     !privateCalendarEntry(row) && !cancelledEvent(row));
   if (!tournaments.length) return null;
   return { tournaments, stats: { total: tournaments.length, venueCount: new Set(tournaments.map(t => t.venue_id)).size } };

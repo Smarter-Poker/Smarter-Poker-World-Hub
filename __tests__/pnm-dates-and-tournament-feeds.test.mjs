@@ -170,6 +170,8 @@ const SCHEDULE = [
   // One tournament, two collectors (Players Casino, 2026-11-29 audit).
   row('shore-dup-pa', 20, { event_date: '2026-12-02', start_time: '12:00PM', buy_in: 60, tournament_name: "No Limit Hold'em 12:00PM $60 Buy In", data_quality: 'scraped_verified', scrape_source: 'pokeratlas' }),
   row('shore-dup-site', 20, { event_date: '2026-12-02', start_time: '12:00 PM', buy_in: 60, tournament_name: "No Limit Hold'em 12:00 PM $60 Buy In", data_quality: 'scraped_inferred', scrape_source: 'website' }),
+  row('strip-dated-late', 10, { event_date: '2026-11-29', start_time: '10:00PM', tournament_name: 'Late Turbo' }),
+  row('strip-generated', 10, { event_date: '2026-11-29', flags: ['pnm_recurring_projection'], tournament_name: 'Generated' }),
   // Weekly templates at the Strip Room, read on Las Vegas's clock.
   row('strip-tpl-late', 10, { day_of_week: 'Sunday', is_recurring: true, start_time: '10:00PM', tournament_name: 'Late Turbo' }),
   row('strip-tpl-noon', 10, { day_of_week: 'sunday', is_recurring: true, start_time: '11:00AM', tournament_name: 'Noon Starter' }),
@@ -306,7 +308,8 @@ test('the viewer date binds every venue, and a date already over at a venue is n
   const { res, ids } = await callDaily({ exact_date: '2026-11-29' });
   assert.equal(res.statusCode, 200);
   assert.ok(ids.includes('strip-sun-now'));
-  assert.ok(ids.includes('strip-tpl-late'), 'the Sunday template is projected onto the date');
+  assert.ok(ids.includes('strip-dated-late'));
+  assert.ok(!ids.includes('strip-tpl-late') && !ids.includes('strip-generated'));
   assert.ok(!ids.includes('shore-sun-now'), 'Atlantic City is already on Monday');
   assert.ok(res.body.tournaments.every((t) => t.event_date === '2026-11-29'));
   assert.equal(res.body.dateBasis, 'viewer_date');
@@ -333,7 +336,7 @@ test('a state filter only resolves listed rooms', async () => {
 test('Near Me Now: nearby venue ids and a start window on the venue clock, no row cap', async () => {
   const { res, ids } = await callDaily({ venue_ids: '10', starts_after_min: '-30', starts_before_min: '360' });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(ids, ['strip-tpl-late'], 'only the 10 PM start is ahead of 9:30 PM in Las Vegas');
+  assert.deepEqual(ids, ['strip-dated-late'], 'only the 10 PM start is ahead of 9:30 PM in Las Vegas');
   const bad = await callDaily({ venue_ids: '10,abc' });
   assert.equal(bad.res.statusCode, 400);
   const mixed = await callDaily({ exact_date: '2026-11-29', starts_after_min: '0', starts_before_min: '60' });
@@ -407,9 +410,28 @@ test('the events calendar serves no closed room and no date already over at its 
 
 });
 
-test('a venue calendar starts on the venue date and refuses an unlisted room', async () => {
-  const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: SCHEDULE });
+test('a venue calendar only serves published dates in the venue’s local window and refuses an unlisted room', async () => {
+  const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: [
+    ...SCHEDULE,
+    row('daily-template', 10, { event_date: '1970-01-01', day_of_week: 'Daily', is_recurring: true }),
+    row('projected', 10, { event_date: '2026-11-30', flags: ['pnm_recurring_projection'] }),
+    row('legacy', 10, { event_date: '2026-12-01', flags: { pnm_recurring_projection: true } }),
+    row('suppressed', 10, { event_date: '2026-12-02', is_suppressed: true }),
+    row('outside', 10, { event_date: '2026-12-07' }),
+  ] });
+  const from = db.from;
+  db.from = table => {
+    const q = from(table);
+    if (table === 'venue_daily_tournaments') {
+      q.select = fields => {
+        assert.match(fields, /\bflags\b/, 'the database must return projection flags for filtering');
+        return q;
+      };
+    }
+    return q;
+  };
   const deps = {
+    '../../../src/lib/poker-near-me/publishedTournamentDate.mjs': await import('../src/lib/poker-near-me/publishedTournamentDate.mjs'),
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
@@ -422,6 +444,13 @@ test('a venue calendar starts on the venue date and refuses an unlisted room', a
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.calendar_dates[0], '2026-11-29', 'Las Vegas is on Sunday; UTC said Monday');
   assert.ok(!res.body.dated_events.some((e) => e.id === 'strip-sat-past'), 'yesterday is not a dated event');
+  assert.deepEqual(res.body.calendar_dates, ['2026-11-29', '2026-12-06']);
+  assert.deepEqual(Object.values(res.body.calendar).flat().map(e => e.id), ['strip-sun-now', 'strip-dated-late', 'strip-sun-next']);
+  assert.deepEqual(res.body.dated_events.map(e => e.id), ['strip-sun-now', 'strip-dated-late', 'strip-sun-next']);
+  assert.ok(res.body.dated_events.every(e => !Object.hasOwn(e, 'flags')));
+  assert.equal(res.body.stats.total_records, 3);
+  assert.equal(res.body.stats.recurring_entries, 0);
+  assert.deepEqual(Object.values(res.body.weekly_schedule).flat(), []);
   const closed = fakeRes();
   const api2 = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
   await withClock(SUNDAY_NIGHT, () => api2.default({ method: 'GET', query: { venue_id: '30' }, headers: {} }, closed));
@@ -456,7 +485,8 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
   assert.ok(ids.length > 0);
   assert.ok(!ids.includes('closed-mon'), 'a retired room never triggers an alert');
   assert.ok(!ids.includes('strip-sat-past') && !ids.includes('shore-sun-now'), 'no date that is over');
-  assert.ok(ids.includes('strip-tpl-late'));
+  assert.ok(ids.includes('strip-dated-late'));
+  assert.ok(!ids.includes('strip-tpl-late') && !ids.includes('strip-generated'));
   assert.ok(!ids.some(id=>['outside','removed','strip-sun-now','strip-sun-next'].includes(id)));
   assert.equal(res.body.distance_applied,true);
   const bad = fakeRes();

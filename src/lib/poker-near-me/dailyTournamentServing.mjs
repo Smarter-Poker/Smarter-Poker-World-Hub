@@ -1,3 +1,4 @@
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 /**
  * Which venue_daily_tournaments rows a request for a DAY may serve
  * (2026-11-29).
@@ -17,10 +18,10 @@
  *     whose Sunday has already ended.
  *   - A row whose venue is not a listed room (inactive, suppressed, retired
  *     into a canonical row, or excluded) is never served.
- *   - A dated row, or a template projected onto a date, is never served once
+ *   - A dated row is never served once
  *     that date is over at the venue.
  *   - Two rows are the same tournament when they are at the same venue on the
- *     same date (or weekday template), start at the same minute and carry the
+ *     same date, start at the same minute and carry the
  *     same normalised name and buy-in, or come from different collectors with
  *     the same start, buy-in and game. The higher-quality row is kept.
  */
@@ -30,7 +31,6 @@ import { homeListingHidden } from '../home-games/publicVenueProjection.mjs';
 import {
   normalizeTournamentGame,
   parseDailyTournamentStartMinutes,
-  projectDailyTournamentDate,
 } from './dailyTournamentData.mjs';
 import {
   PNM_DEFAULT_TIME_ZONE,
@@ -118,11 +118,6 @@ function storedEventDate(row) {
   return stored && stored !== '1970-01-01' ? stored : null;
 }
 
-function templateServesWeekday(row, weekday) {
-  const day = String(row?.day_of_week || '').trim().toLowerCase();
-  return day === 'daily' || day === String(weekday || '').toLowerCase();
-}
-
 /**
  * Bind each row to its venue's anchor date and drop what that venue cannot
  * serve. `venuesById` must hold ONLY listed rooms (the API reads it through
@@ -141,19 +136,12 @@ export function qualifyDailyTournamentRows(rows, { anchor, venuesById, now = new
     const target = anchorDateForTimeZone(anchor, zone, now);
     const dated = storedEventDate(row);
 
-    let bound;
-    if (dated) {
-      if (target && dated !== target) { dropped.other_date += 1; continue; }
-      bound = row;
-    } else if (!target) {
-      // day=all serves the weekly template itself, not a projected date.
-      bound = row;
-    } else {
-      if (!templateServesWeekday(row, weekdayOfIsoDate(target))) { dropped.other_date += 1; continue; }
-      bound = projectDailyTournamentDate(row, target);
+    if (!hasPublishedTournamentDate(row) || (target && dated !== target)) {
+      dropped.other_date += 1;
+      continue;
     }
-
-    const boundDate = storedEventDate(bound);
+    const bound = row;
+    const boundDate = dated;
     if (boundDate && venueToday && boundDate < venueToday) { dropped.past_date += 1; continue; }
 
     if (window) {
