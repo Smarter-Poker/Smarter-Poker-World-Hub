@@ -173,7 +173,7 @@ test('public Home Games seat UI recognizes RPC owner and event-host exemptions',
   assert.match(source, /const outcome = json\?\.data;/);
   assert.match(source, /const membership = outcome\?\.membership\?\.status/);
   assert.match(source, /const receipt = seatReceipt\(json,seatEvent\.id\)/);
-  assert.match(source, /setMemberStatus\(membership\)/);
+  assert.match(source, /setMemberStatus\(membership==='active'\?'approved':membership\)/);
 });
 
 test('member-visible Commander share modal uses only the share-safe club code', async () => {

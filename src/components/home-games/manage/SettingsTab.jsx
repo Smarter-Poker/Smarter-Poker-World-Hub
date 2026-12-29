@@ -12,7 +12,7 @@ import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
 import { calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
-import SettingsOverview, { ConflictReview, useRoomRecovery } from './SettingsOverview';
+import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
 export default function SettingsTab({
   id, schedule, group: incoming, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
@@ -20,7 +20,6 @@ export default function SettingsTab({
   deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen, onSetActive,
 }) {
   const current=calendarView(incoming);
-  const [skipDate,chooseSkip]=useState('');
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
   async function handleDeleteGroup() {
@@ -248,26 +247,7 @@ export default function SettingsTab({
             <input id="hg-setting-time" className="cmd-input w-full" type="time" value={/^([01]\d|2[0-3]):[0-5]\d/.test(group?.typical_time || '') ? group.typical_time.slice(0,5) : ''} onChange={e=>edit('typical_time',e.target.value)}/>
           </label>
         </div>
-        {isGroupOwner && current.owner_id===currentUserId && <details className="rounded-xl border border-[#39638D] bg-[#07182D] p-3 space-y-3">
-          <summary className="cursor-pointer py-2">Automatic Scheduling · {group.auto_generate_games?'On':'Off'}</summary>
-          <p>Each Night, Create Cash Games From Tomorrow Using The Room Clock, Days And Buy-Ins Above. Confirm The Time Zone Before Enabling.</p>
-          <label className="flex items-center gap-2 py-2"><input type="checkbox" id="hg-setting-automatic" checked={group.auto_generate_games===true}
-            onChange={e=>edit('auto_generate_games',e.target.checked)}/>Schedule Future Games Automatically</label>
-          <label className="block">Weeks Ahead
-            <input type="number" className="cmd-input w-full" min="1" max="12" id="hg-setting-weeks" value={group.auto_generate_weeks_ahead??4}
-              onChange={e=>edit('auto_generate_weeks_ahead',e.target.value)}/></label>
-          <label className="block">First Eligible Date
-            <input type="date" className="cmd-input w-full" id="hg-setting-anchor" value={group.calendar_anchor||''}
-              onChange={e=>edit('calendar_anchor',e.target.value)}/></label>
-          <p>Every Two Weeks Uses The Selected Monday-Based Week. Monthly Uses The Same Weekday Occurrence, Such As The Second Friday.</p>
-          <label className="block">Vacation Or Holiday
-            <input type="date" className="cmd-input w-full" id="hg-setting-skip" value={skipDate} onChange={e=>chooseSkip(e.target.value)}/></label>
-          <button type="button" className="cmd-btn" disabled={!skipDate || (group.calendar_skip||'').split(',').includes(skipDate)}
-            onClick={()=>{edit('calendar_skip',[...(group.calendar_skip?group.calendar_skip.split(','):[]),skipDate].sort().join(','));chooseSkip('');}}>Skip Date</button>
-          {group.calendar_skip?.split(',').map(date=><button type="button" className="cmd-btn" key={date}
-            onClick={()=>edit('calendar_skip',group.calendar_skip.split(',').filter(d=>d!==date).join(','))}>Remove Skip · {date}</button>)}
-          <p>Skipping A Date Or Turning Scheduling Off Leaves Existing Games In Place. Change Them In Upcoming Games. Cancelled Dates Stay Skipped.</p>
-        </details>}
+        {isGroupOwner && current.owner_id===currentUserId && <AutomaticScheduling key={group.id} group={group} edit={edit}/>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">Group Logo URL
             <input id="hg-setting-logo" className="cmd-input w-full" type="url" maxLength={1024} placeholder="https://..." value={group?.profile_photo_url ?? ''} onChange={e=>edit('profile_photo_url',e.target.value)}/>

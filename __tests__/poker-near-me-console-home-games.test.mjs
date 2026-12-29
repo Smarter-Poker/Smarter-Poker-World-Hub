@@ -1350,3 +1350,30 @@ test('the source label survives a seat login and sends no raw URL, note or refer
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['hg_record_attribution',{p_group:'g',p_source:'pnm_directory',p_stage:'rsvp',p_game:'game'}]]);
   assert.match(page,/if \(receipt\.confirmed\) recordOutcome\('rsvp',seatEvent.id\)/);
 });
+
+test('a restored public page loses access on a paused listing or unverified response',async()=>{
+  const initial={page:{name:'Friday',slug:'friday'},group:{id:'g'},upcoming_games:[]};
+  let data=initial,revoked=false;
+  const env=publicRules(async()=>{
+    if(revoked) throw Error('offline');
+    return {ok:true,json:async()=>({success:true,data})};
+  });
+  const listeners={};
+  const target={addEventListener:(event,fn)=>{listeners[event]=fn},removeEventListener:event=>{delete listeners[event]}};
+  let current,dispose;
+  Object.assign(env,{document:target,window:target,initial,serverError:false,setRefreshed:v=>{current=v.room},useEffect:fn=>{dispose=fn()}});
+  const source=read(PUBLIC_SLUG);
+  vm.runInContext(source.slice(source.indexOf('useEffect(()=>{',source.indexOf('const [refreshed,setRefreshed]')),source.indexOf('// The Pages router reuses')),env);
+  await listeners.online();
+  assert.equal(current,initial);
+  data={...initial,page:{...initial.page,home_listing:{paused:true}}};
+  await listeners.visibilitychange();
+  assert.equal(current,null);
+  data=initial;
+  await listeners.online();
+  revoked=true;
+  await listeners.online();
+  assert.equal(current,null);
+  dispose();
+  assert.deepEqual(Object.keys(listeners),[]);
+});

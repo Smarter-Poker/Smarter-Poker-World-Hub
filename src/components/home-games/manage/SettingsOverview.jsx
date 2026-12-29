@@ -375,3 +375,27 @@ export function ConflictReview({conflicts,current,changes,decide}) {
     <button type="button" onClick={()=>decide(k,true)}>Keep My Edit</button>
   </article>);
 }
+
+export function AutomaticScheduling({group,edit}) {
+  const [skipDate,chooseSkip]=useState('');
+  return <details className="rounded-xl border border-[#39638D] bg-[#07182D] p-3 space-y-3">
+          <summary className="cursor-pointer py-2">Automatic Scheduling · {group.auto_generate_games?'On':'Off'}</summary>
+          <p>Each Night, Create Cash Games From Tomorrow Using The Room Clock, Days And Buy-Ins Above. Confirm The Time Zone Before Enabling.</p>
+          <label className="flex items-center gap-2 py-2"><input type="checkbox" id="hg-setting-automatic" checked={group.auto_generate_games===true}
+            onChange={e=>edit('auto_generate_games',e.target.checked)}/>Schedule Future Games Automatically</label>
+          <label className="block">Weeks Ahead
+            <input type="number" className="cmd-input w-full" min="1" max="12" id="hg-setting-weeks" value={group.auto_generate_weeks_ahead??4}
+              onChange={e=>edit('auto_generate_weeks_ahead',e.target.value)}/></label>
+          <label className="block">First Eligible Date
+            <input type="date" className="cmd-input w-full" id="hg-setting-anchor" value={group.calendar_anchor||''}
+              onChange={e=>edit('calendar_anchor',e.target.value)}/></label>
+          <p>Every Two Weeks Uses The Selected Monday-Based Week. Monthly Uses The Same Weekday Occurrence, Such As The Second Friday.</p>
+          <label className="block">Vacation Or Holiday
+            <input type="date" className="cmd-input w-full" id="hg-setting-skip" value={skipDate} onChange={e=>chooseSkip(e.target.value)}/></label>
+          <button type="button" className="cmd-btn" disabled={!skipDate || (group.calendar_skip||'').split(',').includes(skipDate)}
+            onClick={()=>{edit('calendar_skip',[...(group.calendar_skip?group.calendar_skip.split(','):[]),skipDate].sort().join(','));chooseSkip('');}}>Skip Date</button>
+          {group.calendar_skip?.split(',').map(date=><button type="button" className="cmd-btn" key={date}
+            onClick={()=>edit('calendar_skip',group.calendar_skip.split(',').filter(d=>d!==date).join(','))}>Remove Skip · {date}</button>)}
+          <p>Skipping A Date Or Turning Scheduling Off Leaves Existing Games In Place. Change Them In Upcoming Games. Cancelled Dates Stay Skipped.</p>
+        </details>;
+}
