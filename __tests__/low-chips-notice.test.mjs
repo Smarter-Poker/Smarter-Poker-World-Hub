@@ -346,7 +346,10 @@ test('the promo rules have one copy, and it is what Club Arena enforces', async 
     assert.ok(help.includes(PROMO_CHIP_RULES));
     assert.ok(help.includes('There Is No Part Release'));
     for (const line of [
-        'A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First.',
+        'Before Any Cashout, Pay Four Times All Promo Chips Ever Received In That Club In Qualifying Fees.',
+        'Every New Promo Credit From Any Source Adds Four Times Its Amount To The Total.',
+        'Deposits Do Not Bypass This Rule.',
+        'To Cash Out Promo Winnings, Pay Twice Those Winnings In Additional Qualifying Fees.',
         'Cashouts Open 14 Days After Signup.',
         'A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them.',
         'Promo Chips Can Be Used At Any Cash Stakes And For Tournament Entries, Rebuys, Re-Entries And Add-Ons Of Any Price.',
@@ -370,7 +373,7 @@ test('the promo rules have one copy, and it is what Club Arena enforces', async 
         assert.doesNotMatch(text, /Up To 0\.25\/0\.50|Events Up To 50 Chips|Promo Chips[^.]{0,60} Expire (After )?30 Days(?! Without)|\d+x The Promo|Promo Chips Are Locked|A Promo Unlocks/, name);
     }
     for (const [name, text] of Object.entries(pages)) {
-        assert.doesNotMatch(text, /Four Times The Promo Chips Received|Total Cashouts Are Limited To/, `${name} types the rule itself`);
+        assert.doesNotMatch(text, /Four Times All Promo Chips Ever Received|Four Times The Promo Chips Received|Total Cashouts Are Limited To/, `${name} types the rule itself`);
     }
 });
 
