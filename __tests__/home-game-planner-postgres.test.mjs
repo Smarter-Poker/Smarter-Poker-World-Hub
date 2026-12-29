@@ -67,6 +67,7 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     assert.throws(()=>caller(owner,'SELECT hg_plan_ops()'),/permission denied/);
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_plan_ops()')).hosts,1);
     apply(join(root,'supabase/migrations/20261229025000_home_game_recipient_invitations.sql'));
+    apply(join(root,'supabase/migrations/20261229032300_home_game_invitation_authority_proof.sql'));
     const bind=(key,user=stranger,actor=owner)=>JSON.parse(caller(actor,`SELECT hg_bind_home_invitation('${key}','${user}')`));
     const stale=run(owner,'invite',{hours:1}).ticket;
     assert.throws(()=>redeem(stale),/LINK_UNAVAILABLE/);

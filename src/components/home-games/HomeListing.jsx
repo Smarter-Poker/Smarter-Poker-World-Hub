@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { trustErrorMessage } from '../../lib/home-games/trustMessages.mjs';
 import { LISTING_AMENITIES, LISTING_STYLES } from '../../lib/home-games/listingOptions.mjs';
 
 // The canonical keys live in listingOptions.mjs; these names are kept for
@@ -59,6 +60,11 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
         pending.current = null;
         remember?.(null);
         setBlocked(true);
+        return;
+      }
+      if (emergency && error?.message==='ROOM_BUSY') {
+        onState?.(saved);
+        setStatus(trustErrorMessage(error));
         return;
       }
       if (error || !verifiedListing(data,changes) || (emergency && (data.pausedGroup!==groupId ||

@@ -229,6 +229,7 @@ test('pending public membership preserves authoritative owner integrity on Postg
         ('${group}',false,true,now()+interval '1 hour'),(gen_random_uuid(),false,false,now()+interval '1 hour');
       INSERT INTO commander_home_games(group_id,status,scheduled_date) VALUES ('${group}','scheduled',current_date+3);`);
     execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261229025100_home_game_emergency_pause.sql')],{stdio:'pipe'});
+    execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261229032301_home_game_pause_authority_proof.sql')],{stdio:'pipe'});
     const current=listing(pending);
     const pause=(actor,rev)=>JSON.parse(caller(actor,`SELECT hg_pause_home_discovery('${group}','${rev}')`));
     assert.throws(()=>pause(owner,current.revision),/OWNER_REQUIRED/);
