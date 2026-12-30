@@ -42,11 +42,20 @@ export function changesTheApp(files) {
     return files.some((file) => !CANNOT_REACH_A_PAGE.some((rule) => rule.test(file)));
 }
 
+// #5217 changed a venue action on the simple path. Its contrast failure
+// first surfaced on unrelated full PRs. Reuse the one build for just these shards.
+export function browserScope(tier, files) {
+    if (!Array.isArray(files) || !files.length) return 'true';
+    if (tier === 'full' && changesTheApp(files) && reachesABrowser(files)) return 'true';
+    if (files.some(file => /^(?:src\/components\/poker-near-me\/|pages\/hub\/(?:venues|poker-near-me)(?:\/|\.)|e2e\/(?:pnm-smarterdesign-render\.|fixtures\/pnmSmarterDesignFixtures\.))/.test(file))) return 'pnm';
+    return 'false';
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const { tier, files } = thisChange();
     const reaches = changesTheApp(files);
-    const app = reaches && tier === 'full' && reachesABrowser(files);
-    const build = reaches && (tier === 'full' || needsABuild(files));
-    console.log(`${files.length} changed file(s), ${tier}; the site is ${build ? '' : 'not '}built and the browser gates ${app ? 'run' : 'are not needed'}`);
+    const app = browserScope(tier, files);
+    const build = app !== 'false' || reaches && (tier === 'full' || needsABuild(files));
+    console.log(`${files.length} changed file(s), ${tier}; the site is ${build ? '' : 'not '}built and the browser gates ${app === 'false' ? 'are not needed' : 'run (' + app + ')'}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `app=${app}\nbuild=${build}\n`);
 }

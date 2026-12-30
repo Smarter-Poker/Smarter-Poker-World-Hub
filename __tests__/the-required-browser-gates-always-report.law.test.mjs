@@ -20,7 +20,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { browserGates } from './helpers/browser-gates.mjs';
-import { changesTheApp } from '../scripts/ci/browser-gates-scope.mjs';
+import { browserScope, changesTheApp } from '../scripts/ci/browser-gates-scope.mjs';
 import { buildHalves } from '../scripts/ci/run-build-half.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,7 +88,9 @@ test('the app is built once, and every browser job uses that build', () => {
     assert.deepEqual(runners.sort(), [...gated].sort(), 'a job that uses this build is a part of the required check, or nobody reads it');
     for (const key of runners) {
         const job = wf.jobs[key];
-        assert.match(job.if, /needs\.browser-build\.outputs\.app == 'true' && /, key);
+        if (key === 'browser-poker-near-me') {
+            assert.ok(job.if.includes("(needs.browser-build.outputs.app == 'true' || needs.browser-build.outputs.app == 'pnm') &&"));
+        } else assert.match(job.if, /needs\.browser-build\.outputs\.app == 'true' && /, key);
         const restore = job.steps.find((s) => s.id === 'production_build');
         assert.match(restore.run, /browser-build-archive\.mjs restore[\s\S]*node scripts\/patch-next\.js/, key);
     }
@@ -208,4 +210,23 @@ test('World Hub order shares its part with nothing but the one-frame check', () 
         'node scripts/qualification/worldHubLayoutBrowser.mjs',
         'node scripts/qualification/videoLibraryOneFrameBrowser.mjs',
     ], 'put a new gate in another part: this one is already as long as the rest');
+});
+
+test('simple venue edits require their rendered shards without starting unrelated browsers', () => {
+    const link = 'src/components/poker-near-me/VenueWarmupAndSessionCard.jsx';
+    assert.equal(browserScope('simple', [link, '__tests__/a.test.mjs']), 'pnm');
+    assert.equal(browserScope('simple', ['pages/hub/venues/[id].js']), 'pnm');
+    assert.equal(browserScope('simple', ['pages/hub/poker-near-me/[pnmTab].js']), 'pnm');
+    assert.equal(browserScope('simple', ['pages/hub/elsewhere.js']), 'false');
+    assert.equal(browserScope('full', [link, 'pages/hub/verify-phone.js']), 'true');
+    assert.equal(browserScope('full', []), 'true');
+    const key = 'browser-poker-near-me';
+    const passes = { ...all('skipped'), [key]: 'success' };
+    assert.equal(verdict('pnm', passes), 0);
+    for (const result of ['skipped', 'cancelled', 'failure']) {
+        assert.notEqual(verdict('pnm', { ...passes, [key]: result }), 0);
+    }
+    assert.notEqual(verdict('pnm', { ...passes, 'browser-build': 'failure' }), 0);
+    assert.notEqual(verdict('pnm', { ...passes, 'browser-home': 'failure' }), 0);
+    assert.equal(wf.jobs['browser-build'].steps.filter(s => s.if?.includes("steps.scope.outputs.app == 'pnm'")).length, 2);
 });
