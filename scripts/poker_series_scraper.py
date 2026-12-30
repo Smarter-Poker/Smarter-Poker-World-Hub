@@ -703,6 +703,8 @@ def _review_catalog():
         room_keys.add(tuple(_review_key(room.get(k)) for k in ("name", "city", "state")))
         if room.get("pokeratlas_slug"):
             slugs.add((str(room["pokeratlas_slug"]).lower(), _review_key(room.get("state"))))
+    # The public registry also serves this tour without a DB tour row.
+    tours.update(map(_review_key, ("PAT", "PokerAtlas Tour")))
     for tour in registry:
         tours.add(_review_key(str(tour.get("tour_name") or "").split("(")[0]))
         tours.add(_review_key(tour.get("tour_code")))

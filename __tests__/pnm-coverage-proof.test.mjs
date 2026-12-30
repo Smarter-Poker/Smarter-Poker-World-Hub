@@ -52,3 +52,27 @@ test('only a scoped, public, unchanged room can contribute recent operator count
   }
   room.address='Other';assert.deepEqual(await get(),[]);
 });
+
+test('reviewed additions carry attributable marks and hours without inventing a live schedule',()=>{
+  const sql=read('supabase/migrations/20261230201500_pnm_reviewed_rooms.sql');
+  const admitted=venues.filter(v=>v.id>=3713 && v.id<=3720);
+  assert.equal(admitted.length,8);
+  assert.equal(new Set(admitted.map(v=>v.logo_url)).size,8);
+  for (const v of admitted) {
+    assert.ok(reliableVenueHours(v),v.name);
+    assert.match(v.logo_url,/\/venue-logos\/verified-[a-z0-9-]+-[0-9a-f]{12}\.(png|jpg)$/);
+    for(const field of ['slug','logo_url','hours']) assert.ok(sql.includes(v[field]));
+  }
+  assert.match(sql,/where not exists \(\s+select 1 from public.poker_venues/);
+  assert.match(sql,/l.new_data->>'slug'=e.slug/);
+  assert.doesNotMatch(sql,/update public.poker_venues/i);
+});
+
+test('DFW tour keeps separately scheduled rooms with distinct local series',()=>{
+  const stops=JSON.parse(read('data/tour-source-registry.json')).tours.PAT.stops_2026.filter(s=>s.start_date.startsWith('2027-01'));
+  assert.deepEqual(stops.map(s=>[s.series_id,s.venue_id,s.events_count]),[[5001451,1830,50],[5001457,1921,4]]);
+  for(const s of stops) {
+    assert.equal(venues.find(v=>v.id===s.venue_id)?.city,s.location.split(',')[0]);
+    assert.equal(new URL(s.source_url).hostname,'www.pokeratlas.com');
+  }
+});

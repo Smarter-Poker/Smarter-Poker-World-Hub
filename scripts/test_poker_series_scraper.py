@@ -1027,7 +1027,7 @@ class PrivateDiscoveryTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "review"
         self.target = self.path / "candidates.sqlite3"
         self.today = scraper.datetime.now(scraper.timezone.utc).date()
-        self.row = {"name":"2026 The PokerAtlas Tour DFW", "venue_name":"New Poker Club",
+        self.row = {"name":"2026 The Prairie Tour DFW", "venue_name":"New Poker Club",
                     "city":"Dallas", "state":"TX", "page_hash":"a"*64,
                     "source_url":scraper.PA_SERIES_LISTING_URL + "/2026-new-poker-club-dallas-2026",
                     "start_date":self.today.isoformat(),"end_date":self.today.isoformat()}
@@ -1275,6 +1275,7 @@ class PrivateDiscoveryTests(unittest.TestCase):
         review = scraper.SeriesDiscoveryReview(False,self.path)
         with mock.patch.object(scraper,"sb_get_paged",side_effect=[rooms,self.tours]):
             review.catalog = scraper._review_catalog()
+        self.assertIn(scraper._review_key("PokerAtlas Tour"), review.catalog[2])
         link = scraper.CHIPGUIDE_ROOM + "TXDANC"
         review._store([{**rows[1],"source_url":link,"listing_url":scraper.CHIPGUIDE_STATE+"TX"}],directory=True)
         review._store(rows,directory=True)
@@ -1398,11 +1399,11 @@ class PrivateDiscoveryTests(unittest.TestCase):
     def test_legacy_tour_dismissal_is_not_requeued_under_seasonless_key(self):
         with mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]*2):
             scraper.SeriesDiscoveryReview(False,self.path).record([self.row])
-            self.read("""UPDATE candidates SET status='dismissed',identity='2026 27 pokeratlas tour',
-                      name='2026-27 PokerAtlas Tour' WHERE kind='tour'""")
+            self.read("""UPDATE candidates SET status='dismissed',identity='2026 27 prairie tour',
+                      name='2026-27 Prairie Tour' WHERE kind='tour'""")
             scraper.SeriesDiscoveryReview(False,self.path).record([self.row])
             self.assertEqual(self.read("SELECT identity,status FROM candidates WHERE kind='tour'"),
-                             [("2026 27 pokeratlas tour","dismissed")])
+                             [("2026 27 prairie tour","dismissed")])
 
     def test_daemon_discovery_runs_before_a_no_work_exit_without_public_writes(self):
         year = self.today.year + 1
