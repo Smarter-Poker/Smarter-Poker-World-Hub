@@ -8,6 +8,8 @@
 
 **Second live check.** A regenerated portrait and an edited one came back framed correctly, but backdrop between a gold crown and pale fur stayed white, because one side of it is not a sharp edge. A broad, flat gap with mostly sharp sides now opens too. Measured on 154 closed areas in 47 live portraits.
 
+**Third live check.** The space above one pale ear stayed white while its twin opened, at the flatness limit. A gap also stops being near-white just past its border on almost every side; no highlight measured does except one speck of a metal plate. That is now enough on its own for a broad area. Measured on 155 closed areas in 48 live portraits.
+
 **Guard.** `__tests__/custom-avatar-generation.test.mjs` checks landscape, portrait, wide and small pictures, a 24 pixel gap, a highlight and a thin line.
 
 **Not changed.** Portraits saved before this keep their own measured crops.
