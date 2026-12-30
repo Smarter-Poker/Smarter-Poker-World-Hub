@@ -37,7 +37,7 @@ test('modeled cash games keep provenance through slug, alias, and normalized-cor
         tables_running_total: 3,
         tables_running_observed: 0,
         tables_running_simulated: 3,
-        games: [{ game: '1/3 NLH', tables_running: 3, players_waiting: 2, is_simulated: true }],
+        games: [{ scraped_at: new Date(100).toISOString(), game: '1/3 NLH', tables_running: 3, players_waiting: 2, is_simulated: true }],
       },
       {
         venue_name: 'Borgata Hotel Casino & Spa',
@@ -45,7 +45,7 @@ test('modeled cash games keep provenance through slug, alias, and normalized-cor
         is_simulated: true,
         data_mode: 'estimated',
         tables_running_total: 4,
-        games: [{ game: '2/5 NLH', tables_running: 4, players_waiting: 1, is_simulated: true }],
+        games: [{ scraped_at: new Date(100).toISOString(), game: '2/5 NLH', tables_running: 4, players_waiting: 1, is_simulated: true }],
       },
       {
         venue_name: 'Lodge Card Club Austin',
@@ -53,7 +53,7 @@ test('modeled cash games keep provenance through slug, alias, and normalized-cor
         is_simulated: true,
         data_mode: 'estimated',
         tables_running_total: 5,
-        games: [{ game: '1/2 NLH', tables_running: 5, players_waiting: 0, is_simulated: true }],
+        games: [{ scraped_at: new Date(100).toISOString(), game: '1/2 NLH', tables_running: 5, players_waiting: 0, is_simulated: true }],
       },
     ],
   };
@@ -115,7 +115,7 @@ test('observed cash games are the only rows labeled live now', () => {
       data_mode: 'live',
       tables_running_observed: 1,
       tables_running_simulated: 0,
-      games: [{ game: '2/5 NLH', tables_running: 1, players_waiting: 0, is_simulated: false }],
+      games: [{ source: 'bravo', observation_kind: 'observed', scraped_at: new Date().toISOString(), game: '2/5 NLH', tables_running: 1, players_waiting: 0, is_simulated: false }],
     }],
   });
   const observed = findLiveCashGameEntry({ bravo_slug: 'observed-room' }, index);
@@ -133,6 +133,7 @@ test('legacy none mode cannot erase modeled zero-table evidence', () => {
       tables_running_total: 0,
       games: [{
         game: '1/2 NLH',
+        scraped_at: new Date().toISOString(),
         tables_running: 0,
         players_waiting: 0,
         is_simulated: true,

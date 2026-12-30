@@ -183,7 +183,7 @@ test('the actual submit callback refuses an older cached failure after a newer r
       ? Promise.resolve(url.includes('live-tables') ? { venues: [] } : { byTimeSlot: {} })
       : new Promise((resolve, reject) => pending.push({ url, resolve, reject }))),
     matchTours: () => [], matchSeries: () => [], useCallback: fn => fn,
-    setRecentSearches: () => {},
+    recentScope: ':account:test', recentSearches: [], setRecentSearches: () => {},
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
     viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
   });
@@ -674,4 +674,22 @@ test('strict prices, guarantees and real-time evidence remain distinct from incl
   const filters = { liveOnly: true, gameType: 'NLH', stakes: [1, 3] };
   assert.deepEqual(matchingCashGames({ games }, filters), [observed]);
   assert.deepEqual(matchingCashGames({ games, is_stale: true }, filters), []);
+});
+
+test('recent queries isolate guest and each account and reject invalid device data', () => {
+  const src = read(SEARCH);
+  const part = src.slice(src.indexOf('const recentScope ='),src.indexOf('    const syncGPS ='));
+  const store = new Map([['pnm_recent_searches','["unknown owner"]'],['pnm_recent_searches:account:a','["private",null,1]']]);
+  function recents(accountId) {
+    const ctx = {accountId,localStorage:{getItem:k=>store.get(k)},setRecentSearches:rows=>{ctx.rows=Array.from(rows)}};
+    vm.runInNewContext(part.replace('useEffect(() => {','') + ';syncRecents()',ctx);
+    return ctx.rows;
+  }
+  assert.deepEqual(recents('a'),['private']);
+  assert.deepEqual(recents('b'),[]);
+  assert.deepEqual(recents(null),[]);
+  store.set('pnm_recent_searches:guest','["guest"]');
+  assert.deepEqual(recents(null),['guest']);
+  store.set('pnm_recent_searches:account:a','{');
+  assert.deepEqual(recents('a'),[]);
 });

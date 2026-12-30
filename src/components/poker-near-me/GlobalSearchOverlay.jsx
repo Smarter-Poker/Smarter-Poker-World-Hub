@@ -660,7 +660,7 @@ export default function GlobalSearchOverlay({
   isOpen, onClose,
   searchQuery, onSearchChange,
   allTours = [], allSeries = [],
-  searchHistory = [], onHistorySelect,
+  searchHistory = [], onHistorySelect, accountId,
   cachedFetch, trackSearchEvent,
   locationLabel = '', center, radius = 50, rooms = [],
 }) {
@@ -704,13 +704,15 @@ export default function GlobalSearchOverlay({
   // it at the top instead of keeping the previous phase's scroll offset.
   const bodyRef = useRef(null);
 
+  // The former device-wide list has no owner. Never assign it to whoever signs in next.
+  const recentScope = accountId && !String(accountId).startsWith('anon-') ? ':account:' + accountId : ':guest';
   // Load recent searches and GPS from localStorage on mount
   useEffect(() => {
     const syncRecents = () => {
       try {
-        const stored = localStorage.getItem('pnm_recent_searches');
-        if (stored) setRecentSearches(JSON.parse(stored));
-      } catch { /* ignore */ }
+        const stored = JSON.parse(localStorage.getItem('pnm_recent_searches' + recentScope) || '[]');
+        setRecentSearches(Array.isArray(stored) ? stored.filter(q => typeof q === 'string' && q.trim()).slice(0, 5) : []);
+      } catch { setRecentSearches([]); }
     };
     
     const syncGPS = () => {
@@ -726,7 +728,7 @@ export default function GlobalSearchOverlay({
     // two different function references, so the listener was NEVER actually removed.
     // Now we use stable named handlers for both attach and cleanup.
     const handleStorage = (e) => {
-      if (e.key === 'pnm_recent_searches') syncRecents();
+      if (e.key === null || e.key === 'pnm_recent_searches' + recentScope) syncRecents();
       if (e.key === 'sp-user-gps') syncGPS();
     };
     window.addEventListener('storage', handleStorage);
@@ -738,7 +740,7 @@ export default function GlobalSearchOverlay({
       window.removeEventListener('pnm_recent_searches_updated', syncRecents);
       window.removeEventListener('sp_user_gps_updated', syncGPS);
     };
-  }, []);
+  }, [recentScope]);
 
   // Reset & focus when opened; abort in-flight fetches when closed
   useEffect(() => {
@@ -1446,16 +1448,14 @@ export default function GlobalSearchOverlay({
     // Save to recents
     if (!rawQuery) return;
     const normalized = rawQuery.toLowerCase();
-    setRecentSearches(prev => {
-      const next = [normalized, ...prev.filter(q => q !== normalized)].slice(0, 5);
-      try { 
-        localStorage.setItem('pnm_recent_searches', JSON.stringify(next)); 
-        window.dispatchEvent(new Event('pnm_recent_searches_updated'));
-      } catch { /* ignore */ }
-      return next;
-    });
+    const next = [normalized, ...recentSearches.filter(q => q !== normalized)].slice(0, 5);
+    setRecentSearches(next);
+    try {
+      localStorage.setItem('pnm_recent_searches' + recentScope, JSON.stringify(next));
+      window.dispatchEvent(new Event('pnm_recent_searches_updated'));
+    } catch { /* Private browsing can restrict storage. Keep this session's list. */ }
 
-  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel, radius]);
+  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel, radius, recentScope, recentSearches]);
 
   const handleSuggestionClick = useCallback((s) => {
     setLocalQuery(s); onSearchChange?.(s); handleSubmit(null, s);

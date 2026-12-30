@@ -121,7 +121,7 @@ test('Social Feed requests friends once after the token settles and never re-fet
   const previous = { fetch: globalThis.fetch, window: globalThis.window, document: globalThis.document };
   const spy = fetchSpy((url) => {
     if (url.startsWith('/api/friends')) return { success: true, data: { friends: [{ friend_id: F1, username: 'pal' }, { friend_id: F2, username: 'mate' }] } };
-    if (url.includes('friend_ids=')) return { success: true, users: { [F1]: { checkins: [{ id: 'x', venue_id: 1, user_id: F1, created_at: new Date().toISOString() }] }, [F2]: { checkins: [] } } };
+    if (url.includes('friend_ids=')) return { success: true, users: { [F1]: { checkins: [{ id: 'x', venue_id: 1, user_id: F1, created_at: new Date().toISOString() }, { id: 'outside', venue_id: 99, user_id: F1, created_at: new Date().toISOString() }, { id: 'future', venue_id: 2, user_id: F1, created_at: new Date(Date.now()+3600000).toISOString() }] }, [F2]: { checkins: [] } } };
     return { checkins: [] };
   });
   globalThis.fetch = spy;
@@ -158,6 +158,24 @@ test('Social Feed requests friends once after the token settles and never re-fet
     await renderer.act(flush);
     assert.equal(spy.calls.length, 2, 'a new venue list relabels groups without a single request');
     assert.match(JSON.stringify(tree.toJSON()), /Room One Renamed/);
+    assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Room Two|Venue #99/);
+
+    const button = cls => tree.root.findAllByType('button').find(b => b.props.className?.split(' ').includes(cls));
+    await renderer.act(async () => button('sl-invite-btn').props.onClick());
+    const invite = () => tree.root.findByProps({ 'aria-label': 'Invitation link' }).props.value;
+    assert.equal(invite(), 'https://smarter.poker/hub/venues/1?action=checkin');
+    await renderer.act(async () => button('sl-copy-btn').props.onClick());
+    assert.match(JSON.stringify(tree.toJSON()), /copy it manually/);
+    await renderer.act(async () => {
+      tree.update(React.createElement(Social, { userId: 'other', venues: venuesNearReno() }));
+    });
+    assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Room One Renamed|Invitation link|copy it manually/);
+    assert.equal(spy.calls.length, 2, 'no reuse of previous account token');
+    globalThis.fetch = fetchSpy(() => ({ success: true, data: { friends: [] } }));
+    await renderer.act(async () => { resolveToken('token-2'); });
+    await renderer.act(flush);
+    await renderer.act(async () => button('sl-cta-invite').props.onClick());
+    assert.equal(invite(), 'https://smarter.poker/hub/poker-near-me/lobby');
   } finally {
     await renderer.act(async () => tree?.unmount());
     Object.assign(globalThis, previous);
