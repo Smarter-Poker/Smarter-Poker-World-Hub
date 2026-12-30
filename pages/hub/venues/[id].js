@@ -23,6 +23,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import useSWR from 'swr';
+import { detailSnapshot } from '../../../src/lib/poker-near-me/detailSnapshot.mjs';
+import useHasMounted from '../../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
@@ -1370,7 +1372,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const swrFallback = initialVenue
     ? { venue: initialVenue, followerCount: 0, socialPageSlug: null }
     : undefined;
-  const { data: swrData, isLoading: loading, error } = useSWR(swrKey, async () => {
+  const hasMounted = useHasMounted();
+  const detailResponse = useSWR(swrKey, async () => {
     const venueRes = await fetch('/api/poker/venues?id=' + encodeURIComponent(String(routeId))).catch(() => ({ ok: false }));
     if (!venueRes.ok) throw new Error(`Request failed (${venueRes.status})`);
     const vj = await venueRes.json();
@@ -1399,6 +1402,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       socialPageSlug: sj.success && sj.data && sj.data.length > 0 && !sj.data[0].restricted ? (sj.data[0].slug || sj.data[0].id) : null
     };
   }, { fallbackData: swrFallback });
+  const { data: swrData, isLoading: loading, error } = detailSnapshot(hasMounted, detailResponse, swrFallback);
   const liveVenue = swrData?.venue || null;
   const [offlineFallback, setOfflineFallback] = useState(null);
   useEffect(function () {

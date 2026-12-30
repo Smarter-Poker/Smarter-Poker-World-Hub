@@ -10,6 +10,7 @@ import useHasMounted from '../../../src/hooks/useHasMounted';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
+import { detailSnapshot } from '../../../src/lib/poker-near-me/detailSnapshot.mjs';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
@@ -472,7 +473,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const swrKey = code && identity === 'known'
     ? `/api/poker/tours?tour_code=${encodeURIComponent(code)}&include_series=true`
     : null;
-  const { data: swrData, isLoading: loading, error, mutate: mutateTour } = useSWR(swrKey, async () => {
+  const detailResponse = useSWR(swrKey, async () => {
     const [tourRes, activityRes, resultsRes, followRes] = await Promise.all([
       fetch('/api/poker/tours?tour_code=' + encodeURIComponent(code) + '&include_series=true').catch(() => ({ ok: false })),
       fetch('/api/poker/activity?page_type=tour&page_id=' + encodeURIComponent(code) + '&limit=10').catch(() => ({ ok: false })),
@@ -495,6 +496,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     }
     return tourPayload;
   });
+  const { data: swrData, isLoading: loading, error, mutate: mutateTour } = detailSnapshot(hasMounted, detailResponse);
   const [offlineTourFallback, setOfflineTourFallback] = useState(null);
   useEffect(() => {
     if (!code || swrData) {
@@ -519,7 +521,8 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const scheduleKey = code && identity === 'known'
     ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true&pdf_detail=true`
     : null;
-  const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
+  const scheduleResponse = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
+  const { data: scheduleData } = detailSnapshot(hasMounted, scheduleResponse);
   const allStops = scheduleData?.stops || [];
   const currentStop = allStops.find(s => s.stop_type === 'current') || allStops.find(s => s.stop_type === 'next') || null;
   const allEvents = scheduleData?.events ||

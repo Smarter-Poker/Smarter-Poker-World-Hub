@@ -126,3 +126,28 @@ test('venue detail binds snapshot errors to the board, metadata and promotion co
   assert.match(page, /if \(publicPromotionsUnavailable\) promoRead\.refresh\(\)/);
   assert.doesNotMatch(page, /Join Live Waitlist \(No Wait\)|commanderFloor\?\.summary \|\| venue/);
 });
+
+import { detailSnapshot } from '../src/lib/poker-near-me/detailSnapshot.mjs';
+
+test('a repeat visit hydrates the same public summary as a cold visit before exposing SWR', () => {
+  const mutate = () => {};
+  const warm = { data: { followerCount: 12 }, error: new Error('old'), isLoading: false, mutate };
+  const cold = { isLoading: true, mutate };
+  for (const seed of [undefined, { venue: { id: 1988 }, followerCount: 0 }]) {
+    const initial = detailSnapshot(false, warm, seed);
+    assert.deepEqual(initial, detailSnapshot(false, cold, seed));
+    assert.equal(initial.data, seed);
+    assert.equal(initial.error, undefined);
+    assert.equal(initial.isLoading, true);
+    assert.equal(detailSnapshot(true, warm, seed), warm);
+    assert.equal(detailSnapshot(true, cold, seed), cold);
+  }
+  const read = path => readFileSync(new URL('../pages/hub/' + path, import.meta.url), 'utf8');
+  const tour = read('tours/[code].js');
+  for (const route of [page, read('series/[id].js'), tour]) {
+    assert.match(route, /const hasMounted = useHasMounted\(\)/);
+    assert.match(route, /data: swrData, isLoading: loading, error.* = detailSnapshot\(hasMounted, detailResponse/);
+  }
+  assert.match(tour, /data: scheduleData } = detailSnapshot\(hasMounted, scheduleResponse\)/);
+  assert.match(page, /detailSnapshot\(hasMounted, detailResponse, swrFallback\)/);
+});
