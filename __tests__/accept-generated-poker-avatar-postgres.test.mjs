@@ -51,6 +51,11 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
   `);
   await pool.query(readFileSync('supabase/migrations/20261230183230_accept_generated_poker_avatar.sql','utf8'));
   await pool.query(readFileSync('supabase/migrations/20261230183231_private_avatar_gallery.sql','utf8'));
+  // Migrate after the last client that inserts its own records has switched to the server.
+  const insertGrant = async () => (await pool.query("select has_table_privilege('authenticated','custom_avatar_gallery','insert') as allowed")).rows[0].allowed;
+  assert.equal(await insertGrant(),true);
+  await pool.query(readFileSync('supabase/migrations/20261230183232_require_server_avatar_acceptance.sql','utf8'));
+  assert.equal(await insertGrant(),false);
   await pool.query("insert into profiles values ($1,'social','original')",[user]);
   for (const id of ids) await pool.query(`insert into storage.objects values ($1,'custom-avatars',null,'{"mimetype":"image/png"}')`,['generated/'+user+'_'+id.replaceAll('-', '')+'.png']);
   const accept = async (id, vip = true, role='service_role') => {
@@ -74,6 +79,7 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
     await browser.query("select set_config('app.uid',$1,false)",[randomUUID()]);
     assert.equal((await browser.query('select * from custom_avatar_gallery')).rowCount,0);
     await browser.query("select set_config('app.uid',$1,false)",[user]);
+    await assert.rejects(browser.query('insert into custom_avatar_gallery(user_id,image_url,prompt) values ($1,$2,$3)',[user,'unverified','owner bypass']),{code:'42501'});
     await assert.rejects(browser.query('insert into custom_avatar_gallery default values'),{code:'42501'});
     await assert.rejects(browser.query('insert into custom_avatar_gallery(user_id) values ($1)',[randomUUID()]),{code:'42501'});
     await assert.rejects(browser.query("update custom_avatar_gallery set image_url='fake'"),{code:'42501'});
