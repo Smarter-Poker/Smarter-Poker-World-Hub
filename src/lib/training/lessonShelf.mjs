@@ -91,6 +91,13 @@ function mergePending(remote, pending) {
   return shelf;
 }
 
+// JSON objects can be reordered in storage. Require identical coordinates
+// and Continue target before acknowledging any local edits.
+function sameShelf(a, b) {
+  return a.last === b.last && Object.keys(a.saved).length === Object.keys(b.saved).length
+    && Object.entries(a.saved).every(([id, index]) => b.saved[id] === index);
+}
+
 async function remoteShelf(owner, fetch, body) {
   const response = await fetch('/api/training/preferences?scope=lessons', body ? {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -104,19 +111,22 @@ async function remoteShelf(owner, fetch, body) {
   const result = await response.json();
   if (!result?.success || result.owner !== owner || !validShelf(result.shelf)
     || !Number.isSafeInteger(result.revision) || result.revision < 0
-    || (body && result.revision !== body.revision + 1)) throw new Error('Invalid bookmark response');
+    || (body && (result.revision !== body.revision + 1 || !sameShelf(body.shelf, result.shelf)))) throw new Error('Invalid bookmark response');
   return result;
 }
 
-function persistRemote(owner, remote, sent = {}) {
+function persistRemote(owner, remote, sent) {
   const current = device(owner);
   if (remote.revision < current.revision) return current;
   // A click during the write (including a delete then re-add at the same
   // index) must survive its acknowledgement.
-  for (const [id, { token }] of Object.entries(sent)) {
+  for (const [id, { token }] of Object.entries(sent || {})) {
     if (current.pending[id]?.token === token) delete current.pending[id];
   }
   const merged = { ...mergePending(remote.shelf, current.pending), revision: remote.revision, pending: current.pending };
+  // A PUT may have committed even if its response never arrived. A fresh
+  // read proving every pending edit already present needs no second write.
+  if (!sent && remote.revision > current.revision && sameShelf(remote.shelf, merged)) merged.pending = {};
   window.localStorage.setItem(keyFor(owner), JSON.stringify(merged));
   return merged;
 }

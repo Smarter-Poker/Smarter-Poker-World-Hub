@@ -46,7 +46,9 @@ test('invalid practice settings are refused', () => {
 
 test('the larger stack cannot make a partial raise or bet into an all-in', () => {
   const table = setup => practiceTable('cash-003', 0, [], 'en', { seat: 'bb', ...setup });
-  assert.deepEqual(table({ stack: 50, opponentStack: 5 }).choices.map(a => a.id), ['fold', 'call']);
+  assert.deepEqual(table({ stack: 50, opponentStack: 4 }).choices.map(a => a.id), ['fold', 'call']);
+  const covering = table({ stack: 50, opponentStack: 5 }).choices.at(-1);
+  assert.deepEqual([covering.label, covering.wager, covering.cost, covering.refund], ['Raise to 6', 4, 3, 1]);
   assert.equal(table({ stack: 5, opponentStack: 50 }).choices.at(-1).label, 'All In 5');
   assert.deepEqual(table({ stack: 4, opponentStack: 50 }).choices.map(a => a.id), ['fold', 'call']);
   const capped = practiceTable('mtt-001', 0, [], 'en', { variant: 'plo5' });
@@ -81,11 +83,15 @@ test('uneven stacks stay balanced through every branch and cannot reveal cards b
           const quiz = practiceQuestion(hand, 1);
           assert.equal(new Set(quiz.choices).size, 2);
           assert.ok(quiz.choices.includes(quiz.answer));
-          for (const { id, cost } of hand.choices) {
+          for (const { id, cost, wager, refund } of hand.choices) {
             assert.ok(cost <= hand.left && cost - hand.price <= hand.opponentLeft);
             if (variant !== 'holdem') assert.ok(cost <= hand.pot + 2 * hand.price);
             if (id === 'bet' || id === 'raise') {
-              assert.ok(cost === hand.left || cost - hand.price >= Math.max(2, hand.price));
+              assert.ok(wager === hand.left || wager - hand.price >= Math.max(2, hand.price));
+              assert.ok(wager <= hand.left);
+              assert.equal(cost + refund, wager);
+              if (refund) assert.equal(cost - hand.price, hand.opponentLeft);
+              if (hand.plo) assert.ok(wager <= hand.pot + 2 * hand.price);
             }
             walk([...moves, id]);
           }
@@ -94,4 +100,47 @@ test('uneven stacks stay balanced through every branch and cannot reveal cards b
       }
     }
   }
+});
+
+test('one chip behind still permits a full bet, with the unmatched chip returned before payout', () => {
+  for (const variant of ['holdem', 'plo', 'plo5']) {
+    for (const players of [2, 3]) {
+      for (const lang of ['en', 'es', 'pt']) {
+        const setup = { players, variant, seat: 'bb', stack: 100, opponentStack: 5, thirdStack: 4 };
+        const play = moves => practiceTable('cash-003', 0, moves, lang, setup);
+        const hand = play(['call']);
+        const bet = hand.choices.find(c => c.id === 'bet');
+        assert.ok(bet);
+        assert.deepEqual([bet.wager, bet.cost, bet.refund], [2, 1, 1]);
+        const final = play(['call', 'bet']);
+        const step = final.history.at(-1);
+        assert.equal(step.refund, step.response === 'fold' ? 2 : 1);
+        assert.match(step.feedback, /returned|devuelve|devolução/i);
+        assert.equal(final.left + final.opponentLeft + (final.thirdLeft || 0), players === 3 ? 109 : 105);
+        if (players === 3) {
+          assert.deepEqual(final.invested, [5, 5, 4]);
+          assert.deepEqual(final.pots.map(p => p.amount), [12, 2]);
+        }
+        const questions = Array.from({ length: 4 }, (_, i) => practiceQuestion(hand, i, lang));
+        assert.ok(questions.some(q => q.answer === '95' && q.why.includes('96 − 2 + 1')));
+        assert.ok(questions.some(q => q.answer === (players === 3 ? '14' : '10')));
+        assert.ok(questions.every(q => new Set(q.choices).size === 2));
+      }
+    }
+  }
+});
+
+test('a fold returns the full unmatched bet and a short call returns only the excess', () => {
+  const setup = { seat: 'bb', stack: 100, opponentStack: 5 };
+  const folded = practiceTable('cash-003', 0, ['call', 'bet'], 'en', setup);
+  assert.equal(folded.outcome, 'rivalFold');
+  assert.deepEqual([folded.left, folded.opponentLeft], [104, 1]);
+  assert.equal(folded.history.at(-1).refund, 2);
+  const called = practiceTable('cash-003', 0, ['raise'], 'en', setup);
+  assert.equal(called.history[0].refund, 1);
+  assert.equal(called.history[0].cost, 3);
+  assert.equal(called.history[0].wager, 4);
+  assert.match(called.history[0].feedback, /pot is 10/);
+  assert.equal(called.left + called.opponentLeft, 105);
+  assert.equal(called.board.length, 5);
 });

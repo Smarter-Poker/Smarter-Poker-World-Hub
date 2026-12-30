@@ -208,5 +208,13 @@ test('Portuguese controls replay the same deal, expose the side pot and rotate o
   click('Desfazer jogada');
   assert.equal(cardCount(), 4);
   assert.equal(nodes('select')[1].props.value, 'mixed');
+  act(() => nodes('select')[0].props.onChange({ target: { value: 'bb' } }));
+  act(() => nodes('input').filter(node => node.props.type === 'text')[1].props.onChange({ target: { value: '5' } }));
+  click('Repetir distribuição');
+  click('Pagar 2');
+  click('Apostar 2');
+  assert.ok(nodes('p').some(p => p.children.join('').includes('Devolução da parte não paga (1)')));
+  assert.ok(nodes('p').some(p => p.children.join('').includes('Pote principal 15')));
+  assert.ok(!nodes('p').some(p => p.children.join('').includes('Pote lateral')));
   act(() => tree.unmount());
 });

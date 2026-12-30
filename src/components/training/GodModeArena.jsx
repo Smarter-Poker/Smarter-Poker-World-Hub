@@ -1512,10 +1512,15 @@ function GodModeArenaInner({
               fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
-            {isAuthError ? 'Sign In Required' : awaitingReview ? 'Questions Under Review' : savedSessionUnavailable ? 'Saved Session Unavailable' : 'Connection Error'}
+            {pt
+              ? (isAuthError ? 'Entre para jogar' : awaitingReview ? 'Perguntas em revisão' : savedSessionUnavailable ? 'Sessão salva indisponível' : 'Erro de conexão')
+              : isAuthError ? 'Sign In Required' : awaitingReview ? 'Questions Under Review' : savedSessionUnavailable ? 'Saved Session Unavailable' : 'Connection Error'}
           </h2>
           <p role="alert" style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
-            {isAuthError
+            {pt && isAuthError ? 'Entre para treinar e acompanhar seu progresso.'
+              : pt && awaitingReview ? 'As mãos deste jogo estão em revisão. Escolha outro jogo por enquanto.'
+              : pt && savedSessionUnavailable ? 'Não foi possível retomar esta sessão.'
+              : isAuthError
               ? 'You need to be signed in to access GTO training. Sign in to track your progress and compete on leaderboards.'
               : awaitingReview
                 ? 'This Game Is Waiting For Individually Reviewed Questions. Each Hand Must Pass Its Poker, Accounting, And Answer Review Before You Can Play It.'
@@ -1541,12 +1546,12 @@ function GodModeArenaInner({
                   fontSize: 14,
                 }}
               >
-                Sign In
+                {pt ? 'Entrar' : 'Sign In'}
               </button>
             )}
             {!isAuthError && !awaitingReview && (
               <button type="button" className="sd-button sd-primary" onClick={savedSessionUnavailable ? retryLevel : handleRetryLoad}>
-                {savedSessionUnavailable ? 'Start a new session' : 'Try Again'}
+                {pt ? (savedSessionUnavailable ? 'Iniciar nova sessão' : 'Tentar de novo') : savedSessionUnavailable ? 'Start a new session' : 'Try Again'}
               </button>
             )}
             <button
@@ -4345,6 +4350,24 @@ function GodModeArenaInner({
     </div>
   ) : null;
 
+  const missingHand = currentQuestion ? null : transitionNotice || answerSaveNotice || (
+    <div style={{ margin: 'auto', textAlign: 'center', color: '#f2f7ff', padding: 16 }}>
+      <p role="status">
+        {loading
+          ? (pt ? 'Carregando a mão…' : 'Loading hand…')
+          : (pt ? 'Mão indisponível.' : 'Hand unavailable.')}
+      </p>
+      {!loading && (
+        <button type="button" className="sd-button sd-primary" onClick={handleRetryLoad}>
+          {pt ? 'Tentar de novo' : 'Try Again'}
+        </button>
+      )}
+      {hasFullScreenUI && (
+        <button type="button" className="sd-button" onClick={onExit}>{exitLabelText}</button>
+      )}
+    </div>
+  );
+
   if (hasFullScreenUI) {
     return (
       <div className="sp-arena-shell smarterdesign" style={styles.fullScreenContainer}>
@@ -5091,7 +5114,7 @@ function GodModeArenaInner({
                 {answerSaveNotice}
                 {transitionNotice}
                 </>
-              ) : null}
+              ) : missingHand}
             </motion.div>
           )}
         </AnimatePresence>
@@ -5198,24 +5221,24 @@ function GodModeArenaInner({
           {answerSaveNotice}
           {transitionNotice}
           </>
-        ) : null}
+        ) : missingHand}
       </div>
 
       <div style={styles.footer}>
         <div style={styles.footerStat}>
-          <span style={{ color: '#94a3b8' }}>EV Loss:</span>
+          <span style={{ color: '#94a3b8' }}>{pt ? 'Perda de EV:' : 'EV Loss:'}</span>
           <span style={{ color: measuredEVDecisions > 0 ? '#ef4444' : '#94a3b8', fontWeight: 'bold', marginLeft: 6 }}>
-            {measuredEVDecisions > 0 ? `-${measuredTotalEVLoss.toFixed(1)} BB` : '- Unmeasured'}
+            {measuredEVDecisions > 0 ? `-${measuredTotalEVLoss.toFixed(1)} BB` : pt ? 'Sem medição' : '- Unmeasured'}
           </span>
         </div>
         <div style={styles.footerStat}>
-          <span style={{ color: '#94a3b8' }}>Mistakes:</span>
+          <span style={{ color: '#94a3b8' }}>{pt ? 'Erros:' : 'Mistakes:'}</span>
           <span style={{ color: '#86daff', fontWeight: 'bold', marginLeft: 6 }}>
             {sessionMistakes}
           </span>
         </div>
         <div style={styles.footerStat}>
-          <span style={{ color: '#94a3b8' }}>Streak:</span>
+          <span style={{ color: '#94a3b8' }}>{pt ? 'Sequência:' : 'Streak:'}</span>
           <span style={{ color: '#fca5a5', fontWeight: 'bold', marginLeft: 6 }}>{streak}</span>
         </div>
       </div>

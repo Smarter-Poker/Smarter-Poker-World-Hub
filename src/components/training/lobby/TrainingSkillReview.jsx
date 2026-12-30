@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useAcademyPrefs, resolveCourseLang } from '../../../lib/academy/academyPrefs';
 import { placementGames, pokerDNA, skillLabel, skillId } from '../../../lib/training/skillReview.mjs';
+import { trainingPortugueseTitle } from '../../../lib/training/trainingPortugueseTitles.mjs';
 import styles from './TrainingSkillReview.module.css';
 
 const CoachCheck = lazy(() => import('./TrainingCoachCheck'));
@@ -73,7 +74,8 @@ export default function TrainingSkillReview({ sessions, onLearn, onPlay, lang })
 
   const { game, correct, total, breakdown, recall, review } = current;
   const repeated = breakdown?.repeated;
-  const title = game.exerciseTitle || game.name;
+  const displayTitle = item => (pt && trainingPortugueseTitle(item.id)) || item.exerciseTitle || item.name;
+  const title = displayTitle(game);
   const wait = review && review.interval - review.days;
   return (
     <section className={styles.panel} lang={language} aria-label={pt ? 'Guia do Jarvis' : es ? 'Guía de Jarvis' : 'Jarvis Coaching'} data-training-skill-review={game.id}>
@@ -82,7 +84,7 @@ export default function TrainingSkillReview({ sessions, onLearn, onPlay, lang })
         <select aria-label={pt ? 'Escolher exercício' : es ? 'Elegir ejercicio' : placement ? 'Choose Your First Drill' : 'Choose A Game To Review'}
           value={game.id} onChange={event => setSelection(event.target.value)}>
           {choices.map(row => <option key={row.game.id} value={row.game.id}>
-            {row.game.exerciseTitle || row.game.name}{placement ? '' : ` · ${row.correct}/${row.total}`}
+            {displayTitle(row.game)}{placement ? '' : ` · ${row.correct}/${row.total}`}
           </option>)}
         </select>
       )}

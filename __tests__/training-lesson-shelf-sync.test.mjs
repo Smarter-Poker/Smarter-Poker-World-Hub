@@ -248,3 +248,104 @@ test('lesson selection persists, ignores unknown values, and works with blocked 
   selectLanguage('en');
   assert.equal(seen.at(-1), 'es');
 });
+
+test('only the exact bookmark contents acknowledge a write, independent of object key order', async t => {
+  browser(t);
+  const owner = 'ack-test';
+  const desired = { saved: { 'cash-003': 2, 'cash-004': 0 }, last: 'cash-004' };
+  const current = { success: true, owner, revision: 3, shelf: { saved: {}, last: null } };
+  saveExample('cash-003', 2, owner);
+  saveExample('cash-004', 0, owner);
+  for (const shelf of [
+    current.shelf, { ...desired, last: 'cash-003' }, { ...desired, saved: { 'cash-003': 1, 'cash-004': 0 } },
+    { ...desired, saved: { ...desired.saved, 'cash-005': 1 } },
+  ]) {
+    resetPaceForTests();
+    const status = await syncShelf(owner, async (_, options) => response(options.body
+      ? { ...current, shelf, revision: 4 } : current));
+    assert.equal(status, 'error');
+    assert.deepEqual(readShelf(owner), desired);
+  }
+  resetPaceForTests();
+  let writes = 0;
+  const status = await syncShelf(owner, async (_, options) => {
+    if (!options.body) return response(current);
+    writes++;
+    assert.deepEqual(JSON.parse(options.body).shelf, desired);
+    return response({ ...current, revision: 4, shelf: { ...desired, saved: { 'cash-004': 0, 'cash-003': 2 } } });
+  });
+  assert.equal(writes, 1);
+  assert.equal(status, 'synced');
+  assert.deepEqual(readShelf(owner), desired);
+});
+
+test('direct lesson resumes once on first account read and leaves an answer in progress alone', async t => {
+  browser(t);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const ts = require('typescript');
+  const fileName = 'src/components/training/lobby/TrainingLesson.jsx';
+  const code = ts.transpileModule(readFileSync(new URL('../' + fileName, import.meta.url), 'utf8'), {
+    fileName, compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, allowJs: true },
+  }).outputText;
+  const game = { id: 'cash-003' };
+  const sample = index => ({ question: 'Prompt ' + index, facts: [], choices: ['yes', 'no'], answer: 'yes', principle: 'test' });
+  let release;
+  const imports = {
+    'lessonLanguage.mjs': { savedLanguage: () => 'en' },
+    academyPrefs: { useAcademyPrefs: () => [{}] },
+    'lessonShelf.mjs': { watchShelf, readShelf, saveExample },
+    authUtils: { authedFetch: () => new Promise(resolve => { release = resolve; }) },
+    'trainingSampleLessons.mjs': { trainingSampleLesson: () => sample(0) },
+    'trainingExtraExample.mjs': { extraCount: () => 3, trainingExtraExample: (_, __, i) => sample(i + 1) },
+    'formatQuestionPrompt.mjs': { formatTrainingQuestionPrompt: value => value },
+    'lessonVideos.json': { default: [] }, 'lucide-react': { X: () => null },
+    QuestionCardText: { default: ({ text }) => text },
+  };
+  const module = {};
+  new Function('require', 'exports', code)(name => name.startsWith('react') ? require(name)
+    : imports[name.split('/').at(-1)] || { default: () => null }, module);
+  for (const answered of [false, true]) {
+    const owner = 'direct-' + answered;
+    let tree;
+    act(() => { tree = create(React.createElement(module.default, { ownerId: owner, game })); });
+    const prompt = () => tree.root.findByProps({ id: 'training-sample-prompt' }).children[0].props.text;
+    const checked = () => tree.root.findAllByType('input')[0].props.checked;
+    assert.equal(prompt(), 'Prompt 0');
+    if (answered) act(() => tree.root.findAllByProps({ 'aria-pressed': false })[0].props.onClick());
+    await act(async () => {
+      release(response({ success: true, owner, revision: 3, shelf: { saved: { [game.id]: 2 }, last: game.id } }));
+      assert.equal(await syncShelf(owner, () => assert.fail('unexpected additional fetch')), 'synced');
+    });
+    assert.equal(prompt(), answered ? 'Prompt 0' : 'Prompt 2');
+    assert.equal(checked(), !answered);
+    if (answered) {
+      act(() => tree.root.findAllByType('button').find(button => button.children[0] === 'Next Example').props.onClick());
+      assert.equal(prompt(), 'Prompt 1');
+      assert.equal(readShelf(owner).saved[game.id], 2);
+    }
+    act(() => tree.unmount());
+  }
+});
+
+test('readback of a committed edit after a lost response does not write a second revision', async t => {
+  browser(t);
+  const owner = 'recovery';
+  let remote = { success: true, owner, revision: 0, shelf: { saved: {}, last: null } };
+  let writes = 0;
+  const fetch = async (_, options) => {
+    if (!options.body) return response(remote);
+    writes++;
+    remote = { success: true, ...JSON.parse(options.body), revision: remote.revision + 1 };
+    throw new Error('response lost');
+  };
+  saveExample('cash-003', 2, owner);
+  assert.equal(await syncShelf(owner, fetch), 'error');
+  resetPaceForTests();
+  assert.equal(await syncShelf(owner, fetch), 'synced');
+  assert.equal(writes, 1);
+  assert.deepEqual(readShelf(owner), remote.shelf);
+  remote = { ...remote, revision: 2, shelf: { saved: {}, last: null } };
+  assert.equal(await syncShelf(owner, fetch), 'synced');
+  assert.deepEqual(readShelf(owner), remote.shelf);
+});
