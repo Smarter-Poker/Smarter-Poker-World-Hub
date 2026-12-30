@@ -660,7 +660,7 @@ const VENUE_PLATE_TONES = {
     '3731': 'light',
     '3732': 'light',
     '3733': 'light',
-    '3734': 'art',
+    '3734': 'light',
     '3735': 'light',
     '3736': 'own',
 };

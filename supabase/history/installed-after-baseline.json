@@ -3769,6 +3769,12 @@
       "sha256": "b92ecfa4f8968e92c6e3d225830d528a4b28d0a1676bdba18f75d422659e0c79",
       "installedVersion": "20261230222905",
       "installedName": "pnm_diamond_social_club"
+    },
+    {
+      "path": "supabase/migrations/20261230224700_pnm_river_cities_logo.sql",
+      "sha256": "e53b602402cef6eba8a846925b3d27da50fb72343689ff3af7e59118d0d7cecd",
+      "installedVersion": "20261230223000",
+      "installedName": "pnm_river_cities_logo"
     }
   ]
 }
