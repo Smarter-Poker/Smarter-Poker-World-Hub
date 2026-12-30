@@ -1,29 +1,8 @@
 import React, { useMemo, useState } from 'react';
 
+import { budgetEntries, festivalAmount as parseMoneyValue } from '../../lib/poker-near-me/tripBudget.mjs';
+
 const BUDGET_PRESETS = [1000, 2500, 5000, 10000];
-
-function parseBuyIn(ev) {
-  const raw = ev?.buy_in ?? ev?.buyin ?? ev?.main_event_buyin ?? 0;
-  const n = Number(String(raw).replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-function parseGtd(ev) {
-  const raw = ev?.guarantee ?? ev?.guaranteed ?? ev?.main_event_guaranteed ?? 0;
-  const n = Number(String(raw).replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-function parseMoneyValue(raw) {
-  if (raw == null) return 0;
-  const str = String(raw).replace(/[$,\s]/g, '').toLowerCase();
-  const kMatch = str.match(/^(\d+(?:\.\d+)?)k$/);
-  if (kMatch) return Math.round(Number(kMatch[1]) * 1000);
-  const mMatch = str.match(/^(\d+(?:\.\d+)?)m$/);
-  if (mMatch) return Math.round(Number(mMatch[1]) * 1000000);
-  const n = Number(str.replace(/[^\d.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-}
 
 function parseBuyInRange(rangeStr) {
   if (!rangeStr) return [];
@@ -31,63 +10,38 @@ function parseBuyInRange(rangeStr) {
   return matches.map(parseMoneyValue).filter((n) => n > 0).sort((a, b) => a - b);
 }
 
-/**
- * Interactive Festival Trip Budget & Event-Count Estimator.
- * Lets players pick a buy-in roll and see how many published series/tour events fit
- * plus the combined guaranteed prize pool across those events.
- * Supports both per-event schedules and tour/series metadata fallbacks.
- */
-export default function FestivalBudgetEstimator({ events = [], metadata = null, title = 'Festival Trip Budget Estimator' }) {
+export default function FestivalBudgetEstimator({ events = [], metadata = null, currency = 'USD', title = 'Festival Trip Budget Estimator' }) {
+  const currencyCode = /^[A-Z]{3}$/.test(currency) ? currency : 'USD';
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format;
   const [buyinRoll, setBuyinRoll] = useState(2500);
   const [travelBudget, setTravelBudget] = useState(600);
 
+  const [lodging, setLodging] = useState(0);
+  const [extras, setExtras] = useState(0);
+  const expenses = Number(travelBudget) + Number(lodging) + Number(extras);
   const stats = useMemo(() => {
-    const priced = (Array.isArray(events) ? events : [])
-      .map((e) => ({ ev: e, buyin: parseBuyIn(e), gtd: parseGtd(e) }))
-      .filter((x) => x.buyin > 0)
-      .sort((a, b) => a.buyin - b.buyin);
-
-    if (priced.length > 0) {
-      let remaining = buyinRoll;
-      let count = 0;
-      let totalBuyins = 0;
-      let totalGtd = 0;
-
-      for (const item of priced) {
-        if (item.buyin <= remaining) {
-          remaining -= item.buyin;
-          count += 1;
-          totalBuyins += item.buyin;
-          totalGtd += item.gtd;
-        }
-      }
-
+    const priced = budgetEntries(events, buyinRoll, currencyCode);
+    if (Array.isArray(events) && events.length) {
       return {
-        mode: 'events',
-        totalPriced: priced.length,
-        playableCount: count,
-        totalBuyins,
-        totalGtd,
-        totalTripCost: totalBuyins + travelBudget,
-        mainCovered: null,
-        stopsCount: 0,
+        ...priced, mode: 'events', totalGtd: priced.highestGtd,
+        totalTripCost: priced.totalBuyins + expenses, stopsCount: 0,
       };
     }
 
     if (!metadata || typeof metadata !== 'object') {
-      return { mode: 'none', totalPriced: 0, playableCount: 0, totalBuyins: 0, totalGtd: 0, totalTripCost: travelBudget, mainCovered: null, stopsCount: 0 };
+      return { mode: 'none', totalPriced: 0, playableCount: 0, totalBuyins: 0, totalGtd: 0, totalTripCost: expenses, mainCovered: null, stopsCount: 0 };
     }
 
     const rangeVals = parseBuyInRange(metadata.buyInRange);
     const minBuyin = parseMoneyValue(metadata.buyinMin) || rangeVals[0] || 0;
-    const mainBuyin = parseMoneyValue(metadata.mainEventBuyin) || parseMoneyValue(metadata.buyinMax) || rangeVals[rangeVals.length - 1] || 0;
+    const mainBuyin = parseMoneyValue(metadata.mainEventBuyin);
     const totalGtd = parseMoneyValue(metadata.totalGuaranteed);
     const stopsCount = Array.isArray(metadata.stops) ? metadata.stops.length : Number(metadata.stopsCount || 0);
     const eventCount = Number(metadata.eventCount || 0);
     const unitBuyin = minBuyin || mainBuyin || 0;
-    const playableEst = unitBuyin > 0 ? Math.floor(buyinRoll / unitBuyin) : 0;
+    const playableEst = unitBuyin > 0 ? Math.floor(Number(buyinRoll) * 100 / Math.round(unitBuyin * 100)) : 0;
     const cappedPlayable = eventCount > 0 ? Math.min(playableEst, eventCount) : playableEst;
-    const estBuyins = unitBuyin > 0 ? cappedPlayable * unitBuyin : 0;
+    const estBuyins = unitBuyin > 0 ? cappedPlayable * Math.round(unitBuyin * 100) / 100 : 0;
 
     return {
       mode: (unitBuyin > 0 || stopsCount > 0 || totalGtd > 0 || eventCount > 0) ? 'metadata' : 'none',
@@ -95,13 +49,13 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
       playableCount: cappedPlayable,
       totalBuyins: estBuyins,
       totalGtd,
-      totalTripCost: (estBuyins || buyinRoll) + travelBudget,
+      totalTripCost: estBuyins + expenses,
       mainCovered: mainBuyin > 0 ? buyinRoll >= mainBuyin : null,
       mainBuyin,
       minBuyin,
       stopsCount,
     };
-  }, [events, metadata, buyinRoll, travelBudget]);
+  }, [events, metadata, buyinRoll, expenses, currencyCode]);
 
   if (stats.mode === 'none') return null;
 
@@ -114,7 +68,7 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
         padding: '14px 16px',
         borderRadius: '12px',
         border: '1px solid rgba(56, 189, 248, 0.3)',
-        background: 'rgba(15, 23, 42, 0.88)',
+        background: 'linear-gradient(145deg,#172e48,#081423 70%)', boxShadow: 'inset 0 1px 0 #ffffff20,0 10px 24px #0004',
         color: '#f8fafc',
       }}
     >
@@ -144,7 +98,7 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
                 cursor: 'pointer',
               }}
             >
-              ${amt.toLocaleString()} Roll
+              {money(amt)} Roll
             </button>
           ))}
           {[0, 600, 1500].map((tr) => (
@@ -165,12 +119,29 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
                 cursor: 'pointer',
               }}
             >
-              {tr === 0 ? 'Local ($0 Travel)' : `+$${tr.toLocaleString()} Travel`}
+              {tr === 0 ? 'Local trip' : `+${money(tr)} Travel`}
             </button>
           ))}
         </div>
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(125px,1fr))', gap: 10, marginBottom: 12 }}>
+        {[['Entry limit', buyinRoll, setBuyinRoll], ['Travel', travelBudget, setTravelBudget],
+          ['Lodging', lodging, setLodging], ['Other costs', extras, setExtras]].map(([label, value, update]) => (
+          <label key={label} style={{ color: '#bfdbfe', fontSize: 13 }}>
+            {label} ({currencyCode})
+            <input inputMode="numeric" value={value} onChange={e => {
+              if (/^\d{0,7}$/.test(e.target.value)) update(e.target.value === '' ? '' : Number(e.target.value));
+            }} onBlur={() => { if (value === '') update(0); }}
+              style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 44, marginTop: 4,
+                fontSize: 16, background: '#050f20', color: '#fff', borderRadius: 9, padding: 10, border: '1px solid #365376' }} />
+          </label>
+        ))}
+      </div>
+      <p aria-live="polite" style={{ fontSize: 13, color: '#c6e3ff' }}>
+        {stats.mode === 'events' ? 'Lowest priced entries in this currency first. Check flight times for conflicts.' : 'Estimate based on published prices. Check the event schedule before booking.'}
+        {' '}Estimated entries {money(stats.totalBuyins)} · Other expenses {money(expenses)}
+      </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
         <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)' }}>
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>
@@ -180,26 +151,26 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
             {stats.mode === 'events'
               ? `${stats.playableCount} Of ${stats.totalPriced}`
               : stats.mainBuyin > 0
-                ? (stats.mainCovered ? `Covers $${stats.mainBuyin.toLocaleString()} Main` : `${stats.playableCount} Side Entries`)
+                ? (stats.mainCovered ? `Covers ${money(stats.mainBuyin)} Main` : `${stats.playableCount} Side Entries`)
                 : `${stats.playableCount} Entries`}
           </div>
         </div>
         <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)' }}>
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-            {stats.totalGtd > 0 ? 'Combined Guarantees' : stats.stopsCount > 0 ? 'Published Tour Stops' : 'Combined Guarantees'}
+            {stats.totalGtd > 0 ? (stats.mode === 'events' ? 'Largest Selected Guarantee' : 'Published Guarantee') : stats.stopsCount > 0 ? 'Published Tour Stops' : 'Guarantee'}
           </div>
           <div style={{ fontSize: '20px', fontWeight: 800, color: '#34d399' }}>
             {stats.totalGtd > 0
-              ? `$${stats.totalGtd.toLocaleString()}`
+              ? `${money(stats.totalGtd)}`
               : stats.stopsCount > 0
                 ? `${stats.stopsCount} Stops`
-                : 'Published At Floor'}
+                : 'Unconfirmed'}
           </div>
         </div>
         <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)' }}>
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>Est. Total Trip Outlay</div>
           <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-            ${stats.totalTripCost.toLocaleString()}
+            {money(stats.totalTripCost)}
           </div>
         </div>
         <div
@@ -209,11 +180,11 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>Break-Even &amp; Risk Profile</div>
           <div style={{ fontSize: '15px', fontWeight: 800, color: '#7dd3fc' }}>
             {stats.totalTripCost > 0
-              ? `$${stats.totalTripCost.toLocaleString()} Cash To Break Even`
-              : 'Local Grinder Session'}
+              ? `${money(stats.totalTripCost)} Cash To Break Even`
+              : 'No costs selected'}
           </div>
           <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
-            {buyinRoll >= 5000 ? 'Conservative Multi-Bullet Roll' : buyinRoll >= 2500 ? 'Balanced Weekend Stop Roll' : 'Shot-Taking Single-Bullet Roll'}
+            {stats.playableCount ? 'Reentries and unlisted fees can increase this estimate.' : 'No priced entries included. Only expenses are counted.'}
           </div>
         </div>
       </div>

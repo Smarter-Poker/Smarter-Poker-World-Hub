@@ -1,3 +1,5 @@
+import { formatPokerMoney, inferCurrencyForEvent } from './currencyFormat.mjs';
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import { hasContinuousHours } from './venueHours.mjs';
 /**
  * Tournament Value, Late-Reg Countdown & Venue Visitor Guidance Helpers.
@@ -390,57 +392,73 @@ export function extractVenueAmenities(venue) {
   return chips;
 }
 
-/**
- * Detect same-day / overlapping start-time conflicts in a player's personal festival itinerary.
- */
+// A selected festival may have no venue timezone. In that case keep its wall
+// times floating, never silently interpreting them in the device's timezone.
+function festivalSlot(event) {
+  const day = String(event?.start_date || event?.event_date || '').trim().split('T')[0];
+  if (!hasPublishedTournamentDate({ event_date: day, flags: event?.flags }) || event.is_active === false ||
+      event.cancelled || event.canceled || event.flags?.cancelled || event.flags?.canceled ||
+      /^(?:cancell?ed|postponed|suspended)$/i.test(String(event.status || '').trim())) return null;
+  const midnight = Date.parse(day + 'T00:00:00Z');
+  const minutes = parseTimeToMinutes(event.start_time);
+  const zone = event.timezone || event.venue_timezone || event.venue?.timezone;
+  const wall = minutes == null ? NaN : midnight + minutes * MINUTE;
+  const start = zone && Number.isFinite(wall) ? tournamentStartInstant(zone, wall) : wall;
+  if (!Number.isFinite(start)) return { day, midnight, event };
+  const duration = Number(event.duration_minutes);
+  const estimated = !/^\d+$/.test(String(event.duration_minutes)) || duration <= 0 ||
+    start + duration * MINUTE >= Date.UTC(10000, 0, 1);
+  // Use the same explicit planning estimate for the preview and download.
+  const end = start + (estimated ? 240 : duration) * MINUTE;
+  return { day, start, end, estimated, zoned: Boolean(zone), event };
+}
+
 export function detectItineraryConflicts(events = []) {
   const list = Array.isArray(events) ? events : [];
-  const byDate = new Map();
+  const slots = list.map(festivalSlot).filter(Boolean);
+  const timed = slots.filter(slot => slot.start != null).sort((a, b) => a.start - b.start);
   const conflictIds = new Set();
   const conflictPairs = [];
-
-  for (let i = 0; i < list.length; i += 1) {
-    const evt = list[i];
-    const dateKey = String(evt?.start_date || evt?.event_date || '').slice(0, 10);
-    if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
-    if (!byDate.has(dateKey)) byDate.set(dateKey, []);
-    byDate.get(dateKey).push(evt);
-  }
-
-  for (const [dateKey, dayEvents] of byDate.entries()) {
-    if (dayEvents.length < 2) continue;
-    for (let i = 0; i < dayEvents.length; i += 1) {
-      for (let j = i + 1; j < dayEvents.length; j += 1) {
-        const a = dayEvents[i];
-        const b = dayEvents[j];
-        const ma = parseTimeToMinutes(a.start_time);
-        const mb = parseTimeToMinutes(b.start_time);
-        const overlap = ma === null || mb === null || Math.abs(ma - mb) < 180;
-        if (overlap) {
-          if (a.id != null) conflictIds.add(String(a.id));
-          if (b.id != null) conflictIds.add(String(b.id));
-          conflictPairs.push({
-            date: dateKey,
-            a: a.event_name || a.name || a.tournament_name || 'Event A',
-            b: b.event_name || b.name || b.tournament_name || 'Event B',
-          });
-        }
-      }
+  const floating = timed.some(slot => !slot.zoned);
+  const mixedZones = floating && timed.some(slot => slot.zoned);
+  for (let i = 0; i < timed.length; i += 1) {
+    const first = timed[i];
+    for (let j = i + 1; j < timed.length && timed[j].start < first.end; j += 1) {
+      const second = timed[j];
+      if (first.zoned !== second.zoned) continue;
+      const a = first.event;
+      const b = second.event;
+      if (a.id != null) conflictIds.add(String(a.id));
+      if (b.id != null) conflictIds.add(String(b.id));
+      conflictPairs.push({
+        date: first.day,
+        secondDate: second.day,
+        a: a.event_name || a.name || a.tournament_name || 'Event A',
+        b: b.event_name || b.name || b.tournament_name || 'Event B',
+      });
     }
   }
+  return {
+    conflictIds, conflictPairs, hasConflicts: conflictPairs.length > 0,
+    plannedEvents: slots.map(slot => slot.event),
+    floating, mixedZones, untimedCount: slots.length - timed.length,
+    excludedCount: list.length - slots.length, estimated: timed.some(slot => slot.estimated),
+  };
+}
 
-  return { conflictIds, conflictPairs, hasConflicts: conflictPairs.length > 0 };
+function festivalStamp(ms, zoned) {
+  return new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '') + (zoned ? 'Z' : '');
 }
 
 /**
  * Generate a standalone RFC 5545 .ics string for a player's personal festival itinerary.
  */
-export function buildItineraryIcs(title, events = []) {
+export function buildItineraryIcs(title, events = [], currency = null) {
   const clean = (s) => String(s || '')
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n')
+    .replace(/\r\n|[\r\n]/g, '\\n')
     .trim();
 
   const lines = [
@@ -454,31 +472,29 @@ export function buildItineraryIcs(title, events = []) {
 
   for (let idx = 0; idx < (events || []).length; idx += 1) {
     const evt = events[idx];
-    const dateKey = String(evt?.start_date || evt?.event_date || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
-    const ymd = dateKey.replace(/-/g, '');
-    const mins = parseTimeToMinutes(evt.start_time);
+    const slot = festivalSlot(evt);
+    if (!slot) continue;
+    const ymd = slot.day.replace(/-/g, '');
     const summary = evt.event_name || evt.tournament_name || evt.name || 'Poker Event';
     const location = evt.venue_name || evt.venue || evt.location || '';
-    const buyinPart = evt.buy_in ? `Buy-In: $${Number(evt.buy_in).toLocaleString('en-US')}` : '';
+    const money = { currency: currency || inferCurrencyForEvent(evt) };
+    const buyinPart = Number(evt.buy_in) > 0 ? `Buy-In: ${formatPokerMoney(evt.buy_in, money)}` : '';
     const gtdVal = evt.guarantee || evt.guaranteed;
-    const gtdPart = gtdVal ? `Guaranteed: $${Number(gtdVal).toLocaleString('en-US')}` : '';
-    const desc = [buyinPart, gtdPart, evt.game_type ? `Game: ${evt.game_type}` : ''].filter(Boolean).join(' | ');
+    const gtdPart = Number(gtdVal) > 0 ? `Guaranteed: ${formatPokerMoney(gtdVal, money)}` : '';
+    const timing = slot.start == null ? 'Confirm Start Time' : slot.estimated ? 'Estimated Duration: 4 Hours' : '';
+    const clock = slot.start != null && !slot.zoned ? 'Venue local time (time zone unconfirmed)' : '';
+    const desc = [timing, clock, buyinPart, gtdPart, evt.game_type ? `Game: ${evt.game_type}` : ''].filter(Boolean).join(' | ');
 
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:itinerary-${clean(evt.id || idx)}-${ymd}@smarter.poker`);
     lines.push(`DTSTAMP:${dtstamp}`);
-    if (mins !== null) {
-      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-      const mm = String(mins % 60).padStart(2, '0');
-      const endMins = Math.min(23 * 60 + 59, mins + 240);
-      const eh = String(Math.floor(endMins / 60)).padStart(2, '0');
-      const em = String(endMins % 60).padStart(2, '0');
-      lines.push(`DTSTART:${ymd}T${hh}${mm}00`);
-      lines.push(`DTEND:${ymd}T${eh}${em}00`);
+    if (slot.start != null) {
+      lines.push(`DTSTART:${festivalStamp(slot.start, slot.zoned)}`);
+      lines.push(`DTEND:${festivalStamp(slot.end, slot.zoned)}`);
     } else {
       lines.push(`DTSTART;VALUE=DATE:${ymd}`);
-      lines.push(`DTEND;VALUE=DATE:${ymd}`);
+      lines.push(`DTEND;VALUE=DATE:${festivalStamp(slot.midnight + DAY, false).slice(0, 8)}`);
+      lines.push('TRANSP:TRANSPARENT');
     }
     lines.push(`SUMMARY:${clean(summary)}`);
     if (location) lines.push(`LOCATION:${clean(location)}`);

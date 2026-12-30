@@ -1244,6 +1244,84 @@ class PrivateDiscoveryTests(unittest.TestCase):
             self.assertEqual(review.summary["directories"]["pokeratlas"]["unavailable"],["TX"])
             self.assertEqual(self.read("SELECT last_success FROM directory_checks WHERE state='TX' AND source='pokeratlas'"),stamp)
 
+    def test_directory_login_pauses_only_blocked_host_and_resumes_skipped_states(self):
+        session = mock.Mock()
+        def fetch(url,**kwargs):
+            if url.startswith(scraper.CHIPGUIDE_STATE):
+                return mock.Mock(url="https://chipguide.themogh.org/cg_logon.php",status=200,body=b"login")
+            state = next(st for st,u in scraper.PA_STATE_DIRECTORIES.items() if u == url)
+            return mock.Mock(url=url,status=200,body=self.directory_fixture(state).encode())
+        session.fetch.side_effect = fetch
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]*2),
+              mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",2)):
+            for state in ("TX","CA"):
+                review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.scan_directories(session)
+                stats = review.summary["directories"]
+                self.assertEqual(stats["status"],"degraded")
+                self.assertEqual(stats["chipguide"]["paused"],"login_required")
+                self.assertEqual(stats["chipguide"]["attempted"],1)
+                self.assertEqual(stats["chipguide"]["unavailable"],[state])
+                self.assertEqual(stats["pokeratlas"]["read"],2)
+        self.assertEqual(self.read("SELECT count(*) FROM directory_checks WHERE source='pokeratlas'"),[(4,)])
+        self.assertEqual(self.read("SELECT last_error,last_success,retry_after FROM directory_checks WHERE source='chipguide'"),
+                         [("login_required",None,None)]*2)
+
+    def test_transient_retry_once_after_cooldown_retains_original_rotation(self):
+        session = mock.Mock()
+        tx = scraper.PA_STATE_DIRECTORIES["TX"]
+        def fetch(url,**kwargs):
+            if url.startswith(scraper.CHIPGUIDE_STATE):
+                return mock.Mock(url=url,status=200,body=self.chip_fixture(code=url[-2:]).encode())
+            if url == tx:
+                raise TimeoutError()
+            state = next(st for st,u in scraper.PA_STATE_DIRECTORIES.items() if u == url)
+            return mock.Mock(url=url,status=200,body=self.directory_fixture(state).encode())
+        session.fetch.side_effect = fetch
+        self.path.mkdir()
+        self.read("""CREATE TABLE directory_checks (state TEXT,source TEXT,source_url TEXT,last_attempt TEXT,
+                  last_success TEXT,last_hash TEXT,rooms INTEGER,PRIMARY KEY(state,source))""")
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]*4),
+              mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",1)):
+            def cycle():
+                review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.scan_directories(session)
+                return review.summary["directories"]["pokeratlas"]
+            self.assertEqual(cycle()["failures"],{"TX":"timeout"})
+            initial = self.read("SELECT last_regular FROM directory_checks WHERE source='pokeratlas' AND state='TX'")
+            self.assertNotIn("retried",cycle())
+            self.read("UPDATE directory_checks SET retry_after='2000' WHERE retry_after IS NOT NULL")
+            self.assertEqual(cycle()["retried"],["TX"])
+            self.assertNotIn("retried",cycle())
+            self.assertEqual(self.read("SELECT last_regular FROM directory_checks WHERE source='pokeratlas' AND state='TX'"),initial)
+            self.assertEqual(self.read("SELECT count(*) FROM directory_checks WHERE source='pokeratlas'"),[(4,)])
+
+    def test_pending_catalog_recheck_preserves_dismissal_and_matches_season_tour(self):
+        for prefix in ("2026-27","2026–2027","2026/27"):
+            self.assertEqual(scraper._tour_label(prefix+" WSOP Circuit Danville"),"WSOP Circuit")
+        tours = self.tours + [{"tour_name":"WSOP Circuit","tour_code":"WSOPC"}]
+        rooms = self.rooms + [{"name":"New Poker Club","state":"TX","city":"Dallas"}]
+        with mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours,rooms,tours]):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.record([self.row,{**self.row,"city":"Austin"},{**self.row,"city":"Houston"}])
+            self.read("UPDATE candidates SET name='2026-27 WSOP Circuit',identity='2026 27 wsop circuit' WHERE kind='tour'")
+            self.read("UPDATE candidates SET status='dismissed' WHERE city='Austin'")
+            rooms.append({"name":"New Poker Club","state":"TX","city":"Austin"})
+            again = scraper.SeriesDiscoveryReview(False,self.path)
+            again.record([{**self.row,"name":"2026-27 WSOP Circuit Danville","venue_name":"TBD"}])
+            self.assertEqual(self.read("SELECT kind,city,status FROM candidates ORDER BY kind,city"),[
+                ("tour","Houston","matched"),("venue","Austin","dismissed"),
+                ("venue","Dallas","matched"),("venue","Houston","pending")])
+
+    def test_legacy_tour_dismissal_is_not_requeued_under_seasonless_key(self):
+        with mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]*2):
+            scraper.SeriesDiscoveryReview(False,self.path).record([self.row])
+            self.read("""UPDATE candidates SET status='dismissed',identity='2026 27 pokeratlas tour',
+                      name='2026-27 PokerAtlas Tour' WHERE kind='tour'""")
+            scraper.SeriesDiscoveryReview(False,self.path).record([self.row])
+            self.assertEqual(self.read("SELECT identity,status FROM candidates WHERE kind='tour'"),
+                             [("2026 27 pokeratlas tour","dismissed")])
+
     def test_daemon_discovery_runs_before_a_no_work_exit_without_public_writes(self):
         year = self.today.year + 1
         card = f"""<a href="/poker-tournament-series/2026-new-poker-club-dallas-2026">
