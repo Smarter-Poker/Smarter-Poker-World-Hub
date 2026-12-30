@@ -235,6 +235,12 @@ export default function ChopCalculatorPage({
 
   const isEmbed = isEmbedQuery(router.query?.embed);
 
+  const chopHomeGameHandoffHref = useMemo(() => {
+    const estimatedBuyIn = Math.max(10, Math.round(dealMetrics.totalPrizePool / Math.max(2, dealMetrics.safeCount)));
+    const handoffTitle = `${dealMetrics.safeCount}-Handed Final Table Chop Night`;
+    return `/start/home-game?players=${encodeURIComponent(String(dealMetrics.safeCount))}&buyIn=${encodeURIComponent(String(estimatedBuyIn))}&title=${encodeURIComponent(handoffTitle)}`;
+  }, [dealMetrics.safeCount, dealMetrics.totalPrizePool]);
+
   const directAnswer = (
     <p className="sd-tool-lead">
       <strong>Direct Answer:</strong> An <strong>Independent Chip Model (ICM) Chop</strong> Recursively Computes Each Seat Exact Probability Of Finishing In Every Remaining Payout Spot Using The Malmuth-Harville Theorem, Whereas A <strong>Linear Chip Chop</strong> Awards Everyone Last-Place Money And Splits The Surplus Strictly By Chip Percentage. Adding A <strong>10% Winner Save Amount</strong> Locks Up Immediate Equity While Preserving Championship Competition.
@@ -533,31 +539,33 @@ export default function ChopCalculatorPage({
               aria-label="Home Game And Bar League Live TD Kit"
               data-vertical="home_games"
             >
-              <h2 className="sd-section-title">
-                Run Your Next Final Table With A Live Smart-TV Blind Clock &amp; QR Table-Tent
-              </h2>
-              <p className="sd-tool-readout">
-                Project Synchronized Blinds, Antes, And Final-Table Payouts On Any Smart TV And Track Recurring League Points Automatically At Zero Cost.
-              </p>
-              <div className="sd-tool-links">
-                <Link
-                  href={buildInternalBridgeHref('/start/home-game', 'chop-calculator')}
-                  className="sd-button sd-primary"
-                >
-                  Launch Home Game TV Clock &amp; QR Kit
-                </Link>
-                <Link
-                  href={buildInternalBridgeHref('/start/charity-poker', 'chop-calculator')}
-                  className="sd-button"
-                >
-                  Plan Charity Poker Fundraiser
-                </Link>
-                <Link
-                  href={buildInternalBridgeHref('/start/bar-league', 'chop-calculator')}
-                  className="sd-button"
-                >
-                  Launch Bar &amp; Pub Poker League Suite
-                </Link>
+              <div className="sd-card">
+                <h2 className="sd-section-title">
+                  Run Your Next {dealMetrics.safeCount}-Handed Final Table With A Live Smart-TV Blind Clock &amp; QR Table-Tent
+                </h2>
+                <p className="sd-tool-readout">
+                  Project Synchronized Blinds, Antes, And Final-Table Payouts On Any Smart TV And Track Recurring League Points Automatically At Zero Cost.
+                </p>
+                <div className="sd-tool-links">
+                  <Link
+                    href={chopHomeGameHandoffHref}
+                    className="sd-button sd-primary"
+                  >
+                    Launch This Setup On A Live TV Clock &amp; Printable QR Tents
+                  </Link>
+                  <Link
+                    href={buildInternalBridgeHref('/start/charity-poker', 'chop-calculator')}
+                    className="sd-button"
+                  >
+                    Plan Charity Poker Fundraiser
+                  </Link>
+                  <Link
+                    href={buildInternalBridgeHref('/start/bar-league', 'chop-calculator')}
+                    className="sd-button"
+                  >
+                    Launch Bar &amp; Pub Poker League Suite
+                  </Link>
+                </div>
               </div>
             </section>
 

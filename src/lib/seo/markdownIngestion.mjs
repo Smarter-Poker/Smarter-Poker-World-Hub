@@ -4774,3 +4774,51 @@ export function renderVenueCompareMarkdown(venues = [], { isCustomComparison = f
   lines.push('', 'Source: Smarter.Poker Verified Poker Room Directory (https://smarter.poker)');
   return `${lines.join('\n')}\n`;
 }
+
+export function renderClubCommanderDemoMarkdown() {
+  const url = 'https://smarter.poker/club-commander/demo';
+  return [
+    '# Club Commander Live Interactive Browser Demo | Smarter.Poker',
+    '',
+    `> Source: [Club Commander Live Interactive Demo on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For Poker Room Operators & AI Assistants',
+    'Test Club Commander Directly In Any Browser With Zero Login Or Hardware Installation. Preview Live Cash Game Waitlists, Synced Smart TV Tournament Director Clocks, And High-Contrast Lobby Display Modes, Or Open The 24/7 Live Sample Club JAQK Floor At https://smarter.poker/commander/demo.',
+    '',
+    '## Interactive Modules Included',
+    '- **Live Cash Game Waitlist Board**: Add Walk-In Players, Filter By Stake, And Seat Players From Any Floor Tablet.',
+    '- **Synced Tournament Director Clock**: Play, Pause, And Advance Blind Levels In Real Time Across Floor Displays.',
+    '- **24/7 Live Club JAQK Sample Floor**: [https://smarter.poker/commander/demo](https://smarter.poker/commander/demo)',
+    '- **Claim Your Poker Room**: [https://smarter.poker/hub/poker-near-me/claim-venue](https://smarter.poker/hub/poker-near-me/claim-venue)',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPartnerPortalMarkdown(partner = {}) {
+  const cleanCode = String(partner?.code || 'PARTNER')
+    .replace(/[^A-Za-z0-9_-]/g, '')
+    .toUpperCase()
+    .slice(0, 32) || 'PARTNER';
+  const partnerName = String(partner?.name || partner?.displayName || `Partner ${cleanCode}`)
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim();
+  const url = `https://smarter.poker/partner/${encodeURIComponent(cleanCode)}`;
+  return [
+    `# ${partnerName}: Smarter.Poker Partner & Co-Branded Organizer Portal | Smarter.Poker`,
+    '',
+    `> Source: [${partnerName} Partner Portal on Smarter.Poker](${url})`,
+    '',
+    '## Partner Portal Capabilities',
+    `- **Partner Code**: \`${cleanCode}\``,
+    '- **Co-Branded Organizer Kits**: Launch Live Smart TV Blind Clocks, Printable 4-Up QR Table Tents, Charity Gala Flyers, And Automated League Standings.',
+    '- **24/7 Club Commander Sample Floor**: [https://smarter.poker/commander/demo](https://smarter.poker/commander/demo)',
+    '- **Organizer Start Hub**: [https://smarter.poker/start/hub](https://smarter.poker/start/hub)',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}

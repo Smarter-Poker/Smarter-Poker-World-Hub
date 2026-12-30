@@ -56,14 +56,17 @@ import {
   hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
+  verifyEventCloneToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
-import {
+import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
+
+const {
   broadcastTableWebPush,
   matchVendorRfpProvidersAndAlert,
   sendInstantOwnerWhaleAlert,
-} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
+} = growthLifecycleMod;
 
 const ALLOWED_ROLES = new Set([
   'host',
@@ -142,7 +145,10 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'dealersNeeded',
   'vendorRfpAlertedAt',
   'inboundSmsReplies',
+  'inboundEmailReplies',
   'outboundFollowups',
+  'onlineWarmupClubUrl',
+  'guestSponsorPledges',
   'isSyntheticProbe',
 ];
 
@@ -470,7 +476,161 @@ async function promoteOldestWaitlistPlayer(adm, tableCode, hostMaxSeats = 9) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Allow', 'POST');
+  res.setHeader('Allow', 'GET, POST');
+
+  if (req.method === 'GET') {
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    const rawCloneCode = String(req.query?.clone || '').trim().toUpperCase();
+    const rawCloneToken = String(req.query?.ct || '').trim();
+    if (!rawCloneCode || !TABLE_CODE_RE.test(rawCloneCode) || !rawCloneToken) {
+      return res.status(400).json({
+        error: 'Valid clone Table Code And Signed ct Token Are Required.',
+      });
+    }
+    const verifiedClone = verifyEventCloneToken(rawCloneToken);
+    if (!verifiedClone || verifiedClone.tableCode !== rawCloneCode) {
+      return res.status(403).json({
+        error: 'Invalid Or Expired Event Clone Token.',
+        reason: verifiedClone?.reason || 'token_mismatch',
+      });
+    }
+
+    try {
+      const adm = getServiceSupabase();
+      if (!adm) {
+        return res.status(503).json({ error: 'Database Service Unavailable' });
+      }
+
+      const [leadRes, charityRes, clockRes] = await Promise.all([
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_captured_leads')
+              .select(
+                'table_code, vertical, organization_name, city, state, table_count, expected_players, max_seats, preferred_game, recurrence_rule, recurrence_weekday, step_completed, tool_config'
+              )
+              .eq('table_code', rawCloneCode)
+              .is('parent_table_code', null)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_charity_events')
+              .select(
+                'table_code, organization_name, event_title, city, state, expected_players, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, cobrand_vendor_name, prize_mode'
+              )
+              .eq('table_code', rawCloneCode)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_live_clocks')
+              .select(
+                'table_code, vertical, event_title, league_city, league_state, cobrand_vendor_name, sponsor_banners'
+              )
+              .eq('table_code', rawCloneCode)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+      ]);
+
+      const hostLead =
+        !leadRes?.error && Array.isArray(leadRes?.data) ? leadRes.data[0] || null : null;
+      const charityRow =
+        !charityRes?.error && Array.isArray(charityRes?.data)
+          ? charityRes.data[0] || null
+          : null;
+      const clockRow =
+        !clockRes?.error && Array.isArray(clockRes?.data) ? clockRes.data[0] || null : null;
+
+      if (!hostLead && !charityRow && !clockRow) {
+        return res.status(404).json({ error: 'Source Event Preset Not Found.' });
+      }
+      if (
+        (hostLead && isSyntheticGrowthRecord(hostLead)) ||
+        (charityRow && isSyntheticGrowthRecord(charityRow)) ||
+        (clockRow && isSyntheticGrowthRecord(clockRow))
+      ) {
+        return res.status(404).json({ error: 'Source Event Preset Not Found.' });
+      }
+
+      const tc =
+        hostLead?.tool_config &&
+        typeof hostLead.tool_config === 'object' &&
+        !Array.isArray(hostLead.tool_config)
+          ? hostLead.tool_config
+          : {};
+
+      const rawSponsorTiers = Array.isArray(tc.sponsorTiers)
+        ? tc.sponsorTiers
+        : Array.isArray(clockRow?.sponsor_banners)
+          ? clockRow.sponsor_banners
+          : [];
+      const sanitizedSponsorTiers = rawSponsorTiers
+        .filter((s) => s && typeof s === 'object' && !String(s.id || '').startsWith('__'))
+        .slice(0, 12)
+        .map((s) => ({
+          tierLabel: cleanStr(s.tierLabel || s.tier || s.label, 80) || 'Table Sponsor',
+          amountDollars: cleanInt(s.amountDollars ?? s.pledgeDollars ?? s.amount, 0, 250000),
+        }));
+
+      // Strictly sanitized event preset settings — ZERO host/guest emails, phones, names, or IDs!
+      return res.status(200).json({
+        ok: true,
+        clonedFromTableCode: rawCloneCode,
+        preset: {
+          vertical:
+            tc.verticalSubtype === 'creators'
+              ? 'creators'
+              : hostLead?.vertical || clockRow?.vertical || (charityRow ? 'charities' : 'home_games'),
+          organizationName:
+            charityRow?.organization_name || hostLead?.organization_name || null,
+          eventTitle:
+            charityRow?.event_title || clockRow?.event_title || cleanStr(tc.eventTitle, 160) || null,
+          city:
+            charityRow?.city || hostLead?.city || clockRow?.league_city || cleanStr(tc.city, 80) || null,
+          state:
+            charityRow?.state ||
+            hostLead?.state ||
+            clockRow?.league_state ||
+            cleanStr(tc.state, 32) ||
+            null,
+          tableCount: hostLead?.table_count ?? cleanInt(tc.tableCount, 1, 2000) ?? null,
+          expectedPlayers:
+            charityRow?.expected_players ??
+            hostLead?.expected_players ??
+            cleanInt(tc.expectedPlayers, 2, 100000) ??
+            null,
+          maxSeats: hostLead?.max_seats ?? null,
+          preferredGame: hostLead?.preferred_game || null,
+          recurrenceRule: hostLead?.recurrence_rule || 'none',
+          recurrenceWeekday: hostLead?.recurrence_weekday ?? null,
+          cobrandVendorName:
+            charityRow?.cobrand_vendor_name ||
+            clockRow?.cobrand_vendor_name ||
+            cleanStr(tc.cobrandVendorName, 120) ||
+            null,
+          targetRaiseDollars:
+            charityRow?.target_raise_dollars ?? cleanInt(tc.targetRaiseDollars, 0, 50000000) ?? null,
+          suggestedBuyinDollars: charityRow?.suggested_buyin_dollars ?? null,
+          tableSponsorDollars: charityRow?.table_sponsor_dollars ?? null,
+          prizeMode: charityRow?.prize_mode || cleanStr(tc.prizeMode, 32) || 'cash_split',
+          sponsorTiers: sanitizedSponsorTiers,
+        },
+      });
+    } catch (err) {
+      try {
+        reportApiError(err, req);
+      } catch {
+        /* noop */
+      }
+      return res.status(500).json({ error: 'Internal Server Error' });
+    }
+  }
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
@@ -1154,7 +1314,7 @@ export default async function handler(req, res) {
       const { data: lead, error: leadErr } = await adm
         .from('growth_captured_leads')
         .select(
-          'id, vertical, role_type, table_code, display_name, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, tool_config'
+          'id, vertical, role_type, table_code, display_name, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, meta_capi_qualified_sent_at, tool_config'
         )
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
@@ -1726,6 +1886,27 @@ export default async function handler(req, res) {
           { ...lead, ...updated, email: effectiveEmail, phone_e164: effectivePhone, tool_config: mergedConfig },
           { reason: 'new_whale_capture' }
         ).catch(() => null);
+      }
+
+      if (
+        !skipOwnerAlert &&
+        !isSyntheticStep2 &&
+        !lead.meta_capi_qualified_sent_at &&
+        typeof growthLifecycleMod.emitGrowthQualifiedLeadCapiOnce === 'function'
+      ) {
+        await growthLifecycleMod
+          .emitGrowthQualifiedLeadCapiOnce(
+            adm,
+            {
+              ...lead,
+              ...updated,
+              email: effectiveEmail,
+              phone_e164: effectivePhone,
+              tool_config: mergedConfig,
+            },
+            { trigger: 'step2_completed' }
+          )
+          .catch(() => null);
       }
 
       return res.status(200).json({
