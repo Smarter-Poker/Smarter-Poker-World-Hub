@@ -216,9 +216,9 @@ test('new one dollar checkouts are counted per account and per network by the du
   assert.equal(supabase.calls.rpc.length, 2);
   assert.deepEqual(supabase.calls.rpc[0], {
     name: 'check_rate_limit_strict',
-    params: { p_key: `store:vip-intro-checkout:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
+    params: { p_key: `store:vip-intro-checkout-v2:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
   });
-  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout:net:[a-f0-9]{64}$/);
+  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout-v2:net:[a-f0-9]{64}$/);
   assert.doesNotMatch(supabase.calls.rpc[1].params.p_key, /203\.0\.113\.9/);
   assert.equal(supabase.calls.rpc[1].params.p_limit, 20);
 
@@ -323,13 +323,18 @@ test('checkout stops on an unknown decision and explains every refusal before ch
   assert.match(checkout, /if \(introDecision\.eligible === true\) \{\s*const introCoupon = await ensureVipIntroCoupon\(\);/);
 });
 
-test('checkout counts a new one dollar session before it takes the claim', async () => {
+test('checkout counts a new one dollar session only after claiming and releases the claim on refusal', async () => {
   const checkout = await read('pages/api/store/create-checkout-session.js');
-  const limiter = checkout.indexOf('await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req)');
   const claim = checkout.indexOf("'claim_vip_subscription_checkout',");
-  assert.ok(limiter > 0 && claim > limiter);
+  const limiter = checkout.indexOf('await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req)');
+  const stripeCreate = checkout.indexOf('stripe.checkout.sessions.create(', limiter);
+  assert.ok(claim > 0 && limiter > claim, 'intro checkout allowance must run after claim_vip_subscription_checkout so 409 conflicts never burn the daily limit');
+  assert.ok(stripeCreate > limiter, 'intro checkout allowance must run before creating a new Stripe Checkout Session');
   assert.match(checkout, /if \(preparedCheckout\.intro && !matchingSession\) \{/);
-  assert.match(checkout, /code: 'VIP_INTRO_CHECKOUT_LIMIT'/);
-  assert.match(checkout, /if \(allowance === 'unavailable'\) \{\s*return res\.status\(503\)/);
-  assert.match(checkout, /if \(allowance !== 'allowed'\) \{[\s\S]{0,140}return res\.status\(429\)/);
+  const limitBlock = checkout.slice(limiter, stripeCreate);
+  assert.match(limitBlock, /'release_vip_subscription_checkout'/);
+  assert.match(limitBlock, /subscriptionClaim = null;/);
+  assert.match(limitBlock, /code: 'VIP_INTRO_CHECKOUT_LIMIT'/);
+  assert.match(limitBlock, /if \(allowance === 'unavailable'\) \{\s*return res\.status\(503\)/);
+  assert.match(limitBlock, /return res\.status\(429\)/);
 });
