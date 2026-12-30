@@ -3703,6 +3703,12 @@
       "sha256": "1787a6235d45fd2f0213d50593da27b4b369f3b15e8a62f08ba775df12ee84ed",
       "installedVersion": "20261230190542",
       "installedName": "poker_growth_autonomous_outreach_phase12"
+    },
+    {
+      "path": "supabase/migrations/20261230183232_require_server_avatar_acceptance.sql",
+      "sha256": "4bea7ebc8fe6f53559da1e386327a9436a1d48222a158e350ce2299b63167831",
+      "installedVersion": "20261230200312",
+      "installedName": "require_server_avatar_acceptance"
     }
   ]
 }
