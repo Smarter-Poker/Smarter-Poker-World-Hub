@@ -102,6 +102,176 @@ export const ABUSE_DENIED_OFFRAMP_MESSAGE =
     'Free signup bonuses are limited to one per person, device, phone number, and household. Upgrade to $1 VIP to unlock 25 chips + 500 Diamonds immediately.';
 
 /**
+ * Uniform, non-leaking user-facing message for automated abuse gates so attackers
+ * cannot probe which specific detector (email, VPN ASN, geo, device, bot velocity)
+ * triggered the block. Internal reason codes are logged server-side only.
+ */
+export const NON_LEAKING_OFFRAMP_MESSAGE =
+    'This account is not eligible for the free promotional bonus under our One-Account-Per-Player policy. You can still unlock Club Arena immediately with the $1 VIP intro offer.';
+
+/**
+ * Curated disposable / burner email domains frequently used by bonus farmers.
+ */
+export const DISPOSABLE_EMAIL_DOMAINS = Object.freeze(new Set([
+    'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',
+    'guerrillamail.biz', 'guerrillamail.de', 'guerrillamailblock.com', 'sharklasers.com',
+    'grr.la', 'pokemail.net', 'spam4.me', 'yopmail.com', 'yopmail.fr', 'yopmail.net',
+    'cool.fr.nf', 'jetable.fr.nf', 'nospam.ze.tc', 'nomail.xl.cx', 'mega.zik.dj',
+    'speed.1s.fr', 'courriel.fr.nf', 'moncourrier.fr.nf', 'monemail.fr.nf',
+    '10minutemail.com', '10minutemail.net', '10minmail.com', 'minutemail.com',
+    'tempmail.com', 'tempmail.net', 'tempmail.org', 'temp-mail.org', 'temp-mail.io',
+    'temp-mail.ru', 'tmpmail.org', 'tmpmail.net', 'throwaway.email', 'throwawaymail.com',
+    'trashmail.com', 'trashmail.net', 'trashmail.org', 'trashmail.me', 'trashmail.io',
+    'dispostable.com', 'maildrop.cc', 'getnada.com', 'nada.email', 'mohmal.com',
+    'burnermail.io', 'fakemail.net', 'fakemailgenerator.com', 'dropmail.me',
+    'emailondeck.com', 'getairmail.com', 'harakirimail.com', 'inboxbear.com',
+    'mailnesia.com', 'mintemail.com', 'mytemp.email', 'nada.ltd', 'spamgourmet.com',
+    'tempinbox.com', 'tempmailo.com', 'tempr.email', 'wegwerfmail.de', 'mailcatch.com',
+    'mailnull.com', 'spambox.us', 'incognitomail.org', 'crazymailing.com',
+]));
+
+/**
+ * Canonicalize an email address for duplicate-identity detection:
+ * - lowercases & trims
+ * - resolves googlemail.com -> gmail.com
+ * - strips +subaddress tags on all providers
+ * - strips dots in local-part for Gmail/Googlemail
+ */
+export function canonicalizeEmail(email) {
+    if (typeof email !== 'string') return null;
+    const cleaned = email.trim().toLowerCase();
+    const at = cleaned.indexOf('@');
+    if (at <= 0 || at === cleaned.length - 1) return null;
+    let local = cleaned.slice(0, at);
+    let domain = cleaned.slice(at + 1);
+    if (!domain || !domain.includes('.')) return null;
+    if (domain === 'googlemail.com') domain = 'gmail.com';
+    const plus = local.indexOf('+');
+    if (plus > 0) local = local.slice(0, plus);
+    if (domain === 'gmail.com') {
+        local = local.replace(/\./g, '');
+    }
+    if (!local) return null;
+    return `${local}@${domain}`;
+}
+
+export function canonicalEmailHash(email) {
+    const canon = canonicalizeEmail(email);
+    if (!canon) return null;
+    return createHash('sha256').update(`signup-email:${canon}`).digest('hex');
+}
+
+export function isDisposableEmailDomain(email) {
+    if (typeof email !== 'string') return false;
+    const cleaned = email.trim().toLowerCase();
+    const at = cleaned.lastIndexOf('@');
+    if (at <= 0 || at === cleaned.length - 1) return false;
+    const domain = cleaned.slice(at + 1);
+    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) return true;
+    // Also match subdomains of listed burner providers (e.g. x.mailinator.com).
+    for (const d of DISPOSABLE_EMAIL_DOMAINS) {
+        if (domain.endsWith(`.${d}`)) return true;
+    }
+    return false;
+}
+
+/**
+ * High-abuse datacenter / cloud VPS / commercial VPN ASNs frequently used to
+ * spoof US IPs on free-bonus farms. Real residential/cellular players are on
+ * consumer ISP/mobile ASNs and pass cleanly.
+ */
+export const BLOCKED_DATACENTER_VPN_ASNS = Object.freeze(new Set([
+    '14061',  // DigitalOcean
+    '63949',  // Linode / Akamai Cloud
+    '20473',  // Vultr / Choopa
+    '9009',   // M247 (NordVPN / Surfshark / ExpressVPN exit nodes)
+    '16276',  // OVHcloud
+    '24940',  // Hetzner Online
+    '60781',  // Leaseweb
+    '212238', // Datacamp / PacketHub (NordVPN / commercial VPNs)
+    '60068',  // Datacamp Limited
+    '16509',  // Amazon AWS
+    '14618',  // Amazon AWS
+    '15169',  // Google Cloud (non-Fi datacenter)
+    '396982', // Google Cloud
+    '8075',   // Microsoft Azure
+    '39351',  // 31173 Services (Mullvad VPN)
+    '209103', // ProtonVPN / Proton AG
+    '51167',  // Contabo
+    '31898',  // Oracle Cloud
+    '12876',  // Scaleway
+    '45102',  // Alibaba Cloud
+    '132203', // Tencent Cloud
+    '36352',  // ColoCrossing
+    '46562',  // Performive / Total Server Solutions
+    '29802',  // HVC-AS / Hive
+    '62563',  // GTHost
+]));
+
+export function checkDatacenterOrVpnAsn(headers) {
+    const rawAsn = headers?.['x-vercel-ip-as-number']
+        || headers?.['X-Vercel-IP-AS-Number']
+        || headers?.['cf-ipasn']
+        || '';
+    const asn = String(rawAsn).trim().replace(/^AS/i, '');
+    if (!/^\d{1,10}$/.test(asn)) {
+        return { ok: true, skipped: 'no_asn_header' };
+    }
+    if (BLOCKED_DATACENTER_VPN_ASNS.has(asn)) {
+        return {
+            ok: false,
+            status: 403,
+            reason: 'datacenter_vpn_asn',
+            asn,
+            error: NON_LEAKING_OFFRAMP_MESSAGE,
+        };
+    }
+    return { ok: true, asn };
+}
+
+export const HEADLESS_BOT_UA_PATTERNS = Object.freeze([
+    /headlesschrome/i,
+    /\bpuppeteer\b/i,
+    /\bplaywright\b/i,
+    /\bphantomjs\b/i,
+    /\bselenium\b/i,
+    /\bwebdriver\b/i,
+    /^curl\//i,
+    /^python-requests\//i,
+    /^python-urllib/i,
+    /^go-http-client\//i,
+    /^axios\//i,
+    /^node-fetch\//i,
+    /^undici\b/i,
+]);
+
+export function checkBotVelocityAndAgent(headers, profileCreatedAt, nowMs = Date.now()) {
+    const ua = String(headers?.['user-agent'] || headers?.['User-Agent'] || '').trim();
+    if (ua && HEADLESS_BOT_UA_PATTERNS.some((re) => re.test(ua))) {
+        return {
+            ok: false,
+            status: 403,
+            reason: 'headless_bot_ua',
+            error: NON_LEAKING_OFFRAMP_MESSAGE,
+        };
+    }
+    if (profileCreatedAt) {
+        const createdMs = typeof profileCreatedAt === 'number'
+            ? profileCreatedAt
+            : Date.parse(String(profileCreatedAt));
+        if (Number.isFinite(createdMs) && nowMs - createdMs >= 0 && nowMs - createdMs < 2000 && !ua) {
+            return {
+                ok: false,
+                status: 403,
+                reason: 'bot_signup_velocity',
+                error: NON_LEAKING_OFFRAMP_MESSAGE,
+            };
+        }
+    }
+    return { ok: true };
+}
+
+/**
  * Zero-cost geo-country mismatch gate (2026-12-29):
  * Uses Vercel's edge `x-vercel-ip-country` header to block high-risk / non-allowed
  * countries (e.g. Indonesian bonus farms using +1 Canadian/US VoIP numbers) BEFORE

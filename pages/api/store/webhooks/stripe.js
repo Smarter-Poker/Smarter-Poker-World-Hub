@@ -1506,7 +1506,7 @@ async function compensateDeniedVipSubscription(subscription, paymentContext, {
         : await discoverInitialSubscriptionPayment(subscription);
     await refundDeniedVipSubscription(subscription.id, exactPaymentContext, { denialReason });
     await cancelDeniedVipSubscription(subscription.id);
-    if (denialReason === 'vip_intro_card_reused' && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
+    if ((denialReason === 'vip_intro_card_reused' || denialReason === 'vip_intro_prepaid_card') && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
         await releaseRefundedIntro(getSupabase(), exactPaymentContext.checkoutSession);
     }
     if (typeof resolvePaidVipWebhookAlerts === 'function') {
@@ -2602,9 +2602,48 @@ async function disputeEventNow(event) {
     return { ...event, type: disputeActsAs(object, event.type), data: { ...event.data, object } };
 }
 
+async function syncChargebackPromoDenial(supabase, dispute, eventType) {
+    if (eventType !== 'charge.dispute.created' && eventType !== 'charge.dispute.funds_withdrawn') return;
+    try {
+        let userId = dispute?.metadata?.user_id || null;
+        if (!userId) {
+            const chargeId = stripeObjectId(dispute?.charge);
+            if (chargeId) {
+                const chargeObj = await stripe.charges.retrieve(chargeId);
+                userId = chargeObj?.metadata?.user_id || null;
+                const customerId = stripeObjectId(chargeObj?.customer);
+                if (!userId && customerId) {
+                    const { data: prof } = await supabase
+                        .from('profiles')
+                        .select('id')
+                        .eq('stripe_customer_id', customerId)
+                        .maybeSingle();
+                    userId = prof?.id || null;
+                }
+            }
+        }
+        if (!userId) return;
+        await supabase
+            .from('ca_signup_bonus_reviews')
+            .upsert({
+                user_id: userId,
+                decision: 'denied',
+                reason_at_review: 'stripe_chargeback_dispute',
+                decided_by: null,
+                decided_at: new Date().toISOString(),
+                note: `auto_denied: stripe_chargeback_dispute (${String(dispute?.id || 'unknown')})`,
+            }, { onConflict: 'user_id' });
+    } catch (syncErr) {
+        console.warn('[stripe-webhook] chargeback promo denial sync failed (non-blocking):', syncErr?.message || syncErr);
+    }
+}
+
 async function handleDispute(eventDispute, eventType) {
     const dispute = await currentStripeDispute(eventDispute);
     const acts = disputeActsAs(dispute, eventType);
+    // Two-way World Hub <-> Club Arena abuse sync: a Stripe chargeback dispute
+    // immediately locks the account out of all Club Arena & Hub promos.
+    await syncChargebackPromoDenial(getSupabase(), dispute, acts);
     const rawDueByTop = Number(dispute?.evidence_details?.due_by);
     const evidenceDueByTop = Number.isFinite(rawDueByTop) && rawDueByTop > 0
         ? new Date(rawDueByTop * 1000).toISOString()

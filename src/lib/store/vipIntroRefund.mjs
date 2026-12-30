@@ -36,7 +36,7 @@ export async function verifiedIntroRefundReason(stripe, session, expectedCharge 
       refund.metadata?.stripe_invoice_id !== invoice.id ||
       refund.metadata?.stripe_subscription_id !== sub.id) return null;
   const reason = refund.metadata.smarter_poker_reason;
-  if (reason === VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused) return 'card_reused';
+  if (reason === VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused || reason === VIP_DISCOUNTED_ADMISSION_DENIALS.prepaidCard) return 'card_reused';
   return reason === 'vip_acquisition_overlap' ? 'overlap' : null;
 }
 
