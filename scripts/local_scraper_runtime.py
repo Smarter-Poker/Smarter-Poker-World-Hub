@@ -42,7 +42,7 @@ COMPONENTS = {
                      'scripts/scraper_data_truth.py', 'scripts/browser_heal.py',
                      'scripts/supervised_runtime.py'),
                     ()),
-    'series': (('scripts/poker_series_scraper.py', 'scripts/scraper_data_truth.py',
+    'series': (('scripts/poker_series_scraper.py', 'scripts/pnm_review_sources.py', 'scripts/scraper_data_truth.py',
                 'scripts/browser_heal.py', 'scripts/supervised_runtime.py'),
                ('master_poker_series_list.json',)),
 }

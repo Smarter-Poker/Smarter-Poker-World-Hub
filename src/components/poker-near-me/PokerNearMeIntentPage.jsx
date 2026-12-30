@@ -300,3 +300,26 @@ export default function PokerNearMeIntentPage({
     </div>
   );
 }
+
+export function SparseIntentPage({ state }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <div className="pnm-location-listing" data-pnm-intent-page="true">
+      <SEOHead title="Poker Schedule Unavailable" noindex />
+      <UniversalHeader pageDepth={3} onMenuClick={() => setMenuOpen(true)} />
+      <PokerNearMeFamilyNav />
+      <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      <main className="pnm-location-listing__main">
+        <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+          <span>Poker Near Me</span>
+          <h1>Not Enough Verified Listings</h1>
+          <p>We Do Not Have Enough Confirmed Matches For This Page. Check The Room Directory Or Return To Your Nearby Games.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>
+            <Link className="pnm-console-cta pnm-console-cta--primary" href={`/hub/poker-near-me/in/${state.slug}`}>{state.name} Poker Rooms</Link>
+            <Link className="pnm-console-cta" href="/hub/poker-near-me/lobby">My Nearby Games</Link>
+          </div>
+        </PokerNearMePanelShell>
+      </main>
+    </div>
+  );
+}

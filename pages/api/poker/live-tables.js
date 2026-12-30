@@ -44,6 +44,7 @@ import {
   isCurrentActivityRow,
   latestActivityRowsByVenueAndBasis,
 } from '../../../src/lib/poker-near-me/dataTruth';
+import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
@@ -267,7 +268,7 @@ export default async function handler(req, res) {
     if (list === 'true') {
       // Apply the SAME retention window as Mode 2 so the dropdown cannot offer
       // venues whose only rows are days old (selecting one returned an empty view).
-      const listNow = Date.now();
+      let listNow = Date.now();
       const listCutoffIso = new Date(listNow - MAX_AGE_MS).toISOString();
       const { rows, error, truncated } = await fetchAllPages(() => supabase
         .from('venue_live_tables')
@@ -294,8 +295,10 @@ export default async function handler(req, res) {
       // Summarize every retained basis for a venue. A stale observation must
       // not make a fresh modeled row look live, and it must not hide catalog
       // identity in the search list.
+      const liveRooms = await operatorRows(supabase, VENUE_META_BY_ID, {}).catch(() => []);
+      listNow = Date.now();
       const bySlug = new Map();
-      for (const row of rows) {
+      for (const row of [...liveRooms, ...rows]) {
         if (!row.bravo_slug) continue;
         const basis = activityRowBasis(row);
         if (basis === 'unqualified') continue;
@@ -342,7 +345,7 @@ export default async function handler(req, res) {
         };
       });
 
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', liveRooms.length ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600');
       res.setHeader('Vary', 'Accept-Encoding');
       const listBody = { venues, truncated, rows_scanned: rows.length };
       const rawList = JSON.stringify(listBody);
@@ -366,7 +369,7 @@ export default async function handler(req, res) {
     // Push the 24h retention window into the query so the page ceiling is spent
     // on rows we will actually keep (previously the newest 1000 rows won and
     // whole regions silently vanished).
-    const responseNow = Date.now();
+    let responseNow = Date.now();
     const cutoffIso = new Date(responseNow - MAX_AGE_MS).toISOString();
     const responseNowIso = new Date(responseNow).toISOString();
     const buildQuery = () => {
@@ -413,8 +416,12 @@ export default async function handler(req, res) {
     // Keep the newest observed and modeled batch independently for each venue.
     // A newer estimate must never suppress an older valid observation.
     let dedupedRows = 0;
-    const batchFiltered = latestActivityRowsByVenueAndBasis(data || []);
-    const batchFilteredRows = Math.max(0, (data || []).length - batchFiltered.length);
+    const reports = await operatorRows(supabase, VENUE_META_BY_ID, {
+      venue, venueIdParam, parsedState, parsedBbox, search,
+    }).catch(() => []);
+    responseNow = Date.now();
+    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...(data || [])]);
+    const batchFilteredRows = Math.max(0, reports.length + (data || []).length - batchFiltered.length);
 
     // ═══════════════════════════════════════════════════════════
     // LAYER 2: CROSS-SOURCE ALIAS MERGE
@@ -499,7 +506,7 @@ export default async function handler(req, res) {
       const isSim = basis === 'estimated';
       const isCatalog = basis === 'catalog';
       if (!isCatalog && (!Number.isSafeInteger(row.tables_running) || row.tables_running < 0)) continue;
-      // Only genuinely scraped Bravo rows carry real-time authority.
+      // Only qualified direct observations carry real-time authority.
       const isRealBravo = basis === 'observed';
 
       // Track cross-source merges for diagnostics
@@ -548,6 +555,7 @@ export default async function handler(req, res) {
           players_waiting: !isCatalog && Number.isSafeInteger(row.players_waiting) && row.players_waiting >= 0
             ? row.players_waiting : null,
           source: src,
+          ...(src === 'operator' && row.source_url ? { source_url: row.source_url } : {}),
           buyin: row.buyin_range || null,
           runs: row.runs_schedule || null,
           // PROVENANCE: simulator rows are modelled, not observed. The row's own
@@ -1068,6 +1076,14 @@ export default async function handler(req, res) {
         res.setHeader('CDN-Cache-Control', 'private, no-store');
         res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
         if (req.method === 'HEAD' && typeof res.end === 'function') return res.status(200).end();
+        return res.status(200).json(livePayload);
+      }
+      // An operator snapshot can change between two requests for the same room.
+      // Do not extend its lifetime through the shared CDN, ETag or route cache.
+      if (reports.length) {
+        res.setHeader('CDN-Cache-Control', 'private, no-store');
+        res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+        if (req.method === 'HEAD') return res.status(200).end();
         return res.status(200).json(livePayload);
       }
       if (countsOnlyMode && !req.query?._rt && !payloadMetadata.degraded && !commanderDegraded && !truncated) {

@@ -22,7 +22,7 @@ def key(value):
 
 def evidence(url):
     # No third-party scripts, tracking images or arbitrary URLs from scraped content.
-    if not re.fullmatch(r"https://(?:www\.pokeratlas\.com/(?:poker-room|poker-tournament-series)/[a-z0-9-]+/?|chipguide\.themogh\.org/cg_chip2\.php\?id=[a-zA-Z0-9]+)", url or ""):
+    if not re.fullmatch(r"https://(?:www\.pokeratlas\.com/(?:poker-room|poker-tournament-series)/[a-z0-9-]+/?|chipguide\.themogh\.org/cg_chip2\.php\?id=[a-zA-Z0-9]+|pokeryeti\.com/rooms/[a-z0-9-]{2,180})", url or ""):
         return ""
     return f'<a rel="noreferrer noopener" target="_blank" href="{escape(url)}">Source ↗</a>'
 
@@ -74,8 +74,10 @@ def render(pending, checks, rooms, now):
     for state in states:
         lines = []
         count = 0
-        for source, label in (("pokeratlas","PokerAtlas"),("chipguide","ChipGuide")):
+        for source, label in (("pokeratlas","PokerAtlas"),("chipguide","ChipGuide"),("pokeryeti","PokerYeti")):
             row = checks.get((state,source), {})
+            if source == "pokeryeti" and not row:
+                continue
             status = health(row, now)
             count += status == "Read"
             last = (row.get("last_success") or "")[:16].replace("T"," ") or "never"
@@ -83,7 +85,7 @@ def render(pending, checks, rooms, now):
             lines.append(f'<p>{label} · <b>{escape(status)}</b><br>Last read {escape(last)}'
                          + (f'<br>Retry after {escape(retry)}' if retry else "") + '</p>')
         good += bool(count)
-        kind = ["Gap","Partial","Both"][count]
+        kind = ["Gap","Partial","Both","All three"][count]
         cards.append(f'<article data-kind="{kind}"><small>{kind}</small><h3>{state}</h3>{"".join(lines)}</article>')
     return TEMPLATE.replace("STAMP", now.strftime("%Y-%m-%d %H:%M UTC")).replace(
         "COUNTS", f'{len(pending)} pending · {good}/{len(states)} regions with a recent successful source').replace("CARDS", "".join(cards))
@@ -104,7 +106,7 @@ article{background:linear-gradient(140deg,#172d48,#081420);padding:20px;border:1
 <strong>COUNTS</strong><p>Times in UTC. Coverage uses the latest attempt within 48 hours. A successful read can contain zero rooms.
 Compare flags matching names and towns in the directory snapshot. Confirm addresses, eligibility and current operation before publishing.</p>
 <nav><input type=search aria-label="Search" placeholder="Room, city, state or status"><select aria-label="Filter"><option value="">All entries</option>
-<option>Venue</option><option>Tour</option><option>Compare</option><option>Gap</option><option>Partial</option><option>Both</option></select><output></output></nav>
+<option>Venue</option><option>Tour</option><option>Compare</option><option>Gap</option><option>Partial</option><option>Both</option><option>All three</option></select><output></output></nav>
 <main>CARDS</main><script>
 const query=document.querySelector('input'),menu=document.querySelector('select');
 function filter(){let n=0;for(const card of document.querySelectorAll('article')){

@@ -183,3 +183,13 @@ export async function intentRelatedLinks({ origin, state, city = null, venues = 
     return true;
   });
 }
+
+// A read that succeeded below the publication floor is a real 404. Keep it
+// in Pages Router: the generic App Router fallback needs inline Flight data,
+// which this site's script policy correctly refuses to execute.
+export function sparseIntentResponse(res, state) {
+  res.statusCode = 404;
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  return { props: { state, sparse: true } };
+}

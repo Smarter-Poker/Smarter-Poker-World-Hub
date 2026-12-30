@@ -22,6 +22,14 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(health(dict(last_attempt=stamp,last_success=old,last_error="login_required"),now),"login_required")
         self.assertEqual(health(dict(last_attempt=old,last_success=old),now),"Overdue")
         self.assertEqual(health(dict(last_attempt=stamp,last_success=stamp),now),"Read")
+        checks = {("TX",source):dict(last_attempt=stamp,last_success=stamp)
+                  for source in ("pokeratlas","chipguide","pokeryeti")}
+        page = render([],checks,[],now)
+        self.assertIn("All three</small><h3>TX",page)
+        self.assertIn("PokerYeti · <b>Read",page)
+        self.assertIn("Source",evidence("https://pokeryeti.com/rooms/club-tx"))
+        self.assertFalse(evidence("https://pokeryeti.com/rooms/club-tx?redirect=evil"))
+        self.assertFalse(evidence("https://pokeryeti.com.invalid/rooms/club-tx"))
 
     def test_isolated_queue(self):
         with tempfile.TemporaryDirectory() as d:

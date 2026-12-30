@@ -83,6 +83,7 @@ import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venue
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
@@ -1426,6 +1427,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     }
   }, [routeId, initialVenue?.id, liveVenue, error, isGone]);
   const venue = liveVenue || offlineFallback?.data || null;
+  const scheduleReference = scheduleSource(venue);
   const shareUrl = publicVenueShareUrl(venue);
   // Canonical database venue ID used by every sub-API and child widget on the page.
   // Never pass a raw URL slug ("bellagio-poker-room") into integer-keyed sub-APIs.
@@ -4188,14 +4190,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0)
               && !(Array.isArray(commanderFloor?.active_tournaments) && commanderFloor.active_tournaments.length > 0)
               && !(Array.isArray(commanderFloor?.upcoming_tournaments) && commanderFloor.upcoming_tournaments.length > 0)
-              && venue.has_tournaments && (
+              && (venue.has_tournaments || scheduleReference) && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
-                  <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
+                  <h2 className="section-title" style={{ margin: 0 }}>{scheduleReference ? 'Tournament Information' : 'Daily Tournament Schedule'}</h2>
                 </div>
                 <div className="empty-tournaments">
                   <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>
-                  {venue.poker_atlas_url && (
+                  {scheduleReference ? (
+                    <>
+                      <p>Confirm The Date, Host Address And Entry Rules Before You Travel.</p>
+                      <a className="pnm-console-cta pnm-console-cta--primary" href={scheduleReference.url}
+                        target="_blank" rel="noopener noreferrer">{scheduleReference.label}</a>
+                    </>
+                  ) : venue.poker_atlas_url && (
                     <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="pa-link">
                       Check Venue Website For Current Schedule
                     </a>

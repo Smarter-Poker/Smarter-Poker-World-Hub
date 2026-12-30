@@ -1244,8 +1244,77 @@ class PrivateDiscoveryTests(unittest.TestCase):
             self.assertEqual(review.summary["directories"]["pokeratlas"]["unavailable"],["TX"])
             self.assertEqual(self.read("SELECT last_success FROM directory_checks WHERE state='TX' AND source='pokeratlas'"),stamp)
 
-    def test_directory_login_pauses_only_blocked_host_and_resumes_skipped_states(self):
+    def yeti_fixture(self):
+        return ('<link rel="canonical" href="https://pokeryeti.com/rooms" />'
+                '<h1>Poker Rooms Directory</h1><p>6 poker rooms listed.</p><ul>'
+                '<li><a href="/rooms/wynn-room">Wynn Casino</a> — Las Vegas, NV (5 tables)</li>'
+                '<li><a href="/rooms/new-room">New Poker Club</a> — Dallas, TX</li>'
+                '<li><a href="/rooms/closed-room">Closed Room</a> — Irvine, CA (16 tables)</li>'
+                '<li><a href="/rooms/bright-room">Bright &amp; Clear</a> — Reno, NV (10 tables)</li>'
+                '<li><a href="/rooms/bright-alias">Bright &amp; Clear Poker Room</a> — Reno, NV</li>'
+                '<li><a href="/rooms/other-state">Bright &amp; Clear</a> — Houston, TX</li></ul></html>')
+
+    def test_national_directory_requires_complete_canonical_unique_rows_and_never_publishes_counts(self):
+        page = self.yeti_fixture()
+        rooms = scraper.pokeryeti_rooms(page)
+        self.assertEqual(len(rooms),5)
+        self.assertEqual(rooms[2]["venue_name"],"Bright & Clear")
+        host = scraper.pokeryeti_rooms(page.replace("New Poker Club","Community Poker @ Hall"))
+        self.assertEqual(host[1]["venue_name"],"Community Poker at Hall")
+        self.assertEqual(len(scraper.pokeryeti_rooms(page.replace("New Poker Club","mail@example.org"))),4)
+        self.assertEqual(set(rooms[2]),{"name","venue_name","city","state","listing_url","source_url"})
+        for before,after in [("6 poker","7 poker"),("pokeryeti.com","pokeryeti.com.invalid"),
+                             ('href="/rooms/wynn-room','href="https://invalid.example/rooms/wynn-room'),
+                             ("wynn-room","new-room"),("</html>","")]:
+            self.assertIsNone(scraper.pokeryeti_rooms(page.replace(before,after)))
+
+    def test_secondary_directory_preserves_source_identity_and_retired_aliases(self):
+        rooms = self.rooms + [{"name":"Players Casino","state":"NV","city":"Reno","is_active":False}]
+        page = self.yeti_fixture().replace("Bright &amp; Clear Poker Room","Player's Casino")
+        rows = [{**r,"page_hash":"b"*64} for r in scraper.pokeryeti_rooms(page)]
+        review = scraper.SeriesDiscoveryReview(False,self.path)
+        with mock.patch.object(scraper,"sb_get_paged",side_effect=[rooms,self.tours]):
+            review.catalog = scraper._review_catalog()
+        link = scraper.CHIPGUIDE_ROOM + "TXDANC"
+        review._store([{**rows[1],"source_url":link,"listing_url":scraper.CHIPGUIDE_STATE+"TX"}],directory=True)
+        review._store(rows,directory=True)
+        self.assertEqual(self.read("SELECT source_url FROM candidates WHERE name='New Poker Club'"),[(link,)])
+        self.assertEqual(self.read("SELECT count(*) FROM candidates WHERE name LIKE 'Player%' OR name LIKE 'Wynn%'"),[(0,)])
+        self.assertEqual(self.read("SELECT count(*) FROM directory_links"),[(6,)])
+        self.assertEqual(self.read("SELECT count(*) FROM candidates WHERE room_url IS NOT NULL"),[(0,)])
+
+    @mock.patch("http.client.HTTPSConnection")
+    def test_secondary_directory_failure_retains_last_verified_read_and_unavailable_state(self, connect):
         session = mock.Mock()
+        response = connect.return_value.getresponse.return_value.__enter__.return_value
+        response.status = 200
+        response.read.return_value = self.yeti_fixture().encode()
+        def fetch(url,**kwargs):
+            if url.startswith(scraper.CHIPGUIDE_STATE):
+                return mock.Mock(url=url,status=403,body=b"forbidden")
+            state = next(st for st,u in scraper.PA_STATE_DIRECTORIES.items() if u == url)
+            return mock.Mock(url=url,status=200,body=self.directory_fixture(state).encode())
+        session.fetch.side_effect = fetch
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]),
+              mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",1)):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.scan_directories(session)
+            sql = "SELECT state,last_success,last_hash,rooms FROM directory_checks WHERE source='pokeryeti' ORDER BY state"
+            previous = self.read(sql)
+            self.assertEqual([r[0] for r in previous],["NV","TX"])
+            response.read.return_value = b"<html>temporarily offline</html>"
+            review.scan_directories(session)
+            self.assertEqual(self.read(sql),previous)
+            self.assertEqual(self.read("SELECT DISTINCT last_error FROM directory_checks WHERE source='pokeryeti'"),
+                             [("unverified_page",)])
+            self.assertEqual(review.summary["directories"]["pokeryeti"]["read"],0)
+
+    @mock.patch("http.client.HTTPSConnection")
+    def test_directory_login_pauses_only_blocked_host_and_resumes_skipped_states(self, connect):
+        session = mock.Mock()
+        response = connect.return_value.getresponse.return_value.__enter__.return_value
+        response.status = 200
+        response.read.return_value = self.yeti_fixture().encode()
         def fetch(url,**kwargs):
             if url.startswith(scraper.CHIPGUIDE_STATE):
                 return mock.Mock(url="https://chipguide.themogh.org/cg_logon.php",status=200,body=b"login")
@@ -1256,6 +1325,7 @@ class PrivateDiscoveryTests(unittest.TestCase):
               mock.patch.object(scraper,"log"),mock.patch.object(scraper,"DIRECTORY_BATCH",2)):
             for state in ("TX","CA"):
                 review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.record([self.row])
                 review.scan_directories(session)
                 stats = review.summary["directories"]
                 self.assertEqual(stats["status"],"degraded")
@@ -1263,6 +1333,18 @@ class PrivateDiscoveryTests(unittest.TestCase):
                 self.assertEqual(stats["chipguide"]["attempted"],1)
                 self.assertEqual(stats["chipguide"]["unavailable"],[state])
                 self.assertEqual(stats["pokeratlas"]["read"],2)
+                self.assertEqual(stats["pokeryeti"]["read"],1)
+                self.assertEqual(stats["pokeryeti"]["states"],2)
+                self.assertEqual(self.read("SELECT source_url FROM candidates WHERE name='New Poker Club' AND state='TX' AND city='Dallas'"),
+                                 [(self.row["source_url"],)])
+                self.assertEqual(self.read("SELECT count(*) FROM candidates WHERE source_url LIKE 'https://pokeryeti.com/%'"),
+                                 [(2,)])
+                self.assertEqual(self.read("SELECT count(*) FROM directory_links WHERE observed_url='https://pokeryeti.com/rooms'"),[(5,)])
+                self.read("UPDATE candidates SET status='dismissed' WHERE source_url LIKE '%/bright-room'")
+        self.assertEqual(self.read("SELECT status FROM candidates WHERE source_url LIKE '%/bright-room'"),[("dismissed",)])
+        self.assertEqual(connect.call_args_list,[mock.call("pokeryeti.com",timeout=15)]*2)
+        self.assertEqual(connect.return_value.close.call_count,2)
+        self.assertEqual(connect.return_value.request.call_args.args,("GET","/rooms"))
         self.assertEqual(self.read("SELECT count(*) FROM directory_checks WHERE source='pokeratlas'"),[(4,)])
         self.assertEqual(self.read("SELECT last_error,last_success,retry_after FROM directory_checks WHERE source='chipguide'"),
                          [("login_required",None,None)]*2)
@@ -2428,6 +2510,38 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
         for prov, expected in [("ON", "America/Toronto"), ("BC", "America/Vancouver"), ("QC", "America/Toronto"), ("AB", "America/Edmonton")]:
             self.assertEqual(scraper.STATE_TZ.get(prov), expected)
 
+
+
+class ReviewSourceTests(unittest.TestCase):
+    def test_exact_reviewed_source_is_bound_to_current_catalog(self):
+        from pnm_review_sources import reviewed_keys, REVIEWED_ROOMS
+        self.assertEqual(len(REVIEWED_ROOMS), 37)
+        vid, name, city, state, alias, town, url = REVIEWED_ROOMS[0]
+        room = dict(id=vid, name=name, city=city, state=state)
+        key = (url, *map(scraper._review_key, (alias, town, state)))
+        self.assertIn(key, reviewed_keys([room], scraper._review_key))
+        for field in room:
+            self.assertNotIn(key, reviewed_keys([{**room,field:'changed'}],scraper._review_key))
+
+    def test_calendar_requires_brand_location_and_preserves_last_verified_read(self):
+        from pnm_review_sources import monitor_calendars, CALENDARS
+        import tempfile
+        session = mock.Mock()
+        def read(url, **kw):
+            _, brand, city = next(v for v in CALENDARS.values() if v[0]==url)
+            return mock.Mock(url=url, status=200, body=f"<p>{brand} at {city}</p>".encode())
+        session.fetch.side_effect = read
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar-review.json"
+            self.assertEqual(monitor_calendars(session,Path(tmp))["read"],6)
+            before = json.loads(path.read_text())
+            session.fetch.side_effect = lambda url,**kw: mock.Mock(url=url,status=200,body=b"login")
+            self.assertEqual(monitor_calendars(session,Path(tmp))["read"],0)
+            for key,row in json.loads(path.read_text()).items():
+                self.assertFalse(row["read"])
+                for field in ("last_success","last_hash","changed_at"):
+                    self.assertEqual(row[field],before[key][field])
+                    self.assertTrue(row[field])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

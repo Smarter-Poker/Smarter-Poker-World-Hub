@@ -3697,6 +3697,12 @@
       "sha256": "9fbc9ead66b24ca01d2d6c27cc691a49d6236ffa8e4425c8786d148e112a0d78",
       "installedVersion": "20261230181125",
       "installedName": "pnm_game_history_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261230200500_pnm_event_only_hours.sql",
+      "sha256": "3a431759a33c7fa8173cfaabfd3ea52ce15ef6696d6b2471ecb2cb0c47c3f786",
+      "installedVersion": "20261230200534",
+      "installedName": "pnm_event_only_hours"
     }
   ]
 }
