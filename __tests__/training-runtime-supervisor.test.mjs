@@ -324,7 +324,12 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     /name: "CHECK 8: Auth-critical files exist"[\s\S]*?node --experimental-vm-modules --test/,
     'the aggregate safety guard must enable VM modules before importing Phase 6 transport tests',
   );
-  assert.match(safetyGate, /postgresql-17/);
+  // The install moved to one script on 2026-12-30: the gate calls it, and it names the package.
+  assert.match(safetyGate, /install-postgres-17\.sh install/);
+  assert.match(
+    readFileSync(new URL('../scripts/ci/install-postgres-17.sh', import.meta.url), 'utf8'),
+    /install postgresql-17 /,
+  );
   const postgresInstallBlock = safetyGate.slice(
     safetyGate.indexOf('Install PostgreSQL 17 For Training Authority On Linux Runners'),
     safetyGate.indexOf('Resolve Exact PostgreSQL 17 Training Test Binaries'),
