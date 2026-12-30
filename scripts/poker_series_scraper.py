@@ -684,7 +684,7 @@ def _review_key(value):
     return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold().replace("&", " and ")))
 
 
-from pnm_review_sources import monitor_calendars, reviewed_keys
+from pnm_review_sources import lapsed_rejections, monitor_calendars, reviewed_keys
 
 
 def _review_catalog():
@@ -1105,6 +1105,12 @@ class SeriesDiscoveryReview:
                     if known:
                         matches.append((kind,identity))
                 db.executemany("UPDATE candidates SET status='matched' WHERE kind=? AND identity=? AND status='pending'",matches)
+                # A "no poker room here" decision lapses; look again.
+                lapsed = lapsed_rejections(_review_key)
+                db.executemany("UPDATE candidates SET status='pending' WHERE kind='venue' AND identity=? AND status='matched'",
+                    [(identity,) for identity,name,city,state,url in db.execute(
+                        "SELECT identity,name,city,state,source_url FROM candidates WHERE kind='venue' AND status='matched'").fetchall()
+                     if (url,*map(_review_key,(name,city,state))) in lapsed])
                 self._reconciled = True
             if directory:
                 # Retain every source, including observed links for catalogued rooms.

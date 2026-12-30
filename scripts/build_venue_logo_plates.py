@@ -28,9 +28,10 @@ Usage:
     python3 scripts/build_venue_logo_plates.py [--venues data/poker-venue-directory-snapshot.json] [--only 1823,1835]
 
 Inputs: the directory snapshot (id and logo_url), which lists exactly the rooms
-the site lists. Logos are read from this project's public Supabase storage only
-(the venue-logos mirror, or a club logo uploaded through Club Commander); any
-other host is skipped. Re-run after logos change.
+the site lists. Logos are read from this project's public Supabase storage (the
+venue-logos mirror, or a club logo uploaded through Club Commander) or from the
+reviewed files committed under public/images/venues/logos/; any other host is
+skipped. Re-run after logos change.
 
 The first build (2026-11-29) read data/all-venues.json, a September export.
 Rooms listed after it (74 PokerAtlas rooms on 2026-12-01, 3411 Atlantis after
@@ -63,6 +64,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "images" / "venues" / "plates"
 MANIFEST = ROOT / "src" / "components" / "poker-near-me" / "venuePlates.js"
 HOSTED = "https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/"
+
+# A reviewed logo committed to this site is ours too (2026-12-30).
+SITE_LOGOS = "https://smarter.poker/images/venues/logos/"
 
 PLATE_W, PLATE_H = 640, 400
 MAX_UPSCALE = 4.0
@@ -207,11 +211,19 @@ def build_one(venue: dict):
     # content-hashed name, so it is built like any other logo.
     if vid in EXCLUDE and url == f"{HOSTED}venue-logos/{vid}.png":
         return vid, None, "excluded: " + EXCLUDE[vid]
-    if not url.startswith(HOSTED):
-        return vid, None, "not in this project's public storage"
+    if not url:
+        # A cleared logo takes its plate with it (2026-12-30): --only used to
+        # skip such a room and leave a former operator's artwork on the card.
+        return vid, None, "no logo recorded"
+    local = re.fullmatch(re.escape(SITE_LOGOS) + r"([a-z0-9-]+\.png)", url)
+    if not local and not url.startswith(HOSTED):
+        return vid, None, "not in this project's public storage or committed logos"
     try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            data = resp.read()
+        if local:
+            data = (ROOT / "public" / "images" / "venues" / "logos" / local[1]).read_bytes()
+        else:
+            with urllib.request.urlopen(url, timeout=30) as resp:
+                data = resp.read()
         im = first_frame(data)
         if max(im.size) < MIN_SOURCE_SIDE:
             return vid, None, f"source {im.width}x{im.height} is too small"
@@ -267,7 +279,7 @@ def main() -> int:
 
     raw = json.loads(Path(args.venues).read_text())
     venues = raw.get("venues", raw) if isinstance(raw, dict) else raw
-    venues = [v for v in venues if v.get("id") is not None and v.get("logo_url")]
+    venues = [v for v in venues if v.get("id") is not None]
     only = {int(x) for x in re.split(r"[,\s]+", args.only) if x}
     if only:
         venues = [v for v in venues if int(v["id"]) in only]

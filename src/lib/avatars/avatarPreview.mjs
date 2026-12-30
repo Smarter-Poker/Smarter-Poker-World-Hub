@@ -64,7 +64,7 @@ export async function cutout(input) {
   for (let y = 0; y < height; y++) edge.push(y * width, y * width + width - 1);
   flood(edge, visited, matte);
 
-  // Measured on 152 closed white areas in 45 live portraits: a gap ends sharply
+  // Measured on 154 closed white areas in 47 live portraits: a gap ends sharply
   // at the character, while a highlight fades out, is a thin line, or is
   // uneven. Four pixels past the border of a gap the picture is no longer pale.
   const looked = Uint8Array.from(visited);
@@ -93,10 +93,11 @@ export async function cutout(input) {
     const deviation = Math.sqrt(Math.max(0, squares / size - mean * mean));
     const cliff = sharp / Math.max(1, crossed);
     const thick = size / Math.max(1, border);
+    // The last case is a broad gap beside pale fur or a bright rim, such as the
+    // forehead under a crown. No highlight measured is broad, flat and sharp.
     if ((cliff >= 0.92 && thick >= 2.1 && deviation <= 2.4)
-      || (cliff >= 0.8 && thick >= 4.6 && deviation <= 2.2)
       || (cliff >= 0.86 && thick >= 1.8 && deviation <= 2.15 && mean >= 252.3)
-      || (cliff >= 0.7 && thick >= 5 && deviation <= 2.3 && mean >= 252.5)) trapped.push(i);
+      || (cliff >= 0.7 && thick >= 4.6 && deviation <= 2.1)) trapped.push(i);
   }
   flood(trapped, visited, matte);
 

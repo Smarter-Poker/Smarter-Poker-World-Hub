@@ -529,6 +529,15 @@ async function promoteOldestWaitlistPlayer(adm, tableCode, hostMaxSeats = 9) {
   };
 }
 
+// Mail security gateways open every link within moments of delivery. Those
+// opens are not interest: they must not star a lead, alert the owner or stop
+// the follow-up. The visitor is still redirected normally.
+export const OUTREACH_SCANNER_WINDOW_MS = 3 * 60 * 1000;
+export function isLikelyMailScannerClick(row, nowMs = Date.now()) {
+  const sentMs = Date.parse(row?.touch2_sent_at || row?.touch1_sent_at || '');
+  return Number.isFinite(sentMs) && nowMs - sentMs < OUTREACH_SCANNER_WINDOW_MS;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
@@ -552,12 +561,28 @@ export default async function handler(req, res) {
           const { data: qRows } = await adm
             .from('growth_auto_outreach_queue')
             .select(
-              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, touch1_sent_at, touch2_sent_at, first_clicked_at, metadata'
+              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, metadata, first_clicked_at, touch1_sent_at, touch2_sent_at'
             )
             .eq('tracking_token', rawOutreachToken)
             .limit(1);
           const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
-          if (qRow) {
+          if (qRow && isLikelyMailScannerClick(qRow)) {
+            redirectDest = sanitizeAllowlistedOutreachDestination(
+              req.query?.dest,
+              qRow.prebuilt_asset_url || qRow.demo_url
+            );
+            await Promise.resolve(
+              adm
+                .from('growth_auto_outreach_queue')
+                .update({
+                  scanner_prefetch_count:
+                    Math.max(0, Number(qRow.scanner_prefetch_count || 0)) + 1,
+                  updated_at: nowIso,
+                })
+                .eq('id', qRow.id)
+                .select('id')
+            ).catch(() => null);
+          } else if (qRow) {
             redirectDest = sanitizeAllowlistedOutreachDestination(
               req.query?.dest,
               qRow.prebuilt_asset_url || qRow.demo_url
