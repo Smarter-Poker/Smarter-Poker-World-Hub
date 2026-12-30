@@ -30,6 +30,7 @@ import {
     magazinePlayerStoriesForPage,
     magazineReaderHandForPage,
     stripMagazineDashes,
+    isCommissionedCoverUrl,
 } from '../../lib/magazine/magazineSchema.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
 import { quizKeysFromPage, useMagazineQuiz } from './useMagazineQuiz';
@@ -631,6 +632,33 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
     const { lead: coverLead, strap: coverStrap } = splitCoverLead(headline);
     const deck = firstSentence(issueMeta?.coverSubheadline || page?.subheadline || page?.paragraphs?.[0] || '', 150);
     const canJump = !isPrint(mode) && typeof onSelectPage === 'function';
+
+    // A commissioned cover is a finished page: its logo, headline and lines are in the art,
+    // so nothing is drawn over it. On screen each printed line still opens its page.
+    if (hero && isCommissionedCoverUrl(hero)) {
+        const picked = page?.meta?.commissionedCover || {};
+        const spots = canJump && Array.isArray(picked.lines) ? picked.lines : [];
+        return (
+            <>
+                <div className="spm-bleed" data-spm-figure="1">
+                    <MagImg src={hero} alt={cleanText(picked.alt) || headline} mode={mode} width={1200} height={1548} priority />
+                </div>
+                {spots.length ? (
+                    <div className="spm-cover-spots">
+                        {spots.map((l) => (
+                            <button
+                                type="button"
+                                key={l.pageNumber}
+                                className="spm-cover-spot"
+                                aria-label={`${l.label}: ${l.line}, page ${l.pageNumber}`}
+                                onClick={() => onSelectPage(l.pageNumber)}
+                            />
+                        ))}
+                    </div>
+                ) : null}
+            </>
+        );
+    }
 
     return (
         <>

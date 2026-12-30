@@ -58,6 +58,7 @@ import {
     normalizeManifestReaderHand,
     normalizeSignaturePageCount,
     stripMagazineDashes,
+    applyCommissionedCover,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
@@ -2508,7 +2509,8 @@ export function buildMagazineManifestFromVault({
 
     // Art direction: one real picture per placement, no placeholders, brand art on
     // platform and ad pages, and QR codes only where a scan goes somewhere specific.
-    return normalizeIssueManifest(finalizeMagazineIssueManifest(assembledManifest, { vaultItems }));
+    // Last, the cover Dan picked for this issue, so no rebuild ever replaces it.
+    return normalizeIssueManifest(applyCommissionedCover(finalizeMagazineIssueManifest(assembledManifest, { vaultItems })));
 }
 
 function isUniqueViolationError(err) {
