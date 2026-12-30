@@ -28,7 +28,7 @@
  * inside `growthEventLifecycle.server.mjs` (registered in `SENDERS.leads`).
  */
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   US_POKER_METRO_ROTATION_SHARDS,
   buildPersonalizedStartAssetPath,
@@ -80,12 +80,24 @@ const NEWS_AND_AGGREGATOR_DOMAINS = Object.freeze([
   'duckduckgo.com',
   'pokernews.com',
   'cardplayer.com',
+  'pokercoaching.com',
+  'upswingpoker.com',
+  'redchippoker.com',
+  'runitonce.com',
+  'gtowizard.com',
   'poker.org',
+  'pokerorg.com',
+  'pokergo.com',
+  'highstakesdb.com',
+  'anteupmagazine.com',
   'worldpokertour.com',
+  'wpt.com',
   'wsop.com',
   'hendonmob.com',
+  'thehendonmob.com',
   'pokeratlas.com',
   'bravopokerlive.com',
+  'smdp.com',
   'nytimes.com',
   'washingtonpost.com',
   'usatoday.com',
@@ -190,7 +202,10 @@ const PERSONAL_MAILBOX_DOMAINS = new Set([
 ]);
 
 const BLOCKED_EMAIL_LOCAL_PREFIX_RE =
-  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.])/i;
+  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.]|editor[s]?(?:$|[-_.])|editorial(?:$|[-_.])|newsroom(?:$|[-_.])|newstips(?:$|[-_.])|tips(?:$|[-_.])|letters(?:$|[-_.])|corrections(?:$|[-_.])|advertising(?:$|[-_.])|adops(?:$|[-_.])|classifieds(?:$|[-_.])|subscriptions?(?:$|[-_.])|circulation(?:$|[-_.])|obituaries(?:$|[-_.])|reporter(?:$|[-_.])|journalist(?:$|[-_.])|pressrelease(?:$|[-_.])|syndication(?:$|[-_.]))/i;
+
+const NEWSPAPER_PUBLISHER_DOMAIN_RE =
+  /(?:dailypress|dailynews|herald|tribune|gazette|chronicle|inquirer|reviewjournal|post-gazette|newstimes|newspaper|pressdemocrat|mercurynews|bostonherald|nydailynews|detroitnews|dallasnews|houstonchronicle|sfchronicle|azcentral|oregonlive)/i;
 
 const ASSET_EXTENSION_RE =
   /\.(?:png|jpe?g|gif|webp|svg|ico|bmp|avif|css|less|scss|m?js|ts|tsx|jsx|json|xml|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip)$/i;
@@ -255,6 +270,9 @@ function hostMatchesDomainList(hostname, domainList) {
   if (!h) return false;
   for (const d of domainList) {
     if (h === d || h.endsWith(`.${d}`)) return true;
+  }
+  if (domainList === NEWS_AND_AGGREGATOR_DOMAINS && NEWSPAPER_PUBLISHER_DOMAIN_RE.test(h)) {
+    return true;
   }
   return false;
 }
@@ -399,8 +417,8 @@ export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', source
   // Reject random tracking hashes / telemetry DSN local parts
   if (/^[0-9a-f]{24,}$/.test(local) || /^\d{7,}$/.test(local)) return false;
 
-  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
-    // Allow personal yahoo/msn ONLY if explicitly inside a `mailto:` or `data-cfemail` on the org's own website
+  if (BLOCKED_EMAIL_DOMAINS.has(domain) || NEWSPAPER_PUBLISHER_DOMAIN_RE.test(domain)) {
+    // Allow personal yahoo ONLY if explicitly inside a `mailto:` or `data-cfemail` on the org's own website
     const isPersonalOnOrgPage =
       PERSONAL_MAILBOX_DOMAINS.has(domain) &&
       (sourceMethod === 'mailto' || sourceMethod === 'cfemail' || sourceMethod === 'jsonld') &&
@@ -949,9 +967,12 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
       tableCode = foundCap.table_code;
     } else {
       tableCode = generateTableCode(dbVertical);
-      const { data: insertedCap } = await supabase
+      const captureToken = randomBytes(24).toString('hex');
+      const captureTokenHash = createHash('sha256').update(captureToken).digest('hex');
+      const { data: insertedCap, error: insertCapErr } = await supabase
         .from('growth_captured_leads')
         .insert({
+          capture_token_hash: captureTokenHash,
           table_code: tableCode,
           vertical: dbVertical,
           role_type: dbRoleType,
@@ -982,6 +1003,9 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
         .select('id, table_code')
         .maybeSingle();
 
+      if (insertCapErr && insertCapErr.code !== '23505') {
+        console.warn('[autonomous-scraper] growth_captured_leads insert warning:', insertCapErr.message);
+      }
       if (insertedCap?.id) {
         capturedLeadId = insertedCap.id;
         tableCode = insertedCap.table_code || tableCode;
@@ -992,10 +1016,18 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   }
 
   const demoUrl = `${SITE_ORIGIN}/commander/demo`;
+  const normalizedVenueId =
+    venueId !== null &&
+    venueId !== undefined &&
+    venueId !== '' &&
+    Number.isFinite(Number(venueId)) &&
+    Number(venueId) > 0
+      ? Math.trunc(Number(venueId))
+      : null;
   const prebuiltAssetUrl = buildPrebuiltDestinationForProspect({
     vertical: dbVertical,
     organizationName: cleanOrg,
-    venueId,
+    venueId: normalizedVenueId,
     venueSlug,
     city: cleanCity,
     state: cleanState,
@@ -1017,7 +1049,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
         source_type: sourceType,
         source_url: sanitizeHttpUrl(sourceUrl || websiteUrl || '', 500),
         website_url: sanitizeHttpUrl(websiteUrl || sourceUrl || '', 500),
-        venue_id: Number.isFinite(Number(venueId)) ? Number(venueId) : null,
+        venue_id: normalizedVenueId,
         social_lead_id: socialLeadId || null,
         captured_lead_id: capturedLeadId,
         city: cleanCity,
@@ -1039,6 +1071,16 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     .maybeSingle();
 
   if (queueErr || !queuedRow?.id) {
+    if (capturedLeadId) {
+      await Promise.resolve(
+        supabase
+          .from('growth_auto_outreach_queue')
+          .update({ captured_lead_id: capturedLeadId, updated_at: nowIso })
+          .eq('dedupe_key', `email:${cleanEmail}`)
+          .is('captured_lead_id', null)
+          .select('id')
+      ).catch(() => null);
+    }
     return { queued: false, reason: queueErr ? 'queue_insert_conflict' : 'duplicate_dedupe_key' };
   }
 

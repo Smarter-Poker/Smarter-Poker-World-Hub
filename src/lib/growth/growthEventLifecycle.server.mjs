@@ -5656,38 +5656,68 @@ export async function checkGrowthDeliverabilityCircuitBreaker(
   }
 
   try {
-    const [bouncesRes, quarantinedRes, receiptsRes] = await Promise.all([
-      Promise.resolve()
-        .then(() =>
-          supabase
-            .from('growth_suppressions')
-            .select('id', { count: 'exact', head: true })
-            // in-list: bounded 2 bounce/complaint suppression reasons
-            .in('reason', ['resend_bounce', 'resend_complaint'])
-            .gte('created_at', since24hIso)
-        )
-        .catch(() => ({ count: 0, error: null })),
-      Promise.resolve()
-        .then(() =>
-          supabase
-            .from('growth_captured_leads')
-            .select('id', { count: 'exact', head: true })
-            .gte('roster_quarantined_at', since24hIso)
-        )
-        .catch(() => ({ count: 0, error: null })),
-      Promise.resolve()
-        .then(() =>
-          supabase
-            .from('growth_captured_leads')
-            .select('id', { count: 'exact', head: true })
-            .gte('receipt_sent_at', since24hIso)
-        )
-        .catch(() => ({ count: 0, error: null })),
-    ]);
+    const [leadBouncesRes, outreachBouncesRes, quarantinedRes, receiptsRes, outreachTouch1Res, outreachTouch2Res] =
+      await Promise.all([
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_captured_leads')
+              .select('id', { count: 'exact', head: true })
+              .gt('bounce_count', 0)
+              .gte('updated_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_auto_outreach_queue')
+              .select('id', { count: 'exact', head: true })
+              .eq('outreach_status', 'bounced')
+              .gte('updated_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_captured_leads')
+              .select('id', { count: 'exact', head: true })
+              .gte('roster_quarantined_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_captured_leads')
+              .select('id', { count: 'exact', head: true })
+              .gte('receipt_sent_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_auto_outreach_queue')
+              .select('id', { count: 'exact', head: true })
+              .gte('touch1_sent_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+        Promise.resolve()
+          .then(() =>
+            supabase
+              .from('growth_auto_outreach_queue')
+              .select('id', { count: 'exact', head: true })
+              .gte('touch2_sent_at', since24hIso)
+          )
+          .catch(() => ({ count: 0, error: null })),
+      ]);
 
-    const bounces24h = Math.max(0, Number(bouncesRes?.count || 0));
+    const bounces24h =
+      Math.max(0, Number(leadBouncesRes?.count || 0)) +
+      Math.max(0, Number(outreachBouncesRes?.count || 0));
     const quarantinedTables24h = Math.max(0, Number(quarantinedRes?.count || 0));
-    const sampleSends24h = Math.max(0, Number(receiptsRes?.count || 0));
+    const sampleSends24h =
+      Math.max(0, Number(receiptsRes?.count || 0)) +
+      Math.max(0, Number(outreachTouch1Res?.count || 0)) +
+      Math.max(0, Number(outreachTouch2Res?.count || 0));
     const denominator = Math.max(sampleSends24h, bounces24h);
     const bounceRate = denominator > 0 ? Number((bounces24h / denominator).toFixed(4)) : 0;
     const tripped =
