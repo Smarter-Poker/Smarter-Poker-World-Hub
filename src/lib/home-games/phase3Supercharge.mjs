@@ -4,8 +4,6 @@
  * 100% free ($0), zero rake, zero escrow, zero real-money movement.
  */
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 /**
  * 1. Dual-Timezone Guard: formats room time + optional viewer local-time badge
  * whenever the viewer's device timezone differs from the room's authoritative clock.
@@ -111,7 +109,7 @@ export function computeTableBalanceMoves(tableCounts = []) {
 }
 
 /**
- * 4. 60-Second Text-Thread / CSV Roster Importer & Mid-Season Points Importer.
+ * 4. 60-Second Text-Thread / CSV Roster Importer.
  */
 export function parseRosterImport(rawText = '') {
   const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -133,22 +131,6 @@ export function parseRosterImport(rawText = '') {
     if (entries.length >= 100) break;
   }
   return entries;
-}
-
-export function parseSeasonImport(rawText = '') {
-  const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const rows = [];
-  for (const line of lines) {
-    if (/^(name|player)\b/i.test(line) && line.includes(',')) continue;
-    const parts = line.split(/[,\t|]/).map((p) => p.trim());
-    const name = (parts[0] || '').slice(0, 60);
-    const points = Number.parseInt(parts[1], 10);
-    const games = Number.parseInt(parts[2] || '1', 10);
-    if (!name || !Number.isFinite(points)) continue;
-    rows.push({ name, points: Math.max(0, points), games: Math.max(1, Number.isFinite(games) ? games : 1) });
-    if (rows.length >= 100) break;
-  }
-  return rows.sort((a, b) => b.points - a.points);
 }
 
 /**
@@ -194,42 +176,6 @@ export function sanitizePublicHomeGameText(text = '') {
     .replace(/\b(?:apt|apartment|unit|suite|ste|#)\s*[A-Za-z0-9-]{1,10}\b/gi, '[Unit Redacted]')
     .replace(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g, '[Contact Redacted]')
     .trim();
-}
-
-/**
- * 8. Conversational JARVIS Natural-Language Host Command Parser.
- * Always produces a reviewable draft — never auto-submits or auto-sends.
- */
-export function parseJarvisHostCommand(prompt = '') {
-  const text = String(prompt || '').trim();
-  const lower = text.toLowerCase();
-  const day = DAY_NAMES.find((d) => lower.includes(d.toLowerCase())) || 'Friday';
-  const stakesMatch = text.match(/\$?\d+\s*\/\s*\$?\d+(?:\s*\/\s*\$?\d+)?/);
-  const seatsMatch = text.match(/(\d{1,2})\s*(?:seats?|players?|max)/i);
-  const timeMatch = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
-  const earlyMatch = lower.includes('regular') || lower.includes('early') || lower.includes('vip');
-  let gameType = 'NLH';
-  if (/\bplo5\b|5[- ]card/i.test(lower)) gameType = 'PLO5';
-  else if (/\bplo\b|omaha/i.test(lower)) gameType = 'PLO';
-  else if (/tourney|tournament|freezeout|bounty/i.test(lower)) gameType = 'Tournament';
-  else if (/mixed|horse|dealer'?s choice/i.test(lower)) gameType = 'Mixed';
-
-  let startTime = '19:00';
-  if (timeMatch) {
-    let h = Number(timeMatch[1]) % 12;
-    if (timeMatch[3].toLowerCase() === 'pm') h += 12;
-    startTime = `${String(h).padStart(2, '0')}:${timeMatch[2] || '00'}`;
-  }
-
-  return {
-    day,
-    startTime,
-    gameType,
-    stakes: stakesMatch ? stakesMatch[0].replace(/\s+/g, '') : 'Friendly',
-    maxPlayers: seatsMatch ? Math.max(2, Math.min(36, Number(seatsMatch[1]))) : 9,
-    earlyAccessForVipRegulars: earlyMatch,
-    requiresHostConfirmation: true,
-  };
 }
 
 /**

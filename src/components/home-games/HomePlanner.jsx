@@ -9,6 +9,8 @@ import {locationProblem} from '../../lib/home-games/hostSchedule.mjs';
 import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
 import {MAY_HAVE_CHANGED,isNoAnswer} from '../../lib/home-games/keepLastRead.mjs';
+import {supplyPlan,supplyListText,loadSetup,saveSetup} from '../../lib/home-games/hostSupplies.mjs';
+import {safeCopyToClipboard} from '../../lib/clipboard';
 import {planner} from '../../lib/home-games/plannerRpc';
 export {planner};
 
@@ -72,8 +74,13 @@ function GameNotes({row,save,game}) {
   </>;
 }
 
-function SetupChecklist() {
-  const [done,setDone]=useState([]);
+function SetupChecklist({account,game}) {
+  const [setup,setSetup]=useState(()=>loadSetup(account,game));
+  const [stored,setStored]=useState(true);
+  const [copied,setCopied]=useState('');
+  const {done}=setup;
+  const plan=supplyPlan(setup.players);
+  const change=next=>{setSetup(next);setCopied('');setStored(saveSetup(account,game,next));};
   const tasks=[
     'Count Chairs, Check Access Routes And Leave Exits Clear',
     'Check Decks, Chips, Dealer Buttons And A Spare Charger',
@@ -82,17 +89,31 @@ function SetupChecklist() {
     'After Play · Collect Equipment And Check For Lost Items',
     'After Play · Close The Game And Review The Recap',
   ];
-  return <details>
-    <summary>Setup And Cleanup · {done.length} Of {tasks.length}</summary>
-    <p>Private Checklist For This Visit. Use Food, Supplies And Dealer Rotation In Game Night To Share Tasks.</p>
+  return <><details>
+    <summary>Setup And Cleanup · {tasks.filter(task=>done.includes(task)).length} Of {tasks.length}</summary>
+    <p>{stored?'Private Checklist For This Game, Kept On This Device.':'This Device Cannot Keep The Checklist. It Clears When You Leave.'} Use Food, Supplies And Dealer Rotation In Game Night To Share Tasks.</p>
     {tasks.map(task=><label key={task}>
       <input type="checkbox" checked={done.includes(task)} onChange={e=>{
         const checked=e.target.checked;
-        setDone(current=>checked?[...current,task]:current.filter(item=>item!==task));
+        change({...setup,done:checked?[...done,task]:done.filter(item=>item!==task)});
       }}/>{task}
     </label>)}
-    {done.length===tasks.length&&<p role="status">Checklist Complete</p>}
-  </details>;
+    {tasks.every(task=>done.includes(task))&&<p role="status">Checklist Complete</p>}
+  </details>
+  <details>
+    <summary>Equipment And Shopping Calculator</summary>
+    <label>Players Expected<input type="number" min={2} max={100} step={1} inputMode="numeric" value={setup.players??''}
+      onChange={e=>change({...setup,players:e.target.value===''?null:Number(e.target.value)})}/></label>
+    {!plan?<p>Enter 2 To 100 Players To See Quantities.</p>:<>
+      <p>Planning Estimates. Adjust For Your Room, Game And Guests.</p>
+      {[['Equipment',plan.equipment],['Food And Drinks',plan.shopping]].map(([title,rows])=><div key={title}>
+        <b>{title}</b>
+        <ul>{rows.map(([item,quantity])=><li key={item}>{quantity} · {item}</li>)}</ul>
+      </div>)}
+      <button type="button" onClick={async()=>setCopied(await safeCopyToClipboard(supplyListText(plan))?'List Copied':'Could Not Copy On This Device')}>Copy Shopping List</button>
+      {copied&&<p role="status">{copied}</p>}
+    </>}
+  </details></>;
 }
 
 function HostPlanning({row,save,invite,groupId}) {
@@ -139,10 +160,10 @@ export default function HomePlanner({groupId,initialGame}) {
   const account=useHomeAccount();
   if (account===false) return <p role="status">Account Changed. Reopen The Game Planner.</p>;
   if (!account) return null;
-  return <RoomPlanner key={JSON.stringify([account,groupId,initialGame])} groupId={groupId} initialGame={initialGame}/>;
+  return <RoomPlanner key={JSON.stringify([account,groupId,initialGame])} groupId={groupId} initialGame={initialGame} account={account}/>;
 }
 
-function RoomPlanner({groupId,initialGame}) {
+function RoomPlanner({groupId,initialGame,account}) {
   const [game,choose]=useState(initialGame||'');
   const [row,set]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -245,7 +266,7 @@ function RoomPlanner({groupId,initialGame}) {
       {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
       {!row.owner && row.active && <p>General Location Only. Contact The Host Directly For The Address.</p>}
       {row.owner && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
-      {row.staff && game && <SetupChecklist key={'setup:'+game}/>}
+      {row.staff && game && <SetupChecklist key={'setup:'+game} account={account} game={game}/>}
       {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));

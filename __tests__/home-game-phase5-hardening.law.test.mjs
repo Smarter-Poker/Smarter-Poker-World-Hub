@@ -83,6 +83,7 @@ test('Phase 5: waitlist ranking, no-show grace, fair multi-table move, clone dra
   assert.equal(move.player.id, 'p2');
   assert.equal(move.fromTable, 'Table 1');
   assert.equal(move.toTable, 'Table 2');
+  assert.equal(move.player.seatNumber, 2);
 
   const key = createActionIdempotencyKey('claim', 'g1', 'u1');
   assert.ok(key.startsWith('hg:claim:g1:u1:'));
@@ -98,9 +99,12 @@ test('Phase 5: waitlist ranking, no-show grace, fair multi-table move, clone dra
   assert.equal(consumed.slug, 'the-midway-club');
   assert.equal(consumePendingHomeIntent(mockStore), null);
 
-  const clone = buildNextWeekCloneDraft({ scheduled_date: '2026-12-29', start_time: '19:00' }, [{ id: 'u1' }, { id: 'u2', no_show: true }]);
+  const clone = buildNextWeekCloneDraft({ scheduled_date: '2026-12-29', start_time: '19:00:00' }, '2026-12-30');
   assert.equal(clone.scheduled_date, '2027-01-05');
-  assert.equal(clone.early_access_invitees.length, 1);
+  assert.equal(clone.scheduled_time, '19:00');
+  assert.equal(clone.game_type, undefined, 'a missing format is not invented');
+  assert.equal(clone.stakes, '', 'missing stakes are not invented');
+  assert.equal(buildNextWeekCloneDraft({ scheduled_date: '2026-11-03' }, '2026-12-30').scheduled_date, '2027-01-05', 'an old game clones to the next such day still ahead');
 
   const html = buildPrintableKitHtml({ groupName: 'Midway Club', slug: 'the-midway-club', stakes: '$1/$2' });
   assert.ok(html.includes('https://smarter.poker/hg/the-midway-club'));

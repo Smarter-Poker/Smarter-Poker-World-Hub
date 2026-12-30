@@ -10,7 +10,7 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-import { roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { houseRulesPatch, houseRulesSaved, roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
@@ -43,12 +43,9 @@ export default function SettingsTab({
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
         throw new Error(msg);
       }
-      if (data.success === true) {
-        busEmit.dataMutated('home-games');
-        router.push('/hub/commander/home-games');
-      } else {
-        setDeleteError(data.error?.message || 'Failed To Delete Group');
-      }
+      if (data.success !== true) throw new Error(data.error?.message || 'Failed To Delete Group');
+      busEmit.dataMutated('home-games');
+      router.push('/hub/commander/home-games');
     } catch (error) {
       console.warn('Delete group failed:', error);
       setDeleteError(error && error.message ? error.message : 'Failed To Delete Group');
@@ -106,6 +103,9 @@ export default function SettingsTab({
     setDraft(Object.keys(next.draft).length ? {id,user:currentUserId,base:current,values:next.draft,conflicts:unresolved} : null);
     setNotice(next.conflicts.length ? 'Check Overlapping Changes Before Saving. ' + next.conflicts.map(k=>fields[k]).join(', ') : 'Current Settings Loaded. Review Remaining Edits.');
   }
+  const patchGroup = (token, body) => fetch(`/api/commander/home-games/groups/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  });
   async function handleUpdateSettings() {
     if (!editable || lock.current || conflict || conflicts.length || !changed.length) return;
     if (current.id!==id || draft?.id!==id || !currentUserId || draft.user!==currentUserId) {
@@ -125,11 +125,7 @@ export default function SettingsTab({
     try {
       const token = getAccessToken();
       if (!token) { setNotice('Sign In Again To Save Your Changes.'); return; }
-      const res = await fetch(`/api/commander/home-games/groups/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...calendarPatch(base,changes), expected_updated_at: base.updated_at })
-      });
+      const res = await patchGroup(token, { ...calendarPatch(base,changes), expected_updated_at: base.updated_at });
       const data = await res.json();
       if (token!==getAccessToken()) {
         setNotice('Session Changed. Refresh Before Reviewing The Save.');
@@ -155,6 +151,17 @@ export default function SettingsTab({
       lock.current = false;
       setSaving(false);
     }
+  }
+  async function saveHouseRules(rules) {
+    const patch=houseRulesPatch(current,rules), token=getAccessToken();
+    if (!editable || draft || !patch || !token || lock.current) return false;
+    lock.current=true;
+    try {
+      const res=await patchGroup(token,patch), data=await res.json();
+      if (!res.ok || token!==getAccessToken() || !houseRulesSaved(data,current,rules)) throw new Error('Unconfirmed');
+      onGroupSaved(data.group);
+      return true;
+    } catch { void fetchData(); return false; } finally { lock.current=false; }
   }
   return (
     <div className={styles.editor + ' space-y-4'}>
@@ -407,7 +414,8 @@ export default function SettingsTab({
       )}
       {editable && current && (
         <div className="cmd-panel p-6">
-          <HouseRulesEditor groupId={id} currentSettings={current.settings} disabled={saving} value={current.settings?.house_rules} onSaved={(settings) => { onGroupSaved({ ...current, settings }); toast.success('House Rules Saved'); }} />
+          {draft && <p className="text-sm">Save Or Discard Your Other Edits Before Changing House Rules.</p>}
+          <HouseRulesEditor disabled={saving || !!draft} value={current.settings?.house_rules} onSave={saveHouseRules} />
         </div>
       )}
       {ownerActions && (

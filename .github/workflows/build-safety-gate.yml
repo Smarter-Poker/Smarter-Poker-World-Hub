@@ -535,6 +535,7 @@ jobs:
           __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-phase6-polish.law.test.mjs
           __tests__/home-game-phase7-zero-unwired-exports.law.test.mjs
+          __tests__/home-game-host-night-truth.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
           __tests__/home-game-one-table.law.test.mjs

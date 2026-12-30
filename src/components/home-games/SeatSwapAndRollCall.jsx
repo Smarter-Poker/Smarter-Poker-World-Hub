@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { safeCopyToClipboard } from '../../lib/clipboard';
 
 const btn = 'min-h-[44px] px-3 py-2 rounded-lg border border-[#62829e] bg-[#0b2037] text-white text-sm font-semibold cursor-pointer';
 const primary = 'min-h-[44px] px-3 py-2 rounded-lg border border-[#8fd3ff] bg-[#1554af] text-white text-sm font-bold cursor-pointer';
@@ -71,18 +72,19 @@ export default function SeatSwapAndRollCall({ game, own, groupId, refresh, offli
 
   async function shareReplacementLink() {
     const url = typeof window !== 'undefined'
-      ? `${window.location.origin}/hub/commander/home-games/${encodeURIComponent(groupId)}?seatEvent=${encodeURIComponent(game.id)}&src=invite_link`
+      ? `${window.location.origin}/hub/commander/home-games/${encodeURIComponent(groupId)}?lineupEvent=${encodeURIComponent(game.id)}&src=invite_link#lineup`
       : '';
     if (!url) return;
     try {
       if (navigator.share) {
         await navigator.share({ title: game.title || 'Poker Home Game', text: 'Open Seat Available (Host Approval Required)', url });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
+        setNote('Replacement Seat Link Shared. Host Approval Still Applies.');
+        return;
       }
+      if (!await safeCopyToClipboard(url)) throw new Error('Not Copied');
       setNote('Replacement Seat Link Copied. Host Approval Still Applies.');
-    } catch {
-      setNote('Could Not Copy Link On This Device.');
+    } catch (error) {
+      setNote(error?.name === 'AbortError' ? 'Link Not Shared.' : 'Could Not Share The Link On This Device.');
     }
   }
 

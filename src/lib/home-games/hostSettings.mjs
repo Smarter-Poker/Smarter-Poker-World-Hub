@@ -370,6 +370,21 @@ export function calendarPatch(base, changes) {
   return {...updates,settings:{...base.settings,home_calendar_v1:next}};
 }
 
+// House rules live beside other room settings in one object. The PATCH carries
+// all of them and the revision they were read at, so the server refuses it when
+// anything changed in between. Null means the settings were never read.
+export function houseRulesPatch(group, rules) {
+  const settings=group?.settings;
+  if (!group?.updated_at || !settings || typeof settings!=='object' || Array.isArray(settings)) return null;
+  return {settings:{...settings,house_rules:rules},expected_updated_at:group.updated_at};
+}
+
+export function houseRulesSaved(result, group, rules) {
+  const saved=result?.group?.settings?.house_rules;
+  return result?.success===true && result.group.id===group.id && !!result.group.updated_at &&
+    result.group.updated_at!==group.updated_at && !!saved && Object.keys(rules).every(key=>saved[key]===rules[key]);
+}
+
 export function calendarProblem(row,changes) {
   if ('auto_generate_games' in changes && typeof changes.auto_generate_games!=='boolean') return 'Choose A Scheduling Mode.';
   if ('auto_generate_weeks_ahead' in changes && (!Number.isInteger(row.auto_generate_weeks_ahead) ||

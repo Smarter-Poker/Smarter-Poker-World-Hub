@@ -7,6 +7,7 @@ import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedu
 import { pinnedHouseRules } from '../../lib/home-games/houseRules.mjs';
 import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../lib/home-games/keepLastRead.mjs';
 import {categories, choices, composeExchange, exchangeRows, resources} from '../../lib/home-games/communityExchange.mjs';
+import { winningOption } from '../../lib/home-games/scheduleDraft.mjs';
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
@@ -22,11 +23,11 @@ const confirmations = {
   demote_member:'Remove This Co-Host’s Admin Access?', remove:'Delete This Post?', close:'End Voting?'
 };
 
-export default function HomeCommunity({groupId,userId,manage=false,exchangeOnly=false}) {
+export default function HomeCommunity({groupId,userId,manage=false,exchangeOnly=false,onScheduleDraft}) {
   if (!groupId || !userId) return null;
   const identity = JSON.stringify([groupId,userId,manage,exchangeOnly]);
   if (exchangeOnly) return <CompactCommunity key={identity} {...{groupId,userId}}/>;
-  return <Community key={identity} {...{groupId,userId,manage}} />;
+  return <Community key={identity} {...{groupId,userId,manage,onScheduleDraft}} />;
 }
 
 function CompactCommunity({groupId,userId}) {
@@ -37,13 +38,13 @@ function CompactCommunity({groupId,userId}) {
   </section>;
 }
 
-function Community({groupId,userId,manage,exchangeOnly=false}) {
+function Community({groupId,userId,manage,exchangeOnly=false,onScheduleDraft}) {
   const [data,setData]=useState(null);
   const [focusGame,focus]=useState(null);
   const [tab,setTab]=useState(manage?'people':'schedule');
   const [compactTab,selectCompact]=useState('requests');
   const board=exchangeOnly ? compactTab : tab;
-  const menu=manage ? {people:'Co-Hosts And Attendance',...categories} : exchangeOnly ? categories : titles;
+  const menu=manage ? {people:'Co-Hosts And Attendance',poll:titles.poll,...categories} : exchangeOnly ? categories : titles;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [offline,setOffline]=useState(false);
@@ -278,11 +279,14 @@ function Community({groupId,userId,manage,exchangeOnly=false}) {
         {!data.polls.length && <p>No Polls Yet</p>}
         {data.polls.map(p=>{
           const closed=p.is_closed||!!p.closes_at&&Date.parse(p.closes_at)<=Date.now();
+          const winner=data.staff && onScheduleDraft && winningOption(p);
           return <article key={p.id}><h3>{p.question}</h3><nav>
             {p.options?.map(o=><button type="button" key={o.id} aria-pressed={o.mine} disabled={closed}
               onClick={()=>act('vote',{id:p.id,choice:o.id})}>{o.label} · {o.votes}</button>)}
             {closed?<b>Closed</b>:data.staff && <button type="button" onClick={()=>act('close',{id:p.id})}>Close Poll</button>}
-          </nav></article>;
+          </nav>
+          {winner && <button type="button" onClick={()=>onScheduleDraft({source:closed?'Poll Winner':'Leading Poll Choice',text:winner.label})}>Schedule This · {winner.label}</button>}
+          </article>;
         })}
       </>}
       {tab==='post' && <>

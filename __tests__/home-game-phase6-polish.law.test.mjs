@@ -8,7 +8,6 @@ import path from 'node:path';
 import {
   buildShortTableTentUrl,
   buildWebcalUrl,
-  computeAttributionFunnel,
   isClubInactiveNudgeDue,
   parseExistingInviteText,
   stripJpegExifGps,
@@ -51,14 +50,10 @@ test('Phase 6: stripJpegExifGps removes APP1 EXIF/GPS segment while preserving J
   assert.deepEqual(stripJpegExifGps(png), png);
 });
 
-test('Phase 6: webcal URL, short table-tent URL, attribution funnel, and Day-14 inactive club nudge', () => {
+test('Phase 6: webcal URL, short table-tent URL, and Day-14 inactive club nudge', () => {
   assert.equal(buildWebcalUrl('the-midway-club'), 'webcal://smarter.poker/api/public/home-games/the-midway-club/calendar.ics');
   assert.equal(buildWebcalUrl(''), '');
   assert.equal(buildShortTableTentUrl('the-midway-club'), 'https://smarter.poker/hg/the-midway-club');
-  const funnel = computeAttributionFunnel({ views: 40, follows: 20, seats: 10, checkins: 8 });
-  assert.equal(funnel.viewToFollowPct, 50);
-  assert.equal(funnel.followToSeatPct, 50);
-  assert.equal(funnel.seatToCheckinPct, 80);
   assert.equal(isClubInactiveNudgeDue('', Date.parse('2026-12-29T12:00:00Z')), true);
   assert.equal(isClubInactiveNudgeDue('2026-12-25', Date.parse('2026-12-29T12:00:00Z')), false);
   assert.equal(isClubInactiveNudgeDue('2026-12-01', Date.parse('2026-12-29T12:00:00Z')), true);

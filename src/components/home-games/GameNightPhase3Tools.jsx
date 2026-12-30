@@ -2,12 +2,12 @@
  * GameNightPhase3Tools — Dynamically loaded (ssr: false) inside GameDesk.jsx.
  * Provides: Dry-Run Sandbox Mode, Random Seat Draw & Table Balance, Side-Game/Bounty Tags,
  * Sub-Host 1-Night Handoff, Potluck Host Manager, Floor Waitlist,
- * Conversational JARVIS Host Command Bar, 9:16 Night Recap Story Download,
+ * JARVIS Schedule Draft (Opens The Schedule Form), 9:16 Night Recap Story Download,
  * One-Tap Tonight's Sheet Print/Copy, Rainout Pivot to Club Arena, and Offline Persistence.
  */
 import { useEffect, useRef, useState } from 'react';
 import { safeCopyToClipboard } from '../../lib/clipboard';
-import { nightRoster } from '../../lib/home-games/nightRoster.mjs';
+import { nightFloor, nightRoster } from '../../lib/home-games/nightRoster.mjs';
 import { hostReadiness } from '../../lib/home-games/hostForecast.mjs';
 import { supabase } from '../../lib/supabase';
 import {
@@ -20,7 +20,6 @@ import {
   drawRandomSeats,
   getWaitlistOfferState,
   isWithinQuietHours,
-  parseJarvisHostCommand,
   sanitizePublicHomeGameText,
 } from '../../lib/home-games/phase3Supercharge.mjs';
 import {
@@ -31,14 +30,12 @@ import {
   computeFairMultiTableMove,
   createActionIdempotencyKey,
   findNoShowCandidates,
+  noShowGraceEnded,
   rankWaitlistCandidates,
   subscribeHomeGameLive,
 } from '../../lib/home-games/phase5Upgrades.mjs';
-import {
-  buildWebcalUrl,
-  computeAttributionFunnel,
-  isClubInactiveNudgeDue,
-} from '../../lib/home-games/phase6Polish.mjs';
+import { getLocalDateKey } from '../../lib/home-games/playerSchedule.mjs';
+import { buildWebcalUrl, isClubInactiveNudgeDue } from '../../lib/home-games/phase6Polish.mjs';
 
 const SIDE_GAME_OPTIONS = [
   { key: 'bounty', label: 'Bounty / KO Tags' },
@@ -64,7 +61,7 @@ export default function GameNightPhase3Tools(props) {
   return <NightTools key={String(dryRun)} {...props} dryRun={dryRun} setDryRun={setDryRun}/>;
 }
 
-function NightTools({ groupId, gameId, game, row, board, events, userId, members = [], canManage, onDraftAnnouncement, dryRun, setDryRun }) {
+function NightTools({ groupId, gameId, game, row, board, events, userId, members = [], canManage, onDraftAnnouncement, onScheduleDraft, dryRun, setDryRun }) {
   const [sideGames, setSideGames] = useState([]);
   const [draw, setDraw] = useState(null);
   const [potluck, setPotluck] = useState([]);
@@ -78,19 +75,28 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
   const [offering, setOffering] = useState(false);
   const offerLock = useRef(false);
   const [jarvisInput, setJarvisInput] = useState('');
-  const [jarvisDraft, setJarvisDraft] = useState(null);
-  const [statusMsg, setStatusMsg] = useState('');
+  const [status, setStatus] = useState({ text: '', failed: false });
+  const setStatusMsg = (text, failed = false) => setStatus({ text, failed });
+  const statusMsg = status.text;
   const [offlineSavedAt, setOfflineSavedAt] = useState(null);
   const [policy, setPolicy] = useState({ waitlist_priority_mode: 'fifo', noshow_grace_minutes: 20, rules_version: 1, rules_summary: '' });
+  // Saving before the saved policy was read would replace it with the defaults above.
+  const [policyRead, setPolicyRead] = useState('loading');
+  const policyLoaded = useRef(false);
+  const [vipIds, setVipIds] = useState(null);
+  const [buttonSeat, setButtonSeat] = useState('');
   const [rulesDraft, setRulesDraft] = useState('');
   const [bumpVersion, setBumpVersion] = useState(false);
   const [sponsoredGuests, setSponsoredGuests] = useState([]);
   const [subhostAudit, setSubhostAudit] = useState([]);
-  const [clonePreview, setClonePreview] = useState(null);
 
   const roomTz = game?.timezone || row.zone;
   const quietNow = isWithinQuietHours(roomTz);
   const activeRoster = roster?.seats || [];
+  // The public page path is /hub/home-games/<slug>; a group without one has no slug.
+  const slug = decodeURIComponent(/^\/hub\/home-games\/([^/?#]+)$/.exec(board || '')?.[1] || '');
+  const regularIds = [...(vipIds || []), ...(members || []).filter((m) => m.is_regular === true && m.user_id).map((m) => m.user_id)];
+  const newestGame = [game, ...(row.games || [])].filter((g) => g?.status !== 'cancelled').map((g) => g?.scheduled_date || '').sort().pop();
   const eligibleHosts = dryRun ? SAMPLE_SANDBOX_PLAYERS : (members || [])
     .filter(m => m.user_id && m.status === 'approved' && !m.banned_at && !m.suspended_at && m.user_id !== userId)
     .map(m => ({id:m.user_id,name:m.profiles?.display_name || m.display_name || 'Member'}));
@@ -132,11 +138,17 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
           if (live && !error && data?.guests) setSponsoredGuests(data.guests || []);
         }, () => {});
         if (groupId) {
-          supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-            if (live && !error && data?.group_id) {
-              setPolicy(data);
-              setRulesDraft(data.rules_summary || '');
-            }
+          // Read once: a live refresh must not replace the policy the host is editing.
+          if (!policyLoaded.current) supabase.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+            if (!live || policyLoaded.current) return;
+            if (error || !data?.group_id) { setPolicyRead('failed'); return; }
+            policyLoaded.current = true;
+            setPolicyRead('ready');
+            setPolicy(data);
+            setRulesDraft(data.rules_summary || '');
+          }, () => { if (live) setPolicyRead('failed'); });
+          supabase.rpc('hg_member_private_note', { p_group: groupId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+            if (live && !error && data?.ok) setVipIds((data.notes || []).filter((note) => note.vip_regular).map((note) => note.member_user_id));
           }, () => {});
           supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
             if (live && !error && data?.entries) setSubhostAudit(data.entries || []);
@@ -149,9 +161,23 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
     return () => { live = false; unsub(); };
   }, [gameId, groupId, canManage, dryRun]);
 
+  // One path for every change: the result is shown only when the server
+  // confirmed it, and a refusal or a lost connection always says so.
+  const change = async (name, args, confirmed, failure) => {
+    try {
+      const { data, error } = await supabase.rpc(name, args);
+      if (error || !confirmed(data)) throw new Error('Not Confirmed');
+      return data;
+    } catch {
+      setStatusMsg(failure, true);
+      return null;
+    }
+  };
+
   const handleSavePolicy = async () => {
-    if (!groupId || dryRun) { setStatusMsg('Dry-Run Policy Preview Saved Locally'); return; }
-    const { data, error } = await supabase.rpc('hg_group_policy', {
+    if (dryRun) { setStatusMsg('Dry Run: Nothing Was Saved.'); return; }
+    if (policyRead !== 'ready') { setStatusMsg('Could Not Read The Saved Policy. Reopen Game Night Mode Before Saving.', true); return; }
+    const data = await change('hg_group_policy', {
       p_group: groupId,
       p_action: 'update',
       p_data: {
@@ -159,75 +185,122 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
         noshow_grace_minutes: policy.noshow_grace_minutes,
         rules_summary: sanitizePublicHomeGameText(rulesDraft),
         bump_rules_version: bumpVersion,
+        // Omitted scopes are reset to the defaults by the server.
+        ...(Array.isArray(policy.subhost_scopes) ? { subhost_scopes: policy.subhost_scopes } : {}),
         idempotency_key: createActionIdempotencyKey('save_policy', groupId, userId),
       },
-    });
-    if (!error && data?.group_id) {
-      setPolicy(data);
-      setBumpVersion(false);
-      setStatusMsg(`Saved Club Policy (Rules V${data.rules_version})`);
-    }
+    }, (d) => d?.group_id === groupId, 'Policy Not Saved. Check Your Connection And Access, Then Try Again.');
+    if (!data) return;
+    setPolicy(data);
+    setRulesDraft(data.rules_summary || '');
+    setBumpVersion(false);
+    setStatusMsg(`Saved Club Policy (Rules V${data.rules_version})`);
   };
 
   const handleSweepExpiredOffers = async () => {
-    if (!gameId || dryRun) { setStatusMsg('Dry-Run Sweep Complete'); return; }
-    const { data, error } = await supabase.rpc('hg_waitlist_cascade_sweep', { p_game: gameId });
-    if (!error && data) {
-      setStatusMsg(`Swept ${data.expired_count || 0} Expired Waitlist Offers (${data.waitlist_priority_mode || 'fifo'})`);
-      setRefresh((v) => v + 1);
-    }
+    if (dryRun) { setStatusMsg('Dry Run: Nothing Was Swept.'); return; }
+    const data = await change('hg_waitlist_cascade_sweep', { p_game: gameId }, (d) => Number.isInteger(d?.expired_count),
+      'Expired Offers Were Not Swept. Refresh The Roster And Try Again.');
+    if (!data) return;
+    setStatusMsg(`Swept ${data.expired_count} Expired Waitlist ${data.expired_count === 1 ? 'Offer' : 'Offers'}`);
+    setRefresh((v) => v + 1);
   };
 
   const handleGuestAction = async (id, action) => {
-    if (!gameId || dryRun) return;
-    const { data, error } = await supabase.rpc('hg_guest_sponsor_manage', {
+    if (dryRun) return;
+    const data = await change('hg_guest_sponsor_manage', {
       p_game: gameId,
       p_action: action,
       p_data: { id, idempotency_key: createActionIdempotencyKey(`guest_${action}`, gameId, userId) },
-    });
-    if (!error && data?.guests) {
-      setSponsoredGuests(data.guests);
-      setStatusMsg(`Updated Sponsored Guest (${action})`);
-      const eventAction = `guest_${action}`;
-      if (groupId && !RESTRICTED_SUBHOST_ACTIONS.includes(eventAction)) {
-        supabase.rpc('hg_subhost_audit_log', { p_group: groupId, p_action: 'record', p_data: { game_id: gameId, event_action: eventAction, details: { guest_id: id } } }).then(() => {}, () => {});
-      }
+    }, (d) => Array.isArray(d?.guests), 'Guest Not Updated. Refresh And Try Again.');
+    if (!data) return;
+    setSponsoredGuests(data.guests);
+    const done = action === 'checkin' ? 'Guest Checked In' : 'Guest Converted';
+    setStatusMsg(done);
+    const eventAction = `guest_${action}`;
+    if (groupId && !RESTRICTED_SUBHOST_ACTIONS.includes(eventAction)) {
+      await change('hg_subhost_audit_log', { p_group: groupId, p_action: 'record', p_data: { game_id: gameId, event_action: eventAction, details: { guest_id: id } } },
+        (d) => Array.isArray(d?.entries), `${done}. The Activity Log Entry Was Not Recorded.`);
     }
   };
 
-  const handleFairBalance = () => {
-    const half = Math.ceil(activeRoster.length / 2);
-    const move = computeFairMultiTableMove([
-      { id: 1, name: 'Table 1', buttonSeat: 1, players: activeRoster.slice(0, half + 1).map((p, i) => ({ ...p, seatNumber: i + 1 })) },
-      { id: 2, name: 'Table 2', buttonSeat: 1, players: activeRoster.slice(half + 1).map((p, i) => ({ ...p, seatNumber: i + 1 })) },
-    ]);
-    setStatusMsg(move ? `Move ${move.player.name} From ${move.fromTable} To ${move.toTable} (${move.reason})` : 'Tables Already Balanced');
+  // Check-ins, tables and seats are read when the host asks, never guessed from the RSVP list.
+  const readFloor = async () => {
+    try {
+      const { data, error } = await supabase.rpc('hg_board', { p_group_id: groupId });
+      if (error) throw new Error('Lineup Unavailable');
+      return nightFloor(data, gameId, { roster: activeRoster, members });
+    } catch {
+      setStatusMsg('Could Not Read Live Check-Ins And Tables For This Game. Refresh And Try Again.', true);
+      return null;
+    }
   };
 
-  const handleNoShowCheck = () => {
-    const startIso = game?.scheduled_date ? `${game.scheduled_date}T${String(game.start_time || '19:00').slice(0, 5)}:00` : '';
-    const noshows = findNoShowCandidates(activeRoster, startIso, policy.noshow_grace_minutes);
-    setStatusMsg(noshows.length ? `${noshows.length} Unchecked Players Past ${policy.noshow_grace_minutes}-Min Grace` : 'No Overdue No-Shows Right Now');
+  const handleFairBalance = async () => {
+    if (dryRun) { setStatusMsg('Practice Players Have No Tables. Exit The Sandbox To Balance A Real Game.'); return; }
+    const floor = await readFloor();
+    if (!floor) return;
+    if (floor.running.length < 2) {
+      setStatusMsg(`Balancing Needs Two Running Tables With Seated Players. Running Now: ${floor.running.length}.`);
+      return;
+    }
+    const largest = Math.max(...floor.running.map((t) => t.players.length));
+    const move = computeFairMultiTableMove(floor.running.map((t) => (t.players.length === largest ? { ...t, buttonSeat } : t)));
+    setStatusMsg(!move ? 'Tables Already Balanced'
+      : `Move ${move.player?.name || 'One Player'} From ${move.fromTable} (${move.fromCount} Seated) To ${move.toTable} (${move.toCount} Seated). ${move.reason}.`);
+  };
+
+  const handleNoShowCheck = async () => {
+    if (dryRun) { setStatusMsg('Practice Players Have No Check-Ins. Exit The Sandbox To Check A Real Game.'); return; }
+    if (!roster) { setStatusMsg('Load The Roster Before Checking No-Shows.', true); return; }
+    const floor = await readFloor();
+    if (!floor) return;
+    const partial = floor.complete ? '' : ' Players Without A Seat Could Not All Be Checked.';
+    if (!floor.starts) { setStatusMsg('This Game Has No Start Time To Check Against.', true); return; }
+    if (!noShowGraceEnded(floor.starts, policy.noshow_grace_minutes)) {
+      setStatusMsg(`No-Shows Can Be Checked ${policy.noshow_grace_minutes} Minutes After The Start.`);
+      return;
+    }
+    const missing = findNoShowCandidates(floor.arrivals, floor.starts, policy.noshow_grace_minutes);
+    setStatusMsg((missing.length ? `${missing.length} Not Checked In: ${missing.map((p) => p.name).join(', ')}.`
+      : floor.arrivals.length ? 'Every Player On The Lineup Is Checked In Or Running Late.' : 'No Expected Players On The Lineup.') + partial);
+  };
+
+  const openSchedule = (draft) => {
+    if (dryRun) { setStatusMsg('Exit The Sandbox To Open The Schedule Form.'); return; }
+    onScheduleDraft(draft);
+    setStatusMsg('Review The Schedule Form. Nothing Is Saved Until You Schedule.');
   };
 
   const handleCloneNextWeek = () => {
-    const draft = buildNextWeekCloneDraft(game || {}, activeRoster);
-    setClonePreview(draft);
-    setStatusMsg(`Prepared Next-Week Clone For ${draft.scheduled_date} (${draft.early_access_invitees.length} Regulars)`);
+    const full = { ...game, ...(events || []).find((e) => e.id === gameId) };
+    openSchedule({ source: 'Copy Of This Game One Week Later', fields: buildNextWeekCloneDraft(full, getLocalDateKey(roomTz)) });
   };
 
   const handlePrintKit = () => {
     const html = buildPrintableKitHtml({
       groupName: game?.title || 'Home Game',
-      slug: game?.group_slug || '',
+      slug,
+      board: board || '',
       stakes: game?.stakes || '',
       dateLabel: game?.scheduled_date || '',
-      rulesSummary: rulesDraft,
+      rulesSummary: policy.rules_summary,
       waitlistMode: policy.waitlist_priority_mode,
     });
-    const w = typeof window !== 'undefined' ? window.open('', '_blank', 'noopener,noreferrer') : null;
-    if (w) { w.document.write(html); w.document.close(); w.focus(); }
-    setStatusMsg('Opened Printable Game-Night Kit');
+    try {
+      // `noopener` makes window.open answer null even when the tab opened, so the
+      // kit was never written. The opener is cut by hand instead.
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('Blocked');
+      w.opener = null;
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      w.print();
+      setStatusMsg('Print Window Opened');
+    } catch {
+      setStatusMsg('Could Not Open The Print Window. Allow Pop-Ups For Smarter.Poker And Try Again.', true);
+    }
   };
 
   if (!canManage) return null;
@@ -250,7 +323,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
   const copy = async (text, success) => {
     const ok = await safeCopyToClipboard(text);
     setManualCopy(ok ? null : {key:rosterKey,text});
-    setStatusMsg(ok ? success : 'Copy Unavailable. Select The Text Below And Copy It Manually.');
+    setStatusMsg(ok ? success : 'Copy Unavailable. Select The Text Below And Copy It Manually.', !ok);
   };
   const handleCopySheet = async () => {
     if (!roster) return;
@@ -290,12 +363,12 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       setNewPotluck('');
       return;
     }
-    const { data, error } = await supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'add', p_data: { label } });
-    if (!error && data?.ok) {
-      setPotluck(data.items || []);
-      setNewPotluck('');
-      setStatusMsg(`Added "${label}" To Potluck`);
-    }
+    const data = await change('hg_potluck_manage', { p_game: gameId, p_action: 'add', p_data: { label } },
+      (d) => d?.ok === true, 'Item Not Added. Check Your Connection And Try Again.');
+    if (!data) return;
+    setPotluck(data.items || []);
+    setNewPotluck('');
+    setStatusMsg(`Added "${label}" To Potluck`);
   };
 
   const handleRemovePotluck = async (itemId) => {
@@ -303,11 +376,11 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       setPotluck((prev) => prev.filter((i) => i.id !== itemId));
       return;
     }
-    const { data, error } = await supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'remove', p_data: { item_id: itemId } });
-    if (!error && data?.ok) {
-      setPotluck(data.items || []);
-      setStatusMsg('Removed Potluck Item');
-    }
+    const data = await change('hg_potluck_manage', { p_game: gameId, p_action: 'remove', p_data: { item_id: itemId } },
+      (d) => d?.ok === true, 'Item Not Removed. Check Your Connection And Try Again.');
+    if (!data) return;
+    setPotluck(data.items || []);
+    setStatusMsg('Removed Potluck Item');
   };
 
   const handleAssignSubhost = async () => {
@@ -315,15 +388,15 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       setStatusMsg(dryRun ? 'Dry-Run: Sub-Host Handoff Simulated' : 'Select A Co-Host First');
       return;
     }
-    const { data, error } = await supabase.rpc('hg_subhost_handoff', {
+    const data = await change('hg_subhost_handoff', {
       p_game: gameId,
       p_action: 'assign',
       p_data: { subhost_user_id: subhostId, hours: 12 },
-    });
-    if (!error && data?.ok) {
-      setSubhosts(data.active_subhosts || []);
-      setStatusMsg('Delegated Tonight Desk For 12 Hours (Auto-Reverts)');
-    }
+    }, (d) => d?.ok === true && (d.active_subhosts || []).some((s) => s.subhost_user_id === subhostId),
+    'Sub-Host Access Was Not Granted. Check Your Connection And Try Again.');
+    if (!data) return;
+    setSubhosts(data.active_subhosts);
+    setStatusMsg('Delegated Tonight Desk For 12 Hours (Auto-Reverts)');
   };
 
   const handleRevokeSubhost = async () => {
@@ -331,15 +404,14 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       setSubhosts([]);
       return;
     }
-    const { data, error } = await supabase.rpc('hg_subhost_handoff', {
+    const data = await change('hg_subhost_handoff', {
       p_game: gameId,
       p_action: 'revoke',
       p_data: {},
-    });
-    if (!error && data?.ok) {
-      setSubhosts(data.active_subhosts || []);
-      setStatusMsg('Revoked Temporary Sub-Host Access');
-    }
+    }, (d) => d?.ok === true && !(d.active_subhosts || []).length, 'Sub-Host Access May Still Be Active. Try Revoking Again.');
+    if (!data) return;
+    setSubhosts([]);
+    setStatusMsg('Revoked Temporary Sub-Host Access');
   };
 
   const handleSendWaitlistOffer = async () => {
@@ -354,7 +426,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       if (error || !data?.ok) throw new Error();
       setStatusMsg('Seat Offers Refreshed According To The Current Table Rules.');
     } catch {
-      setStatusMsg('Seat Offers Unavailable. Check Host Seat Controls Before Retrying.');
+      setStatusMsg('Seat Offers Unavailable. Check Host Seat Controls Before Retrying.', true);
     } finally {
       offerLock.current = false;
       setOffering(false);
@@ -380,7 +452,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
 
   const handleJarvisParse = () => {
     if (!jarvisInput.trim()) return;
-    setJarvisDraft(parseJarvisHostCommand(jarvisInput));
+    openSchedule({ source: 'JARVIS Draft', text: jarvisInput.trim() });
   };
 
   const balanceMoves = drawnSeats.length > 9 ? computeTableBalanceMoves([Math.ceil(drawnSeats.length / 2), Math.floor(drawnSeats.length / 2)]) : [];
@@ -471,7 +543,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
 
       {!dryRun && !finished && <button type="button" disabled={offering} onClick={()=>{setRoster(null);setRefresh(v=>v+1);}}>Refresh Roster</button>}
       {!finished && !roster && <p role="status">{roster === false ? 'Roster Unavailable. Refresh To Retry.' : 'Loading Roster…'}</p>}
-      {statusMsg && <p role="status">{statusMsg}</p>}
+      {statusMsg && <p role={status.failed ? 'alert' : 'status'}>{statusMsg}</p>}
       {manualCopy?.key === rosterKey && <textarea aria-label="Copy Manually" readOnly rows={8}
         value={manualCopy.text} onFocus={e=>e.target.select()} style={{width:'100%',color:'#fff',background:'#0c1d36'}}/>}
 
@@ -587,27 +659,22 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
       </div>}
 
       {/* Conversational JARVIS Natural-Language Host Command Bar */}
-      <div>
+      {typeof onScheduleDraft === 'function' && <div>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>JARVIS Quick Schedule Draft</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <input
             type="text"
             value={jarvisInput}
             onChange={(e) => setJarvisInput(e.target.value)}
-            placeholder='E.G., "Friday 7pm $1/$2 PLO 9 Seats, Top Regulars First"'
+            aria-label="Game To Draft"
+            placeholder='E.G., "Friday 7pm $1/$2 PLO 9 Seats"'
             style={{ flex: 1, minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           />
           <button type="button" onClick={handleJarvisParse} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
             Draft
           </button>
         </div>
-        {jarvisDraft && (
-          <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: '#0c1d36', fontSize: 12.5 }}>
-            <strong>Review Draft (Not Sent):</strong> {jarvisDraft.day} At {jarvisDraft.startTime} · {jarvisDraft.gameType} ({jarvisDraft.stakes}) · {jarvisDraft.maxPlayers} Seats
-            {jarvisDraft.earlyAccessForVipRegulars ? ' · Regulars-First Early Access Wave' : ''}
-          </div>
-        )}
-      </div>
+      </div>}
 
       {/* Phase 5 Host Operations: Waitlist Policy, Sweep, No-Show Grace, Multi-Table Balance, Clone & Print Kit */}
       <div id="phase5-ops" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(56,189,248,0.22)' }}>
@@ -657,18 +724,17 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
           <button type="button" onClick={handleFairBalance} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
             Fair Table Balance
           </button>
-          <button type="button" onClick={handleCloneNextWeek} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+          <input type="number" min={1} max={10} aria-label="Button Seat At The Fuller Table" placeholder="Button Seat" value={buttonSeat}
+            onChange={(e) => setButtonSeat(e.target.value)}
+            style={{ width: 110, minHeight: 40, padding: '0 8px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
+          {typeof onScheduleDraft === 'function' && <button type="button" onClick={handleCloneNextWeek} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
             Clone Next Week
-          </button>
+          </button>}
           <button type="button" onClick={handlePrintKit} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, cursor: 'pointer' }}>
             Print Game-Night Kit
           </button>
         </div>
-        {clonePreview && (
-          <div style={{ fontSize: 12, color: '#7dd3fc', marginBottom: 6 }}>
-            Clone Ready: {clonePreview.title} On {clonePreview.scheduled_date} At {clonePreview.start_time} ({clonePreview.early_access_invitees.length} Regulars Pre-Selected)
-          </div>
-        )}
+        {policyRead === 'failed' && !dryRun && <p role="alert">Could Not Read The Saved Policy. Reopen Game Night Mode Before Saving.</p>}
         {sponsoredGuests.length > 0 && (
           <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
             <strong style={{ color: '#93c5fd' }}>Sponsored +1 Guests:</strong>{' '}
@@ -683,8 +749,9 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
         )}
         {Array.isArray(roster?.waitlist) && roster.waitlist.length > 0 && (
           <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
-            <strong style={{ color: '#93c5fd' }}>Ranked Waitlist ({policy.waitlist_priority_mode}):</strong>{' '}
-            {rankWaitlistCandidates(roster.waitlist, [], policy.waitlist_priority_mode).slice(0, 5).map((w) => `#${w.position} ${w.display_name || w.name || 'Player'}`).join(' | ')}
+            <strong style={{ color: '#93c5fd' }}>Suggested Waitlist Order ({WAITLIST_MODES.find((m) => m.id === policy.waitlist_priority_mode)?.label}):</strong>{' '}
+            {rankWaitlistCandidates(roster.waitlist, regularIds, policy.waitlist_priority_mode).slice(0, 5).map((w) => `#${w.position} ${w.name}${w.vip ? ' (Regular)' : ''}`).join(' | ')}
+            <div>{vipIds === null && policy.waitlist_priority_mode === 'regulars_first' ? 'VIP Flags Could Not Be Read, So This Order May Be Incomplete. ' : ''}Seat Offers Follow The Table Rules In Host Seat Controls.</div>
           </div>
         )}
         {subhostAudit.length > 0 && (
@@ -692,26 +759,13 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
             Recent Sub-Host Audit: {subhostAudit.slice(0, 3).map((e) => e.action).join(' | ')}
           </div>
         )}
-        {(() => {
-          const funnel = computeAttributionFunnel({
-            views: Math.max(activeRoster.length, Number(game?.views_count) || activeRoster.length),
-            follows: activeRoster.length,
-            seats: drawnSeats.length || activeRoster.length,
-            checkins: activeRoster.filter((m) => m.checked_in).length,
-          });
-          const webcal = buildWebcalUrl(game?.group_slug || '');
-          const staleClub = isClubInactiveNudgeDue(game?.scheduled_date || '');
-          return (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-              <span>Funnel: {funnel.views} Views | {funnel.seats} Seats ({funnel.followToSeatPct}% Fill)</span>
-              {webcal && <a href={webcal} style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>Subscribe Calendar Feed</a>}
-              {staleClub && <span style={{ color: '#7dd3fc' }}>Tip: Schedule Next Week To Stay Active In Discovery</span>}
-            </div>
-          );
-        })()}
+        <div style={{ marginTop: 8, fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          {slug && <a href={buildWebcalUrl(slug)} style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>Subscribe Calendar Feed</a>}
+          {isClubInactiveNudgeDue(newestGame) && <span style={{ color: '#7dd3fc' }}>Tip: Schedule Next Week To Stay Active In Discovery</span>}
+        </div>
       </div>
 
-      {statusMsg && <div role="status" aria-live="polite" style={{ marginTop: 10, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}
+      {statusMsg && <div style={{ marginTop: 10, fontSize: 12.5, color: status.failed ? '#fca5a5' : '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}
     </section>
   );
 }

@@ -399,6 +399,13 @@ export default function HomeGameDetailPage() {
   useEffect(() => {
     fetchGroup();
   }, [fetchGroup]);
+  // This page opens a seat from ?lineupEvent=. Links shared before 2026-12-30
+  // carried ?seatEvent=, which only the public page reads; send them on.
+  const oldSeatLink = typeof router.query.seatEvent === 'string' ? router.query.seatEvent : '';
+  useEffect(() => {
+    if (!id || !oldSeatLink || router.query.lineupEvent) return;
+    router.replace(`/hub/commander/home-games/${encodeURIComponent(id)}?lineupEvent=${encodeURIComponent(oldSeatLink)}#lineup`);
+  }, [id, oldSeatLink]);
   // Realtime listener - live updates for home-games/[id].js
   // v2 suffix forces WebSocket reconnect for sessions that opened before the
   // 2026-04-26 publication migration (realtime didn't include these tables).
