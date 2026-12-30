@@ -132,7 +132,8 @@ describe('Phase 3 Anti-Abuse Adversarial Replay Suite', () => {
             paymentContext: { kind: 'initial', invoice: baseInvoice },
         });
         assert.equal(denied.admit, false);
-        assert.equal(denied.reason, VIP_DISCOUNTED_ADMISSION_DENIALS.prepaidCard);
+        assert.equal(denied.reason, VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused);
+        assert.equal(denied.blockedFunding, 'prepaid');
     });
 
     it('wires non-leaking copy in send-otp.js and two-way chargeback sync in stripe.js', () => {
@@ -146,6 +147,7 @@ describe('Phase 3 Anti-Abuse Adversarial Replay Suite', () => {
         assert.match(sendOtp, /ca_signup_promo_identity_claims/);
         assert.match(stripeWebhook, /syncChargebackPromoDenial/);
         assert.match(stripeWebhook, /stripe_chargeback_dispute/);
-        assert.match(stripeWebhook, /vip_intro_prepaid_card/);
+        const admission = fs.readFileSync(path.resolve('src/lib/store/vipDiscountedAdmission.mjs'), 'utf8');
+        assert.match(admission, /blockedFunding:\s*'prepaid'/);
     });
 });

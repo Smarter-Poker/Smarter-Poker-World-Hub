@@ -1506,7 +1506,7 @@ async function compensateDeniedVipSubscription(subscription, paymentContext, {
         : await discoverInitialSubscriptionPayment(subscription);
     await refundDeniedVipSubscription(subscription.id, exactPaymentContext, { denialReason });
     await cancelDeniedVipSubscription(subscription.id);
-    if ((denialReason === 'vip_intro_card_reused' || denialReason === 'vip_intro_prepaid_card') && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
+    if (denialReason === 'vip_intro_card_reused' && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
         await releaseRefundedIntro(getSupabase(), exactPaymentContext.checkoutSession);
     }
     if (typeof resolvePaidVipWebhookAlerts === 'function') {

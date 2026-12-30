@@ -35,7 +35,6 @@ import { isVipIntroSubscription } from './vipIntroOffer.mjs';
 
 export const VIP_DISCOUNTED_ADMISSION_DENIALS = Object.freeze({
   cardReused: 'vip_intro_card_reused',
-  prepaidCard: 'vip_intro_prepaid_card',
 });
 
 function objectId(value) {
@@ -216,7 +215,7 @@ export async function vipDiscountedAdmissionDecision({
 
   const instrument = await readInitialInvoicePaymentInstrument(stripe, paymentContext.invoice);
   if (instrument.isPrepaid === true) {
-    return { admit: false, reason: VIP_DISCOUNTED_ADMISSION_DENIALS.prepaidCard };
+    return { admit: false, reason: VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused, blockedFunding: 'prepaid' };
   }
   if (!instrument.key) {
     /* A paid first month whose payment has no stable instrument identity is
