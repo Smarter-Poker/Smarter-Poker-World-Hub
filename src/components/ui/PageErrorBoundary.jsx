@@ -18,7 +18,7 @@
 import React from 'react';
 import Router from 'next/router';
 import { reportClientCrash } from '../../lib/reportClientCrash';
-import { isChunkError, canAutoReload } from '../../lib/chunkRecovery';
+import { isChunkError, canAutoReload, tryStaleBundleTdzReload } from '../../lib/chunkRecovery';
 
 /**
  * WHEN A PAGE IS BUILT AGAIN (2026-12-22).
@@ -88,6 +88,8 @@ export default class PageErrorBoundary extends React.Component {
         try {
             if (isChunkError(error) && canAutoReload() && typeof window !== 'undefined') {
                 setTimeout(() => window.location.reload(), 1200);
+            } else {
+                void tryStaleBundleTdzReload(error);
             }
         } catch (_) { console.warn('[PageErrorBoundary] chunk recovery failed:', _?.message || _); }
 

@@ -1719,6 +1719,33 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             });
         }
     }
+    if (digest && Array.isArray(digest.attention) && typeof sb?.from === 'function') {
+        const lagFixEntries = [];
+        for (const it of digest.attention) {
+            if (!Array.isArray(it?.fixes)) continue;
+            for (const f of it.fixes) {
+                if (f?.alertname === 'fn_ca_post_commit_lag_watch' && !Array.isArray(f.db_activity_snapshot)) {
+                    lagFixEntries.push(f);
+                }
+            }
+        }
+        if (lagFixEntries.length > 0) {
+            try {
+                const { data: lagRows } = await sb
+                    .from('financial_alerts')
+                    .select('metadata')
+                    .eq('alert_type', 'fn_ca_post_commit_lag_watch')
+                    .order('created_at', { ascending: false })
+                    .limit(1);
+                const snap = lagRows?.[0]?.metadata?.db_activity_snapshot;
+                if (Array.isArray(snap) && snap.length > 0) {
+                    for (const f of lagFixEntries) {
+                        f.db_activity_snapshot = snap;
+                    }
+                }
+            } catch { /* non-blocking lag blocker enrichment */ }
+        }
+    }
     return { digest, costs };
 }
 
