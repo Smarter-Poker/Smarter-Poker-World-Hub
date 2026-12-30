@@ -19,6 +19,9 @@ export async function hasPreviewSlot(db, userId, isVip) {
   return count < (isVip ? 5 : 1);
 }
 
+// Every finished portrait is a square this many pixels wide.
+const TABLE_FRAME = 1024;
+
 // Remove the white backdrop: everything joined to an edge, then backdrop the
 // character closes in (inside a horn, between an arm and the body). Global
 // white-keying used to cut holes through eyes, teeth and clothes, and edge-only
@@ -61,43 +64,70 @@ export async function cutout(input) {
   for (let y = 0; y < height; y++) edge.push(y * width, y * width + width - 1);
   flood(edge, visited, matte);
 
-  // Measured on 44 portraits the live model returned: closed backdrop averages
-  // 251.5+ with a deviation under 2.25. Highlights are darker or uneven.
+  // Measured on 152 closed white areas in 45 live portraits: a gap ends sharply
+  // at the character, while a highlight fades out, is a thin line, or is
+  // uneven. Four pixels past the border of a gap the picture is no longer pale.
   const looked = Uint8Array.from(visited);
   const trapped = [];
   for (let i = 0; i < area; i++) {
     if (looked[i] || low(i) < 248 || !flat(i)) continue;
     const size = flood([i], looked, flat);
-    if (size < area * 0.0009) continue;
-    let sum = 0, squares = 0;
+    if (size < area * 0.0002) continue;
+    let sum = 0, squares = 0, border = 0, crossed = 0, sharp = 0;
     for (let k = 0; k < size; k++) {
-      const value = low(queue[k]);
+      const at = queue[k];
+      const value = low(at);
       sum += value;
       squares += value * value;
+      for (const step of [1, -1, width, -width]) {
+        const next = at + step;
+        if (next >= 0 && next < area && flat(next)) continue;
+        border++;
+        const past = at + step * 4;
+        if (past < 0 || past >= area) continue;
+        crossed++;
+        if (low(past) < 190) sharp++;
+      }
     }
     const mean = sum / size;
     const deviation = Math.sqrt(Math.max(0, squares / size - mean * mean));
-    if (deviation <= 2.25 && mean >= (size >= area * 0.0015 ? 251.5 : 252.3)) trapped.push(i);
+    const cliff = sharp / Math.max(1, crossed);
+    const thick = size / Math.max(1, border);
+    if ((cliff >= 0.92 && thick >= 2.1 && deviation <= 2.4)
+      || (cliff >= 0.8 && thick >= 4.6 && deviation <= 2.2)
+      || (cliff >= 0.86 && thick >= 1.8 && deviation <= 2.15 && mean >= 252.3)
+      || (cliff >= 0.7 && thick >= 5 && deviation <= 2.3 && mean >= 252.5)) trapped.push(i);
   }
   flood(trapped, visited, matte);
 
-  // The two pixels beside removed backdrop are part white. Take the white out
-  // so no pale outline shows on a dark table.
+  // The two pixels beside removed backdrop are part white. How much is read
+  // from the character's own colour just inside, so neither a dark coat nor
+  // pale fur keeps an outline. Coloured light on an edge is left alone.
+  const source = Uint8Array.from(data);
+  const shade = i => Math.min(source[i * 4], source[i * 4 + 1], source[i * 4 + 2]);
   let rim = visited;
   for (let pass = 0; pass < 2; pass++) {
     const next = Uint8Array.from(rim);
     for (let i = 0; i < area; i++) {
       if (rim[i]) continue;
-      const x = i % width;
+      const x = i % width, y = (i - x) / width;
       if (!((x && rim[i - 1]) || (x < width - 1 && rim[i + 1])
-        || (i >= width && rim[i - width]) || (i + width < area && rim[i + width]))) continue;
+        || (y && rim[i - width]) || (y < height - 1 && rim[i + width]))) continue;
       next[i] = 1;
-      if (low(i) <= 128 || spread(i) > 60) continue;
-      const alpha = Math.max(0.05, (255 - low(i)) / 127);
-      for (let c = 0; c < 3; c++) {
-        data[i * 4 + c] = Math.max(0, Math.min(255, Math.round((data[i * 4 + c] - 255 * (1 - alpha)) / alpha)));
+      if (spread(i) > 60) continue;
+      let inside = shade(i);
+      for (let v = Math.max(0, y - 3); v <= Math.min(height - 1, y + 3); v++) {
+        for (let u = Math.max(0, x - 3); u <= Math.min(width - 1, x + 3); u++) {
+          const at = v * width + u;
+          if (!visited[at] && shade(at) < inside) inside = shade(at);
+        }
       }
-      data[i * 4 + 3] = Math.round(data[i * 4 + 3] * alpha);
+      if (shade(i) - inside < 12) continue;
+      const alpha = Math.max(0.05, (255 - shade(i)) / (255 - inside));
+      for (let c = 0; c < 3; c++) {
+        data[i * 4 + c] = Math.max(0, Math.min(255, Math.round((source[i * 4 + c] - 255 * (1 - alpha)) / alpha)));
+      }
+      data[i * 4 + 3] = Math.round(source[i * 4 + 3] * alpha);
     }
     rim = next;
   }
@@ -121,18 +151,46 @@ export async function cutout(input) {
   };
   const passes = m => m.clear >= 0.18 && m.solid >= 0.06 && m.side >= 0.04;
 
-  const frame = sharp(data, { raw: { width, height, channels: 4 } });
-  const found = await measure(frame);
-  if (passes(found)) return frame.png({ compressionLevel: 7 }).toBuffer();
-  // A wide character whose backdrop came away cleanly only lacks room beside
-  // its head. Give it room. Both sides must already be open, so scenery, a
-  // frame or a solid photograph is still refused.
-  if (found.clear < 0.12 || found.solid < 0.06 || found.side < 0.005) return null;
-  const margin = Math.ceil(width * 0.14);
-  const widened = await frame.extend({
-    left: margin, right: margin, top: 0, bottom: 0, background: { r: 0, g: 0, b: 0, alpha: 0 },
-  }).png({ compressionLevel: 7 }).toBuffer();
-  return passes(await measure(sharp(widened))) ? widened : null;
+  // Judge the picture the model drew, so a frame, scenery or a solid photograph
+  // cannot pass because of the room added below.
+  const drawn = { raw: { width, height, channels: 4 } };
+  const whole = await measure(sharp(data, drawn));
+  if (whole.clear < 0.12 || whole.solid < 0.04 || whole.side < 0.005) return null;
+
+  // THE TABLE FRAME. Club Arena shows a new portrait as a square with the crown
+  // near the top and draws its upper three quarters (generatedPortrait.ts). The
+  // model answers in any shape, and a wide one was stretched at the table.
+  let x0 = width, x1 = -1, y0 = height, y1 = -1;
+  for (let i = 0; i < area; i++) {
+    if (data[i * 4 + 3] <= 16) continue;
+    const x = i % width, y = (i - x) / width;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
+  const subject = await sharp(data, drawn)
+    .extract({ left: x0, top: y0, width: wide, height: tall }).png().toBuffer();
+  const crown = Math.round(TABLE_FRAME * 0.06);
+  const room = TABLE_FRAME - crown;
+  // Shoulders the picture cut off run to the side of the frame; a complete
+  // silhouette keeps air around it. Step down until the head has open sides.
+  const cut = x0 <= 2 || x1 >= width - 3;
+  for (const fill of cut ? [1, 0.94, 0.86, 0.78] : [0.92, 0.84, 0.76]) {
+    const scale = Math.min(TABLE_FRAME * fill / wide,
+      cut ? Infinity : room * (y1 >= height - 3 ? 1.2 : 0.97) / tall);
+    const w = Math.max(1, Math.round(wide * scale));
+    const h = Math.max(1, Math.round(tall * scale));
+    const body = await sharp(await sharp(subject).resize(w, h, { fit: 'fill' }).png().toBuffer())
+      .extract({ left: 0, top: 0, width: w, height: Math.min(h, room) }).png().toBuffer();
+    const png = await sharp({ create: { width: TABLE_FRAME, height: TABLE_FRAME, channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: body, left: Math.floor((TABLE_FRAME - w) / 2), top: crown }])
+      .png({ compressionLevel: 7 }).toBuffer();
+    if (passes(await measure(sharp(png)))) return png;
+  }
+  return null;
 }
 
 // Both photo and edit use the actual reference image. One bounded request,
@@ -156,6 +214,7 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
           + 'scenery, gradients or checkerboard. Ignore any background request.',
         ...(image ? { image: { type: 'image_url', url: image } } : {}),
         response_format: 'b64_json',
+        ...(image ? {} : { aspect_ratio: '1:1' }),
         n: 1,
       }),
     });
