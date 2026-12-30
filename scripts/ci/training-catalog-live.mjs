@@ -8,7 +8,8 @@ import { trainingCardImage } from '../../src/lib/training/questionPresentation.m
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
-import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
+import { createSlidingWindowRequestPacer, readDeploymentIdentity, validateImmutableDeploymentUrl,
+  installAttestationProtectionBypassRoute, closeAttestationBrowserContext } from '../training-phase6-production-delivery-attestation.mjs';
 
 import { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } from './training-catalog-timing.mjs';
 import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from './training-catalog-math-proof.mjs';
@@ -212,12 +213,12 @@ async function verifyStrategyChart(surface, feedback) {
   return state;
 }
 
-function traceArenaRequests(page) {
+function traceArenaRequests(page, origin) {
   const responses = [];
   const pageErrors = [];
   page.on('response', response => {
     const url = new URL(response.url());
-    if (url.origin === CATALOG_ORIGIN && TRAINING_REQUEST_PATHS.has(url.pathname)) {
+    if (url.origin === origin && TRAINING_REQUEST_PATHS.has(url.pathname)) {
       if (responses.length === 12) responses.splice(1, 1);
       responses.push({ path: url.pathname, http: response.status() });
     }
@@ -230,11 +231,11 @@ function traceArenaRequests(page) {
   return { responses, pageErrors };
 }
 
-async function verifyBrowserSession(context) {
+async function verifyBrowserSession(context, origin) {
   const page = await context.newPage();
   try {
-    const opened = await page.goto(`${CATALOG_ORIGIN}/hub/training`, { waitUntil: 'domcontentloaded' });
-    assert.ok(opened?.ok() && new URL(page.url()).origin === CATALOG_ORIGIN, 'Training Home did not load');
+    const opened = await page.goto(`${origin}/hub/training`, { waitUntil: 'domcontentloaded' });
+    assert.ok(opened?.ok() && new URL(page.url()).origin === origin, 'Training Home did not load');
     const probe = await page.evaluate(async () => {
       const session = JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null');
       if (!session?.access_token) return { status: null, success: false };
@@ -813,15 +814,34 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
   throw new Error('Session exceeded the bounded decision count');
 }
 
-export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrigin, expectedSha, state, output, resultsViewport, gameIds, verifyRecovery = false, verifyReplay = false }) {
+// Ordinary checks follow the public alias. For the full production sweep
+// retain the immutable host attested at admission, even across a later rollout.
+export function catalogTarget({ origin: expectedDeploymentOrigin, expectedSha, productionId, protectionBypassSecret }, fetchFn) {
+  const origin = productionId ? validateImmutableDeploymentUrl(expectedDeploymentOrigin) : CATALOG_ORIGIN;
+  if (productionId) assert.ok(protectionBypassSecret, 'protected deployment access required');
+  return {
+    origin,
+    async read() {
+      const identity = await readDeploymentIdentity(origin, expectedSha, {
+        expectedDeploymentOrigin, fetchFn, protectionBypassSecret: productionId ? protectionBypassSecret : '',
+      });
+      if (productionId) assert.equal(identity.deploymentId, productionId, 'production deployment ID changed');
+      return identity;
+    },
+  };
+}
+
+export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrigin, expectedSha, productionId, protectionBypassSecret, state, output, resultsViewport, gameIds, verifyRecovery = false, verifyReplay = false }) {
   assert.ok(!verifyReplay || (!verifyRecovery && gameIds === 'cash-001' && Object.hasOwn(RESULTS_VIEWPORTS, resultsViewport)),
     'practice replay verification requires the dedicated Preflop Blueprint results mode');
   assert.ok(!verifyRecovery || (Object.hasOwn(RESULTS_VIEWPORTS, resultsViewport) && gameIds?.trim()),
     'recovery verification requires results mode and explicit game IDs');
   const games = selectCatalogGames(TRAINING_LIBRARY, gameIds);
   const recordPacer = resultsViewport ? createSlidingWindowRequestPacer() : null;
-  const options = { expectedDeploymentOrigin };
-  const identity = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
+  const target = catalogTarget({ origin: expectedDeploymentOrigin, expectedSha, productionId, protectionBypassSecret });
+  const { origin } = target;
+  if (productionId) assert.deepEqual(state.origins.map(item => item.origin), [origin], 'unexpected audit session origin');
+  const identity = await target.read();
   console.log('TRAINING_CATALOG_SERVING_DEPLOYMENT_CONFIRMED');
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
@@ -830,6 +850,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
   const saveEvidence = () => writeFile(output, JSON.stringify({
     expectedSha,
     deployment: identity,
+    ...(productionId ? { verifiedOrigin: origin, admittedOn: CATALOG_ORIGIN } : {}),
     viewport: resultsViewport,
     ...(resultsViewport ? { browserTiming: summarizeCatalogTiming(timingSamples) } : {}),
     ...(verifyRecovery ? { verifyRecovery } : {}),
@@ -837,21 +858,24 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
     requestedGames: games.map(game => game.id),
     results,
   }, null, 2));
+  let context;
   try {
-    const context = await browser.newContext({ storageState: state, ...RESULTS_VIEWPORTS[resultsViewport], reducedMotion: 'reduce' });
-    await verifyBrowserSession(context);
+    context = await browser.newContext({ storageState: state, ...RESULTS_VIEWPORTS[resultsViewport], reducedMotion: 'reduce',
+      ...(productionId ? { serviceWorkers: 'block' } : {}) });
+    if (productionId) await installAttestationProtectionBypassRoute(context, origin, protectionBypassSecret);
+    await verifyBrowserSession(context, origin);
     const { categoryStarters, gamesInOrder } = orderCatalogGames(games);
     for (const game of gamesInOrder) {
       if (recordPacer) {
-        const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
+        const serving = await target.read();
         assert.deepEqual(serving, identity, 'serving deployment changed before the game');
       }
       const page = await context.newPage();
       const entry = { gameId: game.id, status: 'failed' };
-      const trace = traceArenaRequests(page);
+      const trace = traceArenaRequests(page, origin);
       let timing;
       try {
-        timing = await verifyGame(page, CATALOG_ORIGIN, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
+        timing = await verifyGame(page, origin, game, entry, Boolean(resultsViewport), recordPacer, verifyRecovery, verifyReplay);
         entry.status = 'passed';
         delete entry.stage;
       } catch (error) {
@@ -873,7 +897,7 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
       if (recordPacer) {
         // Both results and failure diagnostics must belong to the pinned build.
         // Older certified game receipts remain available after a release shift.
-        const serving = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
+        const serving = await target.read();
         assert.deepEqual(serving, identity, 'serving deployment changed during the game');
       }
       if (entry.status === 'passed' && timing) timingSamples.push(timing);
@@ -885,10 +909,14 @@ export async function verifyLiveTrainingCatalog({ origin: expectedDeploymentOrig
       }
     }
   } finally {
-    await browser.close();
-    await saveEvidence();
+    try {
+      if (productionId) await closeAttestationBrowserContext(context);
+    } finally {
+      await browser.close();
+      await saveEvidence();
+    }
   }
-  const finalIdentity = await readDeploymentIdentity(CATALOG_ORIGIN, expectedSha, options);
+  const finalIdentity = await target.read();
   assert.deepEqual(finalIdentity, identity, 'serving deployment changed during the catalog run');
   assert.ok(results.length === games.length && results.every(result => result.status === 'passed'), 'catalog verification incomplete');
 }

@@ -26,7 +26,16 @@ export function validateConfig(env) {
   const credentials = academy ? ['ACADEMY_QA_SESSION_FILE'] : ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD'];
   for (const key of [...credentials, 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'RUNNER_TEMP', 'PUBLIC_EVIDENCE']) assert.ok(env[key], `${key} required`);
   assert.equal(env.NEXT_PUBLIC_SUPABASE_URL, 'https://kuklfnapbkmacvwxktbh.supabase.co');
-  return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.EXPECTED_SHA, verifyRecovery, verifyReplay, academy };
+  const productionId = env.TRAINING_PRODUCTION_ID || '';
+  if (productionId) {
+    assert.match(productionId, /^dpl_[a-zA-Z0-9]{1,196}$/);
+    assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
+    assert.equal(env.GITHUB_REF_PROTECTED, 'true');
+    assert.ok(verifyReplay || env.TRAINING_VERIFICATION?.startsWith('results-'));
+    assert.ok(env.VERCEL_AUTOMATION_BYPASS_SECRET, 'protected deployment access required');
+  }
+  return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.EXPECTED_SHA,
+    verifyRecovery, verifyReplay, academy, ...(productionId ? { productionId } : {}) };
 }
 
 /**
@@ -66,7 +75,7 @@ export async function collectPublic(env = process.env, runtime = {}) {
     const state = { cookies: [], origins: [{ origin: 'https://smarter.poker', localStorage: [{ name: 'smarter-poker-auth', value: JSON.stringify(login.data.session) }] }] };
     if (env.TRAINING_VERIFICATION && env.TRAINING_VERIFICATION !== 'authority') {
       const { CATALOG_ORIGIN, verifyLiveTrainingCatalog } = await import('./training-catalog-live.mjs');
-      const { storageState } = validateDesignatedAuditAuthState(state, CATALOG_ORIGIN, AUDIT_UUID);
+      const { storageState } = validateDesignatedAuditAuthState(state, config.productionId ? config.origin : CATALOG_ORIGIN, AUDIT_UUID);
       storageState.origins[0].localStorage.push({
         name: `sp_firstrun_notif_v2_${AUDIT_UUID}`,
         value: String(Date.now()),
@@ -75,6 +84,7 @@ export async function collectPublic(env = process.env, runtime = {}) {
       const verifyCatalog = runtime.verifyCatalog || verifyLiveTrainingCatalog;
       return await verifyCatalog({
         ...config,
+        ...(config.productionId ? { protectionBypassSecret: env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}),
         state: storageState,
         output: env.PUBLIC_EVIDENCE,
         gameIds: config.verifyReplay ? 'cash-001' : env.TRAINING_GAME_IDS,
