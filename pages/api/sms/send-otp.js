@@ -34,6 +34,7 @@ import {
     checkBotVelocityAndAgent,
     isDisposableEmailDomain,
     canonicalEmailHash,
+    isValidHardwareFingerprintHash,
     NON_LEAKING_OFFRAMP_MESSAGE,
     resolvePhone,
 } from '../../../src/lib/smsSendGuard.mjs';
@@ -191,7 +192,8 @@ export default async function handler(req, res) {
       let requestedChannel = 'sms';
 
       try {
-          const { phone, countryCode, channel: rawChannel } = req.body || {};
+          const { phone, countryCode, channel: rawChannel, hwFp: rawHwFp } = req.body || {};
+          const hwFp = isValidHardwareFingerprintHash(rawHwFp) ? rawHwFp : null;
 
           // ── Guard: delivery channel ('sms' | 'call' | 'whatsapp') ────────
           const channel = normalizeChannel(rawChannel || 'sms');
@@ -341,6 +343,35 @@ export default async function handler(req, res) {
                       error: NON_LEAKING_OFFRAMP_MESSAGE,
                       vipOffRamp: true,
                   });
+              }
+
+              if (hwFp) {
+                  const { data: hwClaim } = await supabase
+                      .from('ca_signup_promo_identity_claims')
+                      .select('user_id')
+                      .eq('identity_kind', 'hw_fp')
+                      .eq('identity_hash', hwFp)
+                      .neq('user_id', authedUserId)
+                      .limit(1)
+                      .maybeSingle();
+                  if (hwClaim?.user_id) {
+                      await logSendAttempt(supabase, 'duplicate_hw_fp');
+                      return res.status(403).json({
+                          success: false,
+                          reason: 'promo_ineligible',
+                          error: NON_LEAKING_OFFRAMP_MESSAGE,
+                          vipOffRamp: true,
+                      });
+                  }
+                  try {
+                      const { data: authRec } = await supabase.auth.admin.getUserById(authedUserId);
+                      const prevAppMeta = authRec?.user?.app_metadata || {};
+                      if (prevAppMeta.hw_fp !== hwFp) {
+                          await supabase.auth.admin.updateUserById(authedUserId, {
+                              app_metadata: { ...prevAppMeta, hw_fp: hwFp },
+                          });
+                      }
+                  } catch { /* non-blocking hw_fp stamp */ }
               }
           } catch (reviewErr) {
               console.warn('[send-otp] abuse pre-check failed (continuing):', reviewErr?.message || reviewErr);
