@@ -176,6 +176,7 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
         const entry = await resolvePresetAvatar(avatarId);
         const imageUrl = normalizeAvatarUrl(entry?.image || null);
         const scope = opts.scope || 'arena';
+        if (!imageUrl || !['social', 'arena', 'both'].includes(scope)) throw new Error('Select a valid portrait and destination.');
         
         let error = null;
 
@@ -210,8 +211,11 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
         if (scope === 'arena' || scope === 'both') updateData.arena_avatar_url = imageUrl;
 
         if (imageUrl && Object.keys(updateData).length > 0) {
-            const { error: profileError } = await supabase.from('profiles').update(updateData).eq('id', userId);
-            if (profileError) throw profileError;
+            const { data: profile, error: profileError } = await supabase.from('profiles').update(updateData)
+                .eq('id', userId).select('avatar_url,arena_avatar_url').maybeSingle();
+            if (profileError || !profile || Object.entries(updateData).some(([field, value]) => profile[field] !== value)) {
+                throw new Error('Could not confirm your avatar selection. Check your profile.');
+            }
         }
 
         return { success: true, avatarId, imageUrl };
@@ -221,110 +225,19 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
     }
 }
 
-/**
- * Generate and set a custom AI avatar using OpenAI DALL-E
- * The API handles image download and Supabase upload server-side
- */
-export async function generateCustomAvatar(userId, prompt, isVip = false, photoFile = null) {
+// Generating a preview does not activate it or consume a gallery slot.
+// The server owns entitlement, limits and first-party storage.
+export async function generateCustomAvatar(userId, prompt, _isVip = false, photoFile = null) {
     try {
-        console.debug('🎨 generateCustomAvatar called with:', {
-            userId,
-            prompt,
-            isVip,
-            hasPhotoFile: !!photoFile,
-            photoFileName: photoFile?.name,
-            photoFileSize: photoFile?.size,
-            photoFileType: photoFile?.type
-        });
-
-        // Check limits based on user tier
-        if (isVip) {
-            // VIP: Check ACTIVE avatars only (can delete to make room)
-            const activeCustom = await supabase
-                .from('custom_avatar_gallery')
-                .select('id')
-                .eq('user_id', userId)
-                .eq('is_deleted', false);
-
-            const activeCount = activeCustom.data?.length || 0;
-            if (activeCount >= 5) {
-                throw new Error(`VIP limit reached! You have ${activeCount}/5 custom avatars. Please delete one to create a new avatar.`);
-            }
-        } else {
-            // FREE: Check ALL avatars ever created (including deleted - one time only!)
-            const allCustom = await supabase
-                .from('custom_avatar_gallery')
-                .select('id')
-                .eq('user_id', userId);
-
-            const totalEver = allCustom.data?.length || 0;
-            if (totalEver >= 1) {
-                throw new Error('FREE users get 1 custom avatar (one time only). Upgrade to VIP for up to 5!');
-            }
-        }
-
-        // Generate avatar using AI API (API handles storage upload)
-        let generatedImageUrl;
-
-        if (photoFile) {
-            console.debug('📸 Using PHOTO-based generation (likeness mode)');
-            // Photo-based generation (likeness)
-            generatedImageUrl = await generateAvatarFromPhoto(photoFile, prompt, userId);
-        } else {
-            console.debug('📝 Using TEXT-based generation (no photo)');
-            // Text-based generation
-            generatedImageUrl = await generateAvatarFromText(prompt, userId);
-        }
-
-        // The API already uploaded to Supabase and returned the public URL
-        // DON'T auto-save to gallery - only save when user clicks "Accept Avatar"
-
-        // REMOVED AUTO-SAVE: User must click "Accept Avatar" to save to gallery
-        /*
-        // Save to custom gallery
-        const { data: galleryData, error: galleryError } = await supabase
-            .from('custom_avatar_gallery')
-            .insert({
-                user_id: userId,
-                image_url: generatedImageUrl,
-                prompt: prompt || 'Generated from photo'
-            })
-            .select()
-            .maybeSingle();
-
-        if (galleryError) {
-            console.warn('Gallery save error:', galleryError);
-            // Don't throw - avatar was still generated successfully
-        }
-
-        // Set as active avatar using database function
-        const { error: setError } = await supabase.rpc('set_active_avatar', {
-            p_user_id: userId,
-            p_avatar_type: 'custom',
-            p_custom_image_url: generatedImageUrl,
-            p_custom_prompt: prompt || 'Generated from photo'
-        });
-
-        if (setError) {
-            console.warn('Set active avatar error:', setError);
-            // Don't throw - avatar was still generated successfully
-        }
-        */
-
-        return {
-            success: true,
-            imageUrl: generatedImageUrl,
-            prompt: prompt || 'Generated from photo'
-        };
+        const imageUrl = photoFile
+            ? await generateAvatarFromPhoto(photoFile, prompt, userId)
+            : await generateAvatarFromText(prompt, userId);
+        return { success: true, imageUrl, prompt };
     } catch (error) {
-        console.warn('Error generating custom avatar:', error);
         return { success: false, error: error.message };
     }
 }
 
-/**
- * Generate avatar from photo using GPT-4 Vision + DALL-E 3
- */
 async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId = null) {
     const { claimAvatarImageModelSlot, noteAvatarImageModelRateLimited } = await loadImageModelBudget();
     const slot = claimAvatarImageModelSlot(userId);
@@ -332,12 +245,8 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
         throw new Error(slot.message);
     }
     try {
-        // Get auth token for JWT-authenticated endpoint (BUG #266 FIX requires it)
-        let token = null;
-        try {
-            token = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}').access_token;
-        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-
+        const { getFreshAccessToken } = await import('../lib/authUtils');
+        const token = await getFreshAccessToken();
         if (!token) {
             throw new Error('Authentication required. Please sign in and try again.');
         }
@@ -351,7 +260,7 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
             reader.readAsDataURL(photoFile);
         });
 
-        console.debug('📏 Photo base64 length:', photoBase64?.length || 0);
+
 
         // Call API for image-to-image generation with a 90 second timeout
         const controller = new AbortController();
@@ -382,7 +291,8 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
                 throw new Error(errorData.error || `AI generation failed (HTTP ${response.status})`);
             }
 
-            const data = await response.json();
+            const data = await response.json().catch(() => null);
+            if (!data?.success || !data.imageUrl) throw new Error('No preview was returned. Please try again.');
             return data.imageUrl;
         } catch (fetchError) {
             clearTimeout(timeoutId);
@@ -400,7 +310,7 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
 }
 
 /**
- * Generate avatar from text description using DALL-E 3
+ * Generate an avatar preview from text
  */
 async function generateAvatarFromText(prompt, userId = null) {
     const { claimAvatarImageModelSlot, noteAvatarImageModelRateLimited } = await loadImageModelBudget();
@@ -409,12 +319,8 @@ async function generateAvatarFromText(prompt, userId = null) {
         throw new Error(slot.message);
     }
     try {
-        // Get auth token for JWT-authenticated endpoint (BUG #266 FIX requires it)
-        let token = null;
-        try {
-            token = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}').access_token;
-        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-
+        const { getFreshAccessToken } = await import('../lib/authUtils');
+        const token = await getFreshAccessToken();
         if (!token) {
             throw new Error('Authentication required. Please sign in and try again.');
         }
@@ -444,7 +350,8 @@ async function generateAvatarFromText(prompt, userId = null) {
                 throw new Error(errorData.error || `AI generation failed (HTTP ${response.status})`);
             }
 
-            const data = await response.json();
+            const data = await response.json().catch(() => null);
+            if (!data?.success || !data.imageUrl) throw new Error('No preview was returned. Please try again.');
             return data.imageUrl;
         } catch (fetchError) {
             clearTimeout(timeoutId);
@@ -565,22 +472,14 @@ export async function unlockAvatar(userId, avatarId, method = 'vip_purchase') {
 /**
  * Get user's custom avatar gallery
  */
-export async function getCustomAvatarGallery(userId) {
-    try {
-        const { data, error } = await supabase
-            .from('custom_avatar_gallery')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('is_deleted', false)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
-
-        return data || [];
-    } catch (error) {
-        console.warn('Error fetching custom avatar gallery:', error);
-        return [];
-    }
+export async function getCustomAvatarGallery(userId, { includeDeleted = false } = {}) {
+    let query = supabase.from('custom_avatar_gallery')
+        .select('id, image_url, prompt, is_deleted')
+        .eq('user_id', userId);
+    if (!includeDeleted) query = query.eq('is_deleted', false);
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error || !Array.isArray(data)) throw new Error('Could not load your custom avatars. Please try again.');
+    return data;
 }
 
 /**
@@ -588,13 +487,15 @@ export async function getCustomAvatarGallery(userId) {
  */
 export async function deleteCustomAvatar(userId, avatarId) {
     try {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('custom_avatar_gallery')
             .update({ is_deleted: true })
             .eq('id', avatarId)
-            .eq('user_id', userId);
+            .eq('user_id', userId)
+            .select('id,is_deleted')
+            .maybeSingle();
 
-        if (error) throw error;
+        if (error || data?.id !== avatarId || !data.is_deleted) throw new Error('Choose another avatar first if this portrait is in use. Refresh your gallery and try again.');
 
         return { success: true };
     } catch (error) {

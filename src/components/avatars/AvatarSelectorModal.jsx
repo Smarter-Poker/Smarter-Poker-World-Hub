@@ -186,7 +186,7 @@ export default function AvatarSelectorModal({ isOpen, onClose, isVip = false }) 
           {activeTab === 'library' ? (
             <AvatarGallery onSelect={handleSelect} />
           ) : (
-            <CustomAvatarBuilder isVip={isVip} />
+            <CustomAvatarBuilder onClose={() => setActiveTab('library')} />
           )}
         </div>
       </div>

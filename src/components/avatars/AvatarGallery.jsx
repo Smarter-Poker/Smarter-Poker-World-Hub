@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import supabase from "../../lib/supabase";
+import { customPortraitStyle } from '../../lib/avatars/customPortraitStyle.mjs';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAvailableAvatars, getCustomAvatarGallery, deleteCustomAvatar } from '../../services/avatar-service';
 import CustomAvatarBuilder from './CustomAvatarBuilder';
@@ -65,7 +65,7 @@ const AvatarMedia = ({ src, alt, index, frame = '', aura = '' }) => {
                     unoptimized={!!isAnimatedWebp}
                     onLoad={() => setLoaded(true)}
                     onLoadingComplete={() => setLoaded(true)}
-                    style={{ objectFit: 'cover', opacity: loaded ? 1 : 0, transition: 'opacity 0.5s ease-in-out' }}
+                    style={{ objectFit: 'cover', ...customPortraitStyle(src), opacity: loaded ? 1 : 0, transition: 'opacity 0.5s ease-in-out' }}
                 />
             )}
         </div>
@@ -254,7 +254,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
                 {isVideo ? (
                     <video src={imageUrl} autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
-                    <SPImage src={imageUrl} alt={name} fill style={{ objectFit: 'cover' }} />
+                    <SPImage src={imageUrl} alt={name} fill style={{ objectFit: 'cover', ...customPortraitStyle(imageUrl) }} />
                 )}
             </div>
         </div>
@@ -303,8 +303,8 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
 };
 
 // --- MAIN GALLERY ---
-export default function AvatarGallery({ onSelect }) {
-  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip, createCustomAvatar } = useAvatar();
+export default function AvatarGallery({ onSelect, fromArena = false }) {
+  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip } = useAvatar();
 
   const [customAvatars, setCustomAvatars] = useState([]);
   const [showCustomBuilder, setShowCustomBuilder] = useState(false);
@@ -315,26 +315,39 @@ export default function AvatarGallery({ onSelect }) {
   const [inspectingAvatar, setInspectingAvatar] = useState(null);
   const [equippedBurst, setEquippedBurst] = useState(null); // stores id of avatar that just equipped
 
+  const [galleryError, setGalleryError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const revision = useRef(0);
   useEffect(() => {
-    async function loadAllAvatars() {
-      try {
-        setLoading(true);
-        if (user?.id) {
-          try {
-            const customs = await getCustomAvatarGallery(user.id);
-            setCustomAvatars(customs || []);
-          } catch (err) {
-            setCustomAvatars([]);
-          }
-        }
-        await loadAvatars();
-      } catch (error) {
-      } finally {
-        setLoading(false);
-      }
+    if (fromArena) setShowCustomBuilder(true);
+  }, [fromArena]);
+
+  useEffect(() => {
+    const request = ++revision.current;
+    setGalleryError('');
+    setCustomAvatars([]);
+    if (user?.id) {
+      getCustomAvatarGallery(user.id).then(rows => {
+        if (request === revision.current) setCustomAvatars(rows);
+      }).catch(error => {
+        if (request === revision.current) setGalleryError(error.message);
+      });
     }
-    loadAllAvatars();
+    return () => { revision.current++; };
+  }, [user?.id, retry]);
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    loadAvatars().finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [user?.id, isVip]);
+
+  function updateGallery(rows) {
+    revision.current++;
+    setGalleryError('');
+    setCustomAvatars(rows);
+  }
 
   async function loadAvatars() {
     try {
@@ -357,12 +370,7 @@ export default function AvatarGallery({ onSelect }) {
       setEquippedBurst(avatarObj.id || avatarObj.image_url);
       setInspectingAvatar(null);
       if (onSelect) onSelect(avatarObj.id || null);
-      if (avatarObj.isCustomObj && user?.id) {
-        const customs = await getCustomAvatarGallery(user.id);
-        setCustomAvatars(customs || []);
-      } else {
-        await loadAvatars();
-      }
+      if (!avatarObj.isCustomObj) await loadAvatars();
       setTimeout(() => setEquippedBurst(null), 1000);
     } else {
       toast.error(result.error);
@@ -371,40 +379,33 @@ export default function AvatarGallery({ onSelect }) {
 
   function handleCreateNewCustom() {
     playSound('click');
-    const maxCustomSlots = isVip ? 5 : 1;
-    if (customAvatars.length >= maxCustomSlots) {
-      if (isVip) {
-        toast.warning('You have 5/5 custom avatars! Please delete one to create a new avatar.');
-      } else {
-        toast.warning('FREE users get 1 custom avatar. Upgrade to VIP for up to 5!');
-      }
-      return;
-    }
     setShowCustomBuilder(true);
   }
 
   async function handleDeleteCustomAvatar(e, avatarId) {
     e.stopPropagation();
+    if (customAvatars.some(item => item.id === avatarId && item.image_url === currentAvatar?.imageUrl)) {
+      setGalleryError('Choose another avatar first to remove this portrait.');
+      return;
+    }
     if (!isVip) {
       playSound('error');
       toast.warning('Warning: You cannot create another custom avatar without upgrading to VIP.');
     }
     if (confirm("Are you sure you want to delete this custom avatar?")) {
-      const success = await deleteCustomAvatar(user.id, avatarId);
-      if (success) {
-        setCustomAvatars(prev => prev.filter(a => a.id !== avatarId));
+      const result = await deleteCustomAvatar(user.id, avatarId);
+      if (result.success) {
+        updateGallery(prev => prev.filter(a => a.id !== avatarId));
         
       } else {
-        toast.error("Failed to delete avatar.");
+        setGalleryError(result.error);
       }
     }
   }
 
   const maxCustomSlots = isVip ? 5 : 1;
-  const customSlots = Array(maxCustomSlots).fill(null);
-  customAvatars.forEach((av, i) => {
-    if (i < maxCustomSlots) customSlots[i] = av;
-  });
+  // A lapsed member keeps every saved portrait. Only new slots are gated.
+  const customSlots = [...customAvatars, ...Array(Math.max(0, maxCustomSlots - customAvatars.length)).fill(null)];
 
   return (
     <div className="avatar-gallery-container">
@@ -421,12 +422,9 @@ export default function AvatarGallery({ onSelect }) {
       {showCustomBuilder && (
         <CustomAvatarBuilder
           onClose={() => setShowCustomBuilder(false)}
-          onAvatarCreated={async (newAvatar) => {
-            const customs = await getCustomAvatarGallery(user.id);
-            setCustomAvatars(customs || []);
-            setShowCustomBuilder(false);
-            // const result = await setActiveAvatar(newAvatar.image_url, 'custom', null, newAvatar.prompt);
-          }}
+          fromArena={fromArena}
+          onGalleryChange={updateGallery}
+          onAvatarCreated={row => updateGallery(prev => [row, ...prev.filter(item => item.id !== row.id)])}
         />
       )}
 
@@ -807,9 +805,10 @@ export default function AvatarGallery({ onSelect }) {
         <div className="custom-avatars-side">
             <h2 className="section-title">MY CUSTOM {isVip ? 'AVATARS' : 'AVATAR'}</h2>
             <p className="section-subtitle">
-              {customAvatars.length}/{maxCustomSlots} Slots Used &bull; Create Up To {maxCustomSlots} Unique AI-Generated Avatar{maxCustomSlots > 1 ? 's' : ''}
+              {customAvatars.length} Saved &bull; {isVip ? 'Five Reusable VIP Slots' : 'VIP Includes Five Reusable Slots'}
             </p>
 
+            {galleryError && <p role="alert">{galleryError} <button className="sd-button" onClick={() => setRetry(n => n + 1)}>Try Again</button></p>}
             <div className="avatar-grid">
               {customSlots.map((customAvatar, index) => (
                 customAvatar ? (
@@ -864,12 +863,12 @@ export default function AvatarGallery({ onSelect }) {
                         flexShrink: 0
                     }}>
                         <div className="screws"></div>
-                        <SPImage src={activeCustom.image_url} alt="Active Custom Avatar" fill style={{ objectFit: 'cover' }} />
+                        <SPImage src={activeCustom.image_url} alt="Active Custom Avatar" fill style={{ objectFit: 'cover', ...customPortraitStyle(activeCustom.image_url) }} />
                     </div>
                   );
                 })()}
                 <button onClick={handleCreateNewCustom} className="create-custom-btn">
-                {isVip ? 'Create Custom Avatar' : 'Create Free AI Avatar'}
+                {isVip ? 'Create VIP Avatar' : 'Create Custom Avatar'}
                 </button>
             </div>
         </div>

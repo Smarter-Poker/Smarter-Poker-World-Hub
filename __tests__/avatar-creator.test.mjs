@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const React = require('react');
+const { act, create } = require('react-test-renderer');
+const ts = require('typescript');
+
+function mountComponent(path, fixtures, request) {
+  const js = ts.transpileModule(readFileSync(path, 'utf8'), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, allowJs: true, esModuleInterop:true },
+  }).outputText;
+  const out = {};
+  new Function('exports','require','document','window','fetch',js)(out,
+    name => fixtures[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
+  return out.default;
+}
+
+test('Arena opens the real builder, a failed generation is visible, a save can retry exactly once without losing the preview', async t => {
+  const url = 'https://fixture.invalid/portrait.png';
+  let generated = 0, saved = 0;
+  const rows = Array.from({length:4}, (_,i)=>({id:String(i),image_url:'saved'+i}));
+  const fixtures = {
+    'react-dom': {createPortal:node=>node},
+    AvatarContext:{useAvatar:()=>({user:{id:'player'},isVip:false,refreshAvatar:async()=>{},
+      createCustomAvatar:async()=> ++generated===1 ? {success:false,error:'No preview'} : {success:true,imageUrl:url}})},
+    'avatar-service':{getCustomAvatarGallery:async()=>rows,getAvailableAvatars:async()=>[]},
+    'avatarImageModelSlotGuard.mjs':{},'customPortraitStyle.mjs':{customPortraitStyle:()=>({})},
+    authUtils:{getFreshAccessToken:async()=>'fixture'}, broadcastSync:{broadcastSync(){}},
+    FeatureGatePopup:{useFeatureGate:()=>({isVip:true,hasAccess:true,guardAction:fn=>fn()})},
+    VipKit:{VipDialog:({children})=>children},'CustomAvatarBuilder.module.css':{},
+    SPImage:({alt})=>React.createElement('img',{alt}),toastStore:{},
+  };
+  fixtures.CustomAvatarBuilder = mountComponent('src/components/avatars/CustomAvatarBuilder.jsx',fixtures,async (path,init)=>{
+    assert.equal(path,'/api/avatar/accept');
+    assert.equal(JSON.parse(init.body).imageUrl,url);
+    return Response.json(++saved===1 ? {success:false,error:'Save refused'} :
+      {success:true,avatar:{id:'new',image_url:url}});
+  });
+  const Gallery = mountComponent('src/components/avatars/AvatarGallery.jsx',fixtures);
+  let view;
+  await act(async()=>{view=create(React.createElement(Gallery,{fromArena:true}));});
+  t.after(()=>act(()=>view.unmount()));
+  const find = text=>view.root.findAllByType('button').find(el=>el.children.includes(text));
+  assert.equal(view.root.findAllByType('img').filter(el=>/^Custom Avatar /.test(el.props.alt)).length,4,'a lapsed member keeps their saved portraits');
+  assert.match(readFileSync('pages/hub/avatars.js','utf8'),/router.query.create === '1'/);
+  await act(async()=>view.root.findByType('textarea').props.onChange({target:{value:'a fox'}}));
+  await act(async()=>{ find('Generate Avatar').props.onClick(); });
+  assert.equal(view.root.findByProps({role:'alert'}).children[0],'No preview');
+  await act(async()=>{ find('Generate Avatar').props.onClick(); });
+  const save = () => find('Save And Use In Arena');
+  assert.equal(save().props.disabled,true);
+  await act(async()=>view.root.findByProps({alt:'Generated poker avatar'}).props.onLoad());
+  assert.equal(save().props.disabled,false);
+  await act(async()=>{save().props.onClick(); save().props.onClick();});
+  assert.equal(saved,1);
+  assert.equal(view.root.findByProps({role:'alert'}).children[0],'Save refused');
+  await act(async()=>{save().props.onClick();});
+  assert.equal(saved,2);
+  assert.equal(generated,2);
+  assert.ok(find('Return To Arena'));
+  assert.ok(view.root.findAllByProps({role:'status'}).some(el=>el.children.includes('Your poker avatar is active.')));
+});
