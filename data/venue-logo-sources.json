@@ -708,11 +708,11 @@
     "reviewed": "2026-12-01"
   },
   "3622": {
-    "name": "Catfish Bend Casino",
-    "source_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/K6kH0ewSANaRWHU",
-    "found_on": "https://www.pokeratlas.com/poker-room/catfish-bend-casino-burlington",
-    "kind": "PokerAtlas listing image",
-    "reviewed": "2026-12-01"
+    "name": "Great River Casino Resort",
+    "source_url": "https://www.greatriverresort.com/imgf/index/GRC-logo.png",
+    "found_on": "https://www.greatriverresort.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
   },
   "3623": {
     "name": "Century Casino Cape Girardeau",
@@ -1183,5 +1183,54 @@
     "operator": "https://www.facebook.com/rialto.bar.montana",
     "kind": "operator profile",
     "reviewed": "2026-12-29"
+  },
+  "3024": {
+    "name": "Fortune Poker La Center",
+    "source_url": "https://static.wixstatic.com/media/dfedd3_b76c875ef2ab4b1f866d35f4500fb9c0~mv2.png",
+    "found_on": "https://www.fortunegamingnw.com/la-center-poker-room",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3721": {
+    "name": "North Coast Casino",
+    "source_url": "https://nccpoker.com/favicon.png",
+    "found_on": "https://nccpoker.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3722": {
+    "name": "The Den Poker Lounge",
+    "source_url": "https://pokerattheden.com/wp-content/uploads/2026/12/den-logo.webp",
+    "found_on": "https://pokerattheden.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3723": {
+    "name": "Golden Eagle Casino",
+    "source_url": "https://goldeneaglecasino.com/wp-content/uploads/2023/11/logo33.png",
+    "found_on": "https://goldeneaglecasino.com/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3724": {
+    "name": "The Tule Room at Running Creek Casino",
+    "source_url": "https://www.runningcreekcasino.com/wp-content/uploads/Tule-Room-Logo-1024x1536-1.png",
+    "found_on": "https://www.runningcreekcasino.com/gaming/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3725": {
+    "name": "Revo Casino Conway",
+    "source_url": "https://revocasino.com/wp-content/uploads/2025/02/Revo_Logo_Main_Horizontal.png",
+    "found_on": "https://revocasino.com/conway-casino/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
+  },
+  "3726": {
+    "name": "Revo Casino Keene",
+    "source_url": "https://revocasino.com/wp-content/uploads/2025/02/Revo_Logo_Main_Horizontal.png",
+    "found_on": "https://revocasino.com/revo-keene/",
+    "kind": "official website",
+    "reviewed": "2026-12-30"
   }
 }

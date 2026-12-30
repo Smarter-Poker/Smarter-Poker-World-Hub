@@ -46,11 +46,82 @@ REVIEWED_ROOMS = (
     (2433, 'Lodge Card Club San Antonio', 'San Antonio', 'TX', 'Lodge Card Club', 'San Antonio', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSALC'),
     (2944, 'The Royal Card House of San Antonio', 'San Antonio', 'TX', 'The Royal Card House', 'San Antonio', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSATR'),
     (1923, 'Texas Card House Spring', 'Spring', 'TX', 'Texas Card House - North Houston', 'Spring', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSPTC'),
+    # PokerYeti sweep, December 30, 2026: same address, phone or operator site.
+    (3029, 'Gila River Casino', 'Chandler', 'AZ', 'Gila River Casino – Lone Butte', 'Chandler', 'https://pokeryeti.com/rooms/gila-river-lone-butte-poker-room'),
+    (3027, 'Desert Diamond Casino', 'Glendale', 'AZ', 'Desert Diamond Casino West Valley', 'Glendale', 'https://pokeryeti.com/rooms/desert-diamond-west-valley-poker-room'),
+    (1853, 'Talking Stick Resort', 'Scottsdale', 'AZ', 'Talking Stick Resort – Arena Poker Room', 'Scottsdale', 'https://pokeryeti.com/rooms/talking-stick-resort-poker-room'),
+    (2860, '19th Hole Casino', 'Antioch', 'CA', 'The Nineteenth Hole', 'Antioch', 'https://pokeryeti.com/rooms/the-nineteenth-hole-poker-room'),
+    (2505, 'The Bicycle Casino', 'Bell Gardens', 'CA', 'Parkwest Bicycle Casino', 'Bell Gardens', 'https://pokeryeti.com/rooms/parkwest-bicycle-casino-poker-room'),
+    (2878, "Ocean's 11 Casino", 'Oceanside', 'CA', "Ocean's Eleven Casino", 'Oceanside', 'https://pokeryeti.com/rooms/oceans-eleven-casino-poker-room'),
+    (2867, 'Casino Club Casino', 'Redding', 'CA', 'Casino Club', 'Redding', 'https://pokeryeti.com/rooms/casino-club-poker-room'),
+    (2899, 'The Casino', 'Dania', 'FL', 'The Casino at Dania Beach', 'Dania Beach', 'https://pokeryeti.com/rooms/casino-dania-beach'),
+    (2889, 'Big Easy Casino', 'Hallandale', 'FL', 'The Big Easy Casino', 'Hallandale Beach', 'https://pokeryeti.com/rooms/big-easy-casino'),
+    (2893, 'Club 52 Melbourne Greyhound Park', 'Melbourne', 'FL', 'Melbourne Greyhound Park', 'Melbourne', 'https://pokeryeti.com/rooms/melbourne-greyhound-park'),
+    (1955, 'Pensacola Greyhound', 'Pensacola', 'FL', 'Pensacola Greyhound Track & Poker Room', 'Pensacola', 'https://pokeryeti.com/rooms/pensacola-greyhound-track-poker-room'),
+    (1943, 'Win! Derby (Derby Lane)', 'St. Petersburg', 'FL', 'Derby Lane', 'St. Petersburg', 'https://pokeryeti.com/rooms/derby-lane'),
+    (3119, 'TGT Poker Room', 'Tampa', 'FL', 'TGT Poker and Racebook', 'Tampa', 'https://pokeryeti.com/rooms/tgt-poker-racebook'),
+    (3454, 'Silks Poker Room', 'Tampa', 'FL', 'Tampa Bay Downs', 'Tampa', 'https://pokeryeti.com/rooms/tampa-bay-downs'),
+    (3622, 'Great River Casino Resort', 'Burlington', 'IA', 'Great River Casino Resort', 'Burlington', 'https://pokeryeti.com/rooms/great-river-casino-poker-room'),
+    (3096, 'Wind Creek Chicago Southland', 'East Hazel Crest', 'IL', 'Wind Creek Chicago Southland', 'Hazel Crest', 'https://pokeryeti.com/rooms/wind-creek-chicago-southland-poker-room'),
+    (3069, "L'Auberge Casino Baton Rouge", 'Baton Rouge', 'LA', 'L’Auberge Casino Hotel Baton Rouge — Red Stick Poker', 'Baton Rouge', 'https://pokeryeti.com/rooms/lauberge-baton-rouge-red-stick-poker'),
+    (3374, 'Soaring Eagle', 'Mt Pleasant', 'MI', 'Soaring Eagle Casino & Resort', 'Mount Pleasant', 'https://pokeryeti.com/rooms/soaring-eagle-casino-poker-room'),
+    (2973, 'Owosso Poker', 'Owosso', 'MI', 'Owosso Poker Room at American Legion 57', 'Owosso', 'https://pokeryeti.com/rooms/owosso-poker-poker-room-at-american-legion-57'),
+    (3039, 'Running Aces Casino', 'Forest Lake', 'MN', 'Running Aces Casino, Hotel & Racetrack', 'Columbus', 'https://pokeryeti.com/rooms/running-aces-poker-room'),
+    (3633, "Harrah's Kansas City", 'Kansas City', 'MO', "Harrah's Kansas City", 'North Kansas City', 'https://pokeryeti.com/rooms/harrahs-kansas-city'),
+    (3062, 'Pearl River Resort', 'Philadelphia', 'MS', 'Pearl River Resort – Golden Moon', 'Choctaw', 'https://pokeryeti.com/rooms/pearl-river-resort-poker-room'),
+    (2032, 'Horseshoe Casino Tunica', 'Robinsonville', 'MS', 'Horseshoe Casino Tunica', 'Tunica Resorts', 'https://pokeryeti.com/rooms/horseshoe-casino-tunica-poker-room'),
+    (1941, 'Seat Open Poker Room', 'Bozeman', 'MT', "Seat Open at The Cat's Paw", 'Bozeman', 'https://pokeryeti.com/rooms/seat-open-cats-paw-bozeman'),
+    (2490, '4 Bears Casino', 'New Town', 'ND', '4 Bears Casino & Lodge', 'New Town', 'https://pokeryeti.com/rooms/4-bears-casino-new-town-poker-room'),
+    (2491, 'Spirit Lake Casino', 'St Michael', 'ND', 'Spirit Lake Casino & Resort', 'Saint Michael', 'https://pokeryeti.com/rooms/spirit-lake-casino-st-michael-poker-room'),
+    (3461, 'Revo Casino Dover', 'Dover', 'NH', 'Revo Casino & Social House Dover', 'Dover', 'https://pokeryeti.com/rooms/revo-casino-dover'),
+    (3460, 'Revo Casino Manchester', 'Manchester', 'NH', 'Revo Casino & Social House Manchester', 'Manchester', 'https://pokeryeti.com/rooms/revo-casino-manchester'),
+    (3462, 'Revo Casino Lebanon', 'Lebanon', 'NH', 'Revo Casino & Social House Lebanon', 'West Lebanon', 'https://pokeryeti.com/rooms/revo-casino-lebanon'),
+    (2956, 'Seneca Gaming & Entertainment Salamanca', 'Salamanca', 'NY', 'Seneca Salamanca Casino', 'Salamanca', 'https://pokeryeti.com/rooms/seneca-salamanca-poker-room'),
+    (3624, 'Cherokee Casino West Siloam Springs', 'Colcord', 'OK', 'Cherokee Casino & Hotel West Siloam Springs', 'West Siloam Springs', 'https://pokeryeti.com/rooms/cherokee-casino-west-siloam-springs-poker-room'),
+    (3426, 'Hollywood Casino Penn National', 'Grantville', 'PA', 'Hollywood Casino at Penn National Race Course', 'Grantville', 'https://pokeryeti.com/rooms/hollywood-casino-penn-national-poker-room'),
+    (2953, 'Live! Casino', 'Greensburg', 'PA', 'Live! Casino Pittsburgh', 'Greensburg', 'https://pokeryeti.com/rooms/live-casino-pittsburgh-poker-room'),
+    (2307, 'Meadows Casino', 'Washington', 'PA', 'Hollywood Casino at The Meadows', 'Washington', 'https://pokeryeti.com/rooms/hollywood-casino-meadows-poker-room'),
+    (2281, 'SA Card House', 'San Antonio', 'TX', 'SA Card House', 'San Antonio', 'https://pokeryeti.com/rooms/sa-card-house-poker-room'),
+    (2997, 'Buzz Inn Casino', 'East Wenatchee', 'WA', 'Buzz Inn Steakhouse East Wenatchee', 'East Wenatchee', 'https://pokeryeti.com/rooms/buzz-inn-east-wenatchee-poker-room'),
+    (3010, 'Fortune Lacey Casino', 'Olympia', 'WA', 'Fortune Casino Lacey', 'Lacey', 'https://pokeryeti.com/rooms/fortune-casino-lacey-poker-room'),
+    (2995, 'Black Pearl Casino', 'Spokane', 'WA', 'Black Pearl Casino', 'Spokane Valley', 'https://pokeryeti.com/rooms/black-pearl-casino-poker-room'),
+    (2993, "Ace's Poker Yakima", 'Yakima', 'WA', 'Casino Caribbean Yakima', 'Yakima', 'https://pokeryeti.com/rooms/casino-caribbean-yakima-poker-room'),
+    (2477, 'Wheeling Island', 'Wheeling', 'WV', 'Wheeling Island Hotel-Casino-Racetrack', 'Wheeling', 'https://pokeryeti.com/rooms/wheeling-island-casino-poker-room'),
+    (2276, 'Fort Worth Poker Club', 'Fort Worth', 'TX', 'Poker House Fort Worth', 'Burleson', 'https://pokeryeti.com/rooms/poker-house-fort-worth-poker-room'),
 )
 
-def reviewed_keys(rooms, normalize):
-    by_id = {str(r.get("id")): r for r in rooms}
+# Directory entries the operator itself, or its regulator, says have no poker
+# room. Other directories keep advertising them for years. A decision lapses
+# after REJECTION_DAYS so a room that opens or returns is reviewed again.
+REJECTION_DAYS = 180
+REJECTED_ROOMS = (
+    ('2026-12-30', 'Muckleshoot Casino Resort', 'Auburn', 'WA', 'muckleshoot-casino-poker-room', 'https://muckleshootcasino.com/gaming-faq', 'The operator states it has no poker room.'),
+    ('2026-12-30', 'Ocala Gainesville Poker', 'Citra', 'FL', 'ocala-gainesville-poker', 'https://flgaming.gov/pmw/statistics/docs/cardroom/Cardroom2025-2026.pdf', 'Closed October 2023; the regulator lists it as not operating.'),
+    ('2026-12-30', 'ilani Casino Resort', 'Ridgefield', 'WA', 'ilani-casino-poker-room', 'https://ilaniresort.com/gaming/', 'The operator lists house-banked tables only.'),
+    ('2026-12-30', 'Lucky Eagle Casino & Hotel', 'Rochester', 'WA', 'lucky-eagle-casino-poker-room', 'https://www.luckyeagle.com/play/table-games/', 'The operator lists house-banked tables only.'),
+    ('2026-12-30', 'Suquamish Clearwater Casino Resort', 'Suquamish', 'WA', 'clearwater-casino-resort-poker-room', 'https://clearwatercasino.com/hours-of-operation/', 'The operator lists house-banked tables only.'),
+    ('2026-12-30', 'Emerald Queen Casino', 'Tacoma', 'WA', 'emerald-queen-casino-poker-room', 'https://www.emeraldqueen.com/gaming', 'The operator lists house-banked tables only.'),
+)
+
+
+def _rejections(normalize, today, current):
+    today = today or datetime.now(timezone.utc).date()
     keys = set()
+    for reviewed, name, city, state, slug, proof, reason in REJECTED_ROOMS:
+        age = (today - datetime.fromisoformat(reviewed).date()).days
+        if proof and reason and (0 <= age <= REJECTION_DAYS) == current:
+            keys.add(("https://pokeryeti.com/rooms/" + slug, normalize(name), normalize(city), normalize(state)))
+    return keys
+
+
+def lapsed_rejections(normalize, today=None):
+    """Rejected entries due for another look: they return to the review queue."""
+    return _rejections(normalize, today, False)
+
+
+def reviewed_keys(rooms, normalize, today=None):
+    by_id = {str(r.get("id")): r for r in rooms}
+    keys = _rejections(normalize, today, True)
     for vid, name, city, state, source, town, url in REVIEWED_ROOMS:
         room = by_id.get(str(vid), {})
         if (room.get("name"), room.get("city"), room.get("state")) == (name, city, state):

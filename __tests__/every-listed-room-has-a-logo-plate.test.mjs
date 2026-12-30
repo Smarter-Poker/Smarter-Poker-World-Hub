@@ -16,6 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { hasVenuePlate, VENUE_PLATE_TONES } from '../src/components/poker-near-me/venuePlates.js';
@@ -84,8 +85,17 @@ test('every reviewed venue mark has a verified source and is in use', () => {
     const venue = byId.get(id);
     if (venue) {
       assert.ok(hasVenuePlate(id), `${id} ${venue.name} has a reviewed source but no plate`);
-      assert.match(String(venue.logo_url || ''), new RegExp(`/venue-logos/${id}-[0-9a-f]{8}\\.png$`),
-        `${id} ${venue.name}: logo_url must point at its mirrored, content-hashed copy`);
+      const committed = /^https:\/\/smarter\.poker\/images\/venues\/logos\/([a-z0-9-]+-([0-9a-f]{8})\.png)$/.exec(venue.logo_url || '');
+      if (committed) {
+        // A reviewed logo may live in this repository instead of the mirror.
+        // Its name still carries its content hash, so it cannot be swapped.
+        const bytes = fs.readFileSync(path.join(ROOT, 'public/images/venues/logos', committed[1]));
+        assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0, 8), committed[2],
+          `${id} ${venue.name}: the committed logo does not match the hash in its name`);
+      } else {
+        assert.match(String(venue.logo_url || ''), new RegExp(`/venue-logos/${id}-[0-9a-f]{8}\\.png$`),
+          `${id} ${venue.name}: logo_url must point at its mirrored, content-hashed copy`);
+      }
     }
   }
 });
@@ -94,4 +104,14 @@ test('plate tones are the four the builder writes', () => {
   const tones = Object.values(VENUE_PLATE_TONES);
   assert.ok(tones.length > 0);
   for (const t of tones) assert.ok(['light', 'dark', 'own', 'art'].includes(t), t);
+});
+
+// 2026-12-30: two new Revo rooms were given the artwork mirrored for the Dover
+// branch, with the word Dover in it. A mirrored file belongs to one room.
+test('a mirrored logo is never borrowed by another room', () => {
+  const borrowed = listed.filter((v) => {
+    const owner = /\/venue-logos\/(\d+)-[0-9a-f]{8}\.png$/.exec(v.logo_url || '');
+    return owner && owner[1] !== String(v.id);
+  }).map((v) => `${v.id} ${v.name}: ${v.logo_url}`);
+  assert.deepEqual(borrowed, [], 'mirror the room\'s own mark under its own id');
 });
