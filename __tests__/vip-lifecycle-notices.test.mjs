@@ -845,6 +845,13 @@ test('the card-update route opens the portal for the signed-in member own custom
   assert.deepEqual(JSON.parse(JSON.stringify(calls.portal)), [{
     customer: CUSTOMER_ID,
     return_url: 'https://smarter.poker/hub/vip-membership/manage',
+    flow_data: {
+      type: 'payment_method_update',
+      after_completion: {
+        type: 'redirect',
+        redirect: { return_url: 'https://smarter.poker/hub/vip-membership/manage' },
+      },
+    },
   }]);
   assert.equal(res.headers['Cache-Control'], 'private, no-store, max-age=0');
 });

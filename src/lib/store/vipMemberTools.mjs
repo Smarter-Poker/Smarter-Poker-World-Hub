@@ -4,13 +4,14 @@ export function withVerifiedBilling(membership) {
   const live = membership.history?.billing;
   if (!live || (!membership.recurring && !membership.paymentDue && !membership.billingPending)) return membership;
   const ending = Boolean(live.cancelAtPeriodEnd || live.cancelAt);
+  const cancelLocked = Number(membership.cancelLockDaysRemaining || 0) > 0;
   if (!['active', 'trialing'].includes(live.status)) {
     const failed = ['past_due', 'unpaid'].includes(live.status);
     const pending = ['paused', 'incomplete'].includes(live.status);
     const outstanding = failed || pending;
     return {
       ...membership, recurring: false, canSwitch: false, canResume: false,
-      canCancel: outstanding && !ending, cancelAtPeriodEnd: outstanding && ending,
+      canCancel: outstanding && !ending && !cancelLocked, cancelAtPeriodEnd: outstanding && ending,
       partial: Boolean(membership.partial || !outstanding), paymentDue: failed, billingPending: pending,
       currentPeriodEnd: outstanding ? live.cancelAt || live.periodEnd : null,
     };
@@ -18,11 +19,11 @@ export function withVerifiedBilling(membership) {
   if (!membership.recurring) {
     // A live payment may have recovered before its access webhook arrives.
     return { ...membership, currentPeriodEnd: live.cancelAt || live.periodEnd,
-      canCancel: !ending, cancelAtPeriodEnd: ending, canSwitch: false, canResume: false };
+      canCancel: !ending && !cancelLocked, cancelAtPeriodEnd: ending, canSwitch: false, canResume: false };
   }
   return {
     ...membership, tier: live.tier, currentPeriodEnd: live.cancelAt || live.periodEnd,
-    cancelAtPeriodEnd: ending, canCancel: !ending,
+    cancelAtPeriodEnd: ending, canCancel: !ending && !cancelLocked,
     canSwitch: !ending && !live.switchLocked, canResume: live.cancelAtPeriodEnd,
   };
 }

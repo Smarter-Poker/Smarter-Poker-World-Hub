@@ -8,6 +8,7 @@ import {
     parseVipActivationMs,
     evaluateVipCancelEligibility,
 } from '../store/vipPurchaseGuards.mjs';
+import { withVerifiedBilling } from '../store/vipMemberTools.mjs';
 
 describe('VIP 10-Day Minimum Active Period Before Cancellation & Lifecycle Resilience', () => {
     it('blocks cancellation during the first 10 days after activation and allows anytime at or after day 10', () => {
@@ -78,5 +79,68 @@ describe('VIP 10-Day Minimum Active Period Before Cancellation & Lifecycle Resil
         assert.match(statusRoute, /cancelEligibility\.eligible/);
         assert.match(statusRoute, /cancelableAt:/);
         assert.match(managePage, /First 10 Days Of Activation/);
+    });
+
+    it('preserves canCancel=false through withVerifiedBilling when cancelLockDaysRemaining > 0 across all billing states', () => {
+        const base = {
+            tier: 'monthly',
+            expiresAt: '2027-01-30T00:00:00.000Z',
+            cancelAtPeriodEnd: false,
+            canCancel: false,
+            cancelableAt: '2027-01-09T00:00:00.000Z',
+            cancelLockDaysRemaining: 9,
+        };
+
+        // Active healthy subscription inside first 10 days -> MUST stay canCancel: false
+        const activeLocked = withVerifiedBilling({
+            ...base,
+            billingStatus: 'active',
+            billingChecked: true,
+        });
+        assert.equal(activeLocked.canCancel, false);
+        assert.equal(activeLocked.cancelLockDaysRemaining, 9);
+
+        // Past-due subscription inside first 10 days -> MUST stay canCancel: false
+        const pastDueLocked = withVerifiedBilling({
+            ...base,
+            billingStatus: 'past_due',
+            billingChecked: true,
+        });
+        assert.equal(pastDueLocked.canCancel, false);
+
+        // Unchecked/recovering subscription inside first 10 days -> MUST stay canCancel: false
+        const uncheckedLocked = withVerifiedBilling({
+            ...base,
+            billingStatus: null,
+            billingChecked: false,
+        });
+        assert.equal(uncheckedLocked.canCancel, false);
+
+        // After day 10 (cancelLockDaysRemaining === 0) -> canCancel: true
+        const unlocked = withVerifiedBilling({
+            ...base,
+            canCancel: true,
+            cancelLockDaysRemaining: 0,
+            billingStatus: 'active',
+            billingChecked: true,
+        });
+        assert.equal(unlocked.canCancel, true);
+    });
+
+    it('deep-links billing-portal straight to payment_method_update so members inside 10 days cannot bypass via portal home', () => {
+        const portalRoute = fs.readFileSync(path.resolve('pages/api/store/billing-portal.js'), 'utf8');
+        assert.match(portalRoute, /type:\s*'payment_method_update'/);
+        assert.match(portalRoute, /after_completion:\s*\{/);
+    });
+
+    it('wires vipOffRamp from /api/sms/send-otp into verify-phone.js and VerificationConsole.jsx', () => {
+        const verifyPhone = fs.readFileSync(path.resolve('pages/hub/verify-phone.js'), 'utf8');
+        const consoleCmp = fs.readFileSync(path.resolve('src/components/gates/VerificationConsole.jsx'), 'utf8');
+
+        assert.match(verifyPhone, /setVipOffRamp\(Boolean\(data\.vipOffRamp\)\)/);
+        assert.match(verifyPhone, /vipOffRamp=\{vipOffRamp\}/);
+        assert.match(consoleCmp, /vipOffRamp = false/);
+        assert.match(consoleCmp, /data-vip-offramp-cta=""/);
+        assert.match(consoleCmp, /Unlock Club Arena With \$1 VIP/);
     });
 });
