@@ -640,3 +640,13 @@ the sender, kind and receipt checks. The dock discards stale reads after a
 hide. The official preview comes from the latest private page for that
 recipient and clears when unavailable. messenger-reliability-incident-controls
 covers eligibility, denied and partial batches and scoped previews.
+
+## 2026-12-30 Player eligibility in search
+
+People search queried every profile. Message search also accepted a caller's own
+sender ID without a visible profile. An account retained for audit could appear
+in both lists. The authenticated search route now uses the listed profile view
+for exact and partial matches, including player numbers. Both message search
+handlers require a listed sender. Stored conversations remain intact.
+`__tests__/listed-players-in-search-and-rankings.test.mjs` exercises both scopes,
+the numeric lookup and the exclusion of a hidden sender.

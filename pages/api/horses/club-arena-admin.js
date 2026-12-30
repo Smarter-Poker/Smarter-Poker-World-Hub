@@ -555,7 +555,7 @@ async function sectionUserSearch(db, op, rawQuery, query, c) {
 
   const result = await runPaged(
     db
-      .from('profiles')
+      .from('hub_listed_profiles')
       .select(
         'id, display_name, username, email, player_number, role, is_vip, vip_tier, diamonds, created_at, last_active, avatar_url'
       )

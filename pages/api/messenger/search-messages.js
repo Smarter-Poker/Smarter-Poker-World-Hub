@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/messenger/search-messages
@@ -55,7 +56,10 @@ export default async function handler(req, res) {
             // The database filters archived invoice copies before applying the cap.
             const messages = await searchMessengerWorkspace(getSupabase(), user.id, { conversationId, query }, 50);
 
-            return res.json({ success: true, results: messages || [] });
+            const matches = messages || [];
+            if (!matches.length) return res.json({ success: true, results: [] });
+            const listed = await listedPlayerMap(getSupabase(), matches.map(m => m.sender_id));
+            return res.json({ success: true, results: matches.filter(m => listed.has(m.sender_id)) });
         } catch (e) {
             console.warn('[search-messages] Exception:', e);
             return res.status([400, 403, 404, 503].includes(e.status) ? e.status : 500).json({ success: false, error: 'Message Search Unavailable' });

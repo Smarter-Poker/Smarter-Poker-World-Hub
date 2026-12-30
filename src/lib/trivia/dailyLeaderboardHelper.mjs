@@ -3,7 +3,7 @@
  *
  * Security / Privacy invariants:
  * - NEVER selects `full_name` on `profiles` (strictly `id, display_name, username, avatar_url, status`).
- * - Ranks every player alike (CLAUDE.md 10.5); only deleted accounts are left out.
+ * - Ranks every player alike (CLAUDE.md 10.5); only listed accounts qualify.
  * - Names a player by screen name first, then handle, as a match does.
  * - Deduplicates per `user_id` keeping the player's best run (score DESC,
  *   correct_count DESC, time_spent ASC).
@@ -82,7 +82,7 @@ export async function fetchPublicProfilesBatched(sb, userIds) {
 
     const results = await Promise.all(
         chunks.map((chunk) => sb
-            .from('profiles')
+            .from('hub_listed_profiles')
             .select('id, display_name, username, avatar_url, status')
             .in('id', chunk)),
     );
@@ -97,7 +97,7 @@ export async function fetchPublicProfilesBatched(sb, userIds) {
 }
 
 export function isExcludedLeaderboardProfile(profile) {
-    if (!profile) return false;
+    if (!profile) return true;
     if (String(profile.status || '').toLowerCase() === 'deleted') return true;
     if (/^deleted-/i.test(String(profile.username || ''))) return true;
     return false;
@@ -349,7 +349,7 @@ export async function loadDailyLeaderboard(
     }
 
     const { data: scoreRows, error: scoresErr } = await sb
-        .from('trivia_scores')
+        .from('hub_listed_trivia_scores')
         .select('id, user_id, username, score, correct_count, total_questions, time_spent, play_date')
         .eq('mode', 'daily')
         .eq('play_date', playDate)

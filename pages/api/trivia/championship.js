@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -141,7 +142,9 @@ async function computeSlotFilteredChampionship(client, { month, slot, limit }) {
         }
     }
 
+    const listed = await listedPlayerMap(client, [...byParticipant.keys()]);
     const items = Array.from(byParticipant.values())
+        .filter(item => listed.has(item.participantId))
         .sort((left, right) => (
             (right.points - left.points)
             || (right.wins - left.wins)
@@ -255,6 +258,17 @@ export default async function handler(req, res) {
         }
         // Qualifiers are standings rows; they leave through the same allowlist (ledger 191).
         const eventStatus = toPublicEventStatus(rawEventStatus);
+        // Historical award rows can outlive the account. Keep the award
+        // records untouched, but never surface an unlisted recipient.
+        const listed = await listedPlayerMap(client, [
+            ...eventStatus.awards.map(row => row.userId),
+            ...eventStatus.qualifiers.map(row => row.participantId),
+            ...eventStatus.viewerBadges.map(row => row.userId),
+        ]);
+        eventStatus.awards = eventStatus.awards.filter(row => listed.has(row.userId));
+        eventStatus.qualifiers = eventStatus.qualifiers.filter(row => listed.has(row.participantId));
+        eventStatus.viewerBadges = eventStatus.viewerBadges.filter(row => listed.has(row.userId));
+        eventStatus.viewer_badges = eventStatus.viewerBadges;
 
         let standingsPayload = data;
         if (slot !== 'all') {
@@ -288,7 +302,7 @@ export default async function handler(req, res) {
         if (hasAuthCandidate || viewerId) {
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         } else {
-            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+            res.setHeader('Cache-Control', 'public, no-store');
         }
         const totalDur = Math.max(0, Date.now() - reqStartedAt);
         res.setHeader('Server-Timing', `rpc;dur=${rpcDur}, total;dur=${totalDur}`);

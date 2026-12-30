@@ -267,35 +267,14 @@ export default function TimeAttackPage() {
     }
 
     async function loadLeaderboard() {
-        // Names come from trivia_scores.username on verified rows: signed-out
-        // visitors run as anon, which has no SELECT on public.profiles, so a
-        // profiles embed here fails with 42501 (see publicLeaderboardNames.mjs).
-        const { data } = await supabase
-            .from('trivia_scores')
-            .select('correct_count, user_id, username')
-            .eq('mode', 'time-attack')
-            .eq('server_verified', true)
-            .order('correct_count', { ascending: false })
-            .limit(50);
-
-        if (data) {
-            // Dedupe by user, keep best
-            const userBest = new Map();
-            data.forEach(entry => {
-                const existing = userBest.get(entry.user_id);
-                if (!existing || entry.correct_count > existing.correct_count) {
-                    userBest.set(entry.user_id, entry);
-                }
-            });
-
-            setLeaderboard(Array.from(userBest.values())
-                .sort((a, b) => b.correct_count - a.correct_count)
-                .slice(0, 10)
-                .map((entry, idx) => ({
-                    rank: idx + 1,
-                    username: entry.username || 'Anonymous',
-                    score: entry.correct_count
-                })));
+        try {
+            const response = await fetch('/api/trivia/leaderboard?panel=time-attack', { cache: 'no-store' });
+            if (!response.ok) throw new Error('Time Attack leaderboard unavailable');
+            const { entries } = await response.json();
+            setLeaderboard(entries || []);
+        } catch (error) {
+            setLeaderboard([]);
+            console.warn('[Trivia] Leaderboard load failed:', error.message);
         }
     }
 

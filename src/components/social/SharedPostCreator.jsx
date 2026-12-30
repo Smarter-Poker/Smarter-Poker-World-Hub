@@ -961,7 +961,7 @@ export function SharedPostCreator({
         mentionTimeout.current = setTimeout(async () => {
           try {
             const { data } = await supabase
-              .from('profiles')
+              .from('ca_listed_profiles')
               // Public columns only: full_name is owner-only (ruling 25).
               .select('id, username, display_name')
               .ilike('username', `%${query}%`)

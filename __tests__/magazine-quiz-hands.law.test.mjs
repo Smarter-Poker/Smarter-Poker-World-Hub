@@ -156,7 +156,7 @@ test('LAW 1b: the route writes the server score even when the body claims 4 of 4
             return { data: [{ id: 'row-1' }], error: null };
         }
         if (table === 'magazine_quiz_scores') return { data: written ? [{ id: 'row-1', submitted_at: '2026-12-23T10:00:00Z', ...written[0] }] : [], error: null };
-        if (table === 'profiles') return { data: [{ id: PLAYER, display_name: 'RiverRat', avatar_url: '/a.png' }], error: null };
+        if (table === 'hub_listed_profiles') return { data: [{ id: PLAYER, display_name: 'RiverRat', avatar_url: '/a.png' }], error: null };
         return { data: [], error: null };
     });
     const res = fakeRes();
@@ -200,6 +200,7 @@ test('LAW 2: one row per player per issue; a second attempt changes nothing', as
         if (table === 'magazine_issues') return { data: [PUBLISHED], error: null };
         if (table === 'magazine_quiz_scores' && has(ops, 'upsert')) return { data: [], error: null }; // conflict: ignored
         if (table === 'magazine_quiz_scores') return { data: [first], error: null };
+        if (table === 'hub_listed_profiles') return { data: [{ id: PLAYER, username: 'RiverRat' }], error: null };
         return { data: [], error: null };
     });
     const res = fakeRes();
@@ -245,7 +246,9 @@ test('LAW 3: players read only their own row; the board names, pictures and rank
         assert.ok(!text.includes(forbidden), `board entries must not carry ${forbidden}`);
     }
     assert.equal(buildQuizBoard(rows, profiles, null).you, null);
-    assert.ok(buildQuizBoard(Array.from({ length: 30 }, (_, i) => ({ ...rows[0], id: String(i), user_id: `u${i}` })), new Map()).entries.length === 10);
+    const sample = Array.from({ length: 30 }, (_, i) => ({ ...rows[0], id: String(i), user_id: `u${i}` }));
+    assert.equal(buildQuizBoard(sample, new Map()).entries.length, 0);
+    assert.equal(buildQuizBoard(sample, new Map(sample.map(r => [r.user_id, { id: r.user_id }]))).entries.length, 10);
 });
 
 // ── 4. No rewards anywhere ──────────────────────────────────────────────────

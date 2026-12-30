@@ -658,7 +658,7 @@ test('club-arena-admin user_search ships masked email to a clubs.read operator a
   const base = { req: fakeReq({ method: 'GET' }), body: {}, query: { section: 'user_search', q: 'dan' }, method: 'GET' };
   const opWith = (db, permissions) => ({ db, user: { id: OPERATOR_ID }, role: 'user', permissions, requestId: 'req-l9' });
 
-  const db1 = fakeDb({ profiles: { rows: profiles } });
+  const db1 = fakeDb({ hub_listed_profiles: { rows: profiles } });
   const readOnly = await caHandle({ ...base, db: db1, op: opWith(db1, permissionsForRole('read_only')) });
   assert.equal(readOnly.results[0].email, 'd***@example.com');
   assert.equal(readOnly.results[0].emailMasked, true);
@@ -666,16 +666,16 @@ test('club-arena-admin user_search ships masked email to a clubs.read operator a
   assert.deepEqual(readOnly.users, readOnly.results);
   assert.deepEqual(readOnly.rows, readOnly.results);
   // The search itself still matches on the full address.
-  const call = db1.calls.find((c) => c.table === 'profiles');
+  const call = db1.calls.find((c) => c.table === 'hub_listed_profiles');
   assert.ok(call.filters.some(([op, expr]) => op === 'or' && /email\.ilike/.test(expr)));
 
-  const db2 = fakeDb({ profiles: { rows: profiles } });
+  const db2 = fakeDb({ hub_listed_profiles: { rows: profiles } });
   const support = await caHandle({ ...base, db: db2, op: opWith(db2, permissionsForRole('support')) });
   assert.equal(support.results[0].email, 'daniel@example.com', 'support holds players.write');
   assert.equal(support.results[0].emailMasked, false);
   assert.equal(support.emailsMasked, false);
 
-  const db3 = fakeDb({ profiles: { rows: profiles } });
+  const db3 = fakeDb({ hub_listed_profiles: { rows: profiles } });
   const god = await caHandle({ ...base, db: db3, op: opWith(db3, ALL_PERMISSIONS) });
   assert.equal(god.results[0].email, 'daniel@example.com');
 });

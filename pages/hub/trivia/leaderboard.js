@@ -24,16 +24,12 @@ import { ELO_TIER_THRESHOLDS, eloTierInk } from '../../../src/lib/trivia/integri
 import {
     TRIVIA_PERIOD_FILTERS,
     TRIVIA_SCORE_MODES,
-    filterTriviaScores,
     paginateRankedScores,
-    rankComparableTriviaScores,
-    triviaPeriodStart,
     triviaModeLabel,
 } from '../../../src/lib/trivia/progressAccount.mjs';
 
 const PAGE_SIZE = 20;
 const SOLO_API_LIMIT = 100;
-const SOLO_FALLBACK_LIMIT = 200;
 const SOLO_BOARD = 'solo';
 const TOURNAMENT_BOARD = 'tournament';
 const SEASON_BOARD = 'nightly_season';
@@ -275,32 +271,9 @@ async function fetchComparableScores(mode, period, today, { signedIn = false, cu
             };
         }
     } catch {
-        // Graceful single-page bounded fallback when API is temporarily unavailable.
+        throw new Error('Verified leaderboard unavailable');
     }
-
-    let query = supabase
-        .from('trivia_scores')
-        .select('id, user_id, username, mode, score, correct_count, total_questions, play_date, server_verified')
-        .eq('server_verified', true)
-        .eq('mode', mode)
-        .order('score', { ascending: false })
-        .order('id', { ascending: true })
-        .range(0, SOLO_FALLBACK_LIMIT - 1);
-    const periodStart = triviaPeriodStart(period, today);
-    if (periodStart) query = query.gte('play_date', periodStart);
-    const { data, error } = await query;
-    if (error) throw error;
-    const filtered = filterTriviaScores(data || [], { mode, period, today });
-    const ranked = rankComparableTriviaScores(filtered);
-    return {
-        rows: ranked,
-        viewer: normalizeSoloViewer(null, ranked, currentUserId),
-        total: ranked.length,
-        partial: (data?.length || 0) >= SOLO_FALLBACK_LIMIT,
-        dailyDate: isTodayDaily ? today : null,
-        source: 'fallback',
-        serverPaged: false,
-    };
+    throw new Error('Verified leaderboard unavailable');
 }
 
 async function readJson(response) {

@@ -31,7 +31,6 @@ const TriviaResult = dynamic(
 );
 import { TRIVIA_MODES, calculateDiamonds, CATEGORY_MAPPINGS, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
-import { latestVerifiedUsernames } from '../../../src/lib/trivia/publicLeaderboardNames.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import { getDailyDiamondsEarned, clampToCap } from '../../../src/lib/trivia/diamondCap';
@@ -852,29 +851,16 @@ export default function TriviaModePage({ initialMode = null }) {
      */
     async function loadLeaderboard(filter = 'today') {
         const range = filter === 'week' ? 'week' : 'today';
-        const today = getTodayCST();
-
-        let query = supabase
-            .from('trivia_scores')
-            .select('*')
-            .eq('mode', 'arcade');
-
-        if (range === 'week') {
-            const start = new Date(`${today}T00:00:00`);
-            start.setDate(start.getDate() - 6); // today + the 6 days before it
-            const weekStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
-            query = query.gte('play_date', weekStart);
-        } else {
-            query = query.eq('play_date', today);
-        }
-
-        const { data, error: lbErr } = await query.order('score', { ascending: false }).limit(10);
-        if (lbErr) {
-            console.warn('[Trivia] Leaderboard load failed:', lbErr.message);
-            return;
-        }
         setLeaderboardFilter(range);
-        setLeaderboard(data || []);
+        try {
+            const response = await fetch(`/api/trivia/leaderboard?mode=arcade&period=${range}&limit=10`, { cache: 'no-store' });
+            if (!response.ok) throw new Error('Arcade leaderboard unavailable');
+            const { entries } = await response.json();
+            setLeaderboard(entries || []);
+        } catch (error) {
+            setLeaderboard([]);
+            console.warn('[Trivia] Leaderboard load failed:', error.message);
+        }
     }
 
     async function loadDailyAccountState(accountId) {
@@ -930,59 +916,10 @@ export default function TriviaModePage({ initialMode = null }) {
         setDailyLeaderboardState('loading');
         setDailyLeaderboardError(null);
         try {
-            // trivia_streaks.user_id references auth.users, not profiles. Names
-            // come from the verified score rows (trivia_scores.username), the
-            // public surface a signed-out visitor may read; anon has no SELECT
-            // on public.profiles (see publicLeaderboardNames.mjs).
-            const { data: streakData, error: streakError } = await supabase
-                .from('trivia_streaks')
-                .select('user_id, current_streak, best_streak')
-                .order('current_streak', { ascending: false })
-                .limit(10);
-            if (streakError) throw streakError;
-
-            const rows = streakData || [];
-            if (rows.length === 0) {
-                if (request === dailyLeaderboardRequestRef.current) {
-                    setDailyLeaderboard([]);
-                    setDailyLeaderboardState('ready');
-                }
-                return [];
-            }
-
-            const userIds = rows.map(s => s.user_id);
-            const scoresResponse = await supabase
-                .from('trivia_scores')
-                .select('user_id, username, correct_count, total_questions, play_date, created_at')
-                .eq('mode', 'daily')
-                .eq('server_verified', true)
-                .in('user_id', userIds);
-            if (scoresResponse.error) throw scoresResponse.error;
-
-            const usernameMap = latestVerifiedUsernames(scoresResponse.data);
-            const accuracyMap = {};
-            const gamesMap = {};
-            (scoresResponse.data || []).forEach(score => {
-                if (!accuracyMap[score.user_id]) {
-                    accuracyMap[score.user_id] = { correct: 0, total: 0 };
-                    gamesMap[score.user_id] = 0;
-                }
-                accuracyMap[score.user_id].correct += Number(score.correct_count) || 0;
-                accuracyMap[score.user_id].total += Number(score.total_questions) || 0;
-                gamesMap[score.user_id] += 1;
-            });
-
-            const next = rows.map(streakRow => {
-                const aggregate = accuracyMap[streakRow.user_id];
-                return {
-                    userId: streakRow.user_id,
-                    username: usernameMap[streakRow.user_id] || 'Player',
-                    streak: streakRow.current_streak || 0,
-                    bestStreak: streakRow.best_streak || 0,
-                    accuracy: aggregate?.total > 0 ? Math.round((aggregate.correct / aggregate.total) * 100) : 0,
-                    gamesPlayed: gamesMap[streakRow.user_id] || 0,
-                };
-            });
+            const response = await fetch('/api/trivia/leaderboard?panel=streaks', { cache: 'no-store' });
+            if (!response.ok) throw new Error('Streak leaderboard unavailable');
+            const { entries: next } = await response.json();
+            if (!Array.isArray(next)) throw new Error('Invalid streak leaderboard');
             if (request !== dailyLeaderboardRequestRef.current) return null;
             setDailyLeaderboard(next);
             setDailyLeaderboardState('ready');

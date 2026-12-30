@@ -122,7 +122,7 @@ function formatLeaderboardRows(rows) {
 
 async function fetchDeckLeaderboard(sb, deckId) {
     const { data, error } = await sb
-        .from('trivia_coach_deck_attempts')
+        .from('hub_listed_trivia_coach_deck_attempts')
         .select('display_name, correct_count, total_questions, elapsed_ms, created_at')
         .eq('deck_id', deckId)
         .order('correct_count', { ascending: false })
@@ -255,7 +255,7 @@ async function handleGet(req, res, sb) {
             options: row.options,
         }));
 
-    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'public, no-store');
     return res.status(200).json({
         ok: true,
         success: true,

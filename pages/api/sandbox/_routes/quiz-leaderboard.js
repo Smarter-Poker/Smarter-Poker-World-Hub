@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../../src/lib/server/listedPlayers.mjs';
 /**
  * GET /api/sandbox/quiz-leaderboard
  * Weekly quiz accuracy leaderboard from sandbox_quiz_results.
@@ -133,8 +134,9 @@ export default async function handler(req, res) {
               }
           });
 
+          const profiles = await listedPlayerMap(supabase, Object.keys(userStats), 'id, username, display_name');
           const ranked = Object.entries(userStats)
-              .filter(([, v]) => v.total >= MIN_ATTEMPTS)
+              .filter(([uid, v]) => profiles.has(uid) && v.total >= MIN_ATTEMPTS)
               .map(([uid, v]) => ({
                   uid,
                   accuracy: Math.round(v.correct / v.total * 100),
@@ -144,22 +146,7 @@ export default async function handler(req, res) {
               .sort((a, b) => b.accuracy - a.accuracy || b.total - a.total)
               .slice(0, limit);
 
-          // Display names from profiles (best effort — missing table is fine)
-          const nameMap = {};
-          if (ranked.length > 0) {
-              try {
-                  const { data: profiles, error: profilesErr } = await supabase
-                      .from('profiles')
-                      .select('id, username, display_name')
-                      .in('id', ranked.map(r => r.uid));
-                  if (profilesErr) console.warn('[quiz-leaderboard] Profiles query error:', profilesErr.message);
-                  (profiles || []).forEach(p => {
-                      nameMap[p.id] = p.display_name || p.username || null;
-                  });
-              } catch (profileErr) {
-                  console.warn('[quiz-leaderboard] Profiles lookup failed:', profileErr?.message || profileErr);
-              }
-          }
+          const nameMap = Object.fromEntries([...profiles].map(([id, p]) => [id, p.display_name || p.username]));
 
           const entries = ranked.map(r => {
               const isYou = r.uid === userId;
