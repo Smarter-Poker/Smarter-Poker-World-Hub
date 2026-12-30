@@ -185,6 +185,50 @@ function addCalendarDaysIso(isoDate, deltaDays) {
   return new Date(utcMs).toISOString().slice(0, 10);
 }
 
+export const OWNER_LEAD_DIGEST_HOURS_CT = Object.freeze([8, 12, 17]);
+
+/**
+ * Evaluates whether `refDate` falls inside one of the 3 daily owner Lead Digest
+ * push/email windows in `America/Chicago`: 8:00 AM, 12:00 PM (Noon), and 5:00 PM.
+ * Scraping & autonomous prospect outreach continue every hour in the background,
+ * while owner push/digest notifications consolidate strictly to 8 AM, 12 PM, and 5 PM CT.
+ */
+export function getScheduledOwnerLeadDigestSlotCt(refDate = new Date()) {
+  const ct = getChicagoCalendarParts(refDate);
+  const allowed = OWNER_LEAD_DIGEST_HOURS_CT.includes(ct.hour);
+  const label =
+    ct.hour === 8
+      ? '8 AM Morning'
+      : ct.hour === 12
+        ? '12 PM Midday'
+        : ct.hour === 17
+          ? '5 PM Evening'
+          : null;
+  return {
+    allowed,
+    hour: ct.hour,
+    isoDate: ct.isoDate,
+    slotKey: allowed ? `${ct.isoDate}-h${String(ct.hour).padStart(2, '0')}` : null,
+    label,
+  };
+}
+
+async function hasOwnerLeadDigestFiredForSlot(supabase, slotKey) {
+  if (!slotKey || !supabase || typeof supabase.from !== 'function') return false;
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id')
+      .eq('user_id', OWNER_USER_ID)
+      .eq('type', 'system')
+      .eq('data->>digestSlotKey', slotKey)
+      .limit(1);
+    return !error && Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function isWithinMorningPlaybookWindowCt(refDate) {
   const ct = getChicagoCalendarParts(refDate);
   return ct.hour >= 8 && ct.hour < 20;
@@ -2479,7 +2523,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     };
   }
 
-  if (!force && !inSendHours(null, refDate)) {
+  const digestSlot = getScheduledOwnerLeadDigestSlotCt(refDate);
+  if (!force && !digestSlot.allowed) {
     return {
       ok: true,
       dry: false,
@@ -2497,7 +2542,34 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       autonomousScrape,
       autonomousOutreach,
       digestSent: false,
-      reason: 'held_quiet_hours',
+      bellOk: false,
+      scheduledDigestHoursCt: OWNER_LEAD_DIGEST_HOURS_CT,
+      chicagoHour: digestSlot.hour,
+      reason: 'held_until_scheduled_digest_window',
+    };
+  }
+
+  if (!force && digestSlot.slotKey && (await hasOwnerLeadDigestFiredForSlot(supabase, digestSlot.slotKey))) {
+    return {
+      ok: true,
+      dry: false,
+      dryRun: false,
+      harvestedCandidates: cappedCandidates.length,
+      freshCandidatesCount: freshLeads.length,
+      insertedSocialCount,
+      upsertError,
+      metroShardIndex,
+      undigestedSocialCount: undigestedSocial.length,
+      undigestedCapturedCount: undigestedCaptured.length,
+      highDemandRoomsCount: highDemandRooms.length,
+      zeroYieldCanary,
+      sourceTelemetry,
+      autonomousScrape,
+      autonomousOutreach,
+      digestSent: false,
+      bellOk: false,
+      digestSlotKey: digestSlot.slotKey,
+      reason: 'already_sent_for_digest_window',
     };
   }
 
@@ -2508,6 +2580,12 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     ...emailedSocial.map(({ raw }) => `s:${raw.id}`),
   ].join('|');
   const batchHash = createHash('sha256').update(batchIdsSig).digest('hex').slice(0, 12);
+  const slotTitlePrefix = digestSlot.label ? `${digestSlot.label} Lead Digest` : 'Lead Digest';
+  const effectiveSlotKey = digestSlot.slotKey || `${digestSlot.isoDate}-manual-${nowIso.slice(11, 16)}`;
+  const autoEmailedNote =
+    Number(autonomousOutreach?.touch1SentCount || 0) > 0
+      ? `, ${Number(autonomousOutreach.touch1SentCount)} Auto-Contacted`
+      : '';
 
   const digestCrmPath = `/admin/growth-leads?tab=${undigestedCaptured.length > 0 ? 'captured' : 'outreach'}`;
   const crmUrl = buildPublicUrl(digestCrmPath);
@@ -2516,12 +2594,13 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     {
       userId: OWNER_USER_ID,
       type: 'system',
-      title: `Hourly Lead Delta: ${totalUndigested} New Poker Lead${totalUndigested === 1 ? '' : 's'}`,
-      body: `${undigestedCaptured.length} Inbound Funnel Lead(s), ${undigestedSocial.length} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s).`,
+      title: `${slotTitlePrefix}: ${totalUndigested} New Poker Lead${totalUndigested === 1 ? '' : 's'}`,
+      body: `${undigestedCaptured.length} Inbound Funnel Lead(s), ${undigestedSocial.length} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s)${autoEmailedNote}.`,
       url: digestCrmPath,
-      tag: `growth-hourly-delta-${nowIso.slice(0, 13)}-${batchHash}`,
+      tag: `growth-lead-digest-${effectiveSlotKey}-${batchHash}`,
       data: {
-        source: 'growth-hourly-harvester',
+        source: 'growth-scheduled-lead-digest',
+        digestSlotKey: effectiveSlotKey,
         undigestedCaptured: undigestedCaptured.length,
         undigestedSocial: undigestedSocial.length,
       },
@@ -2577,22 +2656,22 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       .join('');
 
     const renderedCount = emailedCaptured.length + emailedSocial.length;
-    const subject = `Hourly Poker Lead Delta (${renderedCount} Ready) - Smarter.Poker`;
+    const subject = `${slotTitlePrefix} (${renderedCount} Ready) - Smarter.Poker`;
     const html = [
       '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:26px 22px;max-width:640px;margin:0 auto;border:1px solid #1d4ed8;">',
-      '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">HOURLY LEAD HARVESTER DELTA</div>',
+      `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(slotTitlePrefix.toUpperCase())} (8 AM / 12 PM / 5 PM CT)</div>`,
       `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${renderedCount} Qualified Lead${renderedCount === 1 ? '' : 's'} Ready For Review</h1>`,
       capturedRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Inbound Tool &amp; Whale Captures (${emailedCaptured.length})</h2>${capturedRowsHtml}` : '',
       socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads (${emailedSocial.length})</h2>${socialRowsHtml}` : '',
       `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
-      `Hourly Delta Digest (Sent Only When New Undigested Leads Exist). <a href="${escapeHtml(crmUrl)}" style="color:#38bdf8;">Manage In Growth Leads CRM</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      `Scheduled 3x/Day Lead Digest (8:00 AM, 12:00 PM &amp; 5:00 PM CT - Sent Only When New Undigested Leads Exist). <a href="${escapeHtml(crmUrl)}" style="color:#38bdf8;">Manage In Growth Leads CRM</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
       '</p>',
       '</div>',
     ].join('');
 
     const textLines = [
-      'SMARTER.POKER HOURLY LEAD DELTA',
+      `SMARTER.POKER ${slotTitlePrefix.toUpperCase()}`,
       `${renderedCount} Qualified Lead(s) Ready For Review`,
       '',
       ...emailedCaptured.map(({ projected: c }) => {
@@ -2620,7 +2699,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       subject,
       html,
       text: textLines.join('\n'),
-      idempotencyKey: `growth-hourly-delta-${nowIso.slice(0, 13)}-${batchHash}`,
+      idempotencyKey: `growth-lead-digest-${effectiveSlotKey}-${batchHash}`,
       fetchImpl,
     });
     emailSent = Boolean(mailRes?.ok);

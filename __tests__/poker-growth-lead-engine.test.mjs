@@ -2670,6 +2670,7 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
 
   const harvestRes = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(mockHarvesterSb, {
     dryRun: false,
+    referenceDate: new Date('2026-12-30T18:05:00.000Z'), // 12:05 PM America/Chicago (Noon scheduled digest window)
     fetchImpl: mockHarvesterFetch,
     notifyFn: async () => ({ ok: true }),
   });
@@ -3994,6 +3995,88 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.commander_members.length, 1);
     assert.equal(memTables.commander_members[0].first_name, 'Marcus');
     assert.equal(memTables.commander_staff[0].display_name, 'Patrick Callahan');
+
+    // 5. Scheduled 3x/Day Lead Digest Push Window Law (8:00 AM, 12:00 PM Noon, 5:00 PM America/Chicago ONLY — zero hourly push spam)
+    assert.deepEqual(lifecycle.OWNER_LEAD_DIGEST_HOURS_CT, [8, 12, 17]);
+    // Standard Time (Dec 30 = CST, UTC-6): 14:00Z = 8 AM CT, 18:00Z = 12 PM CT, 23:00Z = 5 PM CT
+    assert.equal(
+      lifecycle.getScheduledOwnerLeadDigestSlotCt(new Date('2026-12-30T14:10:00.000Z')).allowed,
+      true
+    );
+    assert.equal(
+      lifecycle.getScheduledOwnerLeadDigestSlotCt(new Date('2026-12-30T14:10:00.000Z')).label,
+      '8 AM Morning'
+    );
+    assert.equal(
+      lifecycle.getScheduledOwnerLeadDigestSlotCt(new Date('2026-12-30T18:10:00.000Z')).label,
+      '12 PM Midday'
+    );
+    assert.equal(
+      lifecycle.getScheduledOwnerLeadDigestSlotCt(new Date('2026-12-30T23:10:00.000Z')).label,
+      '5 PM Evening'
+    );
+    for (const offWindowUtc of [
+      '2026-12-30T13:10:00.000Z', // 7 AM CT
+      '2026-12-30T15:10:00.000Z', // 9 AM CT
+      '2026-12-30T16:10:00.000Z', // 10 AM CT
+      '2026-12-30T17:10:00.000Z', // 11 AM CT
+      '2026-12-30T19:45:00.000Z', // 1:45 PM CT
+      '2026-12-30T21:10:00.000Z', // 3 PM CT
+      '2026-12-31T00:10:00.000Z', // 6 PM CT
+    ]) {
+      assert.equal(
+        lifecycle.getScheduledOwnerLeadDigestSlotCt(new Date(offWindowUtc)).allowed,
+        false,
+        `Must suppress owner lead push/digest at off-window time ${offWindowUtc}`
+      );
+    }
+
+    // Verify off-window harvester run (1:45 PM CT) still harvests/scrapes while sending 0 push notifications
+    memTables.notifications = [];
+    memTables.growth_social_leads.push({
+      id: '22222222-3333-4444-8555-666666666666',
+      ref_code: 'lf_off_window_test',
+      vertical: 'bar_leagues',
+      platform: 'reddit',
+      source_kind: 'post',
+      author_handle: 'taproom_director_tx',
+      post_url: 'https://www.reddit.com/r/poker/comments/offwin1/bar_poker_league/',
+      raw_text: 'Looking for a Smart TV blind clock for our weekly bar poker league in Dallas, TX.',
+      quote_problem: ['Looking for a Smart TV blind clock for our weekly bar poker league'],
+      whale_score: 86,
+      status: 'found',
+      created_at: '2026-12-30T19:30:00.000Z',
+      hourly_digest_included_at: null,
+    });
+    let offWindowPushCount = 0;
+    const offWindowRes = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(memSb, {
+      referenceDate: new Date('2026-12-30T19:45:00.000Z'), // 1:45 PM CT -> NOT 8am/12pm/5pm
+      fetchImpl: fakeFetch,
+      notifyFn: async () => {
+        offWindowPushCount += 1;
+        return { ok: true };
+      },
+    });
+    assert.equal(offWindowRes.ok, true);
+    assert.equal(offWindowRes.digestSent, false);
+    assert.equal(offWindowRes.bellOk, false);
+    assert.equal(offWindowRes.reason, 'held_until_scheduled_digest_window');
+    assert.equal(offWindowPushCount, 0);
+
+    // At 5:00 PM CT (23:05 UTC), consolidated push fires ONCE with "5 PM Evening Lead Digest:" title
+    let fivePmTitles = [];
+    const fivePmRes = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(memSb, {
+      referenceDate: new Date('2026-12-30T23:05:00.000Z'),
+      fetchImpl: fakeFetch,
+      notifyFn: async (_sb, payload) => {
+        fivePmTitles.push(payload?.title || _sb?.title);
+        return { ok: true };
+      },
+    });
+    assert.equal(fivePmRes.ok, true);
+    assert.equal(fivePmRes.bellOk, true);
+    assert.equal(fivePmTitles.length, 1);
+    assert.match(fivePmTitles[0], /^5 PM Evening Lead Digest:/);
   } finally {
     if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
     else process.env.RESEND_API_KEY = prevResendKey;
