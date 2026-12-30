@@ -196,7 +196,8 @@ test('every corpus renderer that states a count states the scoped read, and none
   ]) {
     assert.ok(names.includes(k), `${k} must state the scoped read`);
   }
-  const snapLabel = new RegExp(`(?<![\\d.])${SNAP.listed}(?![\\d])`);
+  // Match SNAP.listed used as a room/venue count (not LIVE.label "500+" or poker chip/blind/buy-in numbers like "$500", "$1,500", "500 chips", "Level 5 | 500").
+  const snapLabel = new RegExp(`(?<![\\d.,$])${SNAP.listed}\\s+(?:Listed|Active|Legal|Live|Commercial|US|Poker|Card|Casino|Venue|Room)`, 'i');
   // A per-game page states that game's live figure, not the room total. With
   // the fixture's three NLH-only UT rooms the PLO figure is one floor below the
   // total, so requiring the total alone only passed while the two happened to

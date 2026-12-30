@@ -86,16 +86,21 @@ export async function loadPokerMapRuntime() {
   return runtimePromise;
 }
 
-// Keep city-scale logos separated until street-level detail is available.
+// Show venue name labels at city-detail zoom, while keeping adjacent logo
+// markers clustered until street-level zoom so nearby rooms (e.g. Helena's
+// Rialto and Miller's Crossing, ~24px apart at Z13) never overlap on screen.
 export const POKER_MAP_DETAIL_ZOOM = 13;
+export const POKER_MAP_UNCLUSTER_ZOOM = 16;
 
-export function createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom = POKER_MAP_DETAIL_ZOOM } = {}) {
+export function createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom = POKER_MAP_UNCLUSTER_ZOOM } = {}) {
   return {
-    // National views need a wider capture radius; city views stay precise.
+    // National views need a wider capture radius; city/street views keep the
+    // 44px touch target floor plus clearance so pins cannot sit on top of each other.
     maxClusterRadius: (zoom) => {
       if (zoom <= 4) return 72;
       if (zoom <= 8) return 60;
-      return 52;
+      if (zoom < POKER_MAP_DETAIL_ZOOM) return 52;
+      return 48;
     },
     iconCreateFunction,
     spiderfyOnMaxZoom: true,
@@ -230,7 +235,7 @@ export function createPokerMarkerLayer({
   clusteringAvailable = false,
   disableClustering = false,
   iconCreateFunction,
-  disableClusteringAtZoom = POKER_MAP_DETAIL_ZOOM,
+  disableClusteringAtZoom = POKER_MAP_UNCLUSTER_ZOOM,
 } = {}) {
   if (!L || !map) throw new Error('Poker marker layer requires Leaflet and a map');
   const canCluster = clusteringAvailable && !disableClustering && typeof L.markerClusterGroup === 'function';

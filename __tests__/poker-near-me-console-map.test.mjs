@@ -775,13 +775,31 @@ test('narrow map frames reserve a full title row above the radius toolbar', asyn
   assert.match(await source('src/components/poker-near-me/MapTabPanel.jsx'), /className="pnm-map-radius-control"/);
 });
 
-test('city views keep adjacent logo targets apart until the detail zoom', async () => {
-  const { createPokerMarkerLayer, POKER_MAP_DETAIL_ZOOM } = await import('../src/lib/poker-near-me/mapRuntime.js');
+test('city views keep adjacent logo targets apart until street-level uncluster zoom', async () => {
+  const { createPokerMarkerLayer, POKER_MAP_DETAIL_ZOOM, POKER_MAP_UNCLUSTER_ZOOM } = await import('../src/lib/poker-near-me/mapRuntime.js');
   const L = { markerClusterGroup: options => ({ options, addTo() {} }) };
   const { layer } = createPokerMarkerLayer({ L, map: {}, clusteringAvailable: true });
-  assert.ok(layer.options.disableClusteringAtZoom > 11);
-  assert.equal(layer.options.disableClusteringAtZoom, POKER_MAP_DETAIL_ZOOM);
-  for (let zoom = 4; zoom < POKER_MAP_DETAIL_ZOOM; zoom++) assert.ok(layer.options.maxClusterRadius(zoom) >= 48);
+  assert.ok(POKER_MAP_DETAIL_ZOOM > 11);
+  assert.ok(POKER_MAP_UNCLUSTER_ZOOM >= 16);
+  assert.equal(layer.options.disableClusteringAtZoom, POKER_MAP_UNCLUSTER_ZOOM);
+  for (let zoom = 4; zoom < POKER_MAP_UNCLUSTER_ZOOM; zoom++) assert.ok(layer.options.maxClusterRadius(zoom) >= 48);
+  // Regression: Rialto (3650) and Seat Open at Miller's Crossing (3653) in Helena, MT
+  // are ~24px apart at Z13 and ~48px at Z14; they must stay clustered at Z13 so neither
+  // logo covers the other, then separate cleanly (>48px) by Z15.
+  const pxDistance = (lat1, lng1, lat2, lng2, zoom) => {
+    const scale = 256 * (2 ** zoom);
+    const toY = (lat) => {
+      const sin = Math.sin((lat * Math.PI) / 180);
+      return (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale;
+    };
+    const dx = ((lng2 - lng1) / 360) * scale;
+    const dy = toY(lat2) - toY(lat1);
+    return Math.hypot(dx, dy);
+  };
+  const helenaZ13 = pxDistance(46.5886, -112.03867, 46.5865403, -112.041584, 13);
+  const helenaZ15 = pxDistance(46.5886, -112.03867, 46.5865403, -112.041584, 15);
+  assert.ok(helenaZ13 < layer.options.maxClusterRadius(13), `expected Helena pair (${helenaZ13.toFixed(1)}px) to stay clustered at Z13`);
+  assert.ok(helenaZ15 > layer.options.maxClusterRadius(15), `expected Helena pair (${helenaZ15.toFixed(1)}px) to separate cleanly at Z15`);
   for (const file of ['VenueMap', 'VenueMapPanel', 'RoadTripPlanner']) {
     const map = await source('src/components/poker-near-me/' + file + '.jsx');
     assert.doesNotMatch(map, /disableClusteringAtZoom:\s*\d/);
