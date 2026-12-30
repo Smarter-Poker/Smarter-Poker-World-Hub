@@ -24,8 +24,8 @@ export function normalizeAvatarUrl(url) {
 import supabase from '../lib/supabase';
 
 // The preset catalogue (34 KB) and AI image-model pace guard are loaded on demand.
-// This service is in the static graph of pages/_app.js, so importing them at
-// the top would add modules to every page (AVATAR-CATALOGUE-ON-DEMAND-1).
+// Loading a signed-in portrait should not also load the full catalogue and
+// creator controls (AVATAR-CATALOGUE-ON-DEMAND-1).
 const loadCatalogue = () => import('../data/AVATAR_LIBRARY');
 const loadImageModelBudget = () => import('../lib/avatars/avatarImageModelSlotGuard.mjs');
 

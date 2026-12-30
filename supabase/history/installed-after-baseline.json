@@ -3661,6 +3661,18 @@
       "sha256": "59cf05d8aaec2189d7e79cdd6cd51ad431237a19dc936e68fa204041d0f29ce7",
       "installedVersion": "20261230182300",
       "installedName": "club_join_automatic_welcome_receipts"
+    },
+    {
+      "path": "supabase/migrations/20261230183230_accept_generated_poker_avatar.sql",
+      "sha256": "87aa369e29022bddc3ef366d962d46f93e53e8e39a882e8aaea71d615f444705",
+      "installedVersion": "20261230190510",
+      "installedName": "accept_generated_poker_avatar"
+    },
+    {
+      "path": "supabase/migrations/20261230183231_private_avatar_gallery.sql",
+      "sha256": "0d30c5e423cbe44e9ea3a6d77b6d24748db28d8acade9e56007877304cb734e6",
+      "installedVersion": "20261230190516",
+      "installedName": "private_avatar_gallery"
     }
   ]
 }
