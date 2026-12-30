@@ -31,7 +31,9 @@ import {
   vipIntroOfferAppliesToPlan,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
 import {
+  createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
+  isConcurrentStripeReplayError,
   vipIntroCheckoutRetryAfterSeconds,
 } from '../../../src/lib/store/vipCheckoutRetry.mjs';
 import {
@@ -293,7 +295,7 @@ class CheckoutInputError extends Error {
 }
 
 function isConcurrentStripeReplay(error) {
-  return error?.type === 'StripeIdempotencyError' || error?.code === 'idempotency_key_in_use';
+  return isConcurrentStripeReplayError(error);
 }
 
 function isAmbiguousStripeCreateFailure(error) {
@@ -1688,6 +1690,7 @@ export default async function handler(req, res) {
     }
 
     let subscriptionClaim = null;
+    let verifiedZeroOpenVipSessions = false;
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader) {
@@ -2454,6 +2457,7 @@ export default async function handler(req, res) {
         const openSubscriptionSessions = sessionAuthorities
           .filter(({ authority }) => authority === STRIPE_VIP_AUTHORITY.VIP)
           .map(({ entry }) => entry);
+        verifiedZeroOpenVipSessions = openSubscriptionSessions.length === 0;
         const matchingSession = openSubscriptionSessions.find(
           (entry) =>
             entry.metadata?.type === 'subscription' &&
@@ -2776,7 +2780,7 @@ export default async function handler(req, res) {
             const retryAfterSeconds = vipIntroCheckoutRetryAfterSeconds();
             noteRefusal(
               '/api/store/create-checkout-session',
-              'vip-intro-checkout-v2',
+              'vip-intro-checkout-v3',
               {},
               {
                 referer: req.headers?.referer,
@@ -3395,10 +3399,27 @@ export default async function handler(req, res) {
             : checkoutRequestId
               ? `commerce:${type}:${user.id}:${checkoutRequestId}`
               : undefined;
-        session = await stripe.checkout.sessions.create(
+        const canRecoverStaleKey =
+          type === 'subscription' ? verifiedZeroOpenVipSessions : Boolean(stripeRequestOptions.idempotencyKey);
+        session = await createStripeCheckoutSessionWithIdempotencyRecovery({
+          createSession: (config, opts) => stripe.checkout.sessions.create(config, opts),
           sessionConfig,
-          stripeRequestOptions.idempotencyKey ? stripeRequestOptions : undefined
-        );
+          idempotencyKey: stripeRequestOptions.idempotencyKey,
+          canRecoverStaleKey,
+          onRecover: ({ reason, expiredSessionId }) => {
+            console.warn(
+              reason === 'expired_replay'
+                ? '[Checkout] Stripe replayed an expired checkout session; creating fresh session'
+                : '[Checkout] Recovering from stale Stripe idempotency parameter mismatch',
+              {
+                checkoutType: type,
+                userId: user.id,
+                requestId: checkoutRequestId,
+                ...(expiredSessionId ? { expiredSessionId } : {}),
+              }
+            );
+          },
+        });
       } catch (sessionError) {
         if (
           type === 'subscription' &&

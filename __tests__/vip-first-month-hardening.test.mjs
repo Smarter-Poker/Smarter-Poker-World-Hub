@@ -216,9 +216,9 @@ test('new one dollar checkouts are counted per account and per network by the du
   assert.equal(supabase.calls.rpc.length, 2);
   assert.deepEqual(supabase.calls.rpc[0], {
     name: 'check_rate_limit_strict',
-    params: { p_key: `store:vip-intro-checkout-v2:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
+    params: { p_key: `store:vip-intro-checkout-v3:user:${USER_ID}`, p_limit: 5, p_window_seconds: 86400 },
   });
-  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout-v2:net:[a-f0-9]{64}$/);
+  assert.match(supabase.calls.rpc[1].params.p_key, /^store:vip-intro-checkout-v3:net:[a-f0-9]{64}$/);
   assert.doesNotMatch(supabase.calls.rpc[1].params.p_key, /203\.0\.113\.9/);
   assert.equal(supabase.calls.rpc[1].params.p_limit, 20);
 
