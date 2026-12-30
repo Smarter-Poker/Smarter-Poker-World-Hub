@@ -40,7 +40,7 @@ export default function CustomAvatarBuilder(props) {
   );
 }
 
-function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
+function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
   const { user, avatar, initializing, createCustomAvatar, refreshAvatar } = useAvatar();
   const gate = useFeatureGate('custom_avatar');
   const [gallery, setGallery] = useState(null);
@@ -102,7 +102,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
   }
   function generate() {
     if ((!prompt.trim() && !photo) || full || !gallery) return;
-    gate.guardAction(() => run('Creating your transparent portrait…', async () => {
+    gate.guardAction(() => run('Creating Your Transparent Portrait…', async () => {
       const description = prompt.trim() || 'A portrait from my photo';
       const result = await createCustomAvatar(description, gate.isVip, photo);
       if (!result.success) throw new Error(result.error || 'Unable to create a preview. Try again.');
@@ -110,7 +110,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
     }));
   }
   function refine() {
-    gate.guardAction(() => run('Updating your portrait…', async () => {
+    gate.guardAction(() => run('Updating Your Portrait…', async () => {
       const slot = claimAvatarImageModelSlot(user?.id);
       if (!slot.allowed) throw new Error(slot.message);
       try {
@@ -122,7 +122,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
     }));
   }
   function accept() {
-    gate.guardAction(() => run('Saving your poker avatar…', async () => {
+    gate.guardAction(() => run('Saving Your Poker Avatar…', async () => {
       const { avatar } = await sendPreviewAction('accept', { imageUrl: preview.url, prompt: preview.description });
       if (!avatar?.id || avatar.image_url !== preview.url) throw new Error('Save not confirmed. Retry this preview safely.');
       if (!active.current) return;
@@ -137,7 +137,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
   function remove(item) {
     if (item.image_url === avatar?.imageUrl) return setError('Choose another avatar first. Open View Gallery to change your selection.');
     if (!window.confirm('Delete this saved portrait to free one slot?')) return;
-    run('Removing your saved portrait…', async () => {
+    run('Removing Your Saved Portrait…', async () => {
       const result = await deleteCustomAvatar(user.id, item.id);
       if (!result.success) throw new Error(result.error);
       const remaining = available.filter(row => row.id !== item.id);
@@ -153,30 +153,30 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
       <div className={'smarterdesign ' + styles.creator} aria-busy={!!busy}>
         {busy && <strong role="status">{busy}</strong>}
         {error && <p role="alert">{error}</p>}
-        {checking ? <p role="status">Checking your account and saved avatars…</p>
+        {checking ? <p role="status">Checking Your Account And Saved Avatars…</p>
           : !user ? <a className="sd-button sd-primary" href="/auth/login?redirect=%2Fhub%2Favatars%3Fcreate%3D1">Sign In To Create An Avatar</a>
           : gate.unverified || gallery === false ? <>
-            <p role="alert">We could not verify your access or load your saved avatars.</p>
+            <p role="alert">We Could Not Verify Your Access Or Load Your Saved Avatars.</p>
             <button className="sd-button" onClick={() => { gate.retry(); setReload(n => n + 1); }}>Try Again</button>
           </> : !gate.hasAccess ? <>
-            <p>Create a transparent poker portrait with VIP or an avatar pass.</p>
+            <p>Create A Transparent Poker Portrait With VIP Or An Avatar Pass.</p>
             <button className="sd-button sd-primary" onClick={gate.showUpgradePopup}>View Access Options</button>
           </> : preview ? <>
-            <img key={imageAttempt} className={styles.preview} src={preview.url} alt="Generated poker avatar"
+            <img key={imageAttempt} className={styles.preview} src={preview.url} alt="Generated Poker Avatar"
               onLoad={() => setImageState('ready')} onError={() => setImageState('failed')} />
             {imageState === 'failed' && <>
-              <p role="alert">The preview could not load.</p>
+              <p role="alert">The Preview Could Not Load.</p>
               <button className="sd-button" onClick={() => showPreview(preview.url, preview.description)}>Reload Preview</button>
             </>}
             {saved ? <>
-              <strong role="status">Your poker avatar is active.</strong>
-              <button className="sd-button" onClick={onClose}>View Gallery</button>
+              <strong role="status">Your Poker Avatar Is Active.</strong>
+              <button className="sd-button" onClick={onViewGallery || onClose}>View Gallery</button>
             </> : <>
               <button className="sd-button sd-primary" disabled={!!busy || imageState !== 'ready'} onClick={accept}>Save And Use In Arena</button>
-              <p>Your social profile photo stays the same.</p>
+              <p>Your Social Profile Photo Stays The Same.</p>
               {gate.isVip && <>
                 <label htmlFor="avatar-edit">Refine Your Preview</label>
-                <input id="avatar-edit" value={edit} maxLength={500} placeholder="Add silver sunglasses" disabled={!!busy} onChange={e => setEdit(e.target.value)} />
+                <input id="avatar-edit" value={edit} maxLength={500} placeholder="Add Silver Sunglasses" disabled={!!busy} onChange={e => setEdit(e.target.value)} />
                 <div className={styles.actions}>
                   <button className="sd-button" disabled={!!busy || !edit.trim()} onClick={refine}>Apply Edit</button>
                   <button className="sd-button" disabled={!!busy} onClick={generate}>Regenerate</button>
@@ -185,16 +185,16 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
               <button className="sd-button" disabled={!!busy} onClick={() => { setPreview(null); setError(''); }}>Change Description</button>
             </>}
           </> : full ? <>
-            <p>{gate.isVip ? 'All five slots are in use. Delete one portrait to free a slot.' : 'Your one-time avatar slot has been used. VIP includes five reusable slots.'}</p>
+            <p>{gate.isVip ? 'All Five Slots Are In Use. Delete One Portrait To Free A Slot.' : 'Your One-Time Avatar Slot Has Been Used. VIP Includes Five Reusable Slots.'}</p>
             {gate.isVip && available.map((item, i) => (
               <div key={item.id} className={styles.actions}>
                 <img src={item.image_url} style={customPortraitStyle(item.image_url)} alt={'Saved portrait ' + (i + 1)} />
                 <button className="sd-button" disabled={!!busy} onClick={() => remove(item)}>Delete Portrait {i + 1}</button>
               </div>
             ))}
-            <button className="sd-button" disabled={!!busy} onClick={close}>View Gallery</button>
+            <button className="sd-button" disabled={!!busy} onClick={onViewGallery || close}>View Gallery</button>
           </> : <>
-            <p>{gate.isVip ? (5 - available.length) + ' of 5 slots available.' : 'One lifetime slot available.'} Preview before saving.</p>
+            <p>{gate.isVip ? (5 - available.length) + ' Of 5 Slots Available.' : 'One Lifetime Slot Available.'} Preview Before Saving.</p>
             <div className={styles.ideas}>
               {ideas.map(([id, title, text]) => (
                 <button key={id} className="sd-button" aria-pressed={prompt === text} disabled={!!busy} onClick={() => setPrompt(text)}>
@@ -203,12 +203,12 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
               ))}
             </div>
             <label htmlFor="avatar-prompt">Describe Your Avatar</label>
-            <textarea id="avatar-prompt" rows={3} maxLength={500} placeholder="Try a character above or describe your own" value={prompt}
+            <textarea id="avatar-prompt" rows={3} maxLength={500} placeholder="Try A Character Above Or Describe Your Own" value={prompt}
               disabled={!!busy} onChange={e => setPrompt(e.target.value)} />
-            <p>{prompt.length}/500 characters. The background will be transparent.</p>
+            <p>{prompt.length}/500 Characters. The Background Will Be Transparent.</p>
             <details>
               <summary>Use A Reference Photo</summary>
-              <p>Choose your own JPEG, PNG or WebP up to 3 MB. Generating sends the photo to xAI for styling. Generated previews have public links.</p>
+              <p>Choose Your Own JPEG, PNG Or WebP Up To 3 MB. Generating Sends The Photo To {'xAI'} For Styling. Generated Previews Have Public Links.</p>
               <input key={photo ? 'photo' : 'none'} aria-label="Reference Photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={!!busy}
                 onChange={e => {
                   const file = e.target.files?.[0];

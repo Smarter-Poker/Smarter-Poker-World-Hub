@@ -52,7 +52,7 @@ test('The gallery opens an in-page popup, a failed generation is visible, a save
   await act(async()=>{ find('Generate Avatar').props.onClick(); });
   const save = () => find('Save And Use In Arena');
   assert.equal(save().props.disabled,true);
-  await act(async()=>view.root.findByProps({alt:'Generated poker avatar'}).props.onLoad());
+  await act(async()=>view.root.findByProps({alt:'Generated Poker Avatar'}).props.onLoad());
   assert.equal(save().props.disabled,false);
   await act(async()=>{save().props.onClick(); save().props.onClick();});
   assert.equal(saved,1);
@@ -61,11 +61,32 @@ test('The gallery opens an in-page popup, a failed generation is visible, a save
   assert.equal(saved,2);
   assert.equal(generated,2);
   assert.equal(find('Return To Arena'),undefined);
-  assert.ok(view.root.findAllByProps({role:'status'}).some(el=>el.children.includes('Your poker avatar is active.')));
+  assert.ok(view.root.findAllByProps({role:'status'}).some(el=>el.children.includes('Your Poker Avatar Is Active.')));
   await act(async()=>find('View Gallery').props.onClick());
   assert.equal(view.root.findAllByType('textarea').length,0);
   assert.equal(view.root.findAllByType('img').filter(el=>/^Custom Avatar /.test(el.props.alt)).length,5);
   await act(async()=>find('Create Custom Avatar').props.onClick());
   assert.equal(view.root.findAllByType('textarea').length,1);
   assert.doesNotMatch(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx','utf8'),/window\.(?:open|close|location)|router\.(push|replace)/);
+});
+
+test('Profile Edit opens the creator in place and can return to the gallery without navigation', async t => {
+  const source = readFileSync('pages/hub/profile-edit.js','utf8');
+  assert.doesNotMatch(source,/router\.push\(['"]\/hub\/avatars/);
+  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
+  const Creator = () => null;
+  const Gallery = () => null;
+  const Selector = mountComponent('src/components/avatars/AvatarSelectorModal.jsx', {
+    CustomAvatarBuilder:Creator, AvatarGallery:Gallery
+  });
+  let closed=0, view;
+  await act(async()=>{view=create(React.createElement(Selector,{isOpen:true,startCreating:true,onClose:()=>{closed++;}}));});
+  t.after(()=>act(()=>view.unmount()));
+  const popup=view.root.findByType(Creator);
+  assert.equal(view.root.findAllByType(Gallery).length,0);
+  await act(async()=>popup.props.onViewGallery());
+  assert.equal(view.root.findAllByType(Gallery).length,1);
+  assert.equal(closed,0);
+  await act(async()=>view.root.findByProps({'aria-label':'Close'}).props.onClick());
+  assert.equal(closed,1);
 });

@@ -8,10 +8,14 @@ import React, { useState } from 'react';
 import AvatarGallery from './AvatarGallery';
 import CustomAvatarBuilder from './CustomAvatarBuilder';
 
-export default function AvatarSelectorModal({ isOpen, onClose, isVip = false }) {
-  const [activeTab, setActiveTab] = useState('library');
+export default function AvatarSelectorModal({ isOpen, onClose, isVip = false, startCreating = false }) {
+  const [activeTab, setActiveTab] = useState(startCreating ? 'custom' : 'library');
 
   if (!isOpen) return null;
+  if (activeTab === 'custom') {
+    const showLibrary = () => setActiveTab('library');
+    return <CustomAvatarBuilder onClose={startCreating ? onClose : showLibrary} onViewGallery={showLibrary} />;
+  }
 
   function handleSelect(avatarId) {
     // Avatar selected successfully
@@ -183,11 +187,7 @@ export default function AvatarSelectorModal({ isOpen, onClose, isVip = false }) 
         </div>
 
         <div className="modal-content">
-          {activeTab === 'library' ? (
-            <AvatarGallery onSelect={handleSelect} />
-          ) : (
-            <CustomAvatarBuilder onClose={() => setActiveTab('library')} />
-          )}
+          <AvatarGallery onSelect={handleSelect} />
         </div>
       </div>
     </div>
