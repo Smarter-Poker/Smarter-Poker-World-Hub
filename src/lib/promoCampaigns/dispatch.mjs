@@ -76,7 +76,7 @@ export const DEFAULT_UNDER_15_MATCH_BONUS_DRAFT = {
 export const DEFAULT_PROMO_DRAFT = {
     subject: 'Get 500 Free Diamonds On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
     headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
-    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
+    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime after the first 10 days of activation) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
     ctaLabel: 'Claim Your 500 Free Diamonds',
     ctaUrl: 'https://smarter.poker/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450',
     smsBody: 'Smarter.Poker: 500 free Diamonds on phone verify, or $1 VIP: 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',

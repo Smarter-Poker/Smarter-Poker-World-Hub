@@ -177,7 +177,7 @@ test('the $1 confirmation states the charge, the renewal amount and date, and ho
   assert.equal(notice.link, VIP_MANAGE_PATH);
   assert.equal(
     notice.message,
-    `$1 Charged Today. Then $20 On ${RENEWAL_DATE} And Every Month After Until You Cancel. Cancel Anytime. 500 Diamonds Posted. 25 Chips Posted.`
+    `$1 Charged Today. Then $20 On ${RENEWAL_DATE} And Every Month After Until You Cancel. Cancel Anytime After The First 10 Days Of Activation. 500 Diamonds Posted. 25 Chips Posted.`
   );
   for (const body of [notice.email.html, notice.email.text]) {
     assert.match(body, /Charged \$1 Today/);

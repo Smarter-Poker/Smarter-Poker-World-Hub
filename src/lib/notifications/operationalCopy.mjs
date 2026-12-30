@@ -323,3 +323,25 @@ export function enforceNotificationTitleCase(str) {
         .map((word, idx, words) => titleCaseSingleToken(word, idx, words))
         .join(' ');
 }
+
+/**
+ * AN OWNER ALERT SHOWS ITS OWN HEADLINE (2026-12-30).
+ *
+ * Every alert in the 'dealing' group is stored with the group's one title,
+ * 'Tables Have Stopped Dealing', because the push guard and the routing read it.
+ * What really happened is the first line of its message ('Tournament Did Not
+ * Start'). The feed printed the group title in bold over an event that had only
+ * not started. The stored row is untouched; only the shown copy changes. A row
+ * without a separate headline line is returned as it came.
+ */
+export function withOwnerAlertHeadline(row) {
+    if (row?.data?.source !== 'owner-real-alert' || row.data.kind !== 'dealing') return row;
+    if (typeof row.message !== 'string') return row;
+    const split = row.message.indexOf('\n');
+    if (split < 1) return row;
+    const headline = row.message.slice(0, split).trim();
+    const detail = row.message.slice(split + 1).trim();
+    // A headline is a short title. A line that ends a sentence is alert detail.
+    if (!headline || !detail || headline.length > 60 || /[.!?:]$/.test(headline)) return row;
+    return { ...row, title: headline, message: detail };
+}

@@ -3203,8 +3203,8 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         self.ccg = dict(id=3479,name="CCG Poker",state="IL",city="Willowbrook",
                         address="7800 Kingery Hwy",pokeratlas_slug="ccg-poker-willowbrook",
                         website="https://www.chicagocharitablegames.com/")
-        self.windy = dict(id=2803,name="Windy City Poker Championship",state="IL",city="Country Club Hills",
-                          address="4201 W. 167th Street",pokeratlas_slug="windy-city-poker-country-club-hills",
+        self.windy = dict(id=2803,name="Windy City Poker Championship",state="IL",city="Crete",
+                          address="395 E Richton Rd",pokeratlas_slug="windy-city-poker-crete",
                           website="https://windycity.poker")
         self.home = ('<a href="https://www.pokeratlas.com/poker-room/chicagoland-poker-schaumburg">PA</a>'
                      '<iframe src="https://calendar.google.com/calendar/b/4/embed?mode=AGENDA&amp;src='
@@ -3473,7 +3473,7 @@ class AlternateTournamentSourceTests(unittest.TestCase):
     def test_windy_city_calendar_uses_explicit_buyin_and_exact_venue(self):
         link = DAEMON.WINDY_CALENDAR+"/g-28-29b3nasdp03rs03osv0kd60cnr_202611291800"
         page = ("Pot Limit Omaha Bounty Windy City Poker Championship Date 11.29.2026 12:00 pm - 6:00 pm "
-                "Location Marcus Cinema, 4201 W 167th St, Country Club Hills, IL 60478 Description "
+                "Location 395 E Richton Rd, Crete, IL 60417, USA Description "
                 "Pot Limit Omaha Buy-in: $115 Re-Buy: $65 Bounty: $25")
         self.today=DAEMON.date(2026,11,20)
         result=self.scrape(self.windy,{DAEMON.WINDY_CALENDAR:f'<a href="{link}">Omaha</a>',link:page})
@@ -3482,7 +3482,7 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         evening=page.replace("12:00 pm","7:00 pm").replace("6:00 pm","10:00 pm")
         self.assertIsNotNone(DAEMON.windy_event_row(self.windy,self.batch,evening,
                                                    link.replace("291800","300100"),self.today))
-        for wrong in [page.replace("4201","4301"),page.replace("Hills","Hill"),page.replace("Buy-in","Addon")]:
+        for wrong in [page.replace("395","4201"),page.replace("Crete","Country Club Hills"),page.replace("Buy-in","Addon")]:
             self.assertIsNone(DAEMON.windy_event_row(self.windy,self.batch,wrong,link,self.today))
 
     def test_pa_rotating_link_rechecks_day_price_time_and_full_street(self):
@@ -3494,13 +3494,13 @@ class AlternateTournamentSourceTests(unittest.TestCase):
                 '<section class="tournament-calendar"><td><h2>Saturday Dec 19, 2026</h2>'
                 f'<a class="tournament-link live" href="{href}"><b>6:00pm</b> $85NL</a></td></section>')
         body = ("Saturday, December 19th 2026 6:00pm Late Reg: 8:40pm $85 No Limit Holdem "
-                "Windy City Poker Championship 4201 W. 167th Street Country Club Hills, IL 60478")
+                "Windy City Poker Championship 395 E. Richton Rd. Crete, IL 60417")
         self.today=DAEMON.date(2026,12,15)
         result=self.scrape(self.windy,{url:page,detail:body})
         self.assertEqual([r["source_url"] for r in result["records"]],[detail])
         for wrong, reason in [
             (body.replace("19th","18th"), "slot_mismatch"),
-            (body.replace("4201","1450"), "address_mismatch"),
+            (body.replace("395 E. Richton Rd. Crete","4201 W. 167th Street Country Club Hills"), "address_mismatch"),
             (body.replace("6:00pm","7:00pm"), "slot_mismatch"),
             (body.replace("$85","$100"), "slot_mismatch"),
             (body.replace("No Limit Holdem","Pot Limit Omaha"), "game_mismatch"),

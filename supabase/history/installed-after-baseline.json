@@ -3763,6 +3763,24 @@
       "sha256": "4fbe0b08b937b6ca0c0f6c0bd183972e2a209010156b549772a116a19f6978c0",
       "installedVersion": "20261230220800",
       "installedName": "poker_growth_autonomous_scale_phase13"
+    },
+    {
+      "path": "supabase/migrations/20261230224500_pnm_review_queue_corrections.sql",
+      "sha256": "68196c1eb190e854bbd200ef57829c2e395e4e0360b192d1f883560a75a30d39",
+      "installedVersion": "20261230222623",
+      "installedName": "pnm_review_queue_corrections"
+    },
+    {
+      "path": "supabase/migrations/20261230224600_pnm_diamond_social_club.sql",
+      "sha256": "b92ecfa4f8968e92c6e3d225830d528a4b28d0a1676bdba18f75d422659e0c79",
+      "installedVersion": "20261230222905",
+      "installedName": "pnm_diamond_social_club"
+    },
+    {
+      "path": "supabase/migrations/20261230224700_pnm_river_cities_logo.sql",
+      "sha256": "e53b602402cef6eba8a846925b3d27da50fb72343689ff3af7e59118d0d7cecd",
+      "installedVersion": "20261230223000",
+      "installedName": "pnm_river_cities_logo"
     }
   ]
 }

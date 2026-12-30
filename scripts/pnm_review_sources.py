@@ -88,10 +88,22 @@ REVIEWED_ROOMS = (
     (2993, "Ace's Poker Yakima", 'Yakima', 'WA', 'Casino Caribbean Yakima', 'Yakima', 'https://pokeryeti.com/rooms/casino-caribbean-yakima-poker-room'),
     (2477, 'Wheeling Island', 'Wheeling', 'WV', 'Wheeling Island Hotel-Casino-Racetrack', 'Wheeling', 'https://pokeryeti.com/rooms/wheeling-island-casino-poker-room'),
     (2276, 'Fort Worth Poker Club', 'Fort Worth', 'TX', 'Poker House Fort Worth', 'Burleson', 'https://pokeryeti.com/rooms/poker-house-fort-worth-poker-room'),
+    # Review queue, December 30, 2026. The Illinois hosts travel: their latest town
+    # is another page for the same operator, never another room.
+    (3719, 'Aces & Arrows Poker Room', 'Killeen', 'TX', 'Aces & Arrows Poker and Darts', 'Killeen', 'https://chipguide.themogh.org/cg_chip2.php?id=TXKIA'),
+    (2270, 'Champions Poker', 'Houston', 'TX', 'Champions Poker Club', 'Houston', 'https://chipguide.themogh.org/cg_chip2.php?id=TXHOCC'),
+    (1906, 'Empire Poker Club', 'Houston', 'TX', 'Empire Poker Club - Westheimer', 'Houston', 'https://chipguide.themogh.org/cg_chip2.php?id=TXHOEP'),
+    (2276, 'Fort Worth Poker Club', 'Fort Worth', 'TX', 'Poker House Fort Worth', 'Fort Worth', 'https://chipguide.themogh.org/cg_chip2.php?id=TXFWPH'),
+    (2945, 'The Speakeasy Card Room', 'Gordon', 'TX', 'SpeakEasy Card Room', 'Gordon', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSPR3'),
+    (3736, 'Motor Head Reds Poker Club', 'West Alexandria', 'OH', 'MotorHead Reds', 'West Alexandria', 'https://chipguide.themogh.org/cg_chip2.php?id=OHWAMR'),
+    (3738, 'The Diamond Social Club', 'Corbin', 'KY', 'Diamond Social Club', 'Corbin', 'https://chipguide.themogh.org/cg_chip2.php?id=KYCODS'),
+    (2823, 'Play Poker Chicago', 'Joliet', 'IL', 'Play Poker Chicago', 'Worth', 'https://www.pokeratlas.com/poker-room/play-poker-chicago-worth'),
+    (3479, 'CCG Poker', 'Willowbrook', 'IL', 'Chicago Charitable Games', 'Darien', 'https://www.pokeratlas.com/poker-room/ccg-poker-darien'),
+    (3480, 'Chicagoland Charity Poker', 'Schaumburg', 'IL', 'Chicagoland Charity Poker', 'Streamwood', 'https://www.pokeratlas.com/poker-room/chicagoland-poker-streamwood'),
 )
 
-# Directory entries the operator itself, or its regulator, says have no poker
-# room. Other directories keep advertising them for years. A decision lapses
+# Directory entries that must not become a listed room: the operator or its
+# regulator says there is none, or it is part of one already listed. Other directories keep advertising them for years. A decision lapses
 # after REJECTION_DAYS so a room that opens or returns is reviewed again.
 REJECTION_DAYS = 180
 REJECTED_ROOMS = (
@@ -101,6 +113,29 @@ REJECTED_ROOMS = (
     ('2026-12-30', 'Lucky Eagle Casino & Hotel', 'Rochester', 'WA', 'lucky-eagle-casino-poker-room', 'https://www.luckyeagle.com/play/table-games/', 'The operator lists house-banked tables only.'),
     ('2026-12-30', 'Suquamish Clearwater Casino Resort', 'Suquamish', 'WA', 'clearwater-casino-resort-poker-room', 'https://clearwatercasino.com/hours-of-operation/', 'The operator lists house-banked tables only.'),
     ('2026-12-30', 'Emerald Queen Casino', 'Tacoma', 'WA', 'emerald-queen-casino-poker-room', 'https://www.emeraldqueen.com/gaming', 'The operator lists house-banked tables only.'),
+    # Review queue, December 30, 2026. A name missing from other directories is not
+    # evidence of closure; those stay pending.
+    ('2026-12-30', "Mike's Card Casino", 'Oakdale', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CAOAMC', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'The state licence list shows it licensed but not operating.'),
+    ('2026-12-30', 'Old Cayucos Tavern & Cardroom', 'Cayucos', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CACAOC', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'The state licence list shows it licensed but not operating.'),
+    ('2026-12-30', 'Parkwest Casino Sonoma', 'Petaluma', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CAPEP2', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'The state licence list shows it licensed but not operating.'),
+    ('2026-12-30', 'Pinnacle Casino', 'Soledad', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CASOTP', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'The state licence list shows it licensed but not operating.'),
+    ('2026-12-30', 'Parkwest Casino 580', 'Livermore', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CALIPC', 'https://parkwestcasino580.com/', 'The operator lists house-banked style table games only, no live poker.'),
+    ('2026-12-30', 'The Back Alley', 'Bishop', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CABIBA', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'Not on the state list of licensed cardrooms.'),
+    ('2026-12-30', 'Gustine Club', 'Gustine', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CAGUG1', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'Not on the state list of licensed cardrooms.'),
+    ('2026-12-30', "Tony's Place", 'Walnut Grove', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CAWGTP', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'Not on the state list of licensed cardrooms.'),
+    ('2026-12-30', 'WW (underlined) (Woodie Wilson)', 'Dorris', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CADOWU', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'Not on the state list of licensed cardrooms.'),
+    ('2026-12-30', 'Bohemian Club', 'San Francisco', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CASFB', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'A private members club, not on the state list of licensed cardrooms.'),
+    ('2026-12-30', 'Pacific-Union Club', 'San Francisco', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CASFPP', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'A private members club, not on the state list of licensed cardrooms.'),
+    ('2026-12-30', "Empire Sportsmen's Association Game Room", 'Stockton', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CAMOES', 'https://www.cgcc.ca.gov/?pageID=ActiveGEGE', 'The state licence is for Modesto; no Stockton cardroom of this name is licensed.'),
+    ('2026-12-30', 'Westlane Card Room', 'Stockton', 'CA', 'https://chipguide.themogh.org/cg_chip2.php?id=CASTWC', 'https://westlanecardroom.squarespace.com/', 'The operator presents it with Kings Card Club as one club of two rooms; that club is listed.'),
+    ('2026-12-30', 'Red Star Social Club', 'Austin', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXAURS', 'https://redstarcardroom.com/', 'The owner reports its permanent closure.'),
+    ('2026-12-30', 'Cypress Poker Club', 'Cypress', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCYCP', 'https://www.doghousepokerclub.com/', 'Its own address now opens Doghouse Poker Club in Cypress, which is listed.'),
+    ('2026-12-30', 'World Series of Poker', 'Las Vegas', 'NV', 'https://www.pokeratlas.com/poker-room/world-series-of-poker-las-vegas', 'https://www.pokeratlas.com/poker-room/world-series-of-poker-las-vegas', 'A yearly series held inside listed casinos, not a room of its own.'),
+    ('2026-12-30', 'Ameristar Casino East Chicago', 'East Chicago', 'IN', 'https://www.pokeratlas.com/poker-tournament-series/mspt-27-chicago-winter-showdown-ameristar-e-chicago-east-chicago-2027', 'https://www.pokeratlas.com/poker-room/ameristar-e-chicago-east-chicago', 'The poker room closed; it only hosts visiting MSPT events in a ballroom.'),
+    ('2026-12-30', 'Chances Casino Kelowna', 'Kelowna', 'BC', 'https://www.pokeratlas.com/poker-tournament-series/kelowna-cup-chances-casino-kelowna-2026', 'https://www.pokeratlas.com/poker-tournament-series/kelowna-cup-chances-casino-kelowna-2026', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
+    ('2026-12-30', 'Pure Casino Edmonton', 'Edmonton', 'AB', 'https://www.pokeratlas.com/poker-tournament-series/ppp-cash-edition-2027-pure-edmonton-2027', 'https://www.pokeratlas.com/poker-tournament-series/ppp-cash-edition-2027-pure-edmonton-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
+    ('2026-12-30', 'Playground Poker Club', 'Kahnawake', 'QC', 'https://www.pokeratlas.com/poker-tournament-series/world-cup-of-cards-2027-playground-poker-kahnawake-2027', 'https://www.pokeratlas.com/poker-tournament-series/world-cup-of-cards-2027-playground-poker-kahnawake-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
+    ('2026-12-30', 'Casino Niagara', 'Niagara Falls', 'ON', 'https://www.pokeratlas.com/poker-tournament-series/2026-winter-main-event-casino-niagara-niagara-falls-2027', 'https://www.pokeratlas.com/poker-tournament-series/2026-winter-main-event-casino-niagara-niagara-falls-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
 )
 
 
@@ -110,7 +145,8 @@ def _rejections(normalize, today, current):
     for reviewed, name, city, state, slug, proof, reason in REJECTED_ROOMS:
         age = (today - datetime.fromisoformat(reviewed).date()).days
         if proof and reason and (0 <= age <= REJECTION_DAYS) == current:
-            keys.add(("https://pokeryeti.com/rooms/" + slug, normalize(name), normalize(city), normalize(state)))
+            url = slug if slug.startswith("https://") else "https://pokeryeti.com/rooms/" + slug
+            keys.add((url, normalize(name), normalize(city), normalize(state)))
     return keys
 
 

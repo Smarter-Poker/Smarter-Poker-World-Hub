@@ -85,11 +85,11 @@ export function vipWeekOfferCopy(offer, { now = Date.now(), timeZone } = {}) {
     title,
     line,
     plate: intro
-      ? { amount: FIRST, unit: 'Today', note: `Then ${REGULAR} A Month, Cancel Anytime`, uniform: true }
+      ? { amount: FIRST, unit: 'Today', note: `Then ${REGULAR} A Month, Cancel Anytime After The First 10 Days Of Activation`, uniform: true }
       : {
           amount: REGULAR,
           unit: 'A Month',
-          note: 'Cancel Anytime',
+          note: 'Cancel Anytime After The First 10 Days Of Activation',
           uniform: true,
           verify: offer.price === 'verify' ? `Verify Your Email To Unlock The ${FIRST} First Month` : undefined,
         },

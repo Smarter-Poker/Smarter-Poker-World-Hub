@@ -92,6 +92,7 @@ import {
     enforceNotificationTitleCase,
     formatNotificationDisplayText,
 } from '../../lib/notifications/operationalCopy.mjs';
+import { withOwnerAlertHeadline } from '../../lib/notifications/operationalCopy.mjs';
 import { ACTIVE_OPERATIONAL_ALERT_REFRESH_MS, unresolvedOwnerOperationalAlertIds } from '../../lib/notifications/operationalResolution.mjs';
 import { isOwnerId } from '../../lib/notifications/ownerOperationalClassifier.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
@@ -861,7 +862,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 }
                 return;
             }
-            const n = payload.new;
+            const n = withOwnerAlertHeadline(payload.new);
             if (!n?.id || n.user_id !== accountId) return;
             const existing = notificationsRef.current.find(row => row.id === n.id);
             if (!existing && (paginationRef.current.windows?.length || notificationsRef.current.length>=180)) {

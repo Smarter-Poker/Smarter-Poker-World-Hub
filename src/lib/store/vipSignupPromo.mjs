@@ -70,8 +70,8 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
      sign up for the $1 vip need to know that the following month, they will
      be charged the $20, but they will receive 20 in promo chips, 500 diamonds
      and the one month vip for there $20 monthly vip card charge."). */
-  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime.',
-  renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime.',
+  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime After The First 10 Days Of Activation.',
+  renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime After The First 10 Days Of Activation.',
   /* A member whose VIP is already running (a promotional grant; the phone
      verification month was retired on 2026-12-17) may still take the $1 signup. It adds no VIP
      time: the membership month restarts on the signup day (Dan, 2026-12-17). */

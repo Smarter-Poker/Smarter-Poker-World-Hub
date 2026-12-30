@@ -4122,7 +4122,8 @@ def match_global(venue_name:str, gmap:dict, state:str="",
 # A rotating organizer is not a location. These directory rows identify one
 # physical address apiece. No directory-wide or guessed fallback can prove it.
 ROTATING_IL = {
-    2803: ("windy-city-poker-country-club-hills", "4201 w 167th st country club hills il"),
+    # Moved from Country Club Hills to Lincoln Oaks Golf Course, December 2026.
+    2803: ("windy-city-poker-crete", "395 e richton rd crete il"),
     3479: ("ccg-poker-willowbrook", "7800 kingery hwy willowbrook il"),
     3480: ("chicagoland-poker-schaumburg", "700 national pkwy schaumburg il"),
 }
@@ -4450,9 +4451,9 @@ def windy_event_row(venue,batch_id,html,url,today,session=None):
 
 
 def pa_windy_occurrences(venue,batch_id,session,today):
-    # The organizer's calendar may currently be in Crete. It can supply
+    # The organizer's former-town page can still hold its calendar. It supplies
     # candidate links only. No cross-room redirect is accepted as evidence.
-    for slug in (venue["pokeratlas_slug"],"windy-city-poker-crete"):
+    for slug in (venue["pokeratlas_slug"],"windy-city-poker-country-club-hills"):
         url = f"https://www.pokeratlas.com/poker-room/{slug}/tournaments"
         html = exact_event_page(session,url,page_action=pa_calendar_page_action)
         if not html or not pokeratlas_schedule_response_identity(url,html,session.last_fetch_final_url)[0]:

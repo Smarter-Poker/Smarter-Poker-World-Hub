@@ -48,7 +48,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
           <strong>{intro ? '$1' : regularPrice}</strong>
           <span>{intro ? 'First Month' : term}</span>
         </span>
-        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
+        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime After The First 10 Days Of Activation.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime After The First 10 Days Of Activation.` : 'Flexible Monthly Access. Cancel Anytime After The First 10 Days Of Activation.'}</span>
       </span>
       <span className={styles.vipSelection} aria-hidden="true">{isSelected ? '✓' : '›'}</span>
     </button>

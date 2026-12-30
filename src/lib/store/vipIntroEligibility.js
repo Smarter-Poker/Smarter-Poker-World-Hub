@@ -179,10 +179,10 @@ export async function consumeVipIntroCheckoutAllowance(
 ) {
   if (!supabase || typeof userId !== 'string' || !userId) return 'unavailable';
   /* One scope and one set of limits: the $1 first month is the only
-     discounted first month there is. v2 (2026-12-30) counts only post-claim
-     new Stripe Checkout Session creations (v1 counted pre-claim 409 conflicts
-     and burned accounts' daily allowance when zero Stripe sessions opened). */
-  const scope = 'vip-intro-checkout-v2';
+     discounted first month there is. v3 (2026-12-30) follows the fix for
+     StripeIdempotencyError parameter-mismatch loops (expires_at drift inside
+     Stripe's 24h idempotency window), so affected accounts start clean. */
+  const scope = 'vip-intro-checkout-v3';
   const limits = VIP_INTRO_CHECKOUT_LIMITS;
   const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
   const address = requestNetworkAddress(req);
