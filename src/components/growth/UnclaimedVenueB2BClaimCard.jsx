@@ -134,32 +134,78 @@ export default function UnclaimedVenueB2BClaimCard({
             {`Own Or Manage ${cleanName || 'This Poker Room'}?`}
           </h2>
           <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
-            Activate Your Free Live Waitlist, 4K TV Tournament Clock, Local Player Demand Alerts, And Optional 15-Minute Club Commander Demo For {[cleanCity, cleanState].filter(Boolean).join(', ') || 'Your Floor'}.
+            Activate Your Complimentary Directory Listing, 4K TV Tournament Clock, Local Player Demand Alerts, And 1-Click Live Sample Floor Preview For {[cleanCity, cleanState].filter(Boolean).join(', ') || 'Your Floor'}.
           </p>
         </div>
 
-        <Link
-          href={fullClubSetupHref}
-          prefetch={false}
-          data-testid="unclaimed-venue-full-setup-link"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '44px',
-            padding: '0 16px',
-            borderRadius: '10px',
-            border: '1px solid rgba(56, 189, 248, 0.45)',
-            background: '#1d4ed8',
-            color: '#f8fafc',
-            textDecoration: 'none',
-            fontWeight: 900,
-            fontSize: '13.5px',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          Full Club Setup Kit
-        </Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <a
+            href="/commander/demo"
+            data-testid="unclaimed-venue-live-jaqk-link"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 14px',
+              borderRadius: '10px',
+              border: '1px solid rgba(16, 185, 129, 0.5)',
+              background: 'rgba(16, 185, 129, 0.16)',
+              color: '#34d399',
+              textDecoration: 'none',
+              fontWeight: 900,
+              fontSize: '13px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Launch 24/7 Live Club JAQK Sample Floor
+          </a>
+
+          <Link
+            href="/club-commander/demo"
+            prefetch={false}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 14px',
+              borderRadius: '10px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: '#0c192e',
+              color: '#38bdf8',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '13px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Sample Floor Tour &amp; Logins
+          </Link>
+
+          <Link
+            href={fullClubSetupHref}
+            prefetch={false}
+            data-testid="unclaimed-venue-full-setup-link"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '10px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: '#1d4ed8',
+              color: '#f8fafc',
+              textDecoration: 'none',
+              fontWeight: 900,
+              fontSize: '13.5px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Full Club Setup Kit
+          </Link>
+        </div>
       </div>
 
       {claimResult ? (

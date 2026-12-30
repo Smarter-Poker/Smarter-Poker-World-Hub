@@ -108,7 +108,6 @@ import useDepositThreads from '../../src/hooks/useDepositThreads';
 import { DepositCard, DepositFilter, DepositList } from '../../src/components/messenger/DepositThreads';
 import { threadReceipt } from '../../src/lib/messenger/depositThreads.mjs';
 import { isPersonalDirect, peopleNeedle, rankPeople } from '../../src/lib/messenger/peopleSearch.mjs';
-import { MESSENGER_PROFILE_COLUMNS } from '../../src/lib/messengerDisplayName.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -174,7 +173,7 @@ function compareMessageTimestamps(left, right) {
 import { Phone, Video, Search, Info, SquarePen } from 'lucide-react';
 import { spKeyActivate } from '../../src/lib/keyboardActivate';
 import { persistReadWithRetry, readFailureMessage } from '../../src/lib/messengerReadRetry.mjs';
-import { HEADER_STATS_REFRESH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { HEADER_STATS_REFRESH, MESSENGER_SEARCH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const PhoneIcon = ({ size = 24, color = '#0084FF' }) => (
     <Phone size={size} color={color} strokeWidth={2.5} />
@@ -3146,19 +3145,18 @@ function MessengerPage() {
             return;
         }
         let current = true;
-        const timer = setTimeout(async () => {
-            const escaped = peopleQuery.replace(/[%_\\]/g, '\\$&');
-            const fields = ['username', 'display_name'];
-            if (/^\d+$/.test(peopleQuery)) fields.push('player_number');
-            const find = (pattern, count) => supabase.from('profiles')
-                .select(MESSENGER_PROFILE_COLUMNS)
-                .or(fields.map(field => field + '.ilike.' + pattern).join(','))
-                .neq('id', user.id).limit(count);
+        const timer = pacedTimeout(MESSENGER_SEARCH, async () => {
             try {
-                // Run exact matches separately so a common substring cannot crowd them out.
-                const [exact, partial] = await Promise.all([find(escaped, 10), find('%' + escaped + '%', 30)]);
-                if (exact.error || partial.error) throw new Error('People Unavailable');
-                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [...exact.data, ...partial.data] });
+                const token = getAccessToken();
+                const result = await authedFetch('/api/messenger/global-search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                    body: JSON.stringify({ query: peopleQuery, people: true }),
+                });
+                if (!result.ok) throw new Error('People Unavailable');
+                const { results } = await result.json();
+                if (!Array.isArray(results)) throw new Error('People Unavailable');
+                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: results });
             } catch {
                 if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [], error: true });
             }

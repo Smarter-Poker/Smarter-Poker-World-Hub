@@ -65,13 +65,14 @@ export async function loadWeeklyEarnLeaderboard(supabase, { now = Date.now(), li
         .eq('leaderboard_opt_out', true)
         .limit(5000),
     ]);
-    if (ledgerError) return empty;
-    const optOutIds = new Set((consentError ? [] : (consent || [])).map((row) => String(row.user_id)));
+    if (ledgerError || consentError) return empty;
+    const optOutIds = new Set((consent || []).map((row) => String(row.user_id)));
     const ids = [...new Set((ledger || []).map((row) => String(row.user_id)).filter(Boolean))].slice(0, 500);
     let profiles = [];
     if (ids.length) {
       // in-list: bounded by the 500-id slice above
-      const { data } = await supabase.from('profiles').select('id, username').in('id', ids).limit(500);
+      const { data, error } = await supabase.from('hub_listed_profiles').select('id, username').in('id', ids).limit(500);
+      if (error) return empty;
       profiles = Array.isArray(data) ? data : [];
     }
     return {

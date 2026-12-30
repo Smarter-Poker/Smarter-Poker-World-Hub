@@ -296,7 +296,7 @@ async function sectionPlayerSearch(db, query, requestId) {
   // original was a bare `.limit(25)`. `total` is null and the pager takes Next
   // from `hasMore`.
   let q = db
-    .from('profiles')
+    .from('hub_listed_profiles')
     .select('id, username, display_name, full_name, player_number, diamonds, is_horse, avatar_url')
     .order('player_number', { ascending: true });
 

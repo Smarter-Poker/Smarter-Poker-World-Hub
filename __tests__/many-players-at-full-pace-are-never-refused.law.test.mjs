@@ -316,6 +316,7 @@ const SURFACES = [
             return rateLimit(caller.request, caller.limit).ok;
         },
     },
+    pacedRow(paced.MESSENGER_SEARCH, 'pages/api/messenger/global-search.js', '/api/messenger/global-search'),
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/growth/venue-demand.js', '/api/growth/venue-demand', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),

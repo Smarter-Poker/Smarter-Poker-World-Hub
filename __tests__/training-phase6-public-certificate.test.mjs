@@ -791,3 +791,91 @@ test('calculated prompts preserve casing and stated units even when the general 
   verifyCatalogDisplay(question, shown);
   assert.throws(() => verifyCatalogDisplay(question, { ...shown, text: 'What Is The Cost In BB?' }));
 });
+
+test('production catalog locks all ten batches to the same deployment attested twice by the public site', async () => {
+  const env = {
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_REF_PROTECTED: 'true',
+    GITHUB_SHA: base.EXPECTED_SHA, REQUESTED_EXPECTED_SHA: base.EXPECTED_SHA,
+    REQUESTED_DEPLOYMENT_URL: base.DEPLOYMENT_URL, REQUESTED_VERIFICATION: 'production-catalog',
+  };
+  const live = { status: 'ok', version: env.GITHUB_SHA, commitSha: env.GITHUB_SHA,
+    deploymentUrl: new URL(base.DEPLOYMENT_URL).host, deploymentId: 'dpl_active123',
+    checks: { db: { status: 'ok' }, trainingGradingReceipt: { status: 'ok' } } };
+  let calls = 0;
+  const fetchFn = async (address, options) => {
+    assert.equal(new URL(address).origin, 'https://smarter.poker');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    calls++;
+    return { status: 200, json: async () => live };
+  };
+  const plan = await resolveTrainingReleasePlan(env, { fetchFn });
+  assert.equal(calls, 2);
+  assert.equal(plan.deployment_url, base.DEPLOYMENT_URL);
+  assert.equal(plan.matrix.include.length, 10);
+  assert.ok(plan.matrix.include.every(job => job.production_id === live.deploymentId));
+  for (const extra of [{ REQUESTED_GAME_IDS: 'cash-001' }, { REQUESTED_VERIFY_RECOVERY: 'true' },
+    { GITHUB_REF_PROTECTED: 'false' }, { REQUESTED_EXPECTED_SHA: '7'.repeat(40) },
+    { REQUESTED_DEPLOYMENT_URL: 'https://hub-vanguard-different-smarter-poker.vercel.app' }]) {
+    await assert.rejects(resolveTrainingReleasePlan({ ...env, ...extra }, { fetchFn }));
+  }
+  const workflow = readFileSync(new URL('../.github/workflows/training-phase6-public-certificate.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /options: \[.*production-catalog/);
+  assert.match(workflow, /TRAINING_PRODUCTION_ID: \$\{\{ matrix.production_id \}\}/);
+  assert.doesNotMatch(workflow, /inputs\.production_id/);
+});
+
+test('production browser refuses a mismatched immutable deployment before opening a game', async () => {
+  const { catalogTarget } = await import('../scripts/ci/training-catalog-live.mjs');
+  const config = { origin: base.DEPLOYMENT_URL, expectedSha: base.EXPECTED_SHA,
+    productionId: 'dpl_active123', protectionBypassSecret: 'fixture' };
+  const live = { status: 'ok', version: base.EXPECTED_SHA, commitSha: base.EXPECTED_SHA,
+    deploymentUrl: new URL(base.DEPLOYMENT_URL).host, deploymentId: config.productionId,
+    checks: { db: { status: 'ok' }, trainingGradingReceipt: { status: 'ok' } } };
+  const target = catalogTarget(config, async (address, options) => {
+    assert.equal(new URL(address).origin, base.DEPLOYMENT_URL);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers['x-vercel-protection-bypass'], 'fixture');
+    return { status: 200, json: async () => live };
+  });
+  assert.equal(target.origin, base.DEPLOYMENT_URL);
+  assert.equal((await target.read()).deploymentId, config.productionId);
+  live.deploymentId = 'dpl_other';
+  await assert.rejects(target.read(), /deployment ID/);
+  assert.throws(() => catalogTarget({ ...config, origin: 'https://example.org' }));
+  assert.throws(() => catalogTarget({ ...config, protectionBypassSecret: '' }));
+  const ordinary = catalogTarget({ ...config, productionId: undefined });
+  assert.equal(ordinary.origin, 'https://smarter.poker');
+});
+
+test('the designated session follows only the admitted production origin and protection never enters storage', async () => {
+  const dir = await mkdtemp(join(process.cwd(), '.catalog-certificate-test-'));
+  const env = { ...base, RUNNER_TEMP: dir, TRAINING_VERIFICATION: 'results-desktop',
+    TRAINING_GAME_IDS: 'mtt-001', GITHUB_REF_PROTECTED: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch',
+    TRAINING_PRODUCTION_ID: 'dpl_verified123', VERCEL_AUTOMATION_BYPASS_SECRET: 'private-fixture' };
+  const payload = Buffer.from(JSON.stringify({ sub: AUDIT_UUID })).toString('base64url');
+  const session = { access_token: 'header.' + payload + '.fixture', refresh_token: 'fixture', user: { id: AUDIT_UUID } };
+  try {
+    for (const change of [{ GITHUB_EVENT_NAME: 'push' }, { GITHUB_REF_PROTECTED: 'false' },
+      { TRAINING_PRODUCTION_ID: 'bad' }, { VERCEL_AUTOMATION_BYPASS_SECRET: '' }, { TRAINING_VERIFICATION: 'authority' }]) {
+      assert.throws(() => validateConfig({ ...env, ...change }));
+    }
+    const receipt = await collectPublic(env, {
+      createClient: () => ({ auth: {
+        signInWithPassword: async () => ({ data: { session } }),
+        getUser: async () => ({ data: { user: { id: AUDIT_UUID, email: env.TEST_USER_EMAIL } } }),
+      } }),
+      verifyCatalog: async ({ productionId, state, origin, protectionBypassSecret, resultsViewport }) => {
+        assert.equal(productionId, env.TRAINING_PRODUCTION_ID);
+        assert.equal(origin, env.DEPLOYMENT_URL);
+        assert.deepEqual(state.origins.map(item => item.origin), [origin]);
+        assert.equal(resultsViewport, 'desktop');
+        assert.equal(protectionBypassSecret, env.VERCEL_AUTOMATION_BYPASS_SECRET);
+        assert.ok(!JSON.stringify(state).includes(protectionBypassSecret));
+        return 'scoped';
+      },
+    });
+    assert.equal(receipt, 'scoped');
+    assert.deepEqual(await readdir(dir), []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

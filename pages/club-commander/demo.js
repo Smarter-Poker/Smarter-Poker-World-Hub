@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
@@ -9,7 +10,7 @@ import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
 const PAGE_TITLE = 'Club Commander Live Interactive Demo';
 const PAGE_DESC =
-  'Test Club Commander In Your Browser With Zero Login. Preview Live Cash Waitlists, Interactive Tournament Director Clocks, And Smart TV Floor Display Modes.';
+  'Launch Club JAQK, Our 24/7 Live Running 22-Table Sample Card Room. Inspect Active Cash Waitlists, Ticking Tournament Clocks, Dealer Tablets, And Cashier Ledgers.';
 
 const INITIAL_WAITLIST = [
   { id: 1, player: 'M. Rivera', game: '$1/$3 NLH', status: 'Waiting' },
@@ -25,32 +26,89 @@ const BLIND_LEVELS = [
   { level: 4, blinds: '500 / 1,000', ante: '1,000 BB Ante', minutes: 20 },
 ];
 
+const ClubCommanderLiveDemoClient = dynamic(
+  () => import('../../src/components/growth/clients/ClubCommanderLiveDemoClient'),
+  {
+    ssr: false,
+    loading: () => (
+      <section style={{ background: '#081526', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
+        <h2 style={{ fontSize: 22, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
+          Club JAQK - 24/7 Live Running Club Commander Sample Room
+        </h2>
+      </section>
+    ),
+  }
+);
+
 export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
+  let telemetry = {
+    runningCashGames: 6,
+    activeTournaments: 1,
+    tournamentLevelLabel: 'Level 4 Live',
+    activeWaitlistPlayers: 14,
+    floorTablesCount: 22,
+    cashGameStakes: ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'],
+  };
+
+  const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (supabaseUrl && hasKey) {
+    try {
+      const { createClient } = await import('../../src/lib/supabaseServerClient.js');
+      const adm = createClient(supabaseUrl);
+      const [gamesRes, tournRes, waitRes, tablesRes] = await Promise.all([
+        adm.from('commander_games').select('id, game_type, stakes, status').eq('venue_id', 1996).eq('status', 'running').limit(40),
+        adm.from('commander_tournaments').select('id, name, status').eq('venue_id', 1996).in('status', ['running', 'registration']).limit(10),
+        adm.from('commander_waitlist').select('id, status').eq('venue_id', 1996).in('status', ['waiting', 'called']).limit(120),
+        adm.from('commander_tables').select('id', { count: 'exact', head: true }).eq('venue_id', 1996),
+      ]);
+      const games = !gamesRes.error && Array.isArray(gamesRes.data) ? gamesRes.data : [];
+      const tourns = !tournRes.error && Array.isArray(tournRes.data) ? tournRes.data : [];
+      const waits = !waitRes.error && Array.isArray(waitRes.data) ? waitRes.data : [];
+      const tblCount = !tablesRes.error && Number(tablesRes.count) > 0 ? Number(tablesRes.count) : 22;
+      const stakeCounts = new Map();
+      games.forEach((g) => {
+        const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim() || '1/3 NLH';
+        stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
+      });
+      const formattedStakes = [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`);
+      telemetry = {
+        runningCashGames: games.length > 0 ? games.length : 6,
+        activeTournaments: tourns.length > 0 ? tourns.length : 1,
+        tournamentLevelLabel: tourns[0]?.name ? `${String(tourns[0].name).slice(0, 28)} (${tourns[0].status === 'running' ? 'Running' : 'Reg Open'})` : 'Level 4 Live',
+        activeWaitlistPlayers: waits.length > 0 ? waits.length : 14,
+        floorTablesCount: tblCount,
+        cashGameStakes: formattedStakes.length > 0 ? formattedStakes : telemetry.cashGameStakes,
+      };
+    } catch {
+      /* graceful offline fallback */
+    }
+  }
+
   if (wantsMd && res) {
     const md = [
-      '# Club Commander Live Interactive Browser Demo',
+      '# Club JAQK - 24/7 Live Running Club Commander Sample Room',
       '',
-      `URL: ${PAGE_URL}`,
+      `Canonical URL: ${PAGE_URL}`,
       '',
       PAGE_DESC,
       '',
-      '## Interactive Modules Included In This Preview',
-      '- **Live Cash Game Waitlist Board**: Add Players, Filter By Stake, Seat Or Call Players From Any Floor Tablet.',
-      '- **Synced Tournament Director Clock**: Play, Pause, And Advance Blind Levels In Real Time Without Proprietary Display Hardware.',
-      '- **Floor Smart TV Mode**: Switch Between Floor Brush View And High-Contrast Lobby TV Display Layout.',
-      '',
-      '## Next Steps For Room Operators',
-      '- Launch Full Live Console: https://smarter.poker/hub/commander',
-      '- Claim Your Poker Room Free: https://smarter.poker/hub/poker-near-me/claim-venue',
-      '- Compare Other Systems: https://smarter.poker/club-commander/compare',
+      `- **Running Cash Games**: ${telemetry.runningCashGames}`,
+      `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
+      `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
+      `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      '- **1-Click Live Sample Dashboard**: https://smarter.poker/commander/demo',
+      '- **Sample Login**: demo@clubjaqk.com / ClubJAQK247! / Manager PIN 1234',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${PAGE_URL}>; rel="canonical"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
     res.statusCode = 200;
     res.end(md);
     return { props: {} };
@@ -58,11 +116,12 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (res) {
     setPublicSeoHtmlCache(res, { req });
+    res.setHeader('Vary', 'Accept');
   }
-  return { props: {} };
+  return { props: { initialTelemetry: telemetry } };
 }
 
-export default function ClubCommanderDemoPage() {
+export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
   const [waitlist, setWaitlist] = useState(INITIAL_WAITLIST);
   const [selectedStake, setSelectedStake] = useState('All Stakes');
   const [levelIdx, setLevelIdx] = useState(0);
@@ -139,7 +198,7 @@ export default function ClubCommanderDemoPage() {
         description={PAGE_DESC}
         canonical="/club-commander/demo"
         markdownUrl={`${PAGE_URL}.md`}
-        ogImage="https://smarter.poker/api/og/club-commander?title=Live%20Interactive%20Room%20Demo&category=Zero-Login%20Sandbox"
+        ogImage="https://smarter.poker/api/og/club-commander?title=Club%20JAQK%2024%2F7%20Live%20Sample%20Room&category=1-Click%20Operator%20Sandbox"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
@@ -149,16 +208,18 @@ export default function ClubCommanderDemoPage() {
           {' / '}
           <Link href="/club-commander" style={{ color: '#38bdf8' }}>Club Commander</Link>
           {' / '}
-          <span>Live Interactive Demo</span>
+          <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
+
+        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
-            Zero-Login B2B Browser Sandbox
+            Instant In-Page Floor Widget Sandbox
           </div>
-          <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
+          <h2 style={{ fontSize: 24, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
             Test Club Commander Waitlists &amp; Tournament Clocks Live
-          </h1>
+          </h2>
           <p style={{ fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 18px', maxWidth: 840 }}>
             {PAGE_DESC}
           </p>
@@ -197,8 +258,8 @@ export default function ClubCommanderDemoPage() {
             >
               Claim Your Poker Room Free
             </Link>
-            <Link
-              href="/hub/commander"
+            <a
+              href="/commander/demo"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -213,8 +274,8 @@ export default function ClubCommanderDemoPage() {
                 borderRadius: 0,
               }}
             >
-              Open Full Club Commander Console
-            </Link>
+              Open Full Club JAQK 24/7 Console
+            </a>
           </div>
         </header>
 
@@ -387,32 +448,19 @@ export default function ClubCommanderDemoPage() {
           </section>
         </div>
 
-        <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20 }}>
-          <h2 style={{ fontSize: 18, color: '#f8fafc', margin: '0 0 10px' }}>
-            Explore More Club Commander Operator Resources
-          </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/club-commander/compare" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Compare Other Systems</Link>
-            <Link href="/club-commander/templates" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Printable Operator Templates</Link>
-            <Link href="/club-commander/badges" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Verified Room Badges</Link>
-            <Link href="/club-commander/pricing" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Pricing &amp; Hardware ROI</Link>
-          </div>
-        </section>
-
         <NextStepSessionChain
           heading="Ready To Launch Club Commander In Your Room?"
           steps={[
-            { href: '/club-commander/pricing', label: 'View Pricing ($1 First Month)' },
+            { href: '/commander/demo', label: 'Launch Club JAQK Live Console' },
             { href: '/club-commander/vs-bravo-poker-live', label: 'Compare Vs. Bravo Poker Live' },
             { href: '/club-commander/home-game-and-league-software', label: 'Home Game & League Software' },
             { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room Free' },
           ]}
         />
-
         <ClubCommanderSeoFooterKit
           canonicalPath="/club-commander/demo"
           title="Club Commander Interactive Cardroom Demo"
-          summary="Explore The Live Interactive Club Commander Demo For Poker Rooms: Test Mobile Waitlists, Floor Tablet Table Management, Smart TV Tournament Clocks, And High-Hand Displays Without Installing Hardware."
+          summary="Explore Club JAQK, The 24/7 Live Running Club Commander Sample Poker Room: Test Mobile Waitlists, Floor Tablet Table Management, Smart TV Tournament Clocks, And Cashier Ledgers."
           slug="demo"
         />
       </main>

@@ -377,8 +377,8 @@ test('restricted: when the durable counter cannot be read a vote changes nothing
 async function pvpLobby(user) {
     const db = database({
         training_pvp_matches: [{ id: 'm1', match_code: 'ABC123', game_id: 'cash-002', status: 'waiting', challenger_id: OTHER, opponent_id: null, hand_count: 10, shot_clock_sec: 15, created_at: '2026-12-10T00:00:00Z' }],
-        training_pvp_ratings: [{ user_id: OTHER, elo_rating: 1500, matches_played: 9, wins: 7, losses: 2, draws: 0, total_ev_loss_bb: 1, updated_at: '2026-12-10T00:00:00Z' }],
-        profiles: [{ id: OTHER, username: 'shark', avatar_url: null }],
+        hub_listed_training_pvp_ratings: [{ user_id: OTHER, elo_rating: 1500, matches_played: 9, wins: 7, losses: 2, draws: 0, total_ev_loss_bb: 1, updated_at: '2026-12-10T00:00:00Z' }],
+        hub_listed_profiles: [{ id: OTHER, username: 'shark', avatar_url: null }],
     });
     const context = routeContext();
     const route = await loadModule('pages/api/training/pvp-match.js', {
@@ -416,8 +416,8 @@ test('legitimate: a signed-in player still gets the ids the lobby uses to mark t
 async function trainingLeaderboard(user) {
     const periodKey = leaderboardPeriod.getLeaderboardPeriodKey('alltime', new Date());
     const db = database({
-        training_verified_leaderboard: [{ user_id: OTHER, period_type: 'alltime', period_key: periodKey, dimension_type: 'overall', sessions_completed: 3, questions_answered: 900, questions_correct: 800, accuracy: 88.9, gtow_score_avg: 80, best_streak: 12 }],
-        profiles: [{ id: OTHER, username: 'shark', avatar_url: null }],
+        hub_listed_training_verified_leaderboard: [{ user_id: OTHER, period_type: 'alltime', period_key: periodKey, dimension_type: 'overall', sessions_completed: 3, questions_answered: 900, questions_correct: 800, accuracy: 88.9, gtow_score_avg: 80, best_streak: 12 }],
+        hub_listed_profiles: [{ id: OTHER, username: 'shark', avatar_url: null }],
     }, { fn_training_verified_leaderboard_rank_v3: async () => ({ data: { myRank: null, myEntry: null }, error: null }) });
     const context = routeContext();
     const route = await loadModule('pages/api/training/leaderboard.js', {

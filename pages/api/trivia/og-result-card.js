@@ -19,7 +19,7 @@ export function resolveOgPlayerLabel(profile) {
     return opponentDisplayName({ display_name: profile?.display_name?.trim() || profile?.username });
 }
 
-function sendSvg(res, svg, cacheHeader = 'public, max-age=300, s-maxage=300') {
+function sendSvg(res, svg, cacheHeader = 'public, no-store') {
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
@@ -64,7 +64,7 @@ export async function loadVerifiedCard({
             const [profileRes, streakRes] = await Promise.all([
                 session.user_id
                     ? client
-                        .from('profiles')
+                        .from('hub_listed_profiles')
                         .select('display_name, username')
                         .eq('id', session.user_id)
                         .maybeSingle()
@@ -78,6 +78,8 @@ export async function loadVerifiedCard({
                     : Promise.resolve({ data: null }),
             ]);
 
+            if (profileRes.error) throw profileRes.error;
+            if (session.user_id && !profileRes.data) return { status: 404, error: 'verified_result_not_found' };
             const sr = session.settlement_result && typeof session.settlement_result === 'object'
                 ? session.settlement_result
                 : null;
@@ -144,12 +146,14 @@ export async function loadVerifiedCard({
 
             let playerLabel = opponentDisplayName(entry, 'Smarter.Poker Finalist');
             if (entry.participant_id) {
-                const { data: profile } = await client
-                    .from('profiles')
+                const { data: profile, error } = await client
+                    .from('hub_listed_profiles')
                     .select('display_name, username')
                     .eq('id', entry.participant_id)
                     .maybeSingle();
-                if (profile) playerLabel = resolveOgPlayerLabel(profile);
+                if (error) throw error;
+                if (!profile) return { status: 404, error: 'verified_result_not_found' };
+                playerLabel = resolveOgPlayerLabel(profile);
             }
 
             const rank = Number(entry.final_rank);
@@ -206,11 +210,13 @@ export async function loadVerifiedCard({
 
         let playerLabel = 'Smarter.Poker Player';
         if (featuredPlayerId) {
-            const { data: profile } = await client
-                .from('profiles')
+            const { data: profile, error } = await client
+                .from('hub_listed_profiles')
                 .select('display_name, username')
                 .eq('id', featuredPlayerId)
                 .maybeSingle();
+            if (error) throw error;
+            if (!profile) return { status: 404, error: 'verified_result_not_found' };
             playerLabel = resolveOgPlayerLabel(profile);
         }
 
@@ -273,7 +279,7 @@ export default async function handler(req, res) {
             return res.status(status).json({ success: false, error });
         }
         if (req.query?.format === 'json') {
-            res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+            res.setHeader('Cache-Control', 'public, no-store');
             return res.status(200).json(card);
         }
         return sendSvg(res, buildResultCardSvg(card));

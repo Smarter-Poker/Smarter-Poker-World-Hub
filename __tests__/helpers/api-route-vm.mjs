@@ -15,6 +15,7 @@ import * as realVideoLibraryCatalogCache from '../../src/lib/videoLibraryCatalog
 import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
 import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCache.mjs';
 import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
+import * as realListedPlayers from '../../src/lib/server/listedPlayers.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -66,6 +67,7 @@ export async function loadModule(path, dependencies, context) {
             || (name === 'pokerNewsCache' ? realPokerNewsCache : undefined)
             // Exact email matching is a pure string rule; a route under test gets the real one.
             || (name === 'exactEmailPattern' ? realExactEmailPattern : undefined)
+            || (name === 'listedPlayers' ? realListedPlayers : undefined)
             || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;

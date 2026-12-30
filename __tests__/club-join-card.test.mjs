@@ -330,3 +330,21 @@ test('current ticket outcomes use the linked holder and club while payout decisi
         assert.equal(card.ticket.status,'Review Needed');
     }
 });
+
+test('automatic welcome evidence without a manual notice timestamp retires both welcome prompts but preserves other work', async () => {
+    const { welcomeRecipients } = await import('../src/lib/notifications/joinWelcomeBatch.mjs');
+    const { memberActions } = await import('../src/lib/notifications/joinNoticeView.mjs');
+    const { canUseWelcome } = await import('../src/lib/notifications/joinWelcome.mjs');
+    const [row] = await enrichClubJoinNotices(db({ context: {
+        welcomed:true, welcomed_at:'2026-12-30T17:20:57Z', welcome_thread:id(11), onboarding_complete:false,
+    }}), [joined], viewer);
+    assert.equal(row.data.welcome_sent_at, undefined);
+    assert.equal(row.joinNotice.welcomed, true);
+    assert.equal(row.joinNotice.canWelcome, false);
+    assert.equal(row.joinNotice.welcomeLink, null);
+    assert.equal(row.joinNotice.welcomeConversation, '/hub/messenger?conversation='+id(11));
+    assert.equal(canUseWelcome(row,viewer,player,joined.id),false);
+    assert.deepEqual(welcomeRecipients([row],viewer),[]);
+    assert.ok(!memberActions(row.joinNotice).includes('Welcome Player'));
+    assert.ok(memberActions(row.joinNotice).includes('Help With Onboarding'));
+});

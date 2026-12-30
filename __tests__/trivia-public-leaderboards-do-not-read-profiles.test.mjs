@@ -39,19 +39,23 @@ test('no public trivia page reads public.profiles from the browser', () => {
 });
 
 test('the time-attack leaderboard names players from verified trivia_scores rows', () => {
-  const src = stripComments(read('pages/hub/trivia/time-attack.js'));
-  const fn = src.slice(src.indexOf('async function loadLeaderboard'), src.indexOf('async function recoverTimeAttackRun'));
-  assert.match(fn, /\.from\('trivia_scores'\)\s*\.select\('correct_count, user_id, username'\)/);
+  assert.match(read('pages/hub/trivia/time-attack.js'), /leaderboard\?panel=time-attack/);
+  const src = stripComments(read('pages/api/trivia/leaderboard.js'));
+  const fn = src.slice(src.indexOf('async function timeAttackBoard'), src.indexOf('export default async function handler'));
+  assert.match(fn, /\.from\('hub_listed_trivia_scores'\)\s*\.select\('correct_count, user_id, username'\)/);
   assert.match(fn, /\.eq\('server_verified', true\)/);
   assert.match(fn, /username: entry\.username \|\| 'Anonymous'/);
 });
 
 test('the daily streak leaderboard names players from verified trivia_scores rows', () => {
-  const src = stripComments(read('pages/hub/trivia/[mode].js'));
-  const fn = src.slice(src.indexOf('async function loadDailyLeaderboard'), src.indexOf('function getFallbackQuestions'));
+  assert.match(read('pages/hub/trivia/[mode].js'), /leaderboard\?panel=streaks/);
+  const src = stripComments(read('pages/api/trivia/leaderboard.js'));
+  const fn = src.slice(src.indexOf('async function streakBoard'), src.indexOf('async function timeAttackBoard'));
+  assert.match(fn, /\.from\('hub_listed_trivia_streaks'\)/);
+  assert.match(fn, /\.from\('hub_listed_trivia_scores'\)/);
   assert.match(fn, /\.select\('user_id, username, correct_count, total_questions, play_date, created_at'\)/);
   assert.match(fn, /\.eq\('server_verified', true\)/);
-  assert.match(fn, /latestVerifiedUsernames\(scoresResponse\.data\)/);
+  assert.match(fn, /latestVerifiedUsernames\(scores\)/);
 });
 
 test('latestVerifiedUsernames keeps each player\'s newest verified name', () => {

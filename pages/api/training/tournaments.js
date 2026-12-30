@@ -17,7 +17,7 @@ const TOURNAMENT_ENTRY_COLUMNS = `
     id, tournament_id, user_id, score, accuracy, time_taken_seconds, questions_answered, questions_correct, status, started_at, completed_at, final_rank, prize_won, created_at,
     profiles:user_id (username, avatar_url)
 `;
-const PUBLIC_TOURNAMENTS_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
+const PUBLIC_TOURNAMENTS_CACHE = 'public, no-store';
 
 let _supabase = null;
 function getSupabase() {
@@ -112,7 +112,7 @@ export default async function handler(req, res) {
                           .eq('id', tournamentId)
                           .maybeSingle(),
                       supabase
-                          .from('training_tournament_entries')
+                          .from('hub_listed_training_tournament_entries')
                           .select(TOURNAMENT_ENTRY_COLUMNS)
                           .eq('tournament_id', tournamentId)
                           .order('score', { ascending: false })
@@ -195,7 +195,7 @@ export default async function handler(req, res) {
 
           const entriesResult = await withTrainingQueryTimeout(
               supabase
-                  .from('training_tournament_entries')
+                  .from('hub_listed_training_tournament_entries')
                   .select('tournament_id, status, score, final_rank')
                   .eq('user_id', userId)
                   .limit(100),

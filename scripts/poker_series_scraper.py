@@ -709,7 +709,7 @@ def _review_catalog():
 def _tour_label(title):
     # Require an explicit named tour or circuit. "Tournament", a city,
     # edition year, or isolated generic "Poker Tour" is not a tour identity.
-    title = re.sub(r"^(?:(?:20\d{2}|the)\s+)+", "", title.strip(), flags=re.I)
+    title = re.sub(r"^(?:(?:20\d{2}(?:\s*[-–—/]\s*(?:20)?\d{2})?|the)\s+)+", "", title.strip(), flags=re.I)
     match = re.match(r"^([\w’'.&-]+(?:\s+[\w’'.&-]+){0,6}?)\s+(Tour|Circuit)\b", title, re.I)
     if not match:
         return ""
@@ -837,14 +837,60 @@ def chipguide_rooms(state, page):
 def read_directory(session, state, source, url):
     try:
         response = session.fetch(url, google_search=False, timeout=15000, wait_until="domcontentloaded")
-        if response.status == 200 and response.url == url and 0 < len(response.body) <= 4000000:
-            page = response.body.decode("utf-8")
-            rows = chipguide_rooms(state,page) if source == "chipguide" else directory_rooms(state,page) or None
-            if rows is not None:
-                return rows, sha256h(response.body)
+        if response.status != 200:
+            return [], None, f"http_{response.status}"
+        if response.url != url:
+            if source == "chipguide" and response.url.split("?", 1)[0] == "https://chipguide.themogh.org/cg_logon.php":
+                return [], None, "login_required"
+            return [], None, "redirect"
+        if not 0 < len(response.body) <= 4000000:
+            return [], None, "invalid_size"
+        page = response.body.decode("utf-8")
+        rows = chipguide_rooms(state,page) if source == "chipguide" else directory_rooms(state,page) or None
+        if rows is None:
+            return [], None, "unverified_page"
+        return rows, sha256h(response.body), None
     except Exception as exc:
         log(f"  [DISCOVERY] {state} {source} unavailable: {type(exc).__name__}")
-    return [], None
+        reason = "timeout" if "timeout" in type(exc).__name__.lower() else "read_error"
+        return [], None, reason
+
+
+def _directory_plan(db, source):
+    # Independent rotations prevent one host's outage from skipping states on
+    # the other. Retry at most two transient failures after normal coverage.
+    prior = dict(db.execute("""SELECT state,COALESCE(last_regular,last_attempt)
+                            FROM directory_checks WHERE source=?""", (source,)))
+    first = ("TX","CA","NV","IL","OH","NY","FL","PA")
+    states = sorted(PA_STATE_DIRECTORIES,
+                    key=lambda s: (prior.get(s, ""), first.index(s) if s in first else len(first)))
+    regular = states[:DIRECTORY_BATCH]
+    now = datetime.now(timezone.utc).isoformat()
+    due = [state for (state,) in db.execute("""SELECT state FROM directory_checks
+           WHERE source=? AND retry_after<=? ORDER BY retry_after,state""", (source,now))
+           if state in PA_STATE_DIRECTORIES and state not in regular]
+    return [(s,False) for s in regular] + [(s,True) for s in due[:2]]
+
+
+def _save_directory_check(db, state, source, url, digest, rows, reason, retry):
+    now = datetime.now(timezone.utc)
+    stamp = now.isoformat()
+    transient = reason in {"timeout","read_error","http_408","http_500","http_502","http_503","http_504"}
+    # One extra attempt on a later cycle. Never immediately retry an access
+    # refusal, a redirect or a page we cannot verify.
+    due = (now + timedelta(hours=3)).isoformat() if transient and not retry else None
+    with db:
+        db.execute("""INSERT INTO directory_checks
+            (state,source,source_url,last_attempt,last_success,last_hash,rooms,last_error,retry_after,last_regular)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(state,source) DO UPDATE SET last_attempt=excluded.last_attempt,
+            source_url=excluded.source_url, last_error=excluded.last_error, retry_after=excluded.retry_after,
+            last_regular=COALESCE(excluded.last_regular,last_regular,last_attempt),
+            last_success=COALESCE(excluded.last_success,last_success),
+            last_hash=COALESCE(excluded.last_hash,last_hash),
+            rooms=COALESCE(excluded.rooms,rooms)""",
+            (state,source,url,stamp,stamp if digest else None,digest,len(rows) if digest else None,
+             reason,due,None if retry else stamp))
 
 
 class SeriesDiscoveryReview:
@@ -853,6 +899,8 @@ class SeriesDiscoveryReview:
         self.enabled = daemon and not dry_run
         self.directory = directory or EVIDENCE_DIR / "review"
         self.catalog = None
+        self._reconciled = False
+        self._tour_keys = {}
         self.summary = {"state": "idle" if self.enabled else ("dry_run" if dry_run else "one_shot")}
 
     def record(self, rows):
@@ -889,44 +937,40 @@ class SeriesDiscoveryReview:
                     state TEXT NOT NULL, source TEXT NOT NULL, source_url TEXT NOT NULL,
                     last_attempt TEXT NOT NULL, last_success TEXT, last_hash TEXT, rooms INTEGER,
                     PRIMARY KEY(state,source))""")
-                prior = dict(db.execute("SELECT state,MAX(last_attempt) FROM directory_checks GROUP BY state"))
-                first = ("TX","CA","NV","IL","OH","NY","FL","PA")
-                states = sorted(PA_STATE_DIRECTORIES,
-                                key=lambda s: (prior.get(s, ""), first.index(s) if s in first else len(first)))
+                columns = {row[1] for row in db.execute("PRAGMA table_info(directory_checks)")}
+                for column in ("last_error","retry_after","last_regular"):
+                    if column not in columns:
+                        db.execute(f"ALTER TABLE directory_checks ADD COLUMN {column} TEXT")
+                sources = ("pokeratlas","chipguide")
+                plans = {source:_directory_plan(db,source) for source in sources}
                 deadline = time.monotonic() + 240
-                for state in states[:DIRECTORY_BATCH]:
-                    if STOP_REQUESTED or time.monotonic() >= deadline:
-                        break
-                    outcomes = []
-                    cards = []
-                    for source,url in (("pokeratlas",PA_STATE_DIRECTORIES[state]),("chipguide",CHIPGUIDE_STATE+state)):
-                        if STOP_REQUESTED:
-                            break
+                for index in range(max(map(len,plans.values()))):
+                    for source in sources:
                         counts = stats[source]
+                        if index >= len(plans[source]) or "paused" in counts:
+                            continue
+                        if STOP_REQUESTED or time.monotonic() >= deadline:
+                            break
+                        state,retry = plans[source][index]
+                        url = PA_STATE_DIRECTORIES[state] if source == "pokeratlas" else CHIPGUIDE_STATE+state
                         counts["attempted"] += 1
-                        rows,digest = read_directory(session,state,source,url)
-                        stamp = datetime.now(timezone.utc).isoformat()
+                        if retry:
+                            counts.setdefault("retried",[]).append(state)
+                        rows,digest,reason = read_directory(session,state,source,url)
                         if digest:
-                            cards.extend({**row,"page_hash":digest} for row in rows)
+                            if rows:
+                                self._store([{**row,"page_hash":digest} for row in rows], directory=True)
                             counts["read"] += 1
                             counts["rooms"] += len(rows)
                         else:
                             counts["unavailable"].append(state)
-                        outcomes.append((state,source,url,stamp,stamp if digest else None,
-                                         digest,len(rows) if digest else None))
-                    if cards:
-                        self._store(cards, directory=True)
-                    with db:
-                        db.executemany("""INSERT INTO directory_checks
-                            (state,source,source_url,last_attempt,last_success,last_hash,rooms) VALUES(?,?,?,?,?,?,?)
-                            ON CONFLICT(state,source) DO UPDATE SET last_attempt=excluded.last_attempt,
-                            source_url=excluded.source_url,
-                            last_success=COALESCE(excluded.last_success,last_success),
-                            last_hash=COALESCE(excluded.last_hash,last_hash),
-                            rooms=COALESCE(excluded.rooms,rooms)""", outcomes)
+                            counts.setdefault("failures",{})[state] = reason
+                            if reason in {"login_required","http_401","http_403","http_429"}:
+                                counts["paused"] = reason
+                        _save_directory_check(db,state,source,url,digest,rows,reason,retry)
         except Exception as exc:
             stats["error"] = type(exc).__name__
-        complete = all(stats[key]["read"] == DIRECTORY_BATCH for key in ("pokeratlas","chipguide"))
+        complete = all(stats[key]["read"] == stats[key]["attempted"] >= DIRECTORY_BATCH for key in ("pokeratlas","chipguide"))
         stats["status"] = "ok" if complete and "error" not in stats else "degraded"
         log(f"  [DISCOVERY] directory sweep {stats}")
 
@@ -951,6 +995,30 @@ class SeriesDiscoveryReview:
                 first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','dismissed','matched')),
                 PRIMARY KEY(kind,identity))""")
+            # A venue may have been added to the directory since its last
+            # sighting. Reconcile exact identities even when its source is down.
+            # Never reopen or change a decision made by a reviewer.
+            if not self._reconciled:
+                # Season-prefixed legacy decisions must still apply after
+                # normalization. Preserve historical keys and their evidence.
+                for identity,name in db.execute("SELECT identity,name FROM candidates WHERE kind='tour' ORDER BY status='dismissed'"):
+                    self._tour_keys[_review_key(_tour_label(name) or name)] = identity
+                matches = []
+                for kind,identity,name,city,state,room_url,url in db.execute(
+                        "SELECT kind,identity,name,city,state,room_url,source_url FROM candidates WHERE status='pending'"):
+                    if kind == "tour":
+                        label = _review_key(_tour_label(name) or name)
+                        known = label in tours or label.removesuffix(" tour") in tours
+                    else:
+                        loc = _review_key(name), _review_key(city), _review_key(state)
+                        alias = CHIPGUIDE_CATALOG_NAMES.get((url,*loc))
+                        link = re.fullmatch(r"https://www[.]pokeratlas[.]com/poker-room/([a-z0-9-]{2,180})", room_url or "")
+                        known = (loc in rooms or (alias,loc[1],loc[2]) in rooms or
+                                 (link and (link[1],loc[2]) in slugs))
+                    if known:
+                        matches.append((kind,identity))
+                db.executemany("UPDATE candidates SET status='matched' WHERE kind=? AND identity=? AND status='pending'",matches)
+                self._reconciled = True
             if directory:
                 # Retain both sources, including observed links for catalogued rooms.
                 # No directory observation ever changes a public room or schedule.
@@ -989,6 +1057,7 @@ class SeriesDiscoveryReview:
                             rooms.add(loc)
                     else:
                         known = key in tours or key.removesuffix(" tour") in tours
+                        key = self._tour_keys.get(key,key)
                     if known:
                         db.execute("UPDATE candidates SET status='matched' WHERE kind=? AND identity=? AND status='pending'",
                                    (kind,key))

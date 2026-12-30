@@ -109,6 +109,7 @@ const ALLOWED = {
     'pages/api/admin/trivia-pool-curate.js': { cap: WRITE, worst: 3, how: 'one POST per difficulty tier (easy, medium, hard) per click' },
     'pages/api/link-preview/batch.js': { cap: READ, worst: 5, how: '20 links per POST; a feed page of 100 links is 5' },
     'pages/api/live-help/report-bug.js': { cap: WRITE, worst: 16, how: 'offline retry queue holds MAX_QUEUED_BUG_REPORTS (15) items at most, flushed sequentially on reconnect and stopping on 429, plus 1 live submission' },
+    'pages/api/growth/clock-sync.js': { cap: WRITE, worst: 20, how: 'TvSpectatorClient offline queue flushes at most MAX_TV_OFFLINE_FLUSH_PER_PASS (15) queued floor mutations per 30 s pass on reconnect and stops on 429, plus up to 5 manual floor taps' },
     'pages/api/live/end-stream.js': { cap: WRITE, worst: 2, how: 'one POST per stream the person owns that is still live' },
     'pages/api/messenger/get-conversations.js': { cap: READ, worst: 12, how: 'the dock re-reads each open chat window once on restore; the dock holds a handful of windows' },
     'pages/api/notifications/mark-read.js': { cap: WRITE, worst: 5, how: '200 ids per POST; 1,000 unread notifications is 5' },

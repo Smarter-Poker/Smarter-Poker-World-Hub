@@ -661,3 +661,13 @@ without opening the old conversation. No destination changes automatically.
 The send-operation, workspace and account-id route tests exercise these cases.
 The send browser fixture checks the refused reply after returning to the inbox,
 a lost response, one explicit retry and a realtime receipt before HTTP.
+
+## 2026-12-30 Player eligibility in search
+
+People search queried every profile. Message search also accepted a caller's own
+sender ID without a visible profile. An account retained for audit could appear
+in both lists. The authenticated search route now uses the listed profile view
+for exact and partial matches, including player numbers. Both message search
+handlers require a listed sender. Stored conversations remain intact.
+`__tests__/listed-players-in-search-and-rankings.test.mjs` exercises both scopes,
+the numeric lookup and the exclusion of a hidden sender.

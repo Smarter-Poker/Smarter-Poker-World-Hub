@@ -136,7 +136,7 @@ test('FORTRESS LAW 2: og-result-card uses the public screen name on both match a
                     }),
                 };
             }
-            if (table === 'profiles') {
+            if (table === 'hub_listed_profiles') {
                 return {
                     select: (cols) => {
                         assert.equal(cols, 'display_name, username');
@@ -202,6 +202,12 @@ test('FORTRESS LAW 2: og-result-card uses the public screen name on both match a
         assert.equal(humanRes.statusCode, 200);
         assert.match(String(humanRes.body), /Real Human/);
         assert.doesNotMatch(String(humanRes.body), /House Player/);
+        activeProfile = null;
+        for (const query of [{ sessionId }, { matchId }]) {
+            const removed = mockRes();
+            await handler({ method: 'GET', query }, removed);
+            assert.equal(removed.statusCode, 404);
+        }
     } finally {
         if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
         else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;

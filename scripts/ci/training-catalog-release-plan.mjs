@@ -98,7 +98,7 @@ async function waitForServingRelease(sha, { fetchFn, sleep, now }) {
       } catch {
         // A rolling alias or a transient second read must earn a fresh pair of matching observations.
       }
-      if (identity?.deploymentId === health.deploymentId) return origin;
+      if (identity?.deploymentId === health.deploymentId) return identity;
     }
     const remaining = deadline - now();
     if (remaining > 0 && attempt + 1 < limit) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
@@ -118,13 +118,23 @@ export async function resolveTrainingReleasePlan(env, {
   let deploymentUrl;
   if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
     assert.equal(env.REQUESTED_EXPECTED_SHA, sha, 'source identity mismatch');
-    jobs = [manualJob(env, catalogGameIds)];
     deploymentUrl = validateImmutableDeploymentUrl(singleLine(env.REQUESTED_DEPLOYMENT_URL, 'requested deployment URL'));
+    if (env.REQUESTED_VERIFICATION === 'production-catalog') {
+      assert.ok(!env.REQUESTED_GAME_IDS && (!env.REQUESTED_VERIFY_RECOVERY || env.REQUESTED_VERIFY_RECOVERY === 'false'),
+        'production catalog always verifies the entire release');
+      // Only a deployment observed twice on the public host can receive the
+      // audit session. The operator cannot supply or override the deployment ID.
+      const serving = await waitForServingRelease(sha, { fetchFn, sleep, now });
+      assert.equal(serving.deploymentUrl, deploymentUrl, 'public deployment URL differs');
+      jobs = buildTrainingReleaseJobs(catalogGameIds).map(job => ({ ...job, production_id: serving.deploymentId }));
+    } else {
+      jobs = [manualJob(env, catalogGameIds)];
+    }
   } else {
     assert.equal(env.GITHUB_EVENT_NAME, 'push', 'unsupported release event');
     validateTrainingReleaseRequest(await readRequest());
     jobs = buildTrainingReleaseJobs(catalogGameIds);
-    deploymentUrl = await waitForServingRelease(sha, { fetchFn, sleep, now });
+    deploymentUrl = (await waitForServingRelease(sha, { fetchFn, sleep, now })).deploymentUrl;
   }
   return { matrix: { include: jobs }, expected_sha: sha, deployment_url: deploymentUrl };
 }

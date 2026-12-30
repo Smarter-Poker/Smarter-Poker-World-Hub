@@ -257,8 +257,8 @@ test('public leaderboard cache cannot cross the authenticated viewer boundary', 
 
   assert.ok(varyHeader > handlerStart && varyHeader < firstExit,
     'leaderboard must vary before anonymous or authenticated response exits');
-  assert.match(source, /hasAuthorization\s*\?\s*['"]private, no-store['"]\s*:\s*['"]public, s-maxage=30, stale-while-revalidate=120['"]/,
-    'authenticated viewer rank must be private while anonymous rankings may use the CDN');
+  assert.match(source, /hasAuthorization\s*\?\s*['"]private, no-store['"]\s*:\s*['"]public, no-store['"]/,
+    'authenticated viewer rank must be private and anonymous rankings must recheck eligibility');
 });
 
 test('the public Training health route exposes no backend error or credential diagnostics', () => {

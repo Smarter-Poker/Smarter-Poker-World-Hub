@@ -25,7 +25,6 @@ import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 import { normalizeIssueManifest } from '../../../src/lib/magazine/magazineSchema.mjs';
 import {
     QUIZ_BOARD_READ_LIMIT,
-    QUIZ_BOARD_SIZE,
     QUIZ_SCORE_POLICY,
     buildQuizBoard,
     buildQuizScoreRow,
@@ -87,10 +86,8 @@ export async function loadQuizBoard(sb, issue, viewerId = null) {
         .limit(QUIZ_BOARD_READ_LIMIT);
     if (error) throw error;
     const rows = (Array.isArray(data) ? data : []).sort(compareQuizRows);
-    const viewerIdx = viewerId ? rows.findIndex((r) => String(r.user_id) === String(viewerId)) : -1;
-    // Enough profiles for the top 10 (with room for deleted accounts) and for the rows above the viewer.
-    const needed = Math.max(QUIZ_BOARD_SIZE + 20, viewerIdx + 1);
-    const ids = rows.slice(0, needed).map((r) => String(r.user_id));
+    // A run of excluded accounts must not crowd a listed player out of the top ten.
+    const ids = rows.map(r => String(r.user_id));
     const { profileMap, error: profErr } = await fetchPublicProfilesBatched(sb, ids);
     if (profErr) throw profErr;
     const board = buildQuizBoard(rows, profileMap, viewerId);

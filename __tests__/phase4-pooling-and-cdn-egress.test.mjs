@@ -127,7 +127,7 @@ test('3. All pages/api/ai/** routes are public read-only/stateless endpoints com
 
 test('4. Newly cached public GET-only catalog/aggregate handlers emit explicit public Cache-Control headers', () => {
   const expected = [
-    ['pages/api/live/gifts.js', 'public, s-maxage=30, stale-while-revalidate=120'],
+    ['pages/api/live/gifts.js', 'public, no-store'],
     ['pages/api/games/[slug].js', 'public, s-maxage=300, stale-while-revalidate=3600'],
   ];
 
