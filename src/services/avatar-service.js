@@ -202,7 +202,7 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
                     is_active: true,
                     updated_at: new Date().toISOString()
                 }, { onConflict: 'user_id' });
-            if (upsertError && error) throw upsertError; // Only throw if RPC also failed or bypassed
+            if (upsertError) throw upsertError;
         }
 
         const updateData = {};
@@ -210,9 +210,8 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
         if (scope === 'arena' || scope === 'both') updateData.arena_avatar_url = imageUrl;
 
         if (imageUrl && Object.keys(updateData).length > 0) {
-            try {
-                await supabase.from('profiles').update(updateData).eq('id', userId);
-            } catch (_) { /* non-fatal */ }
+            const { error: profileError } = await supabase.from('profiles').update(updateData).eq('id', userId);
+            if (profileError) throw profileError;
         }
 
         return { success: true, avatarId, imageUrl };
@@ -483,7 +482,8 @@ export async function isAvatarUnlocked(userId, avatarId, isVip = false) {
         }
 
         // VIP members have the full library unlocked
-        if (isVip) return true;
+        if (isVip === true) return true;
+        if (entry?.vipOnly) return false;
 
         // Non-VIP: check unlock table (individual purchase / achievement)
         const { data, error } = await supabase
@@ -530,7 +530,7 @@ export async function getAvailableAvatars(userId, tierFilter = 'all', isVip = fa
         // unlocked for VIP members or via an explicit avatar_unlocks row.
         return avatars.map(avatar => ({
             ...avatar,
-            isLocked: avatar.tier === 'VIP' && !isVip && !unlockedIds.has(avatar.id)
+            isLocked: avatar.tier === 'VIP' && isVip !== true && (avatar.vipOnly || !unlockedIds.has(avatar.id))
         }));
     } catch (error) {
         console.warn('Error fetching available avatars:', error);

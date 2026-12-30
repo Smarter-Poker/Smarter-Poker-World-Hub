@@ -36,7 +36,7 @@ export const VILLAIN_AVATAR_POOL = (() => {
     const pool = [];
     for (const entry of (AVATAR_LIBRARY || [])) {
         const src = entry && entry.image;
-        if (!src || seen.has(src)) continue;
+        if (!src || entry.vipOnly || seen.has(src)) continue;
         seen.add(src);
         pool.push(src);
     }

@@ -107,7 +107,8 @@ const AVATAR_LIBRARY = new Function('return ' + extractArrayLiteral(librarySourc
 // with AVATAR_LIBRARY supplied as an argument -- everything else is untouched.
 const sharedSource = fs.readFileSync(SHARED_FILE, 'utf8');
 
-const SHARED_IMPORT_LINE = "import { AVATAR_LIBRARY } from '../data/AVATAR_LIBRARY';";
+const catalogImport = path.relative(path.dirname(SHARED_FILE), LIBRARY_FILE).split(path.sep).join('/').replace(/\.js$/, '');
+const SHARED_IMPORT_LINE = `import { AVATAR_LIBRARY } from '${catalogImport}';`;
 if (!sharedSource.includes(SHARED_IMPORT_LINE)) {
     throw new Error('expected import line not found in ' + SHARED_FILE + ' -- update the anchor');
 }
@@ -132,6 +133,7 @@ const liveTableSource = fs.readFileSync(LIVE_TABLE_FILE, 'utf8');
 // LivePokerTable's own wiring (resolveTableAvatar / buildSeatFallbackAvatars)
 // is plain JS too -- lift it verbatim, same rule as everything else here.
 const liveShipped = new Function('dealSeatAvatars', 'HERO_DEFAULT_AVATAR', [
+    extractFunction(liveTableSource, 'isLegacyLetterSvgAvatar', 'LivePokerTable.jsx'),
     extractFunction(liveTableSource, 'resolveTableAvatar', 'LivePokerTable.jsx'),
     extractFunction(liveTableSource, 'buildSeatFallbackAvatars', 'LivePokerTable.jsx'),
     'return { resolveTableAvatar, buildSeatFallbackAvatars };',
@@ -179,6 +181,9 @@ check('every /avatars/ path anywhere in the library file exists on disk', () => 
     if (missing.length) return missing.length + ' missing: ' + missing.join(', ');
     return referenced.length > 0 || 'no avatar paths found at all';
 });
+
+check('VIP-only portraits cannot be assigned to random training or live seats', () =>
+    !AVATAR_LIBRARY.some(a => a.vipOnly && POOL.includes(a.image)) || 'VIP-only portrait in fallback pool');
 
 check('the pool is deduped BY PATH', () => {
     const dupes = POOL.filter((p, i) => POOL.indexOf(p) !== i);
@@ -284,16 +289,14 @@ console.log('\n=== TrainingGameTable.jsx (migrated off its hardcoded nine) ===')
 check('TrainingGameTable draws from the shared library, not a hardcoded map', () => {
     if (/const AVATARS = \{/.test(trainingTableSource)) return 'the hardcoded AVATARS map is still there';
     if (!/from '\.\.\/\.\.\/lib\/tableAvatars'/.test(trainingTableSource)) return 'tableAvatars module is not imported';
-    if (!/dealSeatAvatars\(handAvatarKey, SEATS\.length/.test(trainingTableSource)) return 'dealSeatAvatars is not called with SEATS.length';
+    if (!/dealSeatAvatars\(handAvatarKey, resolvedSeatCount/.test(trainingTableSource)) return 'dealSeatAvatars is not called with resolvedSeatCount';
     return true;
 });
 
 check('TrainingGameTable seats a full 9-seat felt', () => {
-    const start = trainingTableSource.indexOf('const SEATS = [');
-    if (start < 0) return 'SEATS array not found';
-    const end = trainingTableSource.indexOf('];', start);
-    const block = trainingTableSource.slice(start, end);
-    const count = (block.match(/\{ id:/g) || []).length;
+    const seats = /const CLUB_SEAT_LAYOUTS = \{[\s\S]*?\b9: (\[[^\]]*\])/.exec(trainingTableSource);
+    if (!seats || !trainingTableSource.includes('CLUB_SEAT_LAYOUTS[resolvedSeatCount]')) return 'nine-seat layout missing';
+    const count = (seats[1].match(/\{ x:/g) || []).length;
     return count === 9 || 'expected 9 seats, found ' + count;
 });
 

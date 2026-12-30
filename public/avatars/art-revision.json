@@ -1,5 +1,5 @@
 {
-  "revision": "01583720e532bebe42bf",
+  "revision": "be281c583ea9fb09437f",
   "assets": [
     {
       "file": "avatars/free/android.webp",
@@ -1284,6 +1284,306 @@
     {
       "file": "avatars/table/custom_complete_c109592c8cfaddb0@2x.webp",
       "sha256": "c109592c8cfaddb0afad3b221cd876508c9f0b89223ad5b0f3a7325045b7c94d"
+    },
+    {
+      "file": "avatars/vip/club25_mantis.webp",
+      "sha256": "dc2adf2bfd8e5f1839d93f54689ffefd2facb74bb23c04c07df9bc5b1e731dda"
+    },
+    {
+      "file": "avatars/table/vip_club25_mantis.webp",
+      "sha256": "c7448f39ae5b05f9926838deb9a2a7996d24fb766b8d75fcbe7c2d42dbfe29d0"
+    },
+    {
+      "file": "avatars/table/vip_club25_mantis@2x.webp",
+      "sha256": "b60654167b8056cadb4e317da7b69767d94b9050e74d1308642a45333b0d605f"
+    },
+    {
+      "file": "avatars/vip/club25_pangolin.webp",
+      "sha256": "b8127e14cb6e2452a9f96ffd3766e7de557c2d52f535ebb7f3047b6fe875a0de"
+    },
+    {
+      "file": "avatars/table/vip_club25_pangolin.webp",
+      "sha256": "25a31fd767afe2edc50dd08490befee23774e9186dce0c5527bfc731f1a78e12"
+    },
+    {
+      "file": "avatars/table/vip_club25_pangolin@2x.webp",
+      "sha256": "567f2b9f3e4eecacc36795b14b951f8f9d43517a05d89bb735f4630fc4c56786"
+    },
+    {
+      "file": "avatars/vip/club25_octopus.webp",
+      "sha256": "1aa64816394482ab29a6dfd5e0944e502ccf352a344adf156db8ed2f78a2c097"
+    },
+    {
+      "file": "avatars/table/vip_club25_octopus.webp",
+      "sha256": "0ea3216480dc0d2e7c4dc701a9f47b6cfede4849fdff134619018d33d9ee82cd"
+    },
+    {
+      "file": "avatars/table/vip_club25_octopus@2x.webp",
+      "sha256": "709b3fa074d05bddfa064e87a2f5d0ae104f165b5b75f86688f04380a9620855"
+    },
+    {
+      "file": "avatars/vip/club25_marshal.webp",
+      "sha256": "2785b116d5a26cc9d3da4b66032d961a655e1424d3ba85775e9aa9b9cd3132d8"
+    },
+    {
+      "file": "avatars/table/vip_club25_marshal.webp",
+      "sha256": "4e0ec8c4d36811e9cd85881b4d9346c3f78861d1165d56daa77ae0348839a4d5"
+    },
+    {
+      "file": "avatars/table/vip_club25_marshal@2x.webp",
+      "sha256": "40e0a37c3f305eb218c31581674388faee56c0c7c3fc409fc7f0a44cc92f6b4b"
+    },
+    {
+      "file": "avatars/vip/club25_axolotl.webp",
+      "sha256": "b21baec74e15dd34ecbe2a838994ca2d4e39644ff404c690eb45a87706aef478"
+    },
+    {
+      "file": "avatars/table/vip_club25_axolotl.webp",
+      "sha256": "3b499ca4a1e7f50d73df1c566ada9ff87970ad9840c3b6fa73071747d20f5174"
+    },
+    {
+      "file": "avatars/table/vip_club25_axolotl@2x.webp",
+      "sha256": "2954d84ac60a9d31d7255b32017ff203c74d10fb7252dc92ea68eed10f8d900e"
+    },
+    {
+      "file": "avatars/vip/club25_bison.webp",
+      "sha256": "bde2bd61bff12bb98316224779d7330c42e443e588800fbb8af08a03a119c433"
+    },
+    {
+      "file": "avatars/table/vip_club25_bison.webp",
+      "sha256": "d8d5639beb50b2d78ec687efcd7c3bdc4e7ed27646be8e943c162eff604697b5"
+    },
+    {
+      "file": "avatars/table/vip_club25_bison@2x.webp",
+      "sha256": "c7b683f63e59b98b576c6cceb8398e1f15ac2f9611eca3d63a50b1943418b468"
+    },
+    {
+      "file": "avatars/vip/club25_butterfly.webp",
+      "sha256": "8e2d7440824867a4591d0e4abbe65efd781233065e14ff0c440a4e968788ca70"
+    },
+    {
+      "file": "avatars/table/vip_club25_butterfly.webp",
+      "sha256": "d5e5e5c3b65f7173dba6d73d6a6e38b8a2299f8b0df2a8176c2c2734520c90ff"
+    },
+    {
+      "file": "avatars/table/vip_club25_butterfly@2x.webp",
+      "sha256": "8bb08f0ab1927b320736aa4bc2942bb7b015efa8e7bac3c579439ff1afd1a457"
+    },
+    {
+      "file": "avatars/vip/club25_rhino.webp",
+      "sha256": "89280c021e7adc3c6315ac373cf9bd88670ffaf7ea574f363f891293fc925e79"
+    },
+    {
+      "file": "avatars/table/vip_club25_rhino.webp",
+      "sha256": "7ef3acdd2144a433fb93f4d6b46c2422ce4bb5a0c3357654a8983eef04f04e3d"
+    },
+    {
+      "file": "avatars/table/vip_club25_rhino@2x.webp",
+      "sha256": "00f76600f60f2c46ea79e0ac8e915ff8cd2a364861d504965884b95e19e65036"
+    },
+    {
+      "file": "avatars/vip/club25_flamingo.webp",
+      "sha256": "8555d3b5f81d3695f5b6cae46183c920b07786f6f96478ce7cfe7fcdef260e27"
+    },
+    {
+      "file": "avatars/table/vip_club25_flamingo.webp",
+      "sha256": "61fe059bd4ce06dfaa389cb44ecc1f89211420cd0e8ac2346fa599a713d146cf"
+    },
+    {
+      "file": "avatars/table/vip_club25_flamingo@2x.webp",
+      "sha256": "9c91ef55e3c350bc9795e10b2c3fc4aab7258b18c2e23b6393fd02325ded6103"
+    },
+    {
+      "file": "avatars/vip/club25_porcelain.webp",
+      "sha256": "7e2e7057404ef24630a1ce09003e8535eba289f2c91ebc477af3847c3e5c756a"
+    },
+    {
+      "file": "avatars/table/vip_club25_porcelain.webp",
+      "sha256": "b40d58e4cad47dd6a2042849b09085e3cbfef288647759f3fb7fbb00c4d8bae2"
+    },
+    {
+      "file": "avatars/table/vip_club25_porcelain@2x.webp",
+      "sha256": "5afcaeef12ad9a3ff01da570d10b934d2f9b6aeb496ee307cb47f0aa7ae8a706"
+    },
+    {
+      "file": "avatars/vip/club25_astronomer.webp",
+      "sha256": "99fdea5e5b3fb5edbb3ff80650189f6694cf55eacc16c08c0c411053d25b871a"
+    },
+    {
+      "file": "avatars/table/vip_club25_astronomer.webp",
+      "sha256": "e97f23409b53445452ceb2025fc0101e03435a9b3264f64031e6ce1d0e12982d"
+    },
+    {
+      "file": "avatars/table/vip_club25_astronomer@2x.webp",
+      "sha256": "21f6f21803bd271382acfeadbc71e3522b3dc365d9ac8b62f9d0ea7a42295c1b"
+    },
+    {
+      "file": "avatars/vip/club25_amethyst.webp",
+      "sha256": "e9fbd1b8b849efd72985b81964448871abbce37c5247f5ed0f9365e313caa478"
+    },
+    {
+      "file": "avatars/table/vip_club25_amethyst.webp",
+      "sha256": "69b32737dc7cefa46fe556adcec5d96bb35cf7e24ce654678a8bc590f9ac6bba"
+    },
+    {
+      "file": "avatars/table/vip_club25_amethyst@2x.webp",
+      "sha256": "9c59d22226f4e7a3cacc23a36fefc99f13f4d1bc76c6a66de4aaeda6ec9cd1fd"
+    },
+    {
+      "file": "avatars/vip/club25_vintner.webp",
+      "sha256": "dc43ebc997573ba9cc43089da8ba62af807001be0950407aae31a2f34740820d"
+    },
+    {
+      "file": "avatars/table/vip_club25_vintner.webp",
+      "sha256": "2eee55f614187c171640c597a46c31a2c064fb6f67775673b56ad15cfc7bbf41"
+    },
+    {
+      "file": "avatars/table/vip_club25_vintner@2x.webp",
+      "sha256": "ad111502ed894fa3a97db3967c1a673fda896aadf87253c830e86c10447891c3"
+    },
+    {
+      "file": "avatars/vip/club25_tide.webp",
+      "sha256": "ccaba5f810dbae3d75071c04fd56ffa70120c1fa3211c8dcf78adf1f922bc2e9"
+    },
+    {
+      "file": "avatars/table/vip_club25_tide.webp",
+      "sha256": "d7def8949bdbe8755a15709b356af9f195957c4c64788f441e978a68498f57a6"
+    },
+    {
+      "file": "avatars/table/vip_club25_tide@2x.webp",
+      "sha256": "2af12ed58681066f02178e248c4f0dff0e2324c4ee763c54cb9aa28b34cf278d"
+    },
+    {
+      "file": "avatars/vip/club25_diver.webp",
+      "sha256": "ec120015364517551c56dbbe585de84246582346367410544e55f13eebf02b2d"
+    },
+    {
+      "file": "avatars/table/vip_club25_diver.webp",
+      "sha256": "3bac707153078d2a354e8dfdea5d9a93de0e003275ba49cd5f3b0f900efeb8d3"
+    },
+    {
+      "file": "avatars/table/vip_club25_diver@2x.webp",
+      "sha256": "71915df25409c2cb681ce613de59abe82d77b7efb5fa0cbbde63d5ef5f75b52f"
+    },
+    {
+      "file": "avatars/vip/club25_morel.webp",
+      "sha256": "6d1088ed59c1a3bc29048cd22ec818ddee339a05e5787a011ddb268aa488b00d"
+    },
+    {
+      "file": "avatars/table/vip_club25_morel.webp",
+      "sha256": "8cbeab7561f8da82e5ec92efd0c42027857b75d81cf2c6fb646b94696a926a5a"
+    },
+    {
+      "file": "avatars/table/vip_club25_morel@2x.webp",
+      "sha256": "99b4085caedd063eed678cc907ff0b98721f0de20d3babc1da633cdee6312932"
+    },
+    {
+      "file": "avatars/vip/club25_jade.webp",
+      "sha256": "f439ada7cd34df3f04dd2fac8890cb5c6f2beb6b5e310b23247b04d6d9d04fc5"
+    },
+    {
+      "file": "avatars/table/vip_club25_jade.webp",
+      "sha256": "7660393233b560f3f27474360106ad6362cd208b3ad66bbbef451a5239fada6b"
+    },
+    {
+      "file": "avatars/table/vip_club25_jade@2x.webp",
+      "sha256": "052a2b90bd7e9ce880a1b2a7bb9ce2ab418a30026ad433b95978fba6c7a7e917"
+    },
+    {
+      "file": "avatars/vip/club25_harlequin.webp",
+      "sha256": "d5025d770a072e1650edca969056054b7c9e337c73915b1105da7cfc3b87649e"
+    },
+    {
+      "file": "avatars/table/vip_club25_harlequin.webp",
+      "sha256": "e404a604edc0f72ae145fa2c46a7919422820493ade901405e1c569c9f226edf"
+    },
+    {
+      "file": "avatars/table/vip_club25_harlequin@2x.webp",
+      "sha256": "371e4ab510683ee6938e4acb47ffa79dceb0573d76f528a54e5b1dbfa24929dc"
+    },
+    {
+      "file": "avatars/vip/club25_smokejumper.webp",
+      "sha256": "7fd8d792433eb897888f35947342c75496da08a4958350052a7fa80deb0b18e2"
+    },
+    {
+      "file": "avatars/table/vip_club25_smokejumper.webp",
+      "sha256": "709d17b3fe2cec3baabc7aac2a6969a15970b16b4888edbeb28092eed13ee93b"
+    },
+    {
+      "file": "avatars/table/vip_club25_smokejumper@2x.webp",
+      "sha256": "a36470657a8c8de17f7333b9c85c8b069412c2fdd6888aefae3eeec7305a21d5"
+    },
+    {
+      "file": "avatars/vip/club25_sabre.webp",
+      "sha256": "1692f519306426bdbc5b979651d089bbf21b6fe17040a6ee96afdf891095e1a0"
+    },
+    {
+      "file": "avatars/table/vip_club25_sabre.webp",
+      "sha256": "b01a8b14b035dd726308577a8cdd7cc4f33460844f2c2888e392ed060a145198"
+    },
+    {
+      "file": "avatars/table/vip_club25_sabre@2x.webp",
+      "sha256": "196932e9e66b47ebf013f5cb7f68de460baafb60c7e0075b5d759bd42aa0a00b"
+    },
+    {
+      "file": "avatars/vip/club25_aviator.webp",
+      "sha256": "97fd2404dd38b9895280d99afd3ef0fe2644d0f86961d07934575740564cee9f"
+    },
+    {
+      "file": "avatars/table/vip_club25_aviator.webp",
+      "sha256": "9c18c37c05996727a1536798ab69317e14445c259fd3635d0c9bfddb61d10050"
+    },
+    {
+      "file": "avatars/table/vip_club25_aviator@2x.webp",
+      "sha256": "31ba88ef126fd120ce46473f368fa32b9e08ecab0b4f8c736b5d055a26a42e7d"
+    },
+    {
+      "file": "avatars/vip/club25_chess.webp",
+      "sha256": "d2f738e54c3e03f7839d5e1919c0260e5ae50731b20ca42aeccf8f0c2240db30"
+    },
+    {
+      "file": "avatars/table/vip_club25_chess.webp",
+      "sha256": "d26d6fc3003c7c39f68ef4daf66825c9d2955c626958aa0c373c95f251125ed9"
+    },
+    {
+      "file": "avatars/table/vip_club25_chess@2x.webp",
+      "sha256": "3d0069ebc7b493c7fb5154a57e3a650b701d0197cea9b4076879b38ea922a6fc"
+    },
+    {
+      "file": "avatars/vip/club25_goldsmith.webp",
+      "sha256": "0c26c6297c85e091d9edbbb1af30f4fe651ed610c34c80cadeaeb14ff31f57ef"
+    },
+    {
+      "file": "avatars/table/vip_club25_goldsmith.webp",
+      "sha256": "da1df1eda1b93269f67046608913f0d3b354784b3ae03dc1a5c090099253c0a0"
+    },
+    {
+      "file": "avatars/table/vip_club25_goldsmith@2x.webp",
+      "sha256": "273a4198bf7b6aaee52e648e1bb54c6757c6ab3ef40aad248e3f8d039137f765"
+    },
+    {
+      "file": "avatars/vip/club25_falconer.webp",
+      "sha256": "0f997aa581199139c5258bc34f8c45752d90bf125e6efb36ea33682cb5d16c7f"
+    },
+    {
+      "file": "avatars/table/vip_club25_falconer.webp",
+      "sha256": "f3c390b1c9ef8052f5ced201b5ac8c1898dbb96ef11a7e4c0c9cc5097a491071"
+    },
+    {
+      "file": "avatars/table/vip_club25_falconer@2x.webp",
+      "sha256": "8fbf05efe37a39391b74629b449bcac5e5987205f4d16b65953e38fb44312c9f"
+    },
+    {
+      "file": "avatars/vip/club25_logger.webp",
+      "sha256": "0f481e7798d53c9eb052ea091d739bbd6c39fa5c905cd83031adba6435bea13a"
+    },
+    {
+      "file": "avatars/table/vip_club25_logger.webp",
+      "sha256": "2ceb6ade8368eb0e47cfe461fc428e0a08c1c2282ed6da91a0519ca7d6513078"
+    },
+    {
+      "file": "avatars/table/vip_club25_logger@2x.webp",
+      "sha256": "31718d622044ab06504b8ff626e0a2f8ac6fb98f4529edf56a357a28b5f9c39e"
     }
   ]
 }
