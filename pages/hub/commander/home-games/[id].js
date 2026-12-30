@@ -22,6 +22,7 @@ import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame';
+import PaymentSafetyNotice from '../../../../src/components/home-games/PaymentSafetyNotice';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
@@ -971,6 +972,7 @@ export default function HomeGameDetailPage() {
               </div>
             </div>
 
+            {!isStaff && <div className="mb-3"><PaymentSafetyNotice /></div>}
             {/* pending members must not see a second Join button */}
             {!isMember && !isPendingMember && (
               <div className="mb-2"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>

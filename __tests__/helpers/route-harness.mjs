@@ -24,6 +24,7 @@ import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
 import { fileURLToPath } from 'node:url';
 import * as realClubMembership from '../../src/lib/clubMembership.mjs';
 import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
+import * as realPlayerBlocks from '../../src/lib/home-games/playerBlocks.server.mjs';
 import * as realPrivatePageViewer from '../../src/lib/social/privatePageViewer.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -109,6 +110,8 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
       // Pure in-memory L1 invalidation helper for club/social_pages metadata.
       || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
       // Pure in-memory L1 invalidation helpers for poker news & venue location pages.
+      // Who is blocked is one rule shared by the Home Games routes; a route under test gets the real one.
+      || (name === 'playerBlocks.server' ? realPlayerBlocks : undefined)
       || (name === 'pokerNewsCache' ? realPokerNewsCache : undefined)
       || (name === 'locationPages' ? { invalidatePokerVenueLocationCache: () => {}, getPokerVenueLocationCacheGeneration: () => 0 } : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);

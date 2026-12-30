@@ -9,6 +9,7 @@ import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
 import { venueTimeZone, scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import { registrationDeadline, suggestedNights, savedScheduleMatches, eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
 import { makeIdemKey } from './requests';
+import { PaymentWordingWarning } from '../PaymentSafetyNotice';
 
 // The manage page keeps this mounted after it is first opened, so a game the
 // host started typing is still here when they close the dialog and come back.
@@ -342,6 +343,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
               className="w-full px-3 py-2 cmd-input resize-none"
             />
           </div>
+          <PaymentWordingWarning texts={[eventData.title, eventData.notes, eventData.food_drinks]} />
           {templateProblem(eventData) && <p role="status" className="text-sm text-[#BDD0E2]">{templateProblem(eventData)}</p>}
         </fieldset>
 

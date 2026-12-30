@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
 import { listingFields, useNightDirectory, NightBadges } from '../../home-games/NightDirectory';
+import { viewerHeaders } from '../../../lib/home-games/viewerHeaders.mjs';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
 import { daysBetweenIsoDates, isoDateInTimeZone, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
@@ -189,7 +190,7 @@ export default function PodHomeGames({
     const params = new URLSearchParams(request.params);
     params.set('offset', String(offset));
     try {
-      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0);
+      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0, viewerHeaders());
       if (requestRef.current !== request) return;
       if (!Array.isArray(data?.groups) || data.success === false) throw new Error('Invalid discover response');
       const pagination = data.pagination;

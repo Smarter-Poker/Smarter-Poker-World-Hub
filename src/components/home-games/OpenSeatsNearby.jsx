@@ -4,6 +4,7 @@ import { savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { discoverPages } from '../../lib/home-games/savedSearchMatch.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
+import { viewerHeaders } from '../../lib/home-games/viewerHeaders.mjs';
 import styles from './HomeGameLineup.module.css';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 
@@ -34,7 +35,7 @@ function OpenSeatsNearbyList({ exclude = [] }) {
     setStatus('loading');
     try {
       const found = await discoverPages(async offset => {
-      const reply = await fetch(nearbyDiscoverUrl(fix) + '&offset=' + offset, { signal: control.signal });
+      const reply = await fetch(nearbyDiscoverUrl(fix) + '&offset=' + offset, { signal: control.signal, headers: viewerHeaders() });
       if (!(reply.headers.get('content-type') || '').includes('application/json')) throw new Error('Unavailable');
       const body = await reply.json();
       if (!reply.ok || !body.success || !Array.isArray(body.groups)) throw new Error('Unavailable');

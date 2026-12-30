@@ -58,6 +58,8 @@ import HomeCommunity from '../../../src/components/home-games/HomeCommunity';
 import TournamentList from '../../../src/components/home-games/TournamentList';
 import AgeConfirmation from '../../../src/components/home-games/AgeConfirmation';
 import ReportHomeGame from '../../../src/components/home-games/ReportHomeGame';
+import PaymentSafetyNotice from '../../../src/components/home-games/PaymentSafetyNotice';
+import HostReliabilityChip from '../../../src/components/home-games/HostReliabilityChip';
 import { ensurePlayerAge } from '../../../src/lib/home-games/terms.mjs';
 import { isNoAnswer } from '../../../src/lib/home-games/keepLastRead.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../src/lib/home-games/trustMessages.mjs';
@@ -1150,6 +1152,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
   }
 
   const { page, group, host, upcoming_games = [], posts = [] } = data;
+  const rating = data.rating_summary;
   const canonical = `/hub/home-games/${page.slug}`;
   const shareUrl = `${SITE_URL}${canonical}`;
 
@@ -1573,6 +1576,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
               <span><strong>{group.member_count}</strong> {group.member_count === 1 ? 'Member' : 'Members'}</span>
               <span><strong>{followerCount}</strong> {followerCount === 1 ? 'Follower' : 'Followers'}</span>
               <span><strong>{group.games_hosted}</strong> Games Hosted</span>
+              {rating && <span><strong>{rating.average}</strong> Average From {rating.count} Player Reviews</span>}
               {vouchCount > 0 && (
                 <button
                   className="hgs-vouch-count-btn"
@@ -1584,6 +1588,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
                 </button>
               )}
             </div>
+            <HostReliabilityChip reliability={data.host_reliability} />
             {(() => {
               // Single call — avoids double computation (was previously called twice).
               const rep = getReputationBadge(qualityScore, vitalityScore);
@@ -1611,6 +1616,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
                 <AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} />
               </div>
             )}
+            {!isOwnerViewing && <PaymentSafetyNotice />}
             {memberStatus === 'banned' ? null : (
               <button
                 className={memberStatus === 'active' || memberStatus === 'approved' ? 'hgs-ghost-btn' : 'hgs-primary-btn'}
@@ -2240,6 +2246,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
                     rows={3}
                     placeholder="Anything The Host Should Know?"
                   />
+                  <PaymentSafetyNotice />
                   <AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} />
                   <button
                     type="button"

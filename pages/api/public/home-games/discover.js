@@ -4,7 +4,8 @@
  *  GET /api/public/home-games/discover
  * ══════════════════════════════════════════════════════════════════════════
  *
- *  No auth required. Returns public home game groups joined with their
+ *  No auth required. A signed-in player may send their Bearer token: hosts on
+ *  either side of a block with them are left out. Returns public home game groups joined with their
  *  social_pages (created in the unify_home_games_with_social_pages migration).
  *
  *  Query params:
@@ -21,7 +22,8 @@
  *      default_game_type, default_stakes, frequency, member_count,
  *      follower_count, post_count, view_count,
  *      home_group_id, next_game_date, next_game_title,
- *      host: { display_name, avatar_url } }
+ *      host: { display_name, avatar_url },
+ *      host_reliability: { ran, scheduled } | null }  (null below five games)
  *
  *  Current publication is rechecked on every request.
  */
@@ -35,6 +37,9 @@ import { publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publi
 // with the saved search alert sweep. This route adds only what is HTTP: the
 // rate limit, the method, the cache header and the unavailable answer.
 import { discoverHomeGames } from '../../../../src/lib/home-games/discoverServer.mjs';
+// Who is asking never changes what is listed, only what this one player is shown.
+import { optionalViewerId, withoutBlockedHosts } from '../../../../src/lib/home-games/playerBlocks.server.mjs';
+import { withHostReliability } from '../../../../src/lib/home-games/hostReliability.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -55,10 +60,17 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
 
+    // The answer depends on the caller, so no shared cache may ever hold it.
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
 
     const result = await discoverHomeGames(getSupabase, req.query);
-    return res.status(result.status).json(result.body);
+    if (result.status !== 200 || !result.body.groups.length) return res.status(result.status).json(result.body);
+    const db = getSupabase();
+    // Pagination keeps the raw offsets: a page with a hidden row is short, never skipped.
+    const visible = await withoutBlockedHosts(db, await optionalViewerId(req, db), result.body.groups);
+    const groups = await withHostReliability(db, visible);
+    return res.status(result.status).json({ ...result.body, groups, count: groups.length });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     // eslint-disable-next-line no-console

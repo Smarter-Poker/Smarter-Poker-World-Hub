@@ -9,6 +9,7 @@ import { selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs
 import { listingFields, browseGames, matchFingerprints, sameSavedValue, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX } from '../../lib/home-games/savedSearchMatch.mjs';
 import { listSavedSearches, saveSearch, removeSavedSearch, markSavedSearchSeen, setSavedSearchAlerts, importDeviceSearches, savedSearchError } from '../../lib/home-games/savedSearchStore.mjs';
 import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
+import { viewerHeaders } from '../../lib/home-games/viewerHeaders.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
 
 export { listingFields, browseGames };
@@ -81,7 +82,7 @@ export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = nu
   useEffect(() => {
     if (!listingKey || !(prefs.amenity || prefs.style)) { setServer(null); return; }
     let stale = false;
-    const fetcher = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null);
+    const fetcher = url => fetch(url, { headers: viewerHeaders({ Accept: 'application/json' }) }).then(r => r.ok ? r.json() : null);
     serverListingIds(fetcher, discoverQuery, prefs).then(ids => { if (!stale) setServer(ids ? { key: listingKey, ids } : null); },
       () => { if (!stale) setServer(null); });
     return () => { stale = true; };

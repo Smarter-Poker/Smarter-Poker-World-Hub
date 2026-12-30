@@ -9,7 +9,9 @@ import { getAccessToken } from '../../../lib/authUtils';
 import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
-import { ExportRoster, TransferGroup } from '../HostTools';
+import { ExportEverything, ExportRoster, TransferGroup } from '../HostTools';
+import { PaymentWordingWarning } from '../PaymentSafetyNotice';
+import { scheduleEmbedCode } from '../../../lib/home-games/scheduleEmbed.mjs';
 import { roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
@@ -28,6 +30,7 @@ export default function SettingsTab({
   const current=calendarView(incoming);
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
+  const [embedCopied, setEmbedCopied] = useState(false);
   async function handleDeleteGroup() {
     if (!ownerActions || deletingGroupRef.current) return;
     deletingGroupRef.current = true;
@@ -198,6 +201,7 @@ export default function SettingsTab({
           <div>
             <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
             <textarea id="hg-setting-description" value={group?.description || ''} maxLength={2000} onChange={(e) => edit('description',e.target.value)} rows={3} className="w-full px-3 py-2 cmd-input resize-none" />
+            <PaymentWordingWarning texts={[group?.name, group?.description]} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -391,6 +395,9 @@ export default function SettingsTab({
                 </a>
                 <a className="cmd-btn cmd-btn-secondary px-4 py-2" target="_blank" rel="noopener noreferrer"
                   href={`/club-commander/home-game-qr-poster?group=${encodeURIComponent(pageSlug)}`}>Create QR Poster</a>
+                {scheduleEmbedCode(pageSlug) && <button type="button" className="cmd-btn cmd-btn-secondary px-4 py-2"
+                  onClick={()=>copyRoomValue(scheduleEmbedCode(pageSlug),setEmbedCopied,'Could Not Copy The Website Schedule Code.')}>
+                  {embedCopied ? 'Copied!' : 'Copy Website Schedule Code'}</button>}
                 {['Share On X','WhatsApp'].map((label,i)=><button key={label} type="button"
                   onClick={() => {
                     const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
@@ -398,7 +405,7 @@ export default function SettingsTab({
                   }} className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2">{label}</button>)}
               </div>
               <p className="text-xs text-[#9FB3C8] leading-relaxed">
-                Share Only The Public Listing. Send Arrival Details Privately.
+                Share Only The Public Listing. Send Arrival Details Privately. Paste The Website Schedule Code Into Your Own Site To Show Your Upcoming Games. It Stops Showing Them When You Pause Or Hide The Listing.
               </p>
             </div>
             <PublicCode promotionGroupId={group.id} url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
@@ -427,6 +434,7 @@ export default function SettingsTab({
           </div>
         )}
         <p className="text-sm text-[#9FB3C8] mb-4">Once You Delete A Group, There Is No Going Back. All Scheduled Games And Member Data Will Be Permanently Removed.</p>
+        <div className="mb-4"><ExportEverything groupId={id} groupName={current.name} /></div>
         <button onClick={() => requestAction({
             eyebrow: 'Danger Zone', title: 'Delete This Group?',
             message: 'All Scheduled Games And Member Data Will Be Permanently Removed. This Action Cannot Be Undone.',

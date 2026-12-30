@@ -773,6 +773,8 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
       if (specifier.endsWith('/listingOptions.mjs')) return nodeRequire('../src/lib/home-games/listingOptions.mjs');
       if (specifier.endsWith('/hostVerification.mjs')) return nodeRequire('../src/lib/home-games/hostVerification.mjs');
       if (specifier.endsWith('/discoverServer.mjs')) return nodeRequire('../src/lib/home-games/discoverServer.mjs');
+      if (specifier.endsWith('/playerBlocks.server.mjs')) return nodeRequire('../src/lib/home-games/playerBlocks.server.mjs');
+      if (specifier.endsWith('/hostReliability.mjs')) return nodeRequire('../src/lib/home-games/hostReliability.mjs');
       throw new Error(`Unexpected import in discover handler: ${specifier}`);
     },
     console,

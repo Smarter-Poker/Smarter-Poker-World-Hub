@@ -20,6 +20,8 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { publicProfileSettings, publicRatingSummary } from '../../../../src/lib/home-games/publicProfile.mjs';
+import { withHostReliability } from '../../../../src/lib/home-games/hostReliability.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
 const LISTING_CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless/i;
@@ -265,25 +267,18 @@ export default async function handler(req, res) {
     try {
       const { data: reviewRows } = await supabase
         .from('commander_home_game_reviews')
-        .select('rating, is_hidden, commander_home_games!inner(group_id)')
+        .select('rating, is_hidden, reviewer_id, commander_home_games!inner(group_id)')
         .eq('commander_home_games.group_id', group.id)
+        .order('created_at', { ascending: false })
         .limit(200);
-      if (Array.isArray(reviewRows) && reviewRows.length > 0) {
-        const ratings = reviewRows
-          .filter((r) => r?.is_hidden !== true)
-          .map((r) => Number(r?.rating))
-          .filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
-        if (ratings.length > 0) {
-          ratingSummary = {
-            count: ratings.length,
-            average: Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10,
-          };
-        }
-      }
+      // Null below the minimum number of different reviewers.
+      ratingSummary = publicRatingSummary(reviewRows);
     } catch { /* Non-fatal if reviews query is omitted in minimal mocks */ }
+    const [{ host_reliability: hostReliability }] = await withHostReliability(supabase, [{ id: group.id }]);
     return res.status(200).json(publicLocationFilter({
       success: true,
       data: {
+        host_reliability: hostReliability,
         ...(ratingSummary ? { rating_summary: ratingSummary } : {}),
         page: {
           id: page.id,
@@ -325,12 +320,15 @@ export default async function handler(req, res) {
           // Contact info — only present if host has set them
           ...(group.contact_phone ? { contact_phone: group.contact_phone } : {}),
           ...(group.website_url   ? { website_url:   group.website_url   } : {}),
-          // settings REMOVED from the public payload (audit 2026-08-14): the
-          // raw jsonb carries the host's full table/tournament config, no
-          // client reads it from this endpoint (verified in the contract
-          // sweep), and the runtime probe found it still being served after
-          // the first removal attempt matched a stale pattern. If a field in
-          // settings is ever needed publicly, project THAT field explicitly.
+          // The room's own clock and general area, which the page labels.
+          timezone: group.timezone,
+          city: group.city,
+          state: group.state,
+          // Raw settings stay out of this payload (audit 2026-08-14). That
+          // removal also emptied the house rules, tables, tournaments and
+          // schedule sections of the page, which read them. This is a named
+          // projection of those fields only (publicProfile.mjs).
+          settings: publicProfileSettings(group.settings),
           created_at: group.created_at,
         },
         host: group.profiles

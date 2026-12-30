@@ -92,7 +92,11 @@ test('the matcher is pure: no network, no storage, no database, no clock of its 
 test('discovery is decided in one place, and the server never calls its own endpoint', () => {
   const route = read(ROUTE);
   assert.match(route, /import \{ discoverHomeGames \} from '\.\.\/\.\.\/\.\.\/\.\.\/src\/lib\/home-games\/discoverServer\.mjs';/);
-  assert.match(route, /const result = await discoverHomeGames\(getSupabase, req\.query\);\s*return res\.status\(result\.status\)\.json\(result\.body\);/);
+  assert.match(route, /const result = await discoverHomeGames\(getSupabase, req\.query\);\s*if \(result\.status !== 200 \|\| !result\.body\.groups\.length\) return res\.status\(result\.status\)\.json\(result\.body\);/);
+  // 2026-12-30: after the listing decision the route may only leave out hosts on
+  // either side of a block with the viewer, by the rule the alert sweep uses too.
+  assert.match(route, /const visible = await withoutBlockedHosts\(db, await optionalViewerId\(req, db\), result\.body\.groups\);/);
+  assert.match(read(SWEEP), /const groups = await withoutBlockedHosts\(db, claim\.owner_id, listed\.groups\);/);
   assert.doesNotMatch(route, /\.from\(|jitterCoord|HOME_GROUP_INACTIVITY_DAYS/, 'the route holds no discovery rule of its own');
   const core = read(CORE);
   for (const rule of [/\.eq\('is_active', true\)/, /\.eq\('is_private', false\)/, /HOME_GROUP_INACTIVITY_DAYS = 45/, /function jitterCoord\(/,
