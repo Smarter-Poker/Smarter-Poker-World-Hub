@@ -16,6 +16,7 @@ export async function operatorRows(db, directory, { venue, venueIdParam, parsedS
   if (!ids.length) return [];
   const { data, error } = await db.from('poker_venues')
     .select('id,name,slug,city,state,address,venue_type,commander_enabled,is_active,is_suppressed,is_sandbox,canonical_venue_id,source,data_quality')
+    // in-list: bounded by the fixed rooms in operatorCash.server.mjs (five today)
     .in('id', ids).eq('is_active', true).eq('is_suppressed', false).eq('is_sandbox', false)
     .abortSignal(AbortSignal.timeout(1250));
   if (error || !Array.isArray(data)) return [];
