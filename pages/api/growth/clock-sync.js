@@ -247,6 +247,17 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
         clockRow?.championship_date ??
         hostTc?.championshipDate
     ) || null;
+  const rawTargetRaise = Number(
+    sourceMeta.target_raise_dollars ??
+      sourceMeta.targetRaiseDollars ??
+      hostTc?.targetRaiseDollars ??
+      hostTc?.target_raise_dollars ??
+      0
+  );
+  const targetRaiseDollars =
+    Number.isFinite(rawTargetRaise) && rawTargetRaise > 0
+      ? Math.min(50_000_000, Math.round(rawTargetRaise))
+      : 0;
   const activeBreak = normalizeActiveBreak(sourceMeta.active_break ?? sourceMeta.activeBreak);
   const sessionNumber = Math.max(
     1,
@@ -288,6 +299,7 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     league_state: leagueState,
     qualifying_spots: qualifyingSpots,
     championship_date: championshipDate,
+    target_raise_dollars: targetRaiseDollars,
     active_break: activeBreak,
     session_number: sessionNumber,
     session_history: sessionHistory,
@@ -319,6 +331,10 @@ function packPayoutWithMeta(cleanPayouts, meta) {
       ? Math.max(1, Math.min(500, Math.round(Number(meta.qualifying_spots))))
       : 9;
   const championshipDate = cleanIsoDateOrNull(meta?.championship_date);
+  const targetRaiseDollars =
+    Number.isFinite(Number(meta?.target_raise_dollars)) && Number(meta?.target_raise_dollars) > 0
+      ? Math.min(50_000_000, Math.round(Number(meta.target_raise_dollars)))
+      : 0;
 
   const hasMetaState =
     (Array.isArray(meta?.seat_requests) && meta.seat_requests.length > 0) ||
@@ -332,6 +348,7 @@ function packPayoutWithMeta(cleanPayouts, meta) {
     Boolean(meta?.league_state) ||
     qualifyingSpots !== 9 ||
     Boolean(championshipDate) ||
+    targetRaiseDollars > 0 ||
     Boolean(activeBreak) ||
     sessionNumber > 1 ||
     sessionHistory.length > 0 ||
@@ -360,6 +377,7 @@ function packPayoutWithMeta(cleanPayouts, meta) {
       league_state: meta?.league_state || null,
       qualifying_spots: qualifyingSpots,
       championship_date: championshipDate,
+      ...(targetRaiseDollars > 0 ? { target_raise_dollars: targetRaiseDollars } : {}),
       active_break: activeBreak,
       session_number: sessionNumber,
       session_history: sessionHistory,
@@ -393,6 +411,8 @@ function formatClockForResponse(clockRow, hostRow = null) {
     league_state: meta.league_state,
     qualifying_spots: meta.qualifying_spots,
     championship_date: meta.championship_date,
+    target_raise_dollars: meta.target_raise_dollars || 0,
+    targetRaiseDollars: meta.target_raise_dollars || 0,
     active_break: meta.active_break,
     session_number: meta.session_number,
     session_history: meta.session_history,
@@ -791,10 +811,12 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
         season_points: 0,
         last_finish_place: r.last_finish_place ?? null,
         last_played_at: r.last_played_at ?? null,
+        isClaimed: false,
         _venueSet: new Set(),
       });
     }
     const bucket = byPlayer.get(playerKey);
+    if (r.claimed_at || r.isClaimed) bucket.isClaimed = true;
     bucket.games_played += Math.max(0, Math.round(Number(r.games_played) || 0));
     bucket.wins_count += Math.max(0, Math.round(Number(r.wins_count) || 0));
     bucket.podiums_count += Math.max(0, Math.round(Number(r.podiums_count) || 0));
@@ -821,6 +843,7 @@ function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
       season_points: b.season_points,
       last_finish_place: b.last_finish_place,
       last_played_at: b.last_played_at,
+      isClaimed: Boolean(b.isClaimed),
       venuesPlayedCount: Math.max(1, memberLeaguesPlayed.length),
       memberLeaguesPlayed,
     };
@@ -955,7 +978,7 @@ export default async function handler(req, res) {
           const { data: stRows, error: stErr } = await adm
             .from('growth_league_standings')
             .select(
-              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
+              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
             )
             // in-list: bounded max 40 member league codes in a regional circuit
             .in('league_code', memberCodes.slice(0, 40))
@@ -1012,7 +1035,7 @@ export default async function handler(req, res) {
           ? adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
               )
               .eq('league_code', code)
               .order('season_points', { ascending: false })
@@ -1065,6 +1088,7 @@ export default async function handler(req, res) {
         leagueState: extractedMeta.league_state || null,
         qualifyingSpots,
         championshipDate,
+        targetRaiseDollars: Number(extractedMeta.target_raise_dollars || 0),
       };
 
       if (includeLeague) {
@@ -1110,7 +1134,7 @@ export default async function handler(req, res) {
             const { data: cirStRows, error: cirStErr } = await adm
               .from('growth_league_standings')
               .select(
-                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at, claimed_at'
               )
               // in-list: bounded max 40 member league codes in a regional circuit
               .in('league_code', memberCodes.slice(0, 40))
@@ -1702,10 +1726,13 @@ export default async function handler(req, res) {
         body.clearAssistantPin === true ||
         (authVia === 'assistant_pin_in_host_field' && body.assistantPin !== undefined);
       const triedModifyLeagueConfig =
+        action === 'set_fundraising_goal' ||
         body.isPublicLeague !== undefined ||
         body.circuitCode !== undefined ||
         body.qualifyingSpots !== undefined ||
-        body.championshipDate !== undefined;
+        body.championshipDate !== undefined ||
+        body.targetRaiseDollars !== undefined ||
+        body.target_raise_dollars !== undefined;
 
       if (
         triedHostOnlyAction ||
@@ -1918,6 +1945,7 @@ export default async function handler(req, res) {
     let nextLeagueState = existingMeta.league_state || null;
     let nextQualifyingSpots = existingMeta.qualifying_spots || 9;
     let nextChampionshipDate = existingMeta.championship_date || null;
+    let nextTargetRaiseDollars = Number(existingMeta.target_raise_dollars || 0);
 
     if (operatorRole === 'host') {
       const candidateHostPin =
@@ -1986,6 +2014,11 @@ export default async function handler(req, res) {
       if (body.championshipDate !== undefined) {
         nextChampionshipDate = cleanIsoDateOrNull(body.championshipDate);
       }
+      if (body.targetRaiseDollars !== undefined || body.target_raise_dollars !== undefined) {
+        const rawGoal = body.targetRaiseDollars ?? body.target_raise_dollars;
+        nextTargetRaiseDollars =
+          cleanInt(rawGoal, 0, 50_000_000) ?? nextTargetRaiseDollars;
+      }
     }
 
     const syncedMeta = {
@@ -1997,6 +2030,7 @@ export default async function handler(req, res) {
       league_state: nextLeagueState,
       qualifying_spots: nextQualifyingSpots,
       championship_date: nextChampionshipDate,
+      target_raise_dollars: nextTargetRaiseDollars,
     };
     if (nextHostPinHash) syncedMeta.host_pin_hash = nextHostPinHash;
     else delete syncedMeta.host_pin_hash;

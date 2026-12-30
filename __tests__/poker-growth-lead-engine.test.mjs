@@ -682,11 +682,11 @@ test('Phase 3 bar_leagues 7th vertical, multi-table seat balancer & table-break 
 });
 
 test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noindex+canonical headers, auth conversion hook, Resend suppression schema, 5m receipt cooldown, and firstTouch UTM fallback', async () => {
-  // 1. 84 MCP tools live execution + per-state guide URL
+  // 1. 84+ MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 87);
-  assert.equal(MCP_TOOLS.length, 87);
+  assert.equal(MCP_TOOLS_COUNT, 88);
+  assert.equal(MCP_TOOLS.length, 88);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1075,8 +1075,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
 
   // 1. 86th MCP tool live execution & embed iframe parity
-  assert.equal(MCP_TOOLS_COUNT, 87);
-  assert.equal(MCP_TOOLS.length, 87);
+  assert.equal(MCP_TOOLS_COUNT, 88);
+  assert.equal(MCP_TOOLS.length, 88);
   const leagueMcpRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 501,
@@ -1446,8 +1446,8 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
   assert.equal(installedHist.files.some((f) => f.installedVersion === '20261229170446'), true);
 
   // 2. 87th MCP Tool (discover_public_poker_leagues_and_circuits)
-  assert.equal(MCP_TOOLS_COUNT, 87);
-  assert.equal(MCP_TOOLS.length, 87);
+  assert.equal(MCP_TOOLS_COUNT, 88);
+  assert.equal(MCP_TOOLS.length, 88);
   const discRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 601,
@@ -2483,4 +2483,528 @@ test('Phase 7 End-to-End Notifications, Links, Wiring & Forensic Root-Cause Hard
     assert.equal(rollGuests[0].seat_status, 'declined');
     assert.equal(rollGuests[1].seat_status, 'confirmed', 'Releasing seat via signed roll-call token must promote waitlist');
   }
+});
+
+test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Harvester + Telemetry Canary, B2B Synthesizer, >24h Whale SLA Queue, 2FA Direct Follow-Ups & Protected Timeline Keys, Universal Recurring RRULE .ics, 501(c)(3) Sponsor CSV Export, Closed-Loop ?table/?player/?ref Conversion & Claimed Standings, 4-Up Table-Tents, Rail Recovery, 88th MCP Tool, and Vercelignore Headroom', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const pendingGrowth = await import('../src/lib/auth/pendingSignupCodes.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+  const { validateWorkingTree } = await import('../scripts/ci/check-vercelignore-parity.mjs');
+
+  // 1. Phase 8 Migration Lineage & Native StackExchange / HackerNews / Claimed Standings Promotion
+  const p8MigPath = join(REPO_ROOT, 'supabase/migrations/20261230014607_poker_growth_lead_engine_phase8.sql');
+  assert.equal(existsSync(p8MigPath), true, 'Phase 8 migration file must exist');
+  const p8Sql = readFileSync(p8MigPath, 'utf8');
+  assert.match(p8Sql, /'stackexchange'/);
+  assert.match(p8Sql, /'hackernews'/);
+  assert.match(p8Sql, /'qa_question'/);
+  assert.match(p8Sql, /'venue_b2b'/);
+  assert.match(p8Sql, /claimed_user_id/);
+  assert.match(p8Sql, /claimed_at/);
+  assert.match(p8Sql, /fn_growth_link_table_or_social_conversion/);
+  const installedHist = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  assert.equal(installedHist.files.some((f) => f.installedVersion === '20261230014607'), true);
+
+  // 2. Native Platform Promotion & Agile Planning-Poker False-Positive Rejection (#1, #67)
+  assert.equal(engine.toDbSocialPlatform('stackexchange'), 'stackexchange');
+  assert.equal(engine.toDbSocialPlatform('hackernews'), 'hackernews');
+  assert.equal(engine.toDbSocialSourceKind('qa_question'), 'qa_question');
+  assert.equal(engine.toDbSocialSourceKind('venue_b2b'), 'venue_b2b');
+  assert.equal(engine.isAgilePlanningPokerNoise('Show HN: Planning Poker for Scrum sprint planning and Jira story points'), true);
+  assert.equal(engine.isAgilePlanningPokerNoise('Hosting a 2-table Texas Holdem home game tonight and need a TV blind timer'), false);
+
+  const liveRemSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
+  assert.match(liveRemSrc, /'stackexchange'/, 'live-reminders.js mode=growth-ingest must natively allow stackexchange (#67)');
+  assert.match(liveRemSrc, /'hackernews'/, 'live-reminders.js mode=growth-ingest must natively allow hackernews (#67)');
+
+  // 3. Multi-Source Cloud Harvester + Per-Source Telemetry & Zero-Yield Canary (#1, #20)
+  const upsertedSocialRows = [];
+  const loggedCronHealth = [];
+  const mockHarvesterSb = {
+    from(table) {
+      if (table === 'growth_social_leads') {
+        return {
+          upsert(rows) {
+            upsertedSocialRows.push(...(Array.isArray(rows) ? rows : [rows]));
+            return {
+              select: async () => ({ data: rows, error: null }),
+            };
+          },
+          select() {
+            const chain = {
+              is: () => chain,
+              neq: () => chain,
+              eq: () => chain,
+              gte: () => chain,
+              order: () => chain,
+              limit: async () => ({ data: upsertedSocialRows.slice(0, 5), error: null }),
+            };
+            return chain;
+          },
+          update() {
+            return { in: () => ({ select: async () => ({ data: [], error: null }) }) };
+          },
+        };
+      }
+      if (table === 'cron_health_log') {
+        return {
+          upsert(row) {
+            loggedCronHealth.push(row);
+            return {
+              select: async () => ({ data: [row], error: null }),
+            };
+          },
+        };
+      }
+      if (table === 'growth_captured_leads') {
+        return {
+          select() {
+            const chain = {
+              is: () => chain,
+              neq: () => chain,
+              gte: () => chain,
+              order: () => chain,
+              limit: async () => ({ data: [], error: null }),
+            };
+            return chain;
+          },
+        };
+      }
+      return {
+        select() {
+          const chain = { eq: () => chain, limit: async () => ({ data: [], error: null }) };
+          return chain;
+        },
+      };
+    },
+  };
+
+  const mockHarvesterFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('reddit.com')) {
+      return { ok: false, status: 403, text: async () => 'Forbidden', json: async () => ({}) };
+    }
+    if (u.includes('itunes.apple.com')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          feed: {
+            entry: [
+              { title: { label: 'ClubGG App' } },
+              {
+                id: { label: '99112233' },
+                author: { name: { label: 'FrustratedClubHost' } },
+                title: { label: 'ClubGG keeps lagging during our poker club tournament' },
+                content: { label: 'Our 30-player Friday Holdem poker club hates laggy app disconnects and coin upsells.' },
+              },
+            ],
+          },
+        }),
+      };
+    }
+    if (u.includes('api.stackexchange.com')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [
+            {
+              question_id: 77401,
+              title: 'Best blind structure timer for a 20-player home game poker tournament?',
+              body: '<p>Running our monthly Texas Hold&#39;em home game tonight in Austin, TX and need a projector blind clock.</p>',
+              tags: ['home-games', 'tournaments'],
+              owner: { display_name: 'AustinFloorTD' },
+            },
+          ],
+        }),
+      };
+    }
+    if (u.includes('hn.algolia.com')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          hits: [
+            {
+              objectID: '9001',
+              title: 'Planning Poker for Scrum sprint planning and Jira story points',
+              story_text: 'Estimate agile tickets.',
+              author: 'scrum_bot',
+            },
+            {
+              objectID: '9002',
+              title: 'Ask HN: Clean browser blind timer and RSVP waitlist for a weekly poker home game?',
+              story_text: 'Hosting 18 players for Friday No-Limit Holdem poker and tired of spreadsheets.',
+              author: 'hn_poker_host',
+            },
+          ],
+        }),
+      };
+    }
+    if (u.includes('pokernews.com') || u.includes('cardplayer.com')) {
+      const xml = `<?xml version="1.0"?><rss version="2.0"><channel><item><title>Regional Charity Poker Tournament Raises Record Support</title><link>https://www.pokernews.com/news/2026/12/charity-poker-gala.htm</link><description>Nonprofit charity poker tournament director guide for 12-table fundraisers.</description></item></channel></rss>`;
+      return { ok: true, status: 200, text: async () => xml };
+    }
+    return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+  };
+
+  const harvestRes = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(mockHarvesterSb, {
+    dryRun: false,
+    fetchImpl: mockHarvesterFetch,
+    notifyFn: async () => ({ ok: true }),
+  });
+  assert.equal(harvestRes.ok, true);
+  assert.ok(upsertedSocialRows.some((r) => r.platform === 'stackexchange' && r.source_kind === 'qa_question'));
+  assert.ok(upsertedSocialRows.some((r) => r.platform === 'hackernews'));
+  assert.ok(!upsertedSocialRows.some((r) => r.author_handle === 'scrum_bot'), 'Agile planning poker noise must be rejected');
+  assert.ok(upsertedSocialRows.some((r) => r.source_kind === 'rss_feed'));
+  assert.ok(harvestRes.sourceTelemetry?.stackexchange?.accepted >= 1);
+  assert.ok(harvestRes.sourceTelemetry?.hackernews?.accepted >= 1);
+  assert.equal(harvestRes.sourceTelemetry?.reddit?.status, 'blocked_403');
+  assert.ok(loggedCronHealth.some((c) => c.cron_name === 'growth-lead-harvester' && c.metadata?.sourceTelemetry));
+
+  // 4. First-Party B2B Venue & Upcoming Series Synthesizer (#9 — zero room-0 fabrication, zero private columns)
+  const mockB2bSb = {
+    from(table) {
+      if (table === 'poker_venues') {
+        return {
+          select(cols) {
+            assert.doesNotMatch(cols, /\b(email|claimed_by|primary_contact_id)\b/, 'B2B synthesizer must never select private venue columns');
+            const chain = {
+              eq: () => chain,
+              limit: async () => ({
+                data: [
+                  { id: 101, name: 'Lone Star Card House', slug: 'lone-star-card-house', city: 'Austin', state: 'TX', poker_tables: 24, is_claimed: false, commander_enabled: false, is_active: true, is_suppressed: false },
+                  { id: 102, name: 'Unlisted Slug Room', slug: null, city: 'Dallas', state: 'TX', poker_tables: 12, is_claimed: false, commander_enabled: false, is_active: true, is_suppressed: false },
+                ],
+                error: null,
+              }),
+            };
+            return chain;
+          },
+        };
+      }
+      if (table === 'growth_venue_demand') {
+        return {
+          select() {
+            const chain = {
+              order: () => chain,
+              limit: async () => ({
+                data: [{ venue_slug: 'lone-star-card-house', venue_name: 'Lone Star Card House', city: 'Austin', state: 'TX', player_request_count: 14 }],
+                error: null,
+              }),
+            };
+            return chain;
+          },
+        };
+      }
+      if (table === 'poker_series') {
+        return {
+          select() {
+            const chain = {
+              gte: () => chain,
+              lte: () => chain,
+              order: () => chain,
+              limit: async () => ({
+                data: [{ id: 501, series_name: 'Texas Winter Poker Open', tour: 'Independent', venue_name: 'Lone Star Card House', city: 'Austin', state: 'TX', start_date: '2027-01-20', end_date: '2027-01-28', event_count: 18, is_suppressed: false }],
+                error: null,
+              }),
+            };
+            return chain;
+          },
+        };
+      }
+      return { select: () => ({ limit: async () => ({ data: [], error: null }) }) };
+    },
+  };
+  const b2bOpps = await lifecycle.synthesizeFirstPartyB2BOpportunities(mockB2bSb, {
+    limit: 10,
+    referenceDate: new Date('2026-12-30T12:00:00Z'),
+  });
+  const b2bFlat = Array.isArray(b2bOpps)
+    ? b2bOpps
+    : [...(b2bOpps?.venues || []), ...(b2bOpps?.series || [])];
+  assert.ok(b2bFlat.length >= 2);
+  for (const opp of b2bFlat) {
+    assert.doesNotMatch(String(opp.claimUrl || ''), /room-\d+/i, 'Must never fabricate room-0 venue slugs');
+  }
+  assert.ok(b2bFlat.some((o) => String(o.claimUrl).includes('venue=lone-star-card-house')));
+
+  // 5. >24h Uncontacted Whale & Demo SLA Escalation Queue (#19)
+  const nowMs = Date.parse('2026-12-30T15:00:00Z');
+  const slaRows = lifecycle.computeWhaleSlaEscalations(
+    [
+      { id: 'whale-overdue', email: 'director@austinrotary.org', display_name: 'Rotary Gala TD', organization_name: 'Austin Rotary', vertical: 'charities', whale_score: 92, triage_status: 'new', created_at: '2026-12-28T10:00:00Z', tool_config: {} },
+      { id: 'whale-contacted', email: 'done@club.org', whale_score: 95, triage_status: 'contacted', created_at: '2026-12-28T10:00:00Z', tool_config: {} },
+      { id: 'whale-fresh', email: 'fresh@club.org', whale_score: 90, triage_status: 'new', created_at: '2026-12-30T10:00:00Z', tool_config: {} },
+      { id: 'whale-probe', email: 'probe@audit.smarter.poker', whale_score: 99, triage_status: 'new', created_at: '2026-12-27T10:00:00Z', tool_config: {} },
+    ],
+    { nowMs }
+  );
+  assert.equal(slaRows.length, 1);
+  assert.equal(slaRows[0].id, 'whale-overdue');
+  assert.ok(slaRows[0].hoursWaiting >= 50);
+
+  // 6. Step-2 Protected Timeline Keys (#68) & Universal Recurring RRULE .ics (#11)
+  const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
+  assert.match(captureSrc, /'inboundSmsReplies'/, 'capture.js PROTECTED_STEP1_TOOL_KEYS must preserve inboundSmsReplies (#68)');
+  assert.match(captureSrc, /'outboundFollowups'/, 'capture.js PROTECTED_STEP1_TOOL_KEYS must preserve outboundFollowups (#68)');
+  assert.match(captureSrc, /'targetRaiseDollars'/, 'capture.js PROTECTED_STEP1_TOOL_KEYS must preserve targetRaiseDollars');
+
+  const icsMod = await loadModule(
+    'pages/api/calendar/charity-event.ics.js',
+    {
+      apiSupabase: { getServiceSupabase: () => null },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+    },
+    createRouteContext()
+  );
+  const { buildGameNightCalendarIcs } = icsMod.namespace;
+
+  const weeklyIcs = buildGameNightCalendarIcs({
+    tableCode: 'BL-AUSTIN9',
+    title: 'Thursday Taproom Poker League',
+    organizationName: 'Draught House Pub',
+    city: 'Austin',
+    state: 'TX',
+    eventDate: '2027-01-07',
+    recurrence: 'weekly',
+  });
+  assert.match(weeklyIcs, /BEGIN:VCALENDAR/);
+  assert.match(weeklyIcs, /RRULE:FREQ=WEEKLY;BYDAY=TH/);
+  assert.match(weeklyIcs, /BEGIN:VALARM/);
+  assert.match(weeklyIcs, /TRIGGER:-PT60M/);
+  assert.match(weeklyIcs, /https:\/\/smarter\.poker\/table-scan\/BL-AUSTIN9/);
+
+  const biweeklyIcs = buildGameNightCalendarIcs({
+    tableCode: 'HG-FRIDAY2',
+    title: 'Biweekly Garage Holdem',
+    eventDate: '2027-01-08',
+    recurrence: 'biweekly',
+  });
+  assert.match(biweeklyIcs, /RRULE:FREQ=WEEKLY;INTERVAL=2/);
+
+  // 7. Host-Authenticated 501(c)(3) Charity Sponsor CSV Export (#21 — 403 unauth, legacy PIN & formula-injection guard)
+  const organizerCapToken = tokens.issueProgressiveCaptureToken('lead-org-csv-1', 'charities');
+  const organizerCapHash = tokens.hashProgressiveCaptureToken(organizerCapToken);
+  const charityMod = await loadModule(
+    'pages/api/growth/charity-event.js',
+    {
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      apiRateLimit: { LIMITS: { read: {}, write: {} }, applyRateLimit: () => true },
+      apiErrorHandler: { reportApiError: () => {} },
+      'growthReceiptDelivery.server': { sendGrowthCaptureReceipt: async () => ({ ok: true }) },
+      apiSupabase: {
+        getServiceSupabase: () => ({
+          from(table) {
+            if (table === 'growth_charity_events') {
+              return {
+                select() {
+                  const chain = {
+                    eq: () => chain,
+                    limit: async () => ({
+                      data: [
+                        {
+                          id: 'cev-1',
+                          slug: 'austin-lions-gala-2027',
+                          table_code: 'CH-CSV888',
+                          organizer_lead_id: 'lead-org-csv-1',
+                          organization_name: 'Austin Lions Foundation',
+                          event_title: 'Lions Charity Gala',
+                          suggested_buyin_dollars: 120,
+                          table_sponsor_dollars: 500,
+                          prize_mode: 'prize_in_kind',
+                          is_public: true,
+                        },
+                      ],
+                      error: null,
+                    }),
+                  };
+                  return chain;
+                },
+              };
+            }
+            if (table === 'growth_captured_leads') {
+              return {
+                select(cols) {
+                  const isChildQuery = cols.includes('assigned_table_number');
+                  const chain = {
+                    eq: () => chain,
+                    order: () => chain,
+                    limit: async () =>
+                      isChildQuery
+                        ? {
+                            data: [
+                              {
+                                id: 'sp-1',
+                                created_at: '2026-12-30T01:00:00Z',
+                                role_type: 'sponsor',
+                                display_name: '=CMD("calc")',
+                                organization_name: 'Lone Star Motors',
+                                email: 'sponsor@lonestarmotors.com',
+                                phone_e164: '+15125550188',
+                                seat_status: 'confirmed',
+                                assigned_table_number: 2,
+                                table_code: 'CH-SPON02',
+                                tool_config: { pledgeType: 'table_sponsor', tableNumber: 2 },
+                              },
+                            ],
+                            error: null,
+                          }
+                        : {
+                            data: [
+                              {
+                                id: 'lead-org-csv-1',
+                                table_code: 'CH-CSV888',
+                                capture_token_hash: organizerCapHash,
+                                tool_config: { hostPin: '7744' },
+                              },
+                            ],
+                            error: null,
+                          },
+                  };
+                  return chain;
+                },
+              };
+            }
+            return {
+              select() {
+                const chain = { eq: () => chain, limit: async () => ({ data: [], error: null }) };
+                return chain;
+              },
+            };
+          },
+        }),
+      },
+    },
+    createRouteContext()
+  );
+
+  const unauthCsvRes = response();
+  await charityMod.namespace.default(
+    { method: 'POST', headers: {}, query: {}, body: { action: 'export_sponsors_csv', slug: 'austin-lions-gala-2027' } },
+    unauthCsvRes
+  );
+  assert.equal(unauthCsvRes.statusCode, 403, 'Unauthenticated sponsor CSV export must fail closed with 403');
+
+  const wrongPinCsvRes = response();
+  await charityMod.namespace.default(
+    { method: 'POST', headers: {}, query: {}, body: { action: 'export_sponsors_csv', slug: 'austin-lions-gala-2027', hostPin: '0000' } },
+    wrongPinCsvRes
+  );
+  assert.equal(wrongPinCsvRes.statusCode, 403, 'Wrong Host PIN sponsor CSV export must fail closed with 403');
+
+  const legacyPinCsvRes = response();
+  await charityMod.namespace.default(
+    { method: 'POST', headers: {}, query: {}, body: { action: 'export_sponsors_csv', slug: 'austin-lions-gala-2027', hostPin: '7744' } },
+    legacyPinCsvRes
+  );
+  assert.equal(legacyPinCsvRes.statusCode, 200, 'Valid Host PIN (including legacy tool_config.hostPin) must export CSV');
+  const csvText = String(legacyPinCsvRes.rawBody || legacyPinCsvRes.body || '');
+  assert.match(csvText, /Recorded_At,Record_Type,Display_Name/);
+  assert.match(csvText, /'=CMD\(""calc""\)/, 'Formula injection cells starting with = must be neutralized with leading apostrophe');
+  assert.match(csvText, /Lone Star Motors/);
+  assert.match(csvText, /500/);
+
+  // 8. Closed-Loop ?table=<CODE>&player=<name> Context, Claimed Standings Privacy (#70), and Gala TV Goal Persistence (#71)
+  assert.equal(pendingGrowth.buildGrowthTableReturnHref('BL-SEASON', 'Alice Ace'), '/league/BL-SEASON?player=Alice%20Ace');
+  assert.equal(pendingGrowth.buildGrowthTableReturnHref('HG-849201', ''), '/table-scan/HG-849201');
+
+  const cutlineWithClaim = engine.computeLeaguePlayoffCutline(
+    [
+      {
+        display_name: 'Alice Ace',
+        season_points: 240,
+        wins_count: 2,
+        claimed_at: '2026-12-30T01:00:00Z',
+        claimed_user_id: '11111111-2222-3333-4444-555555555555',
+      },
+      {
+        display_name: 'Bob King',
+        season_points: 180,
+        wins_count: 1,
+        claimed_at: null,
+      },
+    ],
+    9
+  );
+  assert.equal(cutlineWithClaim[0].isClaimed, true);
+  assert.equal('claimed_user_id' in cutlineWithClaim[0], false, 'computeLeaguePlayoffCutline must strip claimed_user_id UUIDs (#70)');
+  assert.equal(cutlineWithClaim[1].isClaimed, false);
+
+  const clockSyncSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/clock-sync.js'), 'utf8');
+  assert.match(clockSyncSrc, /set_fundraising_goal/, 'clock-sync.js must guard set_fundraising_goal as host-only (#71)');
+  assert.match(clockSyncSrc, /target_raise_dollars/, 'clock-sync.js must persist target_raise_dollars in clock metadata (#71)');
+  assert.match(clockSyncSrc, /claimed_at/, 'clock-sync.js must select claimed_at so live refreshes preserve Verified Claimed Profile badges (#70)');
+
+  // 9. 88th Zero-Auth MCP Tool (generate_recurring_game_night_kit) & Discovery Parity (#18)
+  assert.equal(MCP_TOOLS_COUNT, 88);
+  assert.equal(MCP_TOOLS.length, 88);
+  const kitRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 801,
+    method: 'tools/call',
+    params: {
+      name: 'generate_recurring_game_night_kit',
+      arguments: {
+        vertical: 'bar_leagues',
+        gameTitle: 'Austin Thursday Pub League',
+        expectedPlayers: 18,
+        maxSeatsPerTable: 9,
+        buyInDollars: 0,
+        recurrence: 'weekly',
+        dayOfWeek: 'Thursday',
+        playerNames: ['Alice', 'Bob', 'Carlos', 'Diana', 'Evan', 'Fiona', 'Gabe', 'Hannah', 'Ian', 'Julia'],
+        tableCode: 'BL-KIT888',
+      },
+    },
+  });
+  const kitPayload = JSON.parse(kitRpc.result.content[0].text);
+  assert.equal(kitPayload.tableCode, 'BL-KIT888');
+  assert.match(kitPayload.icsSubscriptionUrl, /\/api\/calendar\/charity-event\.ics\?code=BL-KIT888/);
+  assert.match(kitPayload.printable4UpTableTentUrl, /\/table-tent\/BL-KIT888\?layout=4up/);
+  assert.match(kitPayload.rainoutRescueClubArenaUrl, /\/hub\/club-arena\?rescue=1&table=BL-KIT888/);
+  assert.ok(
+    Array.isArray(kitPayload.blindStructurePreview?.blindLevels) &&
+      kitPayload.blindStructurePreview.blindLevels.length >= 4
+  );
+  assert.equal(kitPayload.seatDraw.totalSeated, 10);
+
+  // 10. UI Contracts (#4, #7, #8, #12, #13, #14) & .vercelignore Headroom (< 13,650 / 14,000, #17)
+  const signupSrc = readFileSync(join(REPO_ROOT, 'pages/auth/signup.js'), 'utf8');
+  assert.match(signupSrc, /data-testid="growth-table-signup-banner"/);
+  assert.match(signupSrc, /data-testid="growth-table-return-cta"/);
+  assert.match(signupSrc, /data-testid="club-invite-dm-btn"/, 'Must preserve PR #5206 host DM button');
+
+  const tentSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TableTentClient.jsx'), 'utf8');
+  assert.match(tentSrc, /4-Up Cut Sheet/);
+  assert.match(tentSrc, /Wi-Fi/);
+
+  const scanUiSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TableScanClient.jsx'), 'utf8');
+  assert.match(scanUiSrc, /\/hub\/club-arena\?rescue=1&table=/);
+  assert.match(scanUiSrc, /utm_medium=rail_recovery/);
+
+  const bridgeSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.jsx'), 'utf8');
+  assert.match(bridgeSrc, /world_hub_internal/);
+  assert.match(bridgeSrc, /tool_bridge/);
+
+  const parity = validateWorkingTree(REPO_ROOT);
+  assert.equal(
+    parity.violations.length,
+    0,
+    `.vercelignore parity failed: ${JSON.stringify(parity.violations)}`
+  );
+  assert.ok(
+    parity.includedCount > 0 && parity.includedCount < 13650,
+    `Expected Vercel upload headroom < 13,650 / 14,000 files, got ${parity.includedCount}`
+  );
 });

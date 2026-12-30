@@ -11,31 +11,38 @@ const {
 
 function normalizeStandingsRows(rawRows) {
   if (!Array.isArray(rawRows)) return [];
-  const mapped = rawRows.map((row, idx) => ({
-    rank: Number(row?.rank || idx + 1),
-    playerName: String(
+  const mapped = rawRows.map((row, idx) => {
+    const resolvedName = String(
       row?.displayName ||
         row?.display_name ||
         row?.playerName ||
         row?.player_name ||
         row?.name ||
         `Player ${idx + 1}`
-    ),
-    seasonPoints: Number(
-      row?.seasonPoints ??
-        row?.season_points ??
-        row?.totalPoints ??
-        row?.total_points ??
-        row?.points ??
-        0
-    ),
-    wins: Number(row?.wins ?? row?.wins_count ?? row?.firstPlaceCount ?? row?.first_place_count ?? 0),
-    podiums: Number(row?.podiums ?? row?.podiums_count ?? row?.top3Count ?? row?.top3_count ?? 0),
-    bounties: Number(
-      row?.bounties ?? row?.bounties_won ?? row?.knockoutBounties ?? row?.knockout_bounties ?? 0
-    ),
-    gamesPlayed: Number(row?.gamesPlayed ?? row?.games_played ?? row?.sessions ?? 1),
-  }));
+    );
+    return {
+      rank: Number(row?.rank || idx + 1),
+      displayName: resolvedName,
+      playerName: resolvedName,
+      seasonPoints: Number(
+        row?.seasonPoints ??
+          row?.season_points ??
+          row?.totalPoints ??
+          row?.total_points ??
+          row?.points ??
+          0
+      ),
+      wins: Number(row?.wins ?? row?.wins_count ?? row?.firstPlaceCount ?? row?.first_place_count ?? 0),
+      podiums: Number(row?.podiums ?? row?.podiums_count ?? row?.top3Count ?? row?.top3_count ?? 0),
+      bounties: Number(
+        row?.bounties ?? row?.bounties_won ?? row?.knockoutBounties ?? row?.knockout_bounties ?? 0
+      ),
+      gamesPlayed: Number(row?.gamesPlayed ?? row?.games_played ?? row?.sessions ?? 1),
+      isClaimed: Boolean(
+        row?.isClaimed || row?.is_claimed || row?.claimedAt || row?.claimed_at
+      ),
+    };
+  });
   mapped.sort((a, b) => b.seasonPoints - a.seasonPoints || b.wins - a.wins);
   mapped.forEach((r, idx) => {
     r.rank = idx + 1;
@@ -130,10 +137,29 @@ export default function LeagueStandingsClient({
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [copiedSocialPost, setCopiedSocialPost] = useState(false);
   const [copiedRankRowKey, setCopiedRankRowKey] = useState('');
+  const [selectedPlayerName, setSelectedPlayerName] = useState('');
 
   const rawQueryCode =
     typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'BL-SEASON';
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const qPlayer = typeof router.query.player === 'string' ? router.query.player.trim() : '';
+    if (qPlayer) {
+      setSelectedPlayerName(qPlayer);
+    }
+  }, [router.isReady, router.query.player]);
+
+  const selectedPlayer = useMemo(() => {
+    const needle = String(selectedPlayerName || '').trim().toLowerCase();
+    if (!needle || standings.length === 0) return null;
+    return (
+      standings.find((r) => r.playerName.trim().toLowerCase() === needle) ||
+      standings.find((r) => r.playerName.trim().toLowerCase().includes(needle)) ||
+      null
+    );
+  }, [selectedPlayerName, standings]);
 
   const loadLeaderboard = useCallback(async (codeStr, scopeMode = 'venue') => {
     if (!codeStr) return;
@@ -454,6 +480,26 @@ export default function LeagueStandingsClient({
           >
             Claim Season Player Account
           </Link>
+
+          <a
+            href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(activeCode)}&recurrence=weekly`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '12px',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              background: '#081121',
+              color: '#10b981',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '13.5px',
+            }}
+          >
+            {'Add Game Night To Calendar (.ics)'}
+          </a>
         </div>
       </header>
 
@@ -804,6 +850,10 @@ export default function LeagueStandingsClient({
                   const isQualified = row.rank <= safeCutline;
                   const ptsGap = Math.max(1, cutlinePoints - row.seasonPoints);
                   const rowKey = `${row.rank}-${row.playerName}`;
+                  const isSelectedRow =
+                    Boolean(selectedPlayer) &&
+                    selectedPlayer.playerName === row.playerName &&
+                    selectedPlayer.rank === row.rank;
                   const showCutlineAfter =
                     row.rank === safeCutline ||
                     (standings.length < safeCutline && idx === standings.length - 1);
@@ -811,9 +861,24 @@ export default function LeagueStandingsClient({
                   return (
                     <React.Fragment key={rowKey}>
                       <tr
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open Season Career Profile For ${row.playerName}`}
+                        onClick={() => setSelectedPlayerName(row.playerName)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedPlayerName(row.playerName);
+                          }
+                        }}
                         style={{
                           borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
-                          background: row.rank === 1 ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
+                          background: isSelectedRow
+                            ? 'rgba(29, 78, 216, 0.28)'
+                            : row.rank === 1
+                              ? 'rgba(16, 185, 129, 0.1)'
+                              : 'transparent',
+                          cursor: 'pointer',
                         }}
                       >
                         <td
@@ -826,7 +891,27 @@ export default function LeagueStandingsClient({
                           {`#${row.rank}`}
                         </td>
                         <td style={{ padding: '12px 14px', fontWeight: 800, color: '#f8fafc' }}>
-                          {row.playerName}
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                            <span style={{ textDecoration: 'underline', textDecorationColor: 'rgba(56, 189, 248, 0.45)' }}>
+                              {row.playerName}
+                            </span>
+                            {row.isClaimed ? (
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  fontSize: '10.5px',
+                                  fontWeight: 900,
+                                  background: 'rgba(16, 185, 129, 0.2)',
+                                  border: '1px solid #10b981',
+                                  color: '#10b981',
+                                }}
+                              >
+                                Verified Claimed Profile
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
                           <span
@@ -874,7 +959,10 @@ export default function LeagueStandingsClient({
                         <td style={{ padding: '12px 14px' }}>
                           <button
                             type="button"
-                            onClick={() => void handleSharePlayerRank(row)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleSharePlayerRank(row);
+                            }}
                             style={{
                               minHeight: '34px',
                               padding: '0 12px',
@@ -925,6 +1013,214 @@ export default function LeagueStandingsClient({
             </table>
           </div>
         )}
+
+        {selectedPlayer ? (
+          <div
+            role="region"
+            aria-label="Player Season Career Profile"
+            data-testid="player-season-career-drawer"
+            style={{
+              marginTop: '18px',
+              background: '#060d1a',
+              border: '2px solid #38bdf8',
+              borderRadius: '16px',
+              padding: '20px',
+              display: 'grid',
+              gap: '16px',
+              minWidth: 0,
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontSize: '11.5px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {`Rank #${selectedPlayer.rank} Of ${standings.length}`}
+                  </span>
+                  {selectedPlayer.isClaimed ? (
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        background: 'rgba(16, 185, 129, 0.2)',
+                        border: '1px solid #10b981',
+                        color: '#10b981',
+                        fontSize: '11.5px',
+                        fontWeight: 900,
+                      }}
+                    >
+                      Verified Claimed Profile
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        color: '#38bdf8',
+                        fontSize: '11.5px',
+                        fontWeight: 800,
+                      }}
+                    >
+                      Unclaimed Season Profile
+                    </span>
+                  )}
+                </div>
+                <h3 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: '#f8fafc' }}>
+                  {`${selectedPlayer.displayName} - Player Season Career Profile`}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedPlayerName('')}
+                style={{
+                  minHeight: '38px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.3)',
+                  background: '#081121',
+                  color: '#cbd5e1',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Close Profile
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 135px), 1fr))',
+                gap: '10px',
+              }}
+            >
+              <div style={{ background: '#081121', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>Season Points</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
+                  {selectedPlayer.seasonPoints.toLocaleString()}
+                </div>
+              </div>
+              <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.22)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>Games Played</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                  {selectedPlayer.gamesPlayed}
+                </div>
+              </div>
+              <div style={{ background: '#081121', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>Nightly Wins</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                  {selectedPlayer.wins}
+                </div>
+              </div>
+              <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.22)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>Top-3 Podiums</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                  {selectedPlayer.podiums}
+                </div>
+              </div>
+              <div style={{ background: '#081121', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>KO Bounties</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                  {selectedPlayer.bounties}
+                </div>
+              </div>
+              <div style={{ background: '#081121', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  {`Cutline Delta (Top ${safeCutline})`}
+                </div>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: selectedPlayer.rank <= safeCutline ? '#10b981' : '#38bdf8', marginTop: '6px' }}>
+                  {selectedPlayer.rank <= safeCutline
+                    ? `Playoff Lock (+${Math.max(0, selectedPlayer.seasonPoints - cutlinePoints)} Pts)`
+                    : `+${Math.max(1, cutlinePoints - selectedPlayer.seasonPoints)} Pts To Cutline`}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => void handleSharePlayerRank(selectedPlayer)}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: '#081121',
+                  color: '#38bdf8',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Share Player Rank Brag Card
+              </button>
+
+              <a
+                href={buildPlayerRankBragPath(selectedPlayer)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.3)',
+                  background: '#081121',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                }}
+              >
+                Open Rank Card Image
+              </a>
+
+              <Link
+                href={`/auth/signup?table=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(selectedPlayer.displayName)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 18px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.5)',
+                  background: '#1d4ed8',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                }}
+              >
+                Claim &amp; Lock My Career Stats
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section

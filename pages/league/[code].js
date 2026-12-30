@@ -51,16 +51,14 @@ export async function getServerSideProps({ req, res, params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
-      const [clockRes, standingsRes] = await Promise.all([
+      const baseCols = 'league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at';
+      let [clockRes, standingsRes] = await Promise.all([
         adm.from('growth_live_clocks').select('table_code, event_title, vertical, cobrand_vendor_name, payout_structure').eq('table_code', initialCode).maybeSingle(),
-        adm
-          .from('growth_league_standings')
-          .select('league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at')
-          .eq('league_code', initialCode)
-          .order('season_points', { ascending: false })
-          .order('wins_count', { ascending: false })
-          .limit(25),
+        adm.from('growth_league_standings').select(`${baseCols}, claimed_at`).eq('league_code', initialCode).order('season_points', { ascending: false }).order('wins_count', { ascending: false }).limit(25),
       ]);
+      if (standingsRes.error) {
+        standingsRes = await adm.from('growth_league_standings').select(baseCols).eq('league_code', initialCode).order('season_points', { ascending: false }).order('wins_count', { ascending: false }).limit(25);
+      }
       if (!clockRes.error && clockRes.data) {
         if (clockRes.data.event_title) initialLeagueTitle = String(clockRes.data.event_title);
         const meta = Array.isArray(clockRes.data.payout_structure)
@@ -82,9 +80,10 @@ export async function getServerSideProps({ req, res, params, query }) {
           const p = Number(row.podiums_count || 0);
           const b = Number(row.bounties_won || 0);
           return {
-            rank: idx + 1, display_name: row.display_name, player_name: row.display_name, playerName: row.display_name,
+            rank: idx + 1, display_name: row.display_name, displayName: row.display_name, player_name: row.display_name, playerName: row.display_name,
             season_label: row.season_label || initialSeasonLabel, season_points: pts, total_points: pts, seasonPoints: pts,
             games_played: gp, gamesPlayed: gp, wins_count: w, wins: w, podiums_count: p, podiums: p, bounties_won: b, bounties: b,
+            isClaimed: Boolean(row.claimed_at),
           };
         });
       }

@@ -45,6 +45,11 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [submittedResult, setSubmittedResult] = useState(null);
   const [discordCopied, setDiscordCopied] = useState(false);
   const [showSponsorReport, setShowSponsorReport] = useState(false);
+  const [accountingExportOpen, setAccountingExportOpen] = useState(false);
+  const [accountingHostPin, setAccountingHostPin] = useState('');
+  const [accountingExporting, setAccountingExporting] = useState(false);
+  const [accountingExportMsg, setAccountingExportMsg] = useState('');
+  const [accountingExportErr, setAccountingExportErr] = useState('');
   const [liveClockMetrics, setLiveClockMetrics] = useState({
     qrScansTotal: 0,
     qrScansBySurface: {},
@@ -350,6 +355,106 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
       : '/start/play-online');
 
   const unsponsoredCount = Math.max(0, totalTables - sponsorByTable.size);
+
+  const fundraisingProgress = useMemo(() => {
+    const buyinUsd = Number(eventData?.suggested_buyin_dollars || 100);
+    const retainRatio =
+      eventData?.prize_mode === 'prize_in_kind'
+        ? 1
+        : Math.max(0.2, Math.min(1, Number(eventData?.charity_retain_pct || 60) / 100));
+    const netPerPlayerEstimate = Math.round(buyinUsd * retainRatio);
+    const confirmedRsvps = Math.max(
+      Number(eventData?.rsvp_player_count ?? eventData?.rsvp_count ?? 0),
+      Number(liveClockMetrics.seatsTaken || 0)
+    );
+    const sponsorCount = Math.max(
+      Number(eventData?.sponsor_pledge_count || 0),
+      sponsorByTable.size
+    );
+    const sponsorTierUsd = Number(eventData?.table_sponsor_dollars || 250);
+    const estimatedRaised =
+      confirmedRsvps * netPerPlayerEstimate + sponsorCount * sponsorTierUsd;
+    const defaultGoal = Math.max(
+      2500,
+      Number(eventData?.expected_players || 54) * netPerPlayerEstimate +
+        totalTables * sponsorTierUsd
+    );
+    const targetGoal = Math.max(100, Number(eventData?.target_raise_dollars || defaultGoal));
+    const pct = Math.min(100, Math.max(0, Math.round((estimatedRaised / targetGoal) * 100)));
+    return {
+      netPerPlayerEstimate,
+      confirmedRsvps,
+      sponsorCount,
+      sponsorTierUsd,
+      estimatedRaised,
+      targetGoal,
+      pct,
+    };
+  }, [eventData, liveClockMetrics.seatsTaken, sponsorByTable.size, totalTables]);
+
+  const handleExportSponsorsCsv = async (e) => {
+    if (e) e.preventDefault();
+    if (!activeSlug) return;
+    setAccountingExporting(true);
+    setAccountingExportErr('');
+    setAccountingExportMsg('');
+    try {
+      let savedTok = '';
+      if (typeof window !== 'undefined' && eventData?.table_code) {
+        try {
+          savedTok = window.localStorage.getItem(`sp_host_token_${eventData.table_code}`) || '';
+        } catch {
+          /* ignore */
+        }
+      }
+      const res = await fetch('/api/growth/charity-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'export_sponsors_csv',
+          slug: activeSlug,
+          code: eventData?.table_code || undefined,
+          captureToken: savedTok || undefined,
+          hostPin: accountingHostPin.trim() || undefined,
+        }),
+      });
+      const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        setAccountingExportErr(
+          errJson?.error || 'Valid Host PIN Or Organizer Session Token Required To Export Accounting CSV.'
+        );
+        return;
+      }
+      let csvText = '';
+      if (contentType.includes('text/csv')) {
+        csvText = await res.text();
+      } else {
+        const body = await res.json().catch(() => ({}));
+        if (!body?.ok && !body?.csv) {
+          setAccountingExportErr(body?.error || 'Could Not Export Sponsor & Pledge CSV.');
+          return;
+        }
+        csvText = String(body.csv || '');
+      }
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `charity-sponsors-${activeSlug}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setAccountingExportMsg(`Downloaded charity-sponsors-${activeSlug}.csv`);
+    } catch {
+      setAccountingExportErr('Network Error Exporting 501(c)(3) Sponsor & Pledge CSV.');
+    } finally {
+      setAccountingExporting(false);
+    }
+  };
 
   return (
     <>
@@ -734,7 +839,100 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   >
                     {showSponsorReport ? 'Hide Sponsor Report' : 'Print Sponsor Impact Report'}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAccountingExportOpen((v) => !v)}
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: accountingExportOpen ? '#1d4ed8' : '#081121',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {accountingExportOpen ? 'Hide Accounting CSV' : 'Organizer Accounting Export (Host PIN)'}
+                  </button>
                 </div>
+
+                {accountingExportOpen ? (
+                  <form
+                    onSubmit={handleExportSponsorsCsv}
+                    data-testid="charity-organizer-csv-export"
+                    className="ce-no-print"
+                    style={{
+                      marginTop: '12px',
+                      background: '#081121',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      borderRadius: '14px',
+                      padding: '14px 16px',
+                      display: 'grid',
+                      gap: '10px',
+                      minWidth: 0,
+                      maxWidth: '100%',
+                    }}
+                  >
+                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8' }}>
+                      {'Organizer Accounting Export (Host PIN) - 501(c)(3) Sponsor & Pledge CSV'}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={accountingHostPin}
+                        onChange={(e) => setAccountingHostPin(e.target.value)}
+                        placeholder="Enter Organizer Host PIN"
+                        aria-label="Organizer Host PIN"
+                        style={{
+                          minHeight: '44px',
+                          flex: '1 1 200px',
+                          minWidth: 0,
+                          maxWidth: '100%',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(148, 184, 224, 0.32)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
+                          padding: '0 12px',
+                          fontSize: '16px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        disabled={accountingExporting}
+                        style={{
+                          minHeight: '44px',
+                          padding: '0 18px',
+                          borderRadius: '10px',
+                          border: 'none',
+                          background: '#10b981',
+                          color: '#060d1a',
+                          fontWeight: 900,
+                          fontSize: '13.5px',
+                          cursor: accountingExporting ? 'wait' : 'pointer',
+                        }}
+                      >
+                        {accountingExporting
+                          ? 'Exporting CSV...'
+                          : 'Export 501(c)(3) Sponsor & Pledge CSV'}
+                      </button>
+                    </div>
+                    {accountingExportErr ? (
+                      <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                        {accountingExportErr}
+                      </div>
+                    ) : null}
+                    {accountingExportMsg ? (
+                      <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                        {accountingExportMsg}
+                      </div>
+                    ) : null}
+                  </form>
+                ) : null}
               </section>
 
               {/* PRINTABLE 1-PAGE POST-EVENT SPONSOR IMPACT & QR IMPRESSIONS REPORT */}
@@ -900,6 +1098,104 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   </div>
                 </section>
               ) : null}
+
+              {/* LIVE FUNDRAISING PROGRESS THERMOMETER */}
+              <section
+                aria-label="Live Fundraising Progress Thermometer"
+                data-testid="charity-fundraising-thermometer"
+                style={{
+                  background: '#081121',
+                  border: '1.5px solid rgba(56, 189, 248, 0.42)',
+                  borderRadius: '18px',
+                  padding: '20px 22px',
+                  marginBottom: '22px',
+                  display: 'grid',
+                  gap: '12px',
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                      Live Fundraising Progress Thermometer
+                    </div>
+                    <div style={{ fontSize: 'clamp(22px, 3.2vw, 30px)', fontWeight: 900, color: '#f8fafc', marginTop: '3px' }}>
+                      {`$${fundraisingProgress.estimatedRaised.toLocaleString()} Estimated Raised Of $${fundraisingProgress.targetGoal.toLocaleString()} Goal`}
+                    </div>
+                  </div>
+
+                  <span
+                    style={{
+                      padding: '5px 14px',
+                      borderRadius: '999px',
+                      background: '#1d4ed8',
+                      border: '1px solid #38bdf8',
+                      color: '#f8fafc',
+                      fontSize: '14px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {`${fundraisingProgress.pct}% Of Goal`}
+                  </span>
+                </div>
+
+                <div
+                  role="progressbar"
+                  aria-label="Fundraising Goal Completion Percentage"
+                  aria-valuenow={fundraisingProgress.pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  style={{
+                    width: '100%',
+                    height: '20px',
+                    borderRadius: '999px',
+                    background: '#060d1a',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.max(fundraisingProgress.pct > 0 ? 4 : 0, fundraisingProgress.pct)}%`,
+                      height: '100%',
+                      borderRadius: '999px',
+                      background: 'linear-gradient(90deg, #1d4ed8 0%, #10b981 100%)',
+                      transition: 'width 0.35s ease',
+                    }}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    fontSize: '13px',
+                    color: '#cbd5e1',
+                    fontWeight: 700,
+                  }}
+                >
+                  <span>
+                    {`${fundraisingProgress.confirmedRsvps} Donor RSVPs (~$${fundraisingProgress.netPerPlayerEstimate.toLocaleString()} Net / Player)`}
+                  </span>
+                  <span style={{ color: '#38bdf8', fontWeight: 800 }}>
+                    {`${fundraisingProgress.sponsorCount} / ${totalTables} Sponsor Tables Pledged ($${(
+                      fundraisingProgress.sponsorCount * fundraisingProgress.sponsorTierUsd
+                    ).toLocaleString()})`}
+                  </span>
+                </div>
+              </section>
 
               {/* LIVE RSVP & SPONSOR COUNTERS */}
               <section

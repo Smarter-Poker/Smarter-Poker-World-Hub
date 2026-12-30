@@ -22,7 +22,10 @@
  */
 
 import crypto from 'node:crypto';
-import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import {
+  verifyAdminSecondFactor,
+  withAdminSecondFactor,
+} from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
@@ -40,6 +43,8 @@ import {
   detectSocialLeadUrgency,
   draftLeadMessages,
   generateRefCode,
+  isAgilePlanningPokerNoise,
+  isSyntheticOrInternalLeadContact,
   matchCommentKeyword,
   normalizeGrowthLang,
   normalizeHandle,
@@ -51,10 +56,18 @@ import {
   serializeSocialLeadMeta,
   toDbGrowthVertical,
   toDbSocialPlatform,
+  toDbSocialSourceKind,
   verifyVerbatimQuotes,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { OWNER_USER_ID } from '../../../src/lib/acquisition/ownerNewUserAlert.mjs';
-import { buildClosedLoopRoiLeaderboard } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  buildClosedLoopRoiLeaderboard,
+  computeWhaleSlaEscalations,
+  runHourlyPublicLeadHarvesterAndDigest,
+  runMorningGrowthOutreachPlaybook,
+  sendDirectGrowthLeadFollowup,
+  synthesizeFirstPartyB2BOpportunities,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -170,6 +183,158 @@ function enrichRowWithLocalMarketProof(row, marketIndex) {
     ...row,
     localMarketVenuesCount,
     localMarketProof,
+  };
+}
+
+const GROWTH_CRON_JOB_NAMES = Object.freeze([
+  'growth-lead-harvester',
+  'growth-morning-playbook',
+  'growth-event-reminders',
+  'live-reminders',
+]);
+
+function buildAttributionMatrix(capturedRows = []) {
+  const reelsMap = new Map();
+  for (const spec of REEL_KEYWORD_MATRIX_SPECS) {
+    const cfg = VERTICAL_CONFIG[spec.vertical] || VERTICAL_CONFIG.home_games;
+    reelsMap.set(spec.id, {
+      key: spec.id,
+      keyword: spec.keyword,
+      label: `${spec.id.toUpperCase()} (${spec.keyword} - ${cfg.label})`,
+      captures: 0,
+      step2Unlocked: 0,
+      convertedAccounts: 0,
+    });
+  }
+
+  const campaignsMap = new Map();
+  const partnersMap = new Map();
+
+  const bumpBucket = (bucket, step2, converted) => {
+    bucket.captures += 1;
+    if (step2) bucket.step2Unlocked += 1;
+    if (converted) bucket.convertedAccounts += 1;
+  };
+
+  for (const rawRow of Array.isArray(capturedRows) ? capturedRows : []) {
+    if (!rawRow || typeof rawRow !== 'object') continue;
+    const tc =
+      rawRow.tool_config && typeof rawRow.tool_config === 'object' && !Array.isArray(rawRow.tool_config)
+        ? rawRow.tool_config
+        : {};
+    if (rawRow.merged_into_lead_id || tc.mergedIntoLeadId) continue;
+    if (tc.isSyntheticProbe === true || rawRow.is_synthetic_probe === true) continue;
+    if (
+      isSyntheticOrInternalLeadContact({
+        email: rawRow.email,
+        displayName: rawRow.display_name,
+        organizationName: rawRow.organization_name,
+        userId: rawRow.converted_user_id,
+        ownerUserId: OWNER_USER_ID,
+      })
+    ) {
+      continue;
+    }
+
+    const step2 = Number(rawRow.step_completed) >= 2;
+    const converted = Boolean(rawRow.converted_user_id);
+    const ft =
+      tc.firstTouchUtm && typeof tc.firstTouchUtm === 'object' && !Array.isArray(tc.firstTouchUtm)
+        ? tc.firstTouchUtm
+        : {};
+
+    const utmContent = String(
+      ft.utm_content || ft.acquisition_utm_content || rawRow.utm_content || ''
+    ).trim();
+    const utmCampaign = String(
+      ft.utm_campaign || ft.acquisition_utm_campaign || rawRow.utm_campaign || ''
+    ).trim();
+    const sourceRef = String(rawRow.source_ref_code || '').trim();
+
+    // 1. Reel attribution (reel_01..reel_08 from firstTouchUtm.utm_content / utm_campaign / source_ref_code)
+    const combinedReelToken = `${utmContent} ${utmCampaign} ${sourceRef}`.toLowerCase();
+    const explicitReelMatch = /\breel[_-]?0?([1-8])\b/.exec(combinedReelToken);
+    if (explicitReelMatch) {
+      const reelKey = `reel_0${explicitReelMatch[1]}`;
+      if (reelsMap.has(reelKey)) {
+        bumpBucket(reelsMap.get(reelKey), step2, converted);
+      }
+    } else if (utmContent) {
+      const kwMatch = matchCommentKeyword(utmContent);
+      const matchedSpec = kwMatch
+        ? REEL_KEYWORD_MATRIX_SPECS.find((s) => s.vertical === kwMatch.vertical)
+        : null;
+      if (matchedSpec && reelsMap.has(matchedSpec.id)) {
+        bumpBucket(reelsMap.get(matchedSpec.id), step2, converted);
+      }
+    }
+
+    // 2. UTM Campaign attribution
+    if (utmCampaign) {
+      const campKey = utmCampaign.toLowerCase().slice(0, 100);
+      if (!campaignsMap.has(campKey)) {
+        campaignsMap.set(campKey, {
+          key: campKey,
+          label: utmCampaign.slice(0, 100),
+          captures: 0,
+          step2Unlocked: 0,
+          convertedAccounts: 0,
+        });
+      }
+      bumpBucket(campaignsMap.get(campKey), step2, converted);
+    }
+
+    // 3. Partner attribution (CREATOR-* / DEALER-*)
+    const rawPartner = String(
+      rawRow.dealer_referral_code || tc.creatorReferralCode || tc.creatorCode || ''
+    )
+      .trim()
+      .toUpperCase();
+    if (/^(?:CREATOR|DEALER)-[A-Z0-9-]+$/.test(rawPartner)) {
+      if (!partnersMap.has(rawPartner)) {
+        partnersMap.set(rawPartner, {
+          key: rawPartner,
+          label: rawPartner,
+          captures: 0,
+          step2Unlocked: 0,
+          convertedAccounts: 0,
+        });
+      }
+      bumpBucket(partnersMap.get(rawPartner), step2, converted);
+    }
+  }
+
+  const finalize = (bucket) => {
+    const conversionRate =
+      bucket.captures > 0
+        ? Number(((bucket.convertedAccounts / bucket.captures) * 100).toFixed(1))
+        : 0;
+    return {
+      key: bucket.key,
+      ...(bucket.keyword ? { keyword: bucket.keyword } : {}),
+      label: bucket.label,
+      captures: bucket.captures,
+      step2Unlocked: bucket.step2Unlocked,
+      convertedAccounts: bucket.convertedAccounts,
+      registeredAccounts: bucket.convertedAccounts,
+      convertedUsers: bucket.convertedAccounts,
+      conversionRate,
+      conversionRatePct: conversionRate,
+    };
+  };
+
+  const sortBuckets = (list) =>
+    list.sort(
+      (a, b) =>
+        b.convertedAccounts - a.convertedAccounts ||
+        b.step2Unlocked - a.step2Unlocked ||
+        b.captures - a.captures
+    );
+
+  return {
+    reels: [...reelsMap.values()].map(finalize),
+    utmCampaigns: sortBuckets([...campaignsMap.values()].map(finalize)).slice(0, 25),
+    partners: sortBuckets([...partnersMap.values()].map(finalize)).slice(0, 30),
   };
 }
 
@@ -663,7 +828,7 @@ function buildOrphanedVenues(venueRows, demandRows) {
 
 async function verifyAdmin(req, url, anonKey, srKey) {
   if (authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) {
-    return { ok: true };
+    return { ok: true, userId: null, machine: true };
   }
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) {
@@ -682,6 +847,19 @@ async function verifyAdmin(req, url, anonKey, srKey) {
     .maybeSingle();
   if (pErr || !profile || (profile.is_admin !== true && !ADMIN_ROLES.has(profile.role))) {
     return { ok: false, status: 403, error: 'Forbidden - Admin Only' };
+  }
+  return { ok: true, userId: userData.user.id, machine: false };
+}
+
+async function ensureWriteSecondFactor(req, gate) {
+  if (gate?.machine === true || req.adminSecondFactor?.kind === 'machine') {
+    return { ok: true };
+  }
+  if (req.adminSecondFactor?.kind === 'mfa') {
+    return { ok: true };
+  }
+  if (req.adminSecondFactor && req.adminSecondFactor.kind === 'none' && gate?.userId) {
+    return verifyAdminSecondFactor(req, gate.userId);
   }
   return { ok: true };
 }
@@ -875,7 +1053,7 @@ async function handler(req, res) {
         adm
           .from('growth_captured_leads')
           .select(
-            'vertical, role_type, step_completed, parent_table_code, converted_user_id, utm_source, source_ref_code, dealer_referral_code, tool_config'
+            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, step_completed, parent_table_code, converted_user_id, utm_source, utm_campaign, utm_content, source_ref_code, dealer_referral_code, triage_status, whale_score, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(2000)
@@ -888,6 +1066,19 @@ async function handler(req, res) {
           .order('created_at', { ascending: false })
           .limit(1000)
       ).catch(() => ({ data: [], error: null }));
+
+      const cronHealthPromise = Promise.resolve(
+        adm
+          .from('cron_health_log')
+          .select('cron_name, last_run_at, last_status, last_duration_ms, error_message, metadata')
+          // in-list: bounded 4 growth cron job names
+          .in('cron_name', [...GROWTH_CRON_JOB_NAMES])
+          .limit(10)
+      ).catch(() => ({ data: [], error: null }));
+
+      const b2bOpportunitiesPromise = synthesizeFirstPartyB2BOpportunities(adm, { limit: 15 }).catch(
+        () => []
+      );
 
       const marketIndexPromise = loadGroupedMarketVenuesIndex(adm);
 
@@ -904,13 +1095,15 @@ async function handler(req, res) {
         social24hRes,
         roiAggregateRes,
         commentDmReceiptsRes,
+        cronHealthRes,
+        b2bOpportunities,
         marketVenuesIndex,
       ] = await Promise.all([
         q,
         adm
           .from('growth_captured_leads')
           .select(
-            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, triage_status, whale_score, tool_config, created_at'
+            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, utm_content, receipt_sent_at, triage_status, whale_score, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(250),
@@ -928,6 +1121,8 @@ async function handler(req, res) {
         social24hPromise,
         roiAggregatePromise,
         commentDmReceiptsPromise,
+        cronHealthPromise,
+        b2bOpportunitiesPromise,
         marketIndexPromise,
       ]);
 
@@ -1065,6 +1260,96 @@ async function handler(req, res) {
         socialLeads: leads,
         commentDmReceipts,
       });
+      const attributionMatrix = buildAttributionMatrix(roiSourceRows);
+
+      const slaCandidateMap = new Map();
+      for (const r of [...captured, ...roiSourceRows]) {
+        if (r?.id && !slaCandidateMap.has(r.id)) slaCandidateMap.set(r.id, r);
+      }
+      const slaEscalations = computeWhaleSlaEscalations([...slaCandidateMap.values()], {
+        nowMs: Date.now(),
+        ownerUserId: OWNER_USER_ID,
+      });
+
+      const rawCronRows =
+        !cronHealthRes?.error && Array.isArray(cronHealthRes?.data) ? cronHealthRes.data : [];
+      const cronRowByName = new Map();
+      for (const cRow of rawCronRows) {
+        if (cRow?.cron_name) cronRowByName.set(String(cRow.cron_name), cRow);
+      }
+      const cronHealth = GROWTH_CRON_JOB_NAMES.map((cronName) => {
+        const row = cronRowByName.get(cronName) || null;
+        const isHealthy = row?.last_status === 'success';
+        return {
+          cronName,
+          jobName: cronName,
+          key: cronName,
+          ok: Boolean(row && isHealthy),
+          ready: Boolean(row && isHealthy),
+          lastRunAt: row?.last_run_at || null,
+          lastStatus: row?.last_status || 'no_telemetry',
+          status: row?.last_status || null,
+          lastDurationMs: row?.last_duration_ms ?? null,
+          errorMessage: row?.error_message || null,
+          metadata: row?.metadata || null,
+        };
+      });
+      const cronHealthByJob = Object.fromEntries(cronHealth.map((item) => [item.cronName, item]));
+      const harvesterCronRow = cronRowByName.get('growth-lead-harvester') || null;
+      const harvesterMeta =
+        harvesterCronRow?.metadata && typeof harvesterCronRow.metadata === 'object'
+          ? harvesterCronRow.metadata
+          : null;
+      const social24hBySource = {
+        app_store: 0,
+        stackexchange: 0,
+        hackernews: 0,
+        rss_feed: 0,
+        reddit: 0,
+      };
+      for (const l of leads) {
+        if (!l?.created_at || l.created_at < since24hIso) continue;
+        if (l.source_kind === 'rss_feed') social24hBySource.rss_feed += 1;
+        else if (l.platform === 'app_store') social24hBySource.app_store += 1;
+        else if (l.platform === 'stackexchange') social24hBySource.stackexchange += 1;
+        else if (l.platform === 'hackernews') social24hBySource.hackernews += 1;
+        else if (l.platform === 'reddit') social24hBySource.reddit += 1;
+      }
+      const rawSourceMeta =
+        harvesterMeta?.sourceTelemetry && typeof harvesterMeta.sourceTelemetry === 'object'
+          ? harvesterMeta.sourceTelemetry
+          : null;
+      const enrichedSources = {};
+      for (const srcKey of ['app_store', 'stackexchange', 'hackernews', 'rss_feed', 'reddit']) {
+        const prev = rawSourceMeta?.[srcKey] && typeof rawSourceMeta[srcKey] === 'object'
+          ? rawSourceMeta[srcKey]
+          : {};
+        const count24h = Math.max(Number(prev.accepted || 0), social24hBySource[srcKey] || 0);
+        enrichedSources[srcKey] = {
+          fetched: Number(prev.fetched || 0),
+          accepted: Number(prev.accepted || 0),
+          count24h,
+          yield24h: count24h,
+          count: count24h,
+          httpStatus: prev.httpStatus ?? null,
+          status: prev.status || (harvesterCronRow ? 'ok' : 'no_telemetry'),
+          error: prev.error || null,
+          durationMs: Number(prev.durationMs || 0),
+          zeroYieldAnomaly: Boolean(prev.zeroYieldAnomaly),
+          lastSuccessAt:
+            prev.lastSuccessAt ||
+            (prev.status === 'ok' ? harvesterMeta?.recordedAt || harvesterCronRow?.last_run_at : null) ||
+            null,
+        };
+      }
+      const harvesterTelemetry = {
+        recordedAt: harvesterMeta?.recordedAt || harvesterCronRow?.last_run_at || null,
+        harvestedCount: Number(harvesterMeta?.harvestedCount ?? 0),
+        upsertedCount: Number(harvesterMeta?.upsertedCount ?? 0),
+        zeroYieldCanary: Boolean(harvesterMeta?.zeroYieldCanary),
+        sourceTelemetry: rawSourceMeta || enrichedSources,
+        sources: enrichedSources,
+      };
 
       // Merge authenticated creator cards + unauthenticated creator funnel captures
       const creatorByCode = new Map();
@@ -1175,6 +1460,12 @@ async function handler(req, res) {
         duplicateGroups,
         venueDemand: demand,
         orphanedVenues,
+        b2bOpportunities,
+        cronHealth,
+        cronHealthByJob,
+        harvesterTelemetry,
+        attributionMatrix,
+        slaEscalations,
         webhookHealth,
         webhookDiagnostics,
         roiLeaderboard,
@@ -1213,6 +1504,77 @@ async function handler(req, res) {
 
       if (body.action === 'export_captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, body.vertical || '');
+      }
+
+      if (body.action === 'send_direct_followup') {
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) {
+          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        }
+        const leadId = String(body.leadId || body.id || '').trim();
+        if (!UUID_RE.test(leadId)) {
+          return res.status(400).json({ error: 'Valid Captured Lead UUID Is Required.' });
+        }
+        const adminUserId = req.adminSecondFactor?.userId || gate.userId || 'admin';
+        const delivery = await sendDirectGrowthLeadFollowup(adm, {
+          leadId,
+          channel: body.channel,
+          message: body.message,
+          subject: body.subject || null,
+          adminUserId,
+        });
+        if (!delivery.ok) {
+          return res.status(delivery.status || 500).json({
+            error: delivery.error || 'Failed To Deliver Follow-Up.',
+            ...(delivery.suppressed ? { suppressed: true } : {}),
+          });
+        }
+        return res.status(200).json({
+          ok: true,
+          followup: delivery.followup,
+          triageStatus: delivery.triageStatus,
+          lead: delivery.lead,
+        });
+      }
+
+      if (body.action === 'trigger_morning_playbook') {
+        const dryRun = Boolean(body.dryRun);
+        if (!dryRun) {
+          const mfaGate = await ensureWriteSecondFactor(req, gate);
+          if (!mfaGate.ok) {
+            return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+          }
+        }
+        const result = await runMorningGrowthOutreachPlaybook(adm, {
+          dryRun,
+          force: true,
+        });
+        return res.status(result.ok ? 200 : 500).json({
+          ...result,
+          ok: Boolean(result.ok),
+          action: 'trigger_morning_playbook',
+          dryRun,
+        });
+      }
+
+      if (body.action === 'trigger_hourly_harvester') {
+        const dryRun = Boolean(body.dryRun);
+        if (!dryRun) {
+          const mfaGate = await ensureWriteSecondFactor(req, gate);
+          if (!mfaGate.ok) {
+            return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+          }
+        }
+        const result = await runHourlyPublicLeadHarvesterAndDigest(adm, {
+          dryRun,
+          force: true,
+        });
+        return res.status(result.ok ? 200 : 500).json({
+          ...result,
+          ok: Boolean(result.ok),
+          action: 'trigger_hourly_harvester',
+          dryRun,
+        });
       }
 
       if (body.action === 'coalesce_duplicate_leads') {
@@ -1616,6 +1978,10 @@ async function handler(req, res) {
           rejected.push({ index: idx, reason: 'Missing rawText, valid http(s) postUrl, or authorHandle' });
           continue;
         }
+        if (isAgilePlanningPokerNoise(rawText)) {
+          rejected.push({ index: idx, authorHandle, reason: 'Rejected Agile planning poker / Scrum estimation noise' });
+          continue;
+        }
 
         const normalizedHandle = normalizeHandle(authorHandle);
         if (suppressedHandles.has(normalizedHandle)) {
@@ -1713,7 +2079,7 @@ async function handler(req, res) {
           language,
           platform: dbPlatform,
           source_kind: ALLOWED_SOCIAL_SOURCE_KINDS.includes(rawSourceKind)
-            ? rawSourceKind
+            ? toDbSocialSourceKind(rawSourceKind)
             : 'post',
           author_handle: authorHandle,
           normalized_handle: normalizedHandle,

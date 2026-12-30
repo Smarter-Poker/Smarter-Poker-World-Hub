@@ -99,7 +99,76 @@ export default function StartCharityPokerPage() {
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [exportHostPin, setExportHostPin] = useState('');
+  const [exportSponsorsBusy, setExportSponsorsBusy] = useState(false);
+  const [exportSponsorsMsg, setExportSponsorsMsg] = useState('');
+  const [exportSponsorsErr, setExportSponsorsErr] = useState('');
   const hydratedCodeRef = useRef('');
+
+  const resolvedCharitySlug = useMemo(() => {
+    if (charityEventUrl) {
+      const m = /\/charity\/([a-z0-9-]{2,80})/i.exec(charityEventUrl);
+      if (m?.[1]) return m[1].toLowerCase();
+    }
+    const qSlug = typeof router.query?.slug === 'string' ? router.query.slug.trim().toLowerCase() : '';
+    return /^[a-z0-9-]{2,80}$/.test(qSlug) ? qSlug : '';
+  }, [charityEventUrl, router.query?.slug]);
+
+  const handleExportCharitySponsorsCsv = async () => {
+    if (!resolvedCharitySlug && !tableCode) return;
+    setExportSponsorsBusy(true);
+    setExportSponsorsErr('');
+    setExportSponsorsMsg('');
+    try {
+      const res = await fetch('/api/growth/charity-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'export_sponsors_csv',
+          slug: resolvedCharitySlug || undefined,
+          code: tableCode || undefined,
+          captureToken: captureToken || undefined,
+          hostPin: exportHostPin.trim() || undefined,
+        }),
+      });
+      const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        setExportSponsorsErr(
+          errBody?.error || 'Publish Your Charity Page Or Enter Valid Host PIN To Export Sponsor CSV.'
+        );
+        return;
+      }
+      let csvText = '';
+      if (contentType.includes('text/csv')) {
+        csvText = await res.text();
+      } else {
+        const body = await res.json().catch(() => ({}));
+        if (!body?.ok && !body?.csv) {
+          setExportSponsorsErr(body?.error || 'Could Not Export 501(c)(3) Sponsor & Pledge CSV.');
+          return;
+        }
+        csvText = String(body.csv || '');
+      }
+      const fileSlug = resolvedCharitySlug || (tableCode ? tableCode.toLowerCase() : 'event');
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `charity-sponsors-${fileSlug}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setExportSponsorsMsg(`Downloaded charity-sponsors-${fileSlug}.csv`);
+    } catch {
+      setExportSponsorsErr('Network Error Exporting 501(c)(3) Sponsor & Pledge CSV.');
+    } finally {
+      setExportSponsorsBusy(false);
+    }
+  };
 
   const boardPacketQrSvg = useMemo(() => {
     const targetUrl =
@@ -2016,6 +2085,81 @@ export default function StartCharityPokerPage() {
                       </a>
                     </div>
                   </form>
+
+                  {/* HOST-AUTHENTICATED 501(C)(3) SPONSOR & PLEDGE CSV EXPORT */}
+                  {(resolvedCharitySlug || tableCode) ? (
+                    <div
+                      data-testid="charity-start-sponsors-csv-card"
+                      style={{
+                        background: '#081121',
+                        border: '1px solid rgba(56, 189, 248, 0.38)',
+                        borderRadius: '16px',
+                        padding: '16px',
+                        display: 'grid',
+                        gap: '10px',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                      }}
+                    >
+                      <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#38bdf8' }}>
+                        {'501(c)(3) Donor Receipt & Sponsor Accounting Ledger Export'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          value={exportHostPin}
+                          onChange={(e) => setExportHostPin(e.target.value)}
+                          placeholder="Host PIN (Optional When Unlocked)"
+                          aria-label="Host PIN For Accounting CSV Export"
+                          style={{
+                            flex: '1 1 180px',
+                            minWidth: 0,
+                            maxWidth: '100%',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(148, 184, 224, 0.28)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '16px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={exportSponsorsBusy}
+                          onClick={() => void handleExportCharitySponsorsCsv()}
+                          data-testid="export-charity-sponsors-csv-btn"
+                          style={{
+                            minHeight: '44px',
+                            padding: '0 16px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.5)',
+                            background: '#1d4ed8',
+                            color: '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: exportSponsorsBusy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {exportSponsorsBusy
+                            ? 'Exporting CSV...'
+                            : 'Export 501(c)(3) Sponsor & Pledge CSV'}
+                        </button>
+                      </div>
+                      {exportSponsorsErr ? (
+                        <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                          {exportSponsorsErr}
+                        </div>
+                      ) : null}
+                      {exportSponsorsMsg ? (
+                        <div role="status" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                          {exportSponsorsMsg}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               )}
             </section>

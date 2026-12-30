@@ -57,6 +57,8 @@ export const ALLOWED_PLATFORMS = Object.freeze([
   'twitch',
   'kick',
   'reddit',
+  'stackexchange',
+  'hackernews',
   'meetup',
   'eventbrite',
   'app_store',
@@ -82,6 +84,8 @@ export const ALLOWED_SOCIAL_SOURCE_KINDS = Object.freeze([
   'group_post',
   'listing',
   'review',
+  'qa_question',
+  'venue_b2b',
   'inbound_comment',
   'inbound_keyword',
   'rss_feed',
@@ -492,6 +496,8 @@ export function normalizeHandle(rawHandle) {
     .toLowerCase()
     .replace(/^@+/, '')
     .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|twitch|kick|reddit|linkedin|x|twitter)\.com\/(u\/|user\/|in\/|company\/|@)?/i, '')
+    .replace(/^https?:\/\/([a-z0-9-]+\.)?stackexchange\.com\/users\/\d+\/?/i, '')
+    .replace(/^https?:\/\/news\.ycombinator\.com\/user\?id=/i, '')
     .replace(/^https?:\/\/(www\.)?kick\.com\//i, '')
     .replace(/[/?#].*$/, '')
     .replace(/[^a-z0-9._-]/g, '');
@@ -745,6 +751,13 @@ export function verifyVerbatimQuotes(rawText, { problem = [], wish = [], objecti
   };
 }
 
+export const AGILE_PLANNING_POKER_NOISE_RE =
+  /\b(planning\s+poker|scrum|jira|sprint\s+planning|story\s+points)\b/i;
+
+export function isAgilePlanningPokerNoise(rawText = '') {
+  return AGILE_PLANNING_POKER_NOISE_RE.test(String(rawText || ''));
+}
+
 const COMPETITOR_RE = /\b(pokeratlas|bravo\s*poker|meetup|pokerrrr\s*2?|clubgg|pokerbros|pppoker|pokernow|eventbrite)\b/i;
 const ORGANIZER_RE = /\b(host|hosting|running|organizing|organizer|fundraiser|501c3|nonprofit|charity|club\s*owner|card\s*room|bar\s*league|casino\s*night|rental|president|commissioner|torneo\s*benefico|torneio\s*beneficente|organizar)\b/i;
 const PARTNER_RE = /\b(casino\s*(party|night|event)\s*rental|table\s*rental|bar\s*poker\s*league|tavern\s*poker|traveling\s*dealer|aluguel\s*de\s*mesas)\b/i;
@@ -779,6 +792,9 @@ export function detectSocialLeadUrgency({
   };
 
   const raw = String(text || '').trim();
+  if (AGILE_PLANNING_POKER_NOISE_RE.test(raw)) {
+    return standard;
+  }
   const normalized = raw
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -852,6 +868,16 @@ export function scoreSocialLead({
   let score = cfg.baseWhaleScore;
   let tier = cfg.defaultTier;
   const text = String(rawText || '');
+
+  if (AGILE_PLANNING_POKER_NOISE_RE.test(text)) {
+    return {
+      whaleScore: 0,
+      leadTier: 'rejected_noise',
+      urgencyTier: 'standard',
+      urgencyBoost: 0,
+      isRejectedNoise: true,
+    };
+  }
 
   if (PARTNER_RE.test(text) || vertical === 'casino_vendors') {
     score = Math.max(score, 92);
@@ -1423,11 +1449,14 @@ export function computeLeaguePlayoffCutline(standings = [], qualifyingSpots = 9)
     const pointsFromCutline = inPlayoffPosition
       ? rowPoints - cutlinePoints
       : cutlinePoints - rowPoints + 1;
+    const { claimed_user_id: _omitClaimedUid, ...publicRow } = row;
+    void _omitClaimedUid;
     return {
-      ...row,
+      ...publicRow,
       rank,
       inPlayoffPosition,
       pointsFromCutline,
+      isClaimed: Boolean(row.isClaimed || row.claimed_at),
     };
   });
 
@@ -2322,6 +2351,8 @@ const DB_ALLOWED_PLATFORMS = new Set([
   'tiktok',
   'youtube',
   'reddit',
+  'stackexchange',
+  'hackernews',
   'meetup',
   'eventbrite',
   'app_store',
@@ -2331,6 +2362,25 @@ const DB_ALLOWED_PLATFORMS = new Set([
   'twitch',
   'kick',
   'web',
+]);
+
+export const DB_ALLOWED_SOURCE_KINDS = new Set([
+  'post',
+  'comment',
+  'group_post',
+  'listing',
+  'review',
+  'qa_question',
+  'venue_b2b',
+  'inbound_comment',
+  'inbound_keyword',
+  'rss_feed',
+  'charity_calendar',
+  'event_feed',
+  'streamer_directory',
+  'bar_prospect',
+  'youtube_comment',
+  'manual',
 ]);
 
 export function toDbGrowthVertical(vertical) {
@@ -2350,6 +2400,12 @@ export function toDbSocialPlatform(platform) {
   if (clean === 'twitter') return 'x';
   if (DB_ALLOWED_PLATFORMS.has(clean)) return clean;
   return 'web';
+}
+
+export function toDbSocialSourceKind(sourceKind) {
+  const clean = String(sourceKind || '').trim().toLowerCase();
+  if (DB_ALLOWED_SOURCE_KINDS.has(clean)) return clean;
+  return 'post';
 }
 
 export function parseSocialLeadMeta(adminNotesRaw) {
@@ -2493,6 +2549,8 @@ export function projectCapturedLeadRow(row) {
     merged_into_lead_id: tc.mergedIntoLeadId ?? null,
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
+    inbound_sms_replies: Array.isArray(tc.inboundSmsReplies) ? tc.inboundSmsReplies : [],
+    outbound_followups: Array.isArray(tc.outboundFollowups) ? tc.outboundFollowups : [],
   };
 }
 

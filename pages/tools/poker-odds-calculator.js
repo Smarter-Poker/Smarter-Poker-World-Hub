@@ -15,6 +15,7 @@ import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOf
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import ProductVideo from '../../src/components/seo/ProductVideo';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
 import { useRouter } from 'next/router';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -104,6 +105,11 @@ export default function PokerOddsCalculatorLander() {
                         variant="calculator-pro"
                         context="tools-poker-odds-calculator"
                         redirectPath="/tools/poker-odds-calculator"
+                    />
+                    <GrowthContextualSeoBridge
+                        kind="tool"
+                        slug="poker-odds-calculator"
+                        title="Poker Odds Calculator"
                     />
                     <CitationBacklinkBox
                         title="Poker Odds Calculator"

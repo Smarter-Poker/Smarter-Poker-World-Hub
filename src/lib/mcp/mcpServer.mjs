@@ -127,11 +127,15 @@ import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold 
 import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
 import {
+  ALLOWED_VERTICALS,
   BAR_LEAGUE_POINTS_SCALE,
+  VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateBarLeaguePlan,
   calculateCharityPlan,
+  calculateHomeGamePlan,
   calculateLeaguePoints,
+  generateTableCode,
 } from '../growth/pokerLeadEngine.mjs';
 import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
@@ -170,7 +174,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 87 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 88 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -3083,6 +3087,79 @@ export const MCP_TOOLS = [
         limit: {
           type: 'number',
           description: 'Maximum leagues to return (1-50, default 20).',
+        },
+      },
+    },
+  },
+  {
+    name: 'generate_recurring_game_night_kit',
+    description: 'Generate a deterministic recurring poker game-night organizer kit across any of the 8 Smarter.Poker verticals (home_games, bar_leagues, charities, poker_clubs, college_corporate, casino_vendors, creators, online_players), including a TDA blind structure preview, balanced multi-table seat draw, recurring RFC 5545 .ics calendar subscription URL, printable 4-Up QR Table-Tent URL, Rainout Rescue Club Arena backup URL, WhatsApp/iMessage Roll-Call Blast text, and 1-click /start/<vertical> organizer launch URL.',
+    annotations: {
+      title: 'Generate Recurring Poker Game-Night Organizer Kit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        vertical: {
+          type: 'string',
+          enum: [
+            'home_games',
+            'bar_leagues',
+            'charities',
+            'poker_clubs',
+            'college_corporate',
+            'casino_vendors',
+            'creators',
+            'online_players',
+          ],
+          description: 'Organizer vertical (default "home_games").',
+          default: 'home_games',
+        },
+        gameTitle: {
+          type: 'string',
+          description: 'Optional recurring game or league title (for example "Thursday Neighborhood Holdem").',
+        },
+        expectedPlayers: {
+          type: 'number',
+          description: 'Expected players per night (2-500, default 9).',
+          minimum: 2,
+          maximum: 500,
+          default: 9,
+        },
+        maxSeatsPerTable: {
+          type: 'number',
+          description: 'Maximum seats per poker table for balanced multi-table seating (6-10, default 9).',
+          minimum: 6,
+          maximum: 10,
+          default: 9,
+        },
+        buyInDollars: {
+          type: 'number',
+          description: 'Optional buy-in or suggested donation in USD (default 40; use 0 for free pub leagues).',
+          default: 40,
+        },
+        recurrence: {
+          type: 'string',
+          enum: ['weekly', 'biweekly', 'monthly'],
+          description: 'Recurring schedule cadence: weekly, biweekly, or monthly (default "weekly").',
+          default: 'weekly',
+        },
+        dayOfWeek: {
+          type: 'string',
+          description: 'Optional recurring day of week (for example "Thursday" or "Friday").',
+        },
+        playerNames: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional roster of player names for an instant balanced multi-table seat draw.',
+        },
+        tableCode: {
+          type: 'string',
+          description: 'Optional existing Smarter.Poker table code (for example HG-LIVE01 or BL-SEASON); generates a preview code when omitted.',
         },
       },
     },
@@ -9934,6 +10011,200 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         leagues,
         directoryUrls,
         obsOverlayGuide,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'generate_recurring_game_night_kit': {
+      const rawVertical = String(args?.vertical || 'home_games').trim().toLowerCase();
+      const verticalAliases = {
+        home_game: 'home_games',
+        'home-game': 'home_games',
+        bar_league: 'bar_leagues',
+        'bar-league': 'bar_leagues',
+        charity: 'charities',
+        'charity-poker': 'charities',
+        poker_club: 'poker_clubs',
+        'poker-club': 'poker_clubs',
+        campus_league: 'college_corporate',
+        'campus-league': 'college_corporate',
+        casino_vendor: 'casino_vendors',
+        'casino-vendor': 'casino_vendors',
+        creator: 'creators',
+        online_player: 'online_players',
+        'play-online': 'online_players',
+      };
+      const resolvedVertical = ALLOWED_VERTICALS.includes(rawVertical)
+        ? rawVertical
+        : (verticalAliases[rawVertical] || 'home_games');
+      const cfg = VERTICAL_CONFIG[resolvedVertical] || VERTICAL_CONFIG.home_games;
+
+      const rawRecurrence = String(args?.recurrence || 'weekly').trim().toLowerCase();
+      const cleanRecurrence = ['weekly', 'biweekly', 'monthly'].includes(rawRecurrence)
+        ? rawRecurrence
+        : 'weekly';
+
+      const rawDay = String(args?.dayOfWeek ?? args?.day_of_week ?? '').trim();
+      const dayLookup = {
+        monday: 'Monday',
+        mon: 'Monday',
+        tuesday: 'Tuesday',
+        tue: 'Tuesday',
+        tues: 'Tuesday',
+        wednesday: 'Wednesday',
+        wed: 'Wednesday',
+        thursday: 'Thursday',
+        thu: 'Thursday',
+        thur: 'Thursday',
+        thurs: 'Thursday',
+        friday: 'Friday',
+        fri: 'Friday',
+        saturday: 'Saturday',
+        sat: 'Saturday',
+        sunday: 'Sunday',
+        sun: 'Sunday',
+      };
+      const cleanDayOfWeek = dayLookup[rawDay.toLowerCase()] || (rawDay ? rawDay.slice(0, 24) : 'Thursday');
+
+      const rawNames = Array.isArray(args?.playerNames ?? args?.player_names)
+        ? (args.playerNames ?? args.player_names)
+        : [];
+      const cleanedPlayerNames = rawNames
+        .map((n) => String(n ?? '').replace(/[\u2013\u2014]/g, '-').trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 500);
+
+      const parsedExpected = Number(args?.expectedPlayers ?? args?.expected_players);
+      const baseExpected = Number.isFinite(parsedExpected)
+        ? Math.max(2, Math.min(500, Math.round(parsedExpected)))
+        : 9;
+      const expectedPlayers = Math.max(baseExpected, Math.min(500, cleanedPlayerNames.length || baseExpected));
+
+      const parsedMaxSeats = Number(args?.maxSeatsPerTable ?? args?.max_seats_per_table);
+      const maxSeatsPerTable = Number.isFinite(parsedMaxSeats)
+        ? Math.max(6, Math.min(10, Math.round(parsedMaxSeats)))
+        : 9;
+
+      const parsedBuyIn = Number(args?.buyInDollars ?? args?.buy_in_dollars);
+      const buyInDollars = Number.isFinite(parsedBuyIn)
+        ? Math.max(0, Math.min(10000, Math.round(parsedBuyIn)))
+        : (resolvedVertical === 'bar_leagues' ? 0 : 40);
+
+      const rawCode = String(args?.tableCode ?? args?.table_code ?? '').trim().toUpperCase();
+      const validExistingCode = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16}$/i.test(rawCode)
+        ? rawCode
+        : '';
+      const resolvedTableCode = validExistingCode || generateTableCode(resolvedVertical);
+
+      const rawTitle = String(args?.gameTitle ?? args?.game_title ?? '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 120);
+      const recurrenceLabel =
+        cleanRecurrence === 'biweekly'
+          ? 'Biweekly'
+          : cleanRecurrence === 'monthly'
+            ? 'Monthly'
+            : 'Weekly';
+      const gameTitle = rawTitle || `${recurrenceLabel} ${cleanDayOfWeek} ${cfg.label} (${resolvedTableCode})`;
+
+      const targetHours =
+        resolvedVertical === 'bar_leagues' ||
+        resolvedVertical === 'college_corporate' ||
+        resolvedVertical === 'creators' ||
+        resolvedVertical === 'online_players'
+          ? 2.5
+          : 3.5;
+      const smallestChip =
+        buyInDollars >= 100 || resolvedVertical === 'charities' || resolvedVertical === 'poker_clubs'
+          ? 100
+          : 25;
+      const planCalc = calculateHomeGamePlan({
+        players: Math.min(180, expectedPlayers),
+        buyIn: Math.max(5, buyInDollars || 20),
+        durationHours: targetHours,
+        smallestChip,
+        rebuysExpected: buyInDollars > 0 ? Math.round(Math.min(180, expectedPlayers) * 0.3) : 0,
+      });
+      const tablesNeeded = Math.max(1, Math.ceil(expectedPlayers / maxSeatsPerTable));
+
+      const initialAssignments = cleanedPlayerNames.map((displayName, idx) => ({
+        playerKey: `player-${idx + 1}-${displayName.toLowerCase().replace(/[^a-z0-9]+/g, '') || idx + 1}`,
+        displayName,
+        tableNumber: Math.floor(idx / maxSeatsPerTable) + 1,
+        seatNumber: (idx % maxSeatsPerTable) + 1,
+      }));
+      const seatDraw = assignAndBalanceMultiTableSeats({
+        existingAssignments: initialAssignments,
+        maxPerTable: maxSeatsPerTable,
+      });
+
+      const encodedCode = encodeURIComponent(resolvedTableCode);
+      const icsSubscriptionUrl = `${base}/api/calendar/charity-event.ics?code=${encodedCode}&recurrence=${encodeURIComponent(cleanRecurrence)}`;
+      const printable4UpTableTentUrl = `${base}/table-tent/${encodedCode}?layout=4up`;
+      const rainoutRescueClubArenaUrl = `${base}/hub/club-arena?rescue=1&table=${encodedCode}&horses=1`;
+      const organizerLaunchUrl = `${base}${cfg.startPath}`;
+      const tableCheckInUrl = `${base}/table-scan/${encodedCode}`;
+      const tvClockUrl = `${base}/tv/${encodedCode}`;
+      const leaderboardUrl = `${base}/league/${encodedCode}`;
+
+      const buyInLabel = buyInDollars > 0 ? `$${buyInDollars} Buy-In` : 'No-Cost Entry';
+      const rollCallBlastText = [
+        `${gameTitle} (${recurrenceLabel} ${cleanDayOfWeek}s | ${buyInLabel})`,
+        `Seats Open: ${expectedPlayers} (${tablesNeeded}x ${maxSeatsPerTable}-Max Balanced Table${tablesNeeded === 1 ? '' : 's'})`,
+        `Claim Your Seat & Live Pocket Blind Clock: ${tableCheckInUrl}`,
+        `Add ${recurrenceLabel} Calendar Reminder (.ics): ${icsSubscriptionUrl}`,
+        `Weather / Travel Backup Online Table: ${rainoutRescueClubArenaUrl}`,
+      ].join('\n');
+
+      const blindStructurePreview = {
+        targetDurationHours: targetHours,
+        tablesNeeded,
+        maxSeatsPerTable,
+        startingStack: planCalc.startingStack,
+        levelMinutes: planCalc.levelMinutes,
+        chipsPerPlayer: planCalc.chipsPerPlayer,
+        blindLevels: planCalc.blindLevels,
+        projectedPrizePoolDollars: buyInDollars > 0 ? planCalc.totalPrizePool : 0,
+        payouts: buyInDollars > 0 ? planCalc.payouts : [],
+      };
+
+      const urls = {
+        organizerLaunchUrl,
+        icsSubscriptionUrl,
+        printable4UpTableTentUrl,
+        rainoutRescueClubArenaUrl,
+        tableCheckInUrl,
+        tvClockUrl,
+        leaderboardUrl,
+      };
+
+      const payload = {
+        tool: 'Smarter.Poker Recurring Poker Game-Night Organizer Kit',
+        vertical: resolvedVertical,
+        verticalLabel: cfg.label,
+        tableCode: resolvedTableCode,
+        isPreviewCode: !validExistingCode,
+        gameTitle,
+        expectedPlayers,
+        maxSeatsPerTable,
+        tablesNeeded,
+        buyInDollars,
+        recurrence: cleanRecurrence,
+        dayOfWeek: cleanDayOfWeek,
+        blindStructurePreview,
+        seatDraw,
+        icsSubscriptionUrl,
+        printable4UpTableTentUrl,
+        rainoutRescueClubArenaUrl,
+        organizerLaunchUrl,
+        tableCheckInUrl,
+        tvClockUrl,
+        leaderboardUrl,
+        urls,
+        rollCallBlastText,
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],

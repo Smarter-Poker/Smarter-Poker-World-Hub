@@ -46,6 +46,7 @@ import {
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { PENDING_PROMO_KEY, PENDING_REFERRAL_KEY, redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { capturePendingGrowthFromQuery, readPendingGrowthContext } from '../../src/lib/auth/pendingSignupCodes.mjs';
 import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
@@ -501,6 +502,9 @@ export default function AuthCallback() {
                     // Player handle they can change in Edit Profile.
                     const username = meta.poker_alias || meta.preferred_username || null;
                     const storedDealerReferralCode = readStoredGrowthPartnerCode();
+                    const pendingGrowth = typeof capturePendingGrowthFromQuery === 'function'
+                        ? capturePendingGrowthFromQuery(router.query)
+                        : {};
 
                     const resp = await fetch('/api/auth/ensure-profile', {
                         method: 'POST',
@@ -516,6 +520,9 @@ export default function AuthCallback() {
                             avatar_url: meta.avatar_url || meta.picture || null,
                             metadata: meta,
                             ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
+                            ...(pendingGrowth.tableCode ? { tableCode: pendingGrowth.tableCode } : {}),
+                            ...(pendingGrowth.sourceRefCode ? { sourceRefCode: pendingGrowth.sourceRefCode } : {}),
+                            ...(pendingGrowth.playerName ? { playerName: pendingGrowth.playerName } : {}),
                             // Defer owner signup alert until Step 6.4 UTM attribution and
                             // Step 6.6 / signup-details club-invite settlement finish so
                             // club-invited OAuth signups never trigger a false "No Club Joined" alert.
@@ -947,6 +954,7 @@ export default function AuthCallback() {
                     if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
                     if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !expectedReferral && session?.access_token) {
                         const storedDealerReferralCode = readStoredGrowthPartnerCode();
+                        const pendingGrowth = typeof readPendingGrowthContext === 'function' ? readPendingGrowthContext() : {};
                         fetch('/api/auth/ensure-profile', {
                             method: 'POST',
                             keepalive: true,
@@ -954,6 +962,9 @@ export default function AuthCallback() {
                             body: JSON.stringify({
                                 user_id: user.id,
                                 ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
+                                ...(pendingGrowth.tableCode ? { tableCode: pendingGrowth.tableCode } : {}),
+                                ...(pendingGrowth.sourceRefCode ? { sourceRefCode: pendingGrowth.sourceRefCode } : {}),
+                                ...(pendingGrowth.playerName ? { playerName: pendingGrowth.playerName } : {}),
                             }),
                         }).catch(() => null);
                     }
@@ -962,6 +973,7 @@ export default function AuthCallback() {
                 }
                 if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !claimAttempted && session?.access_token) {
                     const storedDealerReferralCode = readStoredGrowthPartnerCode();
+                    const pendingGrowth = typeof readPendingGrowthContext === 'function' ? readPendingGrowthContext() : {};
                     fetch('/api/auth/ensure-profile', {
                         method: 'POST',
                         keepalive: true,
@@ -969,6 +981,9 @@ export default function AuthCallback() {
                         body: JSON.stringify({
                             user_id: user.id,
                             ...(storedDealerReferralCode ? { dealerReferralCode: storedDealerReferralCode } : {}),
+                            ...(pendingGrowth.tableCode ? { tableCode: pendingGrowth.tableCode } : {}),
+                            ...(pendingGrowth.sourceRefCode ? { sourceRefCode: pendingGrowth.sourceRefCode } : {}),
+                            ...(pendingGrowth.playerName ? { playerName: pendingGrowth.playerName } : {}),
                         }),
                     }).catch(() => null);
                 }

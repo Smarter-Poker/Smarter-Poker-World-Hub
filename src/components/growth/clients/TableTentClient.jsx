@@ -43,9 +43,11 @@ const TDA_FLOOR_RULES_BY_LANG = Object.freeze({
 export default function PrintableTableTentPage({
   initialCode = 'HG-LIVE01',
   initialLang = 'en',
+  initialLayout = 'single',
 }) {
   const router = useRouter();
   const [lang, setLang] = useState(normalizeGrowthLang(initialLang));
+  const [layout, setLayout] = useState(initialLayout === '4up' ? '4up' : 'single');
   const [table, setTable] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,6 +55,9 @@ export default function PrintableTableTentPage({
   const [cobrandSubtitle, setCobrandSubtitle] = useState('');
   const [packetTableCount, setPacketTableCount] = useState(1);
   const [includeTdaPlacard, setIncludeTdaPlacard] = useState(true);
+  const [guestWifiSsid, setGuestWifiSsid] = useState('');
+  const [guestWifiPassword, setGuestWifiPassword] = useState('');
+  const [houseRuleNote, setHouseRuleNote] = useState('');
 
   const rawCode =
     typeof router.query.code === 'string' && router.query.code.trim()
@@ -102,6 +107,11 @@ export default function PrintableTableTentPage({
     if (router.query.mode === 'sms') {
       setQrMode('sms');
     }
+    if (router.query.layout === '4up') {
+      setLayout('4up');
+    } else if (router.query.layout === 'single') {
+      setLayout('single');
+    }
     if (typeof router.query.tables === 'string' && /^\d+$/.test(router.query.tables.trim())) {
       const count = Math.max(1, Math.min(30, Number(router.query.tables.trim())));
       setPacketTableCount(count);
@@ -116,10 +126,21 @@ export default function PrintableTableTentPage({
     router.query.lang,
     router.query.brand,
     router.query.mode,
+    router.query.layout,
     router.query.tables,
     rawCode,
     fetchTableDetails,
   ]);
+
+  const selectLayout = (nextLayout) => {
+    const cleanLayout = nextLayout === '4up' ? '4up' : 'single';
+    setLayout(cleanLayout);
+    if (!router.isReady) return;
+    const nextQuery = { ...router.query };
+    if (cleanLayout === '4up') nextQuery.layout = '4up';
+    else delete nextQuery.layout;
+    router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
+  };
 
   const selectLanguage = (nextCode) => {
     const norm = normalizeGrowthLang(nextCode);
@@ -177,6 +198,19 @@ export default function PrintableTableTentPage({
     }
   }, [activeQrPayload]);
 
+  const compactQrSvg = useMemo(() => {
+    try {
+      return renderQrSvgString(activeQrPayload, {
+        margin: 3,
+        pixelSize: 152,
+        darkColor: '#060d1a',
+        lightColor: '#ffffff',
+      });
+    } catch {
+      return '';
+    }
+  }, [activeQrPayload]);
+
   const displayTitle =
     table?.title ||
     tr(
@@ -196,6 +230,22 @@ export default function PrintableTableTentPage({
   const packetNumbers = useMemo(
     () => Array.from({ length: safePacketCount }, (_, idx) => idx + 1),
     [safePacketCount]
+  );
+
+  const fourUpSheetPages = useMemo(() => {
+    const items =
+      safePacketCount <= 1
+        ? [1, 2, 3, 4]
+        : Array.from({ length: Math.ceil(safePacketCount / 4) * 4 }, (_, idx) => (idx % safePacketCount) + 1);
+    const pages = [];
+    for (let i = 0; i < items.length; i += 4) {
+      pages.push(items.slice(i, i + 4));
+    }
+    return pages;
+  }, [safePacketCount]);
+
+  const hasHospitalityBlock = Boolean(
+    guestWifiSsid.trim() || guestWifiPassword.trim() || houseRuleNote.trim()
   );
 
   const poweredByHref = useMemo(
@@ -239,6 +289,11 @@ export default function PrintableTableTentPage({
           .tent-page-break {
             page-break-after: always;
             break-after: page;
+          }
+          .tent-4up-sheet {
+            box-shadow: none !important;
+            page-break-inside: avoid;
+            break-inside: avoid;
           }
         }
       `}</style>
@@ -546,34 +601,320 @@ export default function PrintableTableTentPage({
               </div>
             </div>
 
-            <label
+            <div
               style={{
-                display: 'inline-flex',
+                display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
+                justifyContent: 'space-between',
                 gap: '10px',
-                fontSize: '13px',
-                fontWeight: 800,
-                color: '#cbd5e1',
-                cursor: 'pointer',
+                paddingTop: '12px',
+                borderTop: '1px solid rgba(148, 184, 224, 0.18)',
               }}
             >
-              <input
-                type="checkbox"
-                checked={includeTdaPlacard}
-                onChange={(e) => setIncludeTdaPlacard(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
-              />
-              <span>
-                {tr(
-                  'Include Official TDA Floor Rules Placard On Printed Table-Tents',
-                  'Incluir Reglas Oficiales De Mesa TDA En Cada Carpa Impresa',
-                  'Incluir Regras Oficiais De Mesa TDA Em Cada Cartao Impresso'
-                )}
-              </span>
-            </label>
+              <div
+                role="group"
+                aria-label="Select Table-Tent Print Layout"
+                style={{
+                  display: 'inline-flex',
+                  flexWrap: 'wrap',
+                  gap: '6px',
+                  background: '#060d1a',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  borderRadius: '10px',
+                  padding: '4px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectLayout('single')}
+                  style={{
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: layout === 'single' ? '#1d4ed8' : 'transparent',
+                    color: layout === 'single' ? '#f8fafc' : '#cbd5e1',
+                    fontWeight: 900,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Single Folded Table Tent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectLayout('4up')}
+                  style={{
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: layout === '4up' ? '#10b981' : 'transparent',
+                    color: layout === '4up' ? '#060d1a' : '#38bdf8',
+                    fontWeight: 900,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  4-Up Cut Sheet (4 Cards Per Page)
+                </button>
+              </div>
+
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  color: '#cbd5e1',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={includeTdaPlacard}
+                  onChange={(e) => setIncludeTdaPlacard(e.target.checked)}
+                  style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
+                />
+                <span>
+                  {tr(
+                    'Include Official TDA Floor Rules Placard On Printed Table-Tents',
+                    'Incluir Reglas Oficiales De Mesa TDA En Cada Carpa Impresa',
+                    'Incluir Regras Oficiais De Mesa TDA Em Cada Cartao Impresso'
+                  )}
+                </span>
+              </label>
+            </div>
+
+            {/* GUEST WI-FI & CUSTOM HOUSE RULE INPUTS (NO-PRINT CONTROLS, RENDERED ON CARDS) */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                gap: '10px',
+                paddingTop: '12px',
+                borderTop: '1px solid rgba(148, 184, 224, 0.18)',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <label
+                  htmlFor="tent-wifi-ssid"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#38bdf8', marginBottom: '5px' }}
+                >
+                  Guest Wi-Fi Network
+                </label>
+                <input
+                  id="tent-wifi-ssid"
+                  type="text"
+                  value={guestWifiSsid}
+                  onChange={(e) => setGuestWifiSsid(e.target.value)}
+                  placeholder="PokerRoom_Guest_5G"
+                  style={{
+                    width: '100%',
+                    minHeight: '42px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <label
+                  htmlFor="tent-wifi-pass"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#38bdf8', marginBottom: '5px' }}
+                >
+                  Wi-Fi Password
+                </label>
+                <input
+                  id="tent-wifi-pass"
+                  type="text"
+                  value={guestWifiPassword}
+                  onChange={(e) => setGuestWifiPassword(e.target.value)}
+                  placeholder="RoyalFlush2027"
+                  style={{
+                    width: '100%',
+                    minHeight: '42px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <label
+                  htmlFor="tent-house-rule"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#10b981', marginBottom: '5px' }}
+                >
+                  House Rule Note
+                </label>
+                <input
+                  id="tent-house-rule"
+                  type="text"
+                  value={houseRuleNote}
+                  onChange={(e) => setHouseRuleNote(e.target.value)}
+                  placeholder="Rebuys Close At End Of Level 6"
+                  style={{
+                    width: '100%',
+                    minHeight: '42px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </div>
           </header>
 
-          {/* PRINT-READY HIGH-CONTRAST TRI-LINGUAL FOLDED TABLE-TENT PACKET */}
+          {/* PRINT-READY HIGH-CONTRAST TRI-LINGUAL TABLE-TENT PACKET (SINGLE FOLDED OR 4-UP PERFORATED CUT SHEET) */}
+          {layout === '4up' ? (
+            <div style={{ display: 'grid', gap: '24px' }}>
+              {fourUpSheetPages.map((sheetCards, pageIdx) => {
+                const isLastPage = pageIdx === fourUpSheetPages.length - 1;
+                return (
+                  <section
+                    key={`sheet-${pageIdx}`}
+                    data-testid="table-tent-4up-grid"
+                    className={`tent-4up-sheet${isLastPage ? '' : ' tent-page-break'}`}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                      background: '#ffffff',
+                      color: '#060d1a',
+                      border: '2px solid #060d1a',
+                      borderRadius: '12px',
+                      overflow: 'hidden',
+                      boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)',
+                    }}
+                  >
+                    {sheetCards.map((tableNum, slotIdx) => {
+                      const pledgedSponsor = sponsorByTable.get(tableNum) || '';
+                      return (
+                        <article
+                          key={`4up-${pageIdx}-${slotIdx}`}
+                          style={{
+                            border: '1px dashed #334155',
+                            padding: '16px 14px',
+                            textAlign: 'center',
+                            background: '#ffffff',
+                            color: '#060d1a',
+                            boxSizing: 'border-box',
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                          }}
+                        >
+                          <div>
+                            <div
+                              style={{
+                                display: 'inline-block',
+                                padding: '3px 10px',
+                                borderRadius: '999px',
+                                border: '1.5px solid #060d1a',
+                                background: '#f8fafc',
+                                fontSize: '10.5px',
+                                fontWeight: 900,
+                                textTransform: 'uppercase',
+                                marginBottom: '6px',
+                              }}
+                            >
+                              {safePacketCount > 1 || pledgedSponsor
+                                ? `Table ${tableNum} · Code ${activeCode}`
+                                : `Official Code: ${activeCode}`}
+                            </div>
+                            <h2 style={{ margin: '0 0 3px', fontSize: '15px', lineHeight: 1.2, fontWeight: 900, color: '#060d1a' }}>
+                              {displayTitle}
+                            </h2>
+                            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155' }}>
+                              {pledgedSponsor
+                                ? `Sponsored By ${pledgedSponsor}`
+                                : activeBrand
+                                  ? `Presented By ${activeBrand}`
+                                  : displayHost}
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              margin: '4px auto',
+                              padding: '8px',
+                              display: 'inline-block',
+                              border: '2px solid #060d1a',
+                              borderRadius: '12px',
+                              background: '#ffffff',
+                              lineHeight: 0,
+                            }}
+                            dangerouslySetInnerHTML={{ __html: compactQrSvg }}
+                          />
+
+                          <div>
+                            <div style={{ fontSize: '12px', fontWeight: 900, color: '#060d1a', marginBottom: '3px' }}>
+                              {qrMode === 'sms'
+                                ? `Scan To Text "JOIN ${activeCode}"`
+                                : 'Scan For Pocket Blind Clock & Seat'}
+                            </div>
+                            <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#334155' }}>
+                              {`Smarter.Poker/Table-Scan/${activeCode}?src=qr_tent`}
+                            </div>
+                          </div>
+
+                          {hasHospitalityBlock ? (
+                            <div
+                              data-testid="tent-hospitality-strip"
+                              style={{
+                                textAlign: 'left',
+                                padding: '7px 9px',
+                                borderRadius: '8px',
+                                border: '1.5px solid #060d1a',
+                                background: '#f8fafc',
+                                fontSize: '10.5px',
+                                fontWeight: 800,
+                                color: '#060d1a',
+                                display: 'grid',
+                                gap: '2px',
+                              }}
+                            >
+                              {(guestWifiSsid.trim() || guestWifiPassword.trim()) ? (
+                                <div>
+                                  {`Guest Wi-Fi: ${guestWifiSsid.trim() || 'Ask Floor'}${
+                                    guestWifiPassword.trim() ? ` | Password: ${guestWifiPassword.trim()}` : ''
+                                  }`}
+                                </div>
+                              ) : null}
+                              {houseRuleNote.trim() ? (
+                                <div>{`House Rule: ${houseRuleNote.trim()}`}</div>
+                              ) : null}
+                            </div>
+                          ) : null}
+
+                          <div style={{ fontSize: '10px', fontWeight: 800, color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '6px' }}>
+                            Powered By Smarter.Poker · Cut Along Dashed Border
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
           <div style={{ display: 'grid', gap: '28px' }}>
             {packetNumbers.map((tableNum) => {
               const pledgedSponsor = sponsorByTable.get(tableNum) || '';
@@ -803,6 +1144,36 @@ export default function PrintableTableTentPage({
                     </div>
                   ) : null}
 
+                  {hasHospitalityBlock ? (
+                    <div
+                      data-testid="tent-hospitality-strip"
+                      style={{
+                        textAlign: 'left',
+                        marginBottom: '14px',
+                        padding: '11px 14px',
+                        borderRadius: '12px',
+                        border: '2px solid #060d1a',
+                        background: '#f8fafc',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        color: '#060d1a',
+                        display: 'grid',
+                        gap: '4px',
+                      }}
+                    >
+                      {(guestWifiSsid.trim() || guestWifiPassword.trim()) ? (
+                        <div>
+                          {`Guest Wi-Fi: ${guestWifiSsid.trim() || 'Ask Floor'}${
+                            guestWifiPassword.trim() ? ` | Password: ${guestWifiPassword.trim()}` : ''
+                          }`}
+                        </div>
+                      ) : null}
+                      {houseRuleNote.trim() ? (
+                        <div>{`House Rule: ${houseRuleNote.trim()}`}</div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {/* TRI-LINGUAL TDA FLOOR RULES PLACARD */}
                   {includeTdaPlacard ? (
                     <div
@@ -890,6 +1261,7 @@ export default function PrintableTableTentPage({
               );
             })}
           </div>
+          )}
 
           <footer
             className="no-print"

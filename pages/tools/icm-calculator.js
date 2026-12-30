@@ -15,6 +15,7 @@ import SmarterShareableResultCard from '../../src/components/seo/SmarterShareabl
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -103,6 +104,11 @@ export default function ICMCalculatorLander() {
                         variant="calculator-pro"
                         context="tools-icm-calculator"
                         redirectPath="/tools/icm-calculator"
+                    />
+                    <GrowthContextualSeoBridge
+                        kind="tool"
+                        slug="icm-calculator"
+                        title="Tournament ICM Calculator"
                     />
                     <CitationBacklinkBox
                         title="Tournament ICM Calculator"

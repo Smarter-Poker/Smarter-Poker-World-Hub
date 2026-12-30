@@ -130,6 +130,9 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'leagueState',
   'qualifyingSpots',
   'championshipDate',
+  'targetRaiseDollars',
+  'inboundSmsReplies',
+  'outboundFollowups',
   'isSyntheticProbe',
 ];
 

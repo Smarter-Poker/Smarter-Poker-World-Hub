@@ -532,7 +532,7 @@ export default async function handler(req, res) {
                             : Promise.resolve({ data: null }),
                         sb
                             .from('growth_captured_leads')
-                            .select('id, table_code, vertical, display_name, organization_name')
+                            .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
                             .eq('phone_e164', phone)
                             .order('updated_at', { ascending: false })
                             .limit(1)
@@ -596,7 +596,49 @@ export default async function handler(req, res) {
                         }
                     }
 
-                    // 2) Forward directly via SMS to the owner's phone (loop-guarded)
+                    // 2) Persist inbound SMS reply history onto matched growth_captured_leads row
+                    if (growthLead?.id && !dmAlreadyRecorded) {
+                        try {
+                            const existingTc =
+                                growthLead.tool_config &&
+                                typeof growthLead.tool_config === 'object' &&
+                                !Array.isArray(growthLead.tool_config)
+                                    ? growthLead.tool_config
+                                    : {};
+                            const prevReplies = Array.isArray(existingTc.inboundSmsReplies)
+                                ? existingTc.inboundSmsReplies.filter((entry) => entry && typeof entry === 'object')
+                                : [];
+                            const replySid = rawSid || dedupeKey;
+                            if (!prevReplies.some((entry) => entry.sid === replySid)) {
+                                const nextToolConfig = {
+                                    ...existingTc,
+                                    inboundSmsReplies: [
+                                        ...prevReplies,
+                                        {
+                                            sid: replySid,
+                                            from: phone,
+                                            body: cleanReply,
+                                            receivedAt: new Date().toISOString(),
+                                        },
+                                    ].slice(-25),
+                                };
+                                const { data: updGrowthRows, error: updGrowthErr } = await sb
+                                    .from('growth_captured_leads')
+                                    .update({
+                                        tool_config: nextToolConfig,
+                                        updated_at: new Date().toISOString(),
+                                    })
+                                    .eq('id', growthLead.id)
+                                    .select('id')
+                                    .limit(1);
+                                if (updGrowthErr) void updGrowthRows;
+                            }
+                        } catch (persistErr) {
+                            console.warn('[twilio-inbound] growth reply persistence failed:', String(persistErr?.message || persistErr));
+                        }
+                    }
+
+                    // 3) Forward directly via SMS to the owner's phone (loop-guarded)
                     const ownerPhone = sendablePhone(
                         process.env.OWNER_FORWARD_SMS_PHONE || process.env.ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE
                     );

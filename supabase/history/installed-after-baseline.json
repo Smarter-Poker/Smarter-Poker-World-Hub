@@ -3633,6 +3633,12 @@
       "installedName": "pnm_rialto_operator_mark"
     },
     {
+      "path": "supabase/migrations/20261230014607_poker_growth_lead_engine_phase8.sql",
+      "sha256": "fb76a5179e2a237d56ee7d296ac72c4f2b2ce897039b78c813900690030301c1",
+      "installedVersion": "20261230014607",
+      "installedName": "poker_growth_lead_engine_phase8"
+    },
+    {
       "path": "supabase/migrations/20261230015000_pnm_verified_room_closures_and_event_hours.sql",
       "sha256": "72f893a2aa9a416e34cbe78faf54484b90788ccd72a852004005960b70b08d83",
       "installedVersion": "20261230014914",
