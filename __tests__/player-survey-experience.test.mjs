@@ -168,3 +168,32 @@ test('a saved draft must pass the server identity gate again before resume', asy
   assert.equal(resumed, true);
   assert.equal(app.root.findByType('a').props.href, '/hub/help');
 });
+
+test('personal questions have a separate choice that replaces the answer and survives revisiting', async () => {
+  const { default: Answer } = await loadJsx(path('SurveyAnswer'));
+  for (const [id, initial] of [
+    ['gender', 'woman'], ['household_income', 'under_25'], ['postal_code', '02108'],
+    ['region', 'MA'], ['bankroll_range', 'under_200'], ['purchase_intent', ['none']],
+  ]) {
+    let value = initial;
+    const render = () => createElement(Answer, { question: question(id), value, onChange: (v) => { value = v; } });
+    const tree = create(render());
+    const decline = () => tree.root.findByProps({ 'aria-label': "I'd Prefer Not To Answer" });
+    assert.equal(decline().props['aria-pressed'], false);
+    decline().props.onClick();
+    assert.deepEqual(value, Array.isArray(initial) ? ['prefer_not'] : 'prefer_not');
+    tree.update(render());
+    assert.equal(decline().props['aria-pressed'], true);
+    if (id === 'postal_code') {
+      const field = tree.root.findByType('input');
+      assert.equal(field.props.value, '');
+      field.props.onChange({ target: { value: '90210' } });
+      assert.equal(value, '90210');
+    } else if (id === 'purchase_intent') {
+      tree.root.findAllByType('button')[0].props.onClick();
+      assert.equal(value.length, 1);
+      assert.ok(!value.includes('prefer_not'));
+    }
+    tree.unmount();
+  }
+});
