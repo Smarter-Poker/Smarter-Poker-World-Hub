@@ -1,5 +1,5 @@
 import { cashRoomView } from '../../lib/poker-near-me/cashGameView.mjs';
-import { formatDriveTime } from '../../lib/poker-near-me/driveTime.mjs';
+import { formatDriveTime } from '../../lib/poker-near-me/constants.mjs';
 import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import { escapeHtml, getOpenStatus } from './pnm-utils.js';
@@ -595,7 +595,7 @@ export function buildPokerClusterPickerPopupHtml(venues, options = {}) {
       ? `${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${formatDriveTime(venue._distanceMi) ? ` · ${escapeHtml(formatDriveTime(venue._distanceMi))}` : ''}`
       : '';
     const meta = [status, dist].filter(Boolean).join(' · ');
-    return `<button type="button" class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-url="${detailPath}" data-title="${name}" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;justify-content:flex-start;padding:6px 8px;">${logo ? `<img src="${logo}" data-pnm-fallback="logo" alt="" style="width:22px;height:22px;object-fit:contain;background:#fff;border-radius:4px;flex:none;" />` : ''}<span style="display:flex;flex-direction:column;min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>${meta ? `<span style="font-size:11px;opacity:0.85;">${meta}</span>` : ''}</span></button>`;
+    return `<button type="button" class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-url="${detailPath}" data-title="${name}" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;justify-content:flex-start;padding:6px 8px;">${logo ? `<img src="${logo}" data-pnm-fallback="logo" alt="" style="width:22px;height:22px;object-fit:contain;background:#fff;border-radius:4px;flex:none;" />` : ''}<span style="display:flex;flex-direction:column;min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>${meta ? `<span style="font-size:12px;opacity:0.85;">${meta}</span>` : ''}</span></button>`;
   }).join('');
   const body = `<div class="pnm-map-dossier__identity"><div class="pnm-map-dossier__identity-copy"><strong>${list.length} Nearby Poker Rooms</strong><span>Select A Room Or Zoom In</span></div></div><div class="pnm-map-dossier__actions" style="flex-direction:column;gap:6px;margin-top:8px;">${rows}<button type="button" class="cluster-zoom-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" style="width:100%;">Zoom In To Map Pins</button></div>`;
   return paintedMapDossier(body, { accent: '#48c7ff', compact, kind: 'cluster-picker' });
