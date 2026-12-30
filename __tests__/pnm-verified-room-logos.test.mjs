@@ -68,12 +68,18 @@ test('source corrections preserve place identity, require exclusive ownership an
     // The historical mapping remains attributable to its original address
     // after the room closes. Neither slug may move to another venue.
     const reviewed = id === '2230' || id === '3412';
-    if (reviewed || id === '3122' || id === '3452') {
-      const retirement = read(reviewed ? 'supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql'
+    const followupRetired = id === '1935';
+    if (reviewed || followupRetired || id === '3122' || id === '3452') {
+      const retirement = read(followupRetired
+        ? 'supabase/migrations/20261230015000_pnm_verified_room_closures_and_event_hours.sql'
+        : reviewed ? 'supabase/migrations/20261229221730_pnm_reviewed_room_visibility.sql'
         : 'supabase/migrations/20261229211830_pnm_reviewed_inactive_rooms.sql');
       const proof = retirement.split('\n').find(line => line.startsWith('  (' + id + ','));
       assert.ok(proof?.includes("'" + state + "', '" + address + "'"), 'closure must match original location');
-      if (reviewed) {
+      if (followupRetired) {
+        assert.ok(proof.includes('No live player poker room'));
+        assert.ok(proof.includes('https://'));
+      } else if (reviewed) {
         assert.ok(proof.includes(id === '2230' ? 'Cardroom currently not operating' : 'No dedicated poker room'));
         assert.ok(proof.includes('https://'));
       } else {
