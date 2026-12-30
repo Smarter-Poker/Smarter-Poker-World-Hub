@@ -870,7 +870,7 @@ body.world-poker-near-me .hgd-chip{box-sizing:border-box;display:inline-flex;ali
 body.world-poker-near-me .hgd-chip:is([aria-pressed='true'],.is-on){border-image:url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;background:linear-gradient(180deg,#1981ec,#0c55c0 26%,#07377e 76%,#125bba) padding-box;color:#fff}
 body.world-poker-near-me .hgd-chip:disabled{cursor:not-allowed;opacity:.56}
 body.world-poker-near-me .hgd-chip:is(:focus-visible,:focus-within){outline:3px solid #8fd4ff;outline-offset:2px}
-body.world-poker-near-me .hgd-chip select{all:unset;box-sizing:border-box;height:38px;line-height:38px;padding:0 4px;color:#f2f7ff;appearance:auto;cursor:pointer}
+body.world-poker-near-me .hgd-chip select{all:unset;align-items:center;box-sizing:border-box;height:38px;line-height:38px;padding:0 4px;color:#f2f7ff;appearance:auto;cursor:pointer}
 body.world-poker-near-me .hgd-chip option{color:#f2f6fb;background:#05090e}
 .hgd-card__reasons{margin:0;color:#cfe6f8;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .hgd-card__reasons strong{color:#74ceff}

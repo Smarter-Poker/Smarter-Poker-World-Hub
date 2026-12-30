@@ -283,3 +283,10 @@ test('the travel form keeps "Tonight" by name, and a date typed by hand replaces
   renderer.act(() => form.props.onSubmit(event));
   assert.deepEqual([applied[1][0].tripWhen, applied[1][0].tripFrom, applied[1][0].tripTo], [undefined, '2027-01-08', '2027-01-09']);
 });
+
+test('the Max Buy-In select keeps its value centred after its styles are reset', () => {
+  const css = read('src/styles/worlds/poker-near-me-home-games-directory.css');
+  const rule = css.match(/\.hgd-chip select\{([^}]*)\}/)?.[1] ?? '';
+  assert.ok(rule.indexOf('align-items:center') > rule.indexOf('all:unset'),
+    'all:unset also removes the browser centring, so it must be put back after it');
+});
