@@ -3592,3 +3592,398 @@ test('Phase 11 Master Build & Forensic Hardening Suite (#1-#27): Metro Shards, P
     'pages/charity/[slug].js must hydrate online_warmup_club_url from growth_live_clocks (#130)'
   );
 });
+
+test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation, Zero-Touch Auto-Outreach & Click Conversion', async () => {
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const jaqkSandbox = await import('../src/lib/growth/clubJaqkSandbox.server.mjs');
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const receipt = await import('../src/lib/growth/growthReceiptDelivery.server.mjs');
+
+  // 1. SSRF URL guard rejects private/loopback/metadata/internal hosts and accepts public org sites
+  assert.equal(scraper.isSafePublicCrawlUrl('https://austincardclub.com/contact'), true);
+  assert.equal(scraper.isSafePublicCrawlUrl('http://127.0.0.1:8080/admin'), false);
+  assert.equal(scraper.isSafePublicCrawlUrl('http://169.254.169.254/latest/meta-data/'), false);
+  assert.equal(scraper.isSafePublicCrawlUrl('https://192.168.1.10/poker'), false);
+  assert.equal(scraper.isSafePublicCrawlUrl('https://smarter.poker/commander/demo'), false);
+
+  // 2. Cloudflare data-cfemail XOR decoder + multi-format email/phone/subpage extractor
+  const plainTarget = 'poker@lonestarcardroom.com';
+  const xorKey = 0x5a;
+  const cfHex =
+    xorKey.toString(16).padStart(2, '0') +
+    [...plainTarget]
+      .map((ch) => (ch.charCodeAt(0) ^ xorKey).toString(16).padStart(2, '0'))
+      .join('');
+  assert.equal(scraper.decodeCloudflareEmailHex(cfHex), plainTarget);
+
+  const sampleOrgHtml = `
+    <html>
+      <head>
+        <script type="application/ld+json">
+          {"@type":"Organization","name":"Lone Star Card Room","email":"info@lonestarcardroom.com","telephone":"(512) 482-9100","address":{"addressLocality":"Austin","addressRegion":"TX"}}
+        </script>
+      </head>
+      <body>
+        <img src="banner@2x.png" />
+        <a class="__cf_email__" data-cfemail="${cfHex}">[email protected]</a>
+        <a href="mailto:noreply@lonestarcardroom.com">No Reply</a>
+        <a href="mailto:reporter@msn.com">News</a>
+        <a href="/contact-us">Contact Us</a>
+      </body>
+    </html>
+  `;
+  const extracted = scraper.extractContactsFromOrgHtml(
+    sampleOrgHtml,
+    'https://lonestarcardroom.com/'
+  );
+  assert.equal(extracted.primaryEmail, 'poker@lonestarcardroom.com');
+  assert.equal(extracted.emails.includes('info@lonestarcardroom.com'), true);
+  assert.equal(extracted.emails.includes('noreply@lonestarcardroom.com'), false);
+  assert.equal(extracted.emails.includes('reporter@msn.com'), false);
+  assert.equal(extracted.phoneE164, '+15124829100');
+  assert.equal(extracted.city, 'Austin');
+  assert.equal(extracted.state, 'TX');
+  assert.deepEqual(extracted.contactSubpages, ['https://lonestarcardroom.com/contact-us']);
+
+  // 3. Autonomous Unclaimed Venue + News-to-Org Crawler -> Queue + Touch-1 Auto-Outreach Dispatch
+  const memTables = {
+    poker_venues: [
+      {
+        id: 4101,
+        name: 'Lone Star Card Room',
+        slug: 'lone-star-card-room',
+        city: 'Austin',
+        state: 'TX',
+        website: 'https://lonestarcardroom.com',
+        email: null,
+        phone: null,
+        venue_type: 'poker_club',
+        poker_tables: 14,
+        is_active: true,
+        commander_enabled: false,
+        is_claimed: false,
+        is_suppressed: false,
+        last_outreach_crawled_at: null,
+      },
+    ],
+    growth_social_leads: [
+      {
+        id: '11111111-2222-4333-8444-555555555555',
+        ref_code: 'lf_charity_gala_tx',
+        vertical: 'charities',
+        platform: 'google_news',
+        source_kind: 'news_event',
+        author_handle: 'Austin Heart Gala',
+        author_url: null,
+        post_url: 'https://news.google.com/articles/austin-heart-poker-gala',
+        raw_text: 'Annual Austin Heart Foundation Charity Poker Gala raises funds in Austin, TX.',
+        city: 'Austin',
+        state: 'TX',
+        whale_score: 89,
+        prebuilt_asset_path: '/start/charity-poker?org=Austin+Heart+Gala',
+        status: 'found',
+        deep_crawled_at: null,
+      },
+    ],
+    growth_captured_leads: [],
+    growth_auto_outreach_queue: [],
+    growth_suppressions: [],
+    newsletter_subscribers: [],
+  };
+
+  function buildMemSupabase() {
+    const makeChain = (tableName) => {
+      const filters = [];
+      let pendingInsert = null;
+      let pendingUpdate = null;
+      let pendingDelete = false;
+      let countHead = false;
+
+      const applyFilters = (rows) =>
+        rows.filter((r) => filters.every((fn) => fn(r)));
+
+      const execute = () => {
+        const table = memTables[tableName] || [];
+        if (pendingInsert) {
+          const items = Array.isArray(pendingInsert.rows) ? pendingInsert.rows : [pendingInsert.rows];
+          const out = [];
+          for (const item of items) {
+            if (pendingInsert.conflict) {
+              const keys = pendingInsert.conflict.split(',').map((k) => k.trim());
+              const existing = table.find((r) => keys.every((k) => r[k] === item[k]));
+              if (existing) {
+                if (!pendingInsert.ignoreDuplicates) Object.assign(existing, item);
+                else continue;
+                out.push(existing);
+                continue;
+              }
+            }
+            const created = { id: item.id || `id_${table.length + 1}_${Math.random().toString(16).slice(2, 8)}`, ...item };
+            table.push(created);
+            out.push(created);
+          }
+          return { data: out, error: null, count: out.length };
+        }
+        const matched = applyFilters(table);
+        if (pendingDelete) {
+          for (const m of matched) {
+            const idx = table.indexOf(m);
+            if (idx >= 0) table.splice(idx, 1);
+          }
+          return { data: matched, error: null };
+        }
+        if (pendingUpdate) {
+          for (const m of matched) Object.assign(m, pendingUpdate);
+          return { data: matched, error: null };
+        }
+        if (countHead) {
+          return { data: null, error: null, count: matched.length };
+        }
+        return { data: [...matched], error: null, count: matched.length };
+      };
+
+      const chain = {
+        select(_cols, opts) {
+          if (opts?.head) countHead = true;
+          return chain;
+        },
+        insert(rows) {
+          pendingInsert = { rows, conflict: null, ignoreDuplicates: false };
+          return chain;
+        },
+        upsert(rows, opts = {}) {
+          pendingInsert = {
+            rows,
+            conflict: opts.onConflict || null,
+            ignoreDuplicates: Boolean(opts.ignoreDuplicates),
+          };
+          return chain;
+        },
+        update(patch) {
+          pendingUpdate = patch;
+          return chain;
+        },
+        delete() {
+          pendingDelete = true;
+          return chain;
+        },
+        eq(col, val) {
+          filters.push((r) => r[col] === val);
+          return chain;
+        },
+        neq(col, val) {
+          filters.push((r) => r[col] !== val);
+          return chain;
+        },
+        is(col, val) {
+          filters.push((r) => (val === null ? r[col] == null : r[col] === val));
+          return chain;
+        },
+        not(col, op, val) {
+          if (op === 'is' && val === null) filters.push((r) => r[col] != null);
+          return chain;
+        },
+        in(col, vals) {
+          filters.push((r) => vals.includes(r[col]));
+          return chain;
+        },
+        lte(col, val) {
+          filters.push((r) => r[col] != null && String(r[col]) <= String(val));
+          return chain;
+        },
+        gte(col, val) {
+          filters.push((r) => r[col] != null && String(r[col]) >= String(val));
+          return chain;
+        },
+        order() {
+          return chain;
+        },
+        limit() {
+          return chain;
+        },
+        maybeSingle() {
+          const res = execute();
+          return Promise.resolve({
+            data: Array.isArray(res.data) ? res.data[0] || null : res.data,
+            error: res.error,
+          });
+        },
+        then(resolve, reject) {
+          return Promise.resolve(execute()).then(resolve, reject);
+        },
+      };
+      return chain;
+    };
+    return { from: (t) => makeChain(t) };
+  }
+
+  const sentResendPayloads = [];
+  const prevResendKey = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 're_test_phase12_autonomous';
+
+  try {
+    const fakeFetch = async (url, init = {}) => {
+      const u = String(url);
+      if (u === 'https://lonestarcardroom.com' || u === 'https://lonestarcardroom.com/') {
+        return new Response(sampleOrgHtml, {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      }
+      if (u === 'https://news.google.com/articles/austin-heart-poker-gala') {
+        return new Response(
+          '<html><body><p>Reporter story <a href="mailto:editor@nytimes.com">Editor</a>. Register at <a href="https://austinheartgala.org/poker">Austin Heart Gala</a>.</p></body></html>',
+          { status: 200, headers: { 'content-type': 'text/html' } }
+        );
+      }
+      if (u === 'https://austinheartgala.org/poker') {
+        return new Response(
+          '<html><body><h1>Charity Poker Night</h1><a href="mailto:events@austinheartgala.org">Email Gala Team</a></body></html>',
+          { status: 200, headers: { 'content-type': 'text/html' } }
+        );
+      }
+      if (u.startsWith('https://www.bing.com/search')) {
+        return new Response('<rss><channel></channel></rss>', {
+          status: 200,
+          headers: { 'content-type': 'application/rss+xml' },
+        });
+      }
+      if (u === 'https://api.resend.com/emails') {
+        const parsed = JSON.parse(String(init.body || '{}'));
+        sentResendPayloads.push(parsed);
+        return new Response(JSON.stringify({ id: `re_msg_${sentResendPayloads.length}` }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const memSb = buildMemSupabase();
+    const daytimeCt = new Date('2026-12-30T18:30:00.000Z'); // 12:30 PM America/Chicago
+
+    const scrapeSummary = await scraper.runAutonomousMultiSourceLeadScraper(memSb, {
+      referenceDate: daytimeCt,
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(scrapeSummary.ok, true);
+    assert.equal(scrapeSummary.totalEmailsExtracted, 2);
+    assert.equal(scrapeSummary.totalQueuedForOutreach, 2);
+    assert.equal(memTables.poker_venues[0].email, 'poker@lonestarcardroom.com');
+    assert.equal(memTables.growth_social_leads[0].extracted_email, 'events@austinheartgala.org');
+    assert.equal(memTables.growth_captured_leads.length, 2);
+    assert.equal(memTables.growth_auto_outreach_queue.length, 2);
+
+    // Dispatch Touch 1 automatically during daytime hours
+    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+      referenceDate: daytimeCt,
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(outreachRes.ok, true);
+    assert.equal(outreachRes.touch1SentCount, 2);
+    assert.equal(sentResendPayloads.length, 2);
+    assert.match(sentResendPayloads[0].html, /One-Click Unsubscribe/);
+    assert.match(sentResendPayloads[0].html, /api\/growth\/capture\?outreach=ao_/);
+    assert.equal(
+      sentResendPayloads[0].headers['List-Unsubscribe-Post'],
+      'List-Unsubscribe=One-Click'
+    );
+    assert.equal(memTables.growth_auto_outreach_queue[0].outreach_status, 'touch1_sent');
+    assert.equal(memTables.growth_auto_outreach_queue[0].touch_count, 1);
+
+    // Re-running immediately sends 0 duplicates (next_touch_after is +4 days)
+    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+      referenceDate: daytimeCt,
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(immediateRepeat.touch1SentCount, 0);
+    assert.equal(immediateRepeat.touch2SentCount, 0);
+
+    // Open-redirect protection + real tracked click promotion via capture.js VM route
+    const { createRouteContext, loadModule } = await import('./helpers/api-route-vm.mjs');
+    const captureMod = await loadModule(
+      'pages/api/growth/capture.js',
+      {
+        apiSupabase: { getServiceSupabase: () => memSb },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+        apiErrorHandler: { reportApiError() {} },
+        pokerLeadEngine: engine,
+        'pokerLeadTokens.server': tokens,
+        'growthReceiptDelivery.server': receipt,
+        'growthEventLifecycle.server': lifecycle,
+        indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+      },
+      createRouteContext()
+    );
+    const captureRoute = captureMod.namespace.default;
+
+    let redirectStatus = 0;
+    let redirectHeaders = {};
+    const mockRes = {
+      setHeader() {},
+      writeHead(code, hdrs) {
+        redirectStatus = code;
+        redirectHeaders = hdrs;
+      },
+      end() {},
+      status(c) {
+        redirectStatus = c;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    await captureRoute(
+      {
+        method: 'GET',
+        headers: { 'x-forwarded-for': '203.0.113.42' },
+        query: { outreach: 'invalid_token', dest: 'https://evil.example.com/phish' },
+      },
+      mockRes
+    );
+    assert.equal(redirectStatus, 302);
+    assert.equal(redirectHeaders.Location, '/commander/demo');
+
+    // Valid tracking token click promotes outreach row to 'clicked' & captured lead to 'vip_starred'
+    const validToken = memTables.growth_auto_outreach_queue[0].tracking_token;
+    await captureRoute(
+      {
+        method: 'GET',
+        headers: { 'x-forwarded-for': '203.0.113.42' },
+        query: { outreach: validToken, dest: '/commander/demo' },
+      },
+      mockRes
+    );
+    assert.equal(redirectStatus, 302);
+    assert.equal(redirectHeaders.Location, '/commander/demo');
+    assert.equal(memTables.growth_auto_outreach_queue[0].outreach_status, 'clicked');
+    assert.equal(memTables.growth_auto_outreach_queue[0].click_count, 1);
+    assert.equal(Boolean(memTables.growth_auto_outreach_queue[0].first_clicked_at), true);
+    assert.equal(memTables.growth_captured_leads[0].triage_status, 'vip_starred');
+
+    // 4. Hub JAQK synthetic member/staff hygiene parity
+    memTables.commander_members = [
+      { id: 'cm1', venue_id: 1996, first_name: 'Test', last_name: 'Willow', email: 'test@example.com' },
+      { id: 'cm2', venue_id: 1996, first_name: 'Marcus', last_name: 'Chen', email: 'marcus.chen@gmail.com' },
+    ];
+    memTables.commander_waitlist = [
+      { id: 'cw1', venue_id: 1996, player_name: 'Test Player 09' },
+    ];
+    memTables.commander_tournaments = [];
+    memTables.commander_staff = [
+      { id: 'cs1', venue_id: 1996, display_name: 'Pat Cashier', role: 'cashier' },
+    ];
+    const hubPurge = await jaqkSandbox.purgeSyntheticClubJaqkRowsFromHub(memSb, 1996);
+    assert.equal(hubPurge.purged, 2);
+    assert.equal(memTables.commander_members.length, 1);
+    assert.equal(memTables.commander_members[0].first_name, 'Marcus');
+    assert.equal(memTables.commander_staff[0].display_name, 'Patrick Callahan');
+  } finally {
+    if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResendKey;
+  }
+});
+

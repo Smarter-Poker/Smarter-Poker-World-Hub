@@ -901,6 +901,7 @@ export default function AdminGrowthLeadsConsole() {
   const [slaEscalations, setSlaEscalations] = useState([]);
   const [b2bOpportunities, setB2bOpportunities] = useState(null);
   const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
+  const [autonomousPipeline, setAutonomousPipeline] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
   const [cohortAttribution, setCohortAttribution] = useState(null);
   const [publishingListingIds, setPublishingListingIds] = useState({});
@@ -1118,6 +1119,7 @@ export default function AdminGrowthLeadsConsole() {
           : null
       );
       setCohortAttribution(json.cohortAttribution ?? json.cohort_attribution ?? null);
+      setAutonomousPipeline(json.autonomousPipeline ?? null);
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -3562,6 +3564,90 @@ export default function AdminGrowthLeadsConsole() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* PHASE 12: 100% AUTONOMOUS WEBSITE SCRAPER & ZERO-TOUCH AUTO-OUTREACH ENGINE */}
+        <section
+          aria-label="Autonomous Lead Scraper And Zero-Touch Outreach Pipeline"
+          data-testid="autonomous-scraper-outreach-panel"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>
+              Autonomous Website Scraper &amp; Zero-Touch Outreach Engine
+            </span>
+            <span style={S.cohortSubHint}>
+              Hourly Website Crawler, Contact Email Extractor, 1-Click Club JAQK Sample Outreach &amp; Auto-Lead Creation
+            </span>
+          </div>
+          <div style={S.cohortGrid}>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Venues Crawled</div>
+              <div style={{ ...S.cohortValue, color: '#38bdf8' }}>
+                {String(autonomousPipeline?.venuesCrawledCount ?? 0)}
+              </div>
+            </div>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Venue Emails Extracted</div>
+              <div style={{ ...S.cohortValue, color: '#38bdf8' }}>
+                {String(autonomousPipeline?.venuesWithEmailCount ?? 0)}
+              </div>
+            </div>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Queued For Send</div>
+              <div style={{ ...S.cohortValue, color: '#f8fafc' }}>
+                {String(autonomousPipeline?.queuedCount ?? 0)}
+              </div>
+            </div>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Touch 1 Auto-Emailed</div>
+              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+                {String(autonomousPipeline?.touch1SentCount ?? 0)}
+              </div>
+            </div>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Clicked Live Sample</div>
+              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+                {String(autonomousPipeline?.clickedCount ?? 0)}
+              </div>
+            </div>
+            <div style={S.cohortCell}>
+              <div style={S.cohortLabel}>Replied Directly</div>
+              <div style={{ ...S.cohortValue, color: '#10b981' }}>
+                {String(autonomousPipeline?.repliedCount ?? 0)}
+              </div>
+            </div>
+          </div>
+          {Array.isArray(autonomousPipeline?.recentItems) && autonomousPipeline.recentItems.length > 0 ? (
+            <div style={{ ...S.tableWrap, marginTop: 12 }}>
+              <table style={S.table}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>Organization / Venue</th>
+                    <th style={S.th}>Vertical</th>
+                    <th style={S.th}>Scraped Email</th>
+                    <th style={S.th}>Location</th>
+                    <th style={S.th}>Auto-Outreach Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {autonomousPipeline.recentItems.slice(0, 12).map((row) => (
+                    <tr key={`auto-q-${row.id}`}>
+                      <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>
+                        {row.organization_name || 'Poker Organizer'}
+                      </td>
+                      <td style={S.td}>{row.vertical}</td>
+                      <td style={{ ...S.td, color: '#38bdf8' }}>{row.prospect_email}</td>
+                      <td style={S.td}>{[row.city, row.state].filter(Boolean).join(', ') || 'US'}</td>
+                      <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>
+                        {String(row.outreach_status || 'queued').toUpperCase()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </section>
 
         {/* PHASE 9 (#13): UNIFIED FIRST-PARTY B2B & MARKETPLACE PIPELINE */}
