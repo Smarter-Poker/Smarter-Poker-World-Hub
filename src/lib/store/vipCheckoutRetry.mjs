@@ -45,6 +45,23 @@ export function formatVipIntroCheckoutLimitMessage(retryAfterSeconds) {
   return 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.';
 }
 
+export function isStripeIdempotencyParamMismatch(error) {
+  if (error?.type !== 'StripeIdempotencyError') return false;
+  if (error?.code === 'idempotency_key_in_use') return false;
+  if (Number(error?.statusCode) === 409) return false;
+  const message = String(error?.message || '');
+  if (/in progress|currently being|concurrent/i.test(message)) return false;
+  return true;
+}
+
+export function isConcurrentStripeReplayError(error) {
+  if (error?.code === 'idempotency_key_in_use') return true;
+  if (error?.type === 'StripeIdempotencyError' && !isStripeIdempotencyParamMismatch(error)) {
+    return true;
+  }
+  return false;
+}
+
 export function shouldAutoRetryVipCheckout(status, payload) {
   if (status === 503 && payload?.retryable === true) return true;
   if (status === 409 && payload?.error?.code === 'CHECKOUT_RECOVERY_PENDING') return true;

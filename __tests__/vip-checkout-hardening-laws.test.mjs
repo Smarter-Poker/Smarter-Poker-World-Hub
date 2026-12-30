@@ -8,6 +8,8 @@ import {
 import {
   VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
   formatVipIntroCheckoutLimitMessage,
+  isConcurrentStripeReplayError,
+  isStripeIdempotencyParamMismatch,
   shouldAutoRetryVipCheckout,
   vipIntroCheckoutRetryAfterSeconds,
   waitForCheckoutRetry,
@@ -101,12 +103,47 @@ test('LAW: create-checkout-session wires truthful Retry-After, first-party refus
   assert.match(src, /import \{ noteRefusal \} from '\.\.\/\.\.\/\.\.\/src\/lib\/rateLimitRefusals\.mjs';/);
   assert.match(
     src,
-    /noteRefusal\(\s*'\/api\/store\/create-checkout-session',\s*'vip-intro-checkout-v2',[\s\S]{0,160}account:\s*user\.id/
+    /noteRefusal\(\s*'\/api\/store\/create-checkout-session',\s*'vip-intro-checkout-v3',[\s\S]{0,160}account:\s*user\.id/
   );
 
   // 3. Structured diagnostic logging for orphaned initializing claim recovery and ambiguous Stripe failures
   assert.match(src, /Recovered orphaned initializing VIP subscription claim/);
   assert.match(src, /Preserving initializing VIP subscription claim after ambiguous Stripe create failure/);
+
+  // 4. Stale Stripe idempotency parameter-mismatch & expired-replay recovery
+  assert.match(src, /isStripeIdempotencyParamMismatch\(firstCreateError\)/);
+  assert.match(src, /session\?\.status === 'expired'/);
+  assert.match(src, /Recovering from stale Stripe idempotency parameter mismatch with zero open VIP sessions/);
+});
+
+test('isStripeIdempotencyParamMismatch separates HTTP 400 param mismatch from concurrent 409/idempotency_key_in_use replays', () => {
+  const paramMismatch = {
+    type: 'StripeIdempotencyError',
+    statusCode: 400,
+    message: 'Keys for idempotent requests can only be used with the same parameters they were first used with.',
+  };
+  assert.equal(isStripeIdempotencyParamMismatch(paramMismatch), true);
+  assert.equal(isConcurrentStripeReplayError(paramMismatch), false);
+
+  const inProgress = {
+    type: 'StripeIdempotencyError',
+    statusCode: 409,
+    code: 'idempotency_key_in_use',
+    message: 'There is currently another in-progress request using this idempotent key.',
+  };
+  assert.equal(isStripeIdempotencyParamMismatch(inProgress), false);
+  assert.equal(isConcurrentStripeReplayError(inProgress), true);
+
+  const concurrentMsgOnly = {
+    type: 'StripeIdempotencyError',
+    message: 'Request is currently being processed',
+  };
+  assert.equal(isStripeIdempotencyParamMismatch(concurrentMsgOnly), false);
+  assert.equal(isConcurrentStripeReplayError(concurrentMsgOnly), true);
+
+  const apiErr = { type: 'StripeAPIError', statusCode: 500 };
+  assert.equal(isStripeIdempotencyParamMismatch(apiErr), false);
+  assert.equal(isConcurrentStripeReplayError(apiErr), false);
 });
 
 test('LAW: both VIP checkout UI surfaces auto-retry transient failures once with the same request id', async () => {
