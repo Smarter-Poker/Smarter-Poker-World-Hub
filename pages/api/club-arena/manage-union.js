@@ -501,9 +501,9 @@ export default async function handler(req, res) {
         // to avoid PostgREST filter injection via comma-delimited .or() string interpolation
         const term = searchQuery.trim().replace(/%/g, '\\%').replace(/_/g, '\\_').slice(0, 50);
         const [{ data: byUsername }, { data: byDisplay }] = await Promise.all([
-          getSupabase().from('profiles').select('id, username, display_name, avatar_url')
+          getSupabase().from('hub_listed_profiles').select('id, username, display_name, avatar_url')
             .ilike('username', `%${term}%`).limit(10),
-          getSupabase().from('profiles').select('id, username, display_name, avatar_url')
+          getSupabase().from('hub_listed_profiles').select('id, username, display_name, avatar_url')
             .ilike('display_name', `%${term}%`).limit(10),
         ]);
         // Deduplicate by id

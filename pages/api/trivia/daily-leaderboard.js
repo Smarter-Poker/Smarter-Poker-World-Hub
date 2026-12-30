@@ -7,7 +7,7 @@
  *
  * Caching & Privacy invariants:
  * - Anonymous requests (no Authorization header and no Supabase auth cookie)
- *   are edge-cached: `public, s-maxage=20, stale-while-revalidate=60`.
+ *   recheck eligibility on each visit.
  * - Authenticated requests return `viewer` percentile/rank stats with
  *   `Cache-Control: private, no-store, max-age=0`.
  * - NEVER selects `full_name` on `profiles` and NEVER falls back to anon key.
@@ -108,7 +108,7 @@ export default async function handler(req, res) {
         if (hasAuthContext || viewerId) {
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         } else {
-            res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=60');
+            res.setHeader('Cache-Control', 'public, no-store');
         }
         res.setHeader('Server-Timing', `total;dur=${Math.max(0, Date.now() - reqStartedAt)}`);
 

@@ -1,3 +1,4 @@
+import { listedCheckins } from '../../../../src/lib/server/listedPlayers.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -27,7 +28,7 @@ export default async function handler(req, res) {
     }
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, no-store');
 
     try {
         // Streak length is a function of consecutive DAYS across a user's whole
@@ -58,7 +59,8 @@ export default async function handler(req, res) {
             if (page === MAX_PAGES - 1) truncated = true;
         }
 
-        if (!checkins || checkins.length === 0) {
+        checkins = await listedCheckins(getSupabase(), checkins);
+        if (checkins.length === 0) {
             return res.status(200).json({ success: true, leaders: [], truncated });
         }
 

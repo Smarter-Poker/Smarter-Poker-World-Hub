@@ -156,9 +156,7 @@ export default async function handler(req, res) {
     // in club_invite_ad_offer_map without overwriting explicit operator mappings.
     if (supabase && adId && (offerType === 'chips25' || offerType === 'ticket35')) {
       try {
-        await supabase
-          .from('club_invite_ad_offer_map')
-          .upsert(
+        await supabase.from('club_invite_ad_offer_map').upsert(
             {
               ad_or_campaign_id: adId,
               offer_type: offerType,
@@ -241,21 +239,6 @@ export default async function handler(req, res) {
           first_name: firstName || null,
         });
         if (insErr) console.warn('[meta-leads] meta_lead_ads_intake insert failed:', insErr.message);
-      }
-
-      // Auto-register newly seen Facebook ads in club_invite_ad_offer_map (ignoreDuplicates
-      // preserves any explicit admin override such as ticket35).
-      if (adId && offerType) {
-        try {
-          await supabase.from('club_invite_ad_offer_map').upsert(
-            {
-              ad_or_campaign_id: String(adId).trim().slice(0, 120),
-              offer_type: offerType,
-              label: adName ? String(adName).trim().slice(0, 120) : null,
-            },
-            { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true },
-          );
-        } catch { /* non-blocking ad map registration */ }
       }
 
       // Cross-system atomic welcome claim shared with the Mac Lead Watcher so

@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
@@ -60,14 +61,16 @@ export default async function handler(req, res) {
         // avatars and link rows to profiles. `topGifters` (legacy name->total
         // map) is preserved for backward compatibility with any UI not yet
         // upgraded to the array form.
+        const listed = await listedPlayerMap(supabase, [...byUser.keys()]);
         const ranked = Array.from(byUser.values())
+            .filter(row => listed.has(row.user_id))
             .sort((a, b) => b.amount - a.amount)
             .slice(0, TOP_N);
 
         const legacyMap = {};
         ranked.forEach(r => { legacyMap[r.name] = (legacyMap[r.name] || 0) + r.amount; });
 
-        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+        res.setHeader('Cache-Control', 'public, no-store');
         return res.json({
             topGifters: legacyMap,   // legacy shape — used by older UI consumers
             leaderboard: ranked,     // new shape — used by upgraded UI consumers

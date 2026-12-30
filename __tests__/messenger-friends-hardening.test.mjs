@@ -63,7 +63,10 @@ test('/hub/messenger/blocked uses /api/messenger/block-user (messenger_blocked) 
 test('/hub/messenger search sanitizes PostgREST delimiters, hydrates display names, and avoids React 18 batching race', () => {
     const messengerSource = read('pages/hub/messenger.js');
     assert.match(messengerSource, /\.replace\(\/\[,\(\)\]\/g,\s*['"] ['"]\)/);
-    assert.match(messengerSource, /\.select\(MESSENGER_PROFILE_COLUMNS\)/);
+    assert.match(messengerSource, /authedFetch\('\/api\/messenger\/global-search'/);
+    const searchApi = read('pages/api/messenger/global-search.js');
+    assert.match(searchApi, /\.from\('hub_listed_profiles'\)\s*\.select\(MESSENGER_PROFILE_COLUMNS\)/);
+    assert.match(searchApi, /query\.replace\(\/\[,\(\)"\*\]\/g, ' '\)/);
     assert.match(messengerSource, /conversationsRef\.current\.find\(c\s*=>\s*c\.id\s*===\s*convId\)/);
     assert.match(messengerSource, /const\s+wasEdited\s*=\s*Boolean\(editingMessage\.is_edited\)/);
     assert.match(messengerSource, /content:\s*originalContent,\s*is_edited:\s*wasEdited/);

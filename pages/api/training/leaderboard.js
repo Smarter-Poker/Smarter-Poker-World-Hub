@@ -39,7 +39,7 @@ async function fetchProfilesIntoMap(supabase, ids, profilesMap) {
     const missing = [...new Set((ids || []).filter((id) => id && !profilesMap[id]))];
     for (let start = 0; start < missing.length; start += PROFILE_IN_BATCH_SIZE) {
         const { data: profiles, error: profilesError } = await supabase
-            .from('profiles')
+            .from('hub_listed_profiles')
             .select('id, username, avatar_url')
             .in('id', missing.slice(start, start + PROFILE_IN_BATCH_SIZE));
 
@@ -107,13 +107,13 @@ export default async function handler(req, res) {
       const hasAuthorization = typeof req.headers?.authorization === 'string'
           && req.headers.authorization.trim().length > 0;
       // An authenticated response contains the caller's private rank/entry and
-      // must never be stored in a shared CDN cache. Anonymous rankings remain
-      // safely cacheable for the public leaderboard surface.
+      // must never be stored in a shared CDN cache. Player eligibility can also
+      // change between requests to the anonymous board.
       res.setHeader(
           'Cache-Control',
           hasAuthorization
               ? 'private, no-store'
-              : 'public, s-maxage=30, stale-while-revalidate=120'
+              : 'public, no-store'
       );
 
       const {
@@ -184,7 +184,7 @@ export default async function handler(req, res) {
           const fetchLimit = Math.min(boundedLimit + 50, 200);
           const boardQuery = () => {
               let query = supabase
-                  .from('training_verified_leaderboard')
+                  .from('hub_listed_training_verified_leaderboard')
                   .select(`
                       user_id,
                       sessions_completed,
@@ -291,13 +291,13 @@ export default async function handler(req, res) {
           // Closed/deleted accounts stay in profiles as tombstones (`deleted-*`)
           // for financial journal integrity, so skip them on public boards.
           const activeLeaderboard = candidateRows
-              .filter((entry) => !isDeletedLeaderboardProfile(profilesMap[entry.user_id]))
+              .filter((entry) => profilesMap[entry.user_id] && !isDeletedLeaderboardProfile(profilesMap[entry.user_id]))
               .slice(0, boundedLimit);
 
           // Format response with rankings
           const rankings = activeLeaderboard.map((entry, index) => ({
               rank: index + 1,
-              // A signed-out answer is public and CDN-cached. It carried
+              // A signed-out answer is public. It carried
               // every ranked player's account id beside their username
               // (2026-12-10, WH-D6). Pages use the id only to mark the
               // signed-in viewer's own row, so only a signed-in caller gets it.
@@ -316,7 +316,7 @@ export default async function handler(req, res) {
           const viewerProfile = viewerRank.myEntry?.userId
               ? profilesMap[viewerRank.myEntry.userId]
               : null;
-          const viewerIsDeleted = Boolean(viewerRank.myEntry && isDeletedLeaderboardProfile(viewerProfile));
+          const viewerIsDeleted = Boolean(viewerRank.myEntry && (!viewerProfile || isDeletedLeaderboardProfile(viewerProfile)));
           const myEntry = viewerRank.myEntry && !viewerIsDeleted
               ? {
                   ...viewerRank.myEntry,
@@ -332,40 +332,26 @@ export default async function handler(req, res) {
               if (matchedActive) {
                   resolvedMyRank = matchedActive.rank;
               } else if (sort === 'accuracy' && Number.isInteger(viewerRank.myRank)) {
-                  const deletedAhead = candidateRows.filter((entry) => {
-                      if (!isDeletedLeaderboardProfile(profilesMap[entry.user_id])) return false;
-                      const mineQualified = (Number(myEntry.questionsAnswered) || 0) >= minQuestions;
-                      const entryQualified = (Number(entry.questions_answered) || 0) >= minQuestions;
-                      if (mineQualified) {
-                          if (!entryQualified) return false;
-                          if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
-                          if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
-                          return String(entry.user_id) < String(myEntry.userId);
-                      }
-                      if (entryQualified) return true;
-                      if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
-                      if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
-                      return String(entry.user_id) < String(myEntry.userId);
-                  }).length;
-                  resolvedMyRank = Math.max(1, viewerRank.myRank - deletedAhead);
+                  // The v3 RPC already applies the same listed-player predicate.
+                  resolvedMyRank = viewerRank.myRank;
               } else if (sort === 'correct') {
-                  const { data: aheadRows, error: aheadError } = await boardQuery()
-                      .gte('questions_correct', Number(myEntry.questionsCorrect) || 0)
-                      .order('questions_correct', { ascending: false })
-                      .order('accuracy', { ascending: false })
-                      .order('user_id', { ascending: true })
-                      .limit(500);
-                  if (aheadError) throw aheadError;
-                  const aheadIds = (aheadRows || []).map((r) => r.user_id);
-                  await fetchProfilesIntoMap(supabase, aheadIds, profilesMap);
-                  const activeAhead = (aheadRows || []).filter((entry) => {
-                      if (entry.user_id === myEntry.userId) return false;
-                      if (isDeletedLeaderboardProfile(profilesMap[entry.user_id])) return false;
-                      if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
-                      if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
-                      return String(entry.user_id) < String(myEntry.userId);
-                  }).length;
-                  resolvedMyRank = activeAhead + 1;
+                  // Find the viewer in the ordered eligible population. Counting
+                  // only the first 500 rows capped every deeper rank at 501.
+                  for (let start = 0; ; start += 500) {
+                      const { data: page, error } = await withLeaderboardTimeout(boardQuery()
+                          .gte('questions_correct', Number(myEntry.questionsCorrect) || 0)
+                          .order('questions_correct', { ascending: false })
+                          .order('accuracy', { ascending: false })
+                          .order('user_id', { ascending: true })
+                          .range(start, start + 499));
+                      if (error) throw error;
+                      const index = page.findIndex(row => row.user_id === myEntry.userId);
+                      if (index >= 0) {
+                          resolvedMyRank = start + index + 1;
+                          break;
+                      }
+                      if (page.length < 500) break;
+                  }
               }
           }
 

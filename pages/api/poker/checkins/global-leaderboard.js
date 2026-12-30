@@ -1,3 +1,4 @@
+import { listedCheckins } from '../../../../src/lib/server/listedPlayers.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -28,9 +29,8 @@ export default async function handler(req, res) {
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    // The ranking changes slowly; without a cache header every visitor re-ran
-    // the whole scan.
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    // Eligibility may change even when no new visits are recorded.
+    res.setHeader('Cache-Control', 'public, no-store');
 
     const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
     const period = safeQ(req.query.period) || 'month';
@@ -68,7 +68,8 @@ export default async function handler(req, res) {
             if (page === MAX_PAGES - 1) truncated = true;
         }
 
-        if (!checkins || checkins.length === 0) {
+        checkins = await listedCheckins(getSupabase(), checkins);
+        if (checkins.length === 0) {
             return res.status(200).json({ success: true, leaders: [], totalCheckins: 0 });
         }
 
@@ -95,8 +96,7 @@ export default async function handler(req, res) {
         // signed-out caller and through the shared cache. Check-ins are
         // presence data; src/lib/poker-near-me/checkinLeaderboard.mjs is the
         // rule the venue leaderboard follows (no user_id for anybody, only the
-        // caller and the caller's friends are named). This answer is cached
-        // publicly, so it can name nobody: every entry is the counted label.
+        // caller and the caller's friends are named). This answer is public, so it can name nobody: every entry is the counted label.
         const leaders = publicLeaderboardEntries(sorted);
 
         return res.status(200).json({

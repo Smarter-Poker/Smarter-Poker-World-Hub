@@ -20,6 +20,51 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
         value('SELECT save_club_join_follow_up($1,$2,$3,$4,$5,$6,$7)',[viewer,notice,rev,operation,status,assignee,note]);
     const audit = () => value('SELECT count(*)::int FROM public.club_join_follow_up_events');
     const counts = () => value('SELECT jsonb_build_array((SELECT count(*) FROM notifications),(SELECT count(*) FROM push_outbox))');
+    // The separate automated Messenger ledger is populated before the
+    // notification is opened and can predate confirmed_at in the same commit.
+    await q(`CREATE TABLE club_messenger_welcome_deliveries(
+        generation uuid PRIMARY KEY, club_id uuid, recipient_id uuid, sender_id uuid,
+        conversation_id uuid, message_id uuid, status text, created_at timestamptz)`);
+    const autoRoom=randomUUID();
+    const down=await value('SELECT member_user_id FROM club_join_deliveries WHERE notification_id=$1',[agentNotice]);
+    const club=await value('SELECT club_id FROM club_join_deliveries WHERE notification_id=$1',[agentNotice]);
+    await q('INSERT INTO social_conversations VALUES ($1,false)',[autoRoom]);
+    await q('INSERT INTO social_conversation_participants VALUES ($1,$2),($1,$3)',[autoRoom,agent,down]);
+    await q(`INSERT INTO club_messenger_welcome_deliveries
+        SELECT generation,club_id,user_id,$3,$4,gen_random_uuid(),'sent',now()-interval '2 seconds'
+        FROM club_messenger_admissions WHERE user_id=$1 AND club_id=$2`,[down,club,agent,autoRoom]);
+    const agentCard=()=>card(agent,agentNotice,false);
+    assert.equal((await agentCard()).welcomed,false,'old card misses a committed automatic introduction');
+    const automatic=migration('20261230181600_club_join_automatic_welcome_receipts');
+    await q(automatic);
+    const automaticCard=await agentCard();
+    assert.equal(automaticCard.welcomed,true);
+    assert.equal(automaticCard.welcome_thread,autoRoom);
+    assert.ok(automaticCard.welcomed_at);
+    assert.ok(!('welcomed_by' in automaticCard));
+    const otherNotices=(await q(`SELECT recipient_user_id,notification_id FROM club_join_deliveries
+        WHERE member_user_id=$1 AND club_id=$2 AND recipient_user_id<>$3`,[down,club,agent])).rows;
+    let siblings=0;
+    for (const row of otherNotices) {
+        const sibling=await card(row.recipient_user_id,row.notification_id,false);
+        if (!sibling) continue;
+        siblings++;
+        assert.equal(sibling.welcomed,true);
+        assert.equal(sibling.welcome_thread,null,'no disclosure of another sender’s thread');
+    }
+    assert.ok(siblings>0);
+    await assert.rejects(q(`INSERT INTO messenger_send_requests(request_id,sender_id,conversation_id,message_id)
+        VALUES ($1,$2,$3,gen_random_uuid())`,[agentNotice,agent,autoRoom]),{code:'23505',message:'Club Member Already Welcomed'});
+    assert.equal(await value('SELECT count(*)::int FROM messenger_send_requests WHERE request_id=$1',[agentNotice]),0);
+    await q("UPDATE club_messenger_welcome_deliveries SET status='blocked'");
+    assert.equal((await agentCard()).welcomed,false);
+    await q("UPDATE club_messenger_welcome_deliveries SET status='sent',club_id=gen_random_uuid()");
+    assert.equal((await agentCard()).welcomed,false);
+    await q('UPDATE club_messenger_welcome_deliveries SET club_id=$1',[club]);
+    await q('UPDATE club_messenger_admissions SET owner_generation=generation,generation=gen_random_uuid() WHERE user_id=$1',[down]);
+    assert.equal((await agentCard()).welcomed,true,'assignment change retains original introduction');
+    await q('UPDATE club_messenger_admissions SET owner_generation=generation WHERE user_id=$1',[down]);
+    assert.equal((await agentCard()).welcomed,false,'earlier generation does not settle a rejoin');
     const before = await counts();
     assert.equal(await card(host,id),undefined);
     assert.equal(await card(host,adminJoin),undefined);
@@ -77,6 +122,7 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
     assert.equal((await card()).follow_up.status,'closed');
     assert.equal(await audit(),3);
     assert.deepEqual(await counts(),before);
+    await q(rollback(automatic));
     await q(rollback(receipts));
     await q(rollback(functions));
     await q(rollback(ledger));

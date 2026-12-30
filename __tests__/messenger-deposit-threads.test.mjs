@@ -114,6 +114,7 @@ test('actual filter, retry, unread, pin and request-only controls are wired, rep
     assert.match(card, /editContinuity\(activeConversation.id, 'draft', \{ text, replyToId: msg.id \}/);
     assert.doesNotMatch(card, /handleSendMessage/);
     assert.match(source, /people\?\.scope === workspaceKey && people.query === peopleQuery/);
-    assert.match(source, /fields.push\('player_number'\)/);
+    assert.match(source, /query: peopleQuery, people: true/);
+    assert.match(read('pages/api/messenger/global-search.js'), /fields.push\('player_number'\)/);
     assert.equal(source.split("setSearchQuery('')").length - 1, 1, 'only a workspace change clears search automatically');
 });

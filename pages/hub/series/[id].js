@@ -1793,6 +1793,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
           {typeof FestivalBudgetEstimator === 'function' && (
             <FestivalBudgetEstimator
+              currency={safeSeriesCurrency(series)}
               events={events}
               metadata={{
                 mainEventBuyin: series.main_event_buyin,

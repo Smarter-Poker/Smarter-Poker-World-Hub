@@ -650,7 +650,7 @@ test('admin-reviews GET resolves matching usernames to ids and folds them into t
   // console tells the operator so. venue_reviews only carries the denormalised
   // reviewer_name, so profiles.username has to be resolved to ids first.
   const db = fakeDb({
-    profiles: {
+    hub_listed_profiles: {
       data: [
         { id: '018f5c2e-1a2b-7c3d-8e4f-0123456789ab' },
         { id: 'E5A1B2C3-D4E5-4F60-8112-233445566778' },
@@ -666,7 +666,7 @@ test('admin-reviews GET resolves matching usernames to ids and folds them into t
 
   await reviewsHandle({ req: fakeReq(), op: fakeOp(db), db, method: 'GET', query: { q: 'dan' }, body: {} });
 
-  assert.deepEqual(db.calls.ilikes, [['profiles', 'username', '%dan%']]);
+  assert.deepEqual(db.calls.ilikes, [['hub_listed_profiles', 'username', '%dan%']]);
   assert.equal(db.calls.filters.length, 1);
   const filter = db.calls.filters[0];
   assert.match(filter, /review_text\.ilike\.%dan%/);
@@ -680,7 +680,7 @@ test('admin-reviews GET resolves matching usernames to ids and folds them into t
 
 test('admin-reviews GET still lists when the username lookup fails', async () => {
   const db = fakeDb({
-    profiles: { data: null, error: { message: 'permission denied for table profiles' } },
+    hub_listed_profiles: { data: null, error: { message: 'permission denied for table hub_listed_profiles' } },
     venue_reviews: (state) => {
       if (state.range) return { data: [], count: 0, error: null };
       if (state.not) return { data: [], count: null, error: null };

@@ -135,7 +135,7 @@ test('championship API and MonthlyChampionshipPanel surface permanent badges and
     assert.match(api, /eventStatus/);
     assert.match(api, /awards/);
     assert.match(api, /Cache-Control', 'private, no-store, max-age=0'/);
-    assert.match(api, /Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60'/);
+    assert.match(api, /Cache-Control', 'public, no-store'/);
 
     const panel = read('src/components/trivia/MonthlyChampionshipPanel.jsx');
     assert.match(panel, /End-Of-Month Championship Event/);
