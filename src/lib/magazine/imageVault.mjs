@@ -19,6 +19,7 @@ import { assertFetchableUrl } from '../security/fetchableUrl.js';
 import {
     MAGAZINE_STORAGE_BUCKET,
     currentIssuePeriod,
+    isShareCardSize,
     isValidIssuePeriod,
     magazineVaultObjectPaths,
     stripMagazineDashes,
@@ -333,6 +334,8 @@ export async function vaultMagazineImage(
         fetchImpl = fetch,
         assertFetchableFn = assertFetchableUrl,
         timeoutMs = IMAGE_VAULT_TIMEOUT_MS,
+        // An outlet's story: its link-preview poster is refused, only a photograph is kept.
+        refuseShareCards = false,
     } = {}
 ) {
     const client = await getSupabaseClient(sb);
@@ -349,6 +352,7 @@ export async function vaultMagazineImage(
     // real photo. Plates are stored as `plate-<hash>` so they stay
     // recognizable once their URL is copied into an issue manifest.
     let renderedPlate = false;
+    let shareCard = false;
 
     if (sourceUrl && typeof sourceUrl === 'string' && sourceUrl.trim()) {
         try {
@@ -367,7 +371,9 @@ export async function vaultMagazineImage(
                 const fmt = String(meta?.format || '').toLowerCase();
                 const w = Number(meta?.width || 0);
                 const h = Number(meta?.height || 0);
-                if (
+                if (refuseShareCards && isShareCardSize(w, h)) {
+                    shareCard = true;
+                } else if (
                     ALLOWED_SHARP_FORMATS.has(fmt) &&
                     w >= IMAGE_VAULT_MIN_WIDTH &&
                     h >= IMAGE_VAULT_MIN_HEIGHT
@@ -463,6 +469,7 @@ export async function vaultMagazineImage(
                 width: 960,
                 height: 540,
                 usedFallback: true,
+                shareCard,
             };
         }
     }
@@ -483,6 +490,7 @@ export async function vaultMagazineImage(
             width: finalWidth,
             height: finalHeight,
             usedFallback: true,
+            shareCard,
         };
     }
 
@@ -493,5 +501,6 @@ export async function vaultMagazineImage(
         width: finalWidth,
         height: finalHeight,
         usedFallback,
+        shareCard,
     };
 }

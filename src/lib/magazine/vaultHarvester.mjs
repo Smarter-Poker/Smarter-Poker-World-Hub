@@ -50,6 +50,7 @@ import {
     currentIssuePeriod,
     formatChipsOnly,
     isValidIssuePeriod,
+    isOutletShareCardUrl,
     isVanguardPlateVaultRecord,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
@@ -680,7 +681,7 @@ export async function harvestMonthlyMagazineVault(
             );
         const baseScore =
             (row.is_featured ? 32 : 0) +
-            (row.image_url ? 18 : 0) +
+            (row.image_url && !isOutletShareCardUrl(row.image_url) ? 18 : 0) +
             (row.content && String(row.content).length > 300 ? 20 : 0) +
             (isMajorTourStory ? 18 : 0) +
             Math.min(25, Math.floor(popularityViews / 12)) -
@@ -741,7 +742,8 @@ export async function harvestMonthlyMagazineVault(
         } else {
             const allowRemoteImg = Date.now() < externalDeadlineMs - 400;
             vaultImg = await vaultMagazineImage(client, {
-                sourceUrl: allowRemoteImg ? row.image_url || '' : '',
+                sourceUrl: allowRemoteImg && !isOutletShareCardUrl(row.image_url) ? row.image_url || '' : '',
+                refuseShareCards: true,
                 issuePeriod: period,
                 hintKey: `news:${sourceId}`,
                 fallbackHeadline: cleanTitle,
@@ -809,6 +811,7 @@ export async function harvestMonthlyMagazineVault(
                         category: stripMagazineDashes(row.category || 'Poker News'),
                         publishedAt: row.published_at || null,
                         usedFallbackImage: Boolean(vaultImg.usedFallback),
+                        outletShareCard: Boolean(vaultImg.shareCard) || isOutletShareCardUrl(row.image_url),
                     },
                 },
                 existingMap
@@ -1646,7 +1649,8 @@ export async function harvestWeeklyWireEditionToVault(
                       usedFallback: false,
                   }
                 : await vaultMagazineImage(client, {
-                      sourceUrl: allowNet ? a.image_url || '' : '',
+                      sourceUrl: allowNet && !isOutletShareCardUrl(a.image_url) ? a.image_url || '' : '',
+                      refuseShareCards: true,
                       issuePeriod: period,
                       hintKey: `wire-art:${a.id}`,
                       fallbackHeadline: cleanTitle,
@@ -1700,6 +1704,7 @@ export async function harvestWeeklyWireEditionToVault(
                         wireEditionNumber: edition.editionNumber || null,
                         campaignId: campaignId || null,
                         usedFallbackImage: Boolean(vaultImg.usedFallback),
+                        outletShareCard: Boolean(vaultImg.shareCard) || isOutletShareCardUrl(a.image_url),
                     },
                 },
                 existingMap
