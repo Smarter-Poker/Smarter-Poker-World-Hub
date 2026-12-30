@@ -44,7 +44,7 @@ data/venue-logo-gaps.json.
 Adding a room's logo: mirror the venue's own mark (its website or its PokerAtlas
 listing image, checked by eye) with scripts/mirror_venue_logos.py, set
 poker_venues.logo_url in a pnm_ migration, refresh the snapshot, then run this
-with --only <id>.
+with --only <id>. Retiring a room: run this with --retire <id>.
 """
 from __future__ import annotations
 
@@ -275,11 +275,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--venues", default=str(ROOT / "data" / "poker-venue-directory-snapshot.json"))
     parser.add_argument("--only", default="", help="comma-separated venue ids")
+    parser.add_argument("--retire", default="", help="comma-separated ids of retired rooms whose plates go")
     args = parser.parse_args()
 
     raw = json.loads(Path(args.venues).read_text())
     venues = raw.get("venues", raw) if isinstance(raw, dict) else raw
     venues = [v for v in venues if v.get("id") is not None]
+    retire = {int(x) for x in re.split(r"[,\s]+", args.retire) if x}
+    if retire:
+        # A retired room's page is gone, but its plate still shipped in every
+        # build. A listed room's plate is never removed here.
+        retire -= {int(v["id"]) for v in venues}
+        kept = {int(k): t for k, t in re.findall(r"'(\d+)': '(\w+)'", MANIFEST.read_text())}
+        gone = sorted(retire & set(kept))
+        for vid in gone:
+            (OUT_DIR / f"{vid}.webp").unlink(missing_ok=True)
+        write_manifest({k: t for k, t in kept.items() if k not in retire})
+        print(f"retired plates: {len(gone)}")
+        return 0
     only = {int(x) for x in re.split(r"[,\s]+", args.only) if x}
     if only:
         venues = [v for v in venues if int(v["id"]) in only]
