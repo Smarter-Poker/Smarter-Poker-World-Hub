@@ -1643,7 +1643,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(() => {
     if (!commanderId) return;
     const whenVisible = () => { if (!document.hidden) refreshWaitlist(); };
-    const timer = setInterval(whenVisible, 30000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      refreshWaitlist();
+    }, 30000);
     document.addEventListener('visibilitychange', whenVisible);
     return () => {
       clearInterval(timer);
