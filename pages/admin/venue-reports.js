@@ -1,3 +1,4 @@
+import OrganizerInvites from '../../src/components/admin/OrganizerInvites';
 import GameDiscovery from '../../src/components/admin/GameDiscovery';
 /**
  * /admin/venue-reports - Poker Near Me Operator Triage, Directory Hygiene & Search Gaps
@@ -233,6 +234,11 @@ export default function AdminVenueReportsPage() {
         </button>
       </header>
 
+      {router.isReady && <OrganizerInvites
+        key={JSON.stringify([router.query?.inviteKind, router.query?.inviteId])}
+        initialKind={router.query?.inviteKind}
+        initialId={router.query?.inviteId}
+      />}
       <GameDiscovery />
       <nav style={S.tabRow} aria-label="Poker Near Me Admin Views">
         {[
