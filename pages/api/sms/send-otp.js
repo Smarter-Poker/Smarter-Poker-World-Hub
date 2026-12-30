@@ -30,7 +30,11 @@ import {
     checkSmsDestination,
     checkTwilioVoipLineType,
     checkGeoCountryMismatch,
-    ABUSE_DENIED_OFFRAMP_MESSAGE,
+    checkDatacenterOrVpnAsn,
+    checkBotVelocityAndAgent,
+    isDisposableEmailDomain,
+    canonicalEmailHash,
+    NON_LEAKING_OFFRAMP_MESSAGE,
     resolvePhone,
 } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
@@ -257,36 +261,99 @@ export default async function handler(req, res) {
                   error: 'This phone number is already registered to another verified account.' });
           }
 
-          // ── Guard: pre-Twilio abuse-denied check + zero-human $1 VIP off-ramp ──
-          // Accounts already denied for multi-account / VoIP bonus farming must not
-          // burn Twilio Lookup v2 or Verify SMS credits.
+          // ── Guard: pre-Twilio abuse-denied, disposable/duplicate email, VPN ASN & bot velocity ──
+          // Accounts denied for multi-account / VoIP / chargeback / VPN / burner-email
+          // abuse must not burn Twilio Lookup v2 or Verify SMS credits, and receive
+          // uniform non-leaking copy so attackers cannot probe individual detectors.
           try {
-              const { data: reviewRow } = await supabase
-                  .from('ca_signup_bonus_reviews')
-                  .select('decision')
-                  .eq('user_id', authedUserId)
-                  .maybeSingle();
+              const [{ data: reviewRow }, { data: selfProfile }] = await Promise.all([
+                  supabase
+                      .from('ca_signup_bonus_reviews')
+                      .select('decision')
+                      .eq('user_id', authedUserId)
+                      .maybeSingle(),
+                  supabase
+                      .from('profiles')
+                      .select('email, created_at')
+                      .eq('id', authedUserId)
+                      .maybeSingle(),
+              ]);
+
               if (reviewRow?.decision === 'denied') {
                   await logSendAttempt(supabase, 'abuse_denied');
                   return res.status(403).json({
                       success: false,
-                      reason: 'bonus_abuse_denied',
-                      error: ABUSE_DENIED_OFFRAMP_MESSAGE,
+                      reason: 'promo_ineligible',
+                      error: NON_LEAKING_OFFRAMP_MESSAGE,
+                      vipOffRamp: true,
+                  });
+              }
+
+              const selfEmail = selfProfile?.email || '';
+              if (selfEmail && isDisposableEmailDomain(selfEmail)) {
+                  await logSendAttempt(supabase, 'disposable_email');
+                  return res.status(403).json({
+                      success: false,
+                      reason: 'promo_ineligible',
+                      error: NON_LEAKING_OFFRAMP_MESSAGE,
+                      vipOffRamp: true,
+                  });
+              }
+
+              const emailHash = selfEmail ? canonicalEmailHash(selfEmail) : null;
+              if (emailHash) {
+                  const { data: emailClaim } = await supabase
+                      .from('ca_signup_promo_identity_claims')
+                      .select('user_id')
+                      .eq('identity_kind', 'email')
+                      .eq('identity_hash', emailHash)
+                      .neq('user_id', authedUserId)
+                      .limit(1)
+                      .maybeSingle();
+                  if (emailClaim?.user_id) {
+                      await logSendAttempt(supabase, 'duplicate_canonical_email');
+                      return res.status(403).json({
+                          success: false,
+                          reason: 'promo_ineligible',
+                          error: NON_LEAKING_OFFRAMP_MESSAGE,
+                          vipOffRamp: true,
+                      });
+                  }
+              }
+
+              const botVerdict = checkBotVelocityAndAgent(req.headers, selfProfile?.created_at);
+              if (!botVerdict.ok) {
+                  await logSendAttempt(supabase, botVerdict.reason || 'bot_velocity');
+                  return res.status(403).json({
+                      success: false,
+                      reason: 'promo_ineligible',
+                      error: NON_LEAKING_OFFRAMP_MESSAGE,
+                      vipOffRamp: true,
+                  });
+              }
+
+              const asnVerdict = checkDatacenterOrVpnAsn(req.headers);
+              if (!asnVerdict.ok) {
+                  await logSendAttempt(supabase, 'datacenter_vpn_asn');
+                  return res.status(403).json({
+                      success: false,
+                      reason: 'promo_ineligible',
+                      error: NON_LEAKING_OFFRAMP_MESSAGE,
                       vipOffRamp: true,
                   });
               }
           } catch (reviewErr) {
-              console.warn('[send-otp] abuse review pre-check failed (continuing):', reviewErr?.message || reviewErr);
+              console.warn('[send-otp] abuse pre-check failed (continuing):', reviewErr?.message || reviewErr);
           }
 
           // ── Guard: zero-cost geo-country mismatch (x-vercel-ip-country) ──
           const geoVerdict = checkGeoCountryMismatch(req.headers, verdict.country);
           if (!geoVerdict.ok) {
               await logSendAttempt(supabase, 'geo_blocked');
-              return res.status(geoVerdict.status || 400).json({
+              return res.status(403).json({
                   success: false,
-                  reason: geoVerdict.reason,
-                  error: geoVerdict.error,
+                  reason: 'promo_ineligible',
+                  error: NON_LEAKING_OFFRAMP_MESSAGE,
                   vipOffRamp: true,
               });
           }

@@ -17809,6 +17809,16 @@
         "reason_at_review",
         "user_id"
       ]
+    },
+    "ca_signup_promo_identity_claims": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "claimed_at",
+        "identity_hash",
+        "identity_kind",
+        "operation_id",
+        "user_id"
+      ]
     }
   }
 }

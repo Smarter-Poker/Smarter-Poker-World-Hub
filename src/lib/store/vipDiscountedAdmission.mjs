@@ -140,7 +140,11 @@ export async function readInitialInvoicePaymentInstrument(stripe, invoice) {
   }
 
   const read = CHARGE_INSTRUMENT_IDENTITY[type];
-  return { key: read ? instrumentKey(type, read(details)) : null, type };
+  const result = { key: read ? instrumentKey(type, read(details)) : null, type };
+  if (type === 'card' && String(details?.card?.funding || '').toLowerCase() === 'prepaid') {
+    result.isPrepaid = true;
+  }
+  return result;
 }
 
 /**
@@ -210,6 +214,9 @@ export async function vipDiscountedAdmissionDecision({
   }
 
   const instrument = await readInitialInvoicePaymentInstrument(stripe, paymentContext.invoice);
+  if (instrument.isPrepaid === true) {
+    return { admit: false, reason: VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused, blockedFunding: 'prepaid' };
+  }
   if (!instrument.key) {
     /* A paid first month whose payment has no stable instrument identity is
        final, not unknown: admit it under the one-per-account limit rather than
