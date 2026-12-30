@@ -74,6 +74,9 @@ test('no second copy of the request, the filters or the fingerprint exists anywh
   assert.deepEqual(adapters, [MATCHER], 'the Home Games row adapter is defined once');
   only(/function\s+browseGames\b/, 'the night filters are defined once');
   only(/function\s+listingFields\b/, 'the listing fields are defined once');
+  // 2026-12-30: the place parser and the buy-in rule are what search and alerts agree on.
+  only(/function\s+buyinFits\b/, 'the buy-in rule is defined once');
+  only(/function\s+parsePlace\b/, 'a typed place is read once', ['src/lib/home-games/locationUtils.js']);
   // The request the Home Games directory sends is built in one place: no file
   // sets radius_miles from a saved search's filters on its own.
   only(/radius_miles[^\n]*filters\.radius|filters\.radius[^\n]*radius_miles/, 'the radius request is built once');
@@ -82,7 +85,12 @@ test('no second copy of the request, the filters or the fingerprint exists anywh
 test('the matcher is pure: no network, no storage, no database, no clock of its own', () => {
   const src = read(MATCHER).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(src, /\bfetch\b|localStorage|sessionStorage|supabase|\.rpc\(|process\.env|\bwindow\b|\bdocument\b/);
-  assert.deepEqual([...src.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]).sort(), ['./amenityFilters.mjs', './playerSchedule.mjs']);
+  // 2026-12-30: reading a typed place and a named night are pure modules shared with discovery and the travel form.
+  const pure = ['./amenityFilters.mjs', './locationUtils.js', './playerSchedule.mjs', './travelSearch.mjs'];
+  assert.deepEqual([...src.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]).sort(), pure);
+  for (const file of ['src/lib/home-games/locationUtils.js', 'src/lib/home-games/travelSearch.mjs']) {
+    assert.doesNotMatch(read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /\bfetch\b|localStorage|sessionStorage|supabase|\.rpc\(|process\.env|\bwindow\b|\bdocument\b/, file);
+  }
   // Every exported function is deterministic for its arguments.
   const groups = [{ id: 'a', slug: 'a', next_game_date: '2027-01-08', next_game_time: '19:00:00', next_game_seats_left: 2, state: 'IL' }];
   const value = { search: '', sortBy: 'default', prefs: {}, filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'IL' } };

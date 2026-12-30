@@ -87,6 +87,49 @@ export function stateSlugToCode(slug) {
   return _NAME_TO_CODE[spaced] || null;
 }
 
+// Two-letter codes that are also words or poker shorthand. In lower case, with
+// no comma in front, they are read as the word.
+const _CODE_WORDS = new Set(['in', 'or', 'me', 'hi', 'ok', 'la', 'de', 'al', 'ma', 'pa', 'co']);
+const _STATE_NAMES = Object.keys(_NAME_TO_CODE).sort((a, b) => b.length - a.length);
+/** Every full state name, longest first, for use inside a RegExp. */
+export const STATE_NAME_PATTERN = _STATE_NAMES.join('|');
+const _CITY = /^\p{L}[\p{L} .'\u2019-]{0,59}$/u;
+// A sentence ("games in Texas") is not a city name; travelSearch.mjs reads those.
+const _SENTENCE = /(?:^|\s)(?:in|near|visiting|to|games?|poker)(?:\s|$)/i;
+const _DIRECTION = /^(?:(?:north|south|east|west|central|upper|lower) ?)+$/i;
+
+/**
+ * The place a typed search names: { city, state }, with city '' for a whole
+ * state, or null when no state can be read. "Austin, TX", "austin texas" and
+ * "Texas" name places; "Austin" and "Friday Night Poker" are only text.
+ * Discovery, the directory filter and the prompt reader all use this one
+ * reading, so the server and the page cannot disagree about it.
+ */
+export function parsePlace(text) {
+  const value = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+  if (!value) return null;
+  const codeOf = (word) => (word.length === 2 && word === word.toLowerCase() && _CODE_WORDS.has(word) ? null : stateSlugToCode(word));
+  const whole = codeOf(value);
+  if (whole) return { city: '', state: whole };
+  const place = (city, state) => (_CITY.test(city) && !_SENTENCE.test(city) ? { city, state } : null);
+  const comma = value.match(/^([^,]+?)\s*,\s*([^,]+)$/);
+  if (comma) {
+    const state = stateSlugToCode(comma[2]);
+    return state ? place(comma[1], state) : null;
+  }
+  const lower = value.toLowerCase();
+  const name = _STATE_NAMES.find((n) => lower.endsWith(' ' + n));
+  if (name) {
+    const rest = value.slice(0, -name.length).trim();
+    if (_DIRECTION.test(rest)) return { city: '', state: _NAME_TO_CODE[name] };
+    // Port Washington and Fort Washington are cities, not cities in Washington.
+    return name === 'washington' ? null : place(rest, _NAME_TO_CODE[name]);
+  }
+  const suffix = value.match(/^(.+) ([A-Za-z]{2})$/);
+  const code = suffix && codeOf(suffix[2]);
+  return code ? place(suffix[1], code) : null;
+}
+
 /**
  * Full state name from a 2-letter code. 'NV' -> 'Nevada'. Unknown -> null.
  */

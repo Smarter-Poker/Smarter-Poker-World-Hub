@@ -7,7 +7,7 @@
 //
 // The database returns the same payload from every call, so the screen always
 // shows what is stored: { searches, limit, alertsPaused }.
-import { SAVED_SEARCH_LIMIT, SAVED_SEARCH_SEEN_MAX, validSavedName, validSavedValue, coarsePoint, searchUsesLocation } from './savedSearchMatch.mjs';
+import { SAVED_SEARCH_LIMIT, SAVED_SEARCH_SEEN_MAX, validSavedName, validSavedValue, coarsePoint, searchUsesLocation, storedSearchValue } from './savedSearchMatch.mjs';
 
 /** Where searches were kept before they moved to the account. */
 export const deviceSearchKey = (userId) => 'pnm.home.saved.v1.' + userId;
@@ -58,7 +58,7 @@ async function call(db, name, args) {
 const marks = (seen) => (Array.isArray(seen) ? seen : []).filter(v => typeof v === 'string' && v.length <= 200).slice(0, SAVED_SEARCH_SEEN_MAX);
 
 export const listSavedSearches = (db) => call(db, 'hg_my_saved_searches');
-export const saveSearch = (db, name, value, seen) => call(db, 'hg_save_search', { p_name: String(name).trim(), p_value: value, p_seen: marks(seen) });
+export const saveSearch = (db, name, value, seen) => call(db, 'hg_save_search', { p_name: String(name).trim(), p_value: storedSearchValue(value), p_seen: marks(seen) });
 export const removeSavedSearch = (db, id) => call(db, 'hg_remove_saved_search', { p_id: id });
 export const markSavedSearchSeen = (db, id, seen) => call(db, 'hg_mark_saved_search_seen', { p_id: id, p_seen: marks(seen) });
 
