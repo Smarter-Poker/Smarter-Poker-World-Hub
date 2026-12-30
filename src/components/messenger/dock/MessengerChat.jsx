@@ -1134,7 +1134,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             {typing && <div key="dock-typing" className="dock-typing" role="status"><span>{`${name} Is Typing...`}</span></div>}
         </div>
         {newAvailable && <button type="button" className="dock-new-messages" onClick={() => { setNewAvailable(false); nearBottom.current = true; void load(); }}>{officialBroadcaster ? 'New Alert Below' : 'New Messages'}</button>}
-        {unavailable ? <div role="alert" className="dock-chat-error">Conversation unavailable. Check Unconfirmed Messages in Messenger.</div> : officialBroadcaster ? (
+        {unavailable ? <div role="alert" className="dock-chat-error">Conversation Unavailable. Check Unconfirmed Messages In Messenger.</div> : officialBroadcaster ? (
             <div key="dock-official-readonly" className="dock-official-readonly" data-testid="dock-official-readonly">
                 <span>Automated System Alerts</span>
                 <button type="button" onClick={openSupport}>Message Support</button>

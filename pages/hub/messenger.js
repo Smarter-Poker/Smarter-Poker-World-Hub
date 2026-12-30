@@ -352,7 +352,7 @@ function PendingSends({ actorId, onRemove, theme, buttonStyle }) {
     if (!records.length) return null;
     return <details style={{ padding: '6px 14px', maxHeight: '36vh', overflowY: 'auto', flexShrink: 0, color: theme.text, fontSize: 14 }}>
         <summary style={{ cursor: 'pointer', color: theme.blue, fontWeight: 600, padding: '8px 0' }}>Unconfirmed Messages ({records.length})</summary>
-        <p style={{ marginBottom: 6 }}>Check the conversation before sending again.</p>
+        <p style={{ marginBottom: 6 }}>Check The Conversation Before Sending Again.</p>
         <div role="status">{feedback}</div>
         {records.map(operation => {
             const row = messengerOperationMessage(operation);
@@ -360,9 +360,9 @@ function PendingSends({ actorId, onRemove, theme, buttonStyle }) {
                 <small>{new Date(operation.createdAt).toLocaleString()}</small><br /><small>{row.sendProblem}</small>
                 <textarea readOnly aria-label="Saved message" value={row.content} style={{ width: '100%', display: 'block', padding: '6px 10px', margin: '6px 0', borderRadius: 8, color: theme.text, background: theme.bg }} />
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" style={buttonStyle} onClick={async () => setFeedback(await safeCopyToClipboard(row.content) ? 'Copied' : 'Select the text to copy it manually.')}>Copy Text</button>
+                <button type="button" style={buttonStyle} onClick={async () => setFeedback(await safeCopyToClipboard(row.content) ? 'Copied' : 'Select The Text To Copy It Manually.')}>Copy Text</button>
                 {removing === operation.requestId ? <>
-                    <button type="button" style={buttonStyle} onClick={() => { if (!onRemove(operation)) setFeedback('Could not remove this copy.'); }}>Confirm Removal</button>
+                    <button type="button" style={buttonStyle} onClick={() => { if (!onRemove(operation)) setFeedback('Could Not Remove This Copy.'); }}>Confirm Removal</button>
                     <button type="button" style={buttonStyle} onClick={() => setRemoving(null)}>Cancel</button>
                 </> : <button type="button" style={buttonStyle} onClick={() => setRemoving(operation.requestId)}>Remove Local Copy</button>}
                 </div>
@@ -2000,7 +2000,7 @@ function MessengerPage() {
                 if (!current()) return;
                 if (denial?.success === false) {
                     leaveUnavailableConversation(conversationId);
-                    setToast({ type: 'error', message: 'Conversation unavailable. Check the current username.' });
+                    setToast({ type: 'error', message: 'Conversation Unavailable. Check The Current Username.' });
                     return;
                 }
             }
@@ -2355,7 +2355,7 @@ function MessengerPage() {
                         leaveUnavailableConversation(operation.conversationId);
                         loadConversationsRef.current?.(operation.actorId, { invalidate: true });
                     }
-                    setToast({ type: 'error', message: problem || 'Message not confirmed. Retry from the original conversation.' });
+                    setToast({ type: 'error', message: problem || 'Message Not Confirmed. Retry From The Original Conversation.' });
                 }
             }
             return receipt;
@@ -3240,7 +3240,7 @@ function MessengerPage() {
         } catch (e) {
             if (welcomeNotice) throw e;
             console.warn('Start conversation error:', e);
-            setToast({ type: 'error', message: e.status === 404 ? 'Conversation unavailable. Check the current username.' : 'Could not create conversation. Please try again later.' });
+            setToast({ type: 'error', message: e.status === 404 ? 'Conversation Unavailable. Check The Current Username.' : 'Could not create conversation. Please try again later.' });
             throw e; // re-throw so the caller (openCompose) can catch and handle it
         }
     };
@@ -4812,7 +4812,7 @@ function MessengerPage() {
                                                     />
                                                     {isOwn && msg.status === 'failed' && msg.sendProblem && (
                                                         <div role="alert" style={{ textAlign: 'right', padding: '4px 12px', color: C.text, fontSize: 13 }}>
-                                                            {msg.sendProblem} See Unconfirmed Messages in your inbox.
+                                                            {msg.sendProblem} See Unconfirmed Messages In Your Inbox.
                                                         </div>
                                                     )}
                                                     {isOwn && msg.status === 'failed' && !msg.sendProblem && msg.request_id && (

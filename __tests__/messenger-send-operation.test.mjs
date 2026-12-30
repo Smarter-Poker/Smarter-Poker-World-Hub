@@ -156,7 +156,7 @@ test('a committed automatic welcome is distinguished from an unrelated request c
     await perform(op,{storage:disk,currentActor:()=>actor,changed:()=>{},send:async()=>({
         ok:false,status:409,json:async()=>({success:false,code:'already_welcomed'})
     })});
-    assert.match(row(restore(disk,actor)[0]).sendProblem,/already been welcomed/);
+    assert.match(row(restore(disk,actor)[0]).sendProblem,/Already Been Welcomed/);
 });
 
 test('an already open tab cannot overwrite a refusal learned by the dock',async()=>{

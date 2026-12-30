@@ -20,11 +20,11 @@ export function createMessengerSendOperation({ actorId, conversationId, content,
 // A readable API refusal is different from a lost receipt. Only a new
 // decision by the sender can change destinations or replace the payload.
 const refusalText = new Map([
-    [400, 'Check the message before sending a new one.'],
-    [403, 'You cannot send to this conversation.'],
-    [404, 'Conversation unavailable. Check the current username before starting a new message.'],
-    [409, 'This request was already used. Check the conversation before sending anything else.'],
-    [413, 'Message too long. Shorten it to 2,000 characters.'],
+    [400, 'Check The Message Before Sending A New One.'],
+    [403, 'You Cannot Send To This Conversation.'],
+    [404, 'Conversation Unavailable. Check The Current Username Before Starting A New Message.'],
+    [409, 'This Request Was Already Used. Check The Conversation Before Sending Anything Else.'],
+    [413, 'Message Too Long. Shorten It To 2,000 Characters.'],
 ]);
 
 const key = operation => `${PREFIX}${operation.actorId}:${operation.requestId}`;
@@ -93,7 +93,7 @@ export function messengerOperationMessage(operation) {
         media_metadata: payload.media_metadata, profiles: operation.profile, created_at: operation.createdAt,
         status: operation.status, sendProblem: operation.status !== 'failed' ? undefined
             : operation.refusal === 409 && operation.alreadyWelcomed === true
-                ? 'This player has already been welcomed.' : refusalText.get(operation.refusal) };
+                ? 'This Player Has Already Been Welcomed.' : refusalText.get(operation.refusal) };
 }
 
 export function sameMessengerOperation(message, operation) {
