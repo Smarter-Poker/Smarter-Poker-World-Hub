@@ -10,6 +10,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
+import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
 export const config = { maxDuration: 300 };
@@ -53,9 +54,18 @@ async function handler(req, res) {
     } catch {
       return res.status(503).json({ ok: false, ...result, error: 'Discovery registry unavailable' });
     }
+    // A website that refuses collection is an ordinary outcome, not a job
+    // failure. Only an unreadable schedule makes this run unhealthy.
+    let contacts;
+    try {
+      contacts = await refreshDueContacts(getSupabase());
+    } catch {
+      return res.status(503).json({ ok: false, discovery, ...result, error: 'Contact schedule unavailable' });
+    }
     return res.status(discovery.failed ? 503 : 200).json({
       ok: !discovery.failed,
       discovery,
+      contacts,
       ...result,
       refreshed_at: new Date().toISOString(),
     });

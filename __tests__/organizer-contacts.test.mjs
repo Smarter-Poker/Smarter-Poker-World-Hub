@@ -155,3 +155,33 @@ test('staff refresh reads only the reserved site, never leaks the lease, fails c
   assert.deepEqual((await contactOperation(db,'admin','POST',input,collect)).body.contacts,[]);
   assert.deepEqual(log,['reserve','save','read','reserve','reserve']);
 });
+
+test('daily job continues contact collection, isolates refusing websites, stops on time and never sends', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {refreshDueContacts} = await import('../src/lib/poker-near-me/organizerContactSchedule.mjs');
+  const read = file => readFileSync(new URL('../' + file, import.meta.url),'utf8');
+  const route = read('pages/api/internal/pnm-integrity-refresh.js');
+  assert.match(route,/if \(!validateCronAuth\(req\)\)[\s\S]*await refreshDueSources[\s\S]*await refreshDueContacts\(getSupabase\(\)\)/);
+  assert.doesNotMatch(read('src/lib/poker-near-me/organizerContactSchedule.mjs') + read('src/lib/poker-near-me/organizerContactServer.mjs'),
+    /sendTransactionalEmail|outreach|resend|twilio|\.insert\(/i);
+  const due = Array.from({length:14},(_,i)=>String(i+1));
+  const db = {rpc:async(name,args)=>{
+    assert.deepEqual([name,args],['organizer_contacts_due',{p_limit:48}]);
+    return {data:due};
+  }};
+  const seen = [];
+  const check = async(_,actor,method,input)=>{
+    assert.ok(actor);
+    assert.deepEqual([method,input.kind,input.action],['POST','venue','refresh']);
+    seen.push(input.id);
+    if (input.id === '1') throw Error('socket');
+    if (input.id === '2') return {status:503,body:{success:false}};
+    return {status:200,body:{success:true,blocked:input.id === '3' ? 'Restricted' : null}};
+  };
+  assert.deepEqual(await refreshDueContacts(db,{check}),{checked:11,unavailable:2,skipped:1,deferred:0});
+  assert.deepEqual(seen,due);
+  let time = 0;
+  const slow = await refreshDueContacts(db,{check,clock:()=>{const now=time;time+=70000;return now;}});
+  assert.equal(slow.deferred,8);
+  await assert.rejects(refreshDueContacts({rpc:async()=>({error:{}})}),/Unavailable/);
+});
