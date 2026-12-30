@@ -47,7 +47,7 @@ async function loadRoute({
   rankedRows = [],
   provisionalRows = [],
   correctRows = null,
-  profiles = [],
+  profiles = [{ id: '00000000-0000-0000-0000-000000000007', username: 'Viewer' }],
   rankData = {
     myRank: 7,
     myEntry: {
@@ -73,6 +73,10 @@ async function loadRoute({
         gte(column, value) { query.filters.push([column, '>=', value]); return this; },
         lt(column, value) { query.filters.push([column, '<', value]); return this; },
         order(column, options) { (query.order ||= []).push([column, options?.ascending]); return this; },
+        range(first, last) {
+          query.range = [first, last];
+          return Promise.resolve({ data: correctRows.slice(first, last + 1), error: null });
+        },
         limit(n) {
           query.limit = n;
           if (correctRows !== null && !query.filters.some((f) => f[0] === 'questions_answered')) {
@@ -162,7 +166,7 @@ test('verified competition state never reads or accumulates legacy leaderboard r
     migration.match(/CREATE OR REPLACE FUNCTION public\.fn_complete_training_attempt_v2[\s\S]*?\$function\$;/i)?.[0] || '',
     /PERFORM public\.fn_training_leaderboard_record\(/i,
   );
-  assert.match(route, /\.from\('training_verified_leaderboard'\)/);
+  assert.match(route, /\.from\('hub_listed_training_verified_leaderboard'\)/);
   assert.doesNotMatch(route, /\.from\('training_leaderboard'\)/);
   assert.match(route, /getLeaderboardPeriodKey\(period, new Date\(\)\)/);
 });
@@ -204,7 +208,7 @@ test('the API selects exactly one verified overall, game, or category dimension'
     // dimension; only the questions_answered tier differs.
     assert.equal(queries.length, 2);
     for (const board of queries) {
-      assert.equal(board.table, 'training_verified_leaderboard');
+      assert.equal(board.table, 'hub_listed_training_verified_leaderboard');
       const dimensionFilters = board.filters.filter((f) => f[0] !== 'questions_answered');
       assert.deepEqual(dimensionFilters.slice(-query.expected.length), query.expected);
     }
@@ -250,9 +254,9 @@ test('authenticated leaderboard responses expose exact server-ranked viewer stat
       p_min_questions: 50,
     },
   });
-  assert.equal(queries[0].table, 'training_verified_leaderboard');
-  assert.equal(queries[1].table, 'training_verified_leaderboard');
-  assert.equal(queries.at(-1).table, 'profiles');
+  assert.equal(queries[0].table, 'hub_listed_training_verified_leaderboard');
+  assert.equal(queries[1].table, 'hub_listed_training_verified_leaderboard');
+  assert.equal(queries.at(-1).table, 'hub_listed_profiles');
 });
 
 test('an authenticated user without verified competition state has no fabricated rank', async () => {
@@ -309,6 +313,7 @@ test('accuracy is ranked only over a minimum sample; small samples are provision
   });
   // 738 correct of 820 (90%) is ranked; 1 of 1 (100%) is provisional.
   const { handler, queries } = await loadRoute({
+    profiles: [1, 2].map(id => ({ id: row(id, 1, 1).user_id, username: 'Viewer' + id })),
     rankedRows: [row(1, 820, 738)],
     provisionalRows: [row(2, 1, 1)],
   });
@@ -318,7 +323,7 @@ test('accuracy is ranked only over a minimum sample; small samples are provision
   assert.equal(res.body.minQuestions, 100);
   assert.deepEqual(res.body.leaderboard.map((e) => [e.rank, e.questionsCorrect, e.qualified]), [[1, 738, true], [2, 1, false]]);
   assert.equal(res.body.leaderboard[1].questionsToQualify, 99);
-  const [ranked, provisional] = queries.filter((q) => q.table === 'training_verified_leaderboard');
+  const [ranked, provisional] = queries.filter((q) => q.table === 'hub_listed_training_verified_leaderboard');
   assert.deepEqual(ranked.filters.find((f) => f[0] === 'questions_answered'), ['questions_answered', '>=', 100]);
   assert.equal(ranked.order[0][0], 'accuracy');
   assert.deepEqual(provisional.filters.find((f) => f[0] === 'questions_answered'), ['questions_answered', '<', 100]);
@@ -415,7 +420,7 @@ test('sort=correct ranks active players by total verified correct answers withou
     [[1, 'smarterpoker', 738], [2, 'Player35452bef8', 20]],
   );
   assert.equal(res.body.myRank, 1);
-  const boardQueries = queries.filter((q) => q.table === 'training_verified_leaderboard');
+  const boardQueries = queries.filter((q) => q.table === 'hub_listed_training_verified_leaderboard');
   assert.equal(boardQueries.length, 1);
   assert.equal(boardQueries[0].order[0][0], 'questions_correct');
   assert.equal(normalizeLeaderboardSort('correct'), 'correct');
@@ -432,4 +437,19 @@ test('the rank RPC v3 orders ranked players first and stays service-only', () =>
   assert.match(v3, /REVOKE ALL ON FUNCTION public\.fn_training_verified_leaderboard_rank_v3\([\s\S]*?FROM PUBLIC, anon, authenticated/);
   assert.match(v3, /GRANT EXECUTE ON FUNCTION public\.fn_training_verified_leaderboard_rank_v3\([\s\S]*?TO service_role/);
   assert.deepEqual(LEADERBOARD_MIN_QUESTIONS, { daily: 20, weekly: 50, monthly: 100, alltime: 100 });
+});
+
+test('a viewer beyond 500 listed players gets the exact correct-answer rank', async () => {
+  const mine = '00000000-0000-0000-0000-000000000007';
+  const rows = Array.from({ length: 513 }, (_, i) => ({ user_id: 'other-' + i, questions_correct: 600 - i }));
+  rows.push({ user_id: mine, questions_correct: 17 });
+  const { handler, queries } = await loadRoute({
+    correctRows: rows,
+    profiles: rows.map(r => ({ id: r.user_id, username: 'Name' })),
+  });
+  const res = response();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token-at-least-twenty-characters' },
+    query: { period: 'alltime', sort: 'correct', limit: '10' } }, res);
+  assert.equal(res.body.myRank, 514);
+  assert.deepEqual(queries.filter(q => q.range).map(q => q.range), [[0, 499], [500, 999]]);
 });

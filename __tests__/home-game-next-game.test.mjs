@@ -278,3 +278,80 @@ test('directory and saved filters retain secondary tables and normalize Holdem',
   assert.deepEqual(pages,[group]);
   await assert.rejects(discoverPages(async () => ({success:true,groups:[],pagination:{has_more:true,next_offset:0}})),/Invalid Discovery/);
 });
+
+import { readTravelPrompt, validTrip } from '../src/lib/home-games/travelSearch.mjs';
+import { discoveryParams, sameSavedValue, savedSearchMatches, alertBlocker } from '../src/lib/home-games/savedSearchMatch.mjs';
+import { saveSearch, setSavedSearchAlerts } from '../src/lib/home-games/savedSearchStore.mjs';
+
+test('travel prompts resolve on the destination clock and keep the original sentence private', () => {
+  const now = new Date('2027-01-01T01:00:00Z');
+  assert.deepEqual(readTravelPrompt('Beginner cash PLO $1/$2 near Joliet, IL this weekend with open seats', now), {
+    tripCity: 'Joliet', selectedState: 'IL', tripFrom: '2027-01-01', tripTo: '2027-01-03',
+    gameType: 'plo', format: 'cash', tripStakes: '1/2', open: true, beginners: true,
+  });
+  assert.deepEqual(readTravelPrompt('NLH near Omaha, NE tonight', now), {
+    tripCity: 'Omaha', selectedState: 'NE', tripFrom: '2026-12-31', tripTo: '2026-12-31', gameType: 'nlh',
+  });
+  assert.deepEqual(readTravelPrompt('Mixed tournaments in Las Vegas, NV from 2027-03-01 through 2027-03-03', now), {
+    tripCity: 'Las Vegas', selectedState: 'NV', tripFrom: '2027-03-01', tripTo: '2027-03-03', gameType: 'mixed', format: 'tournament',
+  });
+  assert.deepEqual(readTravelPrompt('Cash PLO near me', now), { format: 'cash', gameType: 'plo' });
+  assert.deepEqual(readTravelPrompt('NLH in Las Vegas NV Friday through Sunday', now), {
+    tripCity: 'Las Vegas', selectedState: 'NV', gameType: 'nlh', tripFrom: '2027-01-01', tripTo: '2027-01-03',
+  });
+  assert.deepEqual(readTravelPrompt('???', now), {});
+});
+
+test('a saved trip searches later occurrences before picking the next one and never sends home GPS', async () => {
+  const day = n => room(24 * n);
+  const options = { game_type: 'plo', format: 'cash', stakes: '$1/$2' };
+  const from = day(5), to = day(7);
+  const filters = { tripCity: 'Joliet', selectedState: 'IL', tripFrom: from.scheduled_date, tripTo: to.scheduled_date,
+    gameType: 'plo', format: 'cash', tripStakes: '1/2', radius: 'Any' };
+  assert.ok(validTrip(filters));
+  const value = { filters, prefs: { open: true }, sortBy: 'next-game', search: '' };
+  const origin = { lat: 20, lng: -70 };
+  const query = discoveryParams(value, origin, { keepRadius: true });
+  assert.deepEqual(query, { limit: '100', city: 'Joliet', state: 'IL', trip_from: filters.tripFrom, trip_to: filters.tripTo,
+    trip_stakes: '1/2', trip_game: 'plo', trip_format: 'cash' });
+  const list = async (changes = {}, overrides = {}) => {
+    const db = database({ commander_home_groups: [group(overrides)], social_pages: pages, commander_home_games: [
+      game('early', null, { ...day(2), ...options }), game('variant', null, { ...from, ...options, game_type: 'nlh' }),
+      game('price', null, { ...from, ...options, stakes: '2/5' }), game('format', null, { ...from, ...options, format: 'tournament' }),
+      game('trip', null, { ...to, ...options }), game('late', null, { ...day(10), ...options }),
+    ] });
+    return (await discoverHomeGames(db, { ...query, ...changes })).body.groups;
+  };
+  const groups = await list();
+  assert.deepEqual(groups.map(g => g.next_game_id), ['trip']);
+  assert.deepEqual(await list({ trip_to: from.scheduled_date }), []);
+  assert.deepEqual((await list({ trip_from: '', trip_to: '' })).map(g => g.next_game_id), ['early']);
+  assert.deepEqual((await list({ city: '', trip_from: '', trip_to: '' })).map(g => g.next_game_id), ['early']);
+  assert.deepEqual(await list({}, { city: 'West Joliet' }), []);
+  assert.deepEqual(await list({}, { is_private: true }), []);
+  const rows = savedSearchMatches(value, groups);
+  assert.deepEqual(freshOpenMatches(rows, []).map(row => row.next_game_id), ['trip']);
+  assert.equal(alertBlocker(value, null), null);
+  for (const [key, other] of Object.entries({ tripCity: 'Chicago', tripFrom: day(4).scheduled_date, tripTo: day(9).scheduled_date, tripStakes: '2/5' })) {
+    assert.equal(sameSavedValue(value, { ...value, filters: { ...filters, [key]: other } }), false);
+  }
+  const calls = [];
+  const account = { rpc: async (name, args) => {
+    calls.push([name, args]);
+    return { data: { searches: [{ id: 'saved', name: 'Trip', value: structuredClone(calls[0][1].p_value) }] } };
+  } };
+  const [saved] = (await saveSearch(account, 'Trip', value, [])).searches;
+  assert.ok(sameSavedValue(saved.value, value));
+  assert.deepEqual(discoveryParams(saved.value, null), query);
+  await setSavedSearchAlerts(account, saved, true, origin);
+  assert.deepEqual(calls[1], ['hg_set_saved_search_alerts', { p_id: 'saved', p_on: true, p_lat: null, p_lng: null }]);
+});
+
+test('invalid trip searches are refused before any database read', async () => {
+  const base = { city: 'Joliet', state: 'IL', trip_from: '2027-01-02', trip_to: '2027-01-03' };
+  for (const change of [{ trip_to: '2027-01-01' }, { city: '123 Private St' }, { state: ['IL'] },
+    { trip_to: '2027-02-29' }, { trip_stakes: '$0/$2' }, { trip_game: 'unknown' }, { lat: 41 }, { radius_miles: 50 }]) {
+    const result = await discoverHomeGames(() => assert.fail('must not query'), { ...base, ...change });
+    assert.equal(result.status, 400);
+  }
+});

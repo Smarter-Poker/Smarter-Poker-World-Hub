@@ -1,3 +1,4 @@
+import { listedCheckins } from '../../../../src/lib/server/listedPlayers.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -67,14 +68,15 @@ export default async function handler(req, res) {
 
         if (since) query = query.gte('created_at', since);
 
-        const { data: checkins, error } = await query.limit(2000);
+        const { data: rawCheckins, error } = await query.limit(2000);
 
         if (error) {
             console.warn('[Leaderboard API] Query error:', error);
             return res.status(500).json({ success: false, error: 'Database query failed' });
         }
 
-        if (!checkins || checkins.length === 0) {
+        const checkins = await listedCheckins(getSupabase(), rawCheckins || []);
+        if (checkins.length === 0) {
             return res.status(200).json({ success: true, leaders: [], totalCheckins: 0 });
         }
 
@@ -125,7 +127,7 @@ export default async function handler(req, res) {
         const profileMap = {};
         if (namedIds.length > 0) {
             const { data: profiles } = await getSupabase()
-                .from('profiles')
+                .from('hub_listed_profiles')
                 .select('id, username, display_name, avatar_url')
                 .in('id', namedIds);
             for (const p of profiles || []) profileMap[p.id] = p;

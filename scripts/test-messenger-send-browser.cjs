@@ -89,6 +89,7 @@ async function scenario(name, behavior) {
         requests.push(body);
         if (!UUID.test(body.requestId || '')) return respond({ success: false, error: 'Missing Stable Request Identity' }, 400);
         if (body.conversationId !== conversationId || request.method() !== 'POST') return respond({ success: false }, 403);
+        if (behavior === 'retired') return respond({ success: false, error: 'Cannot Send To This Conversation' }, 404);
         if (behavior === 'denied' || behavior === 'unavailable') return respond({ success: false, error: behavior === 'denied' ? 'Cannot Send To This Conversation' : 'Permissions Temporarily Unavailable' }, behavior === 'denied' ? 403 : 503);
         const replayed = sent.has(body.requestId);
         const row = sent.get(body.requestId) || { id: uuid(20 + sent.size), conversation_id: conversationId, sender_id: user.id, request_id: body.requestId, content: body.content, created_at: new Date().toISOString(), message_type: body.message_type || 'text', media_metadata: body.media_metadata || {} };
@@ -144,7 +145,8 @@ async function scenario(name, behavior) {
       await acknowledged;
       assert.equal(await operation.count(), 1, 'HTTP acknowledgment duplicated Realtime message');
     } else {
-      await page.locator('[data-send-status="failed"]').waitFor();
+      if (behavior === 'retired') await page.getByText('Unconfirmed Messages (1)', { exact: true }).waitFor();
+      else await page.locator('[data-send-status="failed"]').waitFor();
       assert.equal(requests.length, 1);
       assert.match(requests[0].requestId, UUID);
       if (behavior === 'lost') {
@@ -164,6 +166,14 @@ async function scenario(name, behavior) {
         assert.equal(sent.size, 0, 'Failed permissions may not persist a message');
         assert.equal(await page.locator('[data-send-status="sent"][data-client-request-id]').count(), 0, 'Failed permissions reported false success');
       }
+    }
+    if (behavior === 'retired') {
+      assert.equal(await page.getByPlaceholder('Aa', {exact:true}).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Retry Message' }).count(), 0);
+      await page.goto(base.origin + '/hub/messenger', { waitUntil: 'domcontentloaded' });
+      await page.getByText('Unconfirmed Messages (1)', { exact: true }).click();
+      assert.equal(await page.getByLabel('Saved message', { exact: true }).inputValue(), content);
+      assert.equal(requests.length, 1);
     }
     await page.screenshot({ path: path.join(evidence, `${name}.png`) });
     if (behavior === 'lost' || behavior === 'realtime-first') {
@@ -188,6 +198,7 @@ async function scenario(name, behavior) {
 (async () => {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, ...(fs.existsSync(chrome) ? { executablePath: chrome } : {}) });
+  await scenario('retired-account', 'retired');
   await scenario('lost-response-explicit-retry', 'lost');
   await scenario('realtime-before-http', 'realtime-first');
   await scenario('permission-denied', 'denied');

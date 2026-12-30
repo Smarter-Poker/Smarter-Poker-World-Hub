@@ -104,7 +104,12 @@ export default async function handler(req, res) {
         let viewerId = null;
         if (hasAuthContext) {
             const { user } = await getServerUserWithFallback(req, sb).catch(() => ({ user: null }));
-            if (user?.id) viewerId = user.id;
+            if (user?.id) {
+                const { data: listed, error } = await sb.from('hub_listed_profiles')
+                    .select('id').eq('id', user.id).maybeSingle();
+                if (error) throw error;
+                if (listed) viewerId = user.id;
+            }
         }
 
         let leaderboard = [];
@@ -204,7 +209,7 @@ export default async function handler(req, res) {
                 }
                 const profileResults = await Promise.all(
                     chunks.map((chunk) => sb
-                        .from('profiles')
+                        .from('hub_listed_profiles')
                         .select('id, display_name, username, status')
                         .in('id', chunk)),
                 );
@@ -291,7 +296,7 @@ export default async function handler(req, res) {
                                         }
                                         const higherProfRes = await Promise.all(
                                             higherChunks.map((chunk) => sb
-                                                .from('profiles')
+                                                .from('hub_listed_profiles')
                                                 .select('id, display_name, username, status')
                                                 .in('id', chunk)),
                                         );
@@ -343,9 +348,6 @@ export default async function handler(req, res) {
 
         const totalDur = Math.max(0, Date.now() - reqStartedAt);
         res.setHeader('Server-Timing', `total;dur=${totalDur}`);
-        if (!hasAuthContext && !viewerId) {
-            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
-        }
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

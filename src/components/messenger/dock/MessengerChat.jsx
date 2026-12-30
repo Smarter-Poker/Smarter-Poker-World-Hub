@@ -438,6 +438,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const arenaRewards = useArenaRewards(services.supabase, actorId, messages);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [unavailable, setUnavailable] = useState(false);
     const [typing, setTyping] = useState(false);
     const [engaged, setEngaged] = useState(false);
     const [older, setOlder] = useState(false);
@@ -536,6 +537,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 });
                 hasLoaded.current = true;
                 setOlder(data.hasOlder === true || data.messages.length === 50);
+                setUnavailable(false);
                 setError('');
                 requestAnimationFrame(() => {
                     if (!current() || !scroll.current) return;
@@ -555,7 +557,13 @@ export default function MessengerChat({ actorId, identity, conversation, service
                         }
                     }
                 });
-            } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
+            } catch (failure) {
+                if (current() && sequence.current === requestSequence) {
+                    if ([401,403,404].includes(failure.status)) setMessages([]);
+                    if ([403,404].includes(failure.status)) setUnavailable(true);
+                    setError(dockFailureText(failure));
+                }
+            }
             finally {
                 if (active && inFlightLoad.current === active) inFlightLoad.current = null;
                 if (current() && sequence.current === requestSequence) setLoading(false);
@@ -713,6 +721,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 send: body => services.request('/api/messenger/send-message', { method: 'POST', body, actorId, currentActor: () => identity.current }),
                 changed: changed => {
                     if (!current()) return;
+                    if (changed.refusal === 404 && !changed.receipt) setUnavailable(true);
                     setMessages(previous => reconcileMessengerMessage(previous, changed.receipt || messengerOperationMessage(changed)));
                 },
             });
@@ -731,6 +740,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         if (wireContent.length > 2000) { setError('Reply Is Too Long. Shorten The Message'); return; }
         // Repeated Enter/clicks while a send is ambiguous retain its request ID.
         const pending = [...ops.current.values()].find(operation => !operation.receipt && JSON.parse(operation.body).content === wireContent);
+        if (pending?.refusal) { setError(messengerOperationMessage(pending).sendProblem); return; }
         if (pending) { void attempt(pending, consume ? captured : null); return; }
         const operation = createMessengerSendOperation({ actorId, conversationId: id, content: wireContent, metadata });
         ops.current.set(operation.requestId, operation);
@@ -1008,7 +1018,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         {!official && conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
-        {error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
+        {!unavailable && error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
         {continuityOwner.needsAttention(continuity, id) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
         {officialBroadcaster && messages.length > 0 && (
             <div className="dock-official-triage" data-testid="dock-official-triage-bar">
@@ -1117,14 +1127,14 @@ export default function MessengerChat({ actorId, identity, conversation, service
                                 onClick={() => handleDockClearResolved([message.id])}>Delete</button>
                         )}
                     </div>
-                    {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
+                    {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' && message.sendProblem ? <span role="alert">{message.sendProblem}</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
                     {!officialBroadcaster && !message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuityOwner.edit(continuity, id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
                 </div>;
             })}
             {typing && <div key="dock-typing" className="dock-typing" role="status"><span>{`${name} Is Typing...`}</span></div>}
         </div>
         {newAvailable && <button type="button" className="dock-new-messages" onClick={() => { setNewAvailable(false); nearBottom.current = true; void load(); }}>{officialBroadcaster ? 'New Alert Below' : 'New Messages'}</button>}
-        {officialBroadcaster ? (
+        {unavailable ? <div role="alert" className="dock-chat-error">Conversation Unavailable. Check Unconfirmed Messages In Messenger.</div> : officialBroadcaster ? (
             <div key="dock-official-readonly" className="dock-official-readonly" data-testid="dock-official-readonly">
                 <span>Automated System Alerts</span>
                 <button type="button" onClick={openSupport}>Message Support</button>

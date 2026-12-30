@@ -34,6 +34,9 @@
     "pages/api/admin/execute-sql.js": {
       "LIMITS.write": "Sized for one staff member on an admin page saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/admin/game-discovery.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one staff member paging feeds and reviewing sources manually. LIMITS.read allows 120 reads per minute and LIMITS.write allows 30 updates including search status and preview. A separate shared quota limits paid searches."
+    },
     "pages/api/admin/growth-leads.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one authenticated admin operator filtering the Growth Leads CRM dashboard by hand (LIMITS.read 120 a minute) or clicking Mark Messaged, Suppress, or batch JSON import (LIMITS.write 30 a minute); no timer or polling loop."
     },
@@ -805,9 +808,6 @@
     "pages/api/messenger/get-messages.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/messenger/global-search.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/messenger/insert-missed-call-notification.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; route's timed caller, settled in the timed-callers law: one notice when a ring times out (worst 2 a minute)"
     },
@@ -1354,6 +1354,9 @@
     },
     "pages/api/public/home-games/discover.js": {
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: 100 games per page until the list ends (safety stop at 501 pages), plus 5 pages for a listing filter. Under the cap while a search matches fewer than about 11,000 games (worst 120 a minute)"
+    },
+    "pages/api/public/home-games/imported.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for visitors browsing 20 listings per page, returning to a tab or opening one game. LIMITS.read allows 120 reads per minute by address. Signed-in players submit individual claims or reports under LIMITS.write at 30 per minute."
     },
     "pages/api/public/live-games/[id].js": {
       "LIMITS.write": "Sized for signed-out visitors and link previews (counted by address) saving or sending; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

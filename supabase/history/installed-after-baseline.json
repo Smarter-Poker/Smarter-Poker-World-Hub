@@ -3661,6 +3661,30 @@
       "sha256": "59cf05d8aaec2189d7e79cdd6cd51ad431237a19dc936e68fa204041d0f29ce7",
       "installedVersion": "20261230182300",
       "installedName": "club_join_automatic_welcome_receipts"
+    },
+    {
+      "path": "supabase/migrations/20261230175335_pnm_game_request_routing.sql",
+      "sha256": "a1f9e6032c007c8bc82847fd20b895fc827345516c16104a02da24ecbde355a7",
+      "installedVersion": "20261230180355",
+      "installedName": "pnm_game_request_routing"
+    },
+    {
+      "path": "supabase/migrations/20261230175814_pnm_game_discovery.sql",
+      "sha256": "92448763ea04abb085fe96b041c5d7ad04bb32c199407b0f0ce3d6d087f2cf67",
+      "installedVersion": "20261230180401",
+      "installedName": "pnm_game_discovery"
+    },
+    {
+      "path": "supabase/migrations/20261230180334_pnm_game_metro_search.sql",
+      "sha256": "45aa99df7293ceaf35ce0f2962f9d090712c2743b2e005713fe784bacbf7c806",
+      "installedVersion": "20261230181123",
+      "installedName": "pnm_game_metro_search"
+    },
+    {
+      "path": "supabase/migrations/20261230180500_pnm_game_history_metrics.sql",
+      "sha256": "9fbc9ead66b24ca01d2d6c27cc691a49d6236ffa8e4425c8786d148e112a0d78",
+      "installedVersion": "20261230181125",
+      "installedName": "pnm_game_history_metrics"
     }
   ]
 }

@@ -58,7 +58,7 @@ test('H1, H2, M9, M10: TriviaGame uses shared CASH_OUT_MIN_ANSWERED, recovers st
     assert.match(strategy, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]:not\(\[data-reveal-dialog="true"\]\)'\)/, 'M9: StrategyTrivia pauses auto-advance when non-reveal modal is open');
 });
 
-test('H3, H4, H8, M8: endless, time-attack, and mixed preserve terminal results on failed restart, guard active runs on auth refresh, and dedupe top 50', () => {
+test('H3, H4, H8, M8: endless, time-attack, and mixed preserve terminal results on failed restart, guard active runs on auth refresh, and dedupe scores before limiting', () => {
     const endless = read('pages/hub/trivia/endless.js');
     const startIdx = endless.indexOf('served = await serverRun.start({ count: QUESTIONS_PER_SESSION });');
     const resetIdx = endless.indexOf('setSettlementResult(null);', startIdx);
@@ -71,7 +71,10 @@ test('H3, H4, H8, M8: endless, time-attack, and mixed preserve terminal results 
     assert.ok(taStartIdx > 0 && taResetIdx > taStartIdx, 'H4: time-attack resets result only AFTER serverRun.start() succeeds');
     assert.match(ta, /<h2 id="time-attack-results-title">Time Is Up<\/h2>\s*\{startError && \(/, 'H4: time-attack renders startError visibly on complete');
     assert.match(ta, /const keepActiveRunMounted = !identityChanged[\s\S]{0,120}if \(!keepActiveRunMounted\) setPageLoading\(true\);/, 'H8: time-attack keeps active run mounted on same-identity auth refresh');
-    assert.match(ta, /\.eq\('mode', 'time-attack'\)[\s\S]{0,180}\.limit\(50\);/, 'M8: time-attack Fastest Minds fetches 50 rows before deduplicating to top 10');
+    assert.match(ta, /leaderboard\?panel=time-attack/);
+    const taBoard = read('pages/api/trivia/leaderboard.js');
+    assert.match(taBoard, /\.eq\('mode', 'time-attack'\)[\s\S]{0,240}\.range\(start, start \+ 99\);/, 'M8: read 100 scores at a time until ten distinct players qualify');
+    assert.match(taBoard, /!best.has\(entry.user_id\)[\s\S]{0,90}best.size >= 10/);
 
     const mixed = read('pages/hub/trivia/mixed.js');
     assert.match(mixed, /const gameStateRef = useRef\(gameState\);/, 'H8: mixed tracks gameStateRef');

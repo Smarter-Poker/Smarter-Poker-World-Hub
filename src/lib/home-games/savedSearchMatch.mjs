@@ -26,6 +26,8 @@ export function validSavedValue(value) {
     && !!value.filters && typeof value.filters === 'object'
     && ['gameType', 'selectedState', 'format'].every(k => typeof value.filters[k] === 'string')
     && ['string', 'number'].includes(typeof value.filters.radius)
+    && ['tripCity', 'tripFrom', 'tripTo', 'tripStakes'].every(k => value.filters.tripCity === undefined
+      ? value.filters[k] === undefined : typeof value.filters[k] === 'string')
     && !!value.prefs && typeof value.prefs === 'object' && !Array.isArray(value.prefs)
     && Object.values(value.prefs).every(v => ['string', 'boolean'].includes(typeof v));
 }
@@ -43,6 +45,7 @@ export function sameSavedValue(a, b) {
   const night = v => Object.keys(v.prefs).filter(k => v.prefs[k]).sort().map(k => [k, v.prefs[k]]);
   return a.search === b.search && a.sortBy === b.sortBy && radius(a) === radius(b)
     && ['gameType', 'selectedState', 'format'].every(k => a.filters[k] === b.filters[k])
+    && ['tripCity', 'tripFrom', 'tripTo', 'tripStakes'].every(k => a.filters[k] === b.filters[k])
     && JSON.stringify(night(a)) === JSON.stringify(night(b));
 }
 
@@ -53,7 +56,7 @@ export function validSavedName(name) {
 /** A search with a radius needs to know roughly where the player is. */
 export function searchUsesLocation(value) {
   const radius = value?.filters?.radius;
-  return radius != null && radius !== '' && radius !== 'Any';
+  return !value?.filters?.tripCity && radius != null && radius !== '' && radius !== 'Any';
 }
 
 /**
@@ -92,6 +95,14 @@ export function discoveryParams(value, location, { keepRadius = false } = {}) {
   const state = filters.selectedState && filters.selectedState !== 'all' ? filters.selectedState : '';
   if (state) params.state = state;
   if (search) params.search = search;
+  if (filters.tripCity != null) {
+    params.city = filters.tripCity;
+    params.trip_from = filters.tripFrom;
+    params.trip_to = filters.tripTo;
+    params.trip_format = filters.format;
+    params.trip_game = filters.gameType;
+    params.trip_stakes = filters.tripStakes || '';
+  }
   if ((keepRadius || (!state && !search)) && searchUsesLocation(value) && location?.lat != null && location?.lng != null) {
     params.lat = String(location.lat);
     params.lng = String(location.lng);
@@ -231,6 +242,11 @@ export function haversineMiles(lat1, lng1, lat2, lng2) {
 export function directoryFilter(rows, value, location) {
   const filters = value?.filters || {};
   let filtered = rows;
+  if (filters.tripCity != null) {
+    filtered = filtered.filter(row => row.next_game_date &&
+      (!filters.tripFrom || (row.next_game_date >= filters.tripFrom && row.next_game_date <= filters.tripTo)) &&
+      (!filters.tripCity || String(row.city || '').toLowerCase() === filters.tripCity.toLowerCase()));
+  }
   const search = value?.search;
   if (search) {
     const lower = String(search).toLowerCase();
@@ -260,7 +276,7 @@ export function directoryFilter(rows, value, location) {
       return fmt === 'cash' || (!fmt && Boolean(v.default_stakes));
     });
   }
-  if (location) {
+  if (location && !filters.tripCity) {
     filtered = filtered.map(v => {
       const apiDist = v.distance_miles != null && Number.isFinite(Number(v.distance_miles))
         ? Number(v.distance_miles)

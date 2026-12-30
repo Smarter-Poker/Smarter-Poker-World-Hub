@@ -73,7 +73,7 @@ import { safeCopyToClipboard } from '../../src/lib/clipboard';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
-    performMessengerSend, saveMessengerSendOperation, takeClearedDraftRevision } from '../../src/lib/messengerSendOperation.mjs';
+    performMessengerSend, forgetMessengerSendOperation, saveMessengerSendOperation, takeClearedDraftRevision } from '../../src/lib/messengerSendOperation.mjs';
 import { dockFailureText } from '../../src/components/messenger/dock/dockState.mjs';
 
 
@@ -108,7 +108,6 @@ import useDepositThreads from '../../src/hooks/useDepositThreads';
 import { DepositCard, DepositFilter, DepositList } from '../../src/components/messenger/DepositThreads';
 import { threadReceipt } from '../../src/lib/messenger/depositThreads.mjs';
 import { isPersonalDirect, peopleNeedle, rankPeople } from '../../src/lib/messenger/peopleSearch.mjs';
-import { MESSENGER_PROFILE_COLUMNS } from '../../src/lib/messengerDisplayName.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -174,7 +173,7 @@ function compareMessageTimestamps(left, right) {
 import { Phone, Video, Search, Info, SquarePen } from 'lucide-react';
 import { spKeyActivate } from '../../src/lib/keyboardActivate';
 import { persistReadWithRetry, readFailureMessage } from '../../src/lib/messengerReadRetry.mjs';
-import { HEADER_STATS_REFRESH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { HEADER_STATS_REFRESH, MESSENGER_SEARCH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const PhoneIcon = ({ size = 24, color = '#0084FF' }) => (
     <Phone size={size} color={color} strokeWidth={2.5} />
@@ -327,6 +326,49 @@ function updateFaviconBadge(count) {
 // ═══════════════════════════════════════════════════════════════════════════
 // 📱 MAIN MESSENGER PAGE
 // ═══════════════════════════════════════════════════════════════════════════
+
+// Recovery must work even when access to the old thread is gone. This
+// account-local list never needs a history read and cannot send anything.
+function PendingSends({ actorId, onRemove, theme, buttonStyle }) {
+    const [records, setRecords] = useState([]);
+    const [feedback, setFeedback] = useState('');
+    const [removing, setRemoving] = useState(null);
+    useEffect(() => {
+        if (!actorId) return;
+        const refresh = event => {
+            if (event?.key && !event.key.startsWith('sp-messenger-send-v1:')) return;
+            try { setRecords(restoreMessengerSendOperations(localStorage, actorId)); }
+            catch { setRecords([]); }
+        };
+        refresh();
+        window.addEventListener('storage', refresh);
+        window.addEventListener('messenger-pending-changed', refresh);
+        return () => {
+            window.removeEventListener('storage', refresh);
+            window.removeEventListener('messenger-pending-changed', refresh);
+        };
+    }, [actorId]);
+    if (!records.length) return null;
+    return <details style={{ padding: '6px 14px', maxHeight: '36vh', overflowY: 'auto', flexShrink: 0, color: theme.text, fontSize: 14 }}>
+        <summary style={{ cursor: 'pointer', color: theme.blue, fontWeight: 600, padding: '8px 0' }}>Unconfirmed Messages ({records.length})</summary>
+        <p style={{ marginBottom: 6 }}>Check The Conversation Before Sending Again.</p>
+        <div role="status">{feedback}</div>
+        {records.map(operation => {
+            const row = messengerOperationMessage(operation);
+            return <div key={operation.requestId} style={{ marginBottom: 10, borderTop: `1px solid ${theme.border}`, paddingTop: 6 }}>
+                <small>{new Date(operation.createdAt).toLocaleString()}</small><br /><small>{row.sendProblem}</small>
+                <textarea readOnly aria-label="Saved message" value={row.content} style={{ width: '100%', display: 'block', padding: '6px 10px', margin: '6px 0', borderRadius: 8, color: theme.text, background: theme.bg }} />
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" style={buttonStyle} onClick={async () => setFeedback(await safeCopyToClipboard(row.content) ? 'Copied' : 'Select The Text To Copy It Manually.')}>Copy Text</button>
+                {removing === operation.requestId ? <>
+                    <button type="button" style={buttonStyle} onClick={() => { if (!onRemove(operation)) setFeedback('Could Not Remove This Copy.'); }}>Confirm Removal</button>
+                    <button type="button" style={buttonStyle} onClick={() => setRemoving(null)}>Cancel</button>
+                </> : <button type="button" style={buttonStyle} onClick={() => setRemoving(operation.requestId)}>Remove Local Copy</button>}
+                </div>
+            </div>;
+        })}
+    </details>;
+}
 
 function MessengerPage() {
     // Zustand Global State (replaces UI-related useState)
@@ -1898,6 +1940,18 @@ function MessengerPage() {
     };
     markConversationReadRef.current = markConversationRead;
 
+    const leaveUnavailableConversation = conversationId => {
+        messageCacheRef.current.delete(conversationId);
+        setConversations(previous => previous.filter(row => row.id !== conversationId));
+        if (activeConversationRef.current?.id !== conversationId) return;
+        activeConversationRef.current = null;
+        setActiveConversation(null);
+        setMessages([]);
+        setLoadingMessages(false);
+        setHistoryError(null);
+        setShowSidebar(true);
+    };
+
     const loadMessages = async (conversationId, navigation = {}) => {
         const requestScope = workspaceKey;
         const requestSequence = ++messagesRequestSequence.current;
@@ -1940,6 +1994,15 @@ function MessengerPage() {
                     ...(anchorMessageId ? { anchorMessageId } : { firstUnread: navigation.firstUnread === true }) }),
             });
 
+            if (response.status === 404 || response.status === 403) {
+                const denial = await response.json().catch(() => null);
+                if (!current()) return;
+                if (denial?.success === false) {
+                    leaveUnavailableConversation(conversationId);
+                    setToast({ type: 'error', message: 'Conversation Unavailable. Check The Current Username.' });
+                    return;
+                }
+            }
             if (!response.ok) throw new Error(`Request failed (${response.status})`);
             const result = await response.json();
 
@@ -2285,7 +2348,14 @@ function MessengerPage() {
                     loadConversationsRef.current?.(operation.actorId, { invalidate: true });
                     busEmit.dataMutated('messenger');
                     busEmit.messageSent(operation.conversationId);
-                } else setToast({ type: 'error', message: 'Message Was Not Confirmed. Open This Conversation And Tap Retry.' });
+                } else {
+                    const problem = messengerOperationMessage(operation).sendProblem;
+                    if (operation.refusal === 404) {
+                        leaveUnavailableConversation(operation.conversationId);
+                        loadConversationsRef.current?.(operation.actorId, { invalidate: true });
+                    }
+                    setToast({ type: 'error', message: problem || 'Message Not Confirmed. Retry From The Original Conversation.' });
+                }
             }
             return receipt;
         } catch (error) {
@@ -2444,14 +2514,20 @@ function MessengerPage() {
         // A retry reuses this operation rather than rebuilding from the composer.
         if (sendLockRef.current) return;
         const sendOwner = {};
-        sendLockRef.current = sendOwner;
         let finalContent = content.trim();
         if (replyToMessage) {
             const replyText = formatReplyQuote(replyToMessage.content || replyToMessage.text || '', 80);
             finalContent = `[REPLY:${replyText}] ${finalContent}`;
         }
         const conversationId = activeConversation.id;
+        const refused = messages.find(row => row.sendProblem && row.status === 'failed' && row.sender_id === user.id
+            && row.conversation_id === conversationId && row.content === finalContent);
+        if (refused) {
+            setToast({ type: 'error', message: refused.sendProblem });
+            return;
+        }
         const draftOwner = continuity.state(conversationId).draft;
+        sendLockRef.current = sendOwner;
         try {
             // Never trust a query-string operation ID. Resolve it against the
             // caller's current, active card before using Messenger's existing
@@ -3069,19 +3145,18 @@ function MessengerPage() {
             return;
         }
         let current = true;
-        const timer = setTimeout(async () => {
-            const escaped = peopleQuery.replace(/[%_\\]/g, '\\$&');
-            const fields = ['username', 'display_name'];
-            if (/^\d+$/.test(peopleQuery)) fields.push('player_number');
-            const find = (pattern, count) => supabase.from('profiles')
-                .select(MESSENGER_PROFILE_COLUMNS)
-                .or(fields.map(field => field + '.ilike.' + pattern).join(','))
-                .neq('id', user.id).limit(count);
+        const timer = pacedTimeout(MESSENGER_SEARCH, async () => {
             try {
-                // Run exact matches separately so a common substring cannot crowd them out.
-                const [exact, partial] = await Promise.all([find(escaped, 10), find('%' + escaped + '%', 30)]);
-                if (exact.error || partial.error) throw new Error('People Unavailable');
-                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [...exact.data, ...partial.data] });
+                const token = getAccessToken();
+                const result = await authedFetch('/api/messenger/global-search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                    body: JSON.stringify({ query: peopleQuery, people: true }),
+                });
+                if (!result.ok) throw new Error('People Unavailable');
+                const { results } = await result.json();
+                if (!Array.isArray(results)) throw new Error('People Unavailable');
+                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: results });
             } catch {
                 if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [], error: true });
             }
@@ -3163,7 +3238,7 @@ function MessengerPage() {
         } catch (e) {
             if (welcomeNotice) throw e;
             console.warn('Start conversation error:', e);
-            setToast({ type: 'error', message: 'Could not create conversation. Please try again later.' });
+            setToast({ type: 'error', message: e.status === 404 ? 'Conversation Unavailable. Check The Current Username.' : 'Could not create conversation. Please try again later.' });
             throw e; // re-throw so the caller (openCompose) can catch and handle it
         }
     };
@@ -3728,6 +3803,17 @@ function MessengerPage() {
                             }}><SquarePen size={20} aria-hidden="true" /></button>
                     </div>
 
+                    <PendingSends key={user.id} actorId={user.id} theme={C} buttonStyle={continuityButtonStyle} onRemove={operation => {
+                        const saved = sendOperationsRef.current.get(operation.requestId);
+                        if (authIdentityRef.current !== operation.actorId || saved?.inFlight) return false;
+                        try { forgetMessengerSendOperation(localStorage, operation); } catch { return false; }
+                        sendOperationsRef.current.delete(operation.requestId);
+                        const keep = row => row.id !== 'temp-' + operation.requestId;
+                        const cache = messageCacheRef.current;
+                        if (cache.has(operation.conversationId)) cache.set(operation.conversationId, cache.get(operation.conversationId).filter(keep));
+                        setMessages(previous => previous.filter(keep));
+                        return true;
+                    }} />
                     {/* Search */}
                     <SearchBar
                         value={searchQuery}
@@ -3739,7 +3825,7 @@ function MessengerPage() {
                             const existing = !workspaceSelection.clubId && conversations.find(conv =>
                                 isPersonalDirect(conv) && conv.otherUser.id === person.id);
                             if (existing) void handleSelectConversation(existing);
-                            else void handleStartConversation(person);
+                            else void handleStartConversation(person).catch(() => { /* handleStartConversation presents the error. */ });
                             if (!isMobile) setPeopleDismissed(true);
                             setComposing(false);
                         }}
@@ -4722,7 +4808,12 @@ function MessengerPage() {
                                                         isHighlighted={highlightedMessageId === msg.id}
                                                         theme={C}
                                                     />
-                                                    {isOwn && msg.status === 'failed' && msg.request_id && (
+                                                    {isOwn && msg.status === 'failed' && msg.sendProblem && (
+                                                        <div role="alert" style={{ textAlign: 'right', padding: '4px 12px', color: C.text, fontSize: 13 }}>
+                                                            {msg.sendProblem} See Unconfirmed Messages In Your Inbox.
+                                                        </div>
+                                                    )}
+                                                    {isOwn && msg.status === 'failed' && !msg.sendProblem && msg.request_id && (
                                                         <button type="button" aria-label="Retry Message" onClick={() => handleRetryMessage(msg)}
                                                             style={{ display: 'block', margin: '0 8px 8px auto', border: 0, background: 'none', color: C.blue, cursor: 'pointer' }}>
                                                             Retry Message

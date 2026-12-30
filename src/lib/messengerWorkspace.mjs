@@ -21,6 +21,18 @@ const ADMIN_ROLES = new Set(['owner', 'co_owner', 'admin']);
 const AGENT_ROLES = new Set(['super_agent', 'agent', 'sub_agent']);
 const STAFF_ROLES = new Set(['owner', 'co_owner', 'admin', 'super_agent', 'agent', 'sub_agent']);
 
+// Same account boundary as fn_get_user_conversations. Empty conversations
+// and outgoing welcomes can bypass that reader, including after retirement.
+export async function directRecipientVisible(db, sender, recipient) {
+    if (!recipient || recipient === sender) return false;
+    async function certificationAccount(id) {
+        const { data, error } = await db.rpc('fn_ca_is_cert_account', { p_user_id: id });
+        if (error || typeof data !== 'boolean') throw new Error('Recipient Check Unavailable');
+        return data;
+    }
+    return !(await certificationAccount(recipient)) || await certificationAccount(sender);
+}
+
 function fail(status, message) {
     throw Object.assign(new Error(message), { status });
 }
@@ -495,15 +507,19 @@ async function dockHiddenInvoiceThreadIds(db, userId, club, clubs, readCache) {
     return byClub.get(club.id) || new Set();
 }
 
-async function loadConversationsByContext(db, userId, contextId, readCache) {
-    const key = contextId ?? null;
+async function loadConversationsByContext(db, userId, contextId, readCache, targetId = null) {
+    const key = targetId ? (contextId || 'personal') + ':' + targetId : contextId ?? null;
     if (readCache?.conversationsByContext.has(key)) {
         return readCache.conversationsByContext.get(key);
     }
     const loader = (async () => {
-        const { data, error } = await db.rpc('fn_get_user_conversations', {
+        const query = db.rpc('fn_get_user_conversations', {
             p_user_id: userId, p_context_entity_id: contextId,
         });
+        // Apply the filter before PostgREST caps a result page. An older
+        // thread must pass the same private reader as a recent one.
+        const { data, error } = await (targetId && typeof query.eq === 'function'
+            ? query.eq('conversation_id', targetId) : query);
         if (error || !Array.isArray(data)) fail(503, 'Messenger Is Temporarily Unavailable');
         return data;
     })();
@@ -760,14 +776,18 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
     if (!['messages', 'invoices', 'notice-board'].includes(folder)) fail(400, 'Invalid Messenger Tab');
     // A club with no social page has no ordinary club-context messages. Its
     // accounting conversations are still found through the authoritative map.
-    const data = await loadConversationsByContext(db, userId, contextId, readCache);
+    const authorizeOne = !!(internal.authorizeOnly && resolvedId);
+    let data = await loadConversationsByContext(db, userId, contextId, readCache, authorizeOne ? resolvedId : null);
+    if (resolvedId && !authorizeOne && !data.some(row => (row.conversation_id || row.id) === resolvedId)) {
+        const exact = await loadConversationsByContext(db, userId, contextId, readCache, resolvedId);
+        data = data.concat(exact.filter(row => (row.conversation_id || row.id) === resolvedId));
+    }
     // Authorization of ONE conversation (read receipt, send, history, search)
     // needs only that conversation's row. Every visibility rule below is
     // decided per conversation, so narrowing to it gives the same answer as
     // the full inbox without reading metadata, invoices, branding and club
     // relationships for every other thread (a 673-thread agent inbox made
     // each read receipt ~36 requests).
-    const authorizeOne = !!(internal.authorizeOnly && resolvedId);
     const listed = authorizeOne ? data.filter(c => (c.conversation_id || c.id) === resolvedId) : data;
     // Staff groups have no synthetic opening post. Include authorized empty
     // groups so promotion enrollment is visible before anybody sends a message.
@@ -819,6 +839,10 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
         }
         for (const entry of (byContext.get(contextId ?? null) || [])) {
             if (!existingIds.has(entry.convId) && (!resolvedId || entry.convId === resolvedId)) {
+                // A local draft is not evidence that its recipient is still
+                // available. A direct link must pass the same check as send.
+                if (resolvedId && !await directRecipientVisible(db, userId, entry.row.other_user_id)
+                    .catch(() => fail(503, 'Recipient Check Unavailable'))) fail(404, 'Conversation Unavailable');
                 draftPreviewMap.set(entry.convId, entry.previewText);
                 draftThreads.push(entry.row);
             }
@@ -941,6 +965,11 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
                     .eq('conversation_id', resolvedId).neq('user_id', userId).limit(1));
                 const profiles = others.length ? await rows(db.from('profiles').select('id,username,display_name,avatar_url')
                     .eq('id', others[0].user_id).limit(1)) : [];
+                if (!empty.is_group) {
+                    const visible = await directRecipientVisible(db, userId, profiles[0]?.id)
+                        .catch(() => fail(503, 'Recipient Check Unavailable'));
+                    if (!visible) fail(404, 'Conversation Unavailable');
+                }
                 conversation = { id: resolvedId, title: empty.group_name || null, is_group: !!empty.is_group,
                     last_message_at: null, last_message_preview: null, unreadCount: 0, last_read_at: null,
                     isRequest: !!empty.is_request, requestSenderId: empty.request_sender_id,

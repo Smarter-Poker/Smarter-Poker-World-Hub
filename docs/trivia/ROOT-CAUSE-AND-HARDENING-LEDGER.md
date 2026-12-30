@@ -534,3 +534,23 @@ Known limit, not fixed here: the Study page sends one `review` call per card to 
 | 208 | Every Trivia tournament from December 19 to 22 was reported unhealthy (`horses_not_answering`, 23 scheduler runs) although all 3,564 horse seats answered | The alarm of row 199 expects a first answer by 150 seconds. The pacing migration `20261219153544` then gave each horse its own time, up to 204 seconds in, and did not tell the alarm | `20261223011158`: a seat with an open session is silent only 30 seconds after its own time, read from the scheduler's own function; a seat that never opened still counts from 150 seconds | `scripts/trivia/pvp-runback-replica/job-watch.sql` replays a paced field (quiet), a seated field that never answers and December 17 (both still reported at 150 seconds) |
 
 | 209 | Club links displayed the paid public event before the private freeroll, with unrelated clubs in both standings | Club Nights was embedded below the public deck and standings used the unfiltered schedule | Give the club tab its own screen except during a live public question. Load and rank the selected club’s nights | `__tests__/trivia-club-nights.test.mjs` |
+
+## 2026-12-30 Eligibility before ranking
+
+Time Attack, Arcade, streaks and the solo error path could read historical names
+directly from scores. A closed account could occupy a rank even when its profile
+was inaccessible. The browser now uses server boards. The service reads listed
+scores, streaks and deck attempts, and excludes missing profiles on alternate
+paths. The paid games and recorded attempts are unchanged.
+`__tests__/listed-players-in-search-and-rankings.test.mjs` exercises repeated
+scores crossing a page boundary. The public leaderboard and progress tests
+enforce the server read and immutable ordering.
+
+### 2026-12-30 · Recheck eligibility for every public PvP board
+
+The anonymous ratings response overrode the private cache header on success.
+A shared cache could therefore serve a player for 30 seconds plus 60 stale
+seconds after account removal. The handler now retains no-store for all
+responses. Law 2 in `trivia-forensic-hardening-laws-20261202.test.mjs` checks
+that the header precedes the service lookup, cannot be replaced and a failed
+profile lookup still returns 503.

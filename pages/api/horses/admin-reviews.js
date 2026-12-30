@@ -21,6 +21,7 @@
  * to user ids first). It used to filter only the current 100-row page in the
  * browser, which is a search that lies.
  */
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 import { withOperatorRoute } from '../../../src/lib/horses/operatorRoute.js';
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
 import { ApiError, badRequest, notFound } from '../../../src/lib/horses/apiEnvelope.js';
@@ -91,7 +92,7 @@ const USERNAME_MATCH_CAP = 200;
 async function reviewerIdsForTerm(db, term) {
   if (!term) return [];
   const { data, error } = await db
-    .from('profiles')
+    .from('hub_listed_profiles')
     .select('id')
     .ilike('username', `%${term}%`)
     .limit(USERNAME_MATCH_CAP);
@@ -158,7 +159,11 @@ async function handleGet({ db, query }) {
     console.warn('[admin-reviews GET] list failed:', error.message || error);
     throw new ApiError(500, 'Reviews Could Not Be Loaded', 'reviews_read_failed');
   }
-  const rows = reviews || [];
+  // A text match can hit an old reviewer_name even when the username lookup
+  // found nobody. Keep moderation history but do not return an unlisted identity.
+  const listed = await listedPlayerMap(db, (reviews || []).map(r => r.user_id));
+  const rows = (reviews || []).map(r => listed.has(r.user_id)
+    ? r : { ...r, user_id: null, reviewer_name: null });
 
   // Venue names, best effort. A failure here downgrades the label, never the
   // response.

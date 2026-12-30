@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 /**
  * GET /api/club-arena/shop-purchases?clubId=...&limit=&offset=&q=
  * ═══════════════════════════════════════════════════════════════════════════
@@ -112,14 +113,15 @@ export default async function handler(req, res) {
 
             if (clubUserIds.length) {
                 const { data: profiles } = await getSupabase()
-                    .from('profiles')
+                    .from('hub_listed_profiles')
                     .select('id')
                     .in('id', clubUserIds)
                     .or(`display_name.ilike.${pattern},username.ilike.${pattern}`)
                     .limit(SEARCH_CANDIDATE_LIMIT);
                 buyerIdsMatchingSearch.push(...(profiles || []).map((row) => row.id));
             }
-            buyerIdsMatchingSearch = [...new Set(buyerIdsMatchingSearch)];
+            const listed = await listedPlayerMap(getSupabase(), buyerIdsMatchingSearch);
+            buyerIdsMatchingSearch = [...listed.keys()];
         }
 
         let purchaseQuery = getSupabase()
@@ -168,7 +170,7 @@ export default async function handler(req, res) {
                     .eq('club_id', clubId)
                     .in('user_id', buyerIds),
                 getSupabase()
-                    .from('profiles')
+                    .from('hub_listed_profiles')
                     .select('id, display_name, username')
                     .in('id', buyerIds),
             ]);
@@ -177,6 +179,7 @@ export default async function handler(req, res) {
             for (const pr of profs || []) profById.set(pr.id, pr);
 
             for (const id of buyerIds) {
+                if (!profById.has(id)) continue;
                 const m = (members || []).find((x) => x.user_id === id);
                 const pr = profById.get(id);
                 nameById.set(
@@ -205,7 +208,7 @@ export default async function handler(req, res) {
                 itemId: p.item_id,
                 itemName: p.club_shop_items?.name || 'Deleted item',
                 category: p.club_shop_items?.category || null,
-                buyerId: p.buyer_id,
+                buyerId: nameById.has(p.buyer_id) ? p.buyer_id : null,
                 buyerName: nameById.get(p.buyer_id) || 'Member',
                 pricePaid: Number(p.price_paid) || 0,
                 currency: p.currency || 'chips',

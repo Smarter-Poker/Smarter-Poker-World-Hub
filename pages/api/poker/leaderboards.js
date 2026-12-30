@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 /**
  * Poker Leaderboards API
  *
@@ -35,19 +36,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 async function fetchProfileMap(userIds) {
     const validIds = [...new Set((userIds || []).filter((id) => UUID_RE.test(String(id || ''))))];
-    if (validIds.length === 0) return {};
-    const { data: profiles } = await getSupabase()
-        .from('profiles')
-        .select('id, username, display_name, avatar_url')
-        .in('id', validIds)
-        .limit(100);
-    const profileMap = {};
-    (profiles || []).forEach(p => { profileMap[p.id] = p; });
-    return profileMap;
+    return Object.fromEntries(await listedPlayerMap(getSupabase(), validIds, 'id, username, display_name, avatar_url'));
 }
 
 // A public entry names the player (username, display name, avatar: the
-// product) but never carries the account id. The answer is shared-cached for
+// product) but never carries the account id. The answer is public for
 // signed-out callers, so each entry gets an opaque key that is only unique
 // inside this one response (security review WH-D7, 2026-12-10). A signed-in
 // caller gets `is_viewer: true` on their own row instead of matching ids in
@@ -128,12 +121,10 @@ export default async function handler(req, res) {
           }
       }
 
-      // Vercel Edge Caching: Serve stale while revalidating in the background.
-      // Limits database hits to 1 per minute max across all users. Only the
-      // signed-out answer, which marks nobody, is shared.
+      // Every request must re-check player eligibility, including signed-out boards.
       res.setHeader('Cache-Control', hasAuthorization
           ? 'private, no-store'
-          : 'public, s-maxage=60, stale-while-revalidate=120');
+          : 'public, no-store');
 
       try {
           // Keyed by user_id. The merge used to be `leaders.find(...)` inside a
@@ -170,8 +161,9 @@ export default async function handler(req, res) {
 
               if (type === 'checkins') {
                   if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
-                  const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
+                  const profileMap = await fetchProfileMap(Object.keys(counts));
+                  const sorted = Object.entries(counts).filter(([id]) => profileMap[id])
+                      .sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
 
                   return res.status(200).json({
                       type: 'checkins',
@@ -208,8 +200,9 @@ export default async function handler(req, res) {
 
               if (type === 'reviews') {
                   if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
-                  const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
+                  const profileMap = await fetchProfileMap(Object.keys(counts));
+                  const sorted = Object.entries(counts).filter(([id]) => profileMap[id])
+                      .sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
 
                   return res.status(200).json({
                       type: 'reviews',
@@ -246,8 +239,9 @@ export default async function handler(req, res) {
 
               if (type === 'activity') {
                   if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
-                  const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
+                  const profileMap = await fetchProfileMap(Object.keys(counts));
+                  const sorted = Object.entries(counts).filter(([id]) => profileMap[id])
+                      .sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
 
                   return res.status(200).json({
                       type: 'activity',
@@ -267,8 +261,8 @@ export default async function handler(req, res) {
           if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
           const leaders = Array.from(leaderMap.values());
           leaders.sort((a, b) => b.score - a.score);
-          const topLeaders = leaders.slice(0, maxLimit);
-          const profileMap = await fetchProfileMap(topLeaders.map(l => l.user_id));
+          const profileMap = await fetchProfileMap(leaders.map(l => l.user_id));
+          const topLeaders = leaders.filter(l => profileMap[l.user_id]).slice(0, maxLimit);
 
           return res.status(200).json({
               type: 'overall',

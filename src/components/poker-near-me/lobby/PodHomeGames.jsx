@@ -13,6 +13,7 @@
  * "Near You" tab of the PNM lobby.
  */
 
+import ImportedHomeGames from '../../home-games/ImportedHomeGames';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
@@ -338,6 +339,7 @@ export default function PodHomeGames({
         </div>
       </LobbyPodControlPanel>
 
+      <ImportedHomeGames defaultState={hgState} />
       {hgHasSearched ? (
         <>
           {controls}

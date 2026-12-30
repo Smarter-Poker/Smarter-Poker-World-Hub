@@ -9,6 +9,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
+import { refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
 export const config = { maxDuration: 300 };
@@ -44,8 +45,17 @@ async function handler(req, res) {
         ...result,
       });
     }
-    return res.status(200).json({
-      ok: true,
+    // Use the same authenticated Open Claw slot. Only aggregate outcomes
+    // belong in cron health, never source URLs, advertisements or contacts.
+    let discovery;
+    try {
+      discovery = await refreshDueSources(getSupabase());
+    } catch {
+      return res.status(503).json({ ok: false, ...result, error: 'Discovery registry unavailable' });
+    }
+    return res.status(discovery.failed ? 503 : 200).json({
+      ok: !discovery.failed,
+      discovery,
       ...result,
       refreshed_at: new Date().toISOString(),
     });

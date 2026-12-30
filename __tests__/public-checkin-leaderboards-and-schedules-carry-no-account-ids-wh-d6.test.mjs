@@ -82,25 +82,25 @@ function assertNoIdentity(body) {
 }
 
 test('restricted: the global check-in leaderboard carries no account id, username, name or avatar (FAILS before the fix)', async () => {
-    const res = await run('pages/api/poker/checkins/global-leaderboard.js', { period: 'month' }, database({ venue_checkins: CHECKINS, profiles: PROFILES }));
+    const res = await run('pages/api/poker/checkins/global-leaderboard.js', { period: 'month' }, database({ venue_checkins: CHECKINS, hub_listed_profiles: PROFILES }));
     assert.equal(res.statusCode, 200);
     assertNoIdentity(res.body);
 });
 
 test('legitimate: the global check-in leaderboard still ranks the counts', async () => {
-    const res = await run('pages/api/poker/checkins/global-leaderboard.js', { period: 'month' }, database({ venue_checkins: CHECKINS, profiles: PROFILES }));
+    const res = await run('pages/api/poker/checkins/global-leaderboard.js', { period: 'month' }, database({ venue_checkins: CHECKINS, hub_listed_profiles: PROFILES }));
     assert.deepEqual(res.body.leaders.map((l) => [l.rank, l.count, l.full_name]), [[1, 2, 'Player'], [2, 1, 'Player']]);
     assert.equal(res.body.totalCheckins, 3);
 });
 
 test('restricted: the check-in streak leaderboard carries no account id, username, name or avatar (FAILS before the fix)', async () => {
-    const res = await run('pages/api/poker/checkins/streak-leaderboard.js', {}, database({ venue_checkins: CHECKINS, profiles: PROFILES }));
+    const res = await run('pages/api/poker/checkins/streak-leaderboard.js', {}, database({ venue_checkins: CHECKINS, hub_listed_profiles: PROFILES }));
     assert.equal(res.statusCode, 200);
     assertNoIdentity(res.body);
 });
 
 test('legitimate: the check-in streak leaderboard still reports streak lengths', async () => {
-    const res = await run('pages/api/poker/checkins/streak-leaderboard.js', {}, database({ venue_checkins: CHECKINS, profiles: PROFILES }));
+    const res = await run('pages/api/poker/checkins/streak-leaderboard.js', {}, database({ venue_checkins: CHECKINS, hub_listed_profiles: PROFILES }));
     assert.deepEqual(res.body.leaders.map((l) => [l.rank, l.longestStreak, l.totalDays]), [[1, 2, 2], [2, 1, 1]]);
 });
 
@@ -127,5 +127,18 @@ test('legitimate: the venue schedule keeps every field its page and the edit for
     const entry = res.body.schedule.monday[0];
     for (const key of ['id', 'game_name', 'start_time', 'end_time', 'notes', 'updated_at', 'source_url']) {
         assert.equal(entry[key], SCHEDULE[0][key], key);
+    }
+});
+
+test('unlisted activity does not occupy a place or inflate the check-in total', async () => {
+    const db = database({ venue_checkins: CHECKINS, profiles: PROFILES, hub_listed_profiles: [PROFILES[1]] });
+    for (const route of ['global-leaderboard', 'streak-leaderboard', 'leaderboard']) {
+        const res = await run('pages/api/poker/checkins/' + route + '.js', { period: 'all', venue_id: '7' }, db,
+            { serverAuth: { getServerUserWithFallback: async () => ({ user: null }) } });
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.body.leaders.length, 1);
+        assert.equal(res.body.leaders[0].rank, 1);
+        if (route !== 'streak-leaderboard') assert.equal(res.body.totalCheckins, 1);
+        assertNoIdentity(res.body);
     }
 });

@@ -104,7 +104,7 @@ test('FORENSIC LAW 1: Ops Watchdog unwraps real schedule/poolHealth/treasury DTO
     assert.match(watchdogApi, /degraded:\s*sourceErrors\.length > 0/);
 });
 
-test('FORENSIC LAW 2: integrity-signal enforces session existence/ownership and pvp/ratings never caches 5xx', () => {
+test('FORENSIC LAW 2: integrity-signal enforces session existence/ownership and pvp/ratings never caches players or failures', () => {
     const integrity = read('pages/api/trivia/integrity-signal.js');
     assert.match(integrity, /from\('trivia_sessions'\)/);
     assert.match(integrity, /session_not_found/);
@@ -115,10 +115,10 @@ test('FORENSIC LAW 2: integrity-signal enforces session existence/ownership and 
 
     const ratings = read('pages/api/trivia/pvp/ratings.js');
     const privateCacheIdx = ratings.indexOf("'private, no-store, max-age=0'");
-    const publicCacheIdx = ratings.indexOf("'public, s-maxage=30, stale-while-revalidate=60'");
-    const profilesErrIdx = ratings.indexOf('if (profilesErr)');
-    assert.ok(privateCacheIdx > 0 && publicCacheIdx > privateCacheIdx, 'default Cache-Control must be private no-store; public s-maxage only on verified 200');
-    assert.ok(profilesErrIdx > 0 && publicCacheIdx > profilesErrIdx, 'profilesErr must be checked and return 503 before setting public Cache-Control');
+    assert.ok(privateCacheIdx > 0 && privateCacheIdx < ratings.indexOf('const sb = serviceClient()'));
+    assert.equal((ratings.match(/res\.setHeader\('Cache-Control'/g) || []).length, 1);
+    assert.doesNotMatch(ratings, /s-maxage|stale-while-revalidate/);
+    assert.match(ratings, /if \(profilesErr\) \{[^}]+return res\.status\(503\)/);
 });
 
 test('FORENSIC LAW 3: All 8 Trivia/Admin routes wrap auth/operator checks in try/catch and guard headersSent', () => {

@@ -6,9 +6,10 @@
  *
  * Uses the `idx_trivia_scores_mode_created_user` composite index, ranks every
  * player alike, leaves out deleted accounts, names players by screen name,
- * never selects `full_name`, and edge-caches anonymous requests.
+ * never selects `full_name`, and rechecks eligibility on every request.
  */
 
+import { latestVerifiedUsernames } from '../../../src/lib/trivia/publicLeaderboardNames.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -113,6 +114,83 @@ function isBetterLeaderboardRow(candidate, current) {
     return String(candidate?.play_date || '') > String(current?.play_date || '');
 }
 
+async function streakBoard(sb) {
+    const { data: streakData, error: streakError } = await sb
+        .from('hub_listed_trivia_streaks')
+        .select('user_id, current_streak, best_streak')
+        .order('current_streak', { ascending: false })
+        .order('user_id', { ascending: true })
+        .limit(10);
+    if (streakError) throw streakError;
+
+    const rows = streakData || [];
+    if (rows.length === 0) return [];
+    const userIds = rows.map(s => s.user_id);
+    const scores = [];
+    for (let start = 0; ; start += 1000) {
+        const { data, error } = await sb
+            .from('hub_listed_trivia_scores')
+            .select('user_id, username, correct_count, total_questions, play_date, created_at')
+            .eq('mode', 'daily')
+            .eq('server_verified', true)
+            // in-list: bounded by the ten leading streaks
+            .in('user_id', userIds)
+            .order('id', { ascending: true })
+            .range(start, start + 999);
+        if (error) throw error;
+        scores.push(...data);
+        if (data.length < 1000) break;
+    }
+    const usernameMap = latestVerifiedUsernames(scores);
+    const accuracyMap = {};
+    const gamesMap = {};
+    scores.forEach(score => {
+        if (!accuracyMap[score.user_id]) {
+            accuracyMap[score.user_id] = { correct: 0, total: 0 };
+            gamesMap[score.user_id] = 0;
+        }
+        accuracyMap[score.user_id].correct += Number(score.correct_count) || 0;
+        accuracyMap[score.user_id].total += Number(score.total_questions) || 0;
+        gamesMap[score.user_id] += 1;
+    });
+
+    return rows.map(streakRow => {
+        const aggregate = accuracyMap[streakRow.user_id];
+        return {
+            userId: streakRow.user_id,
+            username: usernameMap[streakRow.user_id] || 'Player',
+            streak: streakRow.current_streak || 0,
+            bestStreak: streakRow.best_streak || 0,
+            accuracy: aggregate?.total > 0 ? Math.round((aggregate.correct / aggregate.total) * 100) : 0,
+            gamesPlayed: gamesMap[streakRow.user_id] || 0,
+        };
+    });
+}
+
+async function timeAttackBoard(sb) {
+    const best = new Map();
+    for (let start = 0; best.size < 10; start += 100) {
+        const { data, error } = await sb.from('hub_listed_trivia_scores')
+            .select('correct_count, user_id, username')
+            .eq('mode', 'time-attack')
+            .eq('server_verified', true)
+            .order('correct_count', { ascending: false })
+            .order('id', { ascending: true })
+            .range(start, start + 99);
+        if (error) throw error;
+        for (const entry of data) {
+            if (entry.user_id && !best.has(entry.user_id)) best.set(entry.user_id, entry);
+            if (best.size >= 10) break;
+        }
+        if (data.length < 100) break;
+    }
+    return [...best.values()].map((entry, idx) => ({
+        rank: idx + 1,
+        username: entry.username || 'Anonymous',
+        score: entry.correct_count,
+    }));
+}
+
 export default async function handler(req, res) {
     const reqStartedAt = Date.now();
     res.setHeader('Allow', 'GET, HEAD');
@@ -160,6 +238,12 @@ export default async function handler(req, res) {
     let viewerId = null;
 
     try {
+        if (req.query?.panel === 'time-attack' || req.query?.panel === 'streaks') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const entries = req.query.panel === 'time-attack' ? await timeAttackBoard(sb) : await streakBoard(sb);
+            if (req.method === 'HEAD') return res.status(200).end();
+            return res.status(200).json({ success: true, entries });
+        }
         if (hasAuthContext) {
             const { user } = await getServerUserWithFallback(req, sb).catch(() => ({ user: null }));
             if (user?.id) viewerId = user.id;
@@ -197,7 +281,7 @@ export default async function handler(req, res) {
                     if (hasAuthContext || viewerId) {
                         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
                     } else {
-                        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+                        res.setHeader('Cache-Control', 'public, no-store');
                     }
                     res.setHeader('Server-Timing', `total;dur=${Math.max(0, Date.now() - reqStartedAt)}`);
                     if (req.method === 'HEAD') {
@@ -230,7 +314,7 @@ export default async function handler(req, res) {
         const periodStartDate = triviaPeriodStart(period, today);
 
         let query = sb
-            .from('trivia_scores')
+            .from('hub_listed_trivia_scores')
             .select('id, user_id, username, mode, score, correct_count, total_questions, time_spent, play_date, created_at, server_verified')
             .eq('server_verified', true);
 
@@ -244,6 +328,7 @@ export default async function handler(req, res) {
         const { data: scoreRows, error: scoresErr } = await query
             .order('score', { ascending: false })
             .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
             .limit(SCORE_FETCH_BOUND);
 
         if (scoresErr) {
@@ -318,7 +403,7 @@ export default async function handler(req, res) {
         if (hasAuthContext || viewerId) {
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         } else {
-            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+            res.setHeader('Cache-Control', 'public, no-store');
         }
         res.setHeader('Server-Timing', `total;dur=${Math.max(0, Date.now() - reqStartedAt)}`);
 
