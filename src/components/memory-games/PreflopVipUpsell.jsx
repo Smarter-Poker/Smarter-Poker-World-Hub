@@ -29,6 +29,11 @@ import {
 } from '../../lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { VIP_MONTHLY_VERSION } from '../../lib/store/vipSignupPromo.mjs';
+import {
+  VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  shouldAutoRetryVipCheckout,
+  waitForCheckoutRetry,
+} from '../../lib/store/vipCheckoutRetry.mjs';
 import { useVipIntroOffer } from '../../lib/store/useVipIntroOffer';
 import { VIP_INTRO_VERIFY_REASON } from '../../lib/store/vipIntroPrompt.mjs';
 import {
@@ -116,30 +121,37 @@ export default function PreflopVipUpsell({
         intent: { plan: 'monthly' },
       };
       checkoutRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      const response = await boundedCommerceFetch(
-        '/api/store/create-checkout-session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Checkout-Request-ID': checkoutRequestId,
-            'X-VIP-Terms': VIP_MONTHLY_VERSION,
-            Authorization: `Bearer ${authorization.accessToken}`,
+      const requestCheckout = () =>
+        boundedCommerceFetch(
+          '/api/store/create-checkout-session',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Checkout-Request-ID': checkoutRequestId,
+              'X-VIP-Terms': VIP_MONTHLY_VERSION,
+              Authorization: `Bearer ${authorization.accessToken}`,
+            },
+            signal: requestController.signal,
+            body: JSON.stringify({
+              type: 'subscription',
+              // The server owns price resolution; the browser sends only
+              // the plan key accepted by create-checkout-session.
+              items: [{ plan: 'monthly' }],
+              offerConfirmation,
+              cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
+            }),
           },
-          signal: requestController.signal,
-          body: JSON.stringify({
-            type: 'subscription',
-            // The server owns price resolution; the browser sends only
-            // the plan key accepted by create-checkout-session.
-            items: [{ plan: 'monthly' }],
-            offerConfirmation,
-            cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
-          }),
-        },
-        COMMERCE_REQUEST_TIMEOUT_MS
-      );
+          COMMERCE_REQUEST_TIMEOUT_MS
+        );
 
-      const result = await response.json().catch(() => null);
+      let response = await requestCheckout();
+      let result = await response.json().catch(() => null);
+      if ((!response.ok || !result?.success) && shouldAutoRetryVipCheckout(response.status, result)) {
+        await waitForCheckoutRetry(VIP_CHECKOUT_AUTO_RETRY_DELAY_MS, requestController.signal);
+        response = await requestCheckout();
+        result = await response.json().catch(() => null);
+      }
       if (!response.ok || !result?.success) {
         const checkoutError = new Error(
           result?.error?.message || `Request Failed (${response.status})`
