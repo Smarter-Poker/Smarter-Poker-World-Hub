@@ -21,6 +21,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  shouldAutoRetryVipCheckout,
+  waitForCheckoutRetry,
+} from '../src/lib/store/vipCheckoutRetry.mjs';
 
 const ROOT = process.cwd();
 const STORE = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
@@ -198,14 +202,18 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 // Exercise the page's real event handler with isolated provider boundaries.
 // The API/Stripe lifecycle has separate executable marketplace tests; these
 // checks protect the UI-to-request-to-navigation connection reshaped here.
-function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = null, entry = null } = {}) {
+function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, vipProduct = null, entry = null } = {}) {
   const requests = [], destinations = [], messages = [], events = [];
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
+  let callIndex = 0;
   const dependencies = {
     processingRef,
     vipIntro: { eligible: false },
     VIP_MONTHLY_VERSION: 'monthly-usd-1-20-v1',
+    VIP_CHECKOUT_AUTO_RETRY_DELAY_MS: 1,
+    shouldAutoRetryVipCheckout,
+    waitForCheckoutRetry,
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
@@ -228,6 +236,10 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
     vipCheckoutAnalytics: VIP_ANALYTICS.vipCheckoutAnalytics,
     boundedCommerceFetch: async (url, init) => {
       requests.push({ url, ...init, body: JSON.parse(init.body) });
+      if (Array.isArray(responseSequence)) {
+        const next = responseSequence[Math.min(callIndex++, responseSequence.length - 1)];
+        return { ok: next.ok, status: next.status, json: async () => next.body };
+      }
       return { ok: responseOkay, status: responseOkay ? 200 : 503,
         json: async () => responseOkay
           ? { success: true }
@@ -284,6 +296,21 @@ test('guest and failed checkouts never navigate to a payment session', async () 
   assert.deepEqual(failed.destinations, []);
   assert.deepEqual(failed.messages, [['error', 'Checkout Is Temporarily Unavailable.']]);
   assert.equal(failed.processingRef.current, false);
+});
+
+test('transient retryable 503 auto-retries once with the same checkout request id and succeeds', async () => {
+  const recovered = checkoutHarness({
+    responseSequence: [
+      { ok: false, status: 503, body: { success: false, retryable: true, error: { code: 'CHECKOUT_PROTECTION_UNAVAILABLE', message: 'Temporary.' } } },
+      { ok: true, status: 200, body: { success: true } },
+    ],
+  });
+  await recovered.handler({ id: 'vip-monthly', oneTime: false, interval: 'month' });
+  assert.equal(recovered.requests.length, 2, 'must retry exactly once on transient 503 retryable');
+  assert.equal(recovered.requests[0].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+  assert.equal(recovered.requests[1].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+  assert.equal(recovered.destinations.length, 1);
+  assert.equal(recovered.messages.length, 0);
 });
 
 
