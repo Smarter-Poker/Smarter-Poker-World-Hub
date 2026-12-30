@@ -12,6 +12,7 @@ import {
     MAGAZINE_SITE_URL,
     formatPeriodLabel,
     stripMagazineDashes,
+    isCommissionedCoverUrl,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
 
 const US_STATE_CODES = [
@@ -461,7 +462,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         : 'Smarter.Poker Magazine Cardroom Bundle Preview'
                                 }
                                 onError={handleMagazineImageError}
-                                style={{ width: '100%', height: '220px', objectFit: 'cover', display: 'block' }}
+                                style={{ width: '100%', height: '220px', objectFit: isCommissionedCoverUrl(latestIssue?.coverImageUrl) ? 'contain' : 'cover', display: 'block' }}
                             />
                         </div>
                     </header>
