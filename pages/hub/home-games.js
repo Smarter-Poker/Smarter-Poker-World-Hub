@@ -6,6 +6,7 @@ import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
  *  Same layout as Poker Near Me but filtered to home games only.
  */
 
+import ImportedHomeGames from '../../src/components/home-games/ImportedHomeGames';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -914,6 +915,7 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            <ImportedHomeGames defaultState={filters.selectedState} />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}

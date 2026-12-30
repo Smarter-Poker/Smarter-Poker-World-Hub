@@ -33,6 +33,7 @@ import {
   Trophy,
   Plus,
 } from 'lucide-react';
+import HomeGameAdImport from '../../../../src/components/home-games/HomeGameAdImport';
 import dynamic from 'next/dynamic';
 const HomeSetupInvite = dynamic(
   () => import('../../../../src/components/home-games/HomeSetupInvite'),
@@ -939,7 +940,7 @@ function SetupWizard({owner}) {
                     })()}
                   </div>
                   <p className="text-sm text-[#A9BDD1] mt-1">
-                    Signup Complete. Let's Create Your First Home Game - This 3-Step Form Sets Up
+                    Signup Complete. Let's Create Your First Home Game - These {WIZARD_STEPS.length} Steps Cover
                     Your Group Details, Location, And Schedule. The Same Flow No Matter Where You
                     Started.
                   </p>
@@ -968,7 +969,7 @@ function SetupWizard({owner}) {
                     {existingGroupCount === 1
                       ? '1 Home Group'
                       : `${existingGroupCount} Home Groups`}
-                    . This 3-Step Form Will Create An Additional Group With Its Own Location,
+                    . These {WIZARD_STEPS.length} Steps Create A New Group With Its Own Location,
                     Schedule, And Members.{' '}
                     <button
                       type="button"
@@ -1047,6 +1048,12 @@ function SetupWizard({owner}) {
                   <a href="/club-commander/home-game-templates" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">{tx('hg_create_templates', 'Rules And Invite Templates')}</a>
                 </div>
 
+                {formData.tables_count === 1 && (
+                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} onApply={fields => {
+                    setFormData(previous => ({ ...previous, ...fields }));
+                    setTermsAgreed(false);
+                  }}/>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-white mb-2">Group Name *</label>
                   <input

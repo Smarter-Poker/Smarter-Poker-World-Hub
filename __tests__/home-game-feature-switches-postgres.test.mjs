@@ -3,7 +3,7 @@
 // definitions of hg_smart_fill and hg_ops_watch.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -117,6 +117,73 @@ test('feature switches pause Fill My Game sends and the sweep removes only expir
       assert.ok(Number(query(`SELECT count(*) FROM public.${t}`)) >= 1, `${t} keeps its recent rows`);
     // hg_ops_watch now calls the sweep after its five-minute gate.
     assert.match(query(`SELECT pg_get_functiondef('public.hg_ops_watch(boolean)'::regprocedure)`), /END IF;\n PERFORM smarter_private\.hg_expire_old_rows\(\);/);
+  } finally {
+    if (started) execFileSync(tool('pg_ctl'), ['-D',data,'-m','fast','-w','stop'], {stdio:'ignore'});
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('imported games protect privacy and ownership through refresh, review and claim', async () => {
+  const base = process.env.HOME_GAMES_OWNER_POSTGRES_ROOT || scratchRoot();
+  assert.ok(base && existsSync(base) && tool('initdb') && tool('pg_ctl') && tool('psql'), 'Required PostgreSQL tools/root must exist; no skipped proof');
+  const scratch = mkdtempSync(join(base, 'run-')); const data = join(scratch, 'data');
+  const port = await portNumber(); let started = false;
+  const args = ['-h','127.0.0.1','-p',String(port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'];
+  const query = (sql) => execFileSync(tool('psql'), [...args,'-c',sql], { encoding:'utf8', stdio:['ignore','pipe','pipe'] }).trim();
+  const fails = (sql) => { try { query(sql); return null; } catch (e) { return String(e.stderr || e.message); } };
+  try {
+    execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
+    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
+
+    query(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE public.bug_report_routing(id boolean);
+      CREATE TABLE public.commander_home_groups(id uuid PRIMARY KEY,owner_id uuid);
+      CREATE SCHEMA auth;
+      CREATE TABLE auth.users(id uuid,email text);`);
+    const source = file => readFileSync(join(root,'supabase/migrations',file),'utf8');
+    const original = source('20261226202555_one_block_covers_everything_and_reports_reach_staff.sql');
+    query(original.slice(original.indexOf('CREATE FUNCTION public.fn_tell_staff_about_report()'), original.indexOf('END $fn$;',original.indexOf('CREATE FUNCTION public.fn_tell_staff_about_report()'))+10));
+    query(source('20261230175335_pnm_game_request_routing.sql'));
+    query(source('20261230175814_pnm_game_discovery.sql'));
+    for(const role of ['anon','authenticated']){
+      for(const table of ['pnm_game_requests','pnm_game_imports','pnm_game_sources']){
+        assert.match(fails('SET ROLE '+role+'; SELECT * FROM public.'+table), /permission denied/);
+      }
+    }
+    query(`BEGIN;
+insert into auth.users values(gen_random_uuid(),'sample@probe.smarter.poker');
+DO $$
+DECLARE s uuid; lid uuid; req uuid; a uuid; g uuid:=gen_random_uuid(); batch jsonb;
+BEGIN
+select id into a from auth.users;
+insert into public.pnm_game_sources(url,format,city,state,country,timezone,permission,created_by)
+values('https://example.org/events','json','Amarillo','TX','US','America/Chicago','Isolated regression fixture',a) returning id into s;
+batch:=jsonb_build_array(jsonb_build_object('name','Amarillo NLH Home Game','fingerprint',repeat('a',64),'stakes','$1/$2','frequency','weekly','game_type','NLH'));
+perform public.pnm_game_ingest(s,batch,0,clock_timestamp());
+select id into strict lid from public.pnm_game_imports where status='review';
+begin
+insert into public.pnm_game_requests(listing_id,reporter_id,action,reason) values(lid,a,'report','Private review');
+raise division_by_zero;
+exception when raise_exception then if SQLERRM <> 'Listing unavailable' then raise; end if; end;
+update public.pnm_game_imports set status='published',reviewed_by=a where id=lid;
+perform public.pnm_game_ingest(s,batch,0,clock_timestamp());
+if (select count(*) from public.pnm_game_imports where status='published')<>1 then raise exception 'duplicate'; end if;
+insert into public.pnm_game_requests(listing_id,reporter_id,action,reason) values(lid,a,'claim','Evidence for review') returning id into req;
+begin
+perform public.pnm_game_resolve(req,a,'claim',g);
+raise division_by_zero;
+exception when raise_exception then if SQLERRM <> 'Claim requires verified group ownership' then raise; end if; end;
+batch:=jsonb_set(batch,'{0,stakes}','"$2/$4"');
+perform public.pnm_game_ingest(s,batch,0,clock_timestamp());
+if (select status from public.pnm_game_imports where id=lid)<>'review' then raise exception 'changed data'; end if;
+update public.pnm_game_imports set status='published',reviewed_by=a where id=lid;
+insert into public.commander_home_groups values(g,a);
+perform public.pnm_game_resolve(req,a,'claim',g);
+perform public.pnm_game_ingest(s,batch,0,clock_timestamp());
+if (select status from public.pnm_game_imports where id=lid)<>'claimed' then raise exception 'claim lost'; end if;
+END $$;
+ROLLBACK;
+`);
   } finally {
     if (started) execFileSync(tool('pg_ctl'), ['-D',data,'-m','fast','-w','stop'], {stdio:'ignore'});
     rmSync(scratch, { recursive: true, force: true });

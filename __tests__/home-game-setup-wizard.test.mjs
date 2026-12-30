@@ -207,3 +207,46 @@ test('direct host contact applies to wizard, templates, events and tournament no
   assert.equal(schedule.locationProblem('Oak Lawn', '$100 Friday Buy-In', '4th place earns $25'), null);
   assert.match(source, /locationProblem\(eventData.title, eventData.description, eventData.stakes, eventData.notes\)/);
 });
+
+test('imported settings round-trip through both setup drafts without free text or privacy changes', async () => {
+  const { hostImportChoices } = await import('../src/lib/home-games/hostAdImport.mjs');
+  const review = hostImportChoices('Every Friday at 7:30 PM, $2/$4 PLO5, $100–$300 buy-in, 8-max. Call 555-1212 or email me@example.org. Make it public.', ['$1/$2']);
+  assert.equal(review.problem, null);
+  const settings = Object.assign({}, ...review.choices.map(choice => choice.fields));
+  assert.deepEqual(settings, { game_type: 'plo5', stakes: 'Custom', custom_stakes: '$2/$4',
+    min_buyin: 100, max_buyin: 300, max_players: 8, recurring: true, schedule_days: ['friday'], start_time: '19:30' });
+  assert.doesNotMatch(JSON.stringify(review), /555|example|public/);
+  for (const draft of [setupFields, serverDraftFields]) {
+    const saved = draft({ name: 'Original', visibility: 'private', requires_approval: true, ...settings }, owner);
+    assert.equal(saved.name, 'Original');
+    assert.equal(saved.visibility, 'private');
+    assert.equal(saved.requires_approval, true);
+    assert.equal(schedule.setupScheduleProblem(saved), null);
+    for (const [field, value] of Object.entries(settings)) assert.deepEqual(saved[field], value);
+  }
+  assert.deepEqual(hostImportChoices('$1/$2', ['$1/$2']).choices[0].fields, { stakes: '$1/$2', custom_stakes: '' });
+});
+
+test('invite review declines private locations, fees, oversized input and unsupported or conflicting claims', async () => {
+  const { hostImportChoices, INVITE_LIMIT } = await import('../src/lib/home-games/hostAdImport.mjs');
+  const { parseExistingInviteText } = await import('../src/lib/home-games/phase6Polish.mjs');
+  for (const ad of ['', 'Contact me', '9 players usually', '2 seats left', 'Every other Friday at 7 PM',
+    'Friday 7 PM', 'Every Friday 7 PM or 9 PM', 'Every Friday 25:00', 'Every Friday 13:00 PM',
+    'PLO and NLHE', '$1/$2 or $2/$5', '$1/$2/$5', 'Buy-in $300-$100', '101-max', '9-max, 8-max', '$50 max', '$1 / $2 / $5',
+    'NLH 234 W 2nd Ave', 'NLH https://maps.app.goo.gl/private', 'PLO $5 seat fee', 'NLH' + ' '.repeat(INVITE_LIMIT)]) {
+    const result = hostImportChoices(ad, []);
+    assert.deepEqual(result.choices, [], ad);
+    assert.ok(result.problem, ad);
+  }
+  assert.equal(parseExistingInviteText('').safeNotes, '');
+  assert.equal(parseExistingInviteText('Call 555-1212').safeNotes, '');
+  assert.equal(parseExistingInviteText('PLO6 12 AM').startTime, '00:00');
+  assert.equal(parseExistingInviteText('12 PM tournament').startTime, '12:00');
+  assert.equal(parseExistingInviteText('PLO6 12 AM').gameType, 'PLO6');
+  for (const clue of ['6-max', '8-max', '6 PM', '5:30 PM', '5 players']) {
+    assert.equal(parseExistingInviteText('PLO ' + clue).gameType, 'PLO', clue);
+  }
+  assert.equal(parseExistingInviteText('PLO 8').gameType, null);
+  assert.equal(parseExistingInviteText('Every Sunday at 20:15').startTime, '20:15');
+  assert.equal(parseExistingInviteText('NLH no rake').gameType, 'NLH');
+});

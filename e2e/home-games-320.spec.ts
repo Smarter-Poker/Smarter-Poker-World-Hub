@@ -200,6 +200,35 @@ test('the host manage page', async ({ browser, baseURL }) => {
   await noSidewaysScroll(page, 'the schedule dialog');
 });
 
+test('the host can review one pasted game and apply selected settings without saving the invite', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
+  await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
+  await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Host');
+  await page.getByRole('button', { name: called('Import My Game') }).click();
+  const input = page.getByLabel('Paste Your Game Invite');
+  const review = page.getByRole('button', { name: called('Review Details') });
+  await input.fill('PLO 234 W 2nd Ave');
+  await review.click();
+  await expect(page.getByText(/Remove Street Addresses/)).toBeVisible();
+  await input.fill('Every Sunday at 8 PM $2/$4 PLO 8-max. Private marker XYZ314.');
+  await review.click();
+  const apply = page.getByRole('button', { name: called('Use Selected Settings') });
+  await expect(apply).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: /Game.*PLO/ })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: /Player Limit.*8/ }).check();
+  await noSidewaysScroll(page, 'review imported game');
+  await usable(apply, 'apply imported game');
+  await apply.click();
+  await expect(input).toHaveCount(0);
+  await expect(page.getByPlaceholder('Friday Night Poker Club')).toHaveValue('Fixture Host');
+  await page.getByRole('button', { name: called('Continue') }).click();
+  await expect(page.getByLabel('Max Players')).toHaveValue('8');
+  const draft = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('home-game-setup:')).map(k => localStorage.getItem(k)));
+  expect(draft).toHaveLength(1);
+  expect(draft[0]).not.toContain('XYZ314');
+  expect(JSON.parse(draft[0]!).fields).toMatchObject({ max_players: 8, game_type: 'nlhe', recurring: false, visibility: 'private' });
+});
+
 test('the create page, every step', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   // Typed once: what a host types must never need typing again.

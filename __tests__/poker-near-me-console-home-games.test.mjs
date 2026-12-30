@@ -1437,3 +1437,142 @@ test('hosting distinguishes a confirmed negative from a broken access check end 
   assert.equal(await checkCommanderAccess('valid',async()=>{throw Error('offline');}),null);
   assert.equal(await checkCommanderAccess('valid',async()=>Response.json({hasAccess:false})),null);
 });
+
+// The unclaimed directory uses a separate public projection. It has neither
+// membership nor a seat request, and checking the exact id is mandatory.
+import { load as loadImported, mount as mountImported, world as importedWorld } from './helpers/home-game-screen.mjs';
+const importedRow = {
+  id: '27477f09-e095-4b5b-9deb-4de1ed5d962d', name: 'Thursday Game', city: 'Austin', state: 'TX', game_type: 'PLO', frequency: 'weekly',
+  starts_at: '2030-03-17T20:00:00Z', last_seen_at: '2030-02-01T10:01:00Z',
+  source_url: 'sensitive.example', address: 'Private Street', host: { name: 'Private Host' }, phone: 'Private Phone',
+};
+const externalAnswer = (listings = [importedRow], hasMore = false) => ({
+  status: 200, body: { success: true, listings, hasMore },
+});
+function importedFixture(server, user = 'ana') {
+  const env = importedWorld({ user, server });
+  const LobbyPodConsole = loadImported('src/components/poker-near-me/lobby/LobbyPodConsole.jsx', env);
+  const ui = loadImported('src/components/home-games/ImportedHomeGames.jsx', env, {
+    LobbyPodConsole, link: { __esModule: true, default: 'a' },
+    authUtils: { getAuthUserId: () => env.user, getAccessToken: () => env.user ? 'test' : null },
+  });
+  return { env, ui };
+}
+
+test('unclaimed directory is available from both discovery surfaces with independent, stable paging and no GPS', async () => {
+  for (const file of [PUBLIC_INDEX, 'src/components/poker-near-me/lobby/PodHomeGames.jsx']) {
+    assert.match(read(file), /<ImportedHomeGames defaultState=/);
+  }
+  const { env, ui } = importedFixture(() => externalAnswer([importedRow], true));
+  const view = await mountImported(ui.default, { defaultState: 'TX' }, env);
+  try {
+    assert.equal(env.requests.length, 0);
+    await view.do(() => view.root.findByType('button').props.onClick());
+    assert.match(view.text(), /Thursday Game/);
+    assert.match(view.text(), /PLO · Weekly/);
+    assert.doesNotMatch(view.text(), /Private|sensitive|Request Seat/);
+    assert.equal(view.root.findByType('a').props.href, '/hub/home-games/imported/' + importedRow.id);
+    const field = (name, value) => view.do(() => view.root.findByType(name).props.onChange({ target: { value } }));
+    const search = () => view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    await field('input', '123 Private Street');
+    await search();
+    assert.equal(env.requests.length, 1);
+    await field('input', ' Austin ');
+    await search();
+    await field('select', 'CA');
+    await view.do(() => view.root.findAllByType('button').at(-1).props.onClick());
+    assert.deepEqual(env.requests.map(r => r.url), [
+      '/api/public/home-games/imported?limit=20&offset=0&state=TX',
+      '/api/public/home-games/imported?limit=20&offset=0&state=TX&city=Austin',
+      '/api/public/home-games/imported?limit=20&offset=20&state=TX&city=Austin',
+    ]);
+    env.server = () => externalAnswer([]);
+    await search();
+    assert.match(view.text(), /No Unclaimed Games Found/);
+    assert.doesNotMatch(view.text(), /Thursday Game/);
+  } finally { await view.close(); }
+});
+
+test('unclaimed page rejects wrong IDs and stale answers, hides revoked rows, and returns signed-out visitors to the same listing', async () => {
+  const { env, ui } = importedFixture(() => externalAnswer(), null);
+  const page = loadImported('pages/hub/home-games/imported/[id].js', env, {
+    AvatarContext: { useAvatar: () => ({ user: null }) }, ImportedHomeGames: ui,
+  });
+  env.router.query.id = importedRow.id;
+  const view = await mountImported(page.default, {}, env);
+  try {
+    assert.equal(env.requests[0].url, '/api/public/home-games/imported?id=' + importedRow.id);
+    assert.match(view.text(), /Thursday Game/);
+    assert.equal(view.root.findByType('a').props.href, '/auth/login?redirect=' + encodeURIComponent('/hub/home-games/imported/' + importedRow.id));
+    env.failing = 'dead';
+    await env.hide(true); await env.hide(false);
+    assert.doesNotMatch(view.text(), /Thursday Game/);
+    assert.match(view.text(), /Try Again/);
+    env.failing = null;
+    let finish;
+    env.server = () => new Promise(resolve => { finish = resolve; });
+    await env.hide(true); await env.hide(false);
+    env.server = () => externalAnswer([{ ...importedRow, id: '67477f09-e095-4b5b-9deb-4de1ed5d962d' }]);
+    await env.hide(true); await env.hide(false);
+    await view.do(() => finish(externalAnswer()));
+    assert.doesNotMatch(view.text(), /Thursday Game/);
+    assert.match(view.text(), /No Longer Available/);
+    env.server = () => externalAnswer([]);
+    await env.hide(true); await env.hide(false);
+    assert.match(view.text(), /No Longer Available/);
+  } finally { await view.close(); }
+});
+
+test('claim and report are authenticated, separate, single-submit and confirmed only after a successful response', async () => {
+  const { env, ui } = importedFixture(() => externalAnswer());
+  const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
+  const write = () => view.root.findByType('form').props.onSubmit({ preventDefault() {} });
+  const type = value => view.do(() => view.root.findByType('textarea').props.onChange({ target: { value } }));
+  try {
+    await view.do(() => view.root.findAllByType('button')[0].props.onClick());
+    await type('Short');
+    await view.do(write);
+    assert.equal(env.requests.length, 1);
+    const reason = 'I Published The First Ad';
+    await type(reason);
+    env.user = 'ben';
+    await view.do(write);
+    assert.equal(env.requests.length, 1);
+    assert.match(view.text(), /Session Changed/);
+    env.user = 'ana';
+    const group = 'b45677f1-f27e-49f5-a489-83d9e009a1cd';
+    await view.do(() => view.root.findByType('input').props.onChange({ target: { value: group } }));
+    env.server = () => ({ status: 409, body: { success: false } });
+    await view.do(write);
+    assert.match(view.text(), /Original Note Was Kept/);
+    assert.doesNotMatch(view.text(), /Claim Submitted/);
+    env.server = () => ({ status: 200, body: { success: false } });
+    await view.do(write);
+    assert.match(view.text(), /Could Not Confirm/);
+    assert.equal(view.root.findByType('textarea').props.value, reason);
+    env.server = () => ({ status: 200, body: { success: true } });
+    await view.do(() => Promise.all([write(), write()]));
+    assert.equal(env.requests.length, 4);
+    assert.deepEqual(env.requests.at(-1).body, { id: importedRow.id, action: 'claim', reason, group_id: group });
+    assert.match(view.text(), /Ownership Is Pending/);
+    await view.do(() => view.root.findByType('button').props.onClick());
+    assert.equal(view.root.findByType('textarea').props.value, '');
+    await type('The Ad Has Expired');
+    await view.do(write);
+    assert.equal(env.requests.at(-1).body.action, 'report');
+    assert.match(view.text(), /Report Submitted/);
+  } finally { await view.close(); }
+});
+
+test('reporting an already withdrawn advertisement rechecks visibility and removes the card', async () => {
+  const { env, ui } = importedFixture(() => externalAnswer());
+  const view = await mountImported(ui.ImportedListing, { id: importedRow.id, userId: env.user }, env);
+  try {
+    await view.do(() => view.root.findAllByType('button')[1].props.onClick());
+    await view.do(() => view.root.findByType('textarea').props.onChange({ target: { value: 'The Game Was Removed' } }));
+    env.server = request => request.method === 'POST' ? { status: 404, body: { success: false } } : externalAnswer([]);
+    await view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    assert.match(view.text(), /No Longer Available/);
+    assert.doesNotMatch(view.text(), /Thursday Game|Report Submitted/);
+  } finally { await view.close(); }
+});
