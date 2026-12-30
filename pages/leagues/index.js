@@ -69,6 +69,7 @@ function unpackPublicLeagueRow(row) {
     game_mode: String(row.game_mode || 'tournament'),
     updated_at: row.updated_at ? String(row.updated_at) : null,
     is_public_league: true,
+    listing_origin: typeof (row.listing_origin ?? meta.listing_origin) === 'string' ? String(row.listing_origin ?? meta.listing_origin).trim() : null,
     circuit_code: typeof rawCircuit === 'string' && rawCircuit.trim() ? rawCircuit.trim().toUpperCase() : null,
     league_city: typeof rawCity === 'string' && rawCity.trim() ? rawCity.trim() : null,
     league_state: typeof rawState === 'string' && rawState.trim() ? rawState.trim().toUpperCase().slice(0, 2) : null,

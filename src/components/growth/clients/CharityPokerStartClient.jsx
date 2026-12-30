@@ -95,7 +95,11 @@ export default function StartCharityPokerPage() {
   const [rfpTablesRequested, setRfpTablesRequested] = useState('');
   const [rfpDealersRequested, setRfpDealersRequested] = useState('');
   const [vendorRfpMatchSummary, setVendorRfpMatchSummary] = useState(null);
+  const [partnerCode, setPartnerCode] = useState('');
+  const [previewBannerLabel, setPreviewBannerLabel] = useState('');
+  const [clonedBannerActive, setClonedBannerActive] = useState(false);
   const hydratedCodeRef = useRef('');
+  const clonedKeyRef = useRef('');
 
   const resolvedCharitySlug = useMemo(() => {
     if (charityEventUrl) {
@@ -187,6 +191,30 @@ export default function StartCharityPokerPage() {
   useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
+    const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
+    const qTitle = typeof router.query.title === 'string' ? router.query.title.trim() : '';
+    if (qOrg) setOrganizationName((prev) => prev || qOrg);
+    if (qTitle) setEventTitle((prev) => prev || qTitle);
+    if (qOrg || qTitle) setPreviewBannerLabel(qTitle || qOrg);
+    const qPartner = typeof router.query.partner === 'string' ? router.query.partner.trim().toUpperCase() : '';
+    const qCobrand = typeof router.query.cobrand === 'string' ? router.query.cobrand.trim() : '';
+    if (qPartner) setPartnerCode(qPartner);
+    if (qCobrand) setCobrandVendorName((prev) => prev || qCobrand);
+    const qPlayers = Number(router.query.players);
+    const qTables = Number(router.query.tables);
+    if (Number.isFinite(qPlayers) && qPlayers >= 9) {
+      setExpectedPlayers(Math.min(360, Math.round(qPlayers)));
+    } else if (Number.isFinite(qTables) && qTables >= 1) {
+      setExpectedPlayers(Math.min(360, Math.round(qTables * 9)));
+    }
+    const qBuyIn = Number(router.query.buyIn);
+    if (Number.isFinite(qBuyIn) && qBuyIn >= 10) {
+      setBuyIn(Math.min(5000, Math.round(qBuyIn)));
+    }
+    const qFormat = typeof router.query.format === 'string' ? router.query.format.trim().toLowerCase() : '';
+    if (qFormat === 'prize_in_kind' || qFormat === 'cash_split') {
+      setPrizeMode(qFormat);
+    }
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
@@ -196,10 +224,45 @@ export default function StartCharityPokerPage() {
       if (matched) {
         setSelectedStateCode(matched.code);
         setStateCode(matched.code);
-        setPrizeMode(matched.recommendedPrizeMode);
+        if (!qFormat) setPrizeMode(matched.recommendedPrizeMode);
       } else if (/^[A-Z]{2}$/.test(cleanState)) {
         setStateCode(cleanState);
       }
+    }
+    const qClone = typeof router.query.clone === 'string' ? router.query.clone.trim().toUpperCase() : '';
+    const qCt = typeof router.query.ct === 'string' ? router.query.ct.trim() : '';
+    if (qClone && qCt && clonedKeyRef.current !== `${qClone}:${qCt}`) {
+      clonedKeyRef.current = `${qClone}:${qCt}`;
+      fetch(`/api/growth/capture?clone=${encodeURIComponent(qClone)}&ct=${encodeURIComponent(qCt)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          if (!body || body.ok === false) return;
+          const src = body.clone || body.lead || body.event || body;
+          const tc = src.tool_config || src.toolConfig || {};
+          if (src.organization_name || src.organizationName) {
+            setOrganizationName(String(src.organization_name || src.organizationName));
+          }
+          if (src.event_title || src.eventTitle || tc.eventTitle) {
+            setEventTitle(String(src.event_title || src.eventTitle || tc.eventTitle));
+          }
+          if (src.city) setCity(String(src.city));
+          if (src.state) {
+            const st = String(src.state).trim().toUpperCase().slice(0, 2);
+            setStateCode(st);
+            setSelectedStateCode(st);
+          }
+          const clonedPlayers = Number(src.expected_players ?? src.expectedPlayers ?? tc.expectedPlayers ?? src.max_seats ?? src.maxSeats);
+          if (Number.isFinite(clonedPlayers) && clonedPlayers >= 9) setExpectedPlayers(Math.min(360, Math.round(clonedPlayers)));
+          const clonedBuyIn = Number(src.suggested_buyin_dollars ?? src.buyIn ?? tc.buyIn);
+          if (Number.isFinite(clonedBuyIn) && clonedBuyIn >= 10) setBuyIn(Math.round(clonedBuyIn));
+          const clonedSponsor = Number(src.table_sponsor_dollars ?? tc.tableSponsorPrice);
+          if (Number.isFinite(clonedSponsor) && clonedSponsor >= 25) setTableSponsorPrice(Math.round(clonedSponsor));
+          if (src.cobrand_vendor_name || src.cobrandVendorName || tc.cobrandVendorName) {
+            setCobrandVendorName(String(src.cobrand_vendor_name || src.cobrandVendorName || tc.cobrandVendorName));
+          }
+          setClonedBannerActive(true);
+        })
+        .catch(() => {});
     }
     const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
     const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
@@ -262,6 +325,16 @@ export default function StartCharityPokerPage() {
     router.query.state,
     router.query.code,
     router.query.rebook,
+    router.query.org,
+    router.query.title,
+    router.query.tables,
+    router.query.players,
+    router.query.buyIn,
+    router.query.format,
+    router.query.partner,
+    router.query.cobrand,
+    router.query.clone,
+    router.query.ct,
   ]);
 
   const activeStateGuide = useMemo(
@@ -456,9 +529,16 @@ export default function StartCharityPokerPage() {
     setStep1Error('');
     setEmailSuggestion('');
     try {
-      const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
-      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
-      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
+      const ref =
+        (typeof router.query.ref === 'string' && router.query.ref) ||
+        partnerCode ||
+        undefined;
+      const dealerReferralCode =
+        (typeof router.query.dealer === 'string' && router.query.dealer) ||
+        (partnerCode.startsWith('DEALER-') ? partnerCode : '');
+      const creatorReferralCode =
+        (typeof router.query.creator === 'string' && router.query.creator) ||
+        (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -470,6 +550,10 @@ export default function StartCharityPokerPage() {
           step: 1,
           vertical: 'charities',
           roleType: 'charity_organizer',
+          organizationName: organizationName.trim() || eventTitle.trim() || undefined,
+          eventTitle: eventTitle.trim() || undefined,
+          cobrandVendorName: cobrandVendorName.trim() || undefined,
+          partnerCode: partnerCode || undefined,
           email,
           phone,
           smsOptIn,
@@ -859,6 +943,62 @@ export default function StartCharityPokerPage() {
           </header>
 
           <section style={{ padding: '26px 0 18px' }}>
+            {clonedBannerActive ? (
+              <div
+                role="status"
+                data-testid="pre-anniversary-clone-banner"
+                style={{
+                  marginBottom: '14px',
+                  padding: '14px 18px',
+                  borderRadius: '14px',
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  border: '1.5px solid #10b981',
+                  color: '#f8fafc',
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                }}
+              >
+                Last Season Event Settings Cloned - Confirm New Date To Launch
+              </div>
+            ) : null}
+
+            {previewBannerLabel && !step1Done ? (
+              <div
+                role="status"
+                data-testid="personalized-live-preview-banner"
+                style={{
+                  marginBottom: '14px',
+                  padding: '14px 18px',
+                  borderRadius: '14px',
+                  background: '#0c192e',
+                  border: '1.5px solid #38bdf8',
+                  color: '#f8fafc',
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Personalized Live Preview Ready For ${previewBannerLabel}`}
+              </div>
+            ) : null}
+
+            {cobrandVendorName ? (
+              <div
+                style={{
+                  display: 'inline-block',
+                  marginBottom: '10px',
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  fontSize: '12px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Powered By ${cobrandVendorName} x Smarter.Poker`}
+              </div>
+            ) : null}
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
               <span
                 style={{

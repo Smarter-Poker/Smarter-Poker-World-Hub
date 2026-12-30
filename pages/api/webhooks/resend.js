@@ -18,6 +18,7 @@ import {
     parseCampaignSectionClicks,
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
+import { notifyOwnerOnInboundGrowthReply } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -186,6 +187,19 @@ export default async function handler(req, res) {
     }
 
     const type = String(event?.type || '');
+    if (type === 'email.received' || type === 'inbound.email') {
+        try {
+            const inboundSummary = await handleInboundGrowthEmailReply(
+                createClient(),
+                event,
+                new Date().toISOString()
+            );
+            return res.status(200).json({ ok: true, type, ...inboundSummary });
+        } catch (err) {
+            console.error('[resend-webhook-inbound]', String(err?.message || err));
+            return res.status(200).json({ ok: true, ignored: true, reason: 'inbound_error', type });
+        }
+    }
     if (TELEMETRY_EVENTS.has(type)) {
         const rawEngagedTo = event?.data?.to;
         const engagedRecipients = (Array.isArray(rawEngagedTo) ? rawEngagedTo : rawEngagedTo ? [rawEngagedTo] : [])
@@ -344,6 +358,8 @@ export default async function handler(req, res) {
                         .select('id');
                     if (growthSupErr) void growthSupRows;
                 } catch { /* non-blocking growth suppression mirror */ }
+
+                await incrementGrowthBounceAndQuarantine(sb, email, event, nowIso);
             }
 
             for (const profile of matchedProfiles || []) {
@@ -378,4 +394,237 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({ ok: true, suppressed, type });
+}
+
+function extractCleanEmailAddress(rawAddr) {
+    const raw = String(rawAddr || '').trim();
+    if (!raw) return '';
+    const angle = /<([^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)>/.exec(raw);
+    const candidate = (angle ? angle[1] : raw).trim().toLowerCase();
+    return candidate.length <= 254 && EMAIL_RE.test(candidate) ? candidate : '';
+}
+
+function extractReplyPlusTableCode(toField) {
+    const list = Array.isArray(toField) ? toField : toField ? [toField] : [];
+    for (const item of list) {
+        const clean = extractCleanEmailAddress(item) || String(item || '').trim().toLowerCase();
+        const m = /(?:^|<|\s)reply\+([a-z0-9-]{4,24})@/i.exec(clean);
+        if (m && m[1]) {
+            return m[1].toUpperCase();
+        }
+    }
+    return null;
+}
+
+function cleanInboundSnippet(eventData) {
+    const rawText = String(
+        eventData?.text ||
+        eventData?.snippet ||
+        eventData?.body ||
+        eventData?.html ||
+        ''
+    );
+    return rawText
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 500);
+}
+
+async function handleInboundGrowthEmailReply(sb, event, nowIso) {
+    if (!sb || typeof sb.from !== 'function') {
+        return { matched: false, reason: 'db_unavailable' };
+    }
+    const data = event?.data && typeof event.data === 'object' ? event.data : event || {};
+    const fromEmail = extractCleanEmailAddress(data.from || data.sender || '');
+    const tableCodeFromTo = extractReplyPlusTableCode(data.to || data.recipients);
+    const subject = String(data.subject || '(No Subject)').trim().slice(0, 180);
+    const snippet = cleanInboundSnippet(data);
+
+    if (!fromEmail && !tableCodeFromTo) {
+        return { matched: false, reason: 'missing_sender_and_table_code' };
+    }
+
+    let matchedLead = null;
+    if (tableCodeFromTo) {
+        const { data: byCodeRows } = await sb
+            .from('growth_captured_leads')
+            .select('id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, converted_user_id, triage_status, tool_config')
+            .eq('table_code', tableCodeFromTo)
+            .is('parent_table_code', null)
+            .limit(1);
+        if (Array.isArray(byCodeRows) && byCodeRows[0]) {
+            matchedLead = byCodeRows[0];
+        }
+    }
+
+    if (!matchedLead && fromEmail) {
+        const { data: byEmailRows } = await sb
+            .from('growth_captured_leads')
+            .select('id, table_code, parent_table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, converted_user_id, triage_status, tool_config')
+            .ilike('email', exactEmailPattern(fromEmail))
+            .order('created_at', { ascending: false })
+            .limit(5);
+        if (Array.isArray(byEmailRows) && byEmailRows.length > 0) {
+            matchedLead =
+                byEmailRows.find((r) => !r.parent_table_code) || byEmailRows[0];
+        }
+    }
+
+    if (!matchedLead?.id) {
+        return { matched: false, reason: 'lead_not_found' };
+    }
+
+    const existingTc =
+        matchedLead.tool_config &&
+        typeof matchedLead.tool_config === 'object' &&
+        !Array.isArray(matchedLead.tool_config)
+            ? matchedLead.tool_config
+            : {};
+    const prevReplies = Array.isArray(existingTc.inboundEmailReplies)
+        ? existingTc.inboundEmailReplies.filter((r) => r && typeof r === 'object')
+        : [];
+    const replyEntry = {
+        from: fromEmail || String(data.from || '').trim().slice(0, 160),
+        subject,
+        snippet,
+        receivedAt: nowIso,
+    };
+    const nextReplies = [...prevReplies, replyEntry].slice(-25);
+    const nextTc = {
+        ...existingTc,
+        inboundEmailReplies: nextReplies,
+    };
+
+    const { data: updRows, error: updErr } = await sb
+        .from('growth_captured_leads')
+        .update({
+            tool_config: nextTc,
+            updated_at: nowIso,
+        })
+        .eq('id', matchedLead.id)
+        .select('id')
+        .limit(1);
+    if (updErr) void updRows;
+
+    const alertRes = await notifyOwnerOnInboundGrowthReply(
+        sb,
+        { ...matchedLead, tool_config: nextTc },
+        replyEntry
+    ).catch(() => ({ alerted: false }));
+
+    return {
+        matched: true,
+        leadId: matchedLead.id,
+        tableCode: matchedLead.table_code || null,
+        repliesCount: nextReplies.length,
+        ownerAlerted: Boolean(alertRes?.alerted),
+    };
+}
+
+function extractGrowthTagValue(tagsOrEvent, targetName) {
+    const rawTags = tagsOrEvent?.data?.tags ?? tagsOrEvent?.tags ?? null;
+    if (!rawTags) return null;
+    const lowerTarget = String(targetName || '').toLowerCase();
+    if (Array.isArray(rawTags)) {
+        for (const t of rawTags) {
+            if (String(t?.name || '').trim().toLowerCase() === lowerTarget) {
+                return String(t?.value || '').trim() || null;
+            }
+        }
+        return null;
+    }
+    if (typeof rawTags === 'object') {
+        const val = rawTags[targetName] ?? rawTags[lowerTarget];
+        return val ? String(val).trim() : null;
+    }
+    return null;
+}
+
+async function incrementGrowthBounceAndQuarantine(sb, email, event, nowIso) {
+    if (!sb || typeof sb.from !== 'function') return;
+    try {
+        const taggedLeadId = extractGrowthTagValue(event, 'lead_id');
+        const matchedById = new Map();
+
+        if (taggedLeadId && UUID_RE.test(taggedLeadId)) {
+            const { data: idRows } = await sb
+                .from('growth_captured_leads')
+                .select('id, table_code, parent_table_code, contact_key, bounce_count, roster_quarantined_at')
+                .eq('id', taggedLeadId)
+                .limit(1);
+            for (const r of Array.isArray(idRows) ? idRows : []) {
+                if (r?.id) matchedById.set(r.id, r);
+            }
+        }
+
+        const { data: emailRows } = await sb
+            .from('growth_captured_leads')
+            .select('id, table_code, parent_table_code, contact_key, bounce_count, roster_quarantined_at')
+            .ilike('email', exactEmailPattern(email))
+            .limit(20);
+        for (const r of Array.isArray(emailRows) ? emailRows : []) {
+            if (r?.id && !matchedById.has(r.id)) matchedById.set(r.id, r);
+        }
+
+        const parentTableCodesToIncrement = new Set();
+        for (const row of matchedById.values()) {
+            const nextBounces = Math.max(0, Number(row.bounce_count || 0)) + 1;
+            const shouldQuarantine = nextBounces >= 2;
+            const patch = {
+                bounce_count: nextBounces,
+                ...(shouldQuarantine && !row.roster_quarantined_at
+                    ? { roster_quarantined_at: nowIso }
+                    : {}),
+                updated_at: nowIso,
+            };
+            const { data: upd, error: updErr } = await sb
+                .from('growth_captured_leads')
+                .update(patch)
+                .eq('id', row.id)
+                .select('id')
+                .limit(1);
+            if (updErr) void upd;
+
+            if (row.parent_table_code) {
+                parentTableCodesToIncrement.add(String(row.parent_table_code).trim().toUpperCase());
+            } else {
+                const tablePrefixMatch = /^table:([A-Z0-9-]{4,24}):/i.exec(String(row.contact_key || ''));
+                if (tablePrefixMatch && tablePrefixMatch[1]) {
+                    parentTableCodesToIncrement.add(tablePrefixMatch[1].toUpperCase());
+                }
+            }
+        }
+
+        for (const parentCode of parentTableCodesToIncrement) {
+            const { data: hostRows } = await sb
+                .from('growth_captured_leads')
+                .select('id, bounce_count, roster_quarantined_at')
+                .eq('table_code', parentCode)
+                .is('parent_table_code', null)
+                .limit(1);
+            const hostRow = Array.isArray(hostRows) ? hostRows[0] || null : null;
+            if (hostRow?.id && !matchedById.has(hostRow.id)) {
+                const nextHostBounces = Math.max(0, Number(hostRow.bounce_count || 0)) + 1;
+                const hostPatch = {
+                    bounce_count: nextHostBounces,
+                    ...(nextHostBounces >= 2 && !hostRow.roster_quarantined_at
+                        ? { roster_quarantined_at: nowIso }
+                        : {}),
+                    updated_at: nowIso,
+                };
+                const { data: hUpd, error: hErr } = await sb
+                    .from('growth_captured_leads')
+                    .update(hostPatch)
+                    .eq('id', hostRow.id)
+                    .select('id')
+                    .limit(1);
+                if (hErr) void hUpd;
+            }
+        }
+    } catch {
+        /* non-blocking growth bounce counter & table roster quarantine */
+    }
 }

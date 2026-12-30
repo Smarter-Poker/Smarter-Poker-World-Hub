@@ -560,22 +560,40 @@ export default function CharityDirectoryClient({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            flexWrap: 'wrap',
                             gap: '8px',
                             marginBottom: '10px',
                           }}
                         >
-                          <span
-                            style={{
-                              padding: '4px 10px',
-                              borderRadius: '999px',
-                              background: 'rgba(16, 185, 129, 0.15)',
-                              color: '#10b981',
-                              fontSize: '11.5px',
-                              fontWeight: 800,
-                            }}
-                          >
-                            {isPrizeInKind ? 'Donated Prize-In-Kind' : 'Charity Split Gala'}
-                          </span>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            <span
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '999px',
+                                background: 'rgba(16, 185, 129, 0.15)',
+                                color: '#10b981',
+                                fontSize: '11.5px',
+                                fontWeight: 800,
+                              }}
+                            >
+                              {isPrizeInKind ? 'Donated Prize-In-Kind' : 'Charity Split Gala'}
+                            </span>
+                            {ev.listing_origin === 'public_unclaimed' ? (
+                              <span
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: '999px',
+                                  background: 'rgba(56, 189, 248, 0.16)',
+                                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                                  color: '#38bdf8',
+                                  fontSize: '11px',
+                                  fontWeight: 900,
+                                }}
+                              >
+                                Unclaimed Public Event Listing
+                              </span>
+                            ) : null}
+                          </div>
                           {ev.event_date ? (
                             <span style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: 700 }}>
                               {ev.event_date}
@@ -758,20 +776,37 @@ export default function CharityDirectoryClient({
                     }}
                   >
                     <div>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          background: 'rgba(56, 189, 248, 0.14)',
-                          color: '#38bdf8',
-                          fontSize: '11.5px',
-                          fontWeight: 800,
-                          marginBottom: '8px',
-                        }}
-                      >
-                        {`FREE PUB LEAGUE · ${bar.table_code}`}
-                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 10px',
+                            borderRadius: '999px',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            color: '#38bdf8',
+                            fontSize: '11.5px',
+                            fontWeight: 800,
+                          }}
+                        >
+                          {`FREE PUB LEAGUE · ${bar.table_code}`}
+                        </span>
+                        {bar.listing_origin === 'public_unclaimed' ? (
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              background: 'rgba(16, 185, 129, 0.16)',
+                              border: '1px solid rgba(16, 185, 129, 0.45)',
+                              color: '#34d399',
+                              fontSize: '11px',
+                              fontWeight: 900,
+                            }}
+                          >
+                            Unclaimed Public Event Listing
+                          </span>
+                        ) : null}
+                      </div>
                       <h3 style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 800 }}>
                         {bar.event_title || 'Free Bar Poker League Night'}
                       </h3>
@@ -890,7 +925,7 @@ export default function CharityDirectoryClient({
               type="text"
               value={demandCity}
               onChange={(e) => setDemandCity(e.target.value)}
-              placeholder="Your City (e.g. Dallas)"
+              placeholder="Your City (Dallas)"
               aria-label="Your City"
               style={{
                 width: '100%',

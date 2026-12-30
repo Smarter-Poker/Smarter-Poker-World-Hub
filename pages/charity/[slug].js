@@ -69,21 +69,43 @@ export async function getServerSideProps({ req, res, params, query }) {
   if (supabaseUrl && hasServerKey) {
     try {
       const adm = createClient(supabaseUrl);
-      const { data: evRows, error: evErr } = await adm
+      const baseCols = 'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public';
+      let { data: evRows, error: evErr } = await adm
         .from('growth_charity_events')
-        .select(
-          'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public'
-        )
+        .select(`${baseCols}, listing_origin, nonprofit_ein, claimed_at`)
         .eq('slug', rawSlug)
         .eq('is_public', true)
         .limit(1);
+      if (evErr) {
+        ({ data: evRows, error: evErr } = await adm
+          .from('growth_charity_events')
+          .select(baseCols)
+          .eq('slug', rawSlug)
+          .eq('is_public', true)
+          .limit(1));
+      }
 
       const ev = !evErr && Array.isArray(evRows) ? evRows[0] : null;
       if (!evErr && (!ev || isSyntheticGrowthRow(ev))) {
         return { notFound: true };
       }
       if (!evErr && ev) {
-        foundEvent = ev;
+        let clockWarmupUrl = null;
+        if (ev.table_code) {
+          const { data: clockRows } = await adm
+            .from('growth_live_clocks')
+            .select('online_warmup_club_url')
+            .eq('table_code', String(ev.table_code).trim().toUpperCase())
+            .limit(1);
+          clockWarmupUrl =
+            Array.isArray(clockRows) && clockRows[0]?.online_warmup_club_url
+              ? String(clockRows[0].online_warmup_club_url).trim()
+              : null;
+        }
+        foundEvent = {
+          ...ev,
+          online_warmup_club_url: clockWarmupUrl,
+        };
       }
     } catch {
       /* graceful fallback when server env is unavailable */
@@ -158,7 +180,13 @@ export default function PublicCharityEventPage(props) {
         initialEvent.event_title || 'This Charity Poker Night'
       } Benefiting ${initialEvent.organization_name} On Smarter.Poker.`
     : 'Reserve Your Donor Player Seat, Add Event Reminders To Your Calendar, Or Sponsor An Official Poker Table To Support This Charity Fundraiser On Smarter.Poker.';
-  const eventJsonLd = initialEvent ? buildCharityEventJsonLd(initialEvent) : null;
+  const eventJsonLd = buildCharityEventJsonLd(
+    initialEvent || {
+      slug: initialSlug || 'charity-poker-night',
+      event_title: 'Charity Poker Fundraiser',
+      organization_name: 'Verified Nonprofit',
+    }
+  );
 
   return (
     <>
