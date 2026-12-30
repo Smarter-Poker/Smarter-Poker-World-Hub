@@ -3810,6 +3810,11 @@ const nextConfig = {
           destination: '/:growthRoot?format=md',
         },
         {
+          source: '/club-commander/demo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/club-commander/demo?format=md',
+        },
+        {
           source: '/:growthDyn(recap|league|charity|start)/:slug',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/:growthDyn/:slug?format=md',
@@ -3818,11 +3823,6 @@ const nextConfig = {
           source: '/guides/charity-poker-by-state/:state',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/guides/charity-poker-by-state/:state?format=md',
-        },
-        {
-          source: '/club-commander/demo',
-          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
-          destination: '/club-commander/demo?format=md',
         },
         {
           source: '/partner/:code',

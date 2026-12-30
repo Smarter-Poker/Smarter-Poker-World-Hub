@@ -171,6 +171,7 @@ export default function BigScreenTvSpectatorPage({
   const [isOnline, setIsOnline] = useState(true);
   const [offlineQueueCount, setOfflineQueueCount] = useState(0);
   const flushingOfflineQueueRef = useRef(false);
+  const offlineRetryNotBeforeRef = useRef(0);
   const pendingQueryRescueUrlRef = useRef(false);
   const hostPinInputRef = useRef(null);
 
@@ -804,6 +805,7 @@ export default function BigScreenTvSpectatorPage({
   const flushTvOfflineQueue = useCallback(async () => {
     const MAX_TV_OFFLINE_FLUSH_PER_PASS = 15;
     if (!activeCode || flushingOfflineQueueRef.current) return;
+    if (Date.now() < offlineRetryNotBeforeRef.current) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const queued = readTvOfflineQueue(activeCode);
     if (queued.length === 0) {
@@ -825,7 +827,14 @@ export default function BigScreenTvSpectatorPage({
         const body = await res.json().catch(() => ({}));
         if (res.ok && body?.ok) {
           if (body.clock) applyClockPayload(body.clock);
-        } else if (res.status === 429 || res.status >= 500) {
+        } else if (res.status === 429) {
+          const retryHeader = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null;
+          const statedWaitSecs = Math.max(1, Math.min(300, Number(retryHeader || body?.retryAfter) || 60));
+          offlineRetryNotBeforeRef.current = Date.now() + statedWaitSecs * 1000;
+          remaining.push(...queued.slice(i));
+          haltedEarly = true;
+          break;
+        } else if (res.status >= 500) {
           remaining.push(...queued.slice(i));
           haltedEarly = true;
           break;

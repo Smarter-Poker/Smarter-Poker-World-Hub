@@ -5,7 +5,7 @@
  * Hydrates public event metadata from `growth_charity_events` / `growth_live_clocks`
  * (redacting all private organizer/payout columns and rejecting synthetic records)
  * and renders a smartphone-scannable ISO/IEC 18004 QR matrix encoding
- * `https://smarter.poker/table-scan/<code>?src=qr_flyer`.
+ * `https://smarter.poker/table-scan/HG-LIVE01?src=qr_flyer`.
  *
  * House style: #SMARTERDESIGN (0px corners, cobalt/navy/cyan/emerald hardware,
  * zero banned gold/purple hexes, zero em/en dashes). Every JSX <div> carries

@@ -298,7 +298,7 @@ export default function ThinGeoDemandCaptureCard({
               Take An Instant 9-Max No-Limit Holdem Seat With Play-Credit AI Opponents Straight From Your Browser With Zero App Download.
             </p>
           </div>
-          <Link
+          <a
             href="/hub/club-arena/?warmup=1&format=NLH&players=9&horses=1"
             data-testid="thin-geo-play-club-arena-link"
             style={{
@@ -317,7 +317,7 @@ export default function ThinGeoDemandCaptureCard({
             }}
           >
             Play Online Right Now In Club Arena
-          </Link>
+          </a>
         </div>
 
         {/* Path 3: Host Your Own Home Game Or Bar League */}
