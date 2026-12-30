@@ -40,6 +40,7 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
     create table user_avatars(user_id uuid primary key,avatar_type text,custom_image_url text,custom_prompt text,preset_avatar_id text,generation_timestamp timestamp,is_active boolean,updated_at timestamp);
     create table custom_avatar_gallery(id uuid default gen_random_uuid(),user_id uuid,image_url text,prompt text,is_deleted boolean default false);
     alter table custom_avatar_gallery enable row level security;
+    create policy "Users can insert to their own custom gallery" on custom_avatar_gallery for insert with check(auth.uid()=user_id);
     create policy "Public read access" on custom_avatar_gallery for select using(true);
     create policy "Users can update their own custom gallery" on custom_avatar_gallery for update using(auth.uid()=user_id);
     grant select on profiles,user_avatars to authenticated;
@@ -50,7 +51,6 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
   `);
   await pool.query(readFileSync('supabase/migrations/20261230183230_accept_generated_poker_avatar.sql','utf8'));
   await pool.query(readFileSync('supabase/migrations/20261230183231_private_avatar_gallery.sql','utf8'));
-  await pool.query(readFileSync('supabase/migrations/20261230183232_require_server_avatar_acceptance.sql','utf8'));
   await pool.query("insert into profiles values ($1,'social','original')",[user]);
   for (const id of ids) await pool.query(`insert into storage.objects values ($1,'custom-avatars',null,'{"mimetype":"image/png"}')`,['generated/'+user+'_'+id.replaceAll('-', '')+'.png']);
   const accept = async (id, vip = true, role='service_role') => {
@@ -75,6 +75,7 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
     assert.equal((await browser.query('select * from custom_avatar_gallery')).rowCount,0);
     await browser.query("select set_config('app.uid',$1,false)",[user]);
     await assert.rejects(browser.query('insert into custom_avatar_gallery default values'),{code:'42501'});
+    await assert.rejects(browser.query('insert into custom_avatar_gallery(user_id) values ($1)',[randomUUID()]),{code:'42501'});
     await assert.rejects(browser.query("update custom_avatar_gallery set image_url='fake'"),{code:'42501'});
     assert.equal((await browser.query('update custom_avatar_gallery set is_deleted=true returning id')).rowCount,0);
     await pool.query("update profiles set arena_avatar_url='preset'; update user_avatars set is_active=false");
