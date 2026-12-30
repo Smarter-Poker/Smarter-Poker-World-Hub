@@ -389,6 +389,51 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         {"status": status_tr, "tours": len(tours_list), "with_upcoming_total": len(tours_with_upcoming)},
     )
 
+    # Check 25: Zero missing logos and zero retired closed/test rooms leaking into public discovery
+    retired_ids = {1996, 1935, 2222, 3020, 3700}
+    snap_venues = (snap.get("venues") if isinstance(snap, dict) else []) or []
+    missing_logos = sum(1 for v in snap_venues if isinstance(v, dict) and not str(v.get("logo_url") or "").strip())
+    leaked_retired = sorted({
+        int(v["id"])
+        for v in list(snap_venues) + list(vc_rows)
+        if isinstance(v, dict) and isinstance(v.get("id"), int) and v["id"] in retired_ids
+    })
+    record(
+        "directory_logos_and_retired_exclusions",
+        len(snap_venues) >= 500 and missing_logos == 0 and len(leaked_retired) == 0,
+        {
+            "snapshot_count": len(snap_venues),
+            "missing_logos": missing_logos,
+            "leaked_retired_ids": leaked_retired,
+        },
+    )
+
+    # Check 26: Multi-city ZIP discovery parity (Oak Lawn, Las Vegas, Dallas, Helena)
+    canary_zips = ("60453", "89109", "75201", "59601")
+    zip_results = {}
+    zips_ok = True
+    for z in canary_zips:
+        z_status, _, z_body = fetch_fn(f"{base}/api/poker/zip?zip={z}")
+        z_valid = (
+            z_status == 200
+            and isinstance(z_body, dict)
+            and isinstance(z_body.get("lat"), (int, float))
+            and isinstance(z_body.get("lng"), (int, float))
+        )
+        zip_results[z] = {"status": z_status, "ok": z_valid}
+        if not z_valid:
+            zips_ok = False
+    record("multi_city_zip_discovery", zips_ok, {"zips": zip_results})
+
+    # Check 27: Dynamic Venue Share OG PNG card (Rialto #3650)
+    status_vo, hdrs_vo, _ = fetch_fn(f"{base}/api/og/venue-card?id=3650")
+    vo_ct = str((hdrs_vo or {}).get("content-type") or "").lower()
+    record(
+        "venue_og_card",
+        status_vo == 200 and "image/png" in vo_ct,
+        {"status": status_vo, "content_type": vo_ct},
+    )
+
     failed = [c for c in checks if not c["ok"]]
     enrichment_telemetry = {
         "daily_total": len(tournaments),

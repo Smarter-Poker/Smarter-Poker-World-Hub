@@ -135,3 +135,38 @@ export function normalizeUsStateCode(raw) {
   if (/^[A-Z]{2}$/.test(s)) return s;
   return US_STATE_NAME_TO_CODE[s] || '';
 }
+
+/**
+ * Deterministic drive-time estimation from straight-line (haversine) miles.
+ * Uses a conservative 1.25x road-routing factor and tiered average speeds
+ * (<=5 mi @ 25 mph, 5..20 mi @ 38 mph, >20 mi @ 55 mph). Returns null for
+ * missing, empty, boolean, negative, or non-finite inputs.
+ */
+export function estimateDriveMinutes(straightLineMiles) {
+  if (straightLineMiles == null || straightLineMiles === '' || typeof straightLineMiles === 'boolean') return null;
+  const miles = Number(straightLineMiles);
+  if (!Number.isFinite(miles) || miles < 0) return null;
+  if (miles < 0.25) return 2;
+
+  const roadMiles = miles * 1.25;
+  let hours = 0;
+  if (roadMiles <= 5) {
+    hours = roadMiles / 25;
+  } else if (roadMiles <= 20) {
+    hours = 5 / 25 + (roadMiles - 5) / 38;
+  } else {
+    hours = 5 / 25 + 15 / 38 + (roadMiles - 20) / 55;
+  }
+
+  return Math.max(2, Math.round(hours * 60));
+}
+
+/** Human-readable drive-time label (e.g. "~12 min", "~1h 15m") or empty string. */
+export function formatDriveTime(straightLineMiles) {
+  const minutes = estimateDriveMinutes(straightLineMiles);
+  if (minutes == null) return '';
+  if (minutes < 60) return `~${minutes} min`;
+  const hrs = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem > 0 ? `~${hrs}h ${rem}m` : `~${hrs}h`;
+}

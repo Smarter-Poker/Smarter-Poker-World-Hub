@@ -92,7 +92,11 @@ export async function loadPokerMapRuntime() {
 export const POKER_MAP_DETAIL_ZOOM = 13;
 export const POKER_MAP_UNCLUSTER_ZOOM = 16;
 
-export function createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom = POKER_MAP_UNCLUSTER_ZOOM } = {}) {
+export function createPokerClusterOptions({
+  iconCreateFunction,
+  disableClusteringAtZoom = POKER_MAP_UNCLUSTER_ZOOM,
+  zoomToBoundsOnClick = true,
+} = {}) {
   return {
     // National views need a wider capture radius; city/street views keep the
     // 44px touch target floor plus clearance so pins cannot sit on top of each other.
@@ -105,7 +109,7 @@ export function createPokerClusterOptions({ iconCreateFunction, disableClusterin
     iconCreateFunction,
     spiderfyOnMaxZoom: true,
     showCoverageOnHover: false,
-    zoomToBoundsOnClick: true,
+    zoomToBoundsOnClick,
     disableClusteringAtZoom,
     removeOutsideVisibleBounds: true,
     animateAddingMarkers: false,
@@ -236,11 +240,12 @@ export function createPokerMarkerLayer({
   disableClustering = false,
   iconCreateFunction,
   disableClusteringAtZoom = POKER_MAP_UNCLUSTER_ZOOM,
+  zoomToBoundsOnClick = true,
 } = {}) {
   if (!L || !map) throw new Error('Poker marker layer requires Leaflet and a map');
   const canCluster = clusteringAvailable && !disableClustering && typeof L.markerClusterGroup === 'function';
   const layer = canCluster
-    ? L.markerClusterGroup(createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom }))
+    ? L.markerClusterGroup(createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom, zoomToBoundsOnClick }))
     : L.layerGroup();
   layer.addTo(map);
   return { layer, clustering: canCluster ? 'available' : disableClustering ? 'disabled' : 'fallback' };

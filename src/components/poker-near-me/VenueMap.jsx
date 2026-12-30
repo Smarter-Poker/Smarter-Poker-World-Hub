@@ -33,6 +33,7 @@ import {
 import { capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
 import { isVenueMapEligible, summarizeVenueIntegrity } from '../../lib/poker-near-me/venueIntegrity';
 import {
+  attachPokerClusterPicker,
   attachPokerPopupViewportGuard,
   buildPokerTourPopupHtml,
   buildPokerUserLocationPopupHtml,
@@ -439,9 +440,11 @@ export default function VenueMap({
       map,
       clusteringAvailable,
       disableClustering,
+      zoomToBoundsOnClick: false,
       iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster),
     });
     clusterGroupRef.current = clusterGroup;
+    const detachClusterPicker = attachPokerClusterPicker({ L, map, clusterGroup, variant: 'primary' });
 
     // ═══ TOUR STOP LAYER — Always-visible, NEVER clustered ═══
     // Tour pins must always be visible as distinct markers regardless of zoom
@@ -539,6 +542,7 @@ export default function VenueMap({
     return () => {
       sessionActive = false;
       container.removeEventListener('click', handlePopupClicks);
+      detachClusterPicker();
       detachPopupGuard();
       keyboardObserverRef.current?.disconnect();
       keyboardObserverRef.current = null;
@@ -641,6 +645,7 @@ export default function VenueMap({
       // zIndexOffset below, so tour pins now render at their real position.
       const marker = L.marker(venueCoords, {
         icon: finalIcon,
+        venueData: venueWithDist,
         roomLogo: isTourStop || venue.is_private || venue.is_home_game || venue.venue_type==='home_game' ? null : venue.logo_url,
         zIndexOffset: isTourStop ? 1000 : isFav ? 500 : 0,
         keyboard: true,
