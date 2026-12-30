@@ -8,7 +8,7 @@
  */
 
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
-import { applyRateLimit, LIMITS, verifiedAccountId } from '../../../src/lib/apiRateLimit.js';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { VENUE_SEARCH, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import {
@@ -80,12 +80,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  if (isPost) {
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
-  } else {
-    const caller = countedCaller(req, VENUE_SEARCH, verifiedAccountId(req));
-    if (!applyRateLimit(caller.request, res, caller.limit)) return;
-  }
+  const caller = countedCaller(req, VENUE_SEARCH, verifiedAccountId(req));
+  if (!applyRateLimit(caller.request, res, caller.limit)) return;
 
   try {
     const adm = getServiceSupabase();

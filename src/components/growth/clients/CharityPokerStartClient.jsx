@@ -1691,7 +1691,7 @@ export default function StartCharityPokerPage() {
                         style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
                       />
                       <span>
-                        Need Certified Poker Tables &amp; Professional Dealers for This Gala? Match With Local Casino Party Vendors
+                        Need Certified Poker Tables &amp; Professional Dealers For This Gala? Match With Local Casino Party Vendors
                       </span>
                     </label>
 
@@ -2107,7 +2107,7 @@ export default function StartCharityPokerPage() {
                           style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
                         />
                         <span>
-                          Need Certified Poker Tables &amp; Professional Dealers for This Gala? Match With Local Casino Party Vendors
+                          Need Certified Poker Tables &amp; Professional Dealers For This Gala? Match With Local Casino Party Vendors
                         </span>
                       </label>
 

@@ -1210,6 +1210,12 @@ export function renderEmbedsMarkdown({ canonicalUrl = 'https://smarter.poker/too
       block.push('');
       return block;
     }),
+    '## Zero-Cookie Organizer & Community Growth Embeds',
+    '- Live Home Game & Pub Poker Blind Timer: Widget Iframe URL `https://smarter.poker/embed/home-game-clock` -> links to `https://smarter.poker/start/home-game`',
+    '- 501(c)(3) Charity Poker Net Raise Calculator: Widget Iframe URL `https://smarter.poker/embed/charity-calculator` -> links to `https://smarter.poker/start/charity-poker`',
+    '- Live Poker League Season Standings: Widget Iframe URL `https://smarter.poker/embed/league-standings?code=BL-SEASON` -> links to `https://smarter.poker/leagues`',
+    '- Upcoming Local Charity Galas & Bar Poker Calendar: Widget Iframe URL `https://smarter.poker/embed/local-poker-nights?state=TX` -> links to `https://smarter.poker/charity`',
+    '',
     '## Dynamic SVG Authority, Partner & 2026 Annual Award Backlink Badges',
     ...Object.entries(BADGE_PRESETS).map(([type, preset]) => {
       const meta = badgeMetadata[type] || {

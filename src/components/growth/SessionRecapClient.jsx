@@ -895,7 +895,7 @@ export default function SessionRecapClient({
       >
         <div style={{ minWidth: 0, maxWidth: '640px' }}>
           <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
-            100% Free Smarter.Poker Organizer Suite
+            Zero-Cost Smarter.Poker Organizer Suite
           </div>
           <div style={{ fontSize: '19px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
             Host Your Own Free Poker Night - Live TV Clock &amp; Leaderboard

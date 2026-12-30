@@ -1752,7 +1752,7 @@ export default function StartBarLeaguePage() {
                         cursor: 'pointer',
                       }}
                     >
-                      Switching From Pokerrrr 2, Meetup, or Excel? Paste Season Standings (60-Sec Import)
+                      Switching From Pokerrrr 2, Meetup, Or Excel? Paste Season Standings (60-Sec Import)
                     </button>
 
                     {migratedImporterOpen ? (

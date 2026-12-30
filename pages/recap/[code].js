@@ -129,7 +129,7 @@ export default function SessionRecapPage(props) {
   const ogTitle = `${initialEventTitle} (${initialCode}) | Podium & Season Recap`;
   const ogImage = `https://smarter.poker/api/og/podium-card?code=${encodeURIComponent(initialCode)}`;
   const jsonLd = useMemo(() => {
-    const base = pokerLeadEngine.buildGrowthToolJsonLd({ name: `${initialEventTitle} | Smarter.Poker Session Recap`, description: PAGE_DESC, canonicalPath: `/recap/${initialCode}`, faqs: [] });
+    const base = pokerLeadEngine.buildGrowthToolJsonLd({ name: `${initialEventTitle} | Smarter.Poker Session Recap`, description: PAGE_DESC, canonicalPath: `/recap/${initialCode}` });
     return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), { '@type': 'ItemList', name: initialEventTitle, numberOfItems: initialStandings.length }] };
   }, [initialCode, initialEventTitle, initialStandings.length]);
 

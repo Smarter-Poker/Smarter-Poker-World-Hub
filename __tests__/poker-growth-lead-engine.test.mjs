@@ -3159,4 +3159,28 @@ test('Phase 9 Master Build & Forensic Hardening (#73-#79): Multi-Vertical News/C
   assert.match(mig89Payload.migrationLinks.startMigrationUrl, /\/start\/bar-league/);
   assert.match(mig89Payload.migrationLinks.clubArenaRescueUrl, /rescue=1/);
   assert.match(mig89Payload.migrationLinks.localPokerNightsEmbedUrl, /\/embed\/local-poker-nights/);
+
+  // 6. Phase 9 Forensic CI & Build Hardening Guards (#80-#87)
+  const directTokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const directLifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  assert.equal(typeof directTokens.issueHostRolloverToken, 'function', 'pokerLeadTokens.server.mjs must directly export issueHostRolloverToken (#80)');
+  assert.equal(typeof directTokens.verifyHostRolloverToken, 'function', 'pokerLeadTokens.server.mjs must directly export verifyHostRolloverToken (#80)');
+  assert.equal(typeof directLifecycle.issueHostRolloverToken, 'function', 'growthEventLifecycle.server.mjs must re-export issueHostRolloverToken (#80)');
+  assert.equal(typeof directLifecycle.verifyHostRolloverToken, 'function', 'growthEventLifecycle.server.mjs must re-export verifyHostRolloverToken (#80)');
+  const rolloverTok = directTokens.issueHostRolloverToken({ tableCode: 'BL-ROLL99', leadId: 'lead-roll-99' });
+  const rolloverVerified = directTokens.verifyHostRolloverToken(rolloverTok);
+  assert.ok(rolloverVerified, 'verifyHostRolloverToken must return claim object for valid token');
+  assert.equal(rolloverVerified.purpose, 'host_rollover');
+  assert.equal(rolloverVerified.tableCode, 'BL-ROLL99');
+  assert.equal(rolloverVerified.leadId, 'lead-roll-99');
+  assert.equal(directTokens.verifyHostRolloverToken(`${rolloverTok}tampered`), null);
+
+  const recapClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/SessionRecapClient.jsx'), 'utf8');
+  assert.doesNotMatch(recapClientSrc, /100%\s*free/i, 'SessionRecapClient.jsx must not use unclassified 100% Free claim (#84)');
+
+  const venueDemandSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/venue-demand.js'), 'utf8');
+  assert.doesNotMatch(venueDemandSrc, /LIMITS\.write/, 'venue-demand.js must use single named VENUE_SEARCH countedCaller budget (#85)');
+  assert.match(venueDemandSrc, /countedCaller\(req,\s*VENUE_SEARCH/);
+
+  assert.doesNotMatch(recapPageSrc, /\bfaqs\s*:/, 'pages/recap/[code].js must not pass empty inline faqs literal without FaqSection (#86)');
 });

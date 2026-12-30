@@ -402,7 +402,7 @@ export default function LocalPokerNightsEmbedClient({
             textDecoration: 'none',
           }}
         >
-          Powered by Smarter.Poker - List Your Poker Night Free
+          Powered By Smarter.Poker - List Your Poker Night Free
         </a>
 
         <button

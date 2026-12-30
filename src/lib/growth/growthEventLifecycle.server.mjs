@@ -43,14 +43,20 @@ import {
   toDbSocialSourceKind,
   verifyVerbatimQuotes,
 } from './pokerLeadEngine.mjs';
-import * as leadTokens from './pokerLeadTokens.server.mjs';
 import {
   issueGrowthUnsubscribeToken,
+  issueHostRolloverToken,
   issueOwnerLeadTriageToken,
   issueRollCallRsvpToken,
+  verifyHostRolloverToken,
 } from './pokerLeadTokens.server.mjs';
 
-export { harvestPublicCreatorYoutubeLeads, harvestPublicNewsOrganizerLeads };
+export {
+  harvestPublicCreatorYoutubeLeads,
+  harvestPublicNewsOrganizerLeads,
+  issueHostRolloverToken,
+  verifyHostRolloverToken,
+};
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const FOOTER_POSTAL_LINE = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
@@ -72,91 +78,6 @@ function sanitizeDashes(raw) {
 
 function buildPublicUrl(pathname) {
   return new URL(pathname, SITE_ORIGIN).href;
-}
-
-const DEFAULT_HOST_ROLLOVER_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-
-function resolveSharedGrowthTokenSecret() {
-  const candidates = [
-    process.env.GROWTH_CAPTURE_SECRET,
-    process.env.ADMIN_ROUTE_SECRET,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-  ];
-  for (const c of candidates) {
-    if (typeof c === 'string' && c.trim().length >= 16) return c.trim();
-  }
-  return 'smarter-poker-growth-fallback-dev-only-secret';
-}
-
-export function issueHostRolloverToken({
-  leadId = '',
-  tableCode,
-  ttlMs = DEFAULT_HOST_ROLLOVER_TTL_MS,
-} = {}) {
-  if (typeof leadTokens.issueHostRolloverToken === 'function') {
-    return leadTokens.issueHostRolloverToken({
-      leadId,
-      tableCode,
-      ttlMs,
-      purpose: 'host_rollover',
-    });
-  }
-  const cleanCode = String(tableCode || '').trim().toUpperCase();
-  const cleanId = String(leadId || cleanCode).trim().slice(0, 120);
-  if (!cleanId || !/^[A-Z0-9-]{4,24}$/.test(cleanCode)) return null;
-  const safeTtl =
-    Number.isFinite(Number(ttlMs)) && Number(ttlMs) > 0
-      ? Math.min(90 * 24 * 60 * 60 * 1000, Math.round(Number(ttlMs)))
-      : DEFAULT_HOST_ROLLOVER_TTL_MS;
-  const payloadObj = {
-    purpose: 'host_rollover',
-    id: cleanId,
-    c: cleanCode,
-    exp: Date.now() + safeTtl,
-  };
-  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
-  const mac = createHmac('sha256', resolveSharedGrowthTokenSecret())
-    .update(`host_rollover|${payload}`)
-    .digest('hex')
-    .slice(0, 40);
-  return `${payload}.${mac}`;
-}
-
-export function verifyHostRolloverToken(token) {
-  if (typeof leadTokens.verifyHostRolloverToken === 'function') {
-    const delegated = leadTokens.verifyHostRolloverToken(token);
-    if (delegated) return delegated;
-  }
-  const clean = String(token || '').trim();
-  const dotIdx = clean.indexOf('.');
-  if (dotIdx <= 0) return null;
-  const payload = clean.slice(0, dotIdx);
-  const sig = clean.slice(dotIdx + 1);
-  if (!/^[A-Za-z0-9_-]{8,600}$/.test(payload) || !/^[a-f0-9]{40}$/.test(sig)) return null;
-  const expected = createHmac('sha256', resolveSharedGrowthTokenSecret())
-    .update(`host_rollover|${payload}`)
-    .digest('hex')
-    .slice(0, 40);
-  const a = Buffer.from(sig, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!parsed || typeof parsed !== 'object') return null;
-    if (parsed.purpose && parsed.purpose !== 'host_rollover') return null;
-    const cleanCode = String(parsed.c || parsed.tableCode || '').trim().toUpperCase();
-    const cleanId = String(parsed.id || parsed.leadId || '').trim();
-    if (!cleanId || cleanId.length > 120 || !/^[A-Z0-9-]{4,24}$/.test(cleanCode)) return null;
-    if (!Number.isFinite(Number(parsed.exp)) || Number(parsed.exp) <= Date.now()) return null;
-    return {
-      purpose: 'host_rollover',
-      leadId: cleanId,
-      tableCode: cleanCode,
-      expiresAt: Number(parsed.exp),
-    };
-  } catch {
-    return null;
-  }
 }
 
 export function getChicagoCalendarParts(dateInput = new Date()) {
