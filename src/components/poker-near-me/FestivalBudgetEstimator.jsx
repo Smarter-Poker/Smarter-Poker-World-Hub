@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import { budgetEntries, festivalAmount as parseMoneyValue } from '../../lib/poker-near-me/tripBudget.mjs';
+import { budgetEntries, festivalAmount as parseMoneyValue } from '../../lib/poker-near-me/festivalCosts.mjs';
 
 const BUDGET_PRESETS = [1000, 2500, 5000, 10000];
 
@@ -140,7 +140,7 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
       </div>
       <p aria-live="polite" style={{ fontSize: 13, color: '#c6e3ff' }}>
         {stats.mode === 'events' ? 'Lowest priced entries in this currency first. Check flight times for conflicts.' : 'Estimate based on published prices. Check the event schedule before booking.'}
-        {' '}Estimated entries {money(stats.totalBuyins)} · Other expenses {money(expenses)}
+        {' '}Estimated Entries {money(stats.totalBuyins)} · Other Expenses {money(expenses)}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
         <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)' }}>

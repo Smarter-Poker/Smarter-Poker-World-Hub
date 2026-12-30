@@ -74,7 +74,7 @@ test('festival component renders selected overnight conflicts, removes cancelled
   const plan = render([1,2,3]);
   assert.match(plan,/1 Possible Schedule Conflict/);
   assert.match(plan,/Budget: €300/);
-  assert.match(plan,/2026-12-31 · Night overlaps 2027-01-01/);
-  assert.match(plan,/1 unavailable or undated pick/);
+  assert.match(plan,/2026-12-31 · Night Overlaps 2027-01-01/);
+  assert.match(plan,/1 Unavailable Or Undated Pick/);
   assert.match(render([3]), /<button[^>]+disabled[^>]*>Download Itinerary/);
 });

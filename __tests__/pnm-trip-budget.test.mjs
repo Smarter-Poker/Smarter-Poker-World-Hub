@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetEntries, festivalAmount } from '../src/lib/poker-near-me/tripBudget.mjs';
+import { budgetEntries, festivalAmount } from '../src/lib/poker-near-me/festivalCosts.mjs';
 test('A shared flight guarantee cannot inflate a trip estimate', () => {
   const entries = [{buy_in:'$100.10',guarantee:'$1.5M'},{buy_in:'100.20',guarantee:'$1.5M'},
     {buy_in:1,status:'Cancelled'}, {buy_in:1,is_active:false}, {buy_in:'$20+$5'}];

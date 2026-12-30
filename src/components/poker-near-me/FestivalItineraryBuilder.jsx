@@ -13,7 +13,7 @@ import {
 function conflictRow({ date, secondDate, a, b }, index) {
   return (
     <div key={index}>
-      {date} · {a} overlaps {secondDate !== date && `${secondDate} · `}{b}
+      {date} · {a} Overlaps {secondDate !== date && `${secondDate} · `}{b}
     </div>
   );
 }
@@ -284,16 +284,16 @@ export default function FestivalItineraryBuilder({
       </div>
 
       {conflicts.excludedCount > 0 && (
-        <span role="status">{conflicts.excludedCount} unavailable or undated {conflicts.excludedCount === 1 ? 'pick' : 'picks'} excluded from budget and download.</span>
+        <span role="status">{conflicts.excludedCount} Unavailable Or Undated {conflicts.excludedCount === 1 ? 'Pick' : 'Picks'} Excluded From Budget And Download.</span>
       )}
       {conflicts.untimedCount > 0 && (
-        <span>Confirm start times for {conflicts.untimedCount} date-only {conflicts.untimedCount === 1 ? 'reminder' : 'reminders'} excluded from conflict checks.</span>
+        <span>Confirm Start Times For {conflicts.untimedCount} Date-Only {conflicts.untimedCount === 1 ? 'Reminder' : 'Reminders'} Excluded From Conflict Checks.</span>
       )}
       {conflicts.floating && (
-        <span>Times without a zone stay in venue local time. {conflicts.mixedZones && 'Check those against events with a known time zone manually.'}</span>
+        <span>Times Without A Zone Stay In Venue Local Time. {conflicts.mixedZones && 'Check Those Against Events With A Known Time Zone Manually.'}</span>
       )}
       {conflicts.estimated && (
-        <span>Planning and download assume four hours when duration is unknown.</span>
+        <span>Planning And Download Assume Four Hours When Duration Is Unknown.</span>
       )}
       {conflicts.hasConflicts && (
         <div
