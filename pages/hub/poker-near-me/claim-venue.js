@@ -1,3 +1,4 @@
+import OrganizerInvite from '../../../src/components/poker-near-me/OrganizerInvite';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
@@ -35,6 +36,7 @@ function formatVenueTypeLabel(venueType) {
 
 export default function CommanderClaimVenuePage() {
   const router = useRouter();
+  const organizer = router.query.organizer;
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -62,7 +64,7 @@ export default function CommanderClaimVenuePage() {
 
   // Pre-select venue if ?venue_id=... is supplied
   useEffect(() => {
-    if (!router.isReady) return;
+    if (!router.isReady || organizer !== undefined) return;
     const rawId = Array.isArray(router.query.venue_id) ? router.query.venue_id[0] : router.query.venue_id;
     const vid = rawId && /^\d+$/.test(String(rawId).trim()) ? String(rawId).trim() : null;
     if (!vid) return;
@@ -93,7 +95,7 @@ export default function CommanderClaimVenuePage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [router.isReady, router.query.venue_id]);
+  }, [router.isReady, router.query.venue_id, organizer]);
 
   const handleSearch = useCallback(async (ev) => {
     if (ev) ev.preventDefault();
@@ -183,6 +185,7 @@ export default function CommanderClaimVenuePage() {
     <>
       <Head>
         <title>Claim Your Poker Listing | Club Commander</title>
+        <meta name="robots" content={organizer !== undefined ? 'noindex,nofollow' : 'index,follow'} />
         <meta
           name="description"
           content="Connect your existing Poker Near Me casino, poker club, or charity listing to Club Commander so live cash tables, waitlists, and tournaments sync automatically."
@@ -229,6 +232,7 @@ export default function CommanderClaimVenuePage() {
             )}
           </div>
 
+          {organizer !== undefined ? <OrganizerInvite invitationId={organizer} /> : <>
           <header style={{ marginBottom: '24px' }}>
             <div style={{ fontSize: '13px', fontWeight: 700, color: '#38bdf8', marginBottom: '6px' }}>
               Club Commander Venue Bridge
@@ -606,6 +610,7 @@ export default function CommanderClaimVenuePage() {
               )}
             </section>
           )}
+          </>}
         </div>
       </main>
     </>

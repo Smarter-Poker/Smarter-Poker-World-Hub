@@ -1,0 +1,65 @@
+.panel {
+  margin: 16px 0;
+  padding: 10px clamp(10px, 2vw, 18px);
+  scroll-margin-top: 90px;
+  border: 1px solid #4b7099;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#10223a,#050d1c);
+  box-shadow: inset 0 1px 0 #a7d7ff75, inset 0 -3px 6px #0006;
+  color: #edf7ff;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.panel summary { min-height: 44px; line-height: 44px; font-weight: 800; cursor: pointer; }
+.panel p { margin: 8px 0; color: #c8dbeb; }
+.panel a, .panel [role='status'] { color: #8ddaff; }
+.panel [role='alert'] { color: #ffb8b8; }
+.panel article {
+  padding: 12px;
+  margin: 12px 0;
+  border-radius: 10px;
+  border: 1px solid #365677;
+  box-shadow: inset 0 1px 0 #92ccff30;
+  background: linear-gradient(#102a49,#09172a);
+}
+.panel small { display: block; color: #afc6da; font-size: 13px; margin-bottom: 8px; }
+.panel label, .verify { display: grid; gap: 6px; min-width: 0; }
+.filters {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  margin: 14px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+}
+.panel input, .panel select, .panel textarea, .panel button {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #547799;
+  border-radius: 8px;
+  padding: 9px;
+  background: #061221;
+  color: #f3f9ff;
+  font-size: 16px;
+}
+.panel textarea { resize: vertical; font-family: inherit; }
+.status { text-transform: capitalize; font-weight: 700; }
+.panel button {
+  cursor: pointer;
+  background: linear-gradient(#223f5e,#102135);
+  box-shadow: inset 0 1px #92ccff55;
+  font-weight: 700;
+}
+.panel button.primary { background: linear-gradient(#1467bd,#063982); }
+.panel button:disabled { opacity: 0.6; cursor: default; }
+.panel :focus-visible { outline: 2px solid #70dcff; outline-offset: 2px; }
+.line, .actions, .panel .check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.line { justify-content: space-between; }
+.panel .check { flex-wrap: nowrap; cursor: pointer; }
+.panel input[type='checkbox'] { width: 20px; flex-shrink: 0; }
+@media (max-width: 720px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .actions button { flex: 1 1 135px; }
+}
