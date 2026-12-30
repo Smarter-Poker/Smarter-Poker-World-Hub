@@ -77,8 +77,13 @@ test('KINGS defaults ahead of recent play and a selected club supplies both its 
   const other = { id: randomUUID(), name: 'Second' };
   const session = { user: { id: randomUUID(), role: 'authenticated' } };
   const filters = [];
+  // The lobby's own count: cash and tournament players, far more than sit at the cash tables.
+  let playing = id => ({ data: id === other.id ? 161 : 0 });
   const db = {
-    rpc: async name => ({ data: name === 'hub_my_games' ? { club: other, clubs: [other, kings], freeBuy: { id: 'wrong' } } : null }),
+    rpc: async (name, args) => {
+      if (name === 'get_club_players_playing') return playing(args.p_club_key);
+      return { data: name === 'hub_my_games' ? { club: other, clubs: [other, kings], freeBuy: { id: 'wrong' } } : null };
+    },
     from(table) {
       let scope = '';
       const query = {
@@ -87,9 +92,8 @@ test('KINGS defaults ahead of recent play and a selected club supplies both its 
         or(value) { filters.push(value); if (value.startsWith('club_id.')) scope = value; return this; },
         then(done) {
           const second = scope.includes(other.id);
-          const seats = { table_seats: [{ user_id: 'p' }, { user_id: 'q' }] };
           done({ data: table === 'union_clubs' ? [{ union_id: 'shared' }]
-            : table === 'cash_games' ? second ? [{ tables: [seats, seats] }, { tables: [{ lifecycle: 'closed', table_seats: [{ user_id: 'old' }] }] }] : []
+            : table === 'cash_games' ? second ? [{ tables: [{}, {}] }, { tables: [{ lifecycle: 'closed' }] }] : []
             : [{ id: second ? 'paid' : 'free', start_time: at(2026, 11, 22, 9, 10) }] });
         },
       };
@@ -105,12 +109,22 @@ test('KINGS defaults ahead of recent play and a selected club supplies both its 
   assert.ok(filters.every(f => !f.includes('foreign')));
   const left = { kind: 'club', id: 'club:' + other.id, label: other.name, href: '/second' };
   const { main, side } = gamesStrip(body, now, { left });
-  assert.equal(main.detail, '1 Cash Game · 2 Players');
+  assert.equal(main.detail, '1 Cash Game · 161 Players');
   assert.equal(side.title, 'Next Event');
   assert.equal(side.href, '/hub/club-arena/tournaments/paid');
   assert.ok(!JSON.stringify(body).includes('user_id'));
   delete body.live[other.id].nextEvent;
   assert.equal(gamesStrip(body, now, { left }).side, undefined);
+  // An unreadable count is never replaced by a different one.
+  playing = () => ({ error: {} });
+  const unread = await call('pages/api/hub/my-games.js', { session, db, req: { query: { left: other.id } } });
+  assert.equal(gamesStrip(unread.body, now, { left }).main.detail, 'Open Your Club Lobby');
+});
+
+test('the Hub player count is the club lobby count, never a second way of counting', () => {
+  const route = readFileSync(new URL('../pages/api/hub/my-games.js', import.meta.url), 'utf8');
+  assert.match(route, /db\.rpc\('get_club_players_playing', \{ p_club_key: id \}\)/);
+  assert.doesNotMatch(route, /table_seats/);
 });
 
 test('a switch turns one known feature off, and an unreadable list leaves the Hub whole', async () => {
