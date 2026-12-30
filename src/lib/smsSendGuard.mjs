@@ -95,6 +95,38 @@ export const BLOCKED_VOIP_CARRIER_PATTERNS = Object.freeze([
 export const VOIP_REFUSAL_MESSAGE =
     'Free bonus chips and tickets require a standard mobile carrier number (Google Voice, TextNow, and VoIP app numbers cannot be used). Please enter your regular cell number to claim instantly.';
 
+export const GEO_MISMATCH_MESSAGE =
+    'Phone verification for free promotional bonuses is not available from this network location. Please disable any VPN/proxy or upgrade to $1 VIP to unlock 25 chips + 500 Diamonds immediately.';
+
+export const ABUSE_DENIED_OFFRAMP_MESSAGE =
+    'Free signup bonuses are limited to one per person, device, phone number, and household. Upgrade to $1 VIP to unlock 25 chips + 500 Diamonds immediately.';
+
+/**
+ * Zero-cost geo-country mismatch gate (2026-12-29):
+ * Uses Vercel's edge `x-vercel-ip-country` header to block high-risk / non-allowed
+ * countries (e.g. Indonesian bonus farms using +1 Canadian/US VoIP numbers) BEFORE
+ * spending Twilio Lookup or Twilio Verify SMS credits.
+ * Legitimate US/CA/EU/UK/APAC travelers stay unaffected because all SMS_ALLOWED_COUNTRIES pass.
+ */
+export function checkGeoCountryMismatch(headers, phoneCountry) {
+    const rawIpCountry = headers?.['x-vercel-ip-country'] || headers?.['X-Vercel-IP-Country'] || '';
+    const ipCountry = String(rawIpCountry).trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(ipCountry)) {
+        return { ok: true, skipped: 'no_geo_header' };
+    }
+    if (!SMS_ALLOWED_COUNTRIES.includes(ipCountry)) {
+        return {
+            ok: false,
+            status: 400,
+            reason: 'geo_country_mismatch',
+            ipCountry,
+            phoneCountry: phoneCountry || null,
+            error: GEO_MISMATCH_MESSAGE,
+        };
+    }
+    return { ok: true, ipCountry, phoneCountry: phoneCountry || null };
+}
+
 export function isBlockedVoipLineType(lineType) {
     if (typeof lineType !== 'string') return false;
     const normalized = lineType.trim().toLowerCase().replace(/[\s-]+/g, '');

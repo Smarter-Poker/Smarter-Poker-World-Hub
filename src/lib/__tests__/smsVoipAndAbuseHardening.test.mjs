@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   isBlockedVoipCarrier,
   checkTwilioVoipLineType,
+  checkGeoCountryMismatch,
 } from '../smsSendGuard.mjs';
 
 test('isBlockedVoipCarrier blocks wholesale VoIP/burner carriers and allows real mobile carriers', () => {
@@ -131,4 +132,37 @@ test('verify-otp.js checks ca_signup_bonus_reviews before minting 500 welcome Di
   assert.match(src, /from\('ca_signup_bonus_reviews'\)/);
   assert.match(src, /packageStatus\s*=\s*'withheld_abuse'/);
   assert.match(src, /if\s*\(!isDisposable\s*&&\s*!isAbuseDenied\s*&&\s*firstVerification\)/);
+});
+
+test('checkGeoCountryMismatch blocks non-allowed countries (e.g. ID) using +1 numbers and allows US/CA/EU travelers', () => {
+  const blockedId = checkGeoCountryMismatch({ 'x-vercel-ip-country': 'ID' }, 'CA');
+  assert.equal(blockedId.ok, false);
+  assert.equal(blockedId.reason, 'geo_country_mismatch');
+
+  const blockedNg = checkGeoCountryMismatch({ 'x-vercel-ip-country': 'NG' }, 'US');
+  assert.equal(blockedNg.ok, false);
+
+  const allowedUs = checkGeoCountryMismatch({ 'x-vercel-ip-country': 'US' }, 'US');
+  assert.equal(allowedUs.ok, true);
+
+  const allowedGb = checkGeoCountryMismatch({ 'x-vercel-ip-country': 'GB' }, 'US');
+  assert.equal(allowedGb.ok, true);
+
+  const noHeader = checkGeoCountryMismatch({}, 'US');
+  assert.equal(noHeader.ok, true);
+});
+
+test('send-otp.js runs pre-Twilio abuse-denied check and geo-mismatch check before Twilio Lookup/Verify', () => {
+  const sendOtpPath = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    '../../../pages/api/sms/send-otp.js'
+  );
+  const src = fs.readFileSync(sendOtpPath, 'utf8');
+  const reviewIdx = src.indexOf("from('ca_signup_bonus_reviews')");
+  const geoIdx = src.indexOf('checkGeoCountryMismatch(');
+  const voipIdx = src.indexOf('checkTwilioVoipLineType(');
+  assert.ok(reviewIdx > 0, 'send-otp.js must check ca_signup_bonus_reviews');
+  assert.ok(geoIdx > 0, 'send-otp.js must check checkGeoCountryMismatch');
+  assert.ok(reviewIdx < voipIdx && geoIdx < voipIdx, 'abuse-denied and geo checks must run BEFORE Twilio Lookup');
+  assert.match(src, /vipOffRamp:\s*true/);
 });
