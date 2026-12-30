@@ -175,11 +175,14 @@ test('small gaps go and highlights stay', async () => {
     + '<defs><radialGradient id="g"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fbfbfb"/><stop offset="1" stop-color="#402211"/></radialGradient></defs>'
     + '<rect width="1024" height="1024" fill="#fff"/><path d="M232 1024V500L380 62H644L792 500V1024Z" fill="#402211"/>'
     + '<rect x="420" y="300" width="24" height="24" fill="#fff"/><circle cx="600" cy="600" r="60" fill="url(#g)"/>'
-    + '<rect x="400" y="800" width="200" height="3" fill="#fff"/></svg>')).png().toBuffer());
+    + '<rect x="400" y="800" width="200" height="3" fill="#fff"/>'
+    // Backdrop between a crown and pale fur: one side is not a sharp edge.
+    + '<rect x="300" y="640" width="60" height="60" fill="#fff"/><rect x="300" y="700" width="60" height="12" fill="#d8d2c8"/></svg>')).png().toBuffer());
   const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
   let holes = 0;
-  for (let y = 200; y < 1000; y++) for (let x = 400; x < 640; x++) if (data[(y * 1024 + x) * 4 + 3] === 0) holes++;
+  for (let y = 200; y < 860; y++) for (let x = 400; x < 640; x++) if (data[(y * 1024 + x) * 4 + 3] === 0) holes++;
   assert.ok(holes > 400 && holes < 900, 'exactly the 24 pixel gap opens, not the highlight or the line: ' + holes);
+  assert.equal(data[(791 * 1024 + 294) * 4 + 3], 0, 'a gap beside pale fur opens too');
 });
 test('the edge of a cutout carries no white outline', async () => {
   const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="1024" height="1024">'

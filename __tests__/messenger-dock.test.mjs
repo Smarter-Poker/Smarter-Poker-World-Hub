@@ -486,3 +486,13 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks;
     }
 });
+test('a refused dock message can be removed, so the same words are not blocked for good', () => {
+ const source=readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx',import.meta.url),'utf8');
+ const remove=source.slice(source.indexOf('const removeRefused = requestId'),source.indexOf('const send = (content = draft.text'));
+ // Only a definite refusal: an unknown outcome keeps its request and its Retry.
+ assert.match(remove,/if \(!operation\?\.refusal \|\| operation\.receipt \|\| operation\.inFlight\) return;/);
+ assert.match(remove,/forgetMessengerSendOperation\(window\.localStorage, operation\)/);
+ assert.match(remove,/ops\.current\.delete\(requestId\)/);
+ assert.doesNotMatch(remove,/performMessengerSend|attempt\(|services\.request/,'removing sends nothing');
+ assert.match(source,/message\.sendProblem \? <span key="status-refused"><span role="alert">\{message\.sendProblem\}<\/span>.*?removeRefused\(message\.request_id\)\}>Remove<\/button>/);
+});
