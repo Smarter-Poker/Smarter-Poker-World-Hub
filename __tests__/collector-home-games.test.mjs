@@ -264,3 +264,14 @@ test('search reserves before one provider request and logs counts only, even aft
   assert.equal(fetchMock.mock.callCount(), 2);
   assert.deepEqual(changes, [{ result_count: 1 }, { failed: true }]);
 });
+
+test('PLO table size and clock time are not variants in imported listings', () => {
+  for (const [ad, expected] of [
+    ['PLO 8-max', 'PLO'], ['PLO 5 handed', 'PLO'], ['PLO 6 seats', 'PLO'],
+    ['PLO 8 PM', 'PLO'], ['PLO 6:30', 'PLO'], ['PLO 8', 'PLO8'],
+    ['PLO-5', 'PLO5'], ['PLO 6', 'PLO6'], ['PLO8 8-max', 'PLO8'],
+  ]) {
+    const row = parse([{ ...base, description: 'Weekly ' + ad }]).games[0];
+    assert.equal(row?.game_type, expected, ad);
+  }
+});

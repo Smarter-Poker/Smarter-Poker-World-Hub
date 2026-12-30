@@ -1,3 +1,4 @@
+import { omahaNotation } from './omahaNotation.mjs';
 // This collector only produces review candidates. No raw advertisement, original
 // title, address, contacts or third-party links are projected into a listing.
 import { createHash } from 'node:crypto';
@@ -7,9 +8,9 @@ import { gameStart } from './playerSchedule.mjs';
 
 const variants = [
   ['Big O', /\bbig[\s-]+o\b/i],
-  ['PLO8', /\bplo[\s-]?8\b/i],
-  ['PLO6', /\b(?:plo[\s-]?6|6[- ]card plo)\b/i],
-  ['PLO5', /\b(?:plo[\s-]?5|5[- ]card plo)\b/i],
+  ['PLO8', /\bplo-?8\b/i],
+  ['PLO6', /\b(?:plo-?6|6[- ]card plo)\b/i],
+  ['PLO5', /\b(?:plo-?5|5[- ]card plo)\b/i],
   ['PLO', /\b(?:plo|pot[- ]limit omaha)\b/i],
   ['NLH', /\b(?:nlhe?|no[- ]limit (?:texas )?hold['’ ]?em)\b/i],
   ['Stud', /\b(?:seven|7)[- ]card stud\b/i],
@@ -66,7 +67,8 @@ function candidate(row, source, now) {
   const text = [title, row.description, row.game_type, row.stakes, row.frequency, row.eventSchedule?.repeatFrequency]
     .map(str).join(' ').normalize('NFKC').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').trim();
   if (!text || text.length > 8192 || !homeGame.test(text) || excluded.test(text) || listingTextProblem(text)) return null;
-  const game_type = variants.find(([, pattern]) => pattern.test(text))?.[0] || null;
+  const gameText = omahaNotation(text);
+  const game_type = variants.find(([, pattern]) => pattern.test(gameText))?.[0] || null;
   if (!game_type && !/\b(?:p[oó]ker|p[oô]quer|hold['’ ]?em|omaha)\b/i.test(text)) return null;
   const frequency = rates.find(([, pattern]) => pattern.test(text))?.[0] || null;
   const raw = row.startDate ?? row.starts_at ?? text.match(/\b\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?\b/)?.[0];

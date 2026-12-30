@@ -1,3 +1,4 @@
+import { omahaNotation } from './omahaNotation.mjs';
 import { listingTextProblem } from './listingText.mjs';
 import { locationProblem } from './memberPrivacy.mjs';
 
@@ -28,7 +29,7 @@ export function parseExistingInviteText(raw) {
   const problem = listingTextProblem(text);
   if (problem) return { problem, safeNotes: '' };
   // "PLO 6-max" and "PLO 8 PM" are neither six-card nor split-pot games.
-  const gameText = text.replace(/\bplo ([568])\b(?![ -]?(?:max|handed|players?|seats?|am|pm)\b|:)/gi, 'PLO$1');
+  const gameText = omahaNotation(text);
   const games = variants.filter(([, pattern]) => pattern.test(gameText)).map(([name]) => name);
   const rest = gameText.replace(omahaFive, '').replace(omahaSix, '');
   if (/\b(?:plo|pot[ -]?limit omaha)\b/i.test(rest) && !/\b(?:hi[ -]?lo|high[ -]?low|plo-?8)\b/i.test(rest)) games.push('PLO');
