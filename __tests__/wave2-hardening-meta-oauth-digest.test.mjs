@@ -56,9 +56,20 @@ test('isSensitiveVercelEvent ignores read-only cli env:ls while keeping env:pull
   assert.equal(isSensitiveVercelEvent('password-protection-disabled'), true);
 });
 
-test('auth callback pre-populates recoveryEmail from sealed lead-prefill cookie on oauth_no_email', () => {
+test('auth callback pre-populates recoveryEmail from session prefill helper on oauth_no_email', async () => {
+  const { readPrefillEmail, rememberPrefillEmail } = await import('../src/lib/signupPrefill.mjs');
+  const map = new Map();
+  const fakeStore = {
+    setItem: (k, v) => map.set(k, v),
+    getItem: (k) => map.get(k) ?? null,
+    removeItem: (k) => map.delete(k),
+  };
+  assert.equal(rememberPrefillEmail('Lead@Example.com', 1000, fakeStore), true);
+  assert.equal(readPrefillEmail(2000, fakeStore), 'lead@example.com');
+  assert.equal(readPrefillEmail(3000, fakeStore), '');
+
   const src = readFileSync(resolve(ROOT, 'pages/auth/callback.js'), 'utf8');
-  assert.match(src, /fetch\(['"]\/api\/auth\/lead-prefill['"]/);
+  assert.match(src, /readPrefillEmail\(\)/);
   assert.match(src, /setRecoveryEmail\(\(cur\) => cur \|\| preEmail\)/);
 });
 
