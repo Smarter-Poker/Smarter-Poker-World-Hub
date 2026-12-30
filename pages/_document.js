@@ -15,6 +15,7 @@ import {
     STALE_CHUNK_BUSTER_SCRIPT,
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
+    ORGANIZER_PROOF_SCRIPT,
 } from '../src/lib/security/inlineScripts';
 
 export default class MyDocument extends Document {
@@ -48,7 +49,8 @@ export default class MyDocument extends Document {
                 magazineCss = null;
             }
         }
-        return { ...initialProps, worldBodyClass, magazineCss };
+        const organizerClaim = ctx.pathname === '/hub/poker-near-me/claim-venue';
+        return { ...initialProps, worldBodyClass, magazineCss, organizerClaim };
     }
 
     render() {
@@ -57,6 +59,7 @@ export default class MyDocument extends Document {
         return (
             <Html lang="en">
                 <DocumentHead magazineCss={this.props.magazineCss}>
+                    {this.props.organizerClaim && <script dangerouslySetInnerHTML={{ __html: ORGANIZER_PROOF_SCRIPT }} />}
                     {/* ═══ RESOURCE HINTS — reduce connection latency ═══ */}
                     {/* Supabase: DB + storage requests start pre-connecting immediately */}
                     <link rel="preconnect" href="https://auth.smarter.poker" crossOrigin="anonymous" />

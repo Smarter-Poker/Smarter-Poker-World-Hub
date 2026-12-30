@@ -394,8 +394,9 @@ test('every wrapped route admits its legitimate callers, and every route off the
         const adminWrite = await call(loaded, 'POST', { authorization: bearerFor(ADMIN), cookie: await proofCookie(ADMIN) });
         assert.ok(adminWrite.entered, `${file}: a platform admin write with a proof reaches the handler (${adminWrite.status} ${adminWrite.code})`);
         const adminSecret = await call(loaded, 'GET', { 'x-admin-secret': ADMIN_ROUTE_SECRET });
-        if (['pages/api/admin/arena-onboarding.js', 'pages/api/admin/hub-switches.js'].includes(file)) {
-          // Individual history lookups, and turning a Hub feature off for every
+        if (['pages/api/admin/arena-onboarding.js', 'pages/api/admin/hub-switches.js',
+          'pages/api/admin/organizer-contacts.js', 'pages/api/admin/organizer-invites.js'].includes(file)) {
+          // Organizer contacts and claims, individual history lookups, and turning a Hub feature off for every
           // player, require an auditable human administrator.
           assert.equal(config.secondFactor, 'all');
           assert.equal(config.adminSession, 'always');

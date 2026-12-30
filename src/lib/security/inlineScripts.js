@@ -197,12 +197,29 @@ const THEME_BOOTSTRAP_SCRIPT =
     "var mt=document.querySelector('meta[name=\"theme-color\"]');if(mt)mt.setAttribute('content',t==='light'?'#E6EDF5':'#0a0a15');" +
     "}catch(e){}})();";
 
+// Remove the one-time proof before hydration, route persistence and analytics.
+// Only the invitation ID survives in login/signup URLs. A missing or blocked
+// session store leaves the server to reject unproven invitations.
+const ORGANIZER_PROOF_SCRIPT = String.raw`(function(){
+    if(!/^\/hub\/poker-near-me\/claim-venue\/?$/.test(location.pathname)||!location.hash.startsWith('#proof='))return;
+    var proof=location.hash.slice(7),clean=location.pathname+location.search;
+    try{history.replaceState(history.state,'',clean)}catch(e){location.replace(clean);return}
+    var ids=new URLSearchParams(location.search).getAll('organizer');
+    if(ids.length!==1||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ids[0]))return;
+    try{
+        var key='pnm:organizer:'+ids[0].toLowerCase();
+        sessionStorage.removeItem(key);
+        if(/^[a-f0-9]{64}$/.test(proof))sessionStorage.setItem(key,proof);
+    }catch(e){}
+})();`;
+
 const INLINE_SCRIPTS = Object.freeze({
     SPECULATION_RULES_SCRIPT,
     LAST_ROUTE_RESTORE_SCRIPT,
     STALE_CHUNK_BUSTER_SCRIPT,
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
+    ORGANIZER_PROOF_SCRIPT,
 });
 
 /** The CSP source expression for one script: 'sha256-<base64>'. */
@@ -221,6 +238,7 @@ module.exports = {
     STALE_CHUNK_BUSTER_SCRIPT,
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
+    ORGANIZER_PROOF_SCRIPT,
     INLINE_SCRIPTS,
     cspHash,
     inlineScriptHashes,

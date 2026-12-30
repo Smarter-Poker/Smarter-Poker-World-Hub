@@ -13,16 +13,21 @@ const media = {
   html: ['text/html'],
 };
 
-export function checkedSource(source) {
-  const { url, city, state, country = 'US', format } = source;
+export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
       || /[\s\\?#@]/.test(url) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');
+  return parsed.href;
+}
+
+export function checkedSource(source) {
+  const { city, state, country = 'US', format } = source;
+  const url = checkedSourceUrl(source.url);
   if (![city, state, country].every(v => typeof v === 'string' && generalArea(v) && generalArea(v) === v)
       || !Object.hasOwn(media, format)) throw Error('Invalid Collection Source');
-  return { ...source, url: parsed.href, city, state, country };
+  return { ...source, url, city, state, country };
 }
 
 // Validate in the socket's own resolver, with IPv4 only, so that no later
@@ -51,14 +56,32 @@ function lookup(host, options, callback) {
 
 export async function readSource(source) {
   const { url, format } = checkedSource(source);
+  return readPublicSource(url, format, 'Smarter.Poker Home Games (+https://smarter.poker/)');
+}
+
+// Contact discovery uses the same socket-bound public resolver, body limits
+// and redirect rejection. Only a missing robots file can mean no directives.
+export const BUSINESS_BOT = 'SmarterPokerBot';
+export async function readBusinessPage(input) {
+  const url = checkedSourceUrl(input);
+  const robots = new URL(url).pathname === '/robots.txt';
+  return readPublicSource(url, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+}
+
+async function readPublicSource(url, format, agent, robots = false) {
   const response = await new Promise((resolve, reject) => {
     https.get(url, {
       agent: false, family: 4, lookup, signal: AbortSignal.timeout(6000),
       headers: { Accept: media[format].join(', '), 'Accept-Encoding': 'identity',
-        'User-Agent': 'Smarter.Poker Home Games (+https://smarter.poker/)' },
+        'User-Agent': agent },
     }, resolve).once('error', () => reject(Error('Source Request Failed')));
   });
   try {
+    if (robots && response.statusCode === 404) return '';
+    if (!robots && agent.startsWith(BUSINESS_BOT) &&
+        /\b(?:none|noindex|nofollow|nosnippet)\b/i.test(response.headers['x-robots-tag'] || '')) {
+      throw Error('Website Disallows Collection');
+    }
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
     if (response.statusCode !== 200 || !media[format].includes(type)
         || (response.headers['content-encoding'] || 'identity') !== 'identity') {
