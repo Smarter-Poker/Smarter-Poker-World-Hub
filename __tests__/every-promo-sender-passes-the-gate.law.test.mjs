@@ -45,7 +45,7 @@ const SENDERS = {
         'src/lib/emailService.js', 'src/lib/emailTemplates.js', 'pages/api/email/send-welcome.js', 'pages/api/internal/commander-email.js', 'pages/api/internal/commander-sms.js'],
     // Mail to ourselves, and probes that send nothing.
     staff: ['pages/api/admin/sms-diagnostics.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js',
-        'pages/api/live-help/report-bug.js',
+        'pages/api/live-help/report-bug.js', 'pages/api/webhooks/twilio-inbound.js',
         'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
         'src/lib/offerwall/runWeeklyOwnerSummary.mjs'],
 };
