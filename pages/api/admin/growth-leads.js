@@ -68,6 +68,8 @@ import {
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
   promoteVerifiedPublicEventsFromSocialLeads,
+  runAutonomousLeadOutreachAndFollowups,
+  runAutonomousMultiSourceLeadScraper,
   runHourlyPublicLeadHarvesterAndDigest,
   runMorningGrowthOutreachPlaybook,
   sendDirectGrowthLeadFollowup,
@@ -1615,6 +1617,60 @@ async function handler(req, res) {
         byPlatform: cohortAttributionByPlatform,
       };
 
+      // Phase 12: Load Autonomous Scraper & Zero-Human-Intervention Auto-Outreach Telemetry
+      let autonomousPipeline = {
+        enabled: process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1',
+        totalQueuedOrSent: 0,
+        queuedCount: 0,
+        touch1SentCount: 0,
+        touch2SentCount: 0,
+        clickedCount: 0,
+        repliedCount: 0,
+        venuesCrawledCount: 0,
+        venuesWithEmailCount: 0,
+        recentItems: [],
+      };
+      try {
+        const [autoQueueRes, venuesCrawledRes, venuesEmailRes] = await Promise.all([
+          Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .select(
+                'id, prospect_email, organization_name, vertical, source_type, website_url, city, state, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, first_clicked_at, click_count, replied_at, created_at, updated_at'
+              )
+              .order('updated_at', { ascending: false })
+              .limit(120)
+          ).catch(() => ({ data: [] })),
+          Promise.resolve(
+            adm
+              .from('poker_venues')
+              .select('id', { count: 'exact', head: true })
+              .not('last_outreach_crawled_at', 'is', null)
+          ).catch(() => ({ count: 0 })),
+          Promise.resolve(
+            adm
+              .from('poker_venues')
+              .select('id', { count: 'exact', head: true })
+              .not('email', 'is', null)
+          ).catch(() => ({ count: 0 })),
+        ]);
+        const qList = Array.isArray(autoQueueRes?.data) ? autoQueueRes.data : [];
+        autonomousPipeline = {
+          enabled: process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1',
+          totalQueuedOrSent: qList.length,
+          queuedCount: qList.filter((r) => r.outreach_status === 'queued').length,
+          touch1SentCount: qList.filter((r) => r.touch_count >= 1).length,
+          touch2SentCount: qList.filter((r) => r.touch_count >= 2).length,
+          clickedCount: qList.filter((r) => Boolean(r.first_clicked_at) || r.outreach_status === 'clicked').length,
+          repliedCount: qList.filter((r) => Boolean(r.replied_at) || r.outreach_status === 'replied').length,
+          venuesCrawledCount: Number(venuesCrawledRes?.count || 0),
+          venuesWithEmailCount: Number(venuesEmailRes?.count || 0),
+          recentItems: qList.slice(0, 25),
+        };
+      } catch {
+        /* fail-open autonomous telemetry */
+      }
+
       return res.status(200).json({
         ok: true,
         leads,
@@ -1624,6 +1680,7 @@ async function handler(req, res) {
         orphanedVenues,
         b2bOpportunities,
         unifiedB2BPipeline,
+        autonomousPipeline,
         cronHealth,
         cronHealthByJob,
         harvesterTelemetry,
@@ -1775,6 +1832,35 @@ async function handler(req, res) {
           ok: Boolean(result.ok),
           action: 'trigger_hourly_harvester',
           dryRun,
+        });
+      }
+
+      if (body.action === 'trigger_autonomous_pipeline') {
+        const dryRun = Boolean(body.dryRun);
+        if (!dryRun) {
+          const mfaGate = await ensureWriteSecondFactor(req, gate);
+          if (!mfaGate.ok) {
+            return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+          }
+        }
+        const scrape = await runAutonomousMultiSourceLeadScraper(adm, {
+          venueBatchSize: 12,
+          socialBatchSize: 10,
+          webDiscoveryBatchSize: 5,
+          dryRun,
+        });
+        const outreach = await runAutonomousLeadOutreachAndFollowups(adm, {
+          dryRun,
+          force: true,
+          maxTouch1: 15,
+          maxTouch2: 8,
+        });
+        return res.status(200).json({
+          ok: true,
+          action: 'trigger_autonomous_pipeline',
+          dryRun,
+          scrape,
+          outreach,
         });
       }
 

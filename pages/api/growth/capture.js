@@ -90,6 +90,27 @@ const REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 const TABLE_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{4,16}$/;
 const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,16}$/i;
+const OUTREACH_TRACKING_TOKEN_RE = /^ao_[a-f0-9]{16,64}$/i;
+
+function sanitizeAllowlistedOutreachDestination(rawDest, fallbackUrl = null) {
+  const candidates = [rawDest, fallbackUrl, '/commander/demo'];
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = trimmed.startsWith('/')
+        ? new URL(trimmed, 'https://smarter.poker')
+        : new URL(trimmed);
+      if (parsed.origin !== 'https://smarter.poker') continue;
+      if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/api/')) continue;
+      return `${parsed.pathname}${parsed.search}`;
+    } catch {
+      continue;
+    }
+  }
+  return '/commander/demo';
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NATIVE_CAPTURED_TRIAGE_STATUSES = [
   'new',
@@ -480,6 +501,115 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
+
+    // Phase 12: 1-Click Tracked Autonomous Outreach Click -> Instant Hot Lead Promotion + Safe Redirect
+    const rawOutreachToken = String(req.query?.outreach || '').trim();
+    if (rawOutreachToken) {
+      if (!OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachToken)) {
+        res.writeHead(302, { Location: '/commander/demo' });
+        return res.end();
+      }
+      let redirectDest = sanitizeAllowlistedOutreachDestination(req.query?.dest, null);
+      try {
+        const adm = getServiceSupabase();
+        if (adm) {
+          const nowIso = new Date().toISOString();
+          const { data: qRows } = await adm
+            .from('growth_auto_outreach_queue')
+            .select(
+              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, first_clicked_at'
+            )
+            .eq('tracking_token', rawOutreachToken)
+            .limit(1);
+          const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+          if (qRow) {
+            redirectDest = sanitizeAllowlistedOutreachDestination(
+              req.query?.dest,
+              qRow.prebuilt_asset_url || qRow.demo_url
+            );
+            const isFirstClick = !qRow.first_clicked_at;
+            const nextStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
+              ? qRow.outreach_status
+              : 'clicked';
+            await Promise.resolve(
+              adm
+                .from('growth_auto_outreach_queue')
+                .update({
+                  outreach_status: nextStatus,
+                  click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
+                  ...(isFirstClick ? { first_clicked_at: nowIso } : {}),
+                  last_clicked_at: nowIso,
+                  next_touch_after: null,
+                  updated_at: nowIso,
+                })
+                .eq('id', qRow.id)
+                .select('id')
+            ).catch(() => null);
+
+            if (qRow.social_lead_id) {
+              await Promise.resolve(
+                adm
+                  .from('growth_social_leads')
+                  .update({ status: 'clicked', clicked_at: nowIso, updated_at: nowIso })
+                  .eq('id', qRow.social_lead_id)
+                  .select('id')
+              ).catch(() => null);
+            }
+
+            if (qRow.captured_lead_id) {
+              const { data: capRows } = await adm
+                .from('growth_captured_leads')
+                .select('id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config')
+                .eq('id', qRow.captured_lead_id)
+                .limit(1);
+              const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+              if (capLead) {
+                const prevTc =
+                  capLead.tool_config && typeof capLead.tool_config === 'object' && !Array.isArray(capLead.tool_config)
+                    ? capLead.tool_config
+                    : {};
+                const upgradedWhaleScore = Math.max(88, Number(capLead.whale_score || 82));
+                const nextTc = {
+                  ...prevTc,
+                  autoOutreachClickedAt: prevTc.autoOutreachClickedAt || nowIso,
+                  lastAutoOutreachClickDest: redirectDest,
+                  triageStatus: 'vip_starred',
+                };
+                await Promise.resolve(
+                  adm
+                    .from('growth_captured_leads')
+                    .update({
+                      whale_score: upgradedWhaleScore,
+                      triage_status: 'vip_starred',
+                      tool_config: nextTc,
+                      updated_at: nowIso,
+                    })
+                    .eq('id', capLead.id)
+                    .select('id')
+                ).catch(() => null);
+
+                if (isFirstClick && !isSyntheticGrowthRecord(capLead)) {
+                  await sendInstantOwnerWhaleAlert(
+                    adm,
+                    {
+                      ...capLead,
+                      whale_score: upgradedWhaleScore,
+                      tool_config: nextTc,
+                    },
+                    { reason: 'auto_outreach_clicked' }
+                  ).catch(() => null);
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        /* never block prospect navigation if click telemetry fails */
+      }
+      res.writeHead(302, { Location: redirectDest });
+      return res.end();
+    }
+
     const rawCloneCode = String(req.query?.clone || '').trim().toUpperCase();
     const rawCloneToken = String(req.query?.ct || '').trim();
     if (!rawCloneCode || !TABLE_CODE_RE.test(rawCloneCode) || !rawCloneToken) {

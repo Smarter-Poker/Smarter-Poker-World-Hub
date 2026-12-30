@@ -473,6 +473,44 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         }
     }
 
+    // Phase 12: Stamp `replied` on growth_auto_outreach_queue & resolve captured_lead_id if needed
+    if (fromEmail) {
+        try {
+            const { data: qRows } = await sb
+                .from('growth_auto_outreach_queue')
+                .select('id, captured_lead_id, social_lead_id')
+                .ilike('prospect_email', exactEmailPattern(fromEmail))
+                .limit(5);
+            for (const qRow of Array.isArray(qRows) ? qRows : []) {
+                if (!qRow?.id) continue;
+                await Promise.resolve(
+                    sb
+                        .from('growth_auto_outreach_queue')
+                        .update({
+                            outreach_status: 'replied',
+                            replied_at: nowIso,
+                            next_touch_after: null,
+                            updated_at: nowIso,
+                        })
+                        .eq('id', qRow.id)
+                        .select('id')
+                ).catch(() => null);
+                if (!matchedLead && qRow.captured_lead_id) {
+                    const { data: capByQueue } = await sb
+                        .from('growth_captured_leads')
+                        .select('id, table_code, parent_table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, converted_user_id, triage_status, tool_config')
+                        .eq('id', qRow.captured_lead_id)
+                        .limit(1);
+                    if (Array.isArray(capByQueue) && capByQueue[0]) {
+                        matchedLead = capByQueue[0];
+                    }
+                }
+            }
+        } catch {
+            /* non-blocking outreach queue reply sync */
+        }
+    }
+
     if (!matchedLead?.id) {
         return { matched: false, reason: 'lead_not_found' };
     }
@@ -546,6 +584,20 @@ function extractGrowthTagValue(tagsOrEvent, targetName) {
 async function incrementGrowthBounceAndQuarantine(sb, email, event, nowIso) {
     if (!sb || typeof sb.from !== 'function') return;
     try {
+        if (email) {
+            await Promise.resolve(
+                sb
+                    .from('growth_auto_outreach_queue')
+                    .update({
+                        outreach_status: 'bounced',
+                        next_touch_after: null,
+                        last_error: String(event?.type || 'resend_bounce').slice(0, 80),
+                        updated_at: nowIso,
+                    })
+                    .ilike('prospect_email', exactEmailPattern(email))
+                    .select('id')
+            ).catch(() => null);
+        }
         const taggedLeadId = extractGrowthTagValue(event, 'lead_id');
         const matchedById = new Map();
 
