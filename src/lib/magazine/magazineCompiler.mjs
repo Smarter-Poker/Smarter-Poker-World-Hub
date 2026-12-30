@@ -67,6 +67,7 @@ import { loadPickedReaderHand } from './readerHandServer.mjs';
 import { readStoredReaderStats } from './readerFavorites.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
+import { applyCommissionedCover } from './commissionedCovers.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
 import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';
@@ -2508,7 +2509,8 @@ export function buildMagazineManifestFromVault({
 
     // Art direction: one real picture per placement, no placeholders, brand art on
     // platform and ad pages, and QR codes only where a scan goes somewhere specific.
-    return normalizeIssueManifest(finalizeMagazineIssueManifest(assembledManifest, { vaultItems }));
+    // Last, the cover Dan picked for this issue, so no rebuild ever replaces it.
+    return normalizeIssueManifest(applyCommissionedCover(finalizeMagazineIssueManifest(assembledManifest, { vaultItems })));
 }
 
 function isUniqueViolationError(err) {

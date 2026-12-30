@@ -16,6 +16,7 @@
  */
 import { buildMastheadCrestUrl, buildSignedEmailImageUrl } from '../newsletter/emailImageProxy.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
+import { isCommissionedCoverUrl } from './commissionedCovers.mjs';
 import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
@@ -48,6 +49,8 @@ function resolveEmailSafeCoverUrl(rawCoverUrl, siteOrigin) {
     try {
         const parsed = new URL(clean);
         const host = parsed.hostname.toLowerCase();
+        // A commissioned cover is a finished portrait page; the hero crop would cut its headline.
+        if (isCommissionedCoverUrl(clean)) return clean;
         const isSmarter = host === 'smarter.poker' || host.endsWith('.smarter.poker');
         if (isSmarter && parsed.pathname === '/api/news/email-image') {
             return parsed.toString();

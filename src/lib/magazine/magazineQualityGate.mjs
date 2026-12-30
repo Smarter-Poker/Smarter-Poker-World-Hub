@@ -35,6 +35,7 @@ import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
 import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
 import { auditHouseSections } from './magazineHouseSections.mjs';
 import { auditSponsorPages } from './sponsorPlacements.mjs';
+import { auditCommissionedCover } from './commissionedCovers.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
 export const MAGAZINE_ISSUE_PAGE_COUNT = 48;
@@ -741,6 +742,7 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     }
 
     // Cover.
+    for (const problem of auditCommissionedCover(manifest)) block(1, problem.code, problem.message);
     if (isMagazineFallbackImageUrl(manifest?.coverImageUrl)) block(1, 'cover_art', 'The cover has no real picture.');
     if (!isFirstPartyImage(manifest?.coverImageUrl)) block(1, 'cover_hotlink', 'The cover picture is loaded from another site.');
 

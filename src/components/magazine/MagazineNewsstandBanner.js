@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import useSWR from 'swr';
 import { magazineScreenImageUrl } from '../../lib/magazine/magazineSchema.mjs';
+import { isCommissionedCoverUrl } from '../../lib/magazine/commissionedCovers.mjs';
 
 // #SMARTERDESIGN (Dan, 2026-11-27): one steel rim (`sd-panel`), the eyebrow as
 // ice-blue lettering, a white condensed title, silver body copy, and the two
@@ -49,14 +50,16 @@ const MASTHEAD = '/images/magazine/smarter-poker-wordmark.webp';
 
 function MagazineCover({ issue }) {
   const photo = typeof issue?.cover_image_url === 'string' && issue.cover_image_url.startsWith('https://') ? issue.cover_image_url : '';
+  // A commissioned cover already carries its logo, date and headline.
+  const designed = isCommissionedCoverUrl(photo);
   const headline = typeof issue?.cover_headline === 'string' ? issue.cover_headline : '';
   return (
     <Link href="/hub/magazine" className="spm-mini-cover" aria-label={`Open Smarter.Poker Magazine ${issueLine(issue)}`}>
       {photo ? <img className="spm-mini-cover__photo" src={magazineScreenImageUrl(photo, 640)} onError={retryRawImage(photo)} alt="" loading="lazy" decoding="async" /> : null}
-      <span className="spm-mini-cover__shade" aria-hidden="true" />
-      <img className="spm-mini-cover__mast" src={magazineScreenImageUrl(MASTHEAD, 640)} onError={retryRawImage(MASTHEAD)} alt="" width="1179" height="177" decoding="async" />
-      <span className="spm-mini-cover__issue">{issueLine(issue)}</span>
-      {headline ? <span className="spm-mini-cover__headline">{headline}</span> : null}
+      {designed ? null : <span className="spm-mini-cover__shade" aria-hidden="true" />}
+      {designed ? null : <img className="spm-mini-cover__mast" src={magazineScreenImageUrl(MASTHEAD, 640)} onError={retryRawImage(MASTHEAD)} alt="" width="1179" height="177" decoding="async" />}
+      {designed ? null : <span className="spm-mini-cover__issue">{issueLine(issue)}</span>}
+      {headline && !designed ? <span className="spm-mini-cover__headline">{headline}</span> : null}
       <style jsx global>{`
         .spm-mini-cover {
           position: relative;

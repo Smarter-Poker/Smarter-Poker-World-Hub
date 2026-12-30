@@ -27,13 +27,13 @@ const { isOutletShareCardUrl, isShareCardSize, isOutletShareCardVaultRecord, isV
 const STORE = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public';
 const MIRROR = `${STORE}/images/news-mirror`;
 const photo = (hex) => ({
-    vaulted_image_url: `${STORE}/magazine-assets/2026-12/${hex}-web.jpg`,
-    vaulted_master_url: `${STORE}/magazine-assets/2026-12/${hex}-master.jpg`,
+    vaulted_image_url: `${STORE}/magazine-assets/2031-12/${hex}-web.jpg`,
+    vaulted_master_url: `${STORE}/magazine-assets/2031-12/${hex}-master.jpg`,
 });
 const CARD_HEX = '5f460cd9ac4aba3170e63edd';
 const card = (over = {}) => ({
     id: 'v-card',
-    issue_period: '2026-12',
+    issue_period: '2031-12',
     section: 'cover_candidate',
     source_type: 'poker_news',
     source_id: 'card-1',
@@ -50,7 +50,7 @@ const card = (over = {}) => ({
 });
 const story = (i, over = {}) => ({
     id: `v-${i}`,
-    issue_period: '2026-12',
+    issue_period: '2031-12',
     section: i < 4 ? 'feature_story' : 'news_brief',
     source_type: 'poker_news',
     source_id: `s-${i}`,
@@ -78,7 +78,7 @@ test('CARD 1: a share card is told from a photograph', () => {
         'https://pnimg.net/w/articles/0/6b0/8f8d10cfc1.jpg',
         `${MIRROR}/media.poker.org/040835942e1994b8d76f78e7dcb2c413`,
         'https://media.poker.org/prod/images/article_landscape/09c7431b908b-124.jpg',
-        'https://smarter.poker/api/og/magazine-card?issue=2026-12',
+        'https://smarter.poker/api/og/magazine-card?issue=2031-12',
         '/images/magazine/smarter-poker-wordmark.webp',
         '',
         null,
@@ -114,7 +114,7 @@ test('CARD 3: the compiler prints it on no page, even when its story leads the m
     const { buildMagazineManifestFromVault } = await import('../src/lib/magazine/magazineCompiler.mjs');
     for (const lead of [card(), card({ section: 'news_brief' }), card({ is_pinned: true })]) {
         const vaultItems = [lead, ...Array.from({ length: 10 }, (_, i) => story(i))];
-        const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2026-12', vaultItems, overrides: { nowMs: Date.UTC(2026, 11, 30) } });
+        const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2031-12', vaultItems, overrides: { nowMs: Date.UTC(2026, 11, 30) } });
         const printed = JSON.stringify(manifest);
         assert.ok(!printed.includes(CARD_HEX), `card printed (${lead.section})`);
         assert.ok(!printed.includes('news-mirror/pokerfuse.com'), 'the source picture is no way round');
@@ -127,7 +127,7 @@ test('CARD 4: the quality gate blocks one on the cover and on an inside page', a
     const url = photo(CARD_HEX).vaulted_image_url;
     const page = (n, kind, imageUrl) => ({ pageNumber: n, kind, headline: 'A Page', imageRole: 'photo', imageUrl, masterImageUrl: imageUrl, items: [], paragraphs: [] });
     const run = (cover, inside) =>
-        auditMagazineManifest({ issuePeriod: '2026-12', coverImageUrl: cover, coverLines: [], pages: [page(1, 'front_cover', cover), page(2, 'cover_feature', inside)] }, { vaultItems: [card(), story(1), story(2)], now: new Date(Date.UTC(2026, 11, 30)) });
+        auditMagazineManifest({ issuePeriod: '2031-12', coverImageUrl: cover, coverLines: [], pages: [page(1, 'front_cover', cover), page(2, 'cover_feature', inside)] }, { vaultItems: [card(), story(1), story(2)], now: new Date(Date.UTC(2026, 11, 30)) });
     const good1 = photo('3d4e5f60718293a4b5c6d7e1').vaulted_image_url;
     const good2 = photo('3d4e5f60718293a4b5c6d7e2').vaulted_image_url;
     const hits = (r) => r.blocking.filter((i) => i.code === 'outlet_card').map((i) => i.pageNumber);

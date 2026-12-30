@@ -473,8 +473,10 @@ export const MAGAZINE_SCREEN_IMAGE_WIDTH = 1200;
 export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WIDTH) {
     const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
     if (!url) return '';
-    if (/^\/images\/magazine\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(url)) {
-        return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+    // Site art, and the commissioned covers, which issues name by their full address.
+    const own = url.startsWith(`${MAGAZINE_SITE_URL}/images/magazine/covers/`) ? url.slice(MAGAZINE_SITE_URL.length) : url;
+    if (/^\/images\/magazine\/(?:covers\/)?[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(own)) {
+        return `/_next/image?url=${encodeURIComponent(own)}&w=${width}&q=75`;
     }
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url)) return url;
     if (/\.svg(?:[?#]|$)/i.test(url)) return url;

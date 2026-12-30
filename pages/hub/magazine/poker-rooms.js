@@ -7,6 +7,7 @@ import {
     handleMagazineImageError,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import { isCommissionedCoverUrl } from '../../../src/lib/magazine/commissionedCovers.mjs';
 import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
@@ -461,7 +462,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         : 'Smarter.Poker Magazine Cardroom Bundle Preview'
                                 }
                                 onError={handleMagazineImageError}
-                                style={{ width: '100%', height: '220px', objectFit: 'cover', display: 'block' }}
+                                style={{ width: '100%', height: '220px', objectFit: isCommissionedCoverUrl(latestIssue?.coverImageUrl) ? 'contain' : 'cover', display: 'block' }}
                             />
                         </div>
                     </header>
