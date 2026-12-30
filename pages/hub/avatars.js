@@ -6,6 +6,7 @@
 
 import SEOHead from '../../src/components/seo/SEOHead';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
 
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
@@ -17,7 +18,8 @@ import AvatarGallery from '../../src/components/avatars/AvatarGallery';
 import PageTransition from '../../src/components/transitions/PageTransition';
 
 export default function AvatarsPage() {
-    const { avatar, user, refreshUser } = useAvatar();
+    const router = useRouter();
+    const { user, refreshUser } = useAvatar();
     const [menuOpen, setMenuOpen] = useState(false);
 
     const menuConfig = getMenuConfig('avatars', user, {}, {});
@@ -90,7 +92,7 @@ export default function AvatarsPage() {
                     />
                     <div className="avatars-content">
                         {/* Avatar Gallery - Custom avatars at top for VIP, then preset avatars */}
-                        <AvatarGallery />
+                        <AvatarGallery openCreator={router.isReady && router.query.create === '1'} />
                     </div>
                 </div>
             </div>
