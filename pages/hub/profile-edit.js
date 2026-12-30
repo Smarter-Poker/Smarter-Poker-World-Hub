@@ -643,19 +643,16 @@ export default function ProfilePage() {
                     />
                 )}
 
-                {/* Action Buttons Row - BELOW cover photo in the black area */}
-                <div style={{
+                {/* Action Buttons Row */}
+                <div className="profile-edit-actions" style={{
                     background: C.bg,
                     padding: '16px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
+                    boxSizing: 'border-box',
                     maxWidth: 800,
                     margin: '0 auto',
                     marginTop: isClubWelcome && !clubBannerDismissed ? 16 : 70 // Account for avatar overlap or club welcome banner
                 }}>
-                    {/* Left side - Photos & Reels */}
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className="profile-edit-media">
                         <button
                             onClick={() => setPhotoGalleryOpen(true)}
                             style={{
@@ -663,7 +660,6 @@ export default function ProfilePage() {
                                 color: C.text,
                                 border: `1px solid ${C.border}`,
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -672,7 +668,7 @@ export default function ProfilePage() {
                                 gap: 6
                             }}
                         >
-                            📷 Photos
+                            Photos
                         </button>
                         <button
                             onClick={() => setReelsGalleryOpen(true)}
@@ -681,7 +677,6 @@ export default function ProfilePage() {
                                 color: C.text,
                                 border: `1px solid ${C.border}`,
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -699,7 +694,6 @@ export default function ProfilePage() {
                                 color: C.text,
                                 border: `1px solid ${C.border}`,
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -708,12 +702,11 @@ export default function ProfilePage() {
                                 gap: 6
                             }}
                         >
-                            🔴 Lives
+                            Lives
                         </button>
                     </div>
 
-                    {/* Right side - Share Profile + Build Custom Avatar */}
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className="profile-edit-tools">
                         <button
                             onClick={async () => {
                                 const shareUrl = `https://smarter.poker/hub/user/${profile.username || user?.id}`;
@@ -736,7 +729,6 @@ export default function ProfilePage() {
                                 color: C.text,
                                 border: `1px solid ${C.border}`,
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -754,7 +746,6 @@ export default function ProfilePage() {
                                 color: '#1877F2',
                                 border: '1px solid #1877F2',
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -770,18 +761,18 @@ export default function ProfilePage() {
                         </button>
                         <button
                             type="button"
+                            className="profile-create-avatar"
                             aria-haspopup="dialog"
                             onClick={() => setAvatarCreatorOpen(true)}
                             style={{
-                                background: '#E74C3C',
+                                background: C.blueHover,
                                 color: '#ffffff',
                                 border: 'none',
                                 borderRadius: 8,
-                                padding: '10px 16px',
                                 fontSize: 14,
                                 fontWeight: 700,
                                 cursor: 'pointer',
-                                boxShadow: '0 2px 8px rgba(231,76,60,0.3)'
+                                boxShadow: '0 2px 8px rgba(22,111,229,0.24)'
                             }}
                         >
                             Build A Custom Avatar
@@ -791,8 +782,8 @@ export default function ProfilePage() {
                         )}
                     </div>
                     {/* Clarification: CA avatar and profile photo are separate */}
-                    <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 8 }}>
-                        🎮 Club Arena Avatar Is Separate From Your Profile Photo. Switch Between Them On your{' '}
+                    <div style={{ textAlign: 'center', fontSize: 12, color: C.textSec, gridColumn: '1 / -1' }}>
+                        Your Club Arena Avatar Is Separate From Your Social Photo. View Your{' '}
                         <button
                             onClick={() => router.push(`/hub/user/${profile?.username || ''}`)}
                             style={{ background: 'none', border: 'none', color: '#1877F2', cursor: 'pointer', fontSize: 12, padding: 0, textDecoration: 'underline' }}
@@ -803,7 +794,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Main Content */}
-                <div style={{ maxWidth: 800, margin: '80px auto 40px', padding: '0 16px' }}>
+                <div style={{ maxWidth: 800, margin: '16px auto 40px', padding: '0 16px' }}>
                     {/* Non-blocking Toast notification */}
                     <Toast message={message} onDismiss={() => { setMessage(''); setToastExiting(false); }} isExiting={toastExiting} />
 
@@ -1125,6 +1116,32 @@ export default function ProfilePage() {
                 @keyframes spin {
                     from { transform: rotate(0deg); }
                     to { transform: rotate(360deg); }
+                }
+                /* Keep the creator tappable at 320px without scrolling sideways. */
+                .profile-edit-actions,
+                .profile-edit-media,
+                .profile-edit-tools {
+                    display: grid;
+                    gap: 8px;
+                    min-width: 0;
+                }
+                .profile-edit-actions { grid-template-columns: minmax(0, 1fr); }
+                .profile-edit-media { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                .profile-edit-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .profile-edit-media > button,
+                .profile-edit-tools > button {
+                    min-height: 44px;
+                    min-width: 0;
+                    padding: 10px 6px;
+                    justify-content: center;
+                    overflow-wrap: anywhere;
+                    white-space: normal;
+                }
+                .profile-create-avatar { grid-column: 1 / -1; }
+                @media (min-width: 760px) {
+                    .profile-edit-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 4fr); }
+                    .profile-edit-tools { grid-template-columns: 1fr 1.4fr 1.6fr; }
+                    .profile-create-avatar { grid-column: auto; }
                 }
                 /* Mobile responsive grids */
                 @media (max-width: 600px) {
