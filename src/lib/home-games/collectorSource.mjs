@@ -80,7 +80,7 @@ async function readPublicSource(url, format, agent, robots = false) {
     if (robots && response.statusCode === 404) return '';
     if (!robots && agent.startsWith(BUSINESS_BOT) &&
         /\b(?:none|noindex|nofollow|nosnippet)\b/i.test(response.headers['x-robots-tag'] || '')) {
-      throw Error('Website disallows collection');
+      throw Error('Website Disallows Collection');
     }
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
     if (response.statusCode !== 200 || !media[format].includes(type)

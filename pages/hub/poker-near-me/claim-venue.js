@@ -185,7 +185,7 @@ export default function CommanderClaimVenuePage() {
     <>
       <Head>
         <title>Claim Your Poker Listing | Club Commander</title>
-        {organizer !== undefined && <meta name="robots" content="noindex,nofollow" />}
+        <meta name="robots" content={organizer !== undefined ? 'noindex,nofollow' : 'index,follow'} />
         <meta
           name="description"
           content="Connect your existing Poker Near Me casino, poker club, or charity listing to Club Commander so live cash tables, waitlists, and tournaments sync automatically."

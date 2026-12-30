@@ -147,7 +147,7 @@ export async function collectOrganizerContacts({ website, kind, type }) {
   }
   home.pathname = '/';
   const allowed = robotsPolicy(await readBusinessPage(home.origin + '/robots.txt'));
-  if (!allowed('/')) throw Error('Website disallows collection');
+  if (!allowed('/')) throw Error('Website Disallows Collection');
   const contacts = [], pages = [], links = new Set();
   function add(type, value, sourceUrl) {
     if (contacts.length < 20 && !contacts.some(c => c.type === type && c.value === value)) {

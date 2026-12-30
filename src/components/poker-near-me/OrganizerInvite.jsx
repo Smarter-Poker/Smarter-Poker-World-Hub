@@ -4,7 +4,7 @@ import { getAuthUserId, getFreshAccessToken, useAuthUser } from '../../lib/authU
 import {
   organizerAuthLinks, organizerDetails, organizerId, organizerProof,
   organizerSsoUrl, readOrganizerInvite, registrationPath,
-} from './organizerInvite.mjs';
+} from './organizerInviteClient.mjs';
 
 const linkClass = 'sd-button inline-flex items-center justify-center px-4 py-3';
 const buttonClass = 'px-4 py-3 disabled:opacity-60';

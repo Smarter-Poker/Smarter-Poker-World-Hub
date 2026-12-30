@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import {
   organizerId, organizerAuthLinks, organizerDetails, organizerProof, readOrganizerInvite,
   registrationPath, organizerSsoUrl,
-} from '../src/components/poker-near-me/organizerInvite.mjs';
+} from '../src/components/poker-near-me/organizerInviteClient.mjs';
 
 const require = createRequire(import.meta.url);
 const { ORGANIZER_PROOF_SCRIPT } = require('../src/lib/security/inlineScripts.js');
@@ -123,4 +123,9 @@ test('Commander handoff binds the session and the exact organizer and cannot car
     sso.replace('/auth/sso', '/other'), sso.replace('mock', ''), '/local', null]) {
     assert.equal(organizerSsoUrl(id, registration, 'fixture', bad), null);
   }
+});
+
+test('the invitation stays private while the public claim page remains indexable', () => {
+  const source = readFileSync(new URL('../pages/hub/poker-near-me/claim-venue.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('name="robots" content={organizer !== undefined ? \'noindex,nofollow\' : \'index,follow\'}'));
 });
