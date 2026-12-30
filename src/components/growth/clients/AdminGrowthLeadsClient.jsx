@@ -746,11 +746,20 @@ function normalizeAttributionBucketRows(rawList, fallbackPrefix = 'row') {
 
 function buildLeadConversationTimeline(row) {
   const tc = row?.tool_config && typeof row.tool_config === 'object' ? row.tool_config : {};
-  const rawInbound = Array.isArray(tc.inboundSmsReplies)
+  const rawInboundSms = Array.isArray(tc.inboundSmsReplies)
     ? tc.inboundSmsReplies
     : Array.isArray(row?.inboundSmsReplies)
       ? row.inboundSmsReplies
       : [];
+  const rawInboundEmail = Array.isArray(tc.inboundEmailReplies)
+    ? tc.inboundEmailReplies
+    : Array.isArray(row?.inboundEmailReplies)
+      ? row.inboundEmailReplies
+      : Array.isArray(tc.inbound_email_replies)
+        ? tc.inbound_email_replies
+        : Array.isArray(row?.inbound_email_replies)
+          ? row.inbound_email_replies
+          : [];
   const rawOutbound = Array.isArray(tc.outboundFollowups)
     ? tc.outboundFollowups
     : Array.isArray(row?.outboundFollowups)
@@ -758,19 +767,35 @@ function buildLeadConversationTimeline(row) {
       : [];
 
   const entries = [];
-  rawInbound.forEach((msg, idx) => {
+  rawInboundSms.forEach((msg, idx) => {
     if (!msg || typeof msg !== 'object') return;
     const ts =
       msg.receivedAt || msg.received_at || msg.timestamp || msg.createdAt || msg.created_at || msg.at || '';
     const parsedMs = ts ? Date.parse(ts) : NaN;
     entries.push({
-      id: msg.id || msg.messageSid || `in-${idx}`,
+      id: msg.id || msg.messageSid || `in-sms-${idx}`,
       direction: 'inbound',
       channel: String(msg.channel || 'sms').toUpperCase(),
-      subject: '',
+      subject: String(msg.subject || '').trim(),
       text: String(msg.body || msg.message || msg.text || '').trim(),
       timestamp: ts,
       sortMs: Number.isFinite(parsedMs) ? parsedMs : idx,
+    });
+  });
+
+  rawInboundEmail.forEach((msg, idx) => {
+    if (!msg || typeof msg !== 'object') return;
+    const ts =
+      msg.receivedAt || msg.received_at || msg.timestamp || msg.createdAt || msg.created_at || msg.at || '';
+    const parsedMs = ts ? Date.parse(ts) : NaN;
+    entries.push({
+      id: msg.id || msg.messageId || `in-email-${idx}`,
+      direction: 'inbound',
+      channel: String(msg.channel || 'email').toUpperCase(),
+      subject: String(msg.subject || '').trim(),
+      text: String(msg.body || msg.message || msg.text || msg.snippet || '').trim(),
+      timestamp: ts,
+      sortMs: Number.isFinite(parsedMs) ? parsedMs : 500 + idx,
     });
   });
 
@@ -877,6 +902,8 @@ export default function AdminGrowthLeadsConsole() {
   const [b2bOpportunities, setB2bOpportunities] = useState(null);
   const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
+  const [cohortAttribution, setCohortAttribution] = useState(null);
+  const [publishingListingIds, setPublishingListingIds] = useState({});
   const [cronDryRunPreview, setCronDryRunPreview] = useState(false);
   const [cronTriggerBusy, setCronTriggerBusy] = useState('');
   const [cronTriggerResult, setCronTriggerResult] = useState(null);
@@ -1090,6 +1117,7 @@ export default function AdminGrowthLeadsConsole() {
           ? json.attributionMatrix
           : null
       );
+      setCohortAttribution(json.cohortAttribution ?? json.cohort_attribution ?? null);
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -1353,6 +1381,83 @@ export default function AdminGrowthLeadsConsole() {
       setFeedback({ type: 'error', text: err?.message || 'Network Error Updating Lead.' });
     } finally {
       setBusyLeadIds((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      });
+    }
+  };
+
+  const CLUB_JAQK_SAMPLE_LOGIN_PACK = [
+    'Club JAQK 24/7 Live Running Club Commander Sample Room',
+    '1-Click Live Floor: https://smarter.poker/commander/demo',
+    'Sample Tour & Surfaces: https://smarter.poker/club-commander/demo',
+    'Manual Operator Login: https://smarter.poker/commander/login',
+    'Email: demo@clubjaqk.com | Password: ClubJAQK247! | PIN: 1234',
+  ].join('\n');
+
+  const handlePublishUnclaimedListing = async (lead) => {
+    if (!lead?.id || publishingListingIds[lead.id]) return;
+    const leadId = lead.id;
+    setPublishingListingIds((prev) => ({ ...prev, [leadId]: true }));
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'publish_unclaimed_listing',
+          socialLeadId: leadId,
+          leadId,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Publish Unclaimed Public Listing.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Publish Unclaimed Listing (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      const publishedPath = json.publicUrl || json.listingPath || json.slug || '';
+      setLeads((prev) =>
+        prev.map((item) =>
+          item.id === leadId
+            ? {
+                ...item,
+                ...(json.lead && typeof json.lead === 'object' ? json.lead : {}),
+                unclaimed_listing_url: publishedPath || item.unclaimed_listing_url || 'published',
+              }
+            : item
+        )
+      );
+      setFeedback({
+        type: 'ok',
+        text: `Published Unclaimed Public Event Listing${publishedPath ? ` (${publishedPath})` : ''} For @${lead.author_handle}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Publishing Unclaimed Event Listing.',
+      });
+    } finally {
+      setPublishingListingIds((prev) => {
         const next = { ...prev };
         delete next[leadId];
         return next;
@@ -2569,6 +2674,47 @@ export default function AdminGrowthLeadsConsole() {
     return { reels, utmCampaigns, partners };
   }, [attributionMatrix, resolvedReelVelocityRows]);
 
+  const resolvedCohortAttributionRows = useMemo(() => {
+    const raw = cohortAttribution;
+    const rawList = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.rows)
+        ? raw.rows
+        : Array.isArray(raw?.cohorts)
+          ? raw.cohorts
+          : Array.isArray(raw?.sources)
+            ? raw.sources
+            : raw && typeof raw === 'object'
+              ? Object.entries(raw.bySource || raw.byVertical || raw)
+                  .filter(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) && k !== 'totals')
+                  .map(([k, v]) => ({ key: k, source: k, ...v }))
+              : [];
+    if (rawList.length > 0) {
+      return rawList.map((item, idx) => ({
+        key: String(item.key || item.source || item.vertical || item.cohort || `ca-${idx}`),
+        label: String(item.label || item.source || item.vertical || item.cohort || `Cohort ${idx + 1}`),
+        harvested: Number(item.harvested ?? item.discovered ?? item.found ?? item.socialFound ?? 0) || 0,
+        outreached: Number(item.outreached ?? item.messaged ?? item.contacted ?? item.socialMessaged ?? 0) || 0,
+        step1: Number(item.step1 ?? item.step1Captured ?? item.capturedStep1 ?? item.captures ?? 0) || 0,
+        step2: Number(item.step2 ?? item.step2Enriched ?? item.step2Unlocked ?? item.capturedStep2 ?? 0) || 0,
+        qrScans: Number(item.qrScans ?? item.tableScans ?? item.qr_scans ?? item.totalTableScans ?? 0) || 0,
+        convertedPlayers: Number(
+          item.convertedPlayers ?? item.convertedUsers ?? item.registeredAccounts ?? item.converted ?? 0
+        ) || 0,
+      }));
+    }
+    return verticalRows.map((v) => ({
+      key: v.vertical,
+      label: v.label,
+      harvested: v.socialFound,
+      outreached: v.socialMessaged,
+      step1: v.funnelCaptures,
+      step2: v.step2Enriched,
+      qrScans: v.qrTableScans,
+      convertedPlayers: v.convertedUsersCount,
+    }));
+  }, [cohortAttribution, verticalRows]);
+
   return (
     <div style={S.page}>
 
@@ -2649,6 +2795,19 @@ export default function AdminGrowthLeadsConsole() {
               style={bioLinksOpen ? S.btnPrimaryActive : S.btnSecondary}
             >
               20-Channel Bio-Link UTMs
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleCopy('jaqk-toolbar', CLUB_JAQK_SAMPLE_LOGIN_PACK, 'Club JAQK 24/7 Sample Login Pack')
+              }
+              data-testid="copy-jaqk-login-pack-toolbar-btn"
+              style={S.btnEmerald}
+            >
+              {copiedKey === 'jaqk-toolbar'
+                ? 'Copied Club JAQK Sample Pack!'
+                : 'Copy Club JAQK 24/7 Sample Login Pack'}
             </button>
 
             <button
@@ -3534,6 +3693,50 @@ export default function AdminGrowthLeadsConsole() {
 
         {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
         <section
+          aria-label="Closed-Loop Cohort And Source Attribution Matrix"
+          data-testid="closed-loop-cohort-attribution-matrix"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>
+              Closed-Loop Cohort &amp; Source Attribution Matrix
+            </span>
+            <span style={S.cohortSubHint}>
+              Harvested -&gt; Outreached -&gt; Step 1 -&gt; Step 2 -&gt; QR Scans -&gt; Converted Players
+            </span>
+          </div>
+          <div style={S.tableWrap}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.th}>Cohort / Acquisition Source</th>
+                  <th style={S.th}>Harvested</th>
+                  <th style={S.th}>Outreached</th>
+                  <th style={S.th}>Step 1</th>
+                  <th style={S.th}>Step 2</th>
+                  <th style={S.th}>QR Scans</th>
+                  <th style={S.th}>Converted Players</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolvedCohortAttributionRows.map((row) => (
+                  <tr key={row.key}>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.label}</td>
+                    <td style={S.td}>{row.harvested}</td>
+                    <td style={{ ...S.td, color: '#38bdf8' }}>{row.outreached}</td>
+                    <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{row.step1}</td>
+                    <td style={{ ...S.td, color: '#34d399' }}>{row.step2}</td>
+                    <td style={{ ...S.td, color: '#38bdf8', fontWeight: 700 }}>{row.qrScans}</td>
+                    <td style={{ ...S.td, color: '#10b981', fontWeight: 800 }}>{row.convertedPlayers}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
+        <section
           aria-label="Real-Time Cohort And Viral K-Factor Telemetry Strip"
           data-testid="cohort-telemetry-strip"
           style={S.cohortStrip}
@@ -3954,6 +4157,39 @@ export default function AdminGrowthLeadsConsole() {
                           </span>
                           <span style={S.tierBadge}>{`Tier: ${lead.lead_tier || 'active_seeker'}`}</span>
                           <span style={S.statusBadge}>{`Status: ${lead.status || 'found'}`}</span>
+                          {(lead.nonprofit_ein || lead.nonprofitEin) ? (
+                            <span
+                              data-testid="verified-nonprofit-ein-badge"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                border: '1px solid #10b981',
+                                color: '#34d399',
+                                padding: '3px 9px',
+                                fontSize: 11,
+                                fontWeight: 800,
+                              }}
+                            >
+                              {`501(c)(3) EIN ${lead.nonprofit_ein || lead.nonprofitEin}${
+                                Number(lead.nonprofit_revenue_dollars ?? lead.nonprofitRevenueDollars) > 0
+                                  ? ` · $${Number(lead.nonprofit_revenue_dollars ?? lead.nonprofitRevenueDollars).toLocaleString()} Rev`
+                                  : ''
+                              }`}
+                            </span>
+                          ) : Number(lead.nonprofit_revenue_dollars ?? lead.nonprofitRevenueDollars) > 0 ? (
+                            <span
+                              data-testid="verified-nonprofit-revenue-badge"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                border: '1px solid #10b981',
+                                color: '#34d399',
+                                padding: '3px 9px',
+                                fontSize: 11,
+                                fontWeight: 800,
+                              }}
+                            >
+                              {`501(c)(3) Annual Revenue: $${Number(lead.nonprofit_revenue_dollars ?? lead.nonprofitRevenueDollars).toLocaleString()}`}
+                            </span>
+                          ) : null}
                           {lead.language === 'es' || lead.language === 'pt' ? (
                             <span style={S.langPill}>{String(lead.language).toUpperCase()}</span>
                           ) : null}
@@ -4124,6 +4360,58 @@ export default function AdminGrowthLeadsConsole() {
                         >
                           {copiedKey === `dm-${lead.id}` ? 'Copied Personal DM' : 'Copy Personal DM'}
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(
+                              `preview-${lead.id}`,
+                              prebuiltFullUrl,
+                              'Personalized Preview Link'
+                            )
+                          }
+                          data-testid={`copy-personalized-preview-${lead.id}`}
+                          style={S.btnActionPrimary}
+                        >
+                          {copiedKey === `preview-${lead.id}`
+                            ? 'Copied Personalized Preview!'
+                            : 'Copy Personalized Preview Link'}
+                        </button>
+
+                        {(lead.vertical === 'charities' || lead.vertical === 'bar_leagues') ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(publishingListingIds[lead.id])}
+                            onClick={() => void handlePublishUnclaimedListing(lead)}
+                            data-testid={`publish-unclaimed-listing-${lead.id}`}
+                            style={S.btnEmerald}
+                          >
+                            {publishingListingIds[lead.id]
+                              ? 'Publishing Unclaimed Listing...'
+                              : lead.unclaimed_listing_url
+                                ? 'Unclaimed Listing Published'
+                                : 'Publish Unclaimed Listing'}
+                          </button>
+                        ) : null}
+
+                        {lead.vertical === 'poker_clubs' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                `jaqk-${lead.id}`,
+                                CLUB_JAQK_SAMPLE_LOGIN_PACK,
+                                'Club JAQK 24/7 Sample Login Pack'
+                              )
+                            }
+                            data-testid={`copy-jaqk-login-pack-${lead.id}`}
+                            style={S.btnAction}
+                          >
+                            {copiedKey === `jaqk-${lead.id}`
+                              ? 'Copied Club JAQK Pack!'
+                              : 'Copy Club JAQK 24/7 Sample Login Pack'}
+                          </button>
+                        ) : null}
 
                         <button
                           type="button"

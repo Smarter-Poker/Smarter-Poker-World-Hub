@@ -18,9 +18,10 @@
 
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
+import { OWNER_USER_ID } from '../acquisition/ownerNewUserAlert.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { durableCallerKey } from '../apiRateLimit.js';
-import { VERTICAL_CONFIG } from './pokerLeadEngine.mjs';
+import { VERTICAL_CONFIG, isSyntheticGrowthRecord } from './pokerLeadEngine.mjs';
 import { issueGrowthUnsubscribeToken } from './pokerLeadTokens.server.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
@@ -94,6 +95,8 @@ export async function sendGrowthCaptureReceipt(
     charitySlug = null,
     displayName = null,
     existingLead = null,
+    notifyOwnerClaim = false,
+    claimedListingTitle = null,
     nowMs = Date.now(),
     fetchImpl = globalThis.fetch,
   } = {}
@@ -166,6 +169,7 @@ export async function sendGrowthCaptureReceipt(
     const clockUrl = buildPublicUrl(`${cfg.startPath}?code=${encodeURIComponent(cleanCode)}`);
     const tableTentUrl = buildPublicUrl(`/table-tent/${encodeURIComponent(cleanCode)}`);
     const tableScanUrl = buildPublicUrl(`/table-scan/${encodeURIComponent(cleanCode)}`);
+    const eventFlyerUrl = buildPublicUrl(`/api/og/event-flyer?code=${encodeURIComponent(cleanCode)}`);
     const charityUrl = cleanCharitySlug
       ? buildPublicUrl(`/charity/${encodeURIComponent(cleanCharitySlug)}`)
       : null;
@@ -193,9 +197,10 @@ export async function sendGrowthCaptureReceipt(
         `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Live 4K TV Blind Clock:</strong><br><a href="${escapeHtml(tvClockUrl)}" style="color:#38bdf8;">${escapeHtml(tvClockUrl)}</a></p>`,
         `<p style="margin:0 0 10px;font-size:14px;"><strong>2. Saved Organizer Setup:</strong><br><a href="${escapeHtml(clockUrl)}" style="color:#38bdf8;">${escapeHtml(clockUrl)}</a></p>`,
         `<p style="margin:0 0 10px;font-size:14px;"><strong>3. Printable QR Table-Tent Card:</strong><br><a href="${escapeHtml(tableTentUrl)}" style="color:#38bdf8;">${escapeHtml(tableTentUrl)}</a></p>`,
-        `<p style="margin:0${charityUrl ? ' 0 10px' : ''};font-size:14px;"><strong>4. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#34d399;">${escapeHtml(tableScanUrl)}</a></p>`,
+        `<p style="margin:0 0 10px;font-size:14px;"><strong>4. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#34d399;">${escapeHtml(tableScanUrl)}</a></p>`,
+        `<p style="margin:0${charityUrl ? ' 0 10px' : ''};font-size:14px;"><strong>5. Downloadable 1080x1920 Story &amp; Promo QR Flyer:</strong><br><a href="${escapeHtml(eventFlyerUrl)}" style="color:#38bdf8;">${escapeHtml(eventFlyerUrl)}</a></p>`,
         charityUrl
-          ? `<p style="margin:0;font-size:14px;"><strong>5. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#34d399;">${escapeHtml(charityUrl)}</a></p>`
+          ? `<p style="margin:0;font-size:14px;"><strong>6. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#34d399;">${escapeHtml(charityUrl)}</a></p>`
           : '',
         '</div>',
         '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
@@ -213,6 +218,7 @@ export async function sendGrowthCaptureReceipt(
         `- Saved Organizer Setup: ${clockUrl}`,
         `- Printable QR Table-Tent: ${tableTentUrl}`,
         `- Mobile Seat Check-In & Pocket Clock: ${tableScanUrl}`,
+        `- Downloadable 1080x1920 Story & Promo QR Flyer: ${eventFlyerUrl}`,
       ];
       if (charityUrl) {
         textLines.push(`- Public Charity RSVP & Table-Sponsor Page: ${charityUrl}`);
@@ -286,10 +292,61 @@ export async function sendGrowthCaptureReceipt(
       }
     }
 
+    if (notifyOwnerClaim && supabase && typeof supabase.from === 'function') {
+      try {
+        const isSynth = isSyntheticGrowthRecord({
+          email: cleanEmail,
+          display_name: displayName,
+          event_title: claimedListingTitle,
+        });
+        if (!isSynth) {
+          const claimTitle = String(claimedListingTitle || cleanCharitySlug || cleanCode)
+            .replace(/[\u2013\u2014]/g, '-')
+            .trim()
+            .slice(0, 100);
+          const crmPath = `/admin/growth-leads?tab=captured&lead=${encodeURIComponent(cleanLeadId)}`;
+          const ownerEmail = String(process.env.OWNER_ALERT_EMAIL || '').trim().toLowerCase();
+          if (ownerEmail && ownerEmail !== cleanEmail) {
+            await sendTransactionalEmail({
+              to: ownerEmail,
+              subject: `[Unclaimed Listing Claimed] ${claimTitle} (${cleanCode}) - Smarter.Poker`,
+              html: `<div style="background:#060d1a;color:#f8fafc;padding:20px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#38bdf8;">Unclaimed Directory Listing Claimed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Organizer <strong>${escapeHtml(displayName || cleanEmail || cleanPhone || 'Director')}</strong> claimed <strong>${escapeHtml(claimTitle)}</strong> (${escapeHtml(cleanCode)}).</p><a href="${escapeHtml(buildPublicUrl(crmPath))}" style="color:#10b981;font-weight:700;">Open In Growth Leads CRM</a><p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">${escapeHtml(POSTAL_ADDRESS)}</p></div>`,
+              text: `Unclaimed Directory Listing Claimed: ${claimTitle} (${cleanCode})\nOrganizer: ${displayName || cleanEmail || cleanPhone || 'Director'}\nCRM: ${buildPublicUrl(crmPath)}\n${POSTAL_ADDRESS}`,
+              idempotencyKey: `owner-claim-alert-${cleanCode}-${cleanLeadId}`,
+              fetchImpl,
+            }).catch(() => null);
+          }
+          const notifyMod = await import('../notify.js').catch(() => null);
+          if (typeof notifyMod?.notify === 'function') {
+            await notifyMod
+              .notify(supabase, {
+                userId: OWNER_USER_ID,
+                type: 'system',
+                title: `Unclaimed Listing Claimed: ${claimTitle}`,
+                body: `Organizer ${String(displayName || cleanEmail || cleanPhone || 'Director').slice(0, 80)} claimed ${cleanCode} (${vertical}).`,
+                url: crmPath,
+                tag: `growth-listing-claim-${cleanCode}`,
+                data: {
+                  kind: 'growth_unclaimed_listing_claimed',
+                  leadId: cleanLeadId,
+                  tableCode: cleanCode,
+                  charitySlug: cleanCharitySlug,
+                  vertical,
+                },
+              })
+              .catch(() => null);
+          }
+        }
+      } catch {
+        /* non-blocking owner claim notification */
+      }
+    }
+
     return {
       ok: emailSent || smsSent,
       emailSent,
       smsSent,
+      eventFlyerUrl,
       unsubscribeUrl,
     };
   } catch {
