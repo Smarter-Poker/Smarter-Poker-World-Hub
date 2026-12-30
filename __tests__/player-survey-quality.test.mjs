@@ -251,6 +251,9 @@ test('an edited answer is saved whole or refused, never emptied', async () => {
     const res = await patch({ [question.id]: value });
     assert.deepEqual([res.statusCode, res.body.questionId, stored], [400, question.id, null], JSON.stringify(value));
   }
+  const declined = { birth_year: 'prefer_not', postal_code: 'prefer_not', purchase_intent: ['prefer_not'] };
+  assert.equal((await patch(declined)).statusCode, 200);
+  for (const [id, value] of Object.entries(declined)) assert.deepEqual(stored[id], value);
   const res = await patch({ [multi.id]: [chosen[0]], [single.id]: single.options[1].id, [slider.id]: '7' });
   assert.equal(res.statusCode, 200);
   assert.deepEqual([stored[multi.id], stored[single.id], stored[slider.id], stored[grid.id]], [[chosen[0]], single.options[1].id, 7, saved[grid.id]]);
@@ -259,7 +262,8 @@ test('an edited answer is saved whole or refused, never emptied', async () => {
 test('public choices stay correct under shuffling', () => {
   for (const seed of ['a', 'b', 'c']) {
     const labels = (id) => publicQuestion(QUESTION_BY_ID[id], seed).options.map(o => o.label);
-    const states = labels('region').slice(0, -1);
+    assert.deepEqual(labels('region').slice(-2), ['Outside The United States', "I'd Prefer Not To Answer"]);
+    const states = labels('region').slice(0, -2);
     assert.equal(states.length, 51);
     assert.deepEqual(states, [...states].sort());
     assert.equal(labels('sites_apps')[0], 'Smarter Poker');
@@ -379,4 +383,24 @@ test('another account cannot read a draft, start, save, score, collect or settle
     assert.deepEqual([checks, res.statusCode, res.body?.error], [1, 409, 'Device unavailable'], path);
     assert.equal(res.body?.answers, undefined);
   }
+});
+
+test('declining personal details counts as a whole answer without false contradictions or matching data', async () => {
+  const { isWholeAnswer } = await import('../src/lib/playerSurvey/quality.mjs');
+  const { partnerMatchProfile, firstPartySurveyHints } = await import('../src/lib/offerwall/surveyPartnerMatch.mjs');
+  const answers = passingAnswers();
+  for (const q of Object.values(QUESTION_BY_ID)) {
+    const personal = ['basics', 'spending'].includes(q.section) || ['stakes_range', 'bankroll_range', 'nearest_room'].includes(q.id);
+    const value = q.type === 'multi' ? ['prefer_not'] : 'prefer_not';
+    assert.equal(publicQuestion(q, 'seed').options?.some(o => o.id === 'prefer_not') ?? false, personal, q.id);
+    if (!personal) continue;
+    assert.ok(isWholeAnswer(q, value), q.id);
+    assert.deepEqual(consistencyFlags({ ...passingAnswers(), [q.id]: value }), [], q.id);
+    answers[q.id] = value;
+  }
+  assert.equal(isWholeAnswer(QUESTION_BY_ID.purchase_intent, ['none', 'prefer_not']), false);
+  assert.equal(scoreSurveyQuality({ answers, timingsMs: passingTimings(answers), totalSeconds: 280 }).score, 100);
+  const row = { answers, ...typedColumnsFromAnswers(answers) };
+  assert.equal(partnerMatchProfile(row, { optedIn: true, country: 'US' }), null);
+  assert.equal(firstPartySurveyHints(row).age_range, undefined);
 });

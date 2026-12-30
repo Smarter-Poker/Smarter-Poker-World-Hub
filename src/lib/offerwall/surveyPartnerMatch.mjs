@@ -33,11 +33,13 @@ function answersOf(surveyRow) {
 }
 
 function zipOf(postal) {
+  if (postal === 'prefer_not') return '';
   const cleaned = String(postal || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
   return cleaned.length >= 3 ? cleaned : '';
 }
 
 function countryOf(code, fallback = '') {
+  if (code === 'PREFER_NOT') return '';
   if (/^[A-Z]{2}$/.test(code) && code !== 'OTHER') return code;
   const next = String(fallback || '').trim().toUpperCase();
   return /^[A-Z]{2}$/.test(next) ? next : '';
@@ -49,7 +51,7 @@ export function firstPartySurveyHints(surveyRow, country = '') {
   const ageRange = String(surveyRow?.age_range || surveyRow?.answers?.age_range || '').trim();
   const phoneOs = String(surveyRow?.phone_os || surveyRow?.answers?.phone_os || '').trim();
   const normCountry = String(country || '').trim().toUpperCase();
-  if (ageRange) params.age_range = ageRange;
+  if (ageRange && ageRange !== 'prefer_not') params.age_range = ageRange;
   if (phoneOs) params.phone_os = phoneOs;
   if (/^[A-Z]{2}$/.test(normCountry)) params.country = normCountry;
   return params;

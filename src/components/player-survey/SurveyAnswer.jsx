@@ -73,7 +73,34 @@ function PostalCode({ question, value, onChange, country }) {
   );
 }
 
-export default function SurveyAnswer({ question, value, country, onChange }) {
+export default function SurveyAnswer(props) {
+  const { question, value, onChange } = props;
+  const decline = question.options?.find((option) => option.id === 'prefer_not');
+  if (!decline) return <AnswerControl {...props} />;
+
+  // A refusal replaces the answer. It is never a slider stop, ZIP or additional selection.
+  const multi = question.type === 'multi';
+  const selected = multi ? value.includes(decline.id) : value === decline.id;
+  const empty = multi ? [] : '';
+  const options = question.options.filter((option) => option.id !== decline.id);
+  return (
+    <>
+      <AnswerControl {...props} question={{ ...question, options }} value={selected ? empty : value} />
+      <div className={styles.options}>
+        <button type="button" className={'sd-button ' + styles.choice} style={{ gridColumn: '1 / -1' }}
+          aria-label={decline.label} aria-pressed={selected}
+          onClick={() => onChange(multi ? [decline.id] : decline.id)}>
+          <span aria-hidden="true" className={styles.radio}>
+            {selected && <Check size={16} strokeWidth={3} />}
+          </span>
+          {decline.label}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function AnswerControl({ question, value, country, onChange }) {
   const { id, type, options, prompt } = question;
   if (id === 'postal_code') return <PostalCode {...{ question, country, value, onChange }} />;
   if (type === 'open' || type === 'text') {

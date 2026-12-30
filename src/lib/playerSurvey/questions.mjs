@@ -8,7 +8,7 @@ import { shuffleWithSeed } from './shuffle.mjs';
 
 export { wordCount };
 
-const PREFER = { id: 'prefer_not', label: 'Prefer Not To Say' };
+const PREFER = { id: 'prefer_not', label: "I'd Prefer Not To Answer" };
 
 function opts(pairs) {
   return pairs.map(([id, label]) => ({ id, label }));
@@ -45,17 +45,17 @@ const FREQ = opts([
 export const QUESTIONS = [
   { id: 'age_range', section: 'basics', type: 'single', required: true, prompt: 'What Is Your Age Range?', options: AGE_OPTIONS, ordered: true },
   { id: 'birth_year', section: 'basics', type: 'single', required: true, prompt: 'Which Birth Year Range Fits You?', options: opts([['2002_2008', '2002 To 2008'], ['1992_2001', '1992 To 2001'], ['1982_1991', '1982 To 1991'], ['1972_1981', '1972 To 1981'], ['1962_1971', '1962 To 1971'], ['1961_earlier', '1961 Or Earlier']]), ordered: true },
-  { id: 'gender', section: 'basics', type: 'single', required: true, prompt: 'How Do You Describe Your Gender?', options: [...opts([['woman', 'Woman'], ['man', 'Man'], ['nonbinary', 'Nonbinary'], ['self_describe', 'Prefer To Self Describe']]), PREFER] },
+  { id: 'gender', section: 'basics', type: 'single', required: true, prompt: 'How Do You Describe Your Gender?', options: opts([['woman', 'Woman'], ['man', 'Man'], ['nonbinary', 'Nonbinary'], ['self_describe', 'Prefer To Self Describe']]) },
   { id: 'country', section: 'basics', type: 'single', required: true, prompt: 'Which Country Do You Live In?', options: opts([['US', 'United States'], ['CA', 'Canada'], ['GB', 'United Kingdom'], ['AU', 'Australia'], ['MX', 'Mexico'], ['OTHER', 'Another Country']]) },
   { id: 'region', section: 'basics', type: 'single', required: true, prompt: 'Which State Or Province Do You Live In?', options: opts([['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District Of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'], ['OTHER', 'Outside The United States']]), ordered: true },
   { id: 'postal_code', section: 'basics', type: 'text', required: true, prompt: 'What Is Your ZIP Or Postal Code?', maxLength: 12 },
   { id: 'education', section: 'basics', type: 'single', required: true, prompt: 'What Is The Highest Level Of Education You Completed?', options: opts([['hs', 'High School'], ['some_college', 'Some College'], ['associate', 'Associate Degree'], ['bachelor', 'Bachelor Degree'], ['graduate', 'Graduate Degree'], ['other', 'Other']]), ordered: true },
   { id: 'employment', section: 'basics', type: 'single', required: true, prompt: 'What Is Your Current Employment Status?', options: opts([['full_time', 'Full Time'], ['part_time', 'Part Time'], ['self', 'Self Employed'], ['student', 'Student'], ['retired', 'Retired'], ['disabled', 'Disabled'], ['not_working', 'Not Working Right Now']]) },
   { id: 'industry', section: 'basics', type: 'single', required: true, prompt: 'Which Industry Best Matches Your Work?', options: opts([['tech', 'Technology'], ['finance', 'Finance'], ['health', 'Health Care'], ['education', 'Education'], ['trades', 'Trades Or Construction'], ['hospitality', 'Hospitality'], ['retail', 'Retail'], ['government', 'Government'], ['other', 'Other Or Not Working']]) },
-  { id: 'household_income', section: 'basics', type: 'single', required: false, optional: true, prompt: 'What Is Your Household Income Range? This One Is Optional.', options: [...opts([['under_25', 'Under 25,000'], ['25_50', '25,000 To 49,999'], ['50_75', '50,000 To 74,999'], ['75_100', '75,000 To 99,999'], ['100_150', '100,000 To 149,999'], ['150_plus', '150,000 Or More']]), PREFER], ordered: true },
+  { id: 'household_income', section: 'basics', type: 'single', required: false, optional: true, prompt: 'What Is Your Household Income Range? This One Is Optional.', options: opts([['under_25', 'Under 25,000'], ['25_50', '25,000 To 49,999'], ['50_75', '50,000 To 74,999'], ['75_100', '75,000 To 99,999'], ['100_150', '100,000 To 149,999'], ['150_plus', '150,000 Or More']]), ordered: true },
   { id: 'household_size', section: 'basics', type: 'single', required: true, prompt: 'How Many People Live In Your Household?', options: opts([['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5_plus', '5 Or More']]), ordered: true },
-  { id: 'marital_status', section: 'basics', type: 'single', required: false, optional: true, prompt: 'What Is Your Marital Status? This One Is Optional.', options: [...opts([['single', 'Single'], ['married', 'Married'], ['partner', 'Living With A Partner'], ['divorced', 'Divorced Or Separated'], ['widowed', 'Widowed']]), PREFER] },
-  { id: 'has_kids', section: 'basics', type: 'single', required: false, optional: true, prompt: 'Do You Have Children Under 18 At Home? This One Is Optional.', options: [...opts([['yes', 'Yes'], ['no', 'No']]), PREFER] },
+  { id: 'marital_status', section: 'basics', type: 'single', required: false, optional: true, prompt: 'What Is Your Marital Status? This One Is Optional.', options: opts([['single', 'Single'], ['married', 'Married'], ['partner', 'Living With A Partner'], ['divorced', 'Divorced Or Separated'], ['widowed', 'Widowed']]) },
+  { id: 'has_kids', section: 'basics', type: 'single', required: false, optional: true, prompt: 'Do You Have Children Under 18 At Home? This One Is Optional.', options: opts([['yes', 'Yes'], ['no', 'No']]) },
   { id: 'home_ownership', section: 'basics', type: 'single', required: true, prompt: 'Do You Own Or Rent Your Home?', options: opts([['own', 'Own'], ['rent', 'Rent'], ['other', 'Other Arrangement']]) },
 
   { id: 'phone_os', section: 'devices', type: 'single', required: true, prompt: 'Which Phone Do You Use Most?', options: opts([['iphone', 'iPhone'], ['android', 'Android'], ['other', 'Other Or None']]) },
@@ -74,8 +74,8 @@ export const QUESTIONS = [
   { id: 'gaming_spend', section: 'spending', type: 'single', required: true, prompt: 'About How Much Do You Spend Each Month On Gaming And Poker?', options: opts([['under_50', 'Under 50'], ['50_100', '50 To 100'], ['100_250', '100 To 250'], ['250_500', '250 To 500'], ['500_plus', '500 Or More']]), ordered: true },
   { id: 'shopping_categories', section: 'spending', type: 'multi', required: true, prompt: 'Which Shopping Categories Do You Buy Most? Select All That Apply.', options: opts([['electronics', 'Electronics'], ['apparel', 'Apparel'], ['travel', 'Travel'], ['dining', 'Dining'], ['auto', 'Auto'], ['home', 'Home'], ['grocery', 'Grocery']]) },
   { id: 'purchase_intent', section: 'spending', type: 'multi', required: true, prompt: 'Are You Planning Any Of These Purchases In The Next Year? Select All That Apply.', options: opts([['car', 'A Car'], ['phone', 'A Phone'], ['travel', 'Travel'], ['computer', 'A Computer'], ['none', 'None Of These']]) },
-  { id: 'credit_card_interest', section: 'spending', type: 'single', required: true, prompt: 'Are You Interested In Credit Card Offers? Yes Or No Only.', options: [...opts([['yes', 'Yes'], ['no', 'No']]), PREFER] },
-  { id: 'bank_interest', section: 'spending', type: 'single', required: true, prompt: 'Are You Interested In Bank Account Offers? Yes Or No Only.', options: [...opts([['yes', 'Yes'], ['no', 'No']]), PREFER] },
+  { id: 'credit_card_interest', section: 'spending', type: 'single', required: true, prompt: 'Are You Interested In Credit Card Offers?', options: opts([['yes', 'Yes'], ['no', 'No']]) },
+  { id: 'bank_interest', section: 'spending', type: 'single', required: true, prompt: 'Are You Interested In Bank Account Offers?', options: opts([['yes', 'Yes'], ['no', 'No']]) },
 
   { id: 'years_playing', section: 'poker', type: 'single', required: true, prompt: 'How Many Years Have You Played Poker?', options: opts([['under_1', 'Less Than 1'], ['1_3', '1 To 3'], ['4_7', '4 To 7'], ['8_15', '8 To 15'], ['16_plus', '16 Or More']]), ordered: true },
   { id: 'skill_rating', section: 'poker', type: 'slider', required: true, prompt: 'How Would You Rate Your Poker Skill From 1 To 10?', min: 1, max: 10 },
@@ -108,7 +108,11 @@ export const QUESTIONS = [
   { id: 'site_shortcuts', section: 'site', type: 'multi', required: true, prompt: 'Which Shortcuts Would You Add To Your Hub? Select All That Apply.', options: opts([
     ['recent', 'Recently Played'], ['friends', 'Friends Online'], ['events', 'Upcoming Tournaments'], ['lessons', 'Continue A Lesson'], ['challenges', 'Daily Challenges'], ['none', 'None Right Now'],
   ]) },
-];
+].map((question) => {
+  const personal = question.section === 'basics' || question.section === 'spending'
+    || ['nearest_room', 'stakes_range', 'bankroll_range'].includes(question.id);
+  return personal ? { ...question, options: [...(question.options || []), PREFER] } : question;
+});
 
 // Keep the position of each replaced question in an unfinished attempt.
 // Contact choices are never interpreted as feedback or written back as permissions.
