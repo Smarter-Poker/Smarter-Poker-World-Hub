@@ -2516,7 +2516,7 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
 class ReviewSourceTests(unittest.TestCase):
     def test_exact_reviewed_source_is_bound_to_current_catalog(self):
         from pnm_review_sources import reviewed_keys, REVIEWED_ROOMS
-        self.assertEqual(len(REVIEWED_ROOMS), 88)
+        self.assertEqual(len(REVIEWED_ROOMS), 93)
         vid, name, city, state, alias, town, url = REVIEWED_ROOMS[0]
         room = dict(id=vid, name=name, city=city, state=state)
         key = (url, *map(scraper._review_key, (alias, town, state)))
