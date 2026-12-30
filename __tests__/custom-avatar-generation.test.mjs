@@ -11,14 +11,12 @@ const origin = 'https://fixture.invalid';
 const prefix = origin + '/storage/v1/object/public/custom-avatars/generated/' + user + '_';
 const preview = prefix + 'aa2de60da1504a998810372b91bf19d4.png';
 const fixture = await sharp({ create: { width: 256, height: 256, channels: 3, background: '#ffffff' } })
-  .composite([{ input: { create: { width: 114, height: 190, channels: 3, background: '#402211' } } },
+  .composite([{ input: Buffer.from('<svg width="114" height="190"><ellipse cx="57" cy="95" rx="57" ry="95" fill="#402211"/></svg>') },
     // A white shirt is shaded; backdrop closed in by an arm or a horn is flat.
     { input: Buffer.from('<svg width="50" height="50"><defs><linearGradient id="g" x2="1" y2="1">'
       + '<stop stop-color="#fff"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient></defs>'
       + '<rect width="50" height="50" fill="url(#g)"/></svg>') },
-    { input: { create: { width: 24, height: 24, channels: 3, background: '#ffffff' } }, left: 116, top: 180 },
-    // Shoulders: a plain rectangle is a card, and cards are refused.
-    ...[71, 151].map(left => ({ input: { create: { width: 34, height: 24, channels: 3, background: '#ffffff' } }, left, top: 33 }))])
+    { input: { create: { width: 24, height: 24, channels: 3, background: '#ffffff' } }, left: 116, top: 180 }])
   .png().toBuffer();
 const dataUri = 'data:image/png;base64,' + fixture.toString('base64');
 const requests = {
@@ -151,8 +149,8 @@ test('every finished portrait is the square the table draws, crown near the top,
   const pictures = {
     landscape: await draw(600, 400, '<path d="M200 400V260L250 120H350L400 260V400Z" fill="#402211"/>'),
     portrait: await draw(300, 400, '<path d="M0 400V260L90 60H210L300 260V400Z" fill="#402211"/>'),
-    wide: await draw(256, 256, '<path d="M4 256V120L90 60V30H166V60L252 120V256Z" fill="#402211"/>'),
-    small: await draw(600, 400, '<path d="M240 300V200L270 140H330L360 200V300Z" fill="#402211"/>'),
+    wide: await draw(256, 256, '<path d="M4 256Q4 130 90 60Q92 30 128 30Q164 30 166 60Q252 130 252 256Z" fill="#402211"/>'),
+    small: await draw(600, 400, '<path d="M240 300Q240 200 270 160Q300 120 330 160Q360 200 360 300Z" fill="#402211"/>'),
   };
   for (const [name, picture] of Object.entries(pictures)) {
     const png = await avatarPreview.cutout(picture);
@@ -175,7 +173,7 @@ test('every finished portrait is the square the table draws, crown near the top,
 test('small gaps go and highlights stay', async () => {
   const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="1024" height="1024">'
     + '<defs><radialGradient id="g"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fbfbfb"/><stop offset="1" stop-color="#402211"/></radialGradient></defs>'
-    + '<rect width="1024" height="1024" fill="#fff"/><path d="M232 1024V500L380 62H644L792 500V1024Z" fill="#402211"/>'
+    + '<rect width="1024" height="1024" fill="#fff"/><path d="M232 1024Q232 500 400 200Q512 -76 624 200Q792 500 792 1024Z" fill="#402211"/>'
     + '<rect x="420" y="300" width="24" height="24" fill="#fff"/><circle cx="600" cy="600" r="60" fill="url(#g)"/>'
     + '<rect x="400" y="800" width="200" height="3" fill="#fff"/>'
     // Backdrop between a crown and pale fur: one side is not a sharp edge.
@@ -240,14 +238,19 @@ test('a portrait drawn on a card is refused, with or without scenery inside', as
     + '<circle cx="512" cy="330" r="170" fill="#a55c32"/><rect x="300" y="540" width="424" height="400" rx="60" fill="#8a1f1f"/></svg>')).png().toBuffer();
   assert.equal(await avatarPreview.cutout(await card('#000000')), null);
   assert.equal(await avatarPreview.cutout(await card('#c79a3a')), null);
-  const hat = await sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>'
-    + '<rect x="370" y="80" width="284" height="200" fill="#222"/><rect x="250" y="270" width="524" height="40" fill="#222"/>'
-    + '<circle cx="512" cy="430" r="150" fill="#a55c32"/><rect x="200" y="600" width="624" height="424" rx="80" fill="#8a1f1f"/></svg>')).png().toBuffer();
+  const figure = extra => sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>' + extra
+    + '<path d="M390 270Q372 170 380 100Q512 60 644 100Q652 170 634 270Z" fill="#222"/><ellipse cx="512" cy="285" rx="250" ry="34" fill="#222"/>'
+    + '<circle cx="512" cy="430" r="150" fill="#a55c32"/><path d="M160 1024Q180 560 512 560Q844 560 864 1024Z" fill="#8a1f1f"/></svg>')).png().toBuffer();
+  const hat = await figure('');
+  // What the live check returned: the figure is right and blocks of the room stay behind it.
+  const room = Array.from({ length: 16 }, (_, i) => '<rect x="' + (120 + (i % 4) * 190) + '" y="' + (120 + (i >> 2) * 170 + (i % 3) * 40)
+    + '" width="230" height="150" fill="rgb(' + (60 + i * 9) + ',90,80)"/>').join('');
+  assert.equal(await avatarPreview.cutout(await figure(room)), null, 'pieces of the room are a background');
   assert.ok(await avatarPreview.cutout(hat), 'a top hat is not a card');
 });
 
-test('the photo request never asks for a poker portrait', async () => {
+test('the photo request asks for a new studio picture, not a card or a cut-out', async () => {
   const { calls } = await run('generate-from-photo');
-  assert.doesNotMatch(calls[0].payload.prompt, /poker portrait/i);
-  assert.match(calls[0].payload.prompt, /Erase everything behind/);
+  assert.doesNotMatch(calls[0].payload.prompt, /poker portrait|cut out|paper|erase/i);
+  assert.match(calls[0].payload.prompt, /pure white studio wall/);
 });
