@@ -1,5 +1,13 @@
 # Resume a Training results sweep
 
+## Verify one production deployment across releases
+
+For a complete scored run while other Hub releases continue, choose **Run workflow** on protected main in **Training Phase 6 Public Certificate**. Select `production-catalog`, leave game IDs empty and recovery unchecked, and supply the full current main SHA and the immutable HTTPS deployment URL reported by the healthy production site.
+
+The planner checks the public site twice and binds the full ten-job matrix to its deployment ID, URL and SHA. The browser opens that production deployment directly, using the same designated Training account, serial pacing and signed results checks. Public artifacts identify the admission site in `admittedOn` and the tested host in `verifiedOrigin`. Later main releases can move the public alias. The evidence applies only to the admitted build.
+
+For each width, require 107 direct results on that deployment, both recovery games and the practice replay. Keep interrupted results separate and check the prior run before requesting missing coverage. Never use earlier-build credits for a single-revision claim. The existing push and individual follow-up modes still verify the public alias during gameplay.
+
 ## Request a complete release certificate
 
 Change the `request` identifier in `.github/training-release-verification.json` in the pull request being released. Keep `suite` set to `full-catalog`. The protected squash commit must introduce the file or change its request identifier relative to its first parent. Formatting edits leave the previous request in place. The certificate waits up to 17 minutes for the public site to serve the protected commit.
