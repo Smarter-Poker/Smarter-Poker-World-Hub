@@ -3,6 +3,9 @@
  * the owner ruled are never settled (alert 461772), so a real refusal looked
  * exactly the same. Those rows are set aside; everything else still fails.
  *
+ * It failed again on 2026-12-28: it asked while the database's own weekly close
+ * was still paying the last clubs, and read "skipped" as money left unpaid.
+ *
  * Runs the real handler. Needs `node --experimental-vm-modules`.
  */
 import test from 'node:test';
@@ -40,7 +43,7 @@ async function run({ rows, settle = () => ({ success: true }), query = {}, faili
       assert.equal(name, 'settle_club_rakeback');
       settled.push(clubId);
       const data = settle(clubId);
-      if (data.success) {
+      if (data.success && !data.skipped) {
         const before = pending.length;
         for (let i = pending.length - 1; i >= 0; i -= 1) if (pending[i].club_id === clubId) pending.splice(i, 1);
         data.periods_settled = before - pending.length;
@@ -109,5 +112,41 @@ test('a read that fails is never taken for nothing owed', async () => {
   const rows = [{ club_id: CLUB, rakeback_amount: 5, period_end: '2026-12-20' }];
   for (const failing of ['clubs', 'rakeback_periods', 'count']) {
     assert.equal((await run({ rows, failing })).code, 500, failing);
+  }
+});
+
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const closeIsRunning = () => ({ success: true, skipped: true, reason: 'already_running' });
+
+test('the week the database is still paying is not a failure', async () => {
+  const { code, body } = await run({
+    rows: [ruled, { club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(1) }],
+    settle: closeIsRunning,
+  });
+  assert.equal(code, 200);
+  assert.equal(body.status, 'weekly_close_running');
+  assert.equal(body.left_to_weekly_close, 1);
+  assert.equal(body.periods_remaining, 1);
+});
+
+test('an older week the close never paid still fails, whatever it answers', async () => {
+  const { code, body } = await run({
+    rows: [
+      { club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(1) },
+      { club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(8) },
+    ],
+    settle: closeIsRunning,
+  });
+  assert.equal(code, 500);
+  assert.equal(body.status, 'incomplete');
+});
+
+test('a skip for any other reason, or a refusal, still fails', async () => {
+  const rows = [{ club_id: CLUB, rakeback_amount: 5, period_end: daysAgo(1) }];
+  for (const settle of [
+    () => ({ success: true, skipped: true, reason: 'something_else' }),
+    () => ({ success: false, error: 'refused' }),
+  ]) {
+    assert.equal((await run({ rows, settle })).code, 500);
   }
 });
