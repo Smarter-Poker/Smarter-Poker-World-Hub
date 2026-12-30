@@ -4197,6 +4197,9 @@ export default function AdminGrowthLeadsConsole() {
 
                         <div style={S.metaRight}>
                           <strong style={{ color: '#f8fafc' }}>{`@${lead.author_handle}`}</strong>
+                          <Link prefetch={false} style={S.navLink} href={`/admin/venue-reports?inviteKind=social&inviteId=${encodeURIComponent(lead.id)}#organizer-invites`}>
+                            Prepare Organizer Invitation
+                          </Link>
                           {locationStr ? <span style={S.geoBadge}>{locationStr}</span> : null}
                           {lead.matched_venue_name ? (
                             <span style={S.venueBadge}>{`Local Room: ${lead.matched_venue_name}`}</span>
@@ -4728,6 +4731,9 @@ export default function AdminGrowthLeadsConsole() {
                               <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
                                 {[row.city, row.state].filter(Boolean).join(', ') || '-'}
                               </div>
+                              <Link prefetch={false} style={S.navLink} href={`/admin/venue-reports?inviteKind=lead&inviteId=${encodeURIComponent(row.id)}#organizer-invites`}>
+                                Prepare Organizer Invitation
+                              </Link>
                               {matchedVenue ? (
                                 <span style={{ ...S.venueBadge, display: 'inline-block', marginTop: 4 }}>
                                   {`Venue: ${matchedVenue}`}
@@ -5191,6 +5197,11 @@ export default function AdminGrowthLeadsConsole() {
                             >
                               {copiedKey === copyKey ? 'Copied Claim Link' : 'Copy Outreach Link'}
                             </button>
+                            {room.venueId && !room.isClaimed && !room.commanderEnabled ? (
+                              <Link prefetch={false} style={S.navLink} href={`/admin/venue-reports?inviteKind=venue&inviteId=${encodeURIComponent(room.venueId)}#organizer-invites`}>
+                                Prepare Organizer Invitation
+                              </Link>
+                            ) : null}
                           </td>
                         </tr>
                       );

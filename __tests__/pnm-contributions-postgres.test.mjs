@@ -234,6 +234,114 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
       assert.equal((await db.query('SELECT is_claimed FROM poker_venues WHERE id=2')).rows[0].is_claimed,false);
       assert.equal(Number((await db.query('SELECT count(*) FROM pnm_contribution_operations WHERE request_id=$1',[id])).rows[0].count),0);
     });
+    await t.test('organizer proof, owner grant and Commander reservation are bound and replay-safe',async()=>{
+      await db.query(`
+        CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz DEFAULT now(),deleted_at timestamptz,banned_until timestamptz);
+        ALTER TABLE profiles ADD COLUMN status text DEFAULT 'active';
+        ALTER TABLE poker_venues ADD COLUMN IF NOT EXISTS is_sandbox boolean;
+        CREATE TABLE commander_staff(venue_id integer,user_id uuid,linked_user_id uuid,role text,is_active boolean);
+        CREATE TABLE commander_subscriptions(venue_id integer,owner_id uuid,features jsonb);
+        CREATE TABLE commander_home_groups(id uuid,owner_id uuid,is_active boolean,name text,city text,state text,default_game_type text,default_stakes text,frequency text);
+        CREATE TABLE growth_social_leads(id uuid,city text,state text,vertical text,status text,matched_venue_slug text,author_handle text,matched_venue_name text,extracted_email text,captured_lead_id uuid);
+        CREATE TABLE growth_captured_leads(id uuid,email text,organization_name text,vertical text,city text,state text,postal_code text,preferred_game text,table_count integer,converted_user_id uuid,converted_at timestamptz,roster_quarantined_at timestamptz,triage_status text);
+        CREATE TABLE pnm_game_sources(id uuid,enabled boolean);
+        CREATE TABLE pnm_game_imports(id uuid,source_id uuid,name text,city text,state text,country text,game_type text,stakes text,frequency text,status text,expires_at timestamptz);
+        CREATE TABLE pnm_game_requests(listing_id uuid,reporter_id uuid,action text,reason text);
+        INSERT INTO poker_venues(id,name,city,state,venue_type,is_active) VALUES(3,'Club Example','Austin','TX','poker_club',true);
+      `);
+      await db.query("INSERT INTO auth.users(id,email) VALUES ($1,'owner@example.invalid'),($2,'staff@example.invalid'),($3,'other@example.invalid')",[actor,staff,stranger]);
+      await db.query(readFileSync(path.join(root,'supabase/migrations/20261230193509_organizer_invitations.sql'),'utf8'));
+      const call=(op,args,c=db)=>invoke('service_role',null,'organizer_invite_'+op,args,c);
+      const issue={action:'issue',id:'3',email:'owner@example.invalid',kind:'venue',verified:true,evidence:'Designated owner independently verified',hash:'a'.repeat(64),requestId:randomUUID()};
+      const details={confirmed:true,name:'Fixture Owner',phone:'+1 555 010 1000'};
+      for(const role of ['anon','authenticated']){
+        await assert.rejects(invoke(role,staff,'organizer_invite_staff',[staff,issue]),denied('42501'));
+        await assert.rejects(invoke(role,actor,'organizer_invite_setup',[randomUUID(),actor]),denied('42501'));
+      }
+      await assert.rejects(call('staff',[actor,issue]),denied('42501'));
+      const issued=await call('staff',[staff,issue]);
+      assert.deepEqual(await call('staff',[staff,issue]),issued);
+      const list=await call('staff',[staff,{action:'list',kind:'venue',q:'3'}]);
+      assert.equal(list.rows[0].invitation.id,issued.id);
+      assert.ok(!JSON.stringify(list).includes(issue.hash));
+      await assert.rejects(call('staff',[staff,{...issue,requestId:randomUUID(),hash:'b'.repeat(64)}]),denied('23505'));
+      const id=issued.id;
+      assert.equal(await call('redeem',[id,stranger,issue.hash,details]),null);
+      assert.equal(await call('redeem',[id,actor,null,details]),null);
+      assert.equal(await call('redeem',[id,actor,'c'.repeat(64),details]),null);
+      assert.equal((await call('redeem',[id,actor,issue.hash,null])).status,'pending');
+      await assert.rejects(call('redeem',[id,actor,issue.hash,{...details,confirmed:false}]),denied('22023'));
+      const other=await client();
+      const both=await Promise.all([db,other].map(c=>call('redeem',[id,actor,issue.hash,details],c)));
+      assert.equal(both[0].status,'accepted');assert.deepEqual(both[0],both[1]);
+      assert.equal((await call('redeem',[id,actor,null,null])).status,'accepted');
+      assert.equal((await db.query("SELECT count(*) n FROM venue_managers WHERE venue_id=3 AND is_active")).rows[0].n,'1');
+      assert.equal((await db.query("SELECT owner_id FROM social_pages WHERE linked_entity_id='3'")).rows[0].owner_id,actor);
+      await assert.rejects(call('staff',[staff,{action:'revoke',id}]),denied('PT409'));
+      assert.equal(await call('setup',[id,stranger]),null);
+      const started=await Promise.all([db,other].map(c=>call('begin',[id,actor],c)));
+      assert.equal(started.filter(Boolean).length,1);
+      assert.equal(started.find(Boolean).venueId,3);
+      assert.equal(await call('finish',[id,actor,3]),false);
+      await db.query('INSERT INTO commander_staff VALUES(3,$1,$1,\'owner\',true)',[actor]);
+      await db.query("INSERT INTO commander_subscriptions VALUES(3,$1,'{}')",[actor]);
+      assert.equal(await call('finish',[id,actor,3]),true);
+      assert.equal((await call('setup',[id,actor])).completedVenueId,3);
+      assert.equal(await call('begin',[id,actor]),null);
+      assert.equal(await call('finish',[id,actor,null]),false);
+      const lead=randomUUID();
+      await db.query("INSERT INTO growth_captured_leads(id,email,organization_name,vertical) VALUES ($1,'owner@example.invalid','League','charities')",[lead]);
+      const leadIssue={...issue,id:lead,kind:'lead',hash:'d'.repeat(64),requestId:randomUUID()};
+      const old=await call('staff',[staff,leadIssue]);
+      await call('staff',[staff,{action:'revoke',id:old.id}]);
+      assert.equal(await call('redeem',[old.id,actor,leadIssue.hash,details]),null);
+      const fresh=await call('staff',[staff,{...leadIssue,hash:'e'.repeat(64),requestId:randomUUID()}]);
+      await db.query("UPDATE organizer_invitations SET expires_at=now()-interval '1 second' WHERE id=$1",[fresh.id]);
+      assert.equal(await call('redeem',[fresh.id,actor,'e'.repeat(64),details]),null);
+      const retry=await call('staff',[staff,{...leadIssue,hash:'f'.repeat(64),requestId:randomUUID()}]);
+      assert.equal((await call('redeem',[retry.id,actor,'f'.repeat(64),details])).status,'accepted');
+      assert.equal((await call('begin',[retry.id,actor])).tier,'charity');
+      assert.equal(await call('finish',[retry.id,actor,null]),true);
+      const group=randomUUID(), ad=randomUUID(), sourceId=randomUUID(), social=randomUUID();
+      await db.query("INSERT INTO commander_home_groups VALUES ($1,$2,true,'Private Group','Austin','TX','PLO','1/2','weekly')",[group,actor]);
+      await db.query("INSERT INTO growth_social_leads(id,vertical,status,author_handle) VALUES ($1,'poker_clubs','found','club'),(gen_random_uuid(),'online_players','found','player')",[social]);
+      await db.query("INSERT INTO pnm_game_sources VALUES ($1,true)",[sourceId]);
+      await db.query("INSERT INTO pnm_game_imports VALUES ($1,$2,'Unclaimed','Austin','TX','US','NLH','1/2','weekly','published',now()+interval '2 days')",[ad,sourceId]);
+      const {staffOperation,organizerOperation}=await import('../src/lib/poker-near-me/organizerInviteServer.mjs');
+      const rpc={rpc:async(name,args)=>({data:await invoke('service_role',null,name,Object.values(args))})};
+      for(const [kind,key] of [['import',ad],['social',social],['group',group]]){
+        const page=await staffOperation(rpc,staff,'GET',{kind,q:key});
+        assert.equal(page.body.rows[0].id,key);
+        const action={...issue,kind,id:key,requestId:randomUUID(),code:randomUUID().replaceAll('-','').repeat(2)};
+        const response=await staffOperation(rpc,staff,'POST',action);
+        assert.equal(response.status,200);
+        const link=new URL(response.body.link);
+        const request={id:link.searchParams.get('organizer'),proof:link.hash.slice(7),action:'accept',...details};
+        assert.equal((await organizerOperation(rpc,stranger,request)).status,403);
+        if(kind==='social'){
+          await db.query("UPDATE growth_social_leads SET status='suppressed' WHERE id=$1",[key]);
+          await assert.rejects(organizerOperation(rpc,actor,request),denied('PT409'));
+          continue;
+        }
+        const accepted=await organizerOperation(rpc,actor,request);
+        assert.equal(accepted.status,200); assert.equal(accepted.body.status,'accepted');
+        assert.equal(accepted.body.nextUrl,'https://commander.smarter.poker/commander/register?organizer='+request.id);
+        assert.ok(!JSON.stringify(accepted.body).includes(request.proof));
+        if(kind==='group'){
+          assert.equal((await call('begin',[request.id,actor])).tier,'home_game');
+          await db.query("INSERT INTO poker_venues(id,name,city,state,venue_type,is_active,is_suppressed,home_group_id,is_claimed,claimed_by) VALUES(4,'Private','Austin','TX','home_game',true,true,$1,true,$2)",[group,actor]);
+          await db.query("INSERT INTO commander_staff VALUES(4,$1,$1,'owner',true)",[actor]);
+          await db.query("INSERT INTO commander_subscriptions VALUES(4,$1,jsonb_build_object('organizer_invite_id',$2::text))",[actor,request.id]);
+          assert.equal(await call('finish',[request.id,actor,4]),true);
+          await db.query("UPDATE commander_home_groups SET owner_id=$1 WHERE id=$2",[stranger,group]);
+          assert.equal(await call('setup',[request.id,actor]),null);
+        }else{
+          assert.equal((await db.query("SELECT count(*) n FROM pnm_game_requests WHERE listing_id=$1 AND reporter_id=$2",[ad,actor])).rows[0].n,'1');
+          await db.query("UPDATE pnm_game_sources SET enabled=false");
+          assert.equal(await call('setup',[request.id,actor]),null);
+        }
+      }
+    });
     await t.test('revoke removes only claim-derived grant; independent permission and evidence remain',async()=>{
       await db.query("INSERT INTO venue_managers(venue_id,user_id,role,can_edit_games,can_edit_info,is_active) VALUES(1,$1,'staff',false,true,true)",[actor]);
       const current=(await db.query('SELECT updated_at::text FROM venue_claims WHERE id=$1',[claim.claim.id])).rows[0].updated_at;

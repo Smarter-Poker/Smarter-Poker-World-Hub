@@ -34,6 +34,9 @@
     "pages/api/admin/execute-sql.js": {
       "LIMITS.write": "Sized for one staff member on an admin page saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/admin/organizer-invites.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for an MFA-verified staff member searching 20 records at a time and manually issuing or revoking one invitation. 120 reads and 30 writes per minute, with no per-row requests."
+    },
     "pages/api/admin/game-discovery.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one staff member paging feeds and reviewing sources manually. LIMITS.read allows 120 reads per minute and LIMITS.write allows 30 updates including search status and preview. A separate shared quota limits paid searches."
     },
@@ -1379,6 +1382,9 @@
     },
     "pages/api/public/venue/[id]/reviews.js": {
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/public/venue/organizer-invite.js": {
+      "LIMITS.write": "Sized for one signed-in organizer previewing and accepting a private invitation, including status rechecks. 30 requests per minute without polling."
     },
     "pages/api/public/venue/claim.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for signed-out visitors and link previews (counted by address) reading or saving or sending; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
