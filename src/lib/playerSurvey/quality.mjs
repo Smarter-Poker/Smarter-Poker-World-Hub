@@ -97,7 +97,7 @@ export function consistencyFlags(answers) {
   const flags = [];
   const age = answers.age_range;
   const birth = answers.birth_year;
-  if (age && birth && AGE_BIRTH[age] && AGE_BIRTH[age] !== birth) {
+  if (age && birth && birth !== 'prefer_not' && AGE_BIRTH[age] && AGE_BIRTH[age] !== birth) {
     flags.push('age_birth_mismatch');
   }
   const years = answers.years_playing;
@@ -296,7 +296,10 @@ export function sanitizeValue(question, value) {
 export function isWholeAnswer(question, value) {
   const kept = sanitizeValue(question, value);
   if (kept === null) return false;
-  if (question.type === 'multi') return Array.isArray(value) && kept.length === value.length;
+  if (question.type === 'multi') {
+    return Array.isArray(value) && kept.length === value.length
+      && (!kept.includes('prefer_not') || kept.length === 1);
+  }
   if (question.type === 'grid') {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
       && Object.keys(kept).length === Object.keys(value).length;

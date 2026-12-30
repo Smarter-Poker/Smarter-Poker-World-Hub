@@ -20,6 +20,7 @@ import {
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
 import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 import { readVipMemberHistory } from '../../../src/lib/store/vipMemberHistory.mjs';
+import { evaluateVipCancelEligibility } from '../../../src/lib/store/vipPurchaseGuards.mjs';
 
 import Stripe from 'stripe';
 import { readVipMemberBilling } from '../../../src/lib/store/vipMemberBilling.mjs';
@@ -212,6 +213,9 @@ export default async function handler(req, res) {
     // Their billing deadline is distinct from any remaining profile access.
     const settlingCard = !isCardSubscription && settlingCardStatus ? settlingRow : null;
     const cancelAtPeriodEnd = Boolean((settlingCard || subscription)?.cancel_at_period_end);
+    const cancelEligibility = evaluateVipCancelEligibility({
+      activatedAt: (settlingCard || subscription)?.created_at,
+    });
     const menuOffer = resolveVipMenuOffer({
           isLifetime,
           activeCardStatus: isCardSubscription ? subscription?.status || null : null,
@@ -257,7 +261,10 @@ export default async function handler(req, res) {
         cancelAtPeriodEnd,
         recurring: !isLifetime && isCardSubscription,
         canSwitch: !isLifetime && isCardSubscription && !cancelAtPeriodEnd && ['monthly', 'yearly'].includes(tier),
-        canCancel: !isLifetime && (isCardSubscription || Boolean(settlingCard)) && !cancelAtPeriodEnd,
+        canCancel: !isLifetime && (isCardSubscription || Boolean(settlingCard)) && !cancelAtPeriodEnd && cancelEligibility.eligible,
+        cancelableAt: cancelEligibility.cancelableAt,
+        cancelLockDaysRemaining: cancelEligibility.daysRemaining,
+        cancelMinActiveDays: cancelEligibility.minActiveDays,
         partial: Boolean(subscriptionResult.error || settlingResult.error),
         ...(history ? { history } : {}),
         billingPending: ['incomplete', 'paused'].includes(settlingCardStatus),

@@ -962,6 +962,12 @@ export default function VipManagePage() {
                 {cancelControl}
               </div>
             )}
+            {accountView.status === 'ready' && membership.recurring && !membership.cancelAtPeriodEnd && !membership.canCancel && membership.cancelableAt && (
+              <p className={m.notice}>
+                VIP Memberships Can Be Canceled Anytime After The First 10 Days Of Activation (Available{' '}
+                {formatDate(membership.cancelableAt)}).
+              </p>
+            )}
             {membership.recurring && (
               <p className={m.finePrint}>
                 Plan Changes And Cancellations Require Your Verified Session. Cancellation Takes

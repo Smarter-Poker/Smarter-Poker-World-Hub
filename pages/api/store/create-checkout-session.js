@@ -2555,7 +2555,7 @@ export default async function handler(req, res) {
           }
         }
 
-        const { data: claim, error: claimError } = await getSupabase().rpc(
+        let { data: claim, error: claimError } = await getSupabase().rpc(
           'claim_vip_subscription_checkout',
           {
             p_user_id: user.id,
@@ -2664,11 +2664,41 @@ export default async function handler(req, res) {
               },
             });
           }
+          // Orphaned initializing claim recovery (2026-12-30, HELP-6B3C0CFA):
+          // If a prior invocation died after inserting state='initializing' with
+          // session_id=NULL (65m lease) AND Stripe itself just confirmed zero open
+          // VIP checkout sessions for this customer, release the dead claim once
+          // it is >60s old and re-acquire cleanly via claim_vip_subscription_checkout.
+          if (claim?.state === 'conflict' && openSubscriptionSessions.length === 0) {
+            const staleCutoffIso = new Date(Date.now() - 60_000).toISOString();
+            const { data: releasedStale, error: staleReleaseErr } = await getSupabase()
+              .from('vip_subscription_checkout_claims')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('state', 'initializing')
+              .is('session_id', null)
+              .lte('updated_at', staleCutoffIso)
+              .select('request_id');
+            if (!staleReleaseErr && Array.isArray(releasedStale) && releasedStale.length === 1) {
+              const { data: retryClaim, error: retryClaimError } = await getSupabase().rpc(
+                'claim_vip_subscription_checkout',
+                {
+                  p_user_id: user.id,
+                  p_request_id: checkoutRequestId,
+                  p_intent_hash: checkoutIntentHash,
+                  p_lease_seconds: VIP_SUBSCRIPTION_INITIAL_LEASE_SECONDS,
+                }
+              );
+              if (retryClaimError) throw retryClaimError;
+              claim = retryClaim;
+            }
+          }
+
           // An initializing response for the same request and intent is
           // ours. Continue with the same Stripe idempotency key so a
           // lost create response can be recovered immediately. A
           // different request is returned by the RPC as `conflict`.
-          if (claim?.state !== 'initializing') {
+          if (!claim?.claimed && claim?.state !== 'initializing') {
             return res.status(409).json({
               success: false,
               error: {

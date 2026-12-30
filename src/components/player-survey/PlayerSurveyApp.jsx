@@ -361,7 +361,6 @@ export default function PlayerSurveyApp() {
         </div>
         <fieldset key={question.id} disabled={busy} className={styles.step} aria-labelledby="survey-prompt">
           <h2 id="survey-prompt" ref={prompt} tabIndex={-1}>{question.prompt}</h2>
-          {question.optional && <p>You May Choose Prefer Not To Say.</p>}
           <SurveyAnswer question={question} country={session.answers?.country} value={answer} onChange={(next) => {
             if (soundEnabled && !['open', 'text'].includes(question.type)) synthAudio.play('button_click');
             setDraft(next);
