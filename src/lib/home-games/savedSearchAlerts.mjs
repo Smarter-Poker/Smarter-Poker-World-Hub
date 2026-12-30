@@ -21,6 +21,7 @@
 //     the alert gate). This file sends group ids and fingerprints only.
 import { featureOn } from './featureSwitches.mjs';
 import { discoverHomeGames } from './discoverServer.mjs';
+import { withoutBlockedHosts } from './playerBlocks.server.mjs';
 import { alertBlocker, discoveryParams, savedSearchMatches, freshOpenMatches, matchFingerprint, DISCOVERY_PAGE_SIZE } from './savedSearchMatch.mjs';
 
 /** At most this many due searches are claimed by one dispatcher run. */
@@ -74,7 +75,10 @@ async function checkOne(db, claim, discover, now) {
   // A search that cannot be checked from here (it should not have alerts on)
   // releases its claim with nothing to announce.
   if (!alertBlocker(value, location)) {
-    const { groups } = await readListedGroups(db, discoveryParams(value, location), discover);
+    const listed = await readListedGroups(db, discoveryParams(value, location), discover);
+    // Nobody is told about a game whose host is on either side of a block with
+    // them. An unreadable block list fails this check, and it is due again later.
+    const groups = await withoutBlockedHosts(db, claim.owner_id, listed.groups);
     const rows = savedSearchMatches(value, groups, { location, now });
     const found = freshOpenMatches(rows, claim.seen_marks);
     more = found.length > SWEEP_MAX_FRESH;

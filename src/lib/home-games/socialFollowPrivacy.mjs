@@ -19,7 +19,7 @@ export async function homeGameFollowContext(supabase, page, userId, { venue = fa
   const active = group?.is_active === true;
   const owner = Boolean(userId && group?.owner_id === userId);
   const approved = active && (owner || member?.status === 'approved');
-  return { homeGame: true, active, approved,
+  return { homeGame: true, active, approved, ownerId: group?.owner_id || null,
     staff: approved && (owner || ['owner', 'admin', 'co_host'].includes(member?.role)),
     ...(venue ? { group } : {}),
     public: active && !homeListingHidden(page) && group?.is_private === false

@@ -11,6 +11,8 @@ import ImportedHomeGames from '../../src/components/home-games/ImportedHomeGames
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import HostReliabilityChip from '../../src/components/home-games/HostReliabilityChip';
+import { viewerHeaders } from '../../src/lib/home-games/viewerHeaders.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -238,6 +240,7 @@ function HomeGameCard({ planning, game, onCamera, venue, onNavigate, onFavorite,
             </div>
 
             {reasons.length > 0 && <p className="hgd-card__reasons"><strong>Why This Fits:</strong> {reasons.join(' · ')}</p>}
+            <HostReliabilityChip reliability={venue.host_reliability} />
             <NightBadges game={game} compact onCamera={onCamera} />
             <footer className="hgd-card__footer">
                 <div className="hgd-card__stats">
@@ -441,7 +444,7 @@ export default function HomeGamesPage() {
                 params.set('offset', String(offset));
                 const response = await fetch(
                     `/api/public/home-games/discover?${params.toString()}`,
-                    { signal: ac.signal, credentials: 'omit', cache: 'no-store' },
+                    { signal: ac.signal, credentials: 'omit', cache: 'no-store', headers: viewerHeaders() },
                 );
                 const json = await response.json();
                 if (ac.signal.aborted) return;
@@ -471,7 +474,7 @@ export default function HomeGamesPage() {
                 // destination from the shared builder. VenueMap's popup reads
                 // it; without it the popup went to /hub/venues/<uuid> while
                 // the marker handler used slug/club_code.
-                const adapted = uniqueRows.map(g => ({ ...directoryRow(g), detailUrl: homeGameUrl(g) }));
+                const adapted = uniqueRows.map(g => ({ ...directoryRow(g), detailUrl: homeGameUrl(g), host_reliability: g.host_reliability }));
                 setVenues(adapted);
                 setLoadError('');
                 setLoading(false);

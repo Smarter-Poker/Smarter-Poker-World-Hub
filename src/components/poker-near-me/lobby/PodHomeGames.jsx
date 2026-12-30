@@ -15,11 +15,13 @@
 
 import ImportedHomeGames from '../../home-games/ImportedHomeGames';
 import LookingForGame from '../../home-games/LookingForGame';
+import { coarsePoint } from '../../../lib/home-games/savedSearchMatch.mjs';
 import { readReturnedRequest } from '../../../lib/home-games/localInterest.mjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
 import { listingFields, useNightDirectory, NightBadges } from '../../home-games/NightDirectory';
+import { viewerHeaders } from '../../../lib/home-games/viewerHeaders.mjs';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
 import { daysBetweenIsoDates, isoDateInTimeZone, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
@@ -194,7 +196,7 @@ export default function PodHomeGames({
     const params = new URLSearchParams(request.params);
     params.set('offset', String(offset));
     try {
-      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0);
+      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0, viewerHeaders());
       if (requestRef.current !== request) return;
       if (!Array.isArray(data?.groups) || data.success === false) throw new Error('Invalid discover response');
       const pagination = data.pagination;
@@ -267,8 +269,9 @@ export default function PodHomeGames({
     // and it must not be silently intersected with the user's own location.
     const hasExplicitScope = (hgState && hgState !== 'all') || !!(hgSearch && hgSearch.trim());
     if ((!hasExplicitScope || manual) && userLocation?.lat != null && userLocation?.lng != null) {
-      params.set('lat', String(userLocation.lat));
-      params.set('lng', String(userLocation.lng));
+      // Home Games never needs a player's exact position.
+      const near = coarsePoint(userLocation);
+      if (near) { params.set('lat', String(near.lat)); params.set('lng', String(near.lng)); }
       // Sparse listings use the widest PNM radius until the player chooses one.
       const parsedRadius = parseInt(manual ? filters.radius || 50 : filters.hgRadius, 10);
       params.set('radius_miles', String(!parsedRadius || isNaN(parsedRadius) ? 150 : Math.min(parsedRadius, 150)));

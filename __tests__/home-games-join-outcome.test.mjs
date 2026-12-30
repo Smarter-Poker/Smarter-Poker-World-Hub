@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../src/lib/home-games/joinOutcome.mjs';
 import * as followPrivacy from '../src/lib/home-games/socialFollowPrivacy.mjs';
+import * as playerBlocks from '../src/lib/home-games/playerBlocks.server.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -185,6 +186,7 @@ test('actual follow route prevents cross-user preferences and private-parent fol
       if (name.endsWith('apiErrorHandler')) return { reportApiError: () => {} };
       if (name.endsWith('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
       if (name.endsWith('socialFollowPrivacy.mjs')) return followPrivacy;
+      if (name.endsWith('playerBlocks.server.mjs')) return playerBlocks;
       if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
       throw new Error(`Unexpected follow dependency ${name}`);
     }, module, module.exports);

@@ -22,8 +22,17 @@ const inflight = {};
 /**
  * Fetch with in-memory cache + TTL. Prevents duplicate requests
  * and evicts stale entries to avoid memory leaks.
+ *
+ * A request with `headers` is one player's own answer: it is never read from,
+ * stored in or shared through this cache, which knows an answer only by its URL.
  */
-export function cachedFetch(url, ttl = API_CACHE_TTL) {
+export function cachedFetch(url, ttl = API_CACHE_TTL, headers = null) {
+  if (headers && Object.keys(headers).length) {
+    return fetch(url, { headers, cache: 'no-store' }).then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+  }
   const now = Date.now();
   if (apiCache[url] && (now - apiCache[url].time) < ttl) {
     return Promise.resolve(apiCache[url].data);

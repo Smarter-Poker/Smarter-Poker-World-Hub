@@ -160,6 +160,7 @@ function screen({ searches = [], paused = false, device = {}, props = {} } = {})
       if (specifier.endsWith('/featureSwitches.mjs')) return switches;
       if (specifier.endsWith('/amenityFilters.mjs')) return amenityFilters;
       if (specifier.endsWith('/listingOptions.mjs')) return listingOptions;
+      if (specifier.endsWith('/viewerHeaders.mjs')) return { viewerHeaders: (base) => base };
       if (specifier.endsWith('/inBatches.mjs')) return { idBatches: (ids) => [ids] };
       if (specifier.endsWith('/VerifiedHostBadge')) return { __esModule: true, default: () => null };
       if (specifier.endsWith('/LobbyPodConsole')) return { LobbyPodAction: pass('button'), LobbyPodPanel: pass('section'), LobbyPodField: pass('label') };

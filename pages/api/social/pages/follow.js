@@ -12,6 +12,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { homeGameFollowContext, publicHomeGameFollowPage } from '../../../../src/lib/home-games/socialFollowPrivacy.mjs';
+import { playersBlocked } from '../../../../src/lib/home-games/playerBlocks.server.mjs';
 
 const SOCIAL_FOLLOWED_PAGE_SELECT = 'id, slug, name, page_type, category, description, avatar_url, cover_url, is_public, is_verified, owner_id, follower_count, member_count, post_count, location_city, location_state, location_country, website, linked_venue_id, linked_entity_type, linked_entity_id, created_at, listing_paused:metadata->home_listing->paused';
 
@@ -175,7 +176,8 @@ export default async function handler(req, res) {
           if (homeContext.homeGame && (pageResult.data.is_public !== true || pageResult.data.metadata?.home_listing?.paused === true)) {
               return res.status(404).json({ success: false, error: 'Home Game Not Found' });
           }
-          if (homeContext.homeGame && (!homeContext.active || homeContext.denied)) {
+          if (homeContext.homeGame && (!homeContext.active || homeContext.denied
+              || await playersBlocked(getSupabase(), user_id, [homeContext.ownerId]))) {
               return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
           }
 

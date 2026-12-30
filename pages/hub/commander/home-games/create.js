@@ -63,6 +63,7 @@ import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
+import { PaymentWordingWarning } from '../../../../src/components/home-games/PaymentSafetyNotice';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -1105,6 +1106,7 @@ function SetupWizard({owner}) {
                   />
                 </div>
                 {listingProblem && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
+                <PaymentWordingWarning texts={[formData.name, formData.description]} />
               </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
