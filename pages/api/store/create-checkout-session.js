@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import Stripe from 'stripe';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { noteRefusal } from '../../../src/lib/rateLimitRefusals.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
@@ -25,6 +26,8 @@ import {
 import {
   VIP_INTRO_CHECKOUT_LIMITS,
   VIP_INTRO_OFFER,
+  formatVipIntroCheckoutLimitMessage,
+  vipIntroCheckoutRetryAfterSeconds,
   vipIntroCouponMismatch,
   vipIntroCouponParams,
   vipIntroOfferAppliesToPlan,
@@ -2650,6 +2653,11 @@ export default async function handler(req, res) {
               .lte('updated_at', staleCutoffIso)
               .select('request_id');
             if (!staleReleaseErr && Array.isArray(releasedStale) && releasedStale.length === 1) {
+              console.warn('[Checkout] Recovered orphaned initializing VIP subscription claim', {
+                userId: user.id,
+                releasedRequestId: releasedStale[0]?.request_id || null,
+                newRequestId: checkoutRequestId,
+              });
               const { data: retryClaim, error: retryClaimError } = await getSupabase().rpc(
                 'claim_vip_subscription_checkout',
                 {
@@ -2763,12 +2771,25 @@ export default async function handler(req, res) {
                 },
               });
             }
-            res.setHeader('Retry-After', String(VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds));
+            const retryAfterSeconds = vipIntroCheckoutRetryAfterSeconds();
+            noteRefusal(
+              '/api/store/create-checkout-session',
+              'vip-intro-checkout-v2',
+              {},
+              {
+                referer: req.headers?.referer,
+                signedIn: true,
+                account: user.id,
+              }
+            );
+            res.setHeader('Retry-After', String(retryAfterSeconds));
             return res.status(429).json({
               success: false,
+              retryAfterSeconds,
               error: {
                 code: 'VIP_INTRO_CHECKOUT_LIMIT',
-                message: 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.',
+                message: formatVipIntroCheckoutLimitMessage(retryAfterSeconds),
+                retryAfterSeconds,
               },
             });
           }
@@ -3385,6 +3406,15 @@ export default async function handler(req, res) {
           // Stripe may already own an open payable session. Keep the
           // database claim so a Diamond purchase cannot pass the mutex
           // while this same idempotent request is being recovered.
+          console.warn(
+            '[Checkout] Preserving initializing VIP subscription claim after ambiguous Stripe create failure',
+            {
+              userId: user.id,
+              requestId: checkoutRequestId,
+              errorType: sessionError?.type || null,
+              errorCode: sessionError?.code || null,
+            }
+          );
           sessionError.checkoutRetryable = true;
           sessionError.preserveSubscriptionClaim = true;
         }

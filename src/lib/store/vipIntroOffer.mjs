@@ -162,6 +162,38 @@ export const VIP_INTRO_CHECKOUT_LIMITS = Object.freeze({
   network: Object.freeze({ max: 20, windowSeconds: 24 * 60 * 60 }),
 });
 
+/**
+ * Remaining seconds until the current fixed UTC window rolls over for
+ * `check_rate_limit_strict`, clamped to [1, windowSeconds].
+ */
+export function vipIntroCheckoutRetryAfterSeconds(
+  nowMs = Date.now(),
+  windowSeconds = VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds
+) {
+  const win = Math.max(1, Math.trunc(Number(windowSeconds) || 86400));
+  const nowSec = Math.floor((Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000);
+  const elapsed = ((nowSec % win) + win) % win;
+  const remaining = win - elapsed;
+  return remaining >= 1 && remaining <= win ? remaining : win;
+}
+
+/**
+ * Truthful player-facing copy for 429 VIP_INTRO_CHECKOUT_LIMIT based on the
+ * actual seconds remaining in the current UTC rate-limit window.
+ */
+export function formatVipIntroCheckoutLimitMessage(retryAfterSeconds) {
+  const secs = Math.max(1, Math.trunc(Number(retryAfterSeconds) || 0));
+  if (secs <= 3600) {
+    const mins = Math.max(1, Math.ceil(secs / 60));
+    return `Too Many VIP Checkout Attempts. Please Try Again In About ${mins} ${mins === 1 ? 'Minute' : 'Minutes'}.`;
+  }
+  if (secs < 18 * 3600) {
+    const hours = Math.max(1, Math.ceil(secs / 3600));
+    return `Too Many VIP Checkout Attempts Today. Please Try Again In About ${hours} ${hours === 1 ? 'Hour' : 'Hours'}.`;
+  }
+  return 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.';
+}
+
 /* ------------------------------------------------------------------------
    PLAN SWITCHES DURING THE $1 MONTH.
 
