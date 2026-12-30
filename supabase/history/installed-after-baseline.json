@@ -3757,6 +3757,12 @@
       "sha256": "58abd97ac7624c505a26e795e251ba8396dcdffd2a366a3509e8fd21dc459cd2",
       "installedVersion": "20261230220439",
       "installedName": "pnm_new_room_schedule_sources"
+    },
+    {
+      "path": "supabase/migrations/20261230220800_poker_growth_autonomous_scale_phase13.sql",
+      "sha256": "4fbe0b08b937b6ca0c0f6c0bd183972e2a209010156b549772a116a19f6978c0",
+      "installedVersion": "20261230220800",
+      "installedName": "poker_growth_autonomous_scale_phase13"
     }
   ]
 }

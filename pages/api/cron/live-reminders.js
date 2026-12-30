@@ -336,8 +336,24 @@ async function growthHarvesterHandler(req, res) {
           autoScrapedCount: Number(summary.autonomousScrape?.totalScanned || 0),
           autoEmailsExtracted: Number(summary.autonomousScrape?.totalEmailsExtracted || 0),
           autoQueuedCount: Number(summary.autonomousScrape?.totalQueuedForOutreach || 0),
+          autoMissingWebsitesResolved: Number(
+            summary.autonomousScrape?.missingWebsitesResolved?.resolvedCount ||
+              summary.autonomousScrape?.missingWebsitesResolved ||
+              0
+          ),
+          autoSeriesCrawledCount: Number(summary.autonomousScrape?.series?.scanned || 0),
+          autoProPublicaQueuedCount: Number(
+            summary.autonomousScrape?.proPublica?.queuedCount ||
+              summary.autonomousScrape?.propublicaCharities?.queuedCount ||
+              0
+          ),
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
+          autoHealedScannerUnsubsCount: Number(
+            summary.autonomousOutreach?.healedFalseUnsubscribes ||
+              summary.autonomousOutreach?.healedScannerUnsubsCount ||
+              0
+          ),
         },
       });
     }
@@ -903,8 +919,39 @@ async function growthIngestHandler(req, res) {
       const validExtractedWebsite = rawExtractedWebsite
         ? ingestSanitizeHttpUrl(rawExtractedWebsite, 500)
         : null;
+      const rawAltEmails = Array.isArray(item.alternateEmails || item.alternate_emails)
+        ? item.alternateEmails || item.alternate_emails
+        : [];
+      const validAlternateEmails = rawAltEmails
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter(
+          (e) =>
+            e &&
+            e !== validExtractedEmail &&
+            typeof growthLifecycle.isEligibleScrapedOutreachEmail === 'function' &&
+            growthLifecycle.isEligibleScrapedOutreachEmail(e, { sourceMethod: 'mailto' })
+        )
+        .slice(0, 4);
+      const rawPhoneE164 = String(item.phoneE164 || item.phone_e164 || '').trim();
+      const validFacebookUrl = item.facebookUrl || item.facebook_url
+        ? ingestSanitizeHttpUrl(String(item.facebookUrl || item.facebook_url), 300)
+        : null;
+      const validInstagramUrl = item.instagramUrl || item.instagram_url
+        ? ingestSanitizeHttpUrl(String(item.instagramUrl || item.instagram_url), 300)
+        : null;
+      const validContactFormUrl = item.contactFormUrl || item.contact_form_url
+        ? ingestSanitizeHttpUrl(String(item.contactFormUrl || item.contact_form_url), 400)
+        : null;
+      const extraSyncContactMeta = {
+        alternateEmails: validAlternateEmails,
+        phoneE164: /^\+1[2-9]\d{9}$/.test(rawPhoneE164) ? rawPhoneE164 : null,
+        facebookUrl: validFacebookUrl,
+        instagramUrl: validInstagramUrl,
+        contactFormUrl: validContactFormUrl,
+      };
 
       dedupedUpserts.set(dedupeKey, {
+        __syncContactMeta: extraSyncContactMeta,
         ref_code: refCode,
         vertical: dbVertical,
         language,
@@ -957,7 +1004,10 @@ async function growthIngestHandler(req, res) {
       });
     }
 
-    const toUpsert = [...dedupedUpserts.values()];
+    const toUpsert = [...dedupedUpserts.values()].map(({ __syncContactMeta, ...dbCols }) => {
+      void __syncContactMeta;
+      return dbCols;
+    });
     let saved = [];
     if (!dryRun && toUpsert.length > 0) {
       const { data: upsertedRows, error: upErr } = await supabase
@@ -977,20 +1027,23 @@ async function growthIngestHandler(req, res) {
         dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
       }));
 
-      // Phase 12: Automatically enqueue any synced residential-IP lead that already carries a verified organizer email
+      // Phase 12/13: Automatically enqueue any synced residential-IP lead that carries a verified organizer email (+ alternateEmails & multi-channel metadata)
       if (typeof growthLifecycle.upsertScrapedLeadAndEnqueueOutreach === 'function') {
         const idByDedupe = new Map(
           upsertedRows.map((r) => [`${r.platform}|${r.normalized_handle}|${r.post_url}`, r.id])
         );
         for (const [dKey, payload] of dedupedUpserts.entries()) {
           if (!payload.extracted_email) continue;
+          const syncMeta = payload.__syncContactMeta || {};
           await growthLifecycle
             .upsertScrapedLeadAndEnqueueOutreach(supabase, {
               email: payload.extracted_email,
+              alternateEmails: syncMeta.alternateEmails || [],
+              phoneE164: syncMeta.phoneE164 || null,
               prospectName: payload.author_handle,
               organizationName: payload.author_handle,
               vertical: payload.vertical,
-              sourceType: 'social_lead_website',
+              sourceType: payload.vertical === 'creators' ? 'creator_channel' : 'social_lead_website',
               sourceUrl: payload.post_url,
               websiteUrl: payload.extracted_website || payload.post_url,
               socialLeadId: idByDedupe.get(dKey) || null,
@@ -998,6 +1051,11 @@ async function growthIngestHandler(req, res) {
               state: payload.state || null,
               prebuiltAssetPath: payload.prebuilt_asset_path || null,
               whaleScore: payload.whale_score || 82,
+              extraMetadata: {
+                ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
+                ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
+                ...(syncMeta.contactFormUrl ? { contactFormUrl: syncMeta.contactFormUrl } : {}),
+              },
               nowIso,
             })
             .catch(() => null);

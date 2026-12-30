@@ -105,6 +105,20 @@ export const ALLOWED_SOCIAL_SOURCE_KINDS = Object.freeze([
   'manual',
 ]);
 
+export const ALLOWED_OUTREACH_SOURCE_TYPES = Object.freeze([
+  'poker_venue_website',
+  'social_lead_website',
+  'charity_event_website',
+  'league_website',
+  'vendor_website',
+  'club_website',
+  'public_web_scrape',
+  'poker_series_website',
+  'propublica_nonprofit',
+  'creator_channel',
+  'meetup_event_website',
+]);
+
 export const ALLOWED_QR_SCAN_SURFACES = Object.freeze([
   'qr_tent',
   'tv_bug',
@@ -1085,11 +1099,22 @@ export function sanitizeCsvFormulaInjection(raw, maxLen = 160) {
   return cleaned.slice(0, maxLen);
 }
 
-export function extractOrganizationTitleFromLead({
-  organizationName = '',
-  authorHandle = '',
-  rawText = '',
-} = {}) {
+export function extractOrganizationTitleFromLead(arg1 = {}, arg2 = '', arg3 = '') {
+  const opts =
+    typeof arg1 === 'string'
+      ? {
+          rawText: arg1,
+          authorHandle: typeof arg2 === 'string' ? arg2 : '',
+          organizationName: typeof arg3 === 'string' ? arg3 : '',
+        }
+      : arg1 && typeof arg1 === 'object'
+        ? arg1
+        : {};
+  const {
+    organizationName = '',
+    authorHandle = '',
+    rawText = '',
+  } = opts;
   const cleanExplicit = sanitizeCsvFormulaInjection(organizationName, 80);
   if (
     cleanExplicit.length >= 3 &&
@@ -1138,17 +1163,24 @@ export function extractOrganizationTitleFromLead({
   return '';
 }
 
-export function buildPersonalizedStartAssetPath({
-  vertical = 'home_games',
-  organizationName = '',
-  authorHandle = '',
-  rawText = '',
-  city = '',
-  state = '',
-  matchedVenueSlug = '',
-  language = 'en',
-  refCode = '',
-} = {}) {
+export function buildPersonalizedStartAssetPath(arg1 = {}, arg2 = {}) {
+  const opts =
+    typeof arg1 === 'string'
+      ? { ...(arg2 && typeof arg2 === 'object' ? arg2 : {}), vertical: arg1 }
+      : arg1 && typeof arg1 === 'object'
+        ? arg1
+        : {};
+  const {
+    vertical = 'home_games',
+    organizationName = '',
+    authorHandle = '',
+    rawText = '',
+    city = '',
+    state = '',
+    matchedVenueSlug = '',
+    language = 'en',
+    refCode = '',
+  } = opts;
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   const base = cfg.startPath;
   const sep = base.includes('?') ? '&' : '?';
@@ -4805,7 +4837,7 @@ export const US_POKER_METRO_ROTATION_SHARDS = Object.freeze([
   ]),
 ]);
 
-export function selectHourlyMetroQueryShard(refDate = new Date()) {
+export function selectHourlyMetroQueryShard(refDate = new Date(), options = {}) {
   let hourVal = 0;
   let dayVal = 0;
   if (typeof refDate === 'number' && Number.isFinite(refDate)) {
@@ -4815,8 +4847,27 @@ export function selectHourlyMetroQueryShard(refDate = new Date()) {
     hourVal = Number.isNaN(d.getTime()) ? 0 : d.getUTCHours();
     dayVal = Number.isNaN(d.getTime()) ? 0 : Math.floor(d.getTime() / 86_400_000);
   }
-  const shardIndex = ((hourVal % 8) + 8) % 8;
-  const markets = US_POKER_METRO_ROTATION_SHARDS[shardIndex];
+
+  const shardPool =
+    Array.isArray(options) && options.length > 0
+      ? options
+      : US_POKER_METRO_ROTATION_SHARDS;
+  const totalShards = shardPool.length || 8;
+  const shardIndex = ((hourVal % totalShards) + totalShards) % totalShards;
+  const requestedShardsPerHour =
+    options && !Array.isArray(options) && Number.isFinite(Number(options.shardsPerHour))
+      ? Math.max(1, Math.min(totalShards, Math.trunc(Number(options.shardsPerHour))))
+      : 1;
+
+  const markets = [];
+  for (let s = 0; s < requestedShardsPerHour; s += 1) {
+    const slice = shardPool[(shardIndex + s) % totalShards];
+    if (Array.isArray(slice)) markets.push(...slice);
+  }
+  const primaryMetro =
+    markets.length > 0
+      ? markets[(Math.abs(dayVal) + Math.abs(hourVal)) % markets.length]
+      : { metro: 'Austin Texas', city: 'Austin', state: 'TX', stateName: 'Texas' };
 
   const makeTemplateQueriesForMarket = (m) => [
     {
@@ -4859,6 +4910,26 @@ export function selectHourlyMetroQueryShard(refDate = new Date()) {
       state: m.state,
       metro: m.metro,
     },
+    {
+      defaultVertical: 'bar_leagues',
+      sourceKind: 'event_feed',
+      source_kind: 'event_feed',
+      query: `"free bar poker" league schedule ${m.metro}`,
+      bingQuery: `free bar poker league schedule ${m.city} ${m.state}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
+    {
+      defaultVertical: 'home_games',
+      sourceKind: 'event_feed',
+      source_kind: 'event_feed',
+      query: `site:meetup.com "poker" tournament ${m.city} ${m.state}`,
+      bingQuery: `site:meetup.com poker tournament ${m.city} ${m.state}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
   ];
 
   const queries = [];
@@ -4868,13 +4939,19 @@ export function selectHourlyMetroQueryShard(refDate = new Date()) {
     const marketSpecs = makeTemplateQueriesForMarket(m);
     queries.push(...marketSpecs);
     // Pick 1 rotating pre-event query per market for live hourly cron ticks so all 8 markets
-    // and all 4 pre-event templates (both event_schema and state_registry) run every hour
+    // and pre-event templates rotate cleanly every hour
     cronQueries.push(marketSpecs[(i + Math.abs(dayVal)) % marketSpecs.length]);
   }
 
   return {
     shardIndex,
     markets,
+    metros: markets,
+    primaryMetro,
+    city: primaryMetro.city,
+    state: primaryMetro.state,
+    metro: primaryMetro.metro,
+    stateName: primaryMetro.stateName,
     queries,
     cronQueries,
   };
@@ -5532,7 +5609,7 @@ export function extractGrowthInstantFormFields(fieldData = [], directObj = {}) {
 /**
  * Identifies internal/CI/E2E/platform-probe email addresses (`check_mtt_*@smarter.poker`,
  * `@audit.smarter.poker`, `@probe.smarter.poker`, `@smarterpoker.org`, `*.invalid`,
- * `@example.*`, `e2e-*`) whose Resend bounce webhooks must never pollute
+ * `@example.*`, `e2e-*`) whose email bounce webhooks must never pollute
  * `growth_suppressions` or trip the Growth Deliverability Circuit Breaker.
  */
 export function isSyntheticDeliverabilityProbeEmail(rawEmail) {

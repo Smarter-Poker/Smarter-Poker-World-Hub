@@ -434,7 +434,28 @@ function cleanInboundSnippet(eventData) {
         .slice(0, 500);
 }
 
-async function handleInboundGrowthEmailReply(sb, event, nowIso) {
+const INBOUND_UNSUBSCRIBE_NEGATION_RE = /\b(do\s+not|don'?t)\s+unsubscribe\b/i;
+const INBOUND_UNSUBSCRIBE_INTENT_RE =
+    /\b(unsubscribe|remove\s+me|stop\s+emailing|take\s+me\s+off|opt\s*[-]?out|do\s+not\s+contact|please\s+remove|stop\s+sending)\b/i;
+const INBOUND_AUTO_REPLY_INTENT_RE =
+    /\b(out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto[- ]?reply|vacation\s+response)\b/i;
+
+export function classifyInboundGrowthReplyIntent(subject = '', textOrSnippet = '') {
+    const combined = `${String(subject || '')} ${String(textOrSnippet || '')}`.trim();
+    if (!combined) return 'interested_or_question';
+    if (
+        INBOUND_UNSUBSCRIBE_INTENT_RE.test(combined) &&
+        !INBOUND_UNSUBSCRIBE_NEGATION_RE.test(combined)
+    ) {
+        return 'unsubscribe';
+    }
+    if (INBOUND_AUTO_REPLY_INTENT_RE.test(combined)) {
+        return 'auto_reply';
+    }
+    return 'interested_or_question';
+}
+
+export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     if (!sb || typeof sb.from !== 'function') {
         return { matched: false, reason: 'db_unavailable' };
     }
@@ -447,6 +468,8 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     if (!fromEmail && !tableCodeFromTo) {
         return { matched: false, reason: 'missing_sender_and_table_code' };
     }
+
+    const replyIntent = classifyInboundGrowthReplyIntent(subject, snippet);
 
     let matchedLead = null;
     if (tableCodeFromTo) {
@@ -474,7 +497,7 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         }
     }
 
-    // Phase 12: Stamp `replied` on growth_auto_outreach_queue & resolve captured_lead_id if needed
+    let matchedQueueRows = [];
     if (fromEmail) {
         try {
             const { data: qRows } = await sb
@@ -482,20 +505,8 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                 .select('id, captured_lead_id, social_lead_id')
                 .ilike('prospect_email', exactEmailPattern(fromEmail))
                 .limit(5);
-            for (const qRow of Array.isArray(qRows) ? qRows : []) {
-                if (!qRow?.id) continue;
-                await Promise.resolve(
-                    sb
-                        .from('growth_auto_outreach_queue')
-                        .update({
-                            outreach_status: 'replied',
-                            replied_at: nowIso,
-                            next_touch_after: null,
-                            updated_at: nowIso,
-                        })
-                        .eq('id', qRow.id)
-                        .select('id')
-                ).catch(() => null);
+            matchedQueueRows = Array.isArray(qRows) ? qRows.filter((r) => r?.id) : [];
+            for (const qRow of matchedQueueRows) {
                 if (!matchedLead && qRow.captured_lead_id) {
                     const { data: capByQueue } = await sb
                         .from('growth_captured_leads')
@@ -508,12 +519,170 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                 }
             }
         } catch {
-            /* non-blocking outreach queue reply sync */
+            /* non-blocking outreach queue lookup */
         }
     }
 
+    // Phase 13 #13: Plain-English Opt-Out Reply Classifier -> Auto-Unsubscribe Without Paging Owner
+    if (replyIntent === 'unsubscribe') {
+        const ownerAlertEmails = [process.env.OWNER_ALERT_EMAIL, process.env.ALERT_EMAIL_TO]
+            .map((v) => String(v || '').trim().toLowerCase())
+            .filter(Boolean);
+        const isProtectedOwner =
+            (fromEmail && ownerAlertEmails.includes(fromEmail)) ||
+            String(matchedLead?.converted_user_id || '') === OWNER_USER_ID;
+
+        if (fromEmail && !isProtectedOwner && !isSyntheticDeliverabilityProbeEmail(fromEmail)) {
+            await Promise.resolve(
+                sb
+                    .from('growth_suppressions')
+                    .upsert(
+                        {
+                            suppression_type: 'email',
+                            normalized_value: fromEmail,
+                            reason: 'email_reply_optout',
+                        },
+                        { onConflict: 'suppression_type,normalized_value' }
+                    )
+                    .select('id')
+            ).catch(() => null);
+        }
+
+        if (matchedQueueRows.length > 0) {
+            for (const qRow of matchedQueueRows) {
+                await Promise.resolve(
+                    sb
+                        .from('growth_auto_outreach_queue')
+                        .update({
+                            outreach_status: 'unsubscribed',
+                            next_touch_after: null,
+                            updated_at: nowIso,
+                        })
+                        .eq('id', qRow.id)
+                        .select('id')
+                ).catch(() => null);
+            }
+        } else if (fromEmail) {
+            await Promise.resolve(
+                sb
+                    .from('growth_auto_outreach_queue')
+                    .update({
+                        outreach_status: 'unsubscribed',
+                        next_touch_after: null,
+                        updated_at: nowIso,
+                    })
+                    .ilike('prospect_email', exactEmailPattern(fromEmail))
+                    .select('id')
+            ).catch(() => null);
+        }
+
+        if (matchedLead?.id && !isProtectedOwner) {
+            const existingTc =
+                matchedLead.tool_config &&
+                typeof matchedLead.tool_config === 'object' &&
+                !Array.isArray(matchedLead.tool_config)
+                    ? matchedLead.tool_config
+                    : {};
+            const prevReplies = Array.isArray(existingTc.inboundEmailReplies)
+                ? existingTc.inboundEmailReplies.filter((r) => r && typeof r === 'object')
+                : [];
+            const nextReplies = [
+                ...prevReplies,
+                {
+                    from: fromEmail || String(data.from || '').trim().slice(0, 160),
+                    subject,
+                    snippet,
+                    intent: 'unsubscribe',
+                    receivedAt: nowIso,
+                },
+            ].slice(-25);
+            const nextTc = {
+                ...existingTc,
+                triageStatus: 'suppressed',
+                inboundEmailReplies: nextReplies,
+            };
+            await Promise.resolve(
+                sb
+                    .from('growth_captured_leads')
+                    .update({
+                        triage_status: 'suppressed',
+                        tool_config: nextTc,
+                        updated_at: nowIso,
+                    })
+                    .eq('id', matchedLead.id)
+                    .select('id')
+                    .limit(1)
+            ).catch(() => null);
+        }
+
+        return {
+            matched: true,
+            intent: 'unsubscribe',
+            autoUnsubscribed: true,
+            ownerAlerted: false,
+        };
+    }
+
+    // Out-of-Office / Vacation Auto-Responder: log timeline note without killing follow-up or paging Dan
+    if (replyIntent === 'auto_reply') {
+        if (matchedLead?.id) {
+            const existingTc =
+                matchedLead.tool_config &&
+                typeof matchedLead.tool_config === 'object' &&
+                !Array.isArray(matchedLead.tool_config)
+                    ? matchedLead.tool_config
+                    : {};
+            const prevReplies = Array.isArray(existingTc.inboundEmailReplies)
+                ? existingTc.inboundEmailReplies.filter((r) => r && typeof r === 'object')
+                : [];
+            const nextReplies = [
+                ...prevReplies,
+                {
+                    from: fromEmail || String(data.from || '').trim().slice(0, 160),
+                    subject,
+                    snippet,
+                    intent: 'auto_reply',
+                    receivedAt: nowIso,
+                },
+            ].slice(-25);
+            await Promise.resolve(
+                sb
+                    .from('growth_captured_leads')
+                    .update({
+                        tool_config: { ...existingTc, inboundEmailReplies: nextReplies },
+                        updated_at: nowIso,
+                    })
+                    .eq('id', matchedLead.id)
+                    .select('id')
+                    .limit(1)
+            ).catch(() => null);
+        }
+        return {
+            matched: Boolean(matchedLead?.id),
+            intent: 'auto_reply',
+            autoUnsubscribed: false,
+            ownerAlerted: false,
+        };
+    }
+
+    // Genuine interested reply or question: stamp `replied`, upgrade to `vip_starred`, and alert Dan
+    for (const qRow of matchedQueueRows) {
+        await Promise.resolve(
+            sb
+                .from('growth_auto_outreach_queue')
+                .update({
+                    outreach_status: 'replied',
+                    replied_at: nowIso,
+                    next_touch_after: null,
+                    updated_at: nowIso,
+                })
+                .eq('id', qRow.id)
+                .select('id')
+        ).catch(() => null);
+    }
+
     if (!matchedLead?.id) {
-        return { matched: false, reason: 'lead_not_found' };
+        return { matched: false, intent: 'interested_or_question', reason: 'lead_not_found' };
     }
 
     const existingTc =
@@ -529,17 +698,22 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         from: fromEmail || String(data.from || '').trim().slice(0, 160),
         subject,
         snippet,
+        intent: 'interested_or_question',
         receivedAt: nowIso,
     };
     const nextReplies = [...prevReplies, replyEntry].slice(-25);
+    const nextTriageStatus =
+        matchedLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
     const nextTc = {
         ...existingTc,
+        triageStatus: nextTriageStatus,
         inboundEmailReplies: nextReplies,
     };
 
     const { data: updRows, error: updErr } = await sb
         .from('growth_captured_leads')
         .update({
+            triage_status: nextTriageStatus,
             tool_config: nextTc,
             updated_at: nowIso,
         })
@@ -550,14 +724,16 @@ async function handleInboundGrowthEmailReply(sb, event, nowIso) {
 
     const alertRes = await notifyOwnerOnInboundGrowthReply(
         sb,
-        { ...matchedLead, tool_config: nextTc },
+        { ...matchedLead, triage_status: nextTriageStatus, tool_config: nextTc },
         replyEntry
     ).catch(() => ({ alerted: false }));
 
     return {
         matched: true,
+        intent: 'interested_or_question',
         leadId: matchedLead.id,
         tableCode: matchedLead.table_code || null,
+        triageStatus: nextTriageStatus,
         repliesCount: nextReplies.length,
         ownerAlerted: Boolean(alertRes?.alerted),
     };
@@ -582,22 +758,119 @@ function extractGrowthTagValue(tagsOrEvent, targetName) {
     return null;
 }
 
-async function incrementGrowthBounceAndQuarantine(sb, email, event, nowIso) {
+export async function incrementGrowthBounceAndQuarantine(sb, email, event, nowIso) {
     if (!sb || typeof sb.from !== 'function') return;
     try {
-        if (email) {
-            await Promise.resolve(
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        if (cleanEmail) {
+            const { data: qMatches } = await Promise.resolve(
                 sb
                     .from('growth_auto_outreach_queue')
-                    .update({
-                        outreach_status: 'bounced',
-                        next_touch_after: null,
-                        last_error: String(event?.type || 'resend_bounce').slice(0, 80),
-                        updated_at: nowIso,
-                    })
-                    .ilike('prospect_email', exactEmailPattern(email))
-                    .select('id')
-            ).catch(() => null);
+                    .select('id, prospect_email, alternate_emails, fallback_attempted')
+                    .ilike('prospect_email', exactEmailPattern(cleanEmail))
+                    .limit(10)
+            ).catch(() => ({ data: [] }));
+
+            const qRows = Array.isArray(qMatches) ? qMatches.filter((r) => r?.id) : [];
+            if (qRows.length > 0) {
+                for (const qRow of qRows) {
+                    let rotatedToAlternate = false;
+                    if (
+                        !qRow.fallback_attempted &&
+                        Array.isArray(qRow.alternate_emails) &&
+                        qRow.alternate_emails.length > 0
+                    ) {
+                        const candidates = qRow.alternate_emails
+                            .map((e) => String(e || '').trim().toLowerCase())
+                            .filter((e) => e && e.length <= 254 && EMAIL_RE.test(e) && e !== cleanEmail)
+                            .slice(0, 10);
+
+                        let chosenAlt = null;
+                        for (const cand of candidates) {
+                            const { data: supHit } = await Promise.resolve(
+                                sb
+                                    .from('growth_suppressions')
+                                    .select('id')
+                                    .eq('suppression_type', 'email')
+                                    .eq('normalized_value', cand)
+                                    .limit(1)
+                            ).catch(() => ({ data: [] }));
+                            if (Array.isArray(supHit) && supHit.length > 0) continue;
+                            chosenAlt = cand;
+                            break;
+                        }
+
+                        if (chosenAlt) {
+                            const { data: existingDedupe } = await Promise.resolve(
+                                sb
+                                    .from('growth_auto_outreach_queue')
+                                    .select('id')
+                                    .eq('dedupe_key', `email:${chosenAlt}`)
+                                    .limit(1)
+                            ).catch(() => ({ data: [] }));
+                            const dedupeCollision =
+                                Array.isArray(existingDedupe) &&
+                                existingDedupe.some((r) => r?.id && r.id !== qRow.id);
+
+                            if (!dedupeCollision) {
+                                const remainingAlts = qRow.alternate_emails.filter(
+                                    (e) => String(e || '').trim().toLowerCase() !== chosenAlt
+                                );
+                                const altDomain = chosenAlt.split('@')[1] || null;
+                                const { error: rotErr } = await Promise.resolve(
+                                    sb
+                                        .from('growth_auto_outreach_queue')
+                                        .update({
+                                            prospect_email: chosenAlt,
+                                            dedupe_key: `email:${chosenAlt}`,
+                                            ...(altDomain ? { recipient_domain: altDomain } : {}),
+                                            alternate_emails: remainingAlts,
+                                            fallback_attempted: true,
+                                            outreach_status: 'queued',
+                                            touch_count: 0,
+                                            next_touch_after: null,
+                                            last_error: 'primary_bounced_rotated_to_alternate',
+                                            updated_at: nowIso,
+                                        })
+                                        .eq('id', qRow.id)
+                                        .select('id')
+                                ).catch((err) => ({ error: err }));
+                                if (!rotErr) {
+                                    rotatedToAlternate = true;
+                                }
+                            }
+                        }
+                    }
+
+                    if (!rotatedToAlternate) {
+                        await Promise.resolve(
+                            sb
+                                .from('growth_auto_outreach_queue')
+                                .update({
+                                    outreach_status: 'bounced',
+                                    next_touch_after: null,
+                                    last_error: String(event?.type || 'resend_bounce').slice(0, 80),
+                                    updated_at: nowIso,
+                                })
+                                .eq('id', qRow.id)
+                                .select('id')
+                        ).catch(() => null);
+                    }
+                }
+            } else {
+                await Promise.resolve(
+                    sb
+                        .from('growth_auto_outreach_queue')
+                        .update({
+                            outreach_status: 'bounced',
+                            next_touch_after: null,
+                            last_error: String(event?.type || 'resend_bounce').slice(0, 80),
+                            updated_at: nowIso,
+                        })
+                        .ilike('prospect_email', exactEmailPattern(cleanEmail))
+                        .select('id')
+                ).catch(() => null);
+            }
         }
         const taggedLeadId = extractGrowthTagValue(event, 'lead_id');
         const matchedById = new Map();

@@ -91,6 +91,38 @@ const TABLE_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{4,16}$/;
 const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,16}$/i;
 const OUTREACH_TRACKING_TOKEN_RE = /^ao_[a-f0-9]{16,64}$/i;
+const DEMO_SURFACE_KEY_RE = /^[a-z0-9_-]{1,32}$/;
+const MAIL_SCANNER_USER_AGENT_RE =
+  /\b(?:Proofpoint|Mimecast|Barracuda|SafeLinks|URLDefense|TrendMicro|Symantec|Sophos|FireEye|Forcepoint|MailScanner|SpamAssassin|IronPort|HeadlessChrome|PhantomJS|python-requests|Go-http-client|Apache-HttpClient|facebookexternalhit|Slackbot|Discordbot)\b|\b(?:curl|wget)\//i;
+
+export function classifyOutreachClickRequest(req, queueRow = null, nowMs = Date.now()) {
+  const method = String(req?.method || '').trim().toUpperCase();
+  if (method === 'HEAD') {
+    return { isScannerPrefetch: true, reason: 'head_method' };
+  }
+  const userAgent = String(
+    req?.headers?.['user-agent'] || req?.headers?.['User-Agent'] || ''
+  ).trim();
+  if (userAgent && MAIL_SCANNER_USER_AGENT_RE.test(userAgent)) {
+    return { isScannerPrefetch: true, reason: 'scanner_user_agent' };
+  }
+  const acceptLang = String(
+    req?.headers?.['accept-language'] || req?.headers?.['Accept-Language'] || ''
+  ).trim();
+  if (!acceptLang && queueRow && typeof queueRow === 'object') {
+    const sentCandidates = [queueRow.touch2_sent_at, queueRow.touch1_sent_at]
+      .filter(Boolean)
+      .map((ts) => Date.parse(String(ts)))
+      .filter((ms) => Number.isFinite(ms));
+    for (const sentMs of sentCandidates) {
+      const elapsedMs = nowMs - sentMs;
+      if (elapsedMs >= 0 && elapsedMs < 25_000) {
+        return { isScannerPrefetch: true, reason: 'rapid_post_send_no_accept_language' };
+      }
+    }
+  }
+  return { isScannerPrefetch: false, reason: 'verified_human_click' };
+}
 
 function sanitizeAllowlistedOutreachDestination(rawDest, fallbackUrl = null) {
   const candidates = [rawDest, fallbackUrl, '/commander/demo'];
@@ -137,6 +169,8 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'lastReengagedAt',
   'reengageCount',
   'demoRequestedAt',
+  'demoLaunchedAt',
+  'demoLaunchedAlertedAt',
   'demoPreferredWindow',
   'hourlyDigestIncludedAt',
   'nurtureD2SentAt',
@@ -508,10 +542,10 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
-  if (req.method === 'GET') {
+  if (req.method === 'GET' || (req.method === 'HEAD' && req.query?.outreach)) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    // Phase 12: 1-Click Tracked Autonomous Outreach Click -> Instant Hot Lead Promotion + Safe Redirect
+    // Phase 12 & 13: 1-Click Tracked Autonomous Outreach Click -> Scanner Prefetch Shield + Hot Lead Promotion
     const rawOutreachToken = String(req.query?.outreach || '').trim();
     if (rawOutreachToken) {
       if (!OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachToken)) {
@@ -522,11 +556,12 @@ export default async function handler(req, res) {
       try {
         const adm = getServiceSupabase();
         if (adm) {
-          const nowIso = new Date().toISOString();
+          const nowMs = Date.now();
+          const nowIso = new Date(nowMs).toISOString();
           const { data: qRows } = await adm
             .from('growth_auto_outreach_queue')
             .select(
-              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, first_clicked_at, touch1_sent_at, touch2_sent_at'
+              'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, city, state, prebuilt_asset_url, demo_url, captured_lead_id, social_lead_id, outreach_status, click_count, human_click_count, scanner_prefetch_count, metadata, first_clicked_at, touch1_sent_at, touch2_sent_at'
             )
             .eq('tracking_token', rawOutreachToken)
             .limit(1);
@@ -536,82 +571,125 @@ export default async function handler(req, res) {
               req.query?.dest,
               qRow.prebuilt_asset_url || qRow.demo_url
             );
-          } else if (qRow) {
-            redirectDest = sanitizeAllowlistedOutreachDestination(
-              req.query?.dest,
-              qRow.prebuilt_asset_url || qRow.demo_url
-            );
-            const isFirstClick = !qRow.first_clicked_at;
-            const nextStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
-              ? qRow.outreach_status
-              : 'clicked';
             await Promise.resolve(
               adm
                 .from('growth_auto_outreach_queue')
                 .update({
-                  outreach_status: nextStatus,
-                  click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
-                  ...(isFirstClick ? { first_clicked_at: nowIso } : {}),
-                  last_clicked_at: nowIso,
-                  next_touch_after: null,
+                  scanner_prefetch_count:
+                    Math.max(0, Number(qRow.scanner_prefetch_count || 0)) + 1,
                   updated_at: nowIso,
                 })
                 .eq('id', qRow.id)
                 .select('id')
             ).catch(() => null);
-
-            if (qRow.social_lead_id) {
-              await Promise.resolve(
-                adm
-                  .from('growth_social_leads')
-                  .update({ status: 'clicked', clicked_at: nowIso, updated_at: nowIso })
-                  .eq('id', qRow.social_lead_id)
-                  .select('id')
-              ).catch(() => null);
+          } else if (qRow) {
+            redirectDest = sanitizeAllowlistedOutreachDestination(
+              req.query?.dest,
+              qRow.prebuilt_asset_url || qRow.demo_url
+            );
+            if (typeof res.setHeader === 'function') {
+              res.setHeader(
+                'Set-Cookie',
+                `sp_jaqk_outreach=${encodeURIComponent(rawOutreachToken)}; Path=/; Max-Age=7200; SameSite=Lax`
+              );
             }
 
-            if (qRow.captured_lead_id) {
-              const { data: capRows } = await adm
-                .from('growth_captured_leads')
-                .select('id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config')
-                .eq('id', qRow.captured_lead_id)
-                .limit(1);
-              const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
-              if (capLead) {
-                const prevTc =
-                  capLead.tool_config && typeof capLead.tool_config === 'object' && !Array.isArray(capLead.tool_config)
-                    ? capLead.tool_config
-                    : {};
-                const upgradedWhaleScore = Math.max(88, Number(capLead.whale_score || 82));
-                const nextTc = {
-                  ...prevTc,
-                  autoOutreachClickedAt: prevTc.autoOutreachClickedAt || nowIso,
-                  lastAutoOutreachClickDest: redirectDest,
-                  triageStatus: 'vip_starred',
-                };
+            const clickClass = classifyOutreachClickRequest(req, qRow, nowMs);
+            if (clickClass.isScannerPrefetch) {
+              await Promise.resolve(
+                adm
+                  .from('growth_auto_outreach_queue')
+                  .update({
+                    scanner_prefetch_count:
+                      Math.max(0, Number(qRow.scanner_prefetch_count || 0)) + 1,
+                    updated_at: nowIso,
+                  })
+                  .eq('id', qRow.id)
+                  .select('id')
+              ).catch(() => null);
+            } else {
+              const prevHumanClicks = Math.max(0, Number(qRow.human_click_count || 0));
+              const isFirstHumanClick = prevHumanClicks === 0;
+              const nextStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
+                ? qRow.outreach_status
+                : 'clicked';
+              await Promise.resolve(
+                adm
+                  .from('growth_auto_outreach_queue')
+                  .update({
+                    outreach_status: nextStatus,
+                    click_count: Math.max(0, Number(qRow.click_count || 0)) + 1,
+                    human_click_count: prevHumanClicks + 1,
+                    ...(isFirstHumanClick || !qRow.first_clicked_at
+                      ? { first_clicked_at: qRow.first_clicked_at || nowIso }
+                      : {}),
+                    last_clicked_at: nowIso,
+                    next_touch_after: null,
+                    updated_at: nowIso,
+                  })
+                  .eq('id', qRow.id)
+                  .select('id')
+              ).catch(() => null);
+
+              if (qRow.social_lead_id) {
                 await Promise.resolve(
                   adm
-                    .from('growth_captured_leads')
-                    .update({
-                      whale_score: upgradedWhaleScore,
-                      triage_status: 'vip_starred',
-                      tool_config: nextTc,
-                      updated_at: nowIso,
-                    })
-                    .eq('id', capLead.id)
+                    .from('growth_social_leads')
+                    .update({ status: 'clicked', clicked_at: nowIso, updated_at: nowIso })
+                    .eq('id', qRow.social_lead_id)
                     .select('id')
                 ).catch(() => null);
+              }
 
-                if (isFirstClick && !isSyntheticGrowthRecord(capLead)) {
-                  await sendInstantOwnerWhaleAlert(
-                    adm,
-                    {
-                      ...capLead,
-                      whale_score: upgradedWhaleScore,
-                      tool_config: nextTc,
-                    },
-                    { reason: 'auto_outreach_clicked' }
+              if (qRow.captured_lead_id) {
+                const { data: capRows } = await adm
+                  .from('growth_captured_leads')
+                  .select(
+                    'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+                  )
+                  .eq('id', qRow.captured_lead_id)
+                  .limit(1);
+                const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+                if (capLead) {
+                  const prevTc =
+                    capLead.tool_config &&
+                    typeof capLead.tool_config === 'object' &&
+                    !Array.isArray(capLead.tool_config)
+                      ? capLead.tool_config
+                      : {};
+                  const upgradedWhaleScore = Math.max(88, Number(capLead.whale_score || 82));
+                  const nextTriage =
+                    capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+                  const nextTc = {
+                    ...prevTc,
+                    autoOutreachClickedAt: prevTc.autoOutreachClickedAt || nowIso,
+                    lastAutoOutreachClickDest: redirectDest,
+                    triageStatus: nextTriage,
+                  };
+                  await Promise.resolve(
+                    adm
+                      .from('growth_captured_leads')
+                      .update({
+                        whale_score: upgradedWhaleScore,
+                        triage_status: nextTriage,
+                        tool_config: nextTc,
+                        updated_at: nowIso,
+                      })
+                      .eq('id', capLead.id)
+                      .select('id')
                   ).catch(() => null);
+
+                  if (isFirstHumanClick && !isSyntheticGrowthRecord(capLead)) {
+                    await sendInstantOwnerWhaleAlert(
+                      adm,
+                      {
+                        ...capLead,
+                        whale_score: upgradedWhaleScore,
+                        tool_config: nextTc,
+                      },
+                      { reason: 'auto_outreach_clicked' }
+                    ).catch(() => null);
+                  }
                 }
               }
             }
@@ -790,6 +868,137 @@ export default async function handler(req, res) {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const skipOwnerAlert = Boolean(body.skipOwnerAlert);
     const incomingCaptureToken = body.captureToken || body.leadToken || '';
+
+    // ── Action: Record Interactive Club JAQK Demo Launch & Surface Engagement (#5a, #10a) ──
+    if (body.action === 'record_demo_engagement') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      if (!OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
+        return res.status(400).json({ ok: false, error: 'Valid outreachToken Is Required.' });
+      }
+
+      const { data: qRows, error: qErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(
+          'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, demo_launched_at, demo_surfaces_explored, outreach_status, metadata'
+        )
+        .eq('tracking_token', rawOutreachTok)
+        .limit(1);
+      const qRow = !qErr && Array.isArray(qRows) ? qRows[0] || null : null;
+      if (!qRow) {
+        return res.status(404).json({ ok: false, error: 'Outreach Prospect Session Not Found.' });
+      }
+
+      const rawSurface = typeof body.surface === 'string' ? body.surface.trim().toLowerCase() : '';
+      const cleanSurface = DEMO_SURFACE_KEY_RE.test(rawSurface) ? rawSurface : null;
+      const existingSurfaces = Array.isArray(qRow.demo_surfaces_explored)
+        ? qRow.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+        : [];
+      const nextSurfaces = [
+        ...new Set([...existingSurfaces, ...(cleanSurface ? [cleanSurface] : [])]),
+      ].slice(0, 12);
+
+      const nowIso = new Date().toISOString();
+      const isFirstDemoLaunch = !qRow.demo_launched_at;
+      const nextOutreachStatus = ['replied', 'claimed', 'converted'].includes(qRow.outreach_status)
+        ? qRow.outreach_status
+        : 'clicked';
+
+      await Promise.resolve(
+        adm
+          .from('growth_auto_outreach_queue')
+          .update({
+            demo_launched_at: qRow.demo_launched_at || nowIso,
+            demo_surfaces_explored: nextSurfaces,
+            outreach_status: nextOutreachStatus,
+            next_touch_after: null,
+            updated_at: nowIso,
+          })
+          .eq('id', qRow.id)
+          .select('id')
+      ).catch(() => null);
+
+      if (isFirstDemoLaunch && qRow.captured_lead_id) {
+        try {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+          if (capLead) {
+            const prevTc =
+              capLead.tool_config &&
+              typeof capLead.tool_config === 'object' &&
+              !Array.isArray(capLead.tool_config)
+                ? capLead.tool_config
+                : {};
+            const upgradedWhaleScore = Math.max(92, Number(capLead.whale_score || 85));
+            const nextTriage =
+              capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+            const nextTc = {
+              ...prevTc,
+              demoLaunchedAt: prevTc.demoLaunchedAt || nowIso,
+              demoSurfacesExplored: nextSurfaces,
+              triageStatus: nextTriage,
+            };
+            await Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  whale_score: upgradedWhaleScore,
+                  triage_status: nextTriage,
+                  tool_config: nextTc,
+                  updated_at: nowIso,
+                })
+                .eq('id', capLead.id)
+                .select('id')
+            ).catch(() => null);
+
+            const notifyHighValueFn =
+              growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+            if (
+              !skipOwnerAlert &&
+              typeof notifyHighValueFn === 'function' &&
+              !isSyntheticGrowthRecord(capLead)
+            ) {
+              await Promise.resolve(
+                notifyHighValueFn(
+                  adm,
+                  { ...capLead, whale_score: upgradedWhaleScore, tool_config: nextTc },
+                  { reason: 'club_jaqk_demo_launched' }
+                )
+              ).catch(() => null);
+            }
+          }
+        } catch {
+          /* best-effort hot demo launch promotion */
+        }
+      }
+
+      const meta =
+        qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+          ? qRow.metadata
+          : {};
+      return res.status(200).json({
+        ok: true,
+        isFirstDemoLaunch,
+        surfacesExplored: nextSurfaces,
+        prefill: {
+          outreachToken: qRow.tracking_token,
+          organizationName: qRow.organization_name || null,
+          city: qRow.city || null,
+          state: qRow.state || null,
+          venueId: qRow.venue_id || null,
+          venueSlug: meta.venueSlug || null,
+          pokerTables: meta.pokerTables || null,
+          vertical: qRow.vertical || 'poker_clubs',
+        },
+      });
+    }
 
     // ── Action: Request 1-on-1 Club Commander Demo ──
     if (body.action === 'request_commander_demo') {
