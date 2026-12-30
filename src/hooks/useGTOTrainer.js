@@ -24,6 +24,7 @@ import { MultiStreetHand } from '../engines/MultiStreetHandManager';
 
 // ═══ Phase GTO-CLONE: ActionTreeEngine for GTO action mapping + scoring ═══
 import { scoreAction, mapToSolverAction } from '../engines/ActionTreeEngine';
+import { practiceDecision } from '../lib/training/practiceDecision.mjs';
 import { isCustomTrainerConfig } from '../lib/training/trainerConfigMode.mjs';
 import {
   forgetTrainingAttempt,
@@ -2028,39 +2029,20 @@ export default function useGTOTrainer(
       const selectedText = options.find((o) => o.id === selectedOptionId)?.text || selectedOptionId;
 
       if (Number(publicQuestion?._retryCount) > 0 && publicQuestion?.correctAnswer) {
-        const retryCorrectAnswer = publicQuestion.correctAnswer;
-        const rawRetryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
-        const numericValues = Object.values(rawRetryFrequencies).map(Number).filter(Number.isFinite);
-        const maxRawFreq = numericValues.length > 0 ? Math.max(...numericValues) : 0;
-        const isUnitScale = maxRawFreq > 0 && maxRawFreq <= 1.0001;
-        const retryFrequencies = {};
-        for (const [k, v] of Object.entries(rawRetryFrequencies)) {
-          const num = Number(v);
-          retryFrequencies[k] = Number.isFinite(num) ? (isUnitScale ? Math.round(num * 1000) / 10 : num) : 0;
-        }
-        const selectedFreq = Number(retryFrequencies?.[selectedOptionId]);
-        const optimalFreq = Number(retryFrequencies?.[retryCorrectAnswer]);
-        const isRetryCorrect = String(selectedOptionId) === String(retryCorrectAnswer)
-          || (Number.isFinite(selectedFreq) && Number.isFinite(optimalFreq) && optimalFreq > 0 && selectedFreq >= optimalFreq - 0.5);
-        const retryClassification = isRetryCorrect
-          ? 'best'
-          : (Number.isFinite(selectedFreq) && selectedFreq >= 20 ? 'inaccuracy' : 'wrong');
-        const retryActionEvs = publicQuestion.actionEVs || publicQuestion?.evData?.actionEVs || null;
-        const retryEvLoss = isRetryCorrect
-          ? 0
-          : (retryActionEvs && Number.isFinite(Number(retryActionEvs[retryCorrectAnswer])) && Number.isFinite(Number(retryActionEvs[selectedOptionId]))
-              ? Math.max(0, Number((Number(retryActionEvs[retryCorrectAnswer]) - Number(retryActionEvs[selectedOptionId])).toFixed(2)))
-              : null);
-        setLastMoveClassification(retryClassification);
-        setLastEVLoss(retryEvLoss);
-        setLastEVLossMeasured(retryEvLoss !== null);
-        setLastGTOFrequencies(retryFrequencies);
+        const retry = practiceDecision(publicQuestion, selectedOptionId);
+        if (!retry) return;
+        const isRetryCorrect = retry.isCorrect;
+        setLastMoveClassification(retry.classification);
+        setLastEVLoss(retry.evLoss);
+        setLastEVLossMeasured(retry.evLoss !== null);
+        setLastGTOFrequencies(retry.frequencies);
+        setStructuredExplanation(null);
         setFeedbackResult(isRetryCorrect ? 'correct' : 'wrong');
         if (publicQuestion.explanation) setExplanation(publicQuestion.explanation);
         setShowFeedback(true);
         setLastSelectedAction(selectedOptionId);
         setCurrentQuestion((active) => active?.id === publicQuestion.id
-          ? { ...active, selectedAnswer: selectedOptionId } : active);
+          ? { ...active, selectedAnswer: selectedOptionId, frequencyGrade: retry.frequencyGrade } : active);
         try {
           trainingSounds.play(isRetryCorrect ? 'correct' : 'incorrect');
         } catch (_) { /* non-critical audio */ }
@@ -3215,7 +3197,7 @@ export default function useGTOTrainer(
       const baseQ = currentQuestion || options.retryQuestion;
       const reviewedAnswer = baseQ?.correctAnswer;
       if (!showFeedback || typeof reviewedAnswer !== 'string'
-        || !baseQ?.options?.some((option) => option.id === reviewedAnswer)) {
+        || !practiceDecision(baseQ, reviewedAnswer)) {
         setTransitionError({
           kind: 'retry',
           message: 'A Saved Reviewed Answer Is Required To Practice This Question.',

@@ -296,9 +296,9 @@ test('live Arena preserves measured EV summaries and displays round completion i
   const railEnd = table.indexOf('{/* Only actual hand decisions', railStart);
   assert.ok(railStart >= 0 && railEnd > railStart);
   const roundRail = table.slice(railStart, railEnd);
-  assert.match(roundRail, /role=\"progressbar\" aria-label=\"Round Completed\"/);
+  assert.match(roundRail, /role="progressbar" aria-label=\{lessonLanguage === 'pt' \? 'Progresso da rodada' : 'Round Completed'\}/);
   assert.match(roundRail, /aria-valuenow=\{completedRound.percent\}/);
-  assert.match(roundRail, /completedRound.percent\}% Complete/);
+  assert.match(roundRail, /completedRound.percent\}% \{lessonLanguage === 'pt' \? 'concluído' : 'Complete'\}/);
   assert.doesNotMatch(roundRail, /evLoss|totalSessionEVLoss|measuredEVDecisions/,
     'question progress must measure answered questions, not EV');
   assert.doesNotMatch(table, /EV: - UNMEASURED/, 'overlapping floating EVLossTicker overlay must stay removed');
@@ -308,4 +308,51 @@ test('live Arena preserves measured EV summaries and displays round completion i
   assert.doesNotMatch(table, /\? `-\$\{evLoss\.toFixed\(2\)\}` : '0\.00'/);
   assert.match(multiTable, /measuredEVDecisions/);
   assert.match(multiTable, /Measured EV Loss/);
+});
+
+test('Portuguese problem reports keep the same reason IDs and follow changes to the language setting', async t => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const { code } = require('esbuild').transformSync(read('src/components/training/TrainingQuestionReport.jsx'),
+    { loader: 'jsx', format: 'cjs' });
+  const submitted = [];
+  const language = await import('../src/lib/training/lessonLanguage.mjs');
+  const dependencies = {
+    react: React,
+    '../../lib/training/lessonLanguage.mjs': language,
+    '../../lib/training/wave16Core.mjs': { buildForensicSpotReportBundle: () => ({}) },
+    '../../lib/authUtils': {
+      authedFetch: async (url, request) => {
+        submitted.push([url, JSON.parse(request.body)]);
+        return Response.json({ success: true });
+      },
+    },
+  };
+  const component = { exports: {} };
+  Function('require', 'module', 'exports', code)(name => dependencies[name], component, component.exports);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const previousAct = Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+  let view;
+  t.after(async () => {
+    await act(async () => view?.unmount());
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else delete globalThis.window;
+    if (previousAct) Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previousAct);
+    else delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+  globalThis.window = Object.assign(new EventTarget(), { localStorage: { getItem: () => 'pt' } });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  await act(async () => {
+    view = create(React.createElement(component.exports.default, { gameId: 'cash-002', question: { id: 'sample' } }));
+  });
+  const buttons = () => view.root.findAllByType('button');
+  await act(async () => buttons()[0].props.onClick());
+  assert.deepEqual(buttons().map(button => button.children.join('')), ['Informar erro', 'Resposta', 'Enunciado', 'Ações', 'Visual']);
+  await act(async () => buttons()[2].props.onClick());
+  assert.deepEqual(submitted, [['/api/training/report-question', {
+    gameId: 'cash-002', questionId: 'sample', reason: 'unclear_wording', diagnosticBundle: {},
+  }]]);
+  assert.equal(buttons()[0].children.join(''), 'Enviado');
+  await act(async () => { language.selectLanguage('en'); });
+  assert.equal(buttons()[0].children.join(''), 'Report Sent');
 });

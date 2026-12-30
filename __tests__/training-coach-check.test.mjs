@@ -162,3 +162,33 @@ test('mobile check keeps one submission during rapid taps, honors retry and rend
   assert.equal(tree.root.findByType('input').props.value, '');
   act(() => tree.unmount());
 });
+
+test('discipline, overlapping outs, AK combinations and rake teach their actual topic at every level', () => {
+  const mental = TRAINING_LIBRARY.filter(game => game.id.startsWith('psy-'));
+  assert.equal(mental.length, 20);
+  for (const lang of ['en', 'es', 'pt']) {
+    for (const { id } of mental) {
+      const { prompt } = check({ ...start, gameId: id, lang }).data.question;
+      assert.match(prompt, /plan/i);
+      assert.doesNotMatch(prompt, /bet frequency|frecuencia de apuesta|frequência de aposta/i);
+    }
+    for (const [id, cue, solve, reverse, easy] of [
+      ['psy-001', /plan/i, (a,b) => a * 100 / (a+b), (a,b) => a*b/100, (a,b) => a*100/b],
+      ['cash-023', /flush/i, (a,b,c) => a+b-c, (a,b,c) => a+b-c, (a,b) => a-b],
+      ['adv-004', /AK/, (a,b) => a*b, (a,b) => b/a, (a,b) => a*b],
+      ['cash-017', /rake|comisión/i, (a,b) => a*b/100, (a,b) => b*100/a, (a,b) => a*b/100],
+    ]) {
+      const initial = check({ ...start, gameId: id, lang }).data.question;
+      assert.match(initial.prompt, cue);
+      const answer = (q, fn) => {
+        const result = check(grade(q, Math.round(fn(...q.prompt.match(/\d+/g).map(Number))), id, lang));
+        assert.equal(result.data.correct, true, q.prompt);
+        return result.data.question;
+      };
+      answer(answer(initial, solve), reverse);
+      const miss = check(grade(initial, 0, id, lang)).data;
+      assert.equal(miss.correct, false);
+      answer(miss.question, easy);
+    }
+  }
+});

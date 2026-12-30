@@ -1,3 +1,4 @@
+import { trainingPortugueseTitle } from '../src/lib/training/trainingPortugueseTitles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -95,6 +96,7 @@ test('mobile picker switches examples and ten-question practice and clears stale
   const component = {};
   new Function('require', 'exports', compiled)(specifier => {
     if (specifier === 'react' || specifier === 'react/jsx-runtime') return require(specifier);
+    if (specifier.endsWith('/trainingPortugueseTitles.mjs')) return { trainingPortugueseTitle };
     if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA, skillLabel, skillId };
     if (specifier.endsWith('/academyPrefs')) return { useAcademyPrefs: () => [{}], resolveCourseLang: lang => lang || 'en' };
     if (specifier === './TrainingSkillReview.module.css') return { default: {} };
@@ -131,6 +133,11 @@ test('mobile picker switches examples and ten-question practice and clears stale
   assert.equal(tree.root.findByType('section').props.lang, 'pt');
   assert.equal(tree.root.findByType('summary').children.join(''), 'Meu perfil de pôquer');
   assert.match(JSON.stringify(tree.toJSON()), /Praticar 10/);
+  for (const option of tree.root.findAllByType('option')) {
+    assert.ok(option.children.join('').startsWith(trainingPortugueseTitle(option.props.value)));
+  }
+  act(() => tree.update(React.cloneElement(render([games[1]]), { lang: 'pt' })));
+  assert.match(JSON.stringify(tree.toJSON()), /Valor no river/);
   act(() => tree.update(render(null)));
   assert.equal(tree.toJSON(), null);
   act(() => tree.unmount());

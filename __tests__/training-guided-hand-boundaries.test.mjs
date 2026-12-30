@@ -312,3 +312,81 @@ for (const assigned of [false, true]) {
     assert.equal(currentQuestion.correctAnswer, 'bet_170');
   });
 }
+
+for (const assigned of [false, true]) {
+  test('practice replay keeps the signed ' + (assigned ? 'RNG assignment' : 'frequency threshold') + ' without changing the saved decision', async t => {
+    const questions = questionsForSession();
+    for (const q of questions) {
+      Object.assign(q._gradingContext, { solverEvidenceAvailable: true, rngRolls: { low: 100, high: 1 } });
+    }
+    const harness = await mountTrainer(t, {
+      gameId: 'cash-002',
+      fetch: async url => {
+        if (url.pathname === '/api/training/batch-preload') return Response.json(delivery(questions));
+        assert.equal(url.pathname, '/api/training/record-question');
+        return Response.json({
+          ...questions[0]._gradingContext, success: true,
+          evidence: {
+            solverVerified: true, isCorrect: false, classification: 'wrong',
+            gradeMode: assigned ? 'rng-adherence' : 'solver-decision',
+            rng: assigned ? { roll: 100, mode: 'low', targetActionId: 'a' } : null,
+            evLossMeasured: false, evLoss: null,
+          },
+          feedback: {
+            correctAnswer: 'c', solverVerified: true,
+            gtoFrequencies: { f: 0, c: 91, r: 5, a: 4 },
+            actionEVs: { f: 1, c: 3, r: 2, a: 1 },
+          },
+        });
+      },
+    });
+    await act(async () => { await harness.trainer.submitAnswer('f', assigned ? { rngMode: 'low', rngRoll: 100 } : {}); });
+    const original = harness.trainer.currentQuestion;
+    const history = structuredClone(harness.trainer.handHistory);
+    const requests = harness.calls.length;
+    for (const [choice, expected] of [['r', !assigned], ['a', assigned], ['c', !assigned]]) {
+      await act(async () => { await harness.trainer.nextQuestion({ retry: true }); });
+      await act(async () => { await harness.trainer.submitAnswer(choice); });
+      const { currentQuestion, feedbackResult, evLoss, evLossMeasured, moveClassification } = harness.trainer;
+      assert.equal(feedbackResult, expected ? 'correct' : 'wrong', choice);
+      assert.equal(['best', 'correct'].includes(moveClassification), expected);
+      assert.equal(currentQuestion.selectedAnswer, choice);
+      assert.equal(flopFrequencyFeedback('cash-002', currentQuestion).verdict.startsWith('Correct.'), expected);
+      if (assigned) assert.equal(recordedRngFeedback(currentQuestion).bandHit, expected);
+      assert.equal(evLossMeasured, false);
+      assert.equal(evLoss, null);
+      assert.equal(original.frequencyGrade.isCorrect, false);
+      assert.equal(original.selectedAnswer, 'f');
+      assert.deepEqual(harness.trainer.handHistory, history);
+      assert.equal(harness.calls.length, requests);
+    }
+  });
+}
+
+test('practice replay requires an offered choice and exact EV evidence, even on a correct answer', async () => {
+  const { practiceDecision } = await import('../src/lib/training/practiceDecision.mjs');
+  const hand = {
+    options: [{ id: 'c' }, { id: 'f' }], correctAnswer: 'c', solverVerified: true,
+    frequencies: { c: 0.95, f: 0.05 },
+    frequencyGrade: { mode: 'solver-decision', isCorrect: true },
+    evData: { actionEVsMeasured: true, actionEVs: { c: 2.25, f: 2 } },
+  };
+  const replay = practiceDecision(hand, 'f');
+  assert.equal(replay.isCorrect, true);
+  assert.equal(replay.evLoss, 0.25);
+  // Highest frequency need not have the largest measured EV.
+  const compare = actionEVs => practiceDecision({ ...hand, evData: { actionEVsMeasured: true, actionEVs } }, 'c').evLoss;
+  assert.equal(compare({ c: 2, f: 2.25 }), 0.25);
+  assert.equal(compare({ C: -2, F: -1.75 }), 0.25);
+  assert.equal(compare({ c: 2 }), null);
+  assert.equal(compare({ c: 2, f: null }), null);
+  assert.equal(compare({ c: 2, f: 3, unknown: 8 }), null);
+  assert.equal(practiceDecision(hand, 'invalid'), null);
+  assert.equal(practiceDecision({ ...hand, frequencies: { c: 0.95 } }, 'f'), null);
+  assert.equal(practiceDecision({ ...hand, correctAnswer: undefined }, 'c'), null);
+  assert.equal(practiceDecision({ ...hand, evData: { actionEVs: hand.evData.actionEVs } }, 'f').evLoss, null);
+  assert.equal(practiceDecision({ ...hand, frequencyGrade: { ...hand.frequencyGrade, mode: 'rng-adherence' } }, 'c'), null);
+  const authored = practiceDecision({ ...hand, frequencyGrade: undefined, solverVerified: false }, 'f');
+  assert.equal(authored.isCorrect, false);
+  assert.equal(authored.evLoss, null);
+});

@@ -11,8 +11,10 @@ const expired = { status: 409, data: { success: false, code: 'RESTART_CHECK' } }
 const ok = data => ({ status: 200, data: { success: true, practiceOnly: true, ...data } });
 
 function topicFor(gameId, skill) {
+  if (gameId.startsWith('psy-')) return 'discipline';
   const kinds = lessons[gameId]?.slice(1) || [];
   const kind = kinds.includes(skill) ? skill : kinds[0];
+  if (kind === 'outs' || kind === 'combos' || kind === 'rake') return kind;
   if (/^(jam|call|catch|blind|defend|ev|jamEV|price|lead|overCall|ploRaise|rakedCall|straddleCall|huLimp|limp)$/.test(kind)) return 'call';
   if (/^(bluff|bluffEV|steal|squeeze|resteal|mdf|overFold|probe|over|barrel|size)$/.test(kind)) return 'bluff';
   if (/^(first|second|prize|risk|satellite|premium|ladder|bounty|headsUp|knockout|topTwo|jackpot|entry|fees)$/.test(kind)) return 'share';
@@ -34,6 +36,53 @@ function build({ lang, topic, level, step }, entropy) {
   const pctUnit = '%';
   const chips = t('chips', 'fichas', 'fichas');
   const check = (prompt, unit, answer, method) => ({ prompt, unit, answer, explanation: method + ' = ' + answer + ' ' + unit });
+  if (topic === 'discipline') {
+    const unit = t('decisions', 'decisiones', 'decisões');
+    const base = t('Decisions reviewed', 'Decisiones revisadas', 'Decisões revisadas');
+    const followed = t('Followed your plan', 'Seguiste tu plan', 'Seguiu o plano');
+    if (reverse) return check(`${base}: ${total}. ${followed}: ${pct}%. ` +
+      t('How many followed the plan?', '¿Cuántas siguieron el plan?', 'Quantas seguiram o plano?'),
+    unit, part, total + ' × ' + pct + '%');
+    const missed = t('Departed from your plan', 'Te apartaste del plan', 'Saiu do plano');
+    const context = simple ? base + ': ' + total : missed + ': ' + (total - part);
+    return check(`${followed}: ${part}. ${context}. ` +
+      t('What percentage followed your plan?', '¿Qué porcentaje siguió tu plan?', 'Que porcentagem seguiu o plano?'),
+    pctUnit, pct, part + ' ÷ ' + (simple ? total : '(' + part + ' + ' + (total - part) + ')') + ' × 100');
+  }
+  if (topic === 'outs') {
+    const flush = 5 + (entropy[2] + step) % 5;
+    const straight = 4 + (entropy[3] + step) % 5;
+    const overlap = 1 + (entropy[4] + step) % 2;
+    const unique = flush + straight - overlap;
+    const cards = t('cards', 'cartas', 'cartas');
+    const both = t('In both groups', 'En ambos grupos', 'Nos dois grupos');
+    const distinct = t('Distinct outs', 'Outs distintos', 'Outs distintos');
+    const list = `Flush: ${flush}. ` + t('Straight', 'Escalera', 'Sequência') + ': ' + straight;
+    if (reverse) return check(`${list}. ${distinct}: ${unique}. ${both}?`, cards, overlap, flush + ' + ' + straight + ' − ' + unique);
+    const prefix = simple ? t('Total before removing duplicates', 'Total antes de quitar duplicados', 'Total antes de remover duplicatas') + ': ' + (flush + straight) : list;
+    return check(`${prefix}. ${both}: ${overlap}. ${distinct}?`, cards, unique, flush + ' + ' + straight + ' − ' + overlap);
+  }
+  if (topic === 'combos') {
+    const aces = 2 + (entropy[2] + step) % 3;
+    const kings = 1 + (entropy[3] + step) % 4;
+    const a = t('Available aces', 'Ases disponibles', 'Ases disponíveis');
+    const k = t('Available kings', 'Reyes disponibles', 'Reis disponíveis');
+    const all = t('All AK combinations', 'Todas las combinaciones de AK', 'Todas as combinações de AK');
+    if (reverse) return check(`${a}: ${aces}. ${all}: ${aces * kings}. ${k}?`,
+      t('kings', 'reyes', 'reis'), kings, aces * kings + ' ÷ ' + aces);
+    return check(`${a}: ${aces}. ${k}: ${kings}. ${all}?` + (simple ? t(' Multiply.', ' Multiplica.', ' Multiplique.') : ''),
+      t('combinations', 'combinaciones', 'combinações'), aces * kings, aces + ' × ' + kings);
+  }
+  if (topic === 'rake') {
+    const rate = 2 + (entropy[2] + step) % 4;
+    const fee = factor * rate;
+    const pot = t('Pot before rake', 'Bote antes de la comisión', 'Pote antes do rake');
+    const rake = t('Uncapped rake', 'Comisión sin límite', 'Rake sem limite');
+    if (reverse) return check(`${rake}: ${rate}% = ${fee} ${chips}. ${pot}?`, chips, total, fee + ' × 100 ÷ ' + rate);
+    return check(`${pot}: ${total}. ${rake}: ${rate}%. ` +
+      t('How many chips are taken?', '¿Cuántas fichas se cobran?', 'Quantas fichas são descontadas?') +
+      (simple ? ` (${total} × ${rate} ÷ 100)` : ''), chips, fee, total + ' × ' + rate + ' ÷ 100');
+  }
   if (topic === 'spr') {
     const ratio = 2 + (entropy[2] + 3 * step) % 10;
     const pot = factor * 5;

@@ -35,3 +35,16 @@ test('Portuguese scenarios preserve signed English and each shuffled option with
   }
   assert.equal(count, 630);
 });
+
+test('Portuguese scenarios retain timing boundaries and evidence even when quantities are spelled out', () => {
+  const requiredFacts = [
+    ["Cards Identify The Holding. A Win Does Not Establish The Bettor's Private Intention.", "As cartas revelam a mão"],
+    ["Four Of Eight Manual Decisions Took Under Five Seconds. Two More Took Exactly Five.", "Outras duas levaram exatamente cinco segundos."],
+    ["Missing Raises Fails The Tracking Requirement. Screen Space And Recent Results Cannot Establish That You Followed The Action.", "Se você não percebeu aumentos, deixou de acompanhar a ação"],
+    ["No Personal Timing Baseline Was Collected. The Quick Bet Alone Cannot Supply It.", "Não há registro do ritmo habitual do rival"],
+    ["Recompute From The Inputs. A Lost Pot Cannot Invalidate Arithmetic.", "Refaça a conta com os dados originais"],
+    ["Up To Sets An Upper Bound. You Can Finish Below It Or Spend Nothing.", "A expressão “até” indica um limite máximo"],
+    ["Your Earlier Gain Shrinks. You Notice Yourself Wanting To Keep Playing Beyond Your Deadline.", "Seu ganho anterior diminuiu"],
+  ];
+  for (const [source, fact] of requiredFacts) assert.ok(phrases[source]?.includes(fact), source);
+});

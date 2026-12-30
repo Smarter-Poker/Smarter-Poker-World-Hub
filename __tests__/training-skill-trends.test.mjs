@@ -137,19 +137,32 @@ test('signed replay keeps original choice and identity across interruption and r
   await assert.rejects(skillReplay(miss, () => ok(responses['reissue-questions']), 'nonce').start());
 });
 
-test('Spanish mobile history loads the real comparison and the selected practice flow', async () => {
+test('Spanish and Portuguese mobile history loads the real comparison and the selected practice flow', async () => {
   const React = require('react');
   const { act, create } = require('react-test-renderer');
   let replies;
+  let portuguese = false;
   const component = load('src/components/training/lobby/TrainingSkillHistory.jsx', {
     'lessonRegistry.mjs': { lessonHrefForTopic },
     'skillReview.mjs': { skillLabel, skillTrends },
     'skillReplay.mjs': { skillReplay },
+    'catalogPortuguese.mjs': await import('../src/lib/training/catalogPortuguese.mjs'),
+    'flopPortuguese.mjs': await import('../src/lib/training/flopPortuguese.mjs'),
     'reviewedHandPresentation.mjs': { reviewedHandPresentation },
     'TrainingSkillReview.module.css': { default: {} },
     authUtils: { authedFetch: async (url, options) => {
       if (url.includes('get-sessions')) return ok(payload([row(1, 1, false)]));
-      if (!replies) replies = fixture(JSON.parse(options.body).sessionId);
+      if (!replies) {
+        replies = fixture(JSON.parse(options.body).sessionId);
+        if (portuguese) {
+          const q = replies['reissue-questions'].questions[0];
+          Object.assign(q, { gameId, scenario: { isPsychology: true, description: 'Context' },
+            options: ['a', 'b', 'c', 'd'].map(id => ({ id, text: 'Choice ' + id })),
+            ptText: { prompt: 'O que fazer?', context: 'Contexto', labels: ['Pausar', 'Sair', 'Jogar', 'Esperar'] } });
+          replies['record-question'].feedback.ptReview = 'Faça uma pausa.';
+        }
+      }
+      if (portuguese && url.endsWith('record-question')) assert.equal(JSON.parse(options.body).selectedAnswer, 'b');
       return ok(replies[url.split('/').at(-1)]);
     } },
   });
@@ -161,5 +174,15 @@ test('Spanish mobile history loads the real comparison and the selected practice
   assert.equal(tree.root.findAllByType('button').length, 2);
   await act(async () => { tree.root.findAllByType('button')[0].props.onClick(); });
   assert.match(JSON.stringify(tree.toJSON()), /Correcto/);
+  act(() => tree.unmount());
+  replies = null;
+  portuguese = true;
+  await act(async () => { tree = create(React.createElement(component, { game: { id: gameId }, pt: true, focus: 'Pot Odds' })); });
+  await act(async () => { tree.root.findByType('button').props.onClick(); });
+  assert.match(JSON.stringify(tree.toJSON()), /O que fazer/);
+  assert.deepEqual(tree.root.findAllByType('button').map(button => button.children[0]), ['Pausar', 'Sair', 'Jogar', 'Esperar']);
+  assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Faça uma pausa/);
+  await act(async () => { tree.root.findAllByType('button')[1].props.onClick(); });
+  assert.match(JSON.stringify(tree.toJSON()), /Faça uma pausa/);
   act(() => tree.unmount());
 });

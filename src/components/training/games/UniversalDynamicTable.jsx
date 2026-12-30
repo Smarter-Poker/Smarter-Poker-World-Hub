@@ -3087,6 +3087,7 @@ function UniversalDynamicTable({
     }, [heroAvatarUrl, arenaAvatarFromAccount]);
 
     // Phase 3: RNG Mode state
+    const practicing = Number(question?._retryCount) > 0;
     const [rngMode, setRngMode] = React.useState(false);
     // Wave 9/10 persistent session-scoped Pro Arena state (survives across hands!)
     const [strictRngMode, setStrictRngMode] = React.useState(false);
@@ -3450,14 +3451,14 @@ function UniversalDynamicTable({
     }, [questionNumber, question?.id]);
 
     React.useEffect(() => {
-        if (!showFeedback || !moveClassification) return;
+        if (practicing || !showFeedback || !moveClassification) return;
         const isCorrectMove = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
         const dMs = lastRecordedDecisionMsRef.current;
         setRecentSessionDecisions((prev) => [
             ...prev.slice(-19),
             { isCorrect: isCorrectMove, decisionMs: dMs },
         ]);
-    }, [showFeedback, moveClassification, feedbackResult, questionNumber]);
+    }, [practicing, showFeedback, moveClassification, feedbackResult, questionNumber]);
 
     const handleToggleReducedMotion = useCallback(() => {
         prefsUserTouchedRef.current = true;
@@ -4096,7 +4097,7 @@ function UniversalDynamicTable({
         }
     }, [showMistakeReview, sessionMistakes, questionNumber, gameId]);
     useEffect(() => {
-        if (showFeedback && moveClassification && question) {
+        if (!practicing && showFeedback && moveClassification && question) {
             const isMistake = moveClassification === 'wrong' || moveClassification === 'blunder' || moveClassification === 'inaccuracy';
             if (isMistake) {
                 const qId = question.id || question.scenario?.id || `q-${questionNumber}`;
@@ -4137,7 +4138,7 @@ function UniversalDynamicTable({
                 }
             }
         }
-    }, [showFeedback, moveClassification, question, questionNumber, heroCards, boardCards, heroPosition, selectedAnswer, evLoss, evLossMeasured, explanation, gameId, street, trainerConfig?.variant]);
+    }, [practicing, showFeedback, moveClassification, question, questionNumber, heroCards, boardCards, heroPosition, selectedAnswer, evLoss, evLossMeasured, explanation, gameId, street, trainerConfig?.variant]);
 
     // ═══ HORSE BRAIN SPOT EVALUATION, RUNOUT WHAT-IF EXPLORER & SESSION MISTAKE REPLAY ═══
     const activeNormalizedStreet = useMemo(() => {
@@ -4801,7 +4802,7 @@ function UniversalDynamicTable({
     const [recentDecisionCadenceLog, setRecentDecisionCadenceLog] = useState([]);
     const [adaptiveVillainEnabled, setAdaptiveVillainEnabled] = useState(true);
     useEffect(() => {
-        if (!showFeedback || !selectedAnswer) return;
+        if (practicing || !showFeedback || !selectedAnswer) return;
         const elapsedSec = Math.max(0.2, (Date.now() - answerStartTime.current) / 1000);
         const isCorrectMove = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
         setRecentDecisionCadenceLog((prev) => [
@@ -4812,7 +4813,7 @@ function UniversalDynamicTable({
                 timeSeconds: Number(elapsedSec.toFixed(2)),
             },
         ]);
-    }, [showFeedback, selectedAnswer, moveClassification, feedbackResult]);
+    }, [practicing, showFeedback, selectedAnswer, moveClassification, feedbackResult]);
 
     const blockerImpactEval = useMemo(
         () => (studyToolboxOpen
@@ -5769,7 +5770,10 @@ function UniversalDynamicTable({
 
     // Derive roll and polarity in the same render, including the first render
     // after a polarity change or the next signed question.
-    const rngRoll = rngMode && hasIssuedRngRolls ? Number(issuedRngRolls[rngHighLow]) : null;
+    const practiceRoll = practicing && question.frequencyGrade?.mode === 'rng-adherence'
+        ? question.frequencyGrade : null;
+    const rngRoll = practicing ? practiceRoll?.roll ?? null
+        : rngMode && hasIssuedRngRolls ? Number(issuedRngRolls[rngHighLow]) : null;
 
     // Phase 3: EV popup on answer
     useEffect(() => {
@@ -6144,7 +6148,7 @@ function UniversalDynamicTable({
         : question?._gradingContext?.solverEvidenceAvailable === true;
     const strategyMix = measuredActionFrequencies(infoPanelQuestion, showFeedback && solverFrequencyVerified);
     const rngAvailable = solverFrequencyVerified && hasIssuedRngRolls;
-    const rngLocked = showFeedback || Boolean(selectedAnswer) || answerSaveState === 'saving';
+    const rngLocked = practicing || showFeedback || Boolean(selectedAnswer) || answerSaveState === 'saving';
 
     useEffect(() => {
         if (!rngAvailable && rngMode) setRngMode(false);
@@ -6252,7 +6256,7 @@ function UniversalDynamicTable({
     const recordedRng = showFeedback && solverFrequencyVerified
         ? recordedRngFeedback(infoPanelQuestion)
         : null;
-    const rngTheme = (recordedRng?.polarity ?? rngHighLow) === 'high'
+    const rngTheme = (recordedRng?.polarity ?? practiceRoll?.polarity ?? rngHighLow) === 'high'
         ? { fg: '#86daff', strong: 'rgba(134,218,255,0.45)', soft: 'rgba(134,218,255,0.15)', faint: 'rgba(134,218,255,0.08)', hairline: 'rgba(134,218,255,0.3)', glow: 'rgba(134,218,255,0.4)', label: 'HIGH' }
         : { fg: '#38bdf8', strong: 'rgba(56,189,248,0.45)', soft: 'rgba(56,189,248,0.15)', faint: 'rgba(56,189,248,0.08)', hairline: 'rgba(56,189,248,0.3)', glow: 'rgba(56,189,248,0.4)', label: 'LOW' };
 
@@ -7319,14 +7323,16 @@ function UniversalDynamicTable({
             )}
 
             <div style={styles.sessionRail} data-training-round-progress="true">
-                <div style={styles.sessionRailTrack} role="progressbar" aria-label="Round Completed"
+                <div style={styles.sessionRailTrack} role="progressbar" aria-label={lessonLanguage === 'pt' ? 'Progresso da rodada' : 'Round Completed'}
                     aria-valuemin={0} aria-valuemax={100} aria-valuenow={completedRound.percent}
-                    aria-valuetext={`${completedRound.completed} of ${completedRound.total} questions completed`}>
+                    aria-valuetext={lessonLanguage === 'pt'
+                        ? `${completedRound.completed} de ${completedRound.total} perguntas concluídas`
+                        : `${completedRound.completed} of ${completedRound.total} questions completed`}>
                     <motion.div initial={false} animate={{ width: `${completedRound.percent}%` }}
                         transition={{ duration: reduceMotion ? 0 : 0.3 }}
                         style={{ ...styles.sessionRailFill, background: 'linear-gradient(90deg, #075bd6, #44d6ff)' }} />
                 </div>
-                <span style={{ ...styles.sessionRailEV, color: '#c7edff' }}>{completedRound.percent}% Complete</span>
+                <span style={{ ...styles.sessionRailEV, color: '#c7edff' }}>{completedRound.percent}% {lessonLanguage === 'pt' ? 'concluído' : 'Complete'}</span>
             </div>
 
             {/* Only actual hand decisions show poker table controls. */}
@@ -10620,7 +10626,7 @@ function UniversalDynamicTable({
                     </motion.div>
                 )}
                 {/* RNG MODE: Prominent dice roll display (GTO Wizard style) */}
-                {rngMode && rngRoll !== null && !showFeedback && (
+                {rngRoll !== null && !showFeedback && (
                     <motion.div
                         initial={{ scale: 0, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -11390,8 +11396,8 @@ function UniversalDynamicTable({
                         textScale={textScale}
                         exploitArchetype={activeExploitArchetype}
                         ploTaxonomy={ploHandTaxonomy}
-                        severityTier={fq?.serverEvidence?.severityTier || null}
-                        confidenceCalibration={fq?.serverEvidence?.confidenceCalibration || null}
+                        severityTier={practicing ? null : fq?.serverEvidence?.severityTier || null}
+                        confidenceCalibration={practicing ? null : fq?.serverEvidence?.confidenceCalibration || null}
                         stakesBigBlindDollars={activeStakesPreset.bigBlindDollars}
                         onHighlightHandClass={(handCls) => {
                             setHighlightedMatrixHandClass(handCls);

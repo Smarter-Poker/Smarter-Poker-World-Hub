@@ -75,15 +75,18 @@ function options({ street, pot, price, left, maxCost, committed, plo, shove }, t
   } else {
     actions.push({ id: 'check', cost: 0, label: t('Check', 'Pasar', 'Passar') });
   }
-  // Only the shorter stack may itself make an incomplete all-in raise.
+  // maxCost caps matched contributions, not the size a player may announce.
+  // A covering player can still bet the legal minimum into a live short stack.
+  // Only the bettor's own all-in permits an incomplete bet or raise.
   const minAdditional = price + Math.max(2, price);
-  if (maxCost > price && (maxCost >= minAdditional || maxCost === left)) {
+  if (maxCost > price) {
     const potCost = pot + 2 * price;
     const target = shove && !plo ? maxCost : plo || !street ? potCost : price ? price * 2 : Math.ceil(pot / 2);
     const cost = Math.min(maxCost, target);
-    const label = cost === left ? t('All In ', 'Todo ', 'All-in ')
+    const wager = Math.min(left, Math.max(minAdditional, cost));
+    const label = wager === left ? t('All In ', 'Todo ', 'All-in ')
       : price ? t('Raise to ', 'Subir a ', 'Aumentar para ') : t('Bet ', 'Apostar ', 'Apostar ');
-    actions.push({ id: price ? 'raise' : 'bet', cost, label: label + (cost + committed) });
+    actions.push({ id: price ? 'raise' : 'bet', cost, wager, refund: wager - cost, label: label + (wager + committed) });
   }
   return actions;
 }
@@ -96,6 +99,13 @@ function feedback(step, t) {
     'Você desistiu sem investir mais fichas e não pode ganhar o pote.');
   if (action === 'check') return t('Everyone checked. The pot stayed at ',
     'Todos pasaron. El bote se mantuvo en ', 'Todos passaram. O pote ficou em ') + pot + '.';
+  if (step.refund) {
+    const total = step.total ?? pot + 2 * cost - price;
+    const returned = t('Uncalled chips returned', 'Se devuelve la parte no igualada', 'Devolução da parte não paga') + ' (' + step.refund + ')';
+    if (response === 'fold') return t('Opponent folded. ', 'El rival se retiró. ', 'O adversário desistiu. ') + returned + '.';
+    return returned + t('. You added ', '. Añadiste ', '. Você colocou ') + cost +
+      t('. After calls the pot is ', '. Tras los pagos el bote es de ', '. Após os pagamentos o pote tem ') + total + '.';
+  }
   if (step.total) return t('You added ', 'Añadiste ', 'Você colocou ') + cost
     + t('. After the calls, the pot is ', '. Tras los pagos, el bote es de ', '. Após os pagamentos, o pote tem ') + step.total + '.';
   if (action === 'call') {
@@ -105,10 +115,6 @@ function feedback(step, t) {
       'Pagaste ' + price + ' de un bote final de ' + total + ' en esta ronda (' + fraction + ').',
       'Você pagou ' + price + ' de um pote de ' + total + ' nesta rodada (' + fraction + ').');
   }
-  if (response === 'fold') return t(
-    'Your opponent folded. You take the pot and get the unmatched amount back.',
-    'El rival se retiró. Recibes el bote y recuperas la parte sin igualar.',
-    'O adversário desistiu. Você leva o pote e recupera a parte não paga.');
   return t('You added ', 'Añadiste ', 'Você colocou ') + cost
     + t('. Your opponent called ', '. El rival pagó ', '. O adversário pagou ') + (cost - price)
     + t(', bringing the pot to ', '. El bote llegó a ', '. O pote chegou a ') + (pot + 2 * cost - price) + '.';
@@ -171,6 +177,7 @@ function threeWay({ game, variant, seat, stack, opponentStack, thirdStack, moves
     }
     const step = {
       street: STREETS[street], action: choice.id, label: choice.label, cost: choice.cost, price,
+      wager: choice.wager ?? choice.cost, refund: choice.refund ?? 0,
       pot: sum, total: invested.reduce((a, b) => a + b),
     };
     history.push({ ...step, feedback: feedback(step, t) });
@@ -253,7 +260,8 @@ export function practiceTable(id, number = 0, moves = [], lang = 'en', setup = {
       && bestPracticeHand(rival, board.slice(0, SHOWN[street]), lang).category === 1;
     const checksBack = bb ? action === 'check' : street === 0 && action === 'call';
     const step = {
-      street: STREETS[street], action, label: choice.label, cost, pot, price,
+      street: STREETS[street], action, label: choice.label, cost: releases ? price : cost, pot, price,
+      wager: choice.wager ?? cost, refund: releases ? choice.wager - price : choice.refund ?? 0,
       response: releases ? 'fold' : extra > 0 ? 'call' : checksBack ? 'check' : null,
     };
     history.push({ ...step, feedback: feedback(step, t) });
@@ -308,7 +316,7 @@ export function practiceQuestion(table, number, lang = 'en') {
     ]);
   }
   if (aggressive) {
-    const { label, cost } = aggressive;
+    const { label, cost, wager, refund } = aggressive;
     if (aggressive.after) {
       const total = aggressive.after.reduce((a, b) => a + b);
       const main = 3 * Math.min(...aggressive.after);
@@ -325,8 +333,10 @@ export function practiceQuestion(table, number, lang = 'en') {
       pot + 2 * cost - price, pot + cost, pot + ' + ' + cost + ' + ' + (cost - price),
     ]);
     variations.push([
-      label + t('. How Many Chips Will You Have Left?', '. ¿Cuántas fichas te quedarán?', '. Quantas fichas vão sobrar?'),
-      left - cost, left - price, left + ' − ' + cost,
+      label + (refund
+        ? t('. If called, chips left after the refund, before payout?', '. Si pagan, ¿cuántas fichas te quedan tras la devolución, antes del reparto?', '. Se pagarem, quantas fichas sobram após a devolução, antes de distribuir o pote?')
+        : t('. How Many Chips Will You Have Left?', '. ¿Cuántas fichas te quedarán?', '. Quantas fichas vão sobrar?')),
+      left - cost, left - price, left + ' − ' + wager + (refund ? ' + ' + refund : ''),
     ]);
   }
   if (board.length) {

@@ -35,9 +35,22 @@ function LessonContent({ sample: original, gameId, lang, ownerId, sync }) {
   const [watch, setWatch] = useState(null);
   const [initial] = useState(() => readShelf(ownerId).saved[gameId]);
   const [index, setIndex] = useState(() => initial <= extraCount(gameId) ? initial : 0);
-  const [saved, setSaved] = useState(initial !== undefined);
+  const [bookmarkIndex, setBookmarkIndex] = useState(initial);
+  const saved = bookmarkIndex === index;
+  const canResume = useRef(true);
+  function interacted() {
+    canResume.current = false;
+  }
   useEffect(() => {
-    if (sync) setSaved(Object.hasOwn(sync.shelf.saved, gameId));
+    if (!sync) return;
+    const remote = sync.shelf.saved[gameId];
+    setBookmarkIndex(remote);
+    // Direct entry can precede the first account read. Never jump during
+    // an answer or film, or advance a different bookmark on the next tap.
+    if (canResume.current && sync.status === 'synced') {
+      canResume.current = false;
+      if (remote !== undefined && remote <= extraCount(gameId)) setIndex(remote);
+    }
   }, [sync, gameId]);
   const [saveError, setSaveError] = useState(false);
   const [large, setLarge] = useState(false);
@@ -50,7 +63,7 @@ function LessonContent({ sample: original, gameId, lang, ownerId, sync }) {
   function bookmark(next) {
     const ok = saveExample(gameId, next, ownerId);
     setSaveError(!ok);
-    if (ok) setSaved(next !== null);
+    if (ok) setBookmarkIndex(next);
   }
   function download() {
     const samples = [original, ...Array.from({ length: extraCount(gameId) }, (_, i) => trainingExtraExample(gameId, lang, i))];
@@ -72,13 +85,14 @@ function LessonContent({ sample: original, gameId, lang, ownerId, sync }) {
     setWatch(null);
     setGuessed(false);
     setIndex(next);
-    if (saved) bookmark(next);
+    if (saved && readShelf(ownerId).saved[gameId] === index) bookmark(next);
     top.current?.focus();
     top.current?.scrollIntoView?.({ block: 'start' });
   }
   const top = useRef(null);
   const sample = index ? trainingExtraExample(gameId, lang, index - 1) : original;
   function answer(item, video = false) {
+    interacted();
     if (!reviewing && !choice && (guessed || item !== sample.answer)) {
       setRetry(previous => previous.includes(index) ? previous : [...previous, index]);
     }
@@ -94,7 +108,8 @@ function LessonContent({ sample: original, gameId, lang, ownerId, sync }) {
   const media = useMemo(() => clip ? workedExampleMedia(clip) : null, [clip]);
 
   return (
-    <div lang={lang} className={styles.lesson} data-large={large} data-contrast={contrast}>
+    <div lang={lang} className={styles.lesson} data-large={large} data-contrast={contrast}
+      onPointerDownCapture={interacted} onKeyDownCapture={interacted} onClickCapture={interacted}>
       <div ref={top} tabIndex={-1}>
         <span>{pt ? 'Exemplo' : es ? 'Ejemplo' : 'Example'} {index + 1} / {extraCount(gameId) + 1}</span>
       </div>
@@ -188,7 +203,7 @@ export default function TrainingLesson({ game, onPlay, onClose, ownerId, shelfMo
   useEffect(() => {
     setSync(null);
     if (ownerId) return watchShelf(ownerId, authedFetch, (shelf, status) =>
-      setSync({ shelf, status }), { observeOnly: shelfMounted });
+      setSync({ ownerId, shelf, status }), { observeOnly: shelfMounted });
   }, [ownerId, shelfMounted]);
   function changeLanguage(value) {
     if (selectLanguage(value)) setSelected(value);
@@ -217,7 +232,7 @@ export default function TrainingLesson({ game, onPlay, onClose, ownerId, shelfMo
         </button>
       </div>
       <div className={lobby.dialogBody} key={game?.id + lang}>
-        {sample ? <LessonContent key={lang + ownerId} ownerId={ownerId} sync={sync} lang={lang} gameId={game.id} sample={sample} /> : <p>{pt ? 'Exemplo indisponível.' : es ? 'Ejemplo no disponible.' : 'No Example Available For This Game.'}</p>}
+        {sample ? <LessonContent key={lang + ownerId} ownerId={ownerId} sync={sync?.ownerId === ownerId ? sync : null} lang={lang} gameId={game.id} sample={sample} /> : <p>{pt ? 'Exemplo indisponível.' : es ? 'Ejemplo no disponible.' : 'No Example Available For This Game.'}</p>}
         {sample && <TrainingChallenge gameId={game.id} lang={lang} />}
       </div>
       {onPlay && (

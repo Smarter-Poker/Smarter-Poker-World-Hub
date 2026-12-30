@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { savedLanguage, watchLanguage } from '../../lib/training/lessonLanguage.mjs';
 import { authedFetch } from '../../lib/authUtils';
 import { buildForensicSpotReportBundle } from '../../lib/training/wave16Core.mjs';
 
 const REASONS = [
-    ['inaccurate_answer', 'Answer'],
-    ['unclear_wording', 'Wording'],
-    ['illegal_action', 'Actions'],
-    ['visual_mismatch', 'Visual'],
+    ['inaccurate_answer', 'Answer', 'Resposta'],
+    ['unclear_wording', 'Wording', 'Enunciado'],
+    ['illegal_action', 'Actions', 'Ações'],
+    ['visual_mismatch', 'Visual', 'Visual'],
 ];
 
 /**
@@ -22,6 +23,9 @@ export default function TrainingQuestionReport({
     trainerConfig = null,
     actionTimeline = null,
 }) {
+    const [language, setLanguage] = useState(savedLanguage);
+    useEffect(() => watchLanguage(setLanguage), []);
+    const pt = language === 'pt';
     const [state, setState] = useState({
         open: false,
         submitting: false,
@@ -107,12 +111,12 @@ export default function TrainingQuestionReport({
                     cursor: 'pointer',
                 }}
             >
-                {state.sent ? 'Report Sent' : 'Report'}
+                {pt ? (state.sent ? 'Enviado' : 'Informar erro') : state.sent ? 'Report Sent' : 'Report'}
             </button>
             {state.open && (
                 <div
                     role="group"
-                    aria-label="Report Question Problem"
+                    aria-label={pt ? 'Informar problema na pergunta' : 'Report Question Problem'}
                     style={{
                         flexBasis: '100%',
                         display: 'flex',
@@ -132,9 +136,9 @@ export default function TrainingQuestionReport({
                             color: '#38BDF8',
                         }}
                     >
-                        Includes Forensic Spot Receipt
+                        {pt ? 'Inclui o registro da decisão' : 'Includes Forensic Spot Receipt'}
                     </span>
-                    {REASONS.map(([reason, label]) => (
+                    {REASONS.map(([reason, label, portuguese]) => (
                         <button
                             type="button"
                             key={reason}
@@ -153,7 +157,7 @@ export default function TrainingQuestionReport({
                                 cursor: state.submitting ? 'wait' : 'pointer',
                             }}
                         >
-                            {label}
+                            {pt ? portuguese : label}
                         </button>
                     ))}
                     {state.error && (
@@ -161,7 +165,9 @@ export default function TrainingQuestionReport({
                             role="alert"
                             style={{ flexBasis: '100%', color: '#EF4444', fontSize: 12 }}
                         >
-                            {state.error}
+                            {pt ? (!gameId || !questionId
+                                ? 'Esta pergunta não tem identificação.'
+                                : 'Não foi possível enviar. Tente de novo.') : state.error}
                         </span>
                     )}
                 </div>

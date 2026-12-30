@@ -332,3 +332,22 @@ test('Portuguese review opens the signed hand and clears it on a cardless questi
   assert.equal(arena.router().onOpenMultiStreetSim, null);
   assert.deepEqual(arena.submitted, []);
 });
+
+for (const gameId of ['psy-003', 'isolated-default-layout']) {
+  test(`${gameId}: Portuguese loading, recovery and expired sessions stay actionable`, async t => {
+    const arena = await mountArena(t, gameId, hand(), 'pt');
+    let attempts = 0;
+    const content = () => textOf(arena.view.toJSON());
+    arena.update({ currentQuestion: null, loading: true, reloadQuestions: () => { attempts++; } });
+    assert.match(content(), /Carregando a mão/);
+    assert.doesNotMatch(content(), /Tentar de novo/);
+    arena.update({ loading: false });
+    const retry = arena.view.root.find(node => node.type === 'button' && textOf(node) === 'Tentar de novo');
+    arena.act(() => retry.props.onClick());
+    assert.equal(attempts, 1);
+    arena.update({ error: 'Expired', loadErrorCode: 'TRAINING_RESUME_EXPIRED' });
+    assert.match(content(), /Sessão salva indisponível/);
+    assert.match(content(), /Iniciar nova sessão/);
+    assert.deepEqual(arena.submitted, []);
+  });
+}
