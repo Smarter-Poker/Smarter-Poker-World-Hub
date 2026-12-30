@@ -300,3 +300,60 @@ test('calendar import skips changed, cancelled, private, recurring, floating, st
     assert.ok((await importHostFile(input, [])).problem);
   }
 });
+
+test('host import reads common buy-in, day, time, seat and blind shorthand without guessing', async () => {
+  const { hostImportChoices } = await import('../src/lib/home-games/hostAdImport.mjs');
+  const fields = ad => Object.assign({}, ...hostImportChoices(ad, ['$0.25/$0.50', '$1/$3']).choices.map(choice => choice.fields));
+  assert.deepEqual(fields('Every tues 7 p.m., 9 max, $1,000 to $2,000 buy in, 1/3 Texas Holdem'), {
+    game_type: 'nlhe', stakes: '$1/$3', custom_stakes: '', min_buyin: 1000, max_buyin: 2000, max_players: 9,
+    recurring: true, schedule_days: ['tuesday'], start_time: '19:00' });
+  assert.deepEqual(fields('$200 buy in'), { min_buyin: 200, max_buyin: 200 });
+  assert.deepEqual(fields('25c/50c'), { stakes: '$0.25/$0.50', custom_stakes: '' });
+  for (const ad of ['max $200 buy in', '$200 max buy in', '$300-$100 buy-in', '$100+$20 buy in', 'buy in 9 max',
+    'fun in the sun', 'limit holdem', 'Omaha hi-lo', 'on 1/3 we play']) assert.deepEqual(fields(ad), {}, ad);
+});
+
+test('a CSV list becomes typed choices per row, and a renamed file is not a PDF', async () => {
+  const { importHostFile } = await import('../src/lib/home-games/hostFileImport.mjs');
+  const list = text => importHostFile(new File([text], 'games.csv'), ['$1/$3']);
+  const result = await list('\ufeffGame,Blinds,Min Buy-In,Max Buy-In,Seats,Day,Time,Phone\nNLH,1/3,100,300,9,Tues,7 p.m.,555-1212\n,,,,,,,555-1213\n');
+  assert.equal(result.skipped, 1);
+  assert.equal(result.events.length, 1);
+  assert.doesNotMatch(JSON.stringify(result), /555/);
+  assert.deepEqual(Object.assign({}, ...result.events[0].choices.map(choice => choice.fields)), {
+    game_type: 'nlhe', stakes: '$1/$3', custom_stakes: '', min_buyin: 100, max_buyin: 300, max_players: 9,
+    recurring: true, schedule_days: ['tuesday'], start_time: '19:00' });
+  for (const text of ['Name,Phone\nAnn,555-1212', 'Game\n"NLH', 'Game\nPrivate']) assert.ok((await list(text)).problem);
+  assert.ok((await importHostFile(new File(['<html>'], 'flyer.pdf', { type: 'application/pdf' }), [])).problem);
+  assert.match(readFileSync(new URL('../src/lib/home-games/hostFileImport.mjs', import.meta.url), 'utf8'), /readPdf\(file\)/);
+});
+
+test('an import can be undone without losing what the host typed afterwards', async () => {
+  const { load, world } = await import('./helpers/home-game-screen.mjs');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const { default: HomeGameAdImport } = load('src/components/home-games/HomeGameAdImport.jsx', world());
+  let values, edit;
+  function Setup() {
+    const [form, setForm] = React.useState({ name: 'Mine', game_type: 'plo', min_buyin: 50, max_buyin: 60 });
+    values = form;
+    edit = fields => setForm(old => ({ ...old, ...fields }));
+    return React.createElement(HomeGameAdImport, { stakesOptions: [], values: form, onApply: edit });
+  }
+  let tree;
+  await act(async () => { tree = create(React.createElement(Setup), { createNodeMock: () => ({ value: 'NLH, $200 buy in', focus() {} }) }); });
+  const button = label => tree.root.findAll(node => node.type === 'button' && node.children.join('').includes(label))[0];
+  const press = label => act(async () => { button(label).props.onClick(); });
+  await press('Import My Game');
+  await press('Review Details');
+  for (let i = 0; i < 2; i++) await act(async () => { tree.root.findAllByProps({ type: 'checkbox' })[i].props.onChange({ target: { checked: true } }); });
+  await press('Use Selected Settings');
+  assert.deepEqual(values, { name: 'Mine', game_type: 'nlhe', min_buyin: 200, max_buyin: 200 });
+  await act(async () => { edit({ max_buyin: 500, name: 'Renamed' }); });
+  await press('Undo Import');
+  assert.deepEqual(values, { name: 'Renamed', game_type: 'plo', min_buyin: 50, max_buyin: 500 });
+  assert.equal(button('Undo Import'), undefined);
+  await act(async () => { tree.unmount(); });
+});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import { readFileSync } from 'node:fs';
-import { refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
+import { discoveryDown, refreshDueSources } from '../src/lib/home-games/collectorSchedule.mjs';
 import https from 'node:https';
 import { Readable } from 'node:stream';
 import { collectHomeGames, parseHomeGameFeed } from '../src/lib/home-games/collector.mjs';
@@ -117,7 +117,14 @@ test('no redirects, unexpected media, oversized or partial feeds', async t => {
 test('daily Poker Near Me job reserves enabled rows once, advances past errors and only reports counts', async t => {
   const route = readFileSync(new URL('../pages/api/internal/pnm-integrity-refresh.js', import.meta.url), 'utf8');
   assert.match(route, /if \(!validateCronAuth\(req\)\)[\s\S]*await syncVenueIntegrityState[\s\S]*await refreshDueSources\(getSupabase\(\)\)/);
-  assert.match(route, /res.status\(discovery.failed \? 503 : 200\)/);
+  // 2026-12-30: this pinned 503 for any failed source, so one small website
+  // being down marked the whole daily venue refresh failed. A failed source is
+  // shown to staff on the discovery board; the job fails when nothing worked.
+  assert.match(route, /const down = discoveryDown\(discovery\);\s*return res.status\(down \? 503 : 200\)/);
+  assert.match(route, /catch \{\s*return res.status\(503\).json\(\{ ok: false, ...result, error: 'Discovery registry unavailable'/);
+  assert.equal(discoveryDown({ refreshed: 1, failed: 11, skipped: 0 }), false);
+  assert.equal(discoveryDown({ refreshed: 0, failed: 2, skipped: 1 }), true);
+  assert.equal(discoveryDown({ refreshed: 0, failed: 0, skipped: 0 }), false);
   const initial = [{ id: 'disabled', last_run: null }, { id: 'raced', last_run: null },
     { id: 'broken', last_run: null }, { id: 'working', last_run: '2025-01-01T00:00:00Z' }];
   const records = new Map(initial.map(row => [row.id, { ...source, ...row, enabled: true }]));
@@ -132,6 +139,12 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
   const imported = [];
   const db = {
     from(table) {
+      // The refresh also reads this batch's stored facts before it ingests.
+      if (table === 'pnm_game_imports') {
+        const query = { then: done => done({ data: [] }) };
+        for (const step of ['select', 'eq', 'in']) query[step] = () => query;
+        return query;
+      }
       assert.equal(table, 'pnm_game_sources');
       const filters = {};
       let patch;

@@ -3,11 +3,12 @@ import { hostImportChoices } from '../../lib/home-games/hostAdImport.mjs';
 
 // The source stays inside this disclosure. Only selected, typed fields can
 // enter the setup wizard and its local and account draft writers.
-export default function HomeGameAdImport({ stakesOptions, onApply }) {
+export default function HomeGameAdImport({ stakesOptions, values = {}, onApply }) {
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState(null);
   const [selected, setSelected] = useState([]);
   const [applied, setApplied] = useState('');
+  const [undo, setUndo] = useState(null);
   const [calendar, setCalendar] = useState(null);
   const [reading, setReading] = useState(false);
   const generation = useRef(0);
@@ -24,6 +25,7 @@ export default function HomeGameAdImport({ stakesOptions, onApply }) {
     setReview(null);
     setSelected([]);
     setApplied('');
+    setUndo(null);
   }
 
   async function readFile(event) {
@@ -51,10 +53,22 @@ export default function HomeGameAdImport({ stakesOptions, onApply }) {
   function apply() {
     const accepted = review.choices.filter(choice => selected.includes(choice.label));
     if (!accepted.length) return;
-    onApply(Object.assign({}, ...accepted.map(choice => choice.fields)));
+    const fields = Object.assign({}, ...accepted.map(choice => choice.fields));
+    const before = Object.fromEntries(Object.keys(fields).map(key => [key, values[key]]));
+    onApply(fields);
     reset();
-    setApplied(accepted.map(choice => choice.label).join(' · '));
+    setUndo({ fields, before });
+    setApplied('Applied To Setup · ' + accepted.map(choice => choice.label).join(' · '));
     setOpen(false);
+    toggle.current.focus();
+  }
+
+  // Put back only what the import changed and the host has not edited since.
+  function undoImport() {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    onApply(Object.fromEntries(Object.entries(undo.before).filter(([key]) => same(values[key], undo.fields[key]))));
+    setUndo(null);
+    setApplied('Import Undone. Later Edits Were Kept.');
     toggle.current.focus();
   }
 
@@ -78,23 +92,23 @@ export default function HomeGameAdImport({ stakesOptions, onApply }) {
         onClick={() => { reset(); setReview(hostImportChoices(text.current.value, stakesOptions)); }}>
         Review Details
       </button>
-      <input type="file" hidden ref={picker} aria-label="Flyer Or Calendar File"
-        accept="image/jpeg,image/png,.ics" onChange={readFile} />
+      <input type="file" hidden ref={picker} aria-label="Flyer, Calendar Or List File"
+        accept="image/jpeg,image/png,application/pdf,.pdf,.ics,.csv" onChange={readFile} />
       <button type="button" className="cmd-btn cmd-btn-secondary min-h-11 w-full disabled:opacity-50"
-        disabled={reading} onClick={() => picker.current.click()}>Read Flyer Or Calendar</button>
-      <p className="text-sm text-[var(--sd-silver)]">JPG Or PNG Up To 8 MB · ICS Up To 512 KB. Check All Scanned Values.</p>
+        disabled={reading} onClick={() => picker.current.click()}>Read Flyer, Calendar Or List</button>
+      <p className="text-sm text-[var(--sd-silver)]">JPG, PNG Or PDF Up To 8 MB, First PDF Page Only · ICS Or CSV Up To 512 KB. Check All Scanned Values.</p>
       {reading && <p role="status">Reading File On This Device...</p>}
       {calendar && <>
-        <label className="block text-white">Choose One Calendar Event
+        <label className="block text-white">{calendar.table ? 'Choose One Game From The List' : 'Choose One Calendar Event'}
           <select className="cmd-input w-full min-h-11 mt-2" defaultValue=""
             onChange={event => { setSelected([]); setReview(calendar.events[Number(event.target.value)]); }}>
-            <option disabled value="">Select An Event</option>
+            <option disabled value="">{calendar.table ? 'Select A Game' : 'Select An Event'}</option>
             {calendar.events.map(({ label }, index) => <option key={index} value={index}>{index + 1}. {label}</option>)}
           </select>
         </label>
         <p className="text-sm text-[var(--sd-silver)]">
-          {calendar.events.length} Eligible · {calendar.skipped} Skipped. Only Future, Dated Poker Games With Time Zones Are Supported.
-          Confirm The Room Zone On The Schedule Step.
+          {calendar.events.length} Eligible · {calendar.skipped} Skipped. {calendar.table ? 'Rows Without A Clear Game Setting Are Skipped.'
+            : 'Only Future, Dated Poker Games With Time Zones Are Supported. Confirm The Room Zone On The Schedule Step.'}
         </p>
       </>}
       {review?.problem && <p role="alert" className="text-sm text-[var(--sd-red)]">
@@ -113,6 +127,7 @@ export default function HomeGameAdImport({ stakesOptions, onApply }) {
           disabled={!selected.length} onClick={apply}>Use Selected Settings</button>
       </fieldset>}
     </>}
-    {applied && <p role="status" className="text-sm text-[var(--sd-ice)]">Applied To Setup · {applied}</p>}
+    {applied && <p role="status" className="text-sm text-[var(--sd-ice)]">{applied}</p>}
+    {undo && <button type="button" className="cmd-btn cmd-btn-secondary min-h-11" onClick={undoImport}>Undo Import</button>}
   </div>;
 }

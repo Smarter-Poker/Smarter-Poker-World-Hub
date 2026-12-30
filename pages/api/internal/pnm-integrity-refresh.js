@@ -9,7 +9,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
-import { refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
+import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
@@ -62,8 +62,9 @@ async function handler(req, res) {
     } catch {
       return res.status(503).json({ ok: false, discovery, ...result, error: 'Contact schedule unavailable' });
     }
-    return res.status(discovery.failed ? 503 : 200).json({
-      ok: !discovery.failed,
+    const down = discoveryDown(discovery);
+    return res.status(down ? 503 : 200).json({
+      ok: !down,
       discovery,
       contacts,
       ...result,

@@ -1495,13 +1495,16 @@ export default function GlobalSearchOverlay({
       });
     }
 
-    // Fire anonymized search analytics telemetry (server scrubs any PII)
+    // Fire anonymized search analytics telemetry (server scrubs any PII).
+    // An empty search was already counted by recordSearchGap above. The
+    // telemetry route writes 'zero_results' to the same demand table, so this
+    // event only logs the search and its result count.
     if (rawQuery && typeof fetch === 'function') {
       fetch('/api/poker/search-telemetry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          event_type: totalMatches === 0 ? 'zero_results' : 'search_executed',
+          event_type: 'search_executed',
           surface: 'global-search',
           query_bucket: rawQuery.slice(0, 64),
           state_code: intent.stateCode || null,

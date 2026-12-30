@@ -1060,7 +1060,7 @@ function SetupWizard({owner}) {
                 </div>
 
                 {formData.tables_count === 1 && (
-                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} onApply={fields => {
+                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} values={formData} onApply={fields => {
                     setFormData(previous => ({ ...previous, ...fields }));
                     setTermsAgreed(false);
                   }}/>
