@@ -3739,6 +3739,24 @@
       "sha256": "4473a49c68d5c8c95680babe3712827695ba27d3c5b1d4b3182778d2df6c2650",
       "installedVersion": "20261230201504",
       "installedName": "pnm_reviewed_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261230220500_pnm_directory_sweep_rooms.sql",
+      "sha256": "6e94aa3ae4cc181afe951cdec671b916572f8afc333baace5c5cc294ff51b7fc",
+      "installedVersion": "20261230214434",
+      "installedName": "pnm_directory_sweep_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261230220600_pnm_revo_brand_logo.sql",
+      "sha256": "0611ec444546792c9d09b048764c9b7884efc7cfdcd67e5282b950b2eb238bf6",
+      "installedVersion": "20261230214538",
+      "installedName": "pnm_revo_brand_logo"
+    },
+    {
+      "path": "supabase/migrations/20261230220700_pnm_new_room_schedule_sources.sql",
+      "sha256": "58abd97ac7624c505a26e795e251ba8396dcdffd2a366a3509e8fd21dc459cd2",
+      "installedVersion": "20261230220439",
+      "installedName": "pnm_new_room_schedule_sources"
     }
   ]
 }
