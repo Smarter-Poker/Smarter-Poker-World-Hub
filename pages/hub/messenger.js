@@ -2515,7 +2515,6 @@ function MessengerPage() {
         // A retry reuses this operation rather than rebuilding from the composer.
         if (sendLockRef.current) return;
         const sendOwner = {};
-        sendLockRef.current = sendOwner;
         let finalContent = content.trim();
         if (replyToMessage) {
             const replyText = formatReplyQuote(replyToMessage.content || replyToMessage.text || '', 80);
@@ -2529,6 +2528,7 @@ function MessengerPage() {
             return;
         }
         const draftOwner = continuity.state(conversationId).draft;
+        sendLockRef.current = sendOwner;
         try {
             // Never trust a query-string operation ID. Resolve it against the
             // caller's current, active card before using Messenger's existing

@@ -227,7 +227,7 @@ test('Messenger verifies the selected recipient and active admission before acce
     const active={...joined,joinNotice:await one(db())};
     const requests=[],toasts=[];
     let row=active;
-    const ctx={user:{id:viewer}, activeConversation, activeConversationRef:{current:activeConversation}, authIdentityRef:{current:viewer},
+    const ctx={messages:[],user:{id:viewer}, activeConversation, activeConversationRef:{current:activeConversation}, authIdentityRef:{current:viewer},
         selectedWelcome:{current:welcomeKey}, linkSuggestion,welcomeKey,canUseWelcome,replyToMessage:null,
         sendLockRef:{current:null},sendOperationsRef:{current:new Map()}, continuity:{state:()=>({draft:{}})},
         authedFetch:async url=>({ok:url==='/api/notifications/feed?ids='+joined.id,json:async()=>({notifications:[row]})}),
@@ -247,6 +247,10 @@ test('Messenger verifies the selected recipient and active admission before acce
     await Promise.all([send('Edited welcome',{consumeDraft:true}),send('Edited welcome',{consumeDraft:true})]);
     assert.deepEqual(requests,[joined.id]);
     ctx.selectedWelcome.current=null;
+    ctx.messages.push({sender_id:viewer,conversation_id:activeConversation.id,status:'failed',content:'Blocked',sendProblem:'Unavailable'});
+    await send('Blocked',{consumeDraft:true});
+    assert.equal(toasts.at(-1).message,'Unavailable');
+    assert.equal(ctx.sendLockRef.current,null);
     await send('Unrelated text',{consumeDraft:true});
     assert.deepEqual(requests,[joined.id,undefined]);
 });

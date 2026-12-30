@@ -16,7 +16,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { findSharedConversation } from '../../../src/lib/inBatches.mjs';
-import { directRecipientVisible } from '../../../src/lib/messenger/directRecipient.mjs';
+import { directRecipientVisible } from '../../../src/lib/messengerWorkspace.mjs';
 import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 
 let _supabase = null;

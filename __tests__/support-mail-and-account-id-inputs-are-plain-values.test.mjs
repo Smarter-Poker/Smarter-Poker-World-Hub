@@ -197,7 +197,7 @@ test('legitimate: friend status and a friend request with real account ids work 
   assert.deepEqual(JSON.parse(JSON.stringify(request.asked.inserts)), [{ user_id: USER, friend_id: OTHER, status: 'pending' }]);
 });
 
-import * as directRecipient from '../src/lib/messenger/directRecipient.mjs';
+import { directRecipientVisible } from '../src/lib/messengerWorkspace.mjs';
 async function startConversation(otherUserId, retired=false) {
   const asked = { or: [], rpc: [] };
   const q = {
@@ -212,7 +212,7 @@ async function startConversation(otherUserId, retired=false) {
       serverAuth: { getServerUserWithFallback: async () => ({ user: { id: USER }, error: null }) },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
       supabaseServerClient: { createClient: () => db },
-      directRecipient: { ...directRecipient },
+      messengerWorkspace: { directRecipientVisible },
       inBatches: { findSharedConversation: async () => ({ data: null, error: null }) },
       postgrestInput: { ...postgrestInput },
     },

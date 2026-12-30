@@ -1,4 +1,3 @@
-import { directRecipientVisible } from './messenger/directRecipient.mjs';
 import { enrichMessengerClubRelationships } from './messengerClubRelationships.mjs';
 import { invoiceWeekLabel } from './invoiceDisplay.mjs';
 import { compareConversations, conversationHasCounterpart } from './messengerOrganization.mjs';
@@ -21,6 +20,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ADMIN_ROLES = new Set(['owner', 'co_owner', 'admin']);
 const AGENT_ROLES = new Set(['super_agent', 'agent', 'sub_agent']);
 const STAFF_ROLES = new Set(['owner', 'co_owner', 'admin', 'super_agent', 'agent', 'sub_agent']);
+
+// Same account boundary as fn_get_user_conversations. Empty conversations
+// and outgoing welcomes can bypass that reader, including after retirement.
+export async function directRecipientVisible(db, sender, recipient) {
+    if (!recipient || recipient === sender) return false;
+    async function certificationAccount(id) {
+        const { data, error } = await db.rpc('fn_ca_is_cert_account', { p_user_id: id });
+        if (error || typeof data !== 'boolean') throw new Error('Recipient Check Unavailable');
+        return data;
+    }
+    return !(await certificationAccount(recipient)) || await certificationAccount(sender);
+}
 
 function fail(status, message) {
     throw Object.assign(new Error(message), { status });

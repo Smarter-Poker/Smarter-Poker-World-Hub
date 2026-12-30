@@ -125,7 +125,7 @@ async function startConversation({ blockedError = null, friendshipError = null }
       '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
       '../../../src/lib/inBatches.mjs': { findSharedConversation: async () => ({ data: null, error: null }) },
     },
-    real: ['../../../src/lib/security/postgrestInput.mjs', '../../../src/lib/messenger/directRecipient.mjs'],
+    real: ['../../../src/lib/security/postgrestInput.mjs', '../../../src/lib/messengerWorkspace.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ method: 'POST', headers: { authorization: 'Bearer x' }, body: { otherUserId: OTHER } }), res);
