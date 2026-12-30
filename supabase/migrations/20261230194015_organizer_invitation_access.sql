@@ -231,7 +231,7 @@ BEGIN
      WHERE s.owner_id=p_user AND pv.claimed_by=p_user AND pv.is_active AND pv.canonical_venue_id IS NULL
      AND (NOT coalesce(pv.is_suppressed,false) OR (pv.venue_type='home_game' AND (i.listing->>'type') IN ('home_game','home_games')))
      AND pv.retired_at IS NULL
-     AND (s.venue_id=v OR (v IS NULL AND s.features->>'organizer_invite_id'=i.id::text))
+     AND (s.venue_id=v OR (v IS NULL AND (s.features->>'organizer_invite_id'=i.id::text OR i.completed_venue_id=s.venue_id)))
      AND EXISTS(SELECT FROM public.commander_staff st WHERE st.venue_id=s.venue_id AND st.user_id=p_user
        AND st.linked_user_id=p_user AND st.is_active AND st.role='owner'));
    IF i.completed_at IS NOT NULL AND done IS DISTINCT FROM i.completed_venue_id THEN RETURN NULL; END IF;

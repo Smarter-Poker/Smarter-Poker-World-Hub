@@ -303,6 +303,13 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
       assert.equal((await call('redeem',[retry.id,actor,'f'.repeat(64),details])).status,'accepted');
       assert.equal((await call('begin',[retry.id,actor])).tier,'charity');
       assert.equal(await call('finish',[retry.id,actor,null]),true);
+      assert.equal((await call('begin',[retry.id,actor])).tier,'charity');
+      await db.query("INSERT INTO poker_venues(id,name,city,state,venue_type,is_active,is_suppressed,is_claimed,claimed_by) VALUES(5,'Charity','Austin','TX','charity',true,false,true,$1)",[actor]);
+      await db.query("INSERT INTO commander_staff VALUES(5,$1,$1,'owner',true)",[actor]);
+      await db.query("INSERT INTO commander_subscriptions VALUES(5,$1,jsonb_build_object('organizer_invite_id',$2::text))",[actor,retry.id]);
+      assert.equal(await call('finish',[retry.id,actor,5]),true);
+      await db.query("UPDATE commander_subscriptions SET features='{}' WHERE venue_id=5");
+      assert.equal((await call('setup',[retry.id,actor])).completedVenueId,5);
       const group=randomUUID(), ad=randomUUID(), sourceId=randomUUID(), social=randomUUID();
       await db.query("INSERT INTO commander_home_groups VALUES ($1,$2,true,'Private Group','Austin','TX','PLO','1/2','weekly')",[group,actor]);
       await db.query("INSERT INTO growth_social_leads(id,vertical,status,author_handle) VALUES ($1,'poker_clubs','found','club'),(gen_random_uuid(),'online_players','found','player')",[social]);
