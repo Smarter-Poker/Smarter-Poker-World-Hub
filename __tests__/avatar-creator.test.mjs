@@ -72,6 +72,10 @@ test('The gallery opens an in-page popup, a failed generation is visible, a save
 
 test('Profile Edit opens the creator in place and can return to the gallery without navigation', async t => {
   const source = readFileSync('pages/hub/profile-edit.js','utf8');
+  // The original six-button flex row pushed Create to x=426 on a 390px viewport.
+  assert.match(source,/className="profile-edit-tools"[^]*?className="profile-create-avatar"/);
+  assert.match(source,/\.profile-edit-tools\s*\{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(source,/\.profile-create-avatar\s*\{\s*grid-column:\s*1 \/ -1;/);
   assert.doesNotMatch(source,/router\.push\(['"]\/hub\/avatars/);
   assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
   const Creator = () => null;
@@ -89,4 +93,28 @@ test('Profile Edit opens the creator in place and can return to the gallery with
   assert.equal(closed,0);
   await act(async()=>view.root.findByProps({'aria-label':'Close'}).props.onClick());
   assert.equal(closed,1);
+});
+
+test('selecting a custom portrait unmounts previous pixels and reuses the original preview URL', async t => {
+  const image = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/custom-avatars/generated/preview.png';
+  let avatar = { type:'preset', imageUrl:'/avatars/free/ninja.webp' };
+  const Gallery = mountComponent('src/components/avatars/AvatarGallery.jsx',{
+    AvatarContext:{useAvatar:()=>({user:{id:'player'},isVip:true,avatar})},
+    'avatar-service':{getCustomAvatarGallery:async()=>[{id:'new',image_url:image}],getAvailableAvatars:async()=>[]},
+    CustomAvatarBuilder:()=>null, toastStore:{}, 'customPortraitStyle.mjs':{customPortraitStyle:()=>({})},
+    SPImage:props=>React.createElement('img',props)
+  });
+  let view;
+  await act(async()=>{view=create(React.createElement(Gallery));});
+  t.after(()=>act(()=>view.unmount()));
+  const current=()=>view.root.findAllByType('img').find(el=>el.props.alt==='Current Avatar');
+  const previous=current();
+  await act(async()=>previous.props.onLoad());
+  avatar={type:'custom',imageUrl:image};
+  await act(async()=>view.update(React.createElement(Gallery)));
+  assert.equal(previous===current(),false,'never retain the old portrait while a new URL decodes');
+  assert.equal(current().props.src,image);
+  assert.equal(current().props.unoptimized,true);
+  assert.equal(current().props.loading,'eager');
+  assert.equal(view.root.findAllByType('img').find(el=>el.props.alt==='Active Custom Avatar').props.unoptimized,true);
 });
