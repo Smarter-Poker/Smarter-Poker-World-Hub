@@ -346,9 +346,9 @@ test('the promo rules have one copy, and it is what Club Arena enforces', async 
     assert.ok(help.includes(PROMO_CHIP_RULES));
     assert.ok(help.includes('There Is No Part Release'));
     for (const line of [
-        'Before Any Cashout, Pay Four Times All Promo Chips Ever Received In That Club In Qualifying Fees.',
-        'Every New Promo Credit From Any Source Adds Four Times Its Amount To The Total.',
-        'Deposits Do Not Bypass This Rule.',
+        'Active Promo Chips Require Four Times Their Amount In Qualifying Fees Before They Can Be Cashed Out.',
+        'Losing Or Returning All Promo Chips And Restricted Promo Profits Ends That Requirement Permanently.',
+        'If You Hold Under 25 Promo Chips And Have Over 25 Chips In Unrestricted Net Deposits, Your Deposited Chips And Real Profits Can Be Cashed Out Immediately While Only The Promo Chips Keep Their Play-Through Requirement.',
         'To Cash Out Promo Winnings, Pay Twice Those Winnings In Additional Qualifying Fees.',
         'Cashouts Open 14 Days After Signup.',
         'A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them.',
