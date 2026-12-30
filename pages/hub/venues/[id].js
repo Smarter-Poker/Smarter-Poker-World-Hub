@@ -5193,7 +5193,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 pokerTables={venue.poker_tables}
               />
             )}
-            {venue.venue_type !== 'home_game' && venue.is_claimed !== true && Boolean(venue?.commander_enabled) && venueContributionAccess?.is_claimed !== true && (
+            {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} />
             )}
             {venue.venue_type !== 'home_game' && (

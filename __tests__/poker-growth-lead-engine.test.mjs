@@ -3360,4 +3360,10 @@ test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity
     2,
     'pages/tools/embeds.js must keep exactly one shared React snippet template (2 style={{ tokens) for SmarterDesign R1 law (#128)'
   );
+  const venueDetailSrc = readFileSync(join(REPO_ROOT, 'pages/hub/venues/[id].js'), 'utf8');
+  assert.match(
+    venueDetailSrc,
+    /venue\.is_claimed !== true && venueContributionAccess\?\.is_claimed !== true/,
+    'pages/hub/venues/[id].js must preserve signed-out VenueOwnerClaimCard visibility contract (#129)'
+  );
 });
