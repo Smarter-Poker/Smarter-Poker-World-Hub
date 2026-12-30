@@ -740,7 +740,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
       {
         heading: 'Plan Specifications',
         bullets: [
-          '**Billing Term**: 30 Days (Cancel Anytime)',
+          '**Billing Term**: 30 Days (Cancel Anytime After The First 10 Days Of Activation)',
           '**Settlement Options**: Credit/Debit Card Or Promotional Diamonds (100 Diamonds Per $1)',
           '**Gift Option**: Available At `/hub/vip-membership/gift/monthly`',
         ],

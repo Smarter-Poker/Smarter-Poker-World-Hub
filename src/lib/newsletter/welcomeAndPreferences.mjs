@@ -88,7 +88,7 @@ export function buildWelcomeEmail({
 <tr><td style="padding:20px;">
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">EXCLUSIVE SUBSCRIBER REWARD</div>
 <div style="color:#ffffff;font-size:19px;font-weight:800;margin:6px 0 8px 0;line-height:1.3;">500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips</div>
-<div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Create your free Smarter.Poker account through this link and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.</div>
+<div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Create your free Smarter.Poker account through this link and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime after the first 10 days of activation) and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.</div>
 <a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">Claim Your 500 Free Diamonds</a>
 </td></tr>
 </table>

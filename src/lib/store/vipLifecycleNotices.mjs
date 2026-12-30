@@ -132,7 +132,7 @@ function composeNotice({ type, dedupeKey, title, message, headline, lines, ctaLa
 }
 
 const FINE_PRINT =
-    'You Are Receiving This Billing Notice Because Of Your Smarter.Poker VIP Card Subscription. Manage Or Cancel It Anytime At smarter.poker/hub/vip-membership/manage.';
+    'You Are Receiving This Billing Notice Because Of Your Smarter.Poker VIP Card Subscription. Manage It, Or Cancel It Anytime After The First 10 Days Of Activation, At smarter.poker/hub/vip-membership/manage.';
 
 /**
  * Notice 1. The first invoice of a $1 subscription was paid.
@@ -172,7 +172,7 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         type: VIP_NOTICE_TYPES.introConfirmation,
         dedupeKey: `${VIP_NOTICE_TYPES.introConfirmation}:${subscriptionId}`,
         title: 'Welcome To VIP',
-        message: `${charged} Charged Today. ${terms}${ending ? '' : ' Cancel Anytime.'} ${receipt}`,
+        message: `${charged} Charged Today. ${terms}${ending ? '' : ' Cancel Anytime After The First 10 Days Of Activation.'} ${receipt}`,
         headline: `Welcome To VIP: ${charged} Charged Today`,
         lines: [
             `Your Card Was Charged ${charged} Today For Your First Month Of Smarter.Poker VIP.`,
@@ -180,7 +180,7 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
             terms,
             ...(ending ? [] : [
                 'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
-                'Cancel Anytime From Your VIP Command Center. Your Access Continues Until The End Of The Period You Paid For.',
+                'Cancel From Your VIP Command Center Anytime After The First 10 Days Of Activation. Your Access Continues Until The End Of The Period You Paid For.',
             ]),
         ],
         ctaLabel: ending ? 'View VIP Benefits' : 'Manage Or Cancel VIP',

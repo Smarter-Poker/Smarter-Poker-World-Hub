@@ -33,7 +33,7 @@ test('only self monthly/yearly Card prices recur, gifts and Lifetime are one-tim
     assert.equal(price['@type'], 'UnitPriceSpecification');
     assert.equal(price.referenceQuantity.unitCode, unit);
     assert.equal(price.referenceQuantity.value, 1);
-    assert.match(product(plan).description, /Renews Every .*Cancel Anytime/);
+    assert.match(product(plan).description, /Renews Every .*Cancel Anytime After The First 10 Days Of Activation/);
   }
   for (const plan of ['monthly', 'yearly', 'lifetime']) {
     const item = product(plan, true);
@@ -95,7 +95,7 @@ test('server page owns the graph, escapes script text, and public terms are not 
   assert.match(gifts, /vipGiftTerms\(key\)/);
   // Each plan card states its own terms, and the picked plan states them again beside its button.
   assert.match(store, /vipMembershipTerms\(selectedVIPPlan\.oneTime \? 'lifetime' : 'yearly'\)/);
-  assert.match(read('src/components/store/StoreCards.js'), /\/Month\. Cancel Anytime\./);
+  assert.match(read('src/components/store/StoreCards.js'), /\/Month\. Cancel Anytime After The First 10 Days Of Activation\./);
   for (const key of Object.keys(catalog)) assert.ok(vipMembershipTerms(key).length > 20);
 });
 test('regressions execute in marketplace build checks and are included in Vercel source', () => {

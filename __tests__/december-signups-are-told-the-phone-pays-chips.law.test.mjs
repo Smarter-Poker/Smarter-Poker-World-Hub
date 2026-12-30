@@ -53,7 +53,7 @@ test('the welcome pick keeps the paid and phone awards separate', () => {
     assert.match(now, /Waiting Next:/);
     assert.match(now, /Your Club Arena Table/);
     assert.match(now, /1 Month Of VIP, .*25 Chips &amp; 500 Diamonds/);
-    assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime\. Once Per Account\./);
+    assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime After The First 10 Days Of Activation\. Once Per Account\./);
     // What the player is paid. 10 is the inviter's reward and was printed here until 2026-12-25.
     assert.match(now, /data-phone-reward="">25 Free Chips &amp; 500 Diamonds</);
     assert.doesNotMatch(now, /10 Free Chips/);

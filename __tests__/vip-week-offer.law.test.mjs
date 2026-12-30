@@ -143,7 +143,7 @@ const words = (moment, price, at) => vipWeekOfferCopy(offer(moment, price), { no
 test('the $1 offer says $1 today, then $20 a month, cancel anytime, beside the price', () => {
   for (const moment of ['day_5', 'day_6', 'day_7', 'ended', 'day_14', 'month_ended']) {
     const { plate } = words(moment, 'intro', END);
-    assert.equal(`${plate.amount} ${plate.unit}, ${plate.note}`, '$1 Today, Then $20 A Month, Cancel Anytime');
+    assert.equal(`${plate.amount} ${plate.unit}, ${plate.note}`, '$1 Today, Then $20 A Month, Cancel Anytime After The First 10 Days Of Activation');
   }
   for (const price of ['regular', 'verify']) {
     const copy = words('ended', price, END);
