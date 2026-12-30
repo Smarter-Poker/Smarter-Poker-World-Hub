@@ -108,6 +108,26 @@ export default function VenueWarmupAndSessionCard({ venue }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Link
+            href={bankrollHref}
+            data-testid="venue-start-session-link"
+            onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_warmup_card', venueId: venue.id, target: 'cash' })}
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '0 14px',
+              borderRadius: '8px',
+              border: '1px solid #34d399',
+              background: '#059669',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Start Cash Session
+          </Link>
+          <Link
             href="/hub/training"
             data-testid="venue-gto-warmup-link"
             style={{
