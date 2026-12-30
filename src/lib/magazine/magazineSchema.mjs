@@ -652,15 +652,71 @@ export function planMagazineQrCodes(pages = []) {
     return plan;
 }
 
+/** Outlets whose feed picture is always their own share card, never a photograph. */
+export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com']);
+
+const SHARE_CARD_PATH_RE = /\/(?:share|og|opengraph|og[-_]image|opengraph[-_]image|social[-_]?cards?|share[-_]?cards?|twitter[-_]image)(?:[/._-]|$)/i;
+
+/**
+ * True when a picture address is an outlet's share card: a poster with the
+ * outlet's name, logo and headline set on it, made for link previews. Our news
+ * mirror keeps the outlet's host in the path (news-mirror/<host>/<hash>), so a
+ * mirrored copy is recognized too. Our own cards are ours to print.
+ */
+export function isOutletShareCardUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return false;
+    let parsed;
+    try {
+        parsed = new URL(u.startsWith('//') ? `https:${u}` : u);
+    } catch {
+        return false; // a path on our own site
+    }
+    const mirrored = parsed.pathname.match(/\/news-mirror\/([a-z0-9.-]+)\//i)?.[1];
+    const host = String(mirrored || parsed.hostname).toLowerCase().replace(/^www\./, '');
+    if (host === 'smarter.poker' || host.endsWith('.smarter.poker')) return false;
+    if (OUTLET_SHARE_CARD_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
+    return !mirrored && SHARE_CARD_PATH_RE.test(parsed.pathname);
+}
+
+/**
+ * The link-preview size (1200 x 630, or a whole multiple). Publishers draw their
+ * share cards at exactly this size. Measured on both issues to date: all 22
+ * pictures at this size were share cards, and none of the 320 pictures
+ * from the other outlets had it.
+ */
+export function isShareCardSize(width, height) {
+    const w = Number(width);
+    const h = Number(height);
+    if (!(w >= 1200) || !(h > 0) || w % 1200 !== 0) return false;
+    const k = w / 1200;
+    return h >= 627 * k && h <= 630 * k;
+}
+
+/**
+ * True when a vault row's picture is another outlet's share card. The first one
+ * reached the December 2026 cover: every Pokerfuse story arrives with its card
+ * as the picture, and nothing told a poster from a photograph.
+ */
+export function isOutletShareCardVaultRecord(row) {
+    if (!row || typeof row !== 'object' || String(row.source_type || '') !== 'poker_news') return false;
+    const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
+    if (meta?.outletShareCard === true || meta?.outletShareCard === 'true') return true;
+    if (isOutletShareCardUrl(row.original_image_url)) return true;
+    return isShareCardSize(row.image_width, row.image_height);
+}
+
 /**
  * True when a vault row's stored image is the generated "editorial plate"
  * placeholder the image vault writes after a source photo fails to download
- * (always stored at the 1600x2000 print-master size), not a real photograph.
+ * (always stored at the 1600x2000 print-master size), or another outlet's
+ * share card: either way, not a photograph the magazine may print.
  */
 export function isVanguardPlateVaultRecord(row) {
     if (!row || typeof row !== 'object') return false;
     const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
     if (meta?.usedFallbackImage === true || meta?.usedFallbackImage === 'true') return true;
+    if (isOutletShareCardVaultRecord(row)) return true;
     if (isMagazineFallbackImageUrl(row.vaulted_image_url)) return true;
     if (isVanguardPlateImageUrl(row.vaulted_image_url) || isVanguardPlateImageUrl(row.vaulted_master_url)) return true;
     return Number(row.image_width) === 1600 && Number(row.image_height) === 2000;
