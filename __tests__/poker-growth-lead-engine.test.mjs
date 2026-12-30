@@ -2527,6 +2527,7 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
 
   // 3. Multi-Source Cloud Harvester + Per-Source Telemetry & Zero-Yield Canary (#1, #20)
   const upsertedSocialRows = [];
+  const digestedIds = [];
   const loggedCronHealth = [];
   const mockHarvesterSb = {
     from(table) {
@@ -2545,12 +2546,19 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
               eq: () => chain,
               gte: () => chain,
               order: () => chain,
-              limit: async () => ({ data: upsertedSocialRows.slice(0, 5), error: null }),
+              limit: async () => ({ data: upsertedSocialRows.slice(0, 5).map((row, i) => ({ ...row, id: i + 1 })), error: null }),
             };
             return chain;
           },
           update() {
-            return { in: () => ({ select: async () => ({ data: [], error: null }) }) };
+            return {
+              eq(column, id) {
+                assert.equal(column, 'id');
+                assert.ok(id > 0 && id <= upsertedSocialRows.length);
+                digestedIds.push(id);
+                return { select: async () => ({ data: [{ id }], error: null }) };
+              },
+            };
           },
         };
       }
@@ -2659,10 +2667,13 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
 
   const harvestRes = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(mockHarvesterSb, {
     dryRun: false,
+    // Exercise per-row digest marks even when CI runs during quiet hours.
+    referenceDate: new Date('2026-12-30T18:00:00Z'),
     fetchImpl: mockHarvesterFetch,
     notifyFn: async () => ({ ok: true }),
   });
   assert.equal(harvestRes.ok, true);
+  assert.ok(digestedIds.length > 0, 'mark the delivered social digest');
   assert.ok(upsertedSocialRows.some((r) => r.platform === 'stackexchange' && r.source_kind === 'qa_question'));
   assert.ok(upsertedSocialRows.some((r) => r.platform === 'hackernews'));
   assert.ok(!upsertedSocialRows.some((r) => r.author_handle === 'scrum_bot'), 'Agile planning poker noise must be rejected');
