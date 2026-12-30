@@ -105,6 +105,10 @@ import {
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
+import { normalizeTableCode } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+
+const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
+const GROWTH_SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 
 let _supabase = null;
 function getSupabase() {
@@ -624,12 +628,113 @@ export default async function handler(req, res) {
                   // ── Link any captured growth tool / QR / ambassador lead conversion ──
                   try {
                       if (typeof supabase?.rpc === 'function') {
-                          await supabase.rpc('fn_growth_link_user_conversion', {
-                              p_user_id: authedUserId,
-                              p_email: authedEmail || null,
-                              p_phone_e164: cleanPhone,
-                              p_dealer_code: null,
-                          });
+                          const reqBody = req.body && typeof req.body === 'object' ? req.body : {};
+                          const partnerCandidates = [
+                              reqBody.dealerReferralCode,
+                              reqBody.creatorReferralCode,
+                              reqBody.dealerCode,
+                              reqBody.creatorCode,
+                              reqBody.dealer_referral_code,
+                              reqBody.creator_referral_code,
+                              authedUserMetadata?.dealer_referral_code,
+                              authedUserMetadata?.creator_referral_code,
+                              authedUserMetadata?.dealer_code,
+                              authedUserMetadata?.creator_code,
+                              authedUserMetadata?.referral_code,
+                          ];
+                          let partnerCode = null;
+                          for (const cand of partnerCandidates) {
+                              const raw = String(cand || '').trim().toUpperCase();
+                              if (GROWTH_PARTNER_CODE_RE.test(raw)) {
+                                  partnerCode = raw;
+                                  break;
+                              }
+                          }
+
+                          const tableCandidates = [
+                              reqBody.tableCode,
+                              reqBody.table,
+                              reqBody.table_code,
+                              authedUserMetadata?.table_code,
+                              authedUserMetadata?.tableCode,
+                          ];
+                          let tableCode = null;
+                          for (const cand of tableCandidates) {
+                              const norm = normalizeTableCode(cand);
+                              if (norm) {
+                                  tableCode = norm;
+                                  break;
+                              }
+                          }
+
+                          const refCandidates = [
+                              reqBody.sourceRefCode,
+                              reqBody.refCode,
+                              reqBody.source_ref_code,
+                              authedUserMetadata?.source_ref_code,
+                              authedUserMetadata?.sourceRefCode,
+                              authedUserMetadata?.ref_code,
+                          ];
+                          let sourceRefCode = null;
+                          for (const cand of refCandidates) {
+                              const raw = String(cand || '').trim();
+                              if (GROWTH_SOURCE_REF_CODE_RE.test(raw)) {
+                                  sourceRefCode = raw;
+                                  break;
+                              }
+                          }
+
+                          const nameCandidates = [
+                              reqBody.playerName,
+                              reqBody.player,
+                              reqBody.player_name,
+                              authedUserMetadata?.player_name,
+                              authedUserMetadata?.playerName,
+                          ];
+                          let playerName = null;
+                          for (const cand of nameCandidates) {
+                              if (typeof cand === 'string' && cand.trim()) {
+                                  playerName = cand.trim().replace(/\s+/g, ' ').slice(0, 80);
+                                  break;
+                              }
+                          }
+
+                          if (tableCode || sourceRefCode || playerName) {
+                              const { data: extRes, error: extErr } = await supabase.rpc(
+                                  'fn_growth_link_table_or_social_conversion',
+                                  {
+                                      p_user_id: authedUserId,
+                                      p_email: authedEmail || null,
+                                      p_phone_e164: cleanPhone,
+                                      p_dealer_code: partnerCode,
+                                      p_table_code: tableCode,
+                                      p_source_ref_code: sourceRefCode,
+                                      p_player_name: playerName,
+                                  }
+                              );
+                              const isMissingExtRpc =
+                                  (extErr &&
+                                      (String(extErr.code || '') === 'PGRST202' ||
+                                          /not[\s_-]*found|could not find the function/i.test(
+                                              String(extErr.message || '')
+                                          ))) ||
+                                  (!extErr && !extRes);
+                              if (isMissingExtRpc) {
+                                  await supabase.rpc('fn_growth_link_user_conversion', {
+                                      p_user_id: authedUserId,
+                                      p_email: authedEmail || null,
+                                      p_phone_e164: cleanPhone,
+                                      p_dealer_code: partnerCode,
+                                  });
+                              }
+                          } else {
+                              await supabase.rpc('fn_growth_link_user_conversion', {
+                                  p_user_id: authedUserId,
+                                  p_email: authedEmail || null,
+                                  p_phone_e164: cleanPhone,
+                                  p_dealer_code: partnerCode,
+                              });
+                          }
                       }
                   } catch {
                       /* non-blocking best-effort growth lead conversion link */

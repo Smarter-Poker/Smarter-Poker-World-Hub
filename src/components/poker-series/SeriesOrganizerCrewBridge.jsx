@@ -1,7 +1,63 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 
-export default function SeriesOrganizerCrewBridge() {
+function sanitizeCampaignToken(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+}
+
+function buildSeriesBridgeHref(basePath, { campaign, surface, city, state }) {
+  const params = new URLSearchParams();
+  params.set('utm_source', 'world_hub_internal');
+  params.set('utm_medium', 'series_bridge');
+  if (campaign) params.set('utm_campaign', campaign);
+  if (surface && surface !== 'series_bridge') params.set('utm_content', surface);
+  if (city) params.set('city', city);
+  if (state) params.set('state', state);
+  return `${basePath}?${params.toString()}`;
+}
+
+export default function SeriesOrganizerCrewBridge({
+  seriesSlug = '',
+  seriesName = '',
+  city = '',
+  state = '',
+  surface = 'series_bridge',
+} = {}) {
+  const cleanCity = String(city || '').trim().slice(0, 60);
+  const cleanState = String(state || '').trim().toUpperCase().slice(0, 2);
+  const cleanSurface = sanitizeCampaignToken(surface) || 'series_bridge';
+  const cleanCampaign =
+    sanitizeCampaignToken(seriesSlug) ||
+    sanitizeCampaignToken(seriesName) ||
+    cleanSurface;
+
+  const homeGameHref = useMemo(
+    () =>
+      buildSeriesBridgeHref('/start/home-game', {
+        campaign: cleanCampaign,
+        surface: cleanSurface,
+        city: cleanCity,
+        state: cleanState,
+      }),
+    [cleanCampaign, cleanSurface, cleanCity, cleanState]
+  );
+
+  const charityHref = useMemo(
+    () =>
+      buildSeriesBridgeHref('/start/charity-poker', {
+        campaign: cleanCampaign,
+        surface: cleanSurface,
+        city: cleanCity,
+        state: cleanState,
+      }),
+    [cleanCampaign, cleanSurface, cleanCity, cleanState]
+  );
+
   return (
     <section
       aria-label="Poker Series Crew And Side-Event Organizer Kit"
@@ -55,7 +111,7 @@ export default function SeriesOrganizerCrewBridge() {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
         <Link
-          href="/start/home-game?utm_source=world_hub_internal&utm_medium=series_bridge"
+          href={homeGameHref}
           prefetch={false}
           data-testid="series-bridge-home-game-cta"
           style={{
@@ -76,7 +132,7 @@ export default function SeriesOrganizerCrewBridge() {
           Launch Crew Home Game Clock &amp; QR Kit
         </Link>
         <Link
-          href="/start/charity-poker?utm_source=world_hub_internal&utm_medium=series_bridge"
+          href={charityHref}
           prefetch={false}
           data-testid="series-bridge-charity-cta"
           style={{

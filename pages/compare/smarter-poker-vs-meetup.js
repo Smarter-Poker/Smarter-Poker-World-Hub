@@ -1,6 +1,5 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
-import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
 import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 
 const MARKDOWN_SPEC = `# Smarter.Poker Vs. Meetup For Poker Home Games And Local Leagues
@@ -117,7 +116,6 @@ export default function SmarterPokerVsMeetupPage() {
           slug="smarter-poker-vs-meetup"
           title="Smarter.Poker Bar & Home League Suite"
           utmMedium="compare_bridge"
-          bridgeComponent={GrowthContextualSeoBridge}
         />
       }
     />
@@ -133,11 +131,17 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', '<https://smarter.poker/compare/smarter-poker-vs-meetup>; rel="canonical"');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.write(MARKDOWN_SPEC);
     res.end();
     return { props: {} };
   }
 
+  if (res) {
+    res.setHeader('Vary', 'Accept');
+  }
   return { props: {} };
 }

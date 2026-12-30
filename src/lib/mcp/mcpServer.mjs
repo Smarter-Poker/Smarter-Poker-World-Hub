@@ -173,6 +173,54 @@ export const MCP_SERVER_INFO = {
 };
 export const SERVER_INFO = MCP_SERVER_INFO;
 
+const MCP_SYNTHETIC_GROWTH_RE =
+  /(?:^|[-_\s:])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9])/i;
+
+export function isSyntheticGrowthRecord(...values) {
+  for (const val of values) {
+    if (val == null) continue;
+    const s = String(val).trim();
+    if (!s) continue;
+    if (
+      /audit\.smarter\.poker/i.test(s) ||
+      /^(?:[A-Z]{2,4}-)?E2E/i.test(s) ||
+      MCP_SYNTHETIC_GROWTH_RE.test(s)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function inferVerticalFromTableCode(tableCode, rawVertical, meta = null) {
+  const code = String(tableCode || '').trim().toUpperCase();
+  const rv = String(rawVertical || '').trim().toLowerCase();
+  const metaSub = String(
+    meta?.vertical_subtype || meta?.verticalSubtype || meta?.league_vertical || ''
+  )
+    .trim()
+    .toLowerCase();
+  if (rv === 'creators' || metaSub === 'creators' || code.startsWith('CR-')) return 'creators';
+  if (
+    rv === 'college_corporate' ||
+    metaSub === 'college_corporate' ||
+    code.startsWith('CC-') ||
+    code.startsWith('CM-')
+  ) {
+    return 'college_corporate';
+  }
+  if (rv === 'bar_leagues' || metaSub === 'bar_leagues' || code.startsWith('BL-')) return 'bar_leagues';
+  if (rv === 'charities' || metaSub === 'charities' || code.startsWith('CH-') || code.startsWith('CP-')) {
+    return 'charities';
+  }
+  if (rv === 'poker_clubs' || metaSub === 'poker_clubs' || code.startsWith('PC-')) return 'poker_clubs';
+  if (rv === 'casino_vendors' || metaSub === 'casino_vendors' || code.startsWith('CV-') || code.startsWith('VN-')) {
+    return 'casino_vendors';
+  }
+  if (rv === 'online_players' || code.startsWith('OP-')) return 'online_players';
+  return rv || 'bar_leagues';
+}
+
 export const MCP_INSTRUCTIONS = [
   'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 89 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
@@ -181,6 +229,7 @@ export const MCP_INSTRUCTIONS = [
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
   '5. Tournament Math, Satellites, Cash Session, Promotions, Staking, Taxes & Hand History Family: Use calculate_icm_payouts for Malmuth-Harville ICM equity; use calculate_bubble_factor_matrix for pairwise final table ICM bubble factors and required equity; use calculate_late_reg_icm_ev for tournament late-registration ICM chip appreciation at 15BB-30BB; use calculate_tournament_m_ratio for Harrington M-Ratio, Effective M, Q-Ratio, and Zone classification; use calculate_satellite_bubble_factor for satellite seat-lock thresholds and bubble factors; use calculate_tournament_chop to compare ICM Chop vs Chip Chop vs Save-Amount deals; use calculate_bounty_chip_equity for PKO/Mystery Bounty chip conversion; use calculate_mystery_bounty_live_pool for remaining mystery bounty envelope EV and chip equivalence; use calculate_cash_session_plan for net $/hr with comps/expenses, stop-loss, and 5% RoR bankroll; use calculate_bankroll_shot_taking_plan for 2-tier bankroll shot-taking and stop-loss triggers; use calculate_bad_beat_jackpot_ev for Bad Beat Jackpot and high-hand promotion EV; use format_poker_hand_history to convert raw hand details into Reddit/Discord markdown with street-by-street SPR; use calculate_bankroll_risk_of_ruin for Risk of Ruin; use simulate_poker_variance and calculate_winrate_confidence_interval for sample confidence intervals; use calculate_poker_taxes_w2g for IRS Form W-2G and Schedule A vs C tax math; use calculate_staking_markup_split for tournament staking markup; use calculate_home_game_chip_set for physical chip tube breakdowns.',
+  '6. Live Poker Organizers, Charity Galas, Bar Leagues, Standings & Club Migration Family: Use plan_home_game_night, draw_home_game_random_seats, settle_home_game_cash_ledger, calculate_home_game_bounty_payouts, build_home_game_invite_kit, rebalance_multi_table_poker_seats, and generate_recurring_game_night_kit for home game and multi-table tournament hosting; use plan_charity_poker_fundraiser, get_charity_poker_state_guide, and search_public_charity_and_bar_poker_events (alias get_public_charity_and_league_events) for 501(c)(3) charity poker fundraisers, state compliance guides, and public event discovery; use plan_bar_poker_league_season, get_poker_league_standings_and_embed_kit, and discover_public_poker_leagues_and_circuits for bar, campus, and creator leagues, regional circuits, season points, recaps, and zero-cookie embeds; use plan_poker_club_migration_and_local_demand for migrating clubs, importing CSV/TSV standings, and scoring local venue demand.',
 ].join('\n');
 
 export const MCP_TOOLS = [
@@ -4526,7 +4575,7 @@ export async function readMcpResource(uri, { origin = SITE_ORIGIN, venueStats = 
                 tracked_north_american_poker_rooms: `${roomLabel}`,
                 interactive_calculators: 52,
                 streamer_bot_commands: 44,
-                mcp_zero_auth_tools: 70,
+                mcp_zero_auth_tools: MCP_TOOLS.length,
                 mcp_prompts: 14,
                 mcp_resource_templates: 24,
                 starting_hand_guides: 169,
@@ -9630,6 +9679,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       };
     }
 
+    case 'get_public_charity_and_league_events':
     case 'search_public_charity_and_bar_poker_events': {
       const rawState = String(args?.state || '').trim();
       const matchedGuide = rawState ? getStateCharityGuide(rawState) : null;
@@ -9641,7 +9691,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         : (cleanTwoLetter.length === 2 ? cleanTwoLetter : null);
 
       const rawEventType = String(args?.event_type ?? args?.eventType ?? 'all').trim().toLowerCase();
-      const eventType = rawEventType === 'charity' || rawEventType === 'bar_league' ? rawEventType : 'all';
+      const eventType =
+        rawEventType === 'charity' || rawEventType === 'charities'
+          ? 'charity'
+          : rawEventType === 'bar_league' || rawEventType === 'bar_leagues'
+            ? 'bar_league'
+            : 'all';
       const parsedLimit = Number(args?.limit);
       const limit = Number.isFinite(parsedLimit)
         ? Math.max(1, Math.min(25, Math.round(parsedLimit)))
@@ -9663,43 +9718,59 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         }
 
         if (client) {
-          const fetchCap = eventType === 'all' ? limit : Math.min(100, limit * 4);
-          let query = client
-            .from('growth_charity_events')
-            .select(
-              'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public'
-            )
-            .eq('is_public', true);
+          const fetchCap = Math.min(100, Math.max(25, limit * 4));
+          const combined = [];
+          const seenTableCodes = new Set();
 
-          if (matchedGuide) {
-            // in-list: bounded 4 static state identifier variants from STATE_CHARITY_GUIDES
-            query = query.in('state', [
-              matchedGuide.code,
-              matchedGuide.code.toLowerCase(),
-              matchedGuide.name,
-              matchedGuide.slug,
-            ]);
-          } else if (stateFilter) {
-            query = query.eq('state', stateFilter);
-          }
+          try {
+            let query = client
+              .from('growth_charity_events')
+              .select(
+                'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public'
+              )
+              .eq('is_public', true);
 
-          const { data: rows, error: rowsErr } = await query
-            .order('event_date', { ascending: true })
-            .limit(fetchCap);
+            if (matchedGuide) {
+              // in-list: bounded 4 static state identifier variants from STATE_CHARITY_GUIDES
+              query = query.in('state', [
+                matchedGuide.code,
+                matchedGuide.code.toLowerCase(),
+                matchedGuide.name,
+                matchedGuide.slug,
+              ]);
+            } else if (stateFilter) {
+              query = query.eq('state', stateFilter);
+            }
 
-          if (!rowsErr && Array.isArray(rows)) {
-            const mapped = rows
-              .filter((r) => r && r.is_public !== false && r.slug)
-              .map((r) => {
-                const tableCodeStr = String(r.table_code || '').toUpperCase();
+            const { data: rows, error: rowsErr } = await query
+              .order('event_date', { ascending: true })
+              .limit(fetchCap);
+
+            if (!rowsErr && Array.isArray(rows)) {
+              for (const r of rows) {
+                if (!r || r.is_public === false || !r.slug) continue;
+                if (
+                  isSyntheticGrowthRecord(
+                    r.slug,
+                    r.table_code,
+                    r.organization_name,
+                    r.event_title,
+                    r.cobrand_vendor_name,
+                    r.city
+                  )
+                ) {
+                  continue;
+                }
+                const tableCodeStr = String(r.table_code || '').trim().toUpperCase();
+                if (tableCodeStr) seenTableCodes.add(tableCodeStr);
                 const combinedTitle = `${r.event_title || ''} ${r.organization_name || ''}`;
                 const inferredType =
                   tableCodeStr.startsWith('BL-') || /\b(bar|pub|tavern)\s+(poker|league)\b/i.test(combinedTitle)
                     ? 'bar_league'
                     : 'charity';
-                return {
+                combined.push({
                   slug: r.slug,
-                  tableCode: r.table_code || null,
+                  tableCode: tableCodeStr || null,
                   organizationName: r.organization_name || null,
                   eventTitle: r.event_title || null,
                   city: r.city || null,
@@ -9717,14 +9788,119 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   sponsorPledgeCount: Number(r.sponsor_pledge_count || 0),
                   eventType: inferredType,
                   eventUrl: `${base}/charity/${encodeURIComponent(r.slug)}`,
-                };
-              });
-
-            events = (eventType === 'all'
-              ? mapped
-              : mapped.filter((ev) => ev.eventType === eventType)
-            ).slice(0, limit);
+                });
+              }
+            }
+          } catch {
+            /* non-fatal charity events lookup */
           }
+
+          if (eventType !== 'charity') {
+            try {
+              const { data: clockRows, error: clockErr } = await client
+                .from('growth_live_clocks')
+                .select(
+                  'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, payout_structure, is_public_league, circuit_code, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at'
+                )
+                .order('updated_at', { ascending: false })
+                .limit(Math.min(200, Math.max(50, fetchCap * 2)));
+
+              if (!clockErr && Array.isArray(clockRows)) {
+                for (const row of clockRows) {
+                  if (!row || typeof row !== 'object') continue;
+                  const cleanTableCode = String(row.table_code || '').trim().toUpperCase();
+                  if (!/^[A-Z0-9-]{3,24}$/.test(cleanTableCode) || seenTableCodes.has(cleanTableCode)) {
+                    continue;
+                  }
+                  const rawMeta = Array.isArray(row.payout_structure)
+                    ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+                    : null;
+                  const meta = rawMeta && typeof rawMeta === 'object' ? rawMeta : {};
+                  if (
+                    isSyntheticGrowthRecord(
+                      cleanTableCode,
+                      row.event_title,
+                      row.cobrand_vendor_name,
+                      row.circuit_code,
+                      meta.circuit_code,
+                      row.league_city,
+                      meta.league_city
+                    )
+                  ) {
+                    continue;
+                  }
+
+                  const explicitlyOptedOut =
+                    meta.is_public_league === false ||
+                    meta.isPublicLeague === false ||
+                    (row.is_public_league === false && meta.is_public_league !== true);
+                  if (explicitlyOptedOut) continue;
+
+                  const effectiveVertical = inferVerticalFromTableCode(cleanTableCode, row.vertical, meta);
+                  const isPublicOptIn =
+                    row.is_public_league === true ||
+                    meta.is_public_league === true ||
+                    effectiveVertical === 'bar_leagues' ||
+                    row.vertical === 'bar_leagues';
+                  if (!isPublicOptIn) continue;
+
+                  const rawLeagueState = String(row.league_state ?? meta.league_state ?? '').trim();
+                  const resolvedStateGuide = rawLeagueState ? getStateCharityGuide(rawLeagueState) : null;
+                  const twoLetterLeagueState = !resolvedStateGuide && rawLeagueState
+                    ? rawLeagueState.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2)
+                    : '';
+                  const normalizedLeagueState = resolvedStateGuide
+                    ? resolvedStateGuide.code
+                    : (twoLetterLeagueState.length === 2 ? twoLetterLeagueState : null);
+
+                  if (stateFilter && normalizedLeagueState !== stateFilter) continue;
+
+                  const qrScansTotal = Math.max(
+                    Number.isFinite(Number(row.qr_scans_count)) ? Math.round(Number(row.qr_scans_count)) : 0,
+                    Number.isFinite(Number(meta.qr_scans_total)) ? Math.round(Number(meta.qr_scans_total)) : 0
+                  );
+                  const resolvedCity = row.league_city ?? meta.league_city;
+                  const resolvedChampDate = row.championship_date ?? meta.championship_date;
+                  const rawRowCircuit = String(row.circuit_code ?? meta.circuit_code ?? '').trim().toUpperCase();
+                  const cleanCircuitCode = /^[A-Z0-9_-]{2,32}$/.test(rawRowCircuit) ? rawRowCircuit : null;
+                  const inferredClockEventType = effectiveVertical === 'charities' ? 'charity' : 'bar_league';
+
+                  seenTableCodes.add(cleanTableCode);
+                  combined.push({
+                    slug: cleanTableCode.toLowerCase(),
+                    tableCode: cleanTableCode,
+                    organizationName: row.cobrand_vendor_name ? String(row.cobrand_vendor_name) : null,
+                    eventTitle: row.event_title ? String(row.event_title) : 'Bar Poker League',
+                    city: resolvedCity ? String(resolvedCity).trim() : null,
+                    state: normalizedLeagueState,
+                    eventDate: resolvedChampDate ? String(resolvedChampDate).trim() : null,
+                    eventMonth: null,
+                    targetRaiseDollars: null,
+                    suggestedBuyinDollars: 0,
+                    tableSponsorDollars: null,
+                    expectedPlayers: Number.isFinite(Number(row.max_seats)) ? Number(row.max_seats) : null,
+                    durationHours: null,
+                    cobrandVendorName: row.cobrand_vendor_name ? String(row.cobrand_vendor_name) : null,
+                    prizeMode: 'free_to_play_league',
+                    rsvpPlayerCount: qrScansTotal,
+                    sponsorPledgeCount: 0,
+                    circuitCode: cleanCircuitCode,
+                    vertical: effectiveVertical,
+                    eventType: inferredClockEventType,
+                    eventUrl: `${base}/league/${encodeURIComponent(cleanTableCode)}`,
+                    leaderboardUrl: `${base}/league/${encodeURIComponent(cleanTableCode)}`,
+                  });
+                }
+              }
+            } catch {
+              /* non-fatal live clocks lookup */
+            }
+          }
+
+          events = (eventType === 'all'
+            ? combined
+            : combined.filter((ev) => ev.eventType === eventType)
+          ).slice(0, limit);
         }
       } catch {
         events = [];
@@ -9751,6 +9927,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         stateFilter,
         eventTypeFilter: eventType,
         directoryUrl: `${base}/charity`,
+        leaguesDirectoryUrl: `${base}/leagues`,
         hostCharityUrl: `${base}/start/charity-poker`,
         hostBarLeagueUrl: `${base}/start/bar-league`,
         creatorKitUrl: `${base}/start/creator`,
@@ -9763,8 +9940,14 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'get_poker_league_standings_and_embed_kit': {
-      const rawCode = String(args?.code || '').trim().toUpperCase();
-      const cleanCode = /^[A-Z0-9-]{3,24}$/.test(rawCode) ? rawCode : 'BL-SEASON';
+      const rawCode = String(
+        args?.code ?? args?.league_code ?? args?.leagueCode ?? args?.circuit_code ?? args?.circuitCode ?? ''
+      )
+        .trim()
+        .toUpperCase();
+      const cleanCode = /^[A-Z0-9-]{3,32}$/.test(rawCode) && !isSyntheticGrowthRecord(rawCode)
+        ? rawCode
+        : 'BL-SEASON';
 
       const parsedEntrants = Number(args?.entrants_sample ?? args?.entrantsSample);
       const entrantsSample = Number.isFinite(parsedEntrants)
@@ -9777,7 +9960,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         : 2;
 
       let leagueTitle = `Smarter.Poker League (${cleanCode})`;
-      let vertical = 'bar_leagues';
+      let vertical = inferVerticalFromTableCode(cleanCode, 'bar_leagues');
       let standings = [];
 
       try {
@@ -9796,34 +9979,69 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
         if (client) {
           try {
-            const { data: clockRows, error: clockErr } = await client
+            let clockQuery = client
               .from('growth_live_clocks')
-              .select('table_code, event_title, vertical')
-              .eq('table_code', cleanCode)
-              .limit(1);
-            const clockRow = !clockErr && Array.isArray(clockRows) ? clockRows[0] : null;
-            if (clockRow?.event_title) {
-              leagueTitle = String(clockRow.event_title);
-            }
-            if (clockRow?.vertical) {
-              vertical = String(clockRow.vertical);
+              .select('table_code, event_title, vertical, circuit_code, payout_structure');
+            clockQuery =
+              typeof clockQuery.or === 'function'
+                ? clockQuery.or(`table_code.eq.${cleanCode},circuit_code.eq.${cleanCode}`)
+                : clockQuery.eq('table_code', cleanCode);
+            const { data: clockRows, error: clockErr } = await clockQuery.limit(5);
+            const validClocks = !clockErr && Array.isArray(clockRows)
+              ? clockRows.filter(
+                  (c) =>
+                    c &&
+                    !isSyntheticGrowthRecord(c.table_code, c.event_title, c.circuit_code)
+                )
+              : [];
+            const clockRow =
+              validClocks.find((c) => String(c.table_code || '').toUpperCase() === cleanCode) ||
+              validClocks[0] ||
+              null;
+            if (clockRow) {
+              const clockMeta = Array.isArray(clockRow.payout_structure)
+                ? clockRow.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+                : null;
+              if (clockRow.event_title) {
+                leagueTitle = String(clockRow.event_title);
+              }
+              vertical = inferVerticalFromTableCode(
+                clockRow.table_code || cleanCode,
+                clockRow.vertical,
+                clockMeta
+              );
             }
           } catch {
             /* non-fatal live clock title lookup */
           }
 
-          const { data: standingRows, error: standingErr } = await client
+          let standingsQuery = client
             .from('growth_league_standings')
             .select(
-              'league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, last_finish_place, last_played_at'
-            )
-            .eq('league_code', cleanCode)
+              'league_code, circuit_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, last_finish_place, last_played_at'
+            );
+          standingsQuery =
+            typeof standingsQuery.or === 'function'
+              ? standingsQuery.or(`league_code.eq.${cleanCode},circuit_code.eq.${cleanCode}`)
+              : standingsQuery.eq('league_code', cleanCode);
+          const { data: standingRows, error: standingErr } = await standingsQuery
             .order('season_points', { ascending: false })
             .order('wins_count', { ascending: false })
             .limit(25);
 
           if (!standingErr && Array.isArray(standingRows)) {
-            standings = standingRows.map((row, idx) => ({
+            const cleanStandingRows = standingRows.filter(
+              (row) =>
+                row &&
+                !isSyntheticGrowthRecord(
+                  row.league_code,
+                  row.circuit_code,
+                  row.player_key,
+                  row.display_name,
+                  row.season_label
+                )
+            );
+            standings = cleanStandingRows.map((row, idx) => ({
               rank: idx + 1,
               playerKey: row.player_key || `player-${idx + 1}`,
               displayName: row.display_name || `Player ${idx + 1}`,
@@ -9867,16 +10085,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       });
       const firstPlacePreview = pointsScalePreview[0];
 
+      const encodedCleanCode = encodeURIComponent(cleanCode);
       const urls = {
-        leaderboardUrl: `${base}/league/${cleanCode}`,
-        markdownUrl: `${base}/league/${cleanCode}?format=md`,
-        embedWidgetUrl: `${base}/embed/league-standings?code=${cleanCode}`,
-        tableCheckInUrl: `${base}/table-scan/${cleanCode}`,
-        tvClockUrl: `${base}/tv/${cleanCode}`,
+        leaderboardUrl: `${base}/league/${encodedCleanCode}`,
+        recapUrl: `${base}/recap/${encodedCleanCode}`,
+        markdownUrl: `${base}/league/${encodedCleanCode}?format=md`,
+        embedWidgetUrl: `${base}/embed/league-standings?code=${encodedCleanCode}`,
+        tableCheckInUrl: `${base}/table-scan/${encodedCleanCode}`,
+        tvClockUrl: `${base}/tv/${encodedCleanCode}`,
         startBarLeagueUrl: `${base}/start/bar-league`,
       };
-      const iframeEmbedHtml = `<iframe src="${base}/embed/league-standings?code=${cleanCode}" title="Smarter.Poker Live Poker League Standings" width="100%" height="560" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
-      const summary = `${leagueTitle} (${cleanCode} | ${seasonLabel}): ${standings.length} ranked player(s) loaded. Sample ${entrantsSample}-player night awards ${firstPlacePreview.totalPoints} total points for 1st place (${firstPlacePreview.placementPoints} placement + ${firstPlacePreview.participationPoints} attendance + ${firstPlacePreview.bountyPoints} for ${bountiesSample} knockout bounties). Live leaderboard: ${urls.leaderboardUrl} | Markdown twin: ${urls.markdownUrl} | Zero-cookie embed: ${urls.embedWidgetUrl}`;
+      const iframeEmbedHtml = `<iframe src="${base}/embed/league-standings?code=${encodedCleanCode}" title="Smarter.Poker Live Poker League Standings" width="100%" height="560" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
+      const summary = `${leagueTitle} (${cleanCode} | ${seasonLabel}): ${standings.length} ranked player(s) loaded. Sample ${entrantsSample}-player night awards ${firstPlacePreview.totalPoints} total points for 1st place (${firstPlacePreview.placementPoints} placement + ${firstPlacePreview.participationPoints} attendance + ${firstPlacePreview.bountyPoints} for ${bountiesSample} knockout bounties). Live leaderboard: ${urls.leaderboardUrl} | Official recap: ${urls.recapUrl} | Markdown twin: ${urls.markdownUrl} | Zero-cookie embed: ${urls.embedWidgetUrl}`;
 
       const payload = {
         tool: 'Smarter.Poker Poker League Season Standings & Iframe Embed Kit',
@@ -9915,6 +10135,10 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         college_corporate: 'college_corporate',
         creators: 'creators',
         creator: 'creators',
+        charities: 'charities',
+        charity: 'charities',
+        poker_clubs: 'poker_clubs',
+        poker_club: 'poker_clubs',
         all: 'all',
       };
       const verticalFilter = verticalAliases[rawVertical] || 'all';
@@ -9963,29 +10187,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 : null;
               const meta = rawMeta && typeof rawMeta === 'object' ? rawMeta : {};
 
+              if (
+                isSyntheticGrowthRecord(
+                  cleanTableCode,
+                  row.event_title,
+                  row.cobrand_vendor_name,
+                  row.circuit_code,
+                  meta.circuit_code,
+                  row.league_city,
+                  meta.league_city
+                )
+              ) {
+                continue;
+              }
+
               const explicitlyOptedOut =
                 meta.is_public_league === false ||
+                meta.isPublicLeague === false ||
                 (row.is_public_league === false && meta.is_public_league !== true);
               if (explicitlyOptedOut) continue;
+
+              const effectiveVertical = inferVerticalFromTableCode(cleanTableCode, row.vertical, meta);
 
               const isPublicOptIn =
                 row.is_public_league === true ||
                 meta.is_public_league === true ||
+                effectiveVertical === 'bar_leagues' ||
                 row.vertical === 'bar_leagues';
               if (!isPublicOptIn) continue;
-
-              const rawRowVertical = String(row.vertical || '').trim().toLowerCase();
-              const metaSubtype = String(
-                meta.vertical_subtype || meta.verticalSubtype || meta.league_vertical || ''
-              )
-                .trim()
-                .toLowerCase();
-              const effectiveVertical =
-                rawRowVertical === 'creators' ||
-                metaSubtype === 'creators' ||
-                (rawRowVertical === 'online_players' && cleanTableCode.startsWith('CR-'))
-                  ? 'creators'
-                  : (rawRowVertical || 'bar_leagues');
 
               if (verticalFilter !== 'all' && effectiveVertical !== verticalFilter) {
                 continue;
@@ -10208,7 +10437,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const encodedCode = encodeURIComponent(resolvedTableCode);
       const icsSubscriptionUrl = `${base}/api/calendar/charity-event.ics?code=${encodedCode}&recurrence=${encodeURIComponent(cleanRecurrence)}`;
       const printable4UpTableTentUrl = `${base}/table-tent/${encodedCode}?layout=4up`;
-      const rainoutRescueClubArenaUrl = `${base}/hub/club-arena?rescue=1&table=${encodedCode}&horses=1`;
+      const rescueSeats = Math.max(2, Math.min(9, maxSeatsPerTable));
+      const rainoutRescueClubArenaUrl = `${base}/hub/club-arena?rescue=1&table=${encodedCode}&auto=1&format=NLH&players=${rescueSeats}&horses=1${gameTitle ? `&title=${encodeURIComponent(gameTitle)}` : ''}`;
       const organizerLaunchUrl = `${base}${cfg.startPath}`;
       const tableCheckInUrl = `${base}/table-scan/${encodedCode}`;
       const tvClockUrl = `${base}/tv/${encodedCode}`;
@@ -10383,6 +10613,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             const cityLower = cleanCity.toLowerCase();
             const filteredVenues = vRes.data.filter((v) => {
               if (!v || typeof v !== 'object') return false;
+              if (isSyntheticGrowthRecord(v.name, v.slug, v.city)) return false;
               if (cleanState && String(v.state || '').toUpperCase() !== cleanState) return false;
               if (cityLower && !String(v.city || '').toLowerCase().includes(cityLower)) return false;
               return true;
@@ -10424,6 +10655,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               const venueKeySet = new Set(venueKeys);
               for (const d of dRes.data) {
                 if (!d || typeof d !== 'object') continue;
+                if (isSyntheticGrowthRecord(d.venue_key, d.venue_name, d.venue_slug, d.city)) continue;
                 const matchesKey = venueKeySet.size > 0 && venueKeySet.has(String(d.venue_key || ''));
                 const matchesGeo =
                   (!cleanState || String(d.state || '').toUpperCase() === cleanState) &&
@@ -10494,7 +10726,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             continue;
           }
           const playerName = String(nameCol || '').replace(/[\u2013\u2014]/g, '-').trim().slice(0, 64);
-          if (!playerName || !Number.isFinite(cleanPoints)) continue;
+          if (!playerName || !Number.isFinite(cleanPoints) || isSyntheticGrowthRecord(playerName)) continue;
 
           const parsedGames = Number(String(gamesCol || '').replace(/[^0-9]/g, ''));
           const eventsPlayed = Number.isFinite(parsedGames) && parsedGames > 0 ? Math.round(parsedGames) : 1;
@@ -10589,7 +10821,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const startMigrationUrl = `${base}${verticalMeta.startPath}?${startParams.toString()}`;
 
       const arenaPlayers = Math.max(2, Math.min(9, playerCount));
-      const clubArenaRescueUrl = `${base}/hub/club-arena?rescue=1&auto=1&format=NLH&players=${arenaPlayers}&horses=1`;
+      const rawRescueTitle = String(
+        args?.title ??
+          args?.clubTitle ??
+          args?.club_title ??
+          args?.clubName ??
+          args?.club_name ??
+          args?.gameTitle ??
+          args?.game_title ??
+          (cleanCity ? `${cleanCity} ${verticalMeta.label}` : verticalMeta.label)
+      )
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 100);
+      const clubArenaRescueUrl = `${base}/hub/club-arena?rescue=1&auto=1&format=NLH&players=${arenaPlayers}&horses=1${rawRescueTitle ? `&title=${encodeURIComponent(rawRescueTitle)}` : ''}`;
       const leaguesDirectoryUrl = cleanState
         ? `${base}/leagues?state=${encodeURIComponent(cleanState)}`
         : `${base}/leagues`;

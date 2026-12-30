@@ -33,11 +33,13 @@ import {
 import {
   buildGrowthTableReturnHref,
   capturePendingGrowthFromQuery,
+  clearPendingGrowthContext,
   normalizePendingGrowthPlayer,
   normalizePendingGrowthRef,
   normalizePendingGrowthTable,
   readPendingGrowthContext,
 } from '../../src/lib/auth/pendingSignupCodes.mjs';
+import { readStoredDealerCode } from '../../src/components/growth/GrowthConversionBridge';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
   writeRecentSignupHint,
@@ -656,10 +658,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const forwardPendingGrowthConversion = (accessToken) => {
     if (!accessToken || typeof fetch !== 'function') return Promise.resolve(null);
     const stored = typeof readPendingGrowthContext === 'function' ? readPendingGrowthContext() : {};
+    const dealerCode = typeof readStoredDealerCode === 'function' ? readStoredDealerCode() : '';
     const tableCode = pendingGrowthTable || stored?.tableCode || '';
     const sourceRefCode = pendingGrowthRef || stored?.sourceRefCode || '';
     const playerName = pendingGrowthPlayer || stored?.playerName || '';
-    if (!tableCode && !sourceRefCode && !playerName) return Promise.resolve(null);
+    if (!dealerCode && !tableCode && !sourceRefCode && !playerName) return Promise.resolve(null);
     return fetch('/api/growth/dealer-ambassador', {
       method: 'POST',
       keepalive: true,
@@ -670,11 +673,32 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       },
       body: JSON.stringify({
         action: 'link_conversion',
+        ...(dealerCode
+          ? {
+              dealer: dealerCode,
+              dealerCode,
+              dealer_code: dealerCode,
+              ...(dealerCode.startsWith('CREATOR-')
+                ? {
+                    creator: dealerCode,
+                    creatorCode: dealerCode,
+                    creator_code: dealerCode,
+                  }
+                : {}),
+            }
+          : {}),
         ...(tableCode ? { tableCode } : {}),
         ...(sourceRefCode ? { sourceRefCode } : {}),
         ...(playerName ? { playerName } : {}),
       }),
-    }).catch(() => null);
+    })
+      .then((res) => {
+        if (res && res.ok && typeof clearPendingGrowthContext === 'function') {
+          clearPendingGrowthContext();
+        }
+        return res;
+      })
+      .catch(() => null);
   };
   // A referral retained from another visit still gets credited by referralEntry.
   // Only a fresh referral link takes over the Home Games signup and return.

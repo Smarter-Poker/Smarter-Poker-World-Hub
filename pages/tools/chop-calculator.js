@@ -547,6 +547,12 @@ export default function ChopCalculatorPage({
                   Launch Home Game TV Clock &amp; QR Kit
                 </Link>
                 <Link
+                  href={buildInternalBridgeHref('/start/charity-poker', 'chop-calculator')}
+                  className="sd-button"
+                >
+                  Plan Charity Poker Fundraiser
+                </Link>
+                <Link
                   href={buildInternalBridgeHref('/start/bar-league', 'chop-calculator')}
                   className="sd-button"
                 >
@@ -597,6 +603,7 @@ export async function getServerSideProps({ req, res, query }) {
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       res.write(md);
       res.end();

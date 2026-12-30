@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
@@ -7,7 +7,6 @@ import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   buildClubArenaRescueUrl,
-  buildGrowthToolJsonLd,
   calculateCharityPlan,
   normalizeGrowthLang,
   resolveGrowthAttributionUtms,
@@ -23,17 +22,6 @@ const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Espanol' },
   { code: 'pt', label: 'Portugues' },
-];
-
-const CHARITY_FAQS = [
-  {
-    question: 'What Is The Difference Between Cash Prize Split Mode And Non-Cash Donated Prize Mode?',
-    answer: 'In Non-Cash Donated Prize & Raffle Mode, 100% Of Entry Donations Plus Table Sponsorships Stay With The Nonprofit While Winners Receive Donated Merchandise Or Trophies.',
-  },
-  {
-    question: 'How Do We Keep A Charity Poker Fundraiser Under 3.5 Hours On A Weeknight Or Gala Evening?',
-    answer: 'Our 3.5-Hour Schedule Uses 20-Minute Blind Levels With Big Blind Antes Starting At Level 4 So Casual Donors Enjoy Deep Early Play While Finishing On Time.',
-  },
 ];
 
 function formatClock(totalSeconds) {
@@ -328,6 +316,88 @@ export default function StartCharityPokerPage() {
   }, [clockRunning, activeBlindLevels]);
 
   const activeLevel = activeBlindLevels[currentLevelIdx] || activeBlindLevels[0];
+
+  const syncCharityProjectorClock = useCallback(
+    async ({
+      nextLevelIdx = currentLevelIdx,
+      nextSeconds = secondsLeft,
+      nextPaused = !clockRunning,
+    } = {}) => {
+      if (!tableCode) return;
+      const nowIso = new Date().toISOString();
+      try {
+        await fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captureToken: captureToken || undefined,
+            tableCode,
+            code: tableCode,
+            vertical: 'charities',
+            eventTitle:
+              eventTitle.trim() || organizationName.trim() || 'Charity Poker Fundraiser',
+            currentLevel: nextLevelIdx + 1,
+            current_level: nextLevelIdx + 1,
+            remainingSeconds: nextSeconds,
+            remaining_seconds: nextSeconds,
+            isPaused: nextPaused,
+            is_paused: nextPaused,
+            levelStartedAt: nextPaused ? null : nowIso,
+            level_started_at: nextPaused ? null : nowIso,
+            maxSeats: plan.expectedPlayers,
+            blindStructure: activeBlindLevels,
+            blind_structure: activeBlindLevels,
+            targetRaiseDollars: plan.estimatedNetRaise,
+            target_raise_dollars: plan.estimatedNetRaise,
+            suggestedBuyinDollars: buyIn,
+            suggested_buyin_dollars: buyIn,
+            tableSponsorDollars: tableSponsorPrice,
+            table_sponsor_dollars: tableSponsorPrice,
+          }),
+        });
+      } catch {
+        /* local projector timer continues offline */
+      }
+    },
+    [
+      tableCode,
+      captureToken,
+      eventTitle,
+      organizationName,
+      currentLevelIdx,
+      secondsLeft,
+      clockRunning,
+      plan.expectedPlayers,
+      plan.estimatedNetRaise,
+      activeBlindLevels,
+      buyIn,
+      tableSponsorPrice,
+    ]
+  );
+
+  const handleToggleProjectorClock = () => {
+    const nextRunning = !clockRunning;
+    setClockRunning(nextRunning);
+    void syncCharityProjectorClock({
+      nextLevelIdx: currentLevelIdx,
+      nextSeconds: secondsLeft,
+      nextPaused: !nextRunning,
+    });
+  };
+
+  const handleStepProjectorLevel = (delta) => {
+    const maxIdx = Math.max(0, activeBlindLevels.length - 1);
+    const nextIdx = Math.max(0, Math.min(maxIdx, currentLevelIdx + delta));
+    const nextSpec = activeBlindLevels[nextIdx] || activeBlindLevels[0];
+    const nextSecs = (nextSpec?.minutes || 20) * 60;
+    setCurrentLevelIdx(nextIdx);
+    setSecondsLeft(nextSecs);
+    void syncCharityProjectorClock({
+      nextLevelIdx: nextIdx,
+      nextSeconds: nextSecs,
+      nextPaused: !clockRunning,
+    });
+  };
 
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
@@ -648,28 +718,6 @@ export default function StartCharityPokerPage() {
       /* ignore */
     }
   };
-
-  const pageTitle = tr(
-    'Charity Poker Fundraiser Planner | Smarter.Poker',
-    'Planificador De Torneo Benefico | Smarter.Poker',
-    'Planejador De Poker Beneficente | Smarter.Poker'
-  );
-  const pageDesc = tr(
-    'No-Cost Charity Poker Fundraiser Calculator With Cash Or Donated Prize Mode, 50-State Organizer Guides, 3.5-Hour Projector Clock, And Public Sponsor RSVP Page.',
-    'Calculadora Sin Costo Para Torneos De Poker Beneficos Con Modo De Premios Donados, Guia De 50 Estados, Reloj De 3.5 Horas Y Pagina De Patrocinadores.',
-    'Calculadora Sem Custo Para Torneios De Poker Beneficentes Com Modo De Premios Doados, Guia De 50 Estados, Relogio De 3.5 Horas E Pagina De Patrocinadores.'
-  );
-
-  const jsonLd = useMemo(
-    () =>
-      buildGrowthToolJsonLd({
-        name: 'Smarter.Poker Charity Fundraiser & Table Sponsor Suite',
-        description: pageDesc,
-        canonicalPath: '/start/charity-poker',
-        faqs: CHARITY_FAQS,
-      }),
-    [pageDesc]
-  );
 
   return (
     <>
@@ -1113,7 +1161,7 @@ export default function StartCharityPokerPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   <button
                     type="button"
-                    onClick={() => setClockRunning((r) => !r)}
+                    onClick={handleToggleProjectorClock}
                     style={{
                       minHeight: '48px',
                       padding: '0 18px',
@@ -1127,6 +1175,64 @@ export default function StartCharityPokerPage() {
                   >
                     {clockRunning ? 'Pause Projector Clock' : 'Start Projector Clock'}
                   </button>
+
+                  <button
+                    type="button"
+                    disabled={currentLevelIdx <= 0}
+                    onClick={() => handleStepProjectorLevel(-1)}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#081121',
+                      color: '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: currentLevelIdx <= 0 ? 'default' : 'pointer',
+                    }}
+                  >
+                    Prev Level
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={currentLevelIdx >= activeBlindLevels.length - 1}
+                    onClick={() => handleStepProjectorLevel(1)}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#081121',
+                      color: '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: currentLevelIdx >= activeBlindLevels.length - 1 ? 'default' : 'pointer',
+                    }}
+                  >
+                    Next Level
+                  </button>
+
+                  <Link
+                    href={`/tv/${encodeURIComponent(tableCode)}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '48px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.48)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '14px',
+                    }}
+                  >
+                    Launch 4K Gala TV Clock
+                  </Link>
 
                   <Link
                     href={`/table-tent/${encodeURIComponent(tableCode)}`}

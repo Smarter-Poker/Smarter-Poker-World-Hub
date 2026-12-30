@@ -17,6 +17,7 @@ import {
   GROWTH_PENDING_TABLE_KEY,
   buildGrowthTableReturnHref,
   capturePendingGrowthFromQuery,
+  clearPendingGrowthContext,
   persistPendingGrowthContext,
   readPendingGrowthContext,
 } from '../../lib/auth/pendingSignupCodes.mjs';
@@ -27,6 +28,7 @@ export {
   GROWTH_PENDING_TABLE_KEY,
   buildGrowthTableReturnHref,
   capturePendingGrowthFromQuery,
+  clearPendingGrowthContext,
   persistPendingGrowthContext,
   readPendingGrowthContext,
 };
@@ -184,9 +186,15 @@ export default function GrowthConversionBridge() {
         ...(growthCtx.playerName ? { playerName: growthCtx.playerName } : {}),
       }),
       ...(controller ? { signal: controller.signal } : {}),
-    }).catch(() => {
-      /* silent non-blocking conversion telemetry */
-    });
+    })
+      .then((res) => {
+        if (res && res.ok) {
+          clearPendingGrowthContext();
+        }
+      })
+      .catch(() => {
+        /* silent non-blocking conversion telemetry */
+      });
 
     return () => {
       if (controller) {

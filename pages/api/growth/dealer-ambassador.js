@@ -27,8 +27,8 @@ import {
 
 const CARD_COLUMNS =
   'id, dealer_code, user_id, display_name, home_city, home_state, referred_hosts_count, referred_players_count, referred_clubs_count, created_at';
-const PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
-const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,12}$/i;
+const PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
+const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,16}$/i;
 const SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 
 function formatAmbassadorCardResponse(card, fallbackKind = 'dealer') {

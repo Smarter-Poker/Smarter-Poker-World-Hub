@@ -184,6 +184,8 @@ export default function StartHomeGamePage() {
   // Rainout Rescue & Podium 9:16 Brag Card Modal State
   const [fillWithAiHorses, setFillWithAiHorses] = useState(true);
   const [rescueSynced, setRescueSynced] = useState(false);
+  const [playerRescueClubUrl, setPlayerRescueClubUrl] = useState('');
+  const [rescueBroadcastError, setRescueBroadcastError] = useState('');
   const [podiumModalOpen, setPodiumModalOpen] = useState(false);
   const [firstPlace, setFirstPlace] = useState('');
   const [secondPlace, setSecondPlace] = useState('');
@@ -1020,13 +1022,36 @@ export default function StartHomeGamePage() {
     }
   };
 
+  const isPlayerJoinableClubInviteUrl = (rawUrl) => {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return false;
+    if (/[?&](?:rescue|auto)=1(?:$|[&#])/i.test(clean)) return false;
+    const isAllowedOrigin =
+      (clean.startsWith('/') && !clean.startsWith('//') && !clean.startsWith('/\\')) ||
+      /^https:\/\/smarter\.poker\//i.test(clean);
+    if (!isAllowedOrigin) return false;
+    return (
+      /[?&](?:join|club|clubId|invite)=[A-Za-z0-9_-]+/i.test(clean) ||
+      /\/(?:clubs|invite)\/[A-Za-z0-9_-]+/i.test(clean)
+    );
+  };
+
   const handleSyncRainoutRescue = () => {
+    const candidate = playerRescueClubUrl.trim();
+    if (!isPlayerJoinableClubInviteUrl(candidate)) {
+      setRescueSynced(false);
+      setRescueBroadcastError(
+        'Open The Club Setup Tab First, Copy Your Created Club Invite Link (?join= Or /clubs/), Paste It Below, And Tap Broadcast Online Club To Table Players.'
+      );
+      return;
+    }
+    setRescueBroadcastError('');
     setRescueSynced(true);
     void broadcastAndSyncClock({
       levelIndex: currentLevelIdx,
       remainingSeconds: secondsLeft,
       isPaused: !clockRunning,
-      clubArenaRescueUrl: rescueUrl,
+      clubArenaRescueUrl: candidate,
     });
   };
 
@@ -2003,7 +2028,8 @@ export default function StartHomeGamePage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
                   <a
                     href={rescueUrl}
-                    onClick={handleSyncRainoutRescue}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -2021,6 +2047,29 @@ export default function StartHomeGamePage() {
                     {"Move Tonight's Crew To Private Online Table (18+ Play Credits)"}
                   </a>
 
+                  <input
+                    type="text"
+                    value={playerRescueClubUrl}
+                    onChange={(e) => {
+                      setPlayerRescueClubUrl(e.target.value);
+                      if (rescueBroadcastError) setRescueBroadcastError('');
+                      if (rescueSynced) setRescueSynced(false);
+                    }}
+                    placeholder="Paste Club Invite Link (https://smarter.poker/clubs/... Or ?join=...)"
+                    aria-label="Club Invite Link For Seated Players"
+                    style={{
+                      flex: '1 1 250px',
+                      minHeight: '48px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 14px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+
                   <button
                     type="button"
                     onClick={handleSyncRainoutRescue}
@@ -2036,9 +2085,19 @@ export default function StartHomeGamePage() {
                       cursor: 'pointer',
                     }}
                   >
-                    {rescueSynced ? 'Rescue Banner Synced To Phones!' : 'Broadcast Rescue Link To Table Phones'}
+                    {rescueSynced
+                      ? 'Online Club Broadcast To Table Players!'
+                      : 'Broadcast Online Club To Table Players'}
                   </button>
                 </div>
+                {rescueBroadcastError ? (
+                  <div
+                    role="alert"
+                    style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', marginTop: '6px' }}
+                  >
+                    {rescueBroadcastError}
+                  </div>
+                ) : null}
               </div>
             </section>
           )}

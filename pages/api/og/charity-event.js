@@ -8,6 +8,7 @@
  * for Satori compatibility.
  */
 import { ImageResponse } from '@vercel/og';
+import { isSyntheticGrowthRecord } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -39,7 +40,7 @@ async function fetchPublicCharityBySlug(slug) {
   const serviceKey = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!baseUrl || !serviceKey) return null;
   try {
-    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=slug,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,prize_mode&limit=1`;
+    const endpoint = `${baseUrl}/rest/v1/growth_charity_events?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=slug,table_code,organization_name,event_title,city,state,event_date,target_raise_dollars,suggested_buyin_dollars,table_sponsor_dollars,cobrand_vendor_name,prize_mode&limit=1`;
     const resp = await fetch(endpoint, {
       method: 'GET',
       headers: {
@@ -51,7 +52,9 @@ async function fetchPublicCharityBySlug(slug) {
     });
     if (!resp.ok) return null;
     const rows = await resp.json();
-    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    if (!row || isSyntheticGrowthRecord(row)) return null;
+    return row;
   } catch {
     return null;
   }
@@ -65,7 +68,7 @@ export function buildCharityOgModel(searchParams, dbRow = null) {
     return Array.isArray(v) ? v[0] : (v ?? null);
   };
 
-  const slug = cleanCardText(dbRow?.slug || get('slug'), '', 72).toLowerCase();
+  const slug = cleanCardText(dbRow?.slug || get('slug'), '', 80).toLowerCase();
   const org = cleanCardText(
     dbRow?.organization_name || get('org'),
     '501(c)(3) Nonprofit Fundraiser',

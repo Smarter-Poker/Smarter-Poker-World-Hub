@@ -32,6 +32,27 @@ function formatClock(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const ALLOWED_TV_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
+
+function sanitizeTvRescueUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+    return ALLOWED_TV_RESCUE_PATH_RE.test(trimmed) ? trimmed : '';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.hostname.toLowerCase() !== 'smarter.poker') return '';
+    if (parsed.port) return '';
+    if (!ALLOWED_TV_RESCUE_PATH_RE.test(parsed.pathname)) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
 export default function BigScreenTvSpectatorPage({
   initialCode = 'HG-LIVE01',
   initialLang = 'en',
@@ -104,9 +125,15 @@ export default function BigScreenTvSpectatorPage({
   const [tableSponsorDollars, setTableSponsorDollars] = useState(250);
   const [copiedRollCallBlast, setCopiedRollCallBlast] = useState(false);
   const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState('');
+  const [activeServerRescueUrl, setActiveServerRescueUrl] = useState('');
   const [rescueBroadcastNotice, setRescueBroadcastNotice] = useState('');
   const [rescueBroadcasting, setRescueBroadcasting] = useState(false);
   const [nightFinalized, setNightFinalized] = useState(false);
+  const [podiumFirstInput, setPodiumFirstInput] = useState('');
+  const [podiumSecondInput, setPodiumSecondInput] = useState('');
+  const [podiumThirdInput, setPodiumThirdInput] = useState('');
+  const pendingQueryRescueUrlRef = useRef(false);
+  const hostPinInputRef = useRef(null);
 
   const rawQueryCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'HG-LIVE01';
@@ -284,9 +311,18 @@ export default function BigScreenTvSpectatorPage({
       setPodiumWinners(winners);
       if (winners.length > 0) setNightFinalized(true);
     }
-    const incomingRescueUrl = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
-    if (typeof incomingRescueUrl === 'string' && incomingRescueUrl.trim()) {
-      setClubArenaRescueUrl((prev) => prev || incomingRescueUrl.trim());
+    if ('club_arena_rescue_url' in rawClock || 'clubArenaRescueUrl' in rawClock) {
+      const incomingRescueUrl = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
+      if (incomingRescueUrl === null || incomingRescueUrl === '') {
+        setActiveServerRescueUrl('');
+        if (!pendingQueryRescueUrlRef.current) {
+          setClubArenaRescueUrl('');
+        }
+      } else if (typeof incomingRescueUrl === 'string' && incomingRescueUrl.trim()) {
+        const cleanUrl = sanitizeTvRescueUrl(incomingRescueUrl) || incomingRescueUrl.trim();
+        setActiveServerRescueUrl(sanitizeTvRescueUrl(incomingRescueUrl));
+        setClubArenaRescueUrl(cleanUrl);
+      }
     }
 
     const incomingBreak =
@@ -564,7 +600,23 @@ export default function BigScreenTvSpectatorPage({
     if (typeof window === 'undefined' || !activeCode) return;
     const qToken = typeof router.query.host_token === 'string' ? router.query.host_token.trim() : '';
     const qPin = typeof router.query.pin === 'string' ? router.query.pin.trim() : '';
-    if (qPin) setHostPin(qPin);
+    if (qPin) {
+      setHostPin(qPin);
+      try {
+        window.sessionStorage.setItem(`sp_host_pin_${activeCode}`, qPin);
+      } catch {
+        /* ignore */
+      }
+    } else {
+      try {
+        const storedPin = window.sessionStorage.getItem(`sp_host_pin_${activeCode}`);
+        if (storedPin && storedPin.trim()) {
+          setHostPin((prev) => prev || storedPin.trim());
+        }
+      } catch {
+        /* ignore */
+      }
+    }
     if (qToken) {
       setLeadToken(qToken);
       try {
@@ -591,6 +643,31 @@ export default function BigScreenTvSpectatorPage({
       /* ignore */
     }
   }, [activeCode, router.query.host_token, router.query.pin]);
+
+  const persistVerifiedHostPin = useCallback(
+    (pinVal) => {
+      const clean = String(pinVal || '').trim();
+      if (!clean || typeof window === 'undefined' || !activeCode) return;
+      try {
+        window.sessionStorage.setItem(`sp_host_pin_${activeCode}`, clean);
+      } catch {
+        /* ignore */
+      }
+    },
+    [activeCode]
+  );
+
+  const promptHostPinFocus = useCallback((promptMsg) => {
+    setDirectorControlsOpen(true);
+    setDirectorStatus(promptMsg);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        if (hostPinInputRef.current && typeof hostPinInputRef.current.focus === 'function') {
+          hostPinInputRef.current.focus();
+        }
+      });
+    }
+  }, []);
 
   const pendingSeatRequests = useMemo(
     () =>
@@ -621,6 +698,10 @@ export default function BigScreenTvSpectatorPage({
 
   const handleResolveSeatAction = async (requestId, resolution) => {
     if (!activeCode || !requestId || resolvingReqId) return;
+    if (!leadToken.trim() && !hostPin.trim() && !assistantPin.trim()) {
+      promptHostPinFocus('Enter Primary Host PIN, Assistant PIN, Or Host Token In Director Controls First.');
+      return;
+    }
     setResolvingReqId(requestId);
     setDirectorStatus('');
     try {
@@ -641,6 +722,7 @@ export default function BigScreenTvSpectatorPage({
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.ok) {
+        persistVerifiedHostPin(hostPin);
         if (body.clock) applyClockPayload(body.clock);
         if (Array.isArray(body.seatRequests)) setSeatRequests(body.seatRequests);
         if (Number.isFinite(Number(body.rebuyCount))) setRebuysCount(Number(body.rebuyCount));
@@ -664,6 +746,15 @@ export default function BigScreenTvSpectatorPage({
 
   const handleDirectorFloorAction = async (actionName, extraPayload = {}, successMsg = 'Floor Action Synced.') => {
     if (!activeCode || directorBusyAction) return;
+    const allowsAssistant = actionName === 'start_break' || actionName === 'end_break';
+    if (!leadToken.trim() && !hostPin.trim() && !(allowsAssistant && assistantPin.trim())) {
+      promptHostPinFocus(
+        allowsAssistant
+          ? 'Enter Primary Host PIN, Assistant PIN, Or Host Token Before Running Floor Controls.'
+          : 'Enter Primary Host PIN Or Host Token In Director Controls First.'
+      );
+      return;
+    }
     setDirectorBusyAction(actionName);
     setDirectorStatus('');
     try {
@@ -683,6 +774,7 @@ export default function BigScreenTvSpectatorPage({
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.ok) {
+        persistVerifiedHostPin(hostPin);
         if (body.clock) applyClockPayload(body.clock);
         if (actionName === 'start_break' && !body.clock?.metadata?.active_break) {
           const endsAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -704,6 +796,14 @@ export default function BigScreenTvSpectatorPage({
           setPodiumWinners([]);
           setActiveBreak(null);
           setBreakSecondsLeft(0);
+          pendingQueryRescueUrlRef.current = false;
+          setActiveServerRescueUrl('');
+          setClubArenaRescueUrl('');
+          setRescueBroadcastNotice('');
+          setNightFinalized(false);
+          setPodiumFirstInput('');
+          setPodiumSecondInput('');
+          setPodiumThirdInput('');
         }
         if (actionName === 'set_assistant_pin') {
           setNewAssistantPin('');
@@ -742,6 +842,7 @@ export default function BigScreenTvSpectatorPage({
         const searchParams = new URLSearchParams(window.location.search || '');
         const fromSearch = (searchParams.get('rescueUrl') || '').trim();
         if (fromSearch) {
+          pendingQueryRescueUrlRef.current = true;
           setClubArenaRescueUrl(fromSearch);
           setDirectorControlsOpen(true);
         }
@@ -750,6 +851,7 @@ export default function BigScreenTvSpectatorPage({
       }
     }
     if (router.isReady && typeof router.query.rescueUrl === 'string' && router.query.rescueUrl.trim()) {
+      pendingQueryRescueUrlRef.current = true;
       setClubArenaRescueUrl(router.query.rescueUrl.trim());
       setDirectorControlsOpen(true);
     }
@@ -758,6 +860,10 @@ export default function BigScreenTvSpectatorPage({
   const handleBroadcastRainoutRescue = async () => {
     const cleanRescue = clubArenaRescueUrl.trim();
     if (!activeCode || !cleanRescue || rescueBroadcasting) return;
+    if (!leadToken.trim() && !hostPin.trim()) {
+      promptHostPinFocus('Enter Primary Host PIN Or Host Token Before Broadcasting An Online Rescue Table.');
+      return;
+    }
     setRescueBroadcasting(true);
     setRescueBroadcastNotice('');
     setDirectorStatus('');
@@ -776,7 +882,10 @@ export default function BigScreenTvSpectatorPage({
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.ok) {
+        pendingQueryRescueUrlRef.current = false;
+        persistVerifiedHostPin(hostPin);
         if (body.clock) applyClockPayload(body.clock);
+        else setActiveServerRescueUrl(sanitizeTvRescueUrl(cleanRescue));
         setRescueBroadcastNotice('Online Rescue Table Broadcast Live To Seated Players!');
         setDirectorStatus('Online Rescue Table Broadcast Live To Seated Players!');
         if (realtimeChannelRef.current && body.clock) {
@@ -916,6 +1025,27 @@ export default function BigScreenTvSpectatorPage({
     const bb = Math.max(1, Number(activeBlind?.bigBlind) || 100);
     return Math.round((avgStackChips / bb) * 10) / 10;
   }, [avgStackChips, activeBlind?.bigBlind]);
+
+  const spectatorRescueFullUrl = useMemo(() => {
+    if (!activeServerRescueUrl) return '';
+    return activeServerRescueUrl.startsWith('/')
+      ? `https://smarter.poker${activeServerRescueUrl}`
+      : activeServerRescueUrl;
+  }, [activeServerRescueUrl]);
+
+  const rescueQrSvg = useMemo(() => {
+    if (!spectatorRescueFullUrl) return '';
+    try {
+      return renderQrSvgString(spectatorRescueFullUrl, {
+        margin: 2,
+        pixelSize: 116,
+        darkColor: '#060d1a',
+        lightColor: '#ffffff',
+      });
+    } catch {
+      return '';
+    }
+  }, [spectatorRescueFullUrl]);
 
   const qrSvg = useMemo(() => {
     try {
@@ -1797,6 +1927,7 @@ export default function BigScreenTvSpectatorPage({
               {directorControlsOpen ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                   <input
+                    ref={hostPinInputRef}
                     type="password"
                     autoComplete="off"
                     value={hostPin}
@@ -2091,13 +2222,23 @@ export default function BigScreenTvSpectatorPage({
                   <button
                     type="button"
                     disabled={Boolean(directorBusyAction)}
-                    onClick={() =>
+                    onClick={() => {
+                      const inlineWinners = [
+                        podiumFirstInput.trim() ? { place: 1, name: podiumFirstInput.trim() } : null,
+                        podiumSecondInput.trim() ? { place: 2, name: podiumSecondInput.trim() } : null,
+                        podiumThirdInput.trim() ? { place: 3, name: podiumThirdInput.trim() } : null,
+                      ].filter(Boolean);
                       void handleDirectorFloorAction(
                         'finalize_league_night',
-                        { recordLeaguePoints: true },
+                        {
+                          recordLeaguePoints: true,
+                          ...(inlineWinners.length > 0
+                            ? { podiumWinners: inlineWinners, podium_winners: inlineWinners }
+                            : {}),
+                        },
                         'League Night Finalized & Season Recap Published!'
-                      )
-                    }
+                      );
+                    }}
                     style={{
                       minHeight: '40px',
                       padding: '0 14px',
@@ -2136,6 +2277,75 @@ export default function BigScreenTvSpectatorPage({
                   ) : null}
                 </div>
 
+                {/* INLINE 1ST / 2ND / 3RD PLACE PODIUM WINNER INPUTS FOR FINALIZE LEAGUE NIGHT */}
+                <div
+                  data-testid="tv-inline-podium-inputs"
+                  style={{
+                    width: '100%',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+                    gap: '8px',
+                    alignItems: 'center',
+                    paddingTop: '10px',
+                    borderTop: '1px solid rgba(148, 184, 224, 0.16)',
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={podiumFirstInput}
+                    onChange={(e) => setPodiumFirstInput(e.target.value)}
+                    placeholder="1st Place Winner Name"
+                    aria-label="1st Place Winner Name"
+                    style={{
+                      width: '100%',
+                      minHeight: '40px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={podiumSecondInput}
+                    onChange={(e) => setPodiumSecondInput(e.target.value)}
+                    placeholder="2nd Place Winner Name"
+                    aria-label="2nd Place Winner Name"
+                    style={{
+                      width: '100%',
+                      minHeight: '40px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={podiumThirdInput}
+                    onChange={(e) => setPodiumThirdInput(e.target.value)}
+                    placeholder="3rd Place Winner Name"
+                    aria-label="3rd Place Winner Name"
+                    style={{
+                      width: '100%',
+                      minHeight: '40px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
                 {/* #8: BIDIRECTIONAL RAINOUT RESCUE LIVE BROADCAST BAR */}
                 <div
                   data-testid="tv-rainout-rescue-broadcast-bar"
@@ -2150,7 +2360,7 @@ export default function BigScreenTvSpectatorPage({
                   }}
                 >
                   <input
-                    type="url"
+                    type="text"
                     value={clubArenaRescueUrl}
                     onChange={(e) => setClubArenaRescueUrl(e.target.value)}
                     placeholder="https://smarter.poker/hub/club-arena?table=..."
@@ -2403,6 +2613,78 @@ export default function BigScreenTvSpectatorPage({
             </span>
           )}
         </section>
+
+        {/* PROMINENT RAINOUT RESCUE SPECTATOR BANNER WHEN SERVER CLOCK HAS ACTIVE RESCUE URL */}
+        {spectatorRescueFullUrl ? (
+          <section
+            aria-label="Live Rainout Rescue Online Table Broadcast"
+            data-testid="tv-rainout-rescue-spectator-banner"
+            className="tv-no-print"
+            style={{
+              background: '#0c192e',
+              border: '2px solid #10b981',
+              borderRadius: '18px',
+              padding: '16px 22px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '16px',
+            }}
+          >
+            <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                Live Host Rainout Rescue Broadcast
+              </div>
+              <div style={{ fontSize: 'clamp(18px, 2vw, 26px)', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                {"Tonight's Table Moved Online - Scan Or Open Link To Take Your Seat In Club Arena"}
+              </div>
+              <div
+                style={{
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  color: '#38bdf8',
+                  marginTop: '6px',
+                  wordBreak: 'break-all',
+                }}
+              >
+                {spectatorRescueFullUrl}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+              {rescueQrSvg ? (
+                <div
+                  style={{
+                    background: '#ffffff',
+                    padding: '6px',
+                    borderRadius: '12px',
+                    border: '2px solid #10b981',
+                    lineHeight: 0,
+                  }}
+                  dangerouslySetInnerHTML={{ __html: rescueQrSvg }}
+                />
+              ) : null}
+              <a
+                href={activeServerRescueUrl}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 18px',
+                  borderRadius: '12px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '14px',
+                }}
+              >
+                Join Online Club Table
+              </a>
+            </div>
+          </section>
+        ) : null}
 
         {/* PODIUM WINNERS CALLOUT WHEN TOURNAMENT CONCLUDES */}
         {podiumWinners.length > 0 && (

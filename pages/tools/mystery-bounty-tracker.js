@@ -455,6 +455,12 @@ export default function MysteryBountyTrackerPage({
                   Launch Home Game TV Clock &amp; QR Kit
                 </Link>
                 <Link
+                  href={buildInternalBridgeHref('/start/charity-poker', 'mystery-bounty-tracker')}
+                  className="sd-button"
+                >
+                  Plan Charity Poker Fundraiser
+                </Link>
+                <Link
                   href={buildInternalBridgeHref('/start/bar-league', 'mystery-bounty-tracker')}
                   className="sd-button"
                 >
@@ -502,6 +508,7 @@ export async function getServerSideProps({ req, res, query }) {
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
       res.write(md);
       res.end();
       return { props: {} };

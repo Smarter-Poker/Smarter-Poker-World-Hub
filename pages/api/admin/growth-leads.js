@@ -42,6 +42,7 @@ import {
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
   draftLeadMessages,
+  extractGeoFromPokerText,
   generateRefCode,
   isAgilePlanningPokerNoise,
   isNonPokerHarvestNoise,
@@ -2052,29 +2053,61 @@ async function handler(req, res) {
         });
       }
 
-      const incoming = Array.isArray(body.leads) ? body.leads.slice(0, 100) : [];
+      const incoming = Array.isArray(body.leads) ? body.leads.slice(0, 120) : [];
       if (incoming.length === 0) {
-        return res.status(400).json({ error: 'Provide A Non-Empty `leads` Array (Max 100 Per Batch).' });
+        return res.status(400).json({ error: 'Provide A Non-Empty `leads` Array (Max 120 Per Batch).' });
       }
 
-      // Preload handle suppressions for incoming normalized handles
+      // Preload handle suppressions for all 120 incoming normalized handles
       const normHandles = [
         ...new Set(
           incoming.map((l) =>
             normalizeHandle(l?.authorHandle || l?.author_handle || l?.author)
           )
         ),
-      ].slice(0, 100);
+      ];
       const suppressedHandles = new Set();
-      if (normHandles.length > 0) {
+      for (let i = 0; i < normHandles.length; i += 100) {
         const { data: supRows, error: supErr } = await adm
           .from('growth_suppressions')
           .select('normalized_value')
           .eq('suppression_type', 'handle')
-          // in-list: bounded max 100 batch-ingested handles
-          .in('normalized_value', normHandles);
+          // in-list: bounded max 100 batch-ingested handles per chunk
+          .in('normalized_value', normHandles.slice(i, i + 100));
         if (!supErr && Array.isArray(supRows)) {
           for (const s of supRows) suppressedHandles.add(s.normalized_value);
+        }
+      }
+
+      // Pre-fetch existing growth_social_leads by post_url so triage/digest/playbook metadata & geo/ref_code are preserved
+      const incomingUrls = [
+        ...new Set(
+          incoming
+            .map((l) => sanitizeHttpUrl(l?.postUrl || l?.post_url || l?.url, 500))
+            .filter(Boolean)
+        ),
+      ];
+      const existingByKey = new Map();
+      const existingByUrl = new Map();
+      for (let i = 0; i < incomingUrls.length; i += 100) {
+        const urls = incomingUrls.slice(i, i + 100);
+        try {
+          const { data: exRows, error: exErr } = await adm
+            .from('growth_social_leads')
+            .select(
+              'platform, normalized_handle, post_url, ref_code, city, state, matched_venue_slug, matched_venue_name, admin_notes, hourly_digest_included_at, morning_playbook_included_at'
+            )
+            // in-list: bounded max 100 batch-ingested post_url values
+            .in('post_url', urls.slice(0, 100));
+          if (!exErr && Array.isArray(exRows)) {
+            for (const row of exRows) {
+              if (!row?.post_url) continue;
+              existingByKey.set(`${row.platform}|${row.normalized_handle}|${row.post_url}`, row);
+              if (!existingByUrl.has(row.post_url)) existingByUrl.set(row.post_url, row);
+            }
+          }
+        } catch {
+          /* non-blocking existing social lead lookup */
         }
       }
 
@@ -2148,9 +2181,25 @@ async function handler(req, res) {
           continue;
         }
 
-        const city = typeof item.city === 'string' ? item.city.trim().slice(0, 80) : null;
-        const state = typeof item.state === 'string' ? item.state.trim().slice(0, 32) : null;
+        const dbVertical = toDbGrowthVertical(vertical);
+        const dbPlatform = toDbSocialPlatform(platform);
+        const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
+        const existingRow = existingByKey.get(dedupeKey) || existingByUrl.get(postUrl) || null;
+
+        const geo = extractGeoFromPokerText(rawText);
+        const explicitCity =
+          typeof item.city === 'string' && item.city.trim() ? item.city.trim().slice(0, 80) : null;
+        const explicitState =
+          typeof item.state === 'string' && item.state.trim()
+            ? item.state.trim().slice(0, 32)
+            : null;
+        const city = explicitCity || geo.city || existingRow?.city || null;
+        const state = explicitState || geo.state || existingRow?.state || null;
         const matchedVenue = city ? await matchLocalVenueByCity(adm, city) : null;
+        const resolvedVenueSlug =
+          matchedVenue?.slug || geo.matched_venue_slug || existingRow?.matched_venue_slug || null;
+        const resolvedVenueName =
+          matchedVenue?.name || geo.matched_venue_name || existingRow?.matched_venue_name || null;
         const itemPublishedAt =
           item.publishedAt || item.published_at || item.createdAt || item.created_at || null;
 
@@ -2159,7 +2208,7 @@ async function handler(req, res) {
           rawText,
           quoteProblem: quoteCheck.verified.problem,
           quoteWish: quoteCheck.verified.wish,
-          matchedVenueSlug: matchedVenue?.slug || null,
+          matchedVenueSlug: resolvedVenueSlug,
           publishedAt: itemPublishedAt,
         });
         const urgency = detectSocialLeadUrgency({
@@ -2174,32 +2223,36 @@ async function handler(req, res) {
         );
 
         const rawRefCode = item.refCode || item.ref_code;
-        const refCode = typeof rawRefCode === 'string' && /^lf_[a-z0-9_-]{4,40}$/i.test(rawRefCode)
-          ? rawRefCode
-          : generateRefCode();
+        const refCode =
+          typeof rawRefCode === 'string' && /^lf_[a-z0-9_-]{4,40}$/i.test(rawRefCode)
+            ? rawRefCode
+            : existingRow?.ref_code && /^lf_[a-z0-9_-]{4,40}$/i.test(existingRow.ref_code)
+              ? existingRow.ref_code
+              : generateRefCode();
+
+        const resolvedCity = city || matchedVenue?.city || null;
+        const resolvedState = state || matchedVenue?.state || null;
 
         const drafted = draftLeadMessages({
           vertical,
           language,
           quoteProblem: quoteCheck.verified.problem,
           quoteWish: quoteCheck.verified.wish,
-          city: city || matchedVenue?.city || '',
-          matchedVenueName: matchedVenue?.name || '',
-          matchedVenueSlug: matchedVenue?.slug || '',
+          city: resolvedCity || '',
+          matchedVenueName: resolvedVenueName || '',
+          matchedVenueSlug: resolvedVenueSlug || '',
           refCode,
         });
 
-        const dbVertical = toDbGrowthVertical(vertical);
-        const dbPlatform = toDbSocialPlatform(platform);
         const approvalDraft = buildGovernanceSafeSocialDraft({
           vertical,
           language,
           platform,
           quote_problem: quoteCheck.verified.problem,
           quote_wish: quoteCheck.verified.wish,
-          city: city || matchedVenue?.city || '',
-          matched_venue_name: matchedVenue?.name || '',
-          matched_venue_slug: matchedVenue?.slug || '',
+          city: resolvedCity || '',
+          matched_venue_name: resolvedVenueName || '',
+          matched_venue_slug: resolvedVenueSlug || '',
           ref_code: refCode,
           prebuilt_asset_path: drafted.prebuiltAssetPath,
         });
@@ -2212,16 +2265,21 @@ async function handler(req, res) {
           ? rawOperatorNote.replace(urgency.adminTag, '').trim()
           : rawOperatorNote;
         const noteWithTags = [tagParts.join(' '), cleanedOperatorNote].filter(Boolean).join(' ').trim();
-        const adminNotes = serializeSocialLeadMeta('', {
-          note: noteWithTags,
-          originalPlatform: platform !== dbPlatform ? platform : null,
-          verticalSubtype: vertical !== dbVertical ? vertical : null,
-          urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
+        const adminNotes = serializeSocialLeadMeta(existingRow?.admin_notes || '', {
+          ...(noteWithTags ? { note: noteWithTags } : {}),
+          ...(platform !== dbPlatform ? { originalPlatform: platform } : {}),
+          ...(vertical !== dbVertical ? { verticalSubtype: vertical } : {}),
+          ...(urgency.urgencyTier !== 'standard' ? { urgencyTier: urgency.urgencyTier } : {}),
+          ...(existingRow?.hourly_digest_included_at
+            ? { hourlyDigestIncludedAt: existingRow.hourly_digest_included_at }
+            : {}),
+          ...(existingRow?.morning_playbook_included_at
+            ? { morningPlaybookIncludedAt: existingRow.morning_playbook_included_at }
+            : {}),
           approvalDraftText: approvalDraft,
         });
 
         const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
-        const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
         dedupedUpserts.set(dedupeKey, {
           ref_code: refCode,
           vertical: dbVertical,
@@ -2242,10 +2300,10 @@ async function handler(req, res) {
           whale_score: whaleScore,
           lead_tier: leadTier,
           urgency_tier: urgency.urgencyTier,
-          city: city || matchedVenue?.city || null,
-          state: state || matchedVenue?.state || null,
-          matched_venue_slug: matchedVenue?.slug || null,
-          matched_venue_name: matchedVenue?.name || null,
+          city: resolvedCity,
+          state: resolvedState,
+          matched_venue_slug: resolvedVenueSlug,
+          matched_venue_name: resolvedVenueName,
           event_month: eventMonth,
           next_anniversary_remind_at: nextAnniversaryRemindAt,
           search_query: typeof (item.searchQuery ?? item.search_query) === 'string' ? String(item.searchQuery ?? item.search_query).trim().slice(0, 160) : null,

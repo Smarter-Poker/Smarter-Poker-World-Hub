@@ -152,10 +152,11 @@ export async function sendGrowthCaptureReceipt(
       return { ok: false, emailSent: false, smsSent: false, reason: 'suppressed' };
     }
 
+    const fallbackKey = cleanEmail ? `email:${cleanEmail}` : `phone:${cleanPhone}`;
     const resolvedKey =
-      (typeof contactKey === 'string' && contactKey.trim()) ||
-      (cleanEmail ? `email:${cleanEmail}` : `phone:${cleanPhone}`);
-    const unsubToken = issueGrowthUnsubscribeToken(resolvedKey);
+      (typeof contactKey === 'string' && contactKey.trim()) || fallbackKey;
+    const unsubToken =
+      issueGrowthUnsubscribeToken(resolvedKey) || issueGrowthUnsubscribeToken(fallbackKey);
     const unsubUrlObj = new URL('/api/growth/unsubscribe', SITE_ORIGIN);
     if (unsubToken) unsubUrlObj.searchParams.set('t', unsubToken);
     const unsubscribeUrl = unsubUrlObj.href;

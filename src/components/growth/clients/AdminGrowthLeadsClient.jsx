@@ -407,7 +407,28 @@ const CANONICAL_CRON_JOBS = [
     label: 'growth-lead-ingest',
     title: 'Inbound Lead Ingest',
   },
+  {
+    key: 'live-reminders',
+    camelKey: 'liveReminders',
+    shortKey: 'live_reminders',
+    label: 'live-reminders',
+    title: 'Live Reminders Dispatch',
+  },
 ];
+
+function formatRelativeCronRunTime(rawIso) {
+  if (!rawIso) return '';
+  const ts = Date.parse(String(rawIso));
+  if (!Number.isFinite(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just Now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m Ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 48) return `${diffHr}h Ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays}d Ago`;
+}
 
 const CANONICAL_HARVESTER_SOURCES = [
   { key: 'app_store', label: 'App Store (app_store)' },
@@ -425,14 +446,18 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
   if (Array.isArray(rawCronHealth)) {
     for (const item of rawCronHealth) {
       if (!item || typeof item !== 'object') continue;
-      const k = String(item.jobName || item.job_name || item.key || item.name || item.id || '').trim();
+      const k = String(
+        item.cron_name || item.cronName || item.jobName || item.job_name || item.key || item.name || item.id || ''
+      ).trim();
       if (k) byKey.set(k, item);
     }
   } else if (rawCronHealth && typeof rawCronHealth === 'object') {
     if (Array.isArray(rawCronHealth.jobs)) {
       for (const item of rawCronHealth.jobs) {
         if (!item || typeof item !== 'object') continue;
-        const k = String(item.jobName || item.job_name || item.key || item.name || item.id || '').trim();
+        const k = String(
+          item.cron_name || item.cronName || item.jobName || item.job_name || item.key || item.name || item.id || ''
+        ).trim();
         if (k) byKey.set(k, item);
       }
     }
@@ -452,10 +477,27 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
       entry && typeof entry === 'object'
         ? entry.lastRunAt || entry.last_run_at || entry.finishedAt || entry.finished_at || null
         : null;
-    const statusText =
-      entry && typeof entry === 'object' && typeof entry.status === 'string' && entry.status.trim()
-        ? entry.status.trim()
-        : statusInfo.label;
+    const rawStatusString =
+      entry && typeof entry === 'object'
+        ? String(entry.status || entry.last_status || entry.lastStatus || '').trim()
+        : '';
+    const statusText = rawStatusString || statusInfo.label;
+    const rawErrorMessage =
+      entry && typeof entry === 'object'
+        ? String(
+            entry.errorMessage ||
+              entry.error_message ||
+              entry.lastError ||
+              entry.last_error ||
+              entry.error ||
+              ''
+          ).trim()
+        : '';
+    const isFailed = Boolean(
+      rawErrorMessage ||
+        (entry && typeof entry === 'object' && entry.ok === false) ||
+        ['error', 'failed', 'failure', 'degraded', 'timeout'].includes(rawStatusString.toLowerCase())
+    );
     const rawCounters =
       entry && typeof entry === 'object'
         ? (entry.metadata && typeof entry.metadata === 'object' && entry.metadata) ||
@@ -505,9 +547,16 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
     }
     return {
       ...spec,
-      ready: statusInfo.ready,
-      statusLabel: statusText.charAt(0).toUpperCase() + statusText.slice(1),
+      ready: isFailed ? false : statusInfo.ready,
+      failed: isFailed,
+      statusLabel: isFailed
+        ? rawStatusString
+          ? rawStatusString.charAt(0).toUpperCase() + rawStatusString.slice(1)
+          : 'Failed'
+        : statusText.charAt(0).toUpperCase() + statusText.slice(1),
       lastRunAt: lastRunRaw,
+      lastRunRelative: formatRelativeCronRunTime(lastRunRaw),
+      errorMessage: rawErrorMessage,
       counterSummary: counterBadges.slice(0, 3).join(' · '),
     };
   });
@@ -810,6 +859,7 @@ export default function AdminGrowthLeadsConsole() {
   const [exportingCapturedCsv, setExportingCapturedCsv] = useState(false);
   const [coalescingKey, setCoalescingKey] = useState('');
   const [error, setError] = useState(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   const [leads, setLeads] = useState([]);
@@ -986,6 +1036,7 @@ export default function AdminGrowthLeadsConsole() {
       if (abortRef.current !== controller) return;
 
       if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
         setFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required.',
@@ -1002,6 +1053,7 @@ export default function AdminGrowthLeadsConsole() {
         setLoading(false);
         return;
       }
+      setMfaRequired(false);
 
       const nextAnalytics = {
         totalSocialLeads: json.analytics?.totalSocialLeads ?? 0,
@@ -1319,7 +1371,7 @@ export default function AdminGrowthLeadsConsole() {
       lead.public_keyword_reply ||
       `Disclosure: I Work On The Smarter.Poker Team. Here Is A Zero-Cost Browser Blind Clock And Seat Waitlist Setup: https://smarter.poker${fallbackPath}`;
     const taggedDraft = appendManualOutreachUtms(baseDraft, lead);
-    handleCopy(`oneclick-${leadId}`, taggedDraft, 'Disclosure Outreach Reply');
+    void copyTextSafe(taggedDraft);
 
     const postHref = safeExternalUrl(lead.post_url);
     if (postHref && typeof window !== 'undefined' && typeof window.open === 'function') {
@@ -1339,21 +1391,46 @@ export default function AdminGrowthLeadsConsole() {
       });
       if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setLeads((prev) =>
-          prev.map((item) =>
-            item.id === leadId
-              ? { ...item, status: 'messaged', ...(json.lead && typeof json.lead === 'object' ? json.lead : {}) }
-              : item
-          )
-        );
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
         setFeedback({
-          type: 'ok',
-          text: `Copied Outreach Reply, Opened Thread, And Marked @${lead.author_handle} Contacted.`,
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Mark Lead Contacted.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
+        return;
       }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text:
+            json?.error ||
+            `Reply Copied To Clipboard, But Status Update Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      setCopiedKey(`oneclick-${leadId}`);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === `oneclick-${leadId}` ? '' : prev));
+      }, 2800);
+      setLeads((prev) =>
+        prev.map((item) =>
+          item.id === leadId
+            ? { ...item, status: 'messaged', ...(json.lead && typeof json.lead === 'object' ? json.lead : {}) }
+            : item
+        )
+      );
+      setFeedback({
+        type: 'ok',
+        text: `Copied Outreach Reply, Opened Thread, And Marked @${lead.author_handle} Contacted.`,
+      });
     } catch {
-      /* non-fatal after clipboard copy & tab open */
+      setFeedback({
+        type: 'error',
+        text: 'Reply Copied To Clipboard, But Network Failed While Marking Contacted.',
+      });
     } finally {
       setBusyLeadIds((prev) => {
         const next = { ...prev };
@@ -2065,10 +2142,18 @@ export default function AdminGrowthLeadsConsole() {
           apiItem.captures ?? apiItem.step1Captures ?? apiItem.step1 ?? apiItem.totalCaptures ?? 0
         ) || 0;
         const step2Unlocks = Number(
-          apiItem.step2Unlocks ?? apiItem.step2Enriched ?? apiItem.step2 ?? 0
+          apiItem.step2Unlocked ??
+            apiItem.step2Unlocks ??
+            apiItem.step2Enriched ??
+            apiItem.step2 ??
+            0
         ) || 0;
         const accountConversions = Number(
-          apiItem.accountConversions ?? apiItem.convertedUsers ?? apiItem.conversions ?? 0
+          apiItem.accountConversions ??
+            apiItem.registeredAccounts ??
+            apiItem.convertedUsers ??
+            apiItem.conversions ??
+            0
         ) || 0;
         return {
           ...spec,
@@ -2332,7 +2417,9 @@ export default function AdminGrowthLeadsConsole() {
 
   const resolvedUnifiedPipeline = useMemo(() => {
     const raw = unifiedB2BPipeline && typeof unifiedB2BPipeline === 'object' ? unifiedB2BPipeline : {};
-    const countOf = (val, fallback = 0) => {
+    const rawCounts = raw.counts && typeof raw.counts === 'object' ? raw.counts : {};
+    const countOf = (explicitCount, val, fallback = 0) => {
+      if (typeof explicitCount === 'number' && Number.isFinite(explicitCount)) return explicitCount;
       if (Array.isArray(val)) return val.length;
       if (typeof val === 'number' && Number.isFinite(val)) return val;
       if (val && typeof val === 'object') {
@@ -2358,13 +2445,18 @@ export default function AdminGrowthLeadsConsole() {
       {
         key: 'commander',
         label: 'Commander Leads',
-        count: countOf(raw.commanderLeads ?? raw.commander_leads ?? raw.commander, commanderFallback),
+        count: countOf(
+          rawCounts.commanderLeads ?? rawCounts.commander_leads ?? rawCounts.commander,
+          raw.commanderLeads ?? raw.commander_leads ?? raw.commander,
+          commanderFallback
+        ),
         accent: '#38bdf8',
       },
       {
         key: 'onboarding',
         label: 'Onboarding Leads',
         count: countOf(
+          rawCounts.onboardingLeads ?? rawCounts.onboarding_leads ?? rawCounts.onboarding,
           raw.onboardingLeads ?? raw.onboarding_leads ?? raw.onboarding,
           orphanedVenues.length
         ),
@@ -2374,6 +2466,7 @@ export default function AdminGrowthLeadsConsole() {
         key: 'dealers',
         label: 'Dealer Marketplace',
         count: countOf(
+          rawCounts.dealerMarketplace ?? rawCounts.dealer_marketplace ?? rawCounts.dealers,
           raw.dealerMarketplace ?? raw.dealer_marketplace ?? raw.dealers,
           dealerFallback
         ),
@@ -2383,6 +2476,7 @@ export default function AdminGrowthLeadsConsole() {
         key: 'equipment',
         label: 'Equipment Rentals',
         count: countOf(
+          rawCounts.equipmentRentals ?? rawCounts.equipment_rentals ?? rawCounts.casinoVendors ?? rawCounts.equipment,
           raw.equipmentRentals ?? raw.equipment_rentals ?? raw.casinoVendors,
           vendorFallback
         ),
@@ -2391,30 +2485,40 @@ export default function AdminGrowthLeadsConsole() {
       {
         key: 'home_groups',
         label: 'Home Groups',
-        count: countOf(raw.homeGroups ?? raw.home_groups ?? raw.homeGames, homeFallback),
+        count: countOf(
+          rawCounts.homeGroups ?? rawCounts.home_groups ?? rawCounts.homeGames,
+          raw.homeGroups ?? raw.home_groups ?? raw.homeGames,
+          homeFallback
+        ),
         accent: '#f8fafc',
       },
       {
         key: 'charity_rfps',
         label: 'Active Charity Vendor RFPs',
         count: countOf(
-          raw.charityVendorRfps ??
+          rawCounts.activeVendorRfps ??
+            rawCounts.vendorRfps ??
+            rawCounts.charityVendorRfps ??
+            rawCounts.activeCharityVendorRfps ??
+            rawCounts.charity_vendor_rfps,
+          raw.activeVendorRfps ??
+            raw.vendorRfps ??
+            raw.charityVendorRfps ??
             raw.activeCharityVendorRfps ??
-            raw.charity_vendor_rfps ??
-            raw.vendorRfps,
+            raw.charity_vendor_rfps,
           rfpFallbackRows.length
         ),
         accent: '#10b981',
       },
     ];
 
-    const rfpItemsRaw = Array.isArray(raw.charityVendorRfps)
-      ? raw.charityVendorRfps
-      : Array.isArray(raw.activeCharityVendorRfps)
-        ? raw.activeCharityVendorRfps
-        : Array.isArray(raw.vendorRfps)
-          ? raw.vendorRfps
-          : rfpFallbackRows;
+    const rfpCandidate =
+      raw.activeVendorRfps ??
+      raw.vendorRfps ??
+      raw.charityVendorRfps ??
+      raw.activeCharityVendorRfps ??
+      raw.charity_vendor_rfps;
+    const rfpItemsRaw = Array.isArray(rfpCandidate) ? rfpCandidate : rfpFallbackRows;
 
     const activeRfps = rfpItemsRaw.slice(0, 8).map((item, idx) => ({
       id: item.id || `rfp-${idx}`,
@@ -2697,24 +2801,63 @@ export default function AdminGrowthLeadsConsole() {
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: 8,
-                  background: '#06101e',
-                  border: '1px solid #1e3a5f',
+                  background: job.failed ? 'rgba(185, 28, 28, 0.16)' : '#06101e',
+                  border: job.failed ? '1.5px solid #ef4444' : '1px solid #1e3a5f',
                   padding: '6px 10px',
                 }}
               >
                 <span
                   style={{
                     ...S.webhookDot,
-                    backgroundColor: job.ready ? '#10b981' : '#38bdf8',
+                    backgroundColor: job.failed ? '#ef4444' : job.ready ? '#10b981' : '#38bdf8',
                   }}
                 />
                 <span style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>{job.label}</span>
-                <span style={job.ready ? S.channelReadyPill : S.channelStandbyPill}>
+                <span
+                  style={
+                    job.failed
+                      ? {
+                          background: 'rgba(239, 68, 68, 0.22)',
+                          border: '1px solid #ef4444',
+                          color: '#fecaca',
+                          padding: '1px 7px',
+                          fontSize: 11,
+                          fontWeight: 800,
+                        }
+                      : job.ready
+                        ? S.channelReadyPill
+                        : S.channelStandbyPill
+                  }
+                >
                   {job.statusLabel}
                 </span>
+                {job.lastRunRelative ? (
+                  <span
+                    title={String(job.lastRunAt || '')}
+                    style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}
+                  >
+                    {job.lastRunRelative}
+                  </span>
+                ) : null}
                 {job.counterSummary ? (
                   <span style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8' }}>
                     {job.counterSummary}
+                  </span>
+                ) : null}
+                {job.errorMessage ? (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fca5a5',
+                      maxWidth: 260,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={job.errorMessage}
+                  >
+                    {job.errorMessage}
                   </span>
                 ) : null}
               </div>
@@ -3422,9 +3565,19 @@ export default function AdminGrowthLeadsConsole() {
           </div>
         ) : null}
 
+        {mfaRequired && !feedback?.actionHref ? (
+          <div role="alert" data-testid="admin-mfa-required-banner" style={S.errorBanner}>
+            <span>Second-Factor Verification Required For Admin Write Operations.</span>
+            <a href={buildAdminMfaHref(false)} style={S.btnPrimaryLink}>
+              Verify 2FA
+            </a>
+          </div>
+        ) : null}
+
         {feedback ? (
           <div
             role={feedback.type === 'error' ? 'alert' : 'status'}
+            data-testid={mfaRequired && feedback.actionHref ? 'admin-mfa-required-banner' : undefined}
             style={feedback.type === 'error' ? S.errorBanner : S.okBanner}
           >
             <span>{feedback.text}</span>
@@ -3947,7 +4100,11 @@ export default function AdminGrowthLeadsConsole() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopy(`kw-${lead.id}`, keywordReplyVal, 'Keyword Reply')
+                            handleCopy(
+                              `kw-${lead.id}`,
+                              appendManualOutreachUtms(keywordReplyVal, lead),
+                              'Keyword Reply'
+                            )
                           }
                           style={S.btnAction}
                         >
@@ -3957,7 +4114,11 @@ export default function AdminGrowthLeadsConsole() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopy(`dm-${lead.id}`, dmVal, 'Personal DM')
+                            handleCopy(
+                              `dm-${lead.id}`,
+                              appendManualOutreachUtms(dmVal, lead),
+                              'Personal DM'
+                            )
                           }
                           style={S.btnAction}
                         >
@@ -3967,7 +4128,11 @@ export default function AdminGrowthLeadsConsole() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopy(`link-${lead.id}`, prebuiltFullUrl, 'Pre-Built Link')
+                            handleCopy(
+                              `link-${lead.id}`,
+                              appendManualOutreachUtms(prebuiltFullUrl, lead),
+                              'Pre-Built Link'
+                            )
                           }
                           style={S.btnActionPrimary}
                         >
@@ -4111,7 +4276,7 @@ export default function AdminGrowthLeadsConsole() {
                           onClick={() =>
                             handleCopy(
                               `disc-${lead.id}`,
-                              defaultDisclosureDraft,
+                              appendManualOutreachUtms(defaultDisclosureDraft, lead),
                               'Affiliation-Disclosed Draft'
                             )
                           }

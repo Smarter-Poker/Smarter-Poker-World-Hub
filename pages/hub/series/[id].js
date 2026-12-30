@@ -2231,7 +2231,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           )}
         </PokerNearMePanelShell>
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
-          <SeriesOrganizerCrewBridge />
+          {(() => {
+            const activeRecord = series || seoSeries || {};
+            const locParts = getLocationParts(activeRecord) || {};
+            return (
+              <SeriesOrganizerCrewBridge
+                seriesSlug={String(activeRecord.slug || activeRecord.id || id || '')}
+                seriesName={String(activeRecord.name || activeRecord.series_name || '')}
+                city={String(locParts.city || activeRecord.city || '')}
+                state={String(locParts.state || activeRecord.state || '')}
+                surface="hub_series_detail"
+              />
+            );
+          })()}
         </div>
         <SeriesStopDossierPanel
           record={series || seoSeries}

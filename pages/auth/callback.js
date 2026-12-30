@@ -46,7 +46,13 @@ import {
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { PENDING_PROMO_KEY, PENDING_REFERRAL_KEY, redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
-import { capturePendingGrowthFromQuery, readPendingGrowthContext } from '../../src/lib/auth/pendingSignupCodes.mjs';
+import {
+    buildGrowthTableReturnHref,
+    capturePendingGrowthFromQuery,
+    clearPendingGrowthContext,
+    readPendingGrowthContext,
+} from '../../src/lib/auth/pendingSignupCodes.mjs';
+import { readStoredDealerCode } from '../../src/components/growth/GrowthConversionBridge';
 import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
@@ -91,6 +97,10 @@ const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 
 function readStoredGrowthPartnerCode() {
     if (typeof window === 'undefined') return null;
+    if (typeof readStoredDealerCode === 'function') {
+        const viaBridge = readStoredDealerCode();
+        if (viaBridge && GROWTH_PARTNER_CODE_RE.test(viaBridge)) return viaBridge;
+    }
     try {
         const raw =
             (window.localStorage && window.localStorage.getItem('sp_growth_dealer_code')) ||
@@ -697,6 +707,61 @@ export default function AuthCallback() {
                 // reddit-welcome's ensurePromotionalClub must never auto-join a
                 // placeholder Player... OAuth account into Kings Club before the
                 // player chooses their Poker Alias and Avatar on Step 2.
+                const callbackGrowthCtx =
+                    typeof capturePendingGrowthFromQuery === 'function'
+                        ? capturePendingGrowthFromQuery(router.query)
+                        : {};
+                const callbackDealerCode = readStoredGrowthPartnerCode();
+                const callbackGrowthReturnHref =
+                    callbackGrowthCtx?.tableCode && typeof buildGrowthTableReturnHref === 'function'
+                        ? buildGrowthTableReturnHref(callbackGrowthCtx.tableCode, callbackGrowthCtx.playerName)
+                        : '';
+                let growthLinkDone = Promise.resolve(null);
+                if (
+                    !bridgeSignup &&
+                    session?.access_token &&
+                    (callbackDealerCode ||
+                        callbackGrowthCtx?.tableCode ||
+                        callbackGrowthCtx?.sourceRefCode ||
+                        callbackGrowthCtx?.playerName)
+                ) {
+                    growthLinkDone = fetch('/api/growth/dealer-ambassador', {
+                        method: 'POST',
+                        keepalive: true,
+                        credentials: 'include',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${session.access_token}`,
+                        },
+                        body: JSON.stringify({
+                            action: 'link_conversion',
+                            ...(callbackDealerCode
+                                ? {
+                                    dealer: callbackDealerCode,
+                                    dealerCode: callbackDealerCode,
+                                    dealer_code: callbackDealerCode,
+                                    ...(callbackDealerCode.startsWith('CREATOR-')
+                                        ? {
+                                            creator: callbackDealerCode,
+                                            creatorCode: callbackDealerCode,
+                                            creator_code: callbackDealerCode,
+                                        }
+                                        : {}),
+                                }
+                                : {}),
+                            ...(callbackGrowthCtx?.tableCode ? { tableCode: callbackGrowthCtx.tableCode } : {}),
+                            ...(callbackGrowthCtx?.sourceRefCode ? { sourceRefCode: callbackGrowthCtx.sourceRefCode } : {}),
+                            ...(callbackGrowthCtx?.playerName ? { playerName: callbackGrowthCtx.playerName } : {}),
+                        }),
+                    })
+                        .then((res) => {
+                            if (res && res.ok && typeof clearPendingGrowthContext === 'function') {
+                                clearPendingGrowthContext();
+                            }
+                            return res;
+                        })
+                        .catch(() => null);
+                }
                 const growthDone = session?.access_token && !bridgeSignup
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
@@ -785,6 +850,7 @@ export default function AuthCallback() {
 
                 await redeemDone;
                 await growthDone;
+                await growthLinkDone;
                 const commanderInviteResult = await commanderInviteDone;
                 const commanderInviteDest = commanderInviteResult?.ok
                     ? (
@@ -841,6 +907,14 @@ export default function AuthCallback() {
                 }
                 if (!nextPath && user?.user_metadata?.club_join_path && isSafeRelativePath(user.user_metadata.club_join_path)) {
                     nextPath = user.user_metadata.club_join_path;
+                }
+                if (
+                    !nextPath &&
+                    callbackGrowthReturnHref &&
+                    callbackGrowthReturnHref !== '/start/hub' &&
+                    isSafeRelativePath(callbackGrowthReturnHref)
+                ) {
+                    nextPath = callbackGrowthReturnHref;
                 }
 
                 // The World Hub's own answer for an unverified player, on every door.

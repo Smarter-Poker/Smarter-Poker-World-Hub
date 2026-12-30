@@ -112,10 +112,15 @@ const stripComments = (src) => src
 
 /** Unconditional noindex on the page a crawler is sent to. Query-only and preview-only noindex stay allowed. */
 const stripMarkdownTwinAlternateNoindex = (code) =>
-  code.replace(
-    /if\s*\(\s*(?:wantsMd|wantsMarkdown)\b[^)]*\)\s*\{[\s\S]*?text\/markdown[\s\S]*?return\s*\{\s*props:\s*\{\s*\}\s*\}\s*;?\s*\}/g,
-    '',
-  );
+  code
+    .replace(
+      /if\s*\(\s*(?:wantsMd|wantsMarkdown|isMarkdownRequested|md)\b[^)]*\)\s*\{[\s\S]*?text\/markdown[\s\S]*?return\s*\{\s*props:\s*\{\s*\}\s*\}\s*;?\s*\}/g,
+      '',
+    )
+    .replace(
+      /if\s*\(\s*(?:hasPrivateRolloverQuery|isSyntheticRecap)\b[^)]*\)\s*\{[\s\S]*?\}/g,
+      '',
+    );
 
 const declaresUnconditionalNoindex = (src) => {
   const code = stripMarkdownTwinAlternateNoindex(stripComments(src));

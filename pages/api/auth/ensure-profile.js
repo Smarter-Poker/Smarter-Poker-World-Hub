@@ -71,6 +71,7 @@ function extractGrowthConversionParams(body, authUser) {
         body?.metadata?.tableCode,
         body?.metadata?.table_code,
         authUser?.user_metadata?.table_code,
+        authUser?.user_metadata?.tableCode,
     ];
     let tableCode = null;
     for (const c of tableCandidates) {
@@ -88,6 +89,8 @@ function extractGrowthConversionParams(body, authUser) {
         body?.metadata?.sourceRefCode,
         body?.metadata?.source_ref_code,
         authUser?.user_metadata?.source_ref_code,
+        authUser?.user_metadata?.sourceRefCode,
+        authUser?.user_metadata?.ref_code,
     ];
     let sourceRefCode = null;
     for (const c of refCandidates) {
@@ -104,6 +107,8 @@ function extractGrowthConversionParams(body, authUser) {
         body?.player_name,
         body?.metadata?.playerName,
         body?.metadata?.player_name,
+        authUser?.user_metadata?.player_name,
+        authUser?.user_metadata?.playerName,
     ];
     let playerName = null;
     for (const c of nameCandidates) {

@@ -8,6 +8,10 @@ import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CANONICAL_URL = 'https://smarter.poker/charity';
+const isSyntheticGrowthRow = (row) => {
+  const meta = Array.isArray(row?.payout_structure) ? row.payout_structure.find((x) => x?.__clockMeta === true) : null;
+  return Boolean(pokerLeadEngine.isSyntheticGrowthRecord(row) || (meta && pokerLeadEngine.isSyntheticGrowthRecord(meta)));
+};
 const CHARITY_DIRECTORY_FAQS = [
   {
     question: 'How Do Nonprofits List A Public Charity Poker Fundraiser On Smarter.Poker?',
@@ -69,19 +73,20 @@ export async function getServerSideProps({ req, res, query }) {
         adm
           .from('growth_live_clocks')
           .select(
-            'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, league_city, league_state, payout_structure, updated_at'
+            'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, circuit_code, league_city, league_state, payout_structure, updated_at'
           )
           .eq('vertical', 'bar_leagues')
           .order('updated_at', { ascending: false })
           .limit(40),
       ]);
 
-      initialCharityEvents =
-        !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : [];
+      initialCharityEvents = (
+        !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : []
+      ).filter((ev) => ev && !isSyntheticGrowthRow(ev));
       const rawBars = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];
       initialBarLeagues = rawBars
         .filter((row) => {
-          if (!row || row.is_public_league === false) return false;
+          if (!row || row.is_public_league === false || isSyntheticGrowthRow(row)) return false;
           const meta = Array.isArray(row.payout_structure)
             ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
             : null;
@@ -137,21 +142,9 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   try {
-    if (res) {
-      setPublicSeoHtmlCache(res, { req });
-      res.setHeader('Vary', 'Accept');
-    }
-  } catch {
-    /* ignore in unit tests */
-  }
-
-  return {
-    props: {
-      initialCharityEvents,
-      initialBarLeagues,
-      initialStateFilter: stateFilter,
-    },
-  };
+      if (res) { setPublicSeoHtmlCache(res, { req }); res.setHeader('Vary', 'Accept'); }
+  } catch { /* ignore in unit tests */ }
+  return { props: { initialCharityEvents, initialBarLeagues, initialStateFilter: stateFilter } };
 }
 
 export default function CharityDirectoryPage({

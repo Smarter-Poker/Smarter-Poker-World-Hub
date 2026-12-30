@@ -358,7 +358,13 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           </div>
         </section>
 
-        <SeriesOrganizerCrewBridge />
+        <SeriesOrganizerCrewBridge
+          seriesSlug={schedule.slug}
+          seriesName={schedule.tourName || schedule.shortName}
+          city={schedule.primaryCity || ''}
+          state={schedule.primaryState || ''}
+          surface="series_2027_detail"
+        />
 
         <SmarterScheduleEmbedBox
           title={`Embed The ${schedule.shortName} Schedule On Your Site`}

@@ -198,7 +198,11 @@ export default function PokerSeries2027IndexPage() {
           ))}
         </section>
 
-        <SeriesOrganizerCrewBridge />
+        <SeriesOrganizerCrewBridge
+          seriesSlug="poker-series-2027"
+          seriesName="2027 Major Poker Series"
+          surface="series_2027_index"
+        />
 
         <SmarterScheduleEmbedBox
           embedUrl="https://smarter.poker/embed/series-2027"

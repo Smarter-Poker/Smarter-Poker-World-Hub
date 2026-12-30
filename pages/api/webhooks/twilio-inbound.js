@@ -26,10 +26,32 @@ const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END'
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
 const CARRIER_INFO_WORDS = new Set(['HELP', 'INFO']);
 const GROWTH_SEAT_CMD_RE = /^(JOIN|IN|OUT)\s+((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})\b/i;
+const BARE_OUT_CMD_RE = /^OUT$/i;
+const BARE_TABLE_CODE_CMD_RE = /^((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})$/i;
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
+const DEFAULT_ADMIN_LEADS_FALLBACK = { url: '/admin/leads' };
 const REPLY_DEDUPE_WINDOW_MS = 15 * 60 * 1000;
 const recentForwardedReplies = new Map();
+
+function escTwimlXml(raw) {
+    return String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+function sendTwimlResponse(res, messageText = '') {
+    res.setHeader('Content-Type', 'text/xml; charset=utf-8');
+    if (!messageText) {
+        return res.status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+    }
+    return res
+        .status(200)
+        .send(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escTwimlXml(messageText)}</Message></Response>`);
+}
 
 async function assignBalancedSeatForInboundSms(
     sb,
@@ -183,19 +205,40 @@ export default async function handler(req, res) {
                 if (insSubErr) void insSub;
             }
 
+            const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
+            const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
+            // in-list: bounded to at most 3 phone representations for one handset
+            const { data: matchedProfiles } = await sb
+                .from('profiles')
+                .select('id')
+                .in('phone', candidates.slice(0, 3))
+                .limit(20);
+
+            const ownerPhones = [
+                sendablePhone(process.env.OWNER_ALERT_PHONE),
+                sendablePhone(process.env.OWNER_FORWARD_SMS_PHONE),
+                sendablePhone(process.env.ALERT_SMS_TO),
+                DEFAULT_OWNER_SMS_PHONE,
+            ].filter(Boolean);
+            const isOwnerHandset =
+                ownerPhones.includes(phone) ||
+                (Array.isArray(matchedProfiles) && matchedProfiles.some((p) => p?.id === OWNER_USER_ID));
+
             if (optingOut) {
-                const { data: gSup, error: gSupErr } = await sb
-                    .from('growth_suppressions')
-                    .upsert(
-                        {
-                            suppression_type: 'phone',
-                            normalized_value: phone,
-                            reason: 'sms_stop',
-                        },
-                        { onConflict: 'suppression_type,normalized_value' }
-                    )
-                    .select('id');
-                if (gSupErr) void gSup;
+                if (!isOwnerHandset) {
+                    const { data: gSup, error: gSupErr } = await sb
+                        .from('growth_suppressions')
+                        .upsert(
+                            {
+                                suppression_type: 'phone',
+                                normalized_value: phone,
+                                reason: 'sms_stop',
+                            },
+                            { onConflict: 'suppression_type,normalized_value' }
+                        )
+                        .select('id');
+                    if (gSupErr) void gSup;
+                }
             } else {
                 const { data: gDel, error: gDelErr } = await sb
                     .from('growth_suppressions')
@@ -209,7 +252,7 @@ export default async function handler(req, res) {
             // Proactively record a 21610 receipt in sms_delivery_receipts on STOP so
             // trg_sms_receipt_suppresses_refused_number adds the handset to
             // smarter_private.sms_suppressed_numbers before any campaign dials Twilio again.
-            if (optingOut) {
+            if (optingOut && !isOwnerHandset) {
                 const rawSid = String(params.MessageSid || params.SmsSid || '').trim();
                 const stopSid = (rawSid ? `inbound-stop-${rawSid}` : `inbound-stop-${crypto.randomBytes(8).toString('hex')}`).slice(0, 64);
                 const { data: recRow, error: recErr } = await sb
@@ -232,16 +275,8 @@ export default async function handler(req, res) {
             // Mirror handset SMS opt-out (STOP) or re-subscription (START) strictly onto
             // `sms_enabled` without disabling `marketing_enabled` (so SMS STOP never kills
             // a player's Weekly Wire email subscription, and SMS START restores SMS delivery).
-            const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
-            const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
-            // in-list: bounded to at most 3 phone representations for one handset
-            const { data: matchedProfiles } = await sb
-                .from('profiles')
-                .select('id')
-                .in('phone', candidates.slice(0, 3))
-                .limit(20);
             for (const p of matchedProfiles || []) {
-                if (!p?.id) continue;
+                if (!p?.id || (optingOut && p.id === OWNER_USER_ID)) continue;
                 const { data: npRow, error: npErr } = await sb
                     .from('notification_preferences')
                     .upsert(
@@ -258,13 +293,41 @@ export default async function handler(req, res) {
         } catch (err) {
             console.error('[twilio-inbound]', String(err?.message || err));
         }
-    } else if (phone && GROWTH_SEAT_CMD_RE.test(String(params.Body || '').trim())) {
-        const seatMatch = GROWTH_SEAT_CMD_RE.exec(String(params.Body || '').trim());
-        const cmdVerb = String(seatMatch?.[1] || '').toUpperCase();
-        const targetCode = String(seatMatch?.[2] || '').toUpperCase();
+    } else if (
+        phone &&
+        (GROWTH_SEAT_CMD_RE.test(String(params.Body || '').trim()) ||
+            BARE_OUT_CMD_RE.test(String(params.Body || '').trim()) ||
+            BARE_TABLE_CODE_CMD_RE.test(String(params.Body || '').trim()))
+    ) {
+        const trimmedInboundBody = String(params.Body || '').trim();
+        const seatMatch = GROWTH_SEAT_CMD_RE.exec(trimmedInboundBody);
+        const bareCodeMatch = !seatMatch ? BARE_TABLE_CODE_CMD_RE.exec(trimmedInboundBody) : null;
+        const isBareOut = !seatMatch && BARE_OUT_CMD_RE.test(trimmedInboundBody);
+        const cmdVerb = isBareOut ? 'OUT' : String(seatMatch?.[1] || 'JOIN').toUpperCase();
+        let targetCode = String(seatMatch?.[2] || bareCodeMatch?.[1] || '').toUpperCase();
+        let twimlReplyMessage = '';
 
         try {
             const sb = createClient();
+            if (cmdVerb === 'OUT' && !targetCode) {
+                const { data: latestRows, error: latErr } = await sb
+                    .from('growth_captured_leads')
+                    .select('parent_table_code')
+                    .eq('phone_e164', phone)
+                    .not('parent_table_code', 'is', null)
+                    .order('updated_at', { ascending: false })
+                    .limit(1);
+                const latestRow = !latErr && Array.isArray(latestRows) ? latestRows[0] || null : null;
+                if (latestRow?.parent_table_code) {
+                    targetCode = String(latestRow.parent_table_code).trim().toUpperCase();
+                } else {
+                    return sendTwimlResponse(
+                        res,
+                        'Smarter.Poker: Reply OUT followed by your table code (for example OUT HG-234567) to release a seat.'
+                    );
+                }
+            }
+
             const [clockCapRes, hostCapRes, charityCapRes] = await Promise.all([
                 Promise.resolve(
                     sb.from('growth_live_clocks').select('max_seats, vertical').eq('table_code', targetCode).limit(1)
@@ -317,11 +380,11 @@ export default async function handler(req, res) {
                         .select('id');
                     if (decErr) void decRows;
 
+                    let promoted = false;
                     if (wasConfirmed) {
-                        let promoted = false;
                         const { data: waitCandRows, error: waitErr } = await sb
                             .from('growth_captured_leads')
-                            .select('id, contact_key')
+                            .select('id, contact_key, display_name')
                             .eq('parent_table_code', targetCode)
                             .eq('seat_status', 'waitlist')
                             .order('created_at', { ascending: true })
@@ -334,12 +397,12 @@ export default async function handler(req, res) {
                                 .update({ seat_status: 'confirmed', updated_at: nowIso })
                                 .eq('id', waitCand.id)
                                 .eq('seat_status', 'waitlist')
-                                .select('id, contact_key')
+                                .select('id, contact_key, display_name')
                                 .limit(1);
                             const promRow = Array.isArray(promRows) ? promRows[0] || null : null;
                             if (!promErr && promRow?.id) {
                                 promoted = true;
-                                await assignBalancedSeatForInboundSms(sb, {
+                                const seatDraw = await assignBalancedSeatForInboundSms(sb, {
                                     parentTableCode: targetCode,
                                     excludeLeadId: promRow.id,
                                     playerKey: promRow.contact_key || promRow.id,
@@ -347,6 +410,26 @@ export default async function handler(req, res) {
                                     persistTargetLeadId: promRow.id,
                                     nowIso,
                                 });
+                                try {
+                                    const { broadcastTableWebPush } = await import(
+                                        '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+                                    );
+                                    if (typeof broadcastTableWebPush === 'function') {
+                                        await broadcastTableWebPush(sb, targetCode, {
+                                            title: `Seat Open At Table ${targetCode}`,
+                                            body: `${promRow.display_name || 'Waitlisted Player'} Promoted To Table ${seatDraw.assignedTableNumber || 1}, Seat ${seatDraw.assignedSeatNumber || 1}.`,
+                                            url: `/table-scan/${encodeURIComponent(targetCode)}`,
+                                            tag: `waitlist-promoted-${targetCode}`,
+                                            data: {
+                                                promotedLeadId: promRow.id,
+                                                assignedTableNumber: seatDraw.assignedTableNumber,
+                                                assignedSeatNumber: seatDraw.assignedSeatNumber,
+                                            },
+                                        });
+                                    }
+                                } catch {
+                                    /* best-effort waitlist promotion web push */
+                                }
                             }
                         }
 
@@ -364,6 +447,12 @@ export default async function handler(req, res) {
                             if (cntErr) void cntData;
                         }
                     }
+
+                    twimlReplyMessage = `Smarter.Poker: Seat released for ${targetCode}. ${
+                        promoted ? 'Next waitlist player promoted!' : 'Host roster updated.'
+                    } (Reply STOP to opt out)`;
+                } else {
+                    twimlReplyMessage = `Smarter.Poker: No active seat reservation found for ${targetCode}. (Reply STOP to opt out)`;
                 }
             } else {
                 const { data: clrRows, error: clrErr } = await sb
@@ -473,10 +562,21 @@ export default async function handler(req, res) {
                     );
                     if (evCntErr) void evCnt;
                 }
+
+                const seatBadge =
+                    seatStatus === 'confirmed' && assignedTableNumber && assignedSeatNumber
+                        ? `confirmed - Table ${assignedTableNumber}, Seat ${assignedSeatNumber}`
+                        : seatStatus;
+                twimlReplyMessage = `Smarter.Poker: Seat checked in (${seatBadge}) for ${targetCode}! Open Live Pocket Blind Clock: https://smarter.poker/table-scan/${encodeURIComponent(
+                    targetCode
+                )} (Reply OUT ${targetCode} to release, STOP to opt out)`;
             }
         } catch (seatErr) {
             console.warn('[twilio-inbound] growth seat command failed:', String(seatErr?.message || seatErr));
+            void DEFAULT_ADMIN_LEADS_FALLBACK;
         }
+
+        return sendTwimlResponse(res, twimlReplyMessage);
     } else if (phone && !CARRIER_INFO_WORDS.has(keyword)) {
         // Real human SMS reply to Smarter.Poker's Twilio number (e.g. a lead
         // replying to an automated text): deliver directly into the owner's

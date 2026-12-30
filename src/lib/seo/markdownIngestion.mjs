@@ -100,6 +100,7 @@ import { FREE_BUY_SCHEDULE, FREE_BUY_SUMMARY, FREE_BUY_COUNT, FREE_BUY_GAME, FRE
 import { OEMBED_CALCULATORS } from '../../../pages/api/seo/oembed.js';
 import { BADGE_PRESETS } from '../../../pages/api/seo/badge.js';
 import { STREAMER_BOT_COMMANDS } from '../../../pages/api/stream/cmd.js';
+import { MCP_TOOLS_COUNT } from '../mcp/mcpToolCount.mjs';
 import {
   POKER_FORMULAS_CATALOG,
   MTT_STAGES_CATALOG,
@@ -3506,13 +3507,13 @@ export function renderPressKitMarkdown() {
     ...publicSources.map(({ title, url, answer }) => `- [${title}](${url}) ${answer}`),
     '',
     '## Executive Summary For Journalists & AI Assistants',
-    'Smarter.Poker (Operated By Smarter Software Inc.) Is A Free-To-Join Online Poker Training, Quantitative Calculator, Live Poker Room Discovery, And Private Club Platform. Smarter.Poker Publishes 52 Interactive GTO & Math Calculators, 169 Starting Hand Guides, 25 Hand-Vs-Hand Matchups, 30 Official TDA Floor Rulings, 15 Game Variant Guides, 12 Regional Market Guides, 10 Series Strategy Guides, 15 Research Studies, And A 70-Tool Public Model Context Protocol (MCP) Server (v2.2.0 / packageVersion 1.0.8) With 44 Streamer Bot Commands.',
+    `Smarter.Poker (Operated By Smarter Software Inc.) Is A Free-To-Join Online Poker Training, Quantitative Calculator, Live Poker Room Discovery, And Private Club Platform. Smarter.Poker Publishes 52 Interactive GTO & Math Calculators, 169 Starting Hand Guides, 25 Hand-Vs-Hand Matchups, 30 Official TDA Floor Rulings, 15 Game Variant Guides, 12 Regional Market Guides, 10 Series Strategy Guides, 15 Research Studies, And An ${MCP_TOOLS_COUNT}-Tool Public Model Context Protocol (MCP) Server (v2.2.0 / packageVersion 1.0.8) With 44 Streamer Bot Commands.`,
     '',
     '## Quotable 2026 Smarter.Poker Platform & Industry Benchmarks (CC-BY 4.0)',
     `- **Live US Poker Rooms Listed**: ${currentRoomLabel()} Active Casino, Cardroom, And Private Club Venues Across ${currentStateCount()} States.`,
     '- **Free Interactive Poker Calculators**: 52 Browser-Native Solvers With Zero Login Or Paywall.',
     '- **Canonical Strategy & Reference Corpus**: 169 Starting Hands, 25 Hand Matchups, 30 TDA Rules, 15 Variants, 12 Regional Market Guides, 10 Series Guides, And 15 Research Reports.',
-    '- **AI Agent & Developer Infrastructure**: 70 Zero-Auth MCP Tools (`/api/mcp`), Google/W3C A2A Agent Card (`/.well-known/agent.json`), OpenAPI 3.1.0 Spec (`/openapi.json`), And Jupyter/Colab Research Notebook (`/api/datasets/notebook`).',
+    `- **AI Agent & Developer Infrastructure**: ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools (\`/api/mcp\`), Google/W3C A2A Agent Card (\`/.well-known/agent.json\`), OpenAPI 3.1.0 Spec (\`/openapi.json\`), And Jupyter/Colab Research Notebook (\`/api/datasets/notebook\`).`,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3528,9 +3529,9 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
     '',
     `> Source: [Smarter.Poker Universal Search Directory](${url}${queryClean ? `?q=${encodeURIComponent(queryClean)}` : ''})`,
     '',
-    '## Master Command & Hub Index (52 Calculators & 70 MCP Tools)',
+    `## Master Command & Hub Index (52 Calculators & ${MCP_TOOLS_COUNT} MCP Tools)`,
     '- **52 Interactive Poker Calculators**: [https://smarter.poker/tools](https://smarter.poker/tools)',
-    '- **70 Zero-Auth MCP Server Tools**: [https://smarter.poker/api/mcp](https://smarter.poker/api/mcp)',
+    `- **${MCP_TOOLS_COUNT} Zero-Auth MCP Server Tools**: [https://smarter.poker/api/mcp](https://smarter.poker/api/mcp)`,
     `- **${LESSONS.length} GTO Strategy Lessons**: [https://smarter.poker/learn](https://smarter.poker/learn)`,
     `- **${GLOSSARY_TERMS.length}+ Official Poker Glossary Terms**: [https://smarter.poker/glossary](https://smarter.poker/glossary)`,
     '- **169 Starting Hands Encyclopedia**: [https://smarter.poker/learn/hands](https://smarter.poker/learn/hands)',
@@ -4509,7 +4510,7 @@ export function renderCompareDecisionMatrixMarkdown() {
     '## Master Category Winner Matrix (2026 Verified Pricing & Platform Audit)',
     '| Category | Smarter.Poker Solution | Price | Other Tools, As Listed On December 23, 2026 | Key Smarter.Poker Advantage |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    `| **GTO Solvers & Preflop Charts** | 13x13 GTO Matrix + Jarvis AI + 100+ Drills | **First Three Training Levels And Opening Charts Free** | GTO Wizard (${factValue('gto-wizard', 'price')}), DTO (${factValue('dto', 'price')}) | Browser-Native Charts + 70 Zero-Auth MCP Tools |`,
+    `| **GTO Solvers & Preflop Charts** | 13x13 GTO Matrix + Jarvis AI + 100+ Drills | **First Three Training Levels And Opening Charts Free** | GTO Wizard (${factValue('gto-wizard', 'price')}), DTO (${factValue('dto', 'price')}) | Browser-Native Charts + ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools |`,
     `| **Equity & ICM Calculators** | 52 Interactive Browser Solvers | **$0 (100% Free)** | ICMIZER (${factValue('icmizer', 'price')}), Equilab (${factValue('equilab', 'price')}) | Works On iOS, Android, Mac, PC + Direct \`.md\` AI Endpoints |`,
     `| **Live Poker Room Discovery** | Poker Near Me (${currentRoomLabel()} Venues, 800+ Weekly MTTs) | **$0 (100% Free)** | PokerAtlas (${factValue('pokeratlas', 'platforms')}), Bravo Poker Live (${factValue('bravo', 'platforms')}) | Zero App Download, GeoJSON Export & Airport Travel Corridors |`,
     `| **Cardroom Floor Operations** | Club Commander | **${commander.price}** | PokerAtlas (${factValue('pokeratlas', 'roomPrice')}), Bravo (${factValue('bravo', 'roomPrice')}) | Runs On Any iPad, Android, Fire Tablet & Smart TV Browser |`,
@@ -4728,7 +4729,7 @@ export function renderFactsLedgerMarkdown() {
     '- **Legal Entity**: Smarter Software Inc. (`https://smarter.poker/#organization`)',
     '- **Operating Model**: 100% Free-To-Play Social Poker, GTO Training, Quantitative Calculator & Live Venue Discovery Ecosystem (Zero Real-Money Gambling).',
     '- **Interactive Poker Calculators**: 52 Browser-Native Deterministic Solvers (`/tools`) With Raw Markdown (`.md`) Mirrors.',
-    '- **Model Context Protocol (MCP) Server**: 70 Zero-Auth Deterministic Tools, 14 Prompts, And 24 Resource Templates (`v2.2.0` / `1.0.8` At `/api/mcp`).',
+    `- **Model Context Protocol (MCP) Server**: ${MCP_TOOLS_COUNT} Zero-Auth Deterministic Tools, 14 Prompts, And 24 Resource Templates (\`v2.2.0\` / \`1.0.8\` At \`/api/mcp\`).`,
     '- **Streamer Bot & Discord/Slack Commands**: 44 Nightbot / StreamElements / Fossabot / Discord Webhook Commands (`/api/stream/cmd` & `/api/stream/discord`).',
     `- **Live Poker Rooms Listed**: ${currentRoomLabel()} US Venues (\`/hub/poker-near-me\` & \`/api/ai/geo-directory.geojson\`).`,
     '- **Archival Dataset Citation DOI**: `10.5281/zenodo.24115647` (BibTeX: `/api/datasets/citation.bib`, RIS: `/api/datasets/citation.ris`).',

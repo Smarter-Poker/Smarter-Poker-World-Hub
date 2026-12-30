@@ -41,6 +41,7 @@ const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
 const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
 const SITE_ORIGIN = 'https://smarter.poker';
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
 
 function escXml(raw) {
   return String(raw ?? '')
@@ -284,8 +285,29 @@ export default async function handler(req, res) {
 
     // 1. Carrier / Handset STOP & START Compliance
     if (OPT_OUT_WORDS.has(firstWord) || String(params.OptOutType || '').trim().toUpperCase() === 'STOP') {
-      const ownerPhone = normalizePhoneE164(process.env.OWNER_ALERT_PHONE || '');
-      if (fromPhone !== ownerPhone) {
+      const ownerPhones = [
+        normalizePhoneE164(process.env.OWNER_ALERT_PHONE || ''),
+        normalizePhoneE164(process.env.OWNER_FORWARD_SMS_PHONE || ''),
+        normalizePhoneE164(process.env.ALERT_SMS_TO || ''),
+        DEFAULT_OWNER_SMS_PHONE,
+      ].filter(Boolean);
+      const digits10 = fromPhone.startsWith('+1') ? fromPhone.slice(2) : null;
+      const ownerLookupCandidates = digits10 ? [fromPhone, digits10, `1${digits10}`] : [fromPhone];
+      let isOwnerProfile = false;
+      try {
+        const { data: profCheck } = await adm
+          .from('profiles')
+          .select('id')
+          // in-list: bounded max 3 phone formats for a single handset
+          .in('phone', ownerLookupCandidates.slice(0, 3))
+          .limit(5);
+        isOwnerProfile =
+          Array.isArray(profCheck) && profCheck.some((p) => p?.id === OWNER_USER_ID);
+      } catch {
+        isOwnerProfile = false;
+      }
+
+      if (!ownerPhones.includes(fromPhone) && !isOwnerProfile) {
         const { data: supRow, error: supErr } = await adm
           .from('growth_suppressions')
           .upsert(
@@ -405,7 +427,7 @@ export default async function handler(req, res) {
           ).catch(() => ({ data: null })),
           adm
             .from('growth_captured_leads')
-            .select('id, contact_key')
+            .select('id, contact_key, display_name')
             .eq('parent_table_code', targetCode)
             .eq('seat_status', 'waitlist')
             .order('created_at', { ascending: true })
@@ -432,17 +454,37 @@ export default async function handler(req, res) {
             })
             .eq('id', waitRes.data.id)
             .eq('seat_status', 'waitlist')
-            .select('id, contact_key')
+            .select('id, contact_key, display_name')
             .maybeSingle();
           if (!promErr && promRow?.id) {
             promoted = true;
-            await computeSmsBalancedSeat(adm, {
+            const seatDraw = await computeSmsBalancedSeat(adm, {
               parentTableCode: targetCode,
               excludeLeadId: promRow.id,
               playerKey: promRow.contact_key || promRow.id,
               maxSeats: resolvedMax,
               persistTargetLeadId: promRow.id,
             });
+            try {
+              const lifecycleMod = await import(
+                '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+              );
+              if (typeof lifecycleMod?.broadcastTableWebPush === 'function') {
+                await lifecycleMod.broadcastTableWebPush(adm, targetCode, {
+                  title: `Seat Open At Table ${targetCode}`,
+                  body: `${promRow.display_name || 'Waitlisted Player'} Promoted To Table ${seatDraw.assignedTableNumber || 1}, Seat ${seatDraw.assignedSeatNumber || 1}.`,
+                  url: `/table-scan/${encodeURIComponent(targetCode)}`,
+                  tag: `waitlist-promoted-${targetCode}`,
+                  data: {
+                    promotedLeadId: promRow.id,
+                    assignedTableNumber: seatDraw.assignedTableNumber,
+                    assignedSeatNumber: seatDraw.assignedSeatNumber,
+                  },
+                });
+              }
+            } catch {
+              /* best-effort waitlist promotion web push */
+            }
           }
         }
 

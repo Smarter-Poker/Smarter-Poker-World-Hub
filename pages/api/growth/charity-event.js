@@ -20,6 +20,7 @@ import {
   buildPoweredByOrganizerUrl,
   evaluateCaptureBotSignals,
   generateTableCode,
+  isSyntheticGrowthRecord,
   normalizeGrowthLang,
   normalizeTableCode,
   validateAndNormalizeContact,
@@ -323,7 +324,7 @@ export default async function handler(req, res) {
       if (evErr) {
         return res.status(500).json({ error: 'Failed To Load Charity Event.' });
       }
-      if (!ev) {
+      if (!ev || isSyntheticGrowthRecord(ev)) {
         return res.status(404).json({ error: 'Charity Event Not Found.' });
       }
       return res.status(200).json({
@@ -398,7 +399,9 @@ export default async function handler(req, res) {
     const contactName = cleanStr(body.contactName || body.displayName, 120);
     const tableNumber = cleanInt(body.tableNumber, 1, 500) || 1;
     const vertical = 'charities';
-    const scopedContactKey = `table:${ev.table_code}:${contact.contactKey}`;
+    const scopedContactKey = isSponsor
+      ? `table:${ev.table_code}:sponsor:${tableNumber}:${contact.contactKey}`
+      : `table:${ev.table_code}:${contact.contactKey}`;
     const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(scopedContactKey, vertical);
 
     const [
@@ -584,6 +587,10 @@ export default async function handler(req, res) {
 
     let rsvpPlayerCount = Number(ev.rsvp_player_count || 0);
     let sponsorPledgeCount = Number(ev.sponsor_pledge_count || 0);
+    const existingSponsorSlots = Array.isArray(ev.sponsor_slots)
+      ? ev.sponsor_slots.filter((s) => s && typeof s === 'object')
+      : [];
+    let sponsorSlots = [...existingSponsorSlots];
 
     if (rsvpDelta > 0 || sponsorDelta > 0) {
       const { data: counterRes, error: rpcErr } = await adm.rpc('fn_growth_increment_event_counters', {
@@ -599,6 +606,26 @@ export default async function handler(req, res) {
       }
       rsvpPlayerCount = Number(counterRes.rsvp_player_count ?? rsvpPlayerCount + rsvpDelta);
       sponsorPledgeCount = Number(counterRes.sponsor_pledge_count ?? sponsorPledgeCount + sponsorDelta);
+      if (Array.isArray(counterRes.sponsor_slots)) {
+        sponsorSlots = counterRes.sponsor_slots;
+      } else if (sponsorSlot) {
+        sponsorSlots = [...existingSponsorSlots, sponsorSlot];
+      }
+    } else if (isSponsor) {
+      const updatedBusiness = businessName || contactName || 'Local Sponsor';
+      const hasTableSlot = existingSponsorSlots.some(
+        (s) => Number(s?.tableNumber) === Number(tableNumber)
+      );
+      sponsorSlots = hasTableSlot
+        ? existingSponsorSlots.map((s) =>
+            Number(s?.tableNumber) === Number(tableNumber)
+              ? { ...s, businessName: updatedBusiness }
+              : s
+          )
+        : [
+            ...existingSponsorSlots,
+            { tableNumber, businessName: updatedBusiness, pledgedAt: nowIso },
+          ];
     }
 
     await sendGrowthCaptureReceipt(adm, {
@@ -633,6 +660,7 @@ export default async function handler(req, res) {
               businessName: businessName || contactName || 'Local Sponsor',
             }
           : null),
+      sponsorSlots,
       poweredByUrl: buildPoweredByOrganizerUrl({
         surface: 'charity_page',
         vertical: 'charities',

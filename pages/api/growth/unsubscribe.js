@@ -17,6 +17,7 @@ import {
   serializeSocialLeadMeta,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
+  normalizeUnsubscribeContactKey,
   verifyGrowthUnsubscribeToken,
   verifyOwnerLeadTriageToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
@@ -375,8 +376,6 @@ export default async function handler(req, res) {
           socPatch.messaged_at = nowIso;
         } else if (triage.action === 'suppressed') {
           socPatch.status = 'suppressed';
-        } else if (triage.action === 'snooze_7d') {
-          socPatch.next_anniversary_remind_at = snoozeUntilIso.slice(0, 10);
         }
 
         const { data: updSoc, error: updSocErr } = await adm
@@ -461,7 +460,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const contactKey = rawContactKey.replace(/^table:[A-Za-z0-9_-]+:/i, '');
+    const contactKey = normalizeUnsubscribeContactKey(rawContactKey) || rawContactKey;
     const colonIdx = contactKey.indexOf(':');
     const rawType = colonIdx > 0 ? contactKey.slice(0, colonIdx) : '';
     const rawVal = colonIdx > 0 ? contactKey.slice(colonIdx + 1).trim() : '';

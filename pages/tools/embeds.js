@@ -622,6 +622,7 @@ export const GROWTH_ORGANIZER_WIDGETS = [
     embedPath: '/embed/league-standings?code=BL-SEASON',
     embedUrl: 'https://smarter.poker/embed/league-standings?code=BL-SEASON',
     landerUrl: 'https://smarter.poker/leagues',
+    sdkCode: 'BL-SEASON',
     height: 560,
     creditAnchor: 'Smarter.Poker Live Poker League Season Standings',
   },
@@ -633,6 +634,7 @@ export const GROWTH_ORGANIZER_WIDGETS = [
     embedPath: '/embed/local-poker-nights?state=TX',
     embedUrl: 'https://smarter.poker/embed/local-poker-nights?state=TX',
     landerUrl: 'https://smarter.poker/charity',
+    sdkState: 'TX',
     height: 620,
     creditAnchor: 'Smarter.Poker Local Charity Galas & Bar Poker Calendar',
   },
@@ -1452,6 +1454,37 @@ function WebmasterEmbedPortal() {
     return `<iframe src="${fullEmbedUrl}" width="${widget.width}" height="${widget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${widget.title}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${widget.creditAnchor}</a></p>`;
   };
 
+  const getGrowthWidgetEmbedCode = (gWidget) => {
+    const partnerJoin = gWidget.embedUrl.includes('?') ? '&' : '?';
+    const gEmbedSrc = cleanPartner
+      ? `${gWidget.embedUrl}${partnerJoin}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed`
+      : gWidget.embedUrl;
+    const landerJoin = gWidget.landerUrl.includes('?') ? '&' : '?';
+    const gLanderHref = cleanPartner
+      ? `${gWidget.landerUrl}${landerJoin}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed`
+      : gWidget.landerUrl;
+
+    if (embedFormat === 'sdk') {
+      const codeAttr = gWidget.sdkCode ? ` data-code="${gWidget.sdkCode}"` : '';
+      const stateAttr = gWidget.sdkState ? ` data-state="${gWidget.sdkState}"` : '';
+      const partnerAttr = cleanPartner ? ` data-partner="${cleanPartner}"` : '';
+      return `<div data-smarter-poker-widget="${gWidget.id}"${codeAttr}${stateAttr}${partnerAttr}></div>\n<script async src="https://smarter.poker/embed-sdk.js"></script>`;
+    }
+    if (embedFormat === 'react') {
+      return `<div className="smarter-poker-widget">\n  <iframe src="${gEmbedSrc}" width="100%" height={${gWidget.height}} style={{ border: 0, borderRadius: 0, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${escapeEmbedHtmlAttr(gWidget.title)}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${gLanderHref}" target="_blank" rel="noopener noreferrer">${gWidget.creditAnchor}</a></p>\n</div>`;
+    }
+    if (embedFormat === 'oembed') {
+      return `https://smarter.poker/api/seo/oembed?url=${encodeURIComponent(gWidget.embedUrl)}&format=json${cleanPartner ? `&partner=${encodeURIComponent(cleanPartner)}` : ''}`;
+    }
+    if (embedFormat === 'markdown') {
+      return `### [${gWidget.title}](${gLanderHref})\n${gWidget.description}\n\n[![${gWidget.creditAnchor}](https://smarter.poker/api/seo/badge?type=club)](${gLanderHref})`;
+    }
+    if (embedFormat === 'bbcode') {
+      return `[url=${gLanderHref}][b]${gWidget.title} (${gWidget.creditAnchor})[/b][/url]\n${gWidget.description}\nLaunch Organizer Widget: [url=${gLanderHref}]${gLanderHref}[/url]`;
+    }
+    return `<iframe src="${gEmbedSrc}" width="100%" height="${gWidget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${escapeEmbedHtmlAttr(gWidget.title)}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${gLanderHref}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${escapeEmbedHtmlAttr(gWidget.creditAnchor)}</a></p>`;
+  };
+
   const getBotSyntax = (cmdItem) => {
     const endpoint = cmdItem.nightbot.replace(/^\$\(urlfetch\s+/, '').replace(/&q=\$\(querystring\)\)$/, '');
     if (botPlatform === 'streamelements') {
@@ -1748,11 +1781,7 @@ function WebmasterEmbedPortal() {
           </p>
           <div className={r1.widgetList}>
             {GROWTH_ORGANIZER_WIDGETS.map((gWidget) => {
-              const partnerJoin = gWidget.embedUrl.includes('?') ? '&' : '?';
-              const gEmbedSrc = cleanPartner
-                ? `${gWidget.embedUrl}${partnerJoin}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed`
-                : gWidget.embedUrl;
-              const gIframeSnippet = `<iframe src="${gEmbedSrc}" width="100%" height="${gWidget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${escapeEmbedHtmlAttr(gWidget.title)}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${gWidget.landerUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${escapeEmbedHtmlAttr(gWidget.creditAnchor)}</a></p>`;
+              const gSnippet = getGrowthWidgetEmbedCode(gWidget);
               const isGCopied = copiedId === gWidget.id;
               return (
                 <article key={gWidget.id} className={r1.item}>
@@ -1793,13 +1822,13 @@ function WebmasterEmbedPortal() {
                   <div className={r1.codeBlock}>
                     <textarea
                       readOnly
-                      value={gIframeSnippet}
+                      value={gSnippet}
                       aria-label={`HTML Embed Code For ${gWidget.title}`}
                       className={r1.code}
                     />
                     <button
                       type="button"
-                      onClick={() => copySnippet(gWidget.id, gIframeSnippet)}
+                      onClick={() => copySnippet(gWidget.id, gSnippet)}
                       className={'sd-button sd-primary ' + r1.iconButton}
                       data-state={isGCopied ? 'done' : undefined}
                     >

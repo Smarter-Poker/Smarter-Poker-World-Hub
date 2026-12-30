@@ -1267,7 +1267,7 @@ export default function PokerClubStartClient() {
 
                     <div style={{ flex: 1, minWidth: '180px', display: 'grid', gap: '8px' }}>
                       <Link
-                        href="/poker-room-demo"
+                        href="/club-commander/demo"
                         style={{
                           display: 'flex',
                           alignItems: 'center',

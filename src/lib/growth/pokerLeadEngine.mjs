@@ -1302,18 +1302,53 @@ export function buildGroupChatInviteLinks({
   };
 }
 
+const ALLOWED_RESCUE_FORMATS = new Set(['nlh', 'plo4', 'plo5', 'plo6', 'mixed', 'mtt']);
+
+function normalizeRescueGameFormat(rawFormat) {
+  const clean = String(rawFormat || 'nlh').trim().toLowerCase();
+  if (ALLOWED_RESCUE_FORMATS.has(clean)) return clean;
+  if (clean === 'plo') return 'plo4';
+  if (clean.includes('plo6') || clean.includes('6-card')) return 'plo6';
+  if (clean.includes('plo5') || clean.includes('5-card')) return 'plo5';
+  if (clean.includes('plo') || clean.includes('omaha')) return 'plo4';
+  if (clean.includes('mix') || clean.includes('horse') || clean.includes('8-game')) return 'mixed';
+  if (clean.includes('mtt') || clean.includes('tourn')) return 'mtt';
+  return 'nlh';
+}
+
 export function buildClubArenaRescueUrl({
   tableCode = '',
-  gameFormat = 'nlh',
-  playersConfirmed = 4,
+  code = '',
+  gameFormat,
+  format,
+  game,
+  preferredGame,
+  playersConfirmed,
+  players,
+  expectedPlayers,
   fillWithAiHorses = true,
+  horses,
+  title = '',
+  eventTitle = '',
 } = {}) {
   const params = new URLSearchParams();
   params.set('rescue', '1');
-  if (tableCode) params.set('table', String(tableCode).trim().toUpperCase());
-  params.set('format', String(gameFormat || 'nlh').toLowerCase());
-  params.set('players', String(Math.max(2, Math.min(9, Number(playersConfirmed) || 4))));
-  params.set('horses', fillWithAiHorses ? '1' : '0');
+  const resolvedTable = String(tableCode || code || '').trim().toUpperCase();
+  if (resolvedTable) params.set('table', resolvedTable);
+  const resolvedFormat = gameFormat ?? format ?? game ?? preferredGame ?? 'nlh';
+  params.set('format', normalizeRescueGameFormat(resolvedFormat));
+  const rawPlayers = playersConfirmed ?? players ?? expectedPlayers ?? 4;
+  const safePlayers = Math.max(2, Math.min(200, Math.round(Number(rawPlayers) || 4)));
+  params.set('players', String(safePlayers));
+  const resolvedHorses = horses !== undefined ? Boolean(horses) : Boolean(fillWithAiHorses);
+  params.set('horses', resolvedHorses ? '1' : '0');
+  params.set('auto', '1');
+  const rawTitle = String(title || eventTitle || '')
+    .replace(/[\u0000-\u001F\u007F\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (rawTitle) params.set('title', rawTitle);
   return `/hub/club-arena?${params.toString()}`;
 }
 
@@ -2086,6 +2121,86 @@ const B2B_TIER_RANKS = Object.freeze({
 });
 
 const SYNTHETIC_TOKEN_RE = /(?:^|[^a-z0-9])probe-|postdeploy|crest_cert/i;
+const SYNTHETIC_GROWTH_RECORD_RE =
+  /(?:^|[-_\s:@.+])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9@.+])/i;
+const SYNTHETIC_RECORD_EMAIL_DOMAIN_RE =
+  /@(?:audit\.smarter\.poker|example\.(?:com|org|net)|test\.local|[^@\s]+\.(?:local|invalid))$/i;
+
+export function isSyntheticGrowthRecord(rec = {}) {
+  if (!rec || typeof rec !== 'object') return false;
+  const tc =
+    rec.tool_config && typeof rec.tool_config === 'object' && !Array.isArray(rec.tool_config)
+      ? rec.tool_config
+      : rec.toolConfig && typeof rec.toolConfig === 'object' && !Array.isArray(rec.toolConfig)
+        ? rec.toolConfig
+        : null;
+
+  if (
+    rec.isSyntheticProbe === true ||
+    rec.is_synthetic_probe === true ||
+    tc?.isSyntheticProbe === true
+  ) {
+    return true;
+  }
+
+  const cleanEmail = String(rec.email || tc?.email || '').trim().toLowerCase();
+  if (cleanEmail) {
+    if (
+      cleanEmail.includes('@audit.smarter.poker') ||
+      cleanEmail.includes('@example.com') ||
+      cleanEmail.includes('@test.local') ||
+      SYNTHETIC_RECORD_EMAIL_DOMAIN_RE.test(cleanEmail)
+    ) {
+      return true;
+    }
+  }
+
+  const fieldsToScan = [
+    rec.slug,
+    rec.tableCode,
+    rec.table_code,
+    rec.league_code,
+    rec.leagueCode,
+    rec.organizationName,
+    rec.organization_name,
+    rec.venueName,
+    rec.venue_name,
+    rec.eventTitle,
+    rec.event_title,
+    rec.title,
+    rec.displayName,
+    rec.display_name,
+    rec.contact_name,
+    rec.contactName,
+    rec.hostName,
+    rec.cobrandVendorName,
+    rec.cobrand_vendor_name,
+    rec.vendorName,
+    rec.circuitCode,
+    rec.circuit_code,
+    rec.email,
+    rec.contactKey,
+    rec.contact_key,
+    rec.playerKey,
+    rec.player_key,
+    rec.name,
+    rec.notes,
+    tc?.eventTitle,
+    tc?.cobrandVendorName,
+    tc?.circuitCode,
+    tc?.vendorRfpNotes,
+  ];
+
+  for (const val of fieldsToScan) {
+    if (typeof val !== 'string' || !val.trim()) continue;
+    const str = val.trim();
+    if (SYNTHETIC_GROWTH_RECORD_RE.test(str) || SYNTHETIC_TOKEN_RE.test(str)) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 export function isSyntheticOrInternalEmailDomain(rawDomain = '') {
   const d = String(rawDomain || '').trim().toLowerCase().replace(/\.+$/, '');
@@ -2102,6 +2217,9 @@ export function isSyntheticOrInternalLeadContact({
   email = '',
   displayName = '',
   organizationName = '',
+  notes = '',
+  slug = '',
+  tableCode = '',
   userId = null,
   ownerUserId = null,
 } = {}) {
@@ -2130,10 +2248,21 @@ export function isSyntheticOrInternalLeadContact({
     const atIdx = cleanEmail.lastIndexOf('@');
     const domain = atIdx > 0 ? cleanEmail.slice(atIdx + 1) : '';
     if (isSyntheticOrInternalEmailDomain(domain)) return true;
-    if (SYNTHETIC_TOKEN_RE.test(cleanEmail)) return true;
+    if (SYNTHETIC_TOKEN_RE.test(cleanEmail) || SYNTHETIC_GROWTH_RECORD_RE.test(cleanEmail)) {
+      return true;
+    }
   }
-  if (SYNTHETIC_TOKEN_RE.test(String(displayName || ''))) return true;
-  if (SYNTHETIC_TOKEN_RE.test(String(organizationName || ''))) return true;
+  if (
+    isSyntheticGrowthRecord({
+      displayName,
+      organizationName,
+      notes,
+      slug,
+      tableCode,
+    })
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -3513,22 +3642,27 @@ export const NEWS_ORGANIZER_HARVEST_QUERIES = Object.freeze([
   {
     defaultVertical: 'charities',
     query: '"charity poker tournament" OR "poker fundraiser"',
+    bingQuery: 'charity poker tournament fundraiser',
   },
   {
     defaultVertical: 'bar_leagues',
     query: '"bar poker league" OR "pub poker night"',
+    bingQuery: 'bar poker league night',
   },
   {
     defaultVertical: 'college_corporate',
     query: '"college poker club" OR "corporate poker night"',
+    bingQuery: 'college poker club tournament',
   },
   {
     defaultVertical: 'casino_vendors',
     query: '"casino night fundraiser" OR "poker table rental"',
+    bingQuery: 'casino night poker fundraiser',
   },
   {
     defaultVertical: 'creators',
     query: '"poker streamer" OR "poker vlog" OR "twitch poker"',
+    bingQuery: 'poker vlog youtube streamer',
   },
 ]);
 
@@ -3570,33 +3704,529 @@ export const CREATOR_YOUTUBE_HARVEST_CHANNELS = Object.freeze([
 const HARVEST_GENUINE_POKER_SIGNAL_RE =
   /\b(poker|holdem|hold\s*'?em|plo|omaha|casino\s+night|blind\s*(?:clock|timer|structure)|card\s*room)\b/i;
 
-function decodeXmlEntitiesSimple(raw) {
-  return String(raw || '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_m, code) => {
-      const n = Number(code);
-      return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : ' ';
-    });
+const NAMED_XML_HTML_ENTITIES = Object.freeze({
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: '\u00a0',
+  ndash: '-',
+  mdash: '-',
+  rsquo: "'",
+  lsquo: "'",
+  rdquo: '"',
+  ldquo: '"',
+  SBQUO: "'",
+  sbquo: "'",
+  bdquo: '"',
+  hellip: '...',
+  bull: '*',
+  middot: ' ',
+  copy: '(c)',
+  reg: '(r)',
+  trade: 'TM',
+});
+
+function decodeXmlOrHtmlEntitiesPass(raw) {
+  return String(raw || '').replace(
+    /&(?:#(\d{1,7})|#x([0-9a-fA-F]{1,6})|([a-zA-Z][a-zA-Z0-9]{1,15}));/g,
+    (full, decStr, hexStr, named) => {
+      if (decStr !== undefined) {
+        const cp = Number.parseInt(decStr, 10);
+        if (
+          !Number.isFinite(cp) ||
+          cp <= 0 ||
+          cp > 0x10ffff ||
+          (cp >= 0xd800 && cp <= 0xdfff)
+        ) {
+          return ' ';
+        }
+        if (cp < 32 && cp !== 9 && cp !== 10 && cp !== 13) return ' ';
+        try {
+          return String.fromCodePoint(cp);
+        } catch {
+          return ' ';
+        }
+      }
+      if (hexStr !== undefined) {
+        const cp = Number.parseInt(hexStr, 16);
+        if (
+          !Number.isFinite(cp) ||
+          cp <= 0 ||
+          cp > 0x10ffff ||
+          (cp >= 0xd800 && cp <= 0xdfff)
+        ) {
+          return ' ';
+        }
+        if (cp < 32 && cp !== 9 && cp !== 10 && cp !== 13) return ' ';
+        try {
+          return String.fromCodePoint(cp);
+        } catch {
+          return ' ';
+        }
+      }
+      if (named) {
+        const key = named.toLowerCase();
+        if (Object.hasOwn(NAMED_XML_HTML_ENTITIES, key)) {
+          return NAMED_XML_HTML_ENTITIES[key];
+        }
+      }
+      return full;
+    }
+  );
 }
 
-function stripXmlHtmlToText(raw) {
-  return decodeXmlEntitiesSimple(
-    String(raw || '')
-      .replace(/<\s*(?:br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, '. ')
-      .replace(/<[^>]+>/g, ' ')
-  )
+function stripHtmlCommentsScriptsAndTags(str) {
+  return String(str || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<\s*(?:script|style)\b[^>]*>[\s\S]*?<\s*\/\s*(?:script|style)\s*>/gi, ' ')
+    .replace(/<\s*(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, '. ')
+    .replace(/<[^>]+>/g, ' ');
+}
+
+export function cleanXmlOrHtmlToPlainText(raw) {
+  if (raw === null || raw === undefined) return '';
+  let text = String(raw).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1');
+  // Pass 1: decode XML/HTML entities BEFORE tag stripping so entity-encoded `<a href="...">` tags are exposed
+  text = decodeXmlOrHtmlEntitiesPass(text);
+  // Strip comments, scripts, styles, and tags
+  text = stripHtmlCommentsScriptsAndTags(text);
+  // Pass 2: decode double-encoded entities (e.g. `&amp;nbsp;` or `&amp;lt;`) and strip any residual tags
+  text = decodeXmlOrHtmlEntitiesPass(text);
+  text = stripHtmlCommentsScriptsAndTags(text);
+  return text
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\.\s*\./g, '.')
+    .replace(/\s*\.\s*\.(?:\s*\.)*/g, (m) => (m.replace(/\s+/g, '') === '...' ? '...' : '.'))
     .trim();
 }
 
-function parsePublicFeedXmlItems(rawXml, maxItems = 25) {
+function decodeXmlEntitiesSimple(raw) {
+  const unwrapped = String(raw || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1');
+  return decodeXmlOrHtmlEntitiesPass(unwrapped).replace(/\u00a0/g, ' ');
+}
+
+export function stripXmlHtmlToText(raw) {
+  return cleanXmlOrHtmlToPlainText(raw);
+}
+
+function unwrapHarvestFeedLink(rawLink) {
+  const cleaned = decodeXmlEntitiesSimple(rawLink).trim();
+  if (!cleaned) return null;
+  try {
+    const parsed = new URL(cleaned);
+    if (
+      /(?:^|\.)bing\.com$/i.test(parsed.hostname) &&
+      /apiclick\.aspx/i.test(parsed.pathname)
+    ) {
+      const targetParam = parsed.searchParams.get('url') || parsed.searchParams.get('u');
+      if (targetParam) {
+        let candidate = targetParam.trim();
+        if (/^https?%3a/i.test(candidate)) {
+          try {
+            candidate = decodeURIComponent(candidate);
+          } catch {
+            /* keep raw */
+          }
+        }
+        const targetUrl = new URL(candidate);
+        if (targetUrl.protocol === 'http:') {
+          targetUrl.protocol = 'https:';
+        }
+        if (targetUrl.protocol === 'https:') {
+          return sanitizeHttpUrl(targetUrl.toString(), 500);
+        }
+      }
+    }
+  } catch {
+    /* fall through to sanitizeHttpUrl */
+  }
+  return sanitizeHttpUrl(cleaned, 500);
+}
+
+function combineFeedTitleAndDescription(title, description, publisher = '') {
+  const cleanTitle = cleanXmlOrHtmlToPlainText(title);
+  const cleanDesc = cleanXmlOrHtmlToPlainText(description);
+  if (!cleanDesc) return cleanTitle;
+  if (!cleanTitle) return cleanDesc;
+
+  const tokenize = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2);
+
+  const knownWords = new Set(tokenize(`${cleanTitle} ${publisher || ''}`));
+  const descWords = tokenize(cleanDesc);
+  const novelWords = descWords.filter((w) => !knownWords.has(w));
+  if (novelWords.length === 0) {
+    return cleanTitle;
+  }
+  return `${cleanTitle}. ${cleanDesc}`;
+}
+
+export const VALID_US_STATE_CODES = new Set([
+  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL',
+  'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME',
+  'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH',
+  'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI',
+  'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
+]);
+
+export const US_STATE_NAME_OR_AP_TO_CODE = Object.freeze({
+  alabama: 'AL', 'ala.': 'AL', ala: 'AL',
+  alaska: 'AK',
+  arizona: 'AZ', 'ariz.': 'AZ', ariz: 'AZ',
+  arkansas: 'AR', 'ark.': 'AR', ark: 'AR',
+  california: 'CA', 'calif.': 'CA', calif: 'CA',
+  colorado: 'CO', 'colo.': 'CO', colo: 'CO',
+  connecticut: 'CT', 'conn.': 'CT', conn: 'CT',
+  delaware: 'DE', 'del.': 'DE',
+  'district of columbia': 'DC', 'd.c.': 'DC',
+  florida: 'FL', 'fla.': 'FL', fla: 'FL',
+  georgia: 'GA', 'ga.': 'GA',
+  hawaii: 'HI',
+  idaho: 'ID',
+  illinois: 'IL', 'ill.': 'IL',
+  indiana: 'IN', 'ind.': 'IN',
+  iowa: 'IA',
+  kansas: 'KS', 'kan.': 'KS', 'kans.': 'KS',
+  kentucky: 'KY', 'ky.': 'KY',
+  louisiana: 'LA', 'la.': 'LA',
+  maine: 'ME',
+  maryland: 'MD', 'md.': 'MD',
+  massachusetts: 'MA', 'mass.': 'MA',
+  michigan: 'MI', 'mich.': 'MI', mich: 'MI',
+  minnesota: 'MN', 'minn.': 'MN', minn: 'MN',
+  mississippi: 'MS', 'miss.': 'MS',
+  missouri: 'MO', 'mo.': 'MO',
+  montana: 'MT', 'mont.': 'MT',
+  nebraska: 'NE', 'neb.': 'NE', neb: 'NE',
+  nevada: 'NV', 'nev.': 'NV', nev: 'NV',
+  'new hampshire': 'NH', 'n.h.': 'NH',
+  'new jersey': 'NJ', 'n.j.': 'NJ',
+  'new mexico': 'NM', 'n.m.': 'NM',
+  'new york': 'NY', 'n.y.': 'NY',
+  'north carolina': 'NC', 'n.c.': 'NC',
+  'north dakota': 'ND', 'n.d.': 'ND',
+  ohio: 'OH',
+  oklahoma: 'OK', 'okla.': 'OK', okla: 'OK',
+  oregon: 'OR', 'ore.': 'OR',
+  pennsylvania: 'PA', 'pa.': 'PA', 'penn.': 'PA',
+  'rhode island': 'RI', 'r.i.': 'RI',
+  'south carolina': 'SC', 's.c.': 'SC',
+  'south dakota': 'SD', 's.d.': 'SD',
+  tennessee: 'TN', 'tenn.': 'TN', tenn: 'TN',
+  texas: 'TX', 'tex.': 'TX', tex: 'TX',
+  utah: 'UT',
+  vermont: 'VT', 'vt.': 'VT',
+  virginia: 'VA', 'va.': 'VA',
+  washington: 'WA', 'wash.': 'WA',
+  'west virginia': 'WV', 'w.va.': 'WV',
+  wisconsin: 'WI', 'wis.': 'WI', 'wisc.': 'WI',
+  wyoming: 'WY', 'wyo.': 'WY',
+});
+
+export function normalizeUsStateCode(rawState) {
+  const raw = String(rawState || '').trim();
+  if (!raw) return null;
+  const upper = raw.toUpperCase();
+  if (VALID_US_STATE_CODES.has(upper)) return upper;
+  const lower = raw.toLowerCase().replace(/\s+/g, ' ');
+  if (Object.hasOwn(US_STATE_NAME_OR_AP_TO_CODE, lower)) {
+    return US_STATE_NAME_OR_AP_TO_CODE[lower];
+  }
+  const noPeriod = lower.replace(/\./g, '');
+  if (Object.hasOwn(US_STATE_NAME_OR_AP_TO_CODE, noPeriod)) {
+    return US_STATE_NAME_OR_AP_TO_CODE[noPeriod];
+  }
+  return null;
+}
+
+export const UNAMBIGUOUS_US_POKER_LOCATIONS = Object.freeze([
+  // Multi-word campuses & poker hubs first (longest-match precedence)
+  { phrase: 'purdue fort wayne', city: 'Fort Wayne', state: 'IN' },
+  { phrase: 'fort wayne', city: 'Fort Wayne', state: 'IN' },
+  { phrase: 'west lafayette', city: 'West Lafayette', state: 'IN' },
+  { phrase: 'notre dame', city: 'South Bend', state: 'IN' },
+  { phrase: 'south bend', city: 'South Bend', state: 'IN' },
+  { phrase: 'north las vegas', city: 'North Las Vegas', state: 'NV' },
+  { phrase: 'las vegas', city: 'Las Vegas', state: 'NV' },
+  { phrase: 'ormond beach', city: 'Ormond Beach', state: 'FL' },
+  { phrase: 'daytona beach', city: 'Daytona Beach', state: 'FL' },
+  { phrase: 'west palm beach', city: 'West Palm Beach', state: 'FL' },
+  { phrase: 'pompano beach', city: 'Pompano Beach', state: 'FL' },
+  { phrase: 'fort lauderdale', city: 'Fort Lauderdale', state: 'FL' },
+  { phrase: 'fort myers', city: 'Fort Myers', state: 'FL' },
+  { phrase: 'boca raton', city: 'Boca Raton', state: 'FL' },
+  { phrase: 'miami beach', city: 'Miami Beach', state: 'FL' },
+  { phrase: 'santa monica', city: 'Santa Monica', state: 'CA' },
+  { phrase: 'bell gardens', city: 'Bell Gardens', state: 'CA' },
+  { phrase: 'commerce casino', city: 'Commerce', state: 'CA' },
+  { phrase: 'los angeles', city: 'Los Angeles', state: 'CA' },
+  { phrase: 'san francisco', city: 'San Francisco', state: 'CA' },
+  { phrase: 'san diego', city: 'San Diego', state: 'CA' },
+  { phrase: 'san jose', city: 'San Jose', state: 'CA' },
+  { phrase: 'huntington beach', city: 'Huntington Beach', state: 'CA' },
+  { phrase: 'san antonio', city: 'San Antonio', state: 'TX' },
+  { phrase: 'fort worth', city: 'Fort Worth', state: 'TX' },
+  { phrase: 'el paso', city: 'El Paso', state: 'TX' },
+  { phrase: 'round rock', city: 'Round Rock', state: 'TX' },
+  { phrase: 'college station', city: 'College Station', state: 'TX' },
+  { phrase: 'corpus christi', city: 'Corpus Christi', state: 'TX' },
+  { phrase: 'atlantic city', city: 'Atlantic City', state: 'NJ' },
+  { phrase: 'new york city', city: 'New York', state: 'NY' },
+  { phrase: 'new orleans', city: 'New Orleans', state: 'LA' },
+  { phrase: 'baton rouge', city: 'Baton Rouge', state: 'LA' },
+  { phrase: 'ann arbor', city: 'Ann Arbor', state: 'MI' },
+  { phrase: 'grand rapids', city: 'Grand Rapids', state: 'MI' },
+  { phrase: 'colorado springs', city: 'Colorado Springs', state: 'CO' },
+  { phrase: 'black hawk', city: 'Black Hawk', state: 'CO' },
+  { phrase: 'salt lake city', city: 'Salt Lake City', state: 'UT' },
+  { phrase: 'oklahoma city', city: 'Oklahoma City', state: 'OK' },
+  { phrase: 'kansas city', city: 'Kansas City', state: 'MO' },
+  { phrase: 'st. louis', city: 'St. Louis', state: 'MO' },
+  { phrase: 'saint louis', city: 'St. Louis', state: 'MO' },
+  { phrase: 'national harbor', city: 'National Harbor', state: 'MD' },
+  { phrase: 'virginia beach', city: 'Virginia Beach', state: 'VA' },
+  // Unambiguous single-word US cities
+  { phrase: 'henderson', city: 'Henderson', state: 'NV' },
+  { phrase: 'reno', city: 'Reno', state: 'NV' },
+  { phrase: 'savannah', city: 'Savannah', state: 'GA' },
+  { phrase: 'atlanta', city: 'Atlanta', state: 'GA' },
+  { phrase: 'beaumont', city: 'Beaumont', state: 'TX' },
+  { phrase: 'austin', city: 'Austin', state: 'TX' },
+  { phrase: 'dallas', city: 'Dallas', state: 'TX' },
+  { phrase: 'houston', city: 'Houston', state: 'TX' },
+  { phrase: 'lubbock', city: 'Lubbock', state: 'TX' },
+  { phrase: 'miami', city: 'Miami', state: 'FL' },
+  { phrase: 'tampa', city: 'Tampa', state: 'FL' },
+  { phrase: 'orlando', city: 'Orlando', state: 'FL' },
+  { phrase: 'sarasota', city: 'Sarasota', state: 'FL' },
+  { phrase: 'tallahassee', city: 'Tallahassee', state: 'FL' },
+  { phrase: 'hialeah', city: 'Hialeah', state: 'FL' },
+  { phrase: 'sacramento', city: 'Sacramento', state: 'CA' },
+  { phrase: 'anaheim', city: 'Anaheim', state: 'CA' },
+  { phrase: 'fresno', city: 'Fresno', state: 'CA' },
+  { phrase: 'bakersfield', city: 'Bakersfield', state: 'CA' },
+  { phrase: 'indianapolis', city: 'Indianapolis', state: 'IN' },
+  { phrase: 'chicago', city: 'Chicago', state: 'IL' },
+  { phrase: 'naperville', city: 'Naperville', state: 'IL' },
+  { phrase: 'detroit', city: 'Detroit', state: 'MI' },
+  { phrase: 'cleveland', city: 'Cleveland', state: 'OH' },
+  { phrase: 'cincinnati', city: 'Cincinnati', state: 'OH' },
+  { phrase: 'toledo', city: 'Toledo', state: 'OH' },
+  { phrase: 'philadelphia', city: 'Philadelphia', state: 'PA' },
+  { phrase: 'pittsburgh', city: 'Pittsburgh', state: 'PA' },
+  { phrase: 'boston', city: 'Boston', state: 'MA' },
+  { phrase: 'baltimore', city: 'Baltimore', state: 'MD' },
+  { phrase: 'shreveport', city: 'Shreveport', state: 'LA' },
+  { phrase: 'nashville', city: 'Nashville', state: 'TN' },
+  { phrase: 'memphis', city: 'Memphis', state: 'TN' },
+  { phrase: 'knoxville', city: 'Knoxville', state: 'TN' },
+  { phrase: 'charlotte', city: 'Charlotte', state: 'NC' },
+  { phrase: 'raleigh', city: 'Raleigh', state: 'NC' },
+  { phrase: 'denver', city: 'Denver', state: 'CO' },
+  { phrase: 'phoenix', city: 'Phoenix', state: 'AZ' },
+  { phrase: 'scottsdale', city: 'Scottsdale', state: 'AZ' },
+  { phrase: 'tempe', city: 'Tempe', state: 'AZ' },
+  { phrase: 'tucson', city: 'Tucson', state: 'AZ' },
+  { phrase: 'seattle', city: 'Seattle', state: 'WA' },
+  { phrase: 'spokane', city: 'Spokane', state: 'WA' },
+  { phrase: 'minneapolis', city: 'Minneapolis', state: 'MN' },
+  { phrase: 'milwaukee', city: 'Milwaukee', state: 'WI' },
+  { phrase: 'tulsa', city: 'Tulsa', state: 'OK' },
+  { phrase: 'albuquerque', city: 'Albuquerque', state: 'NM' },
+  { phrase: 'honolulu', city: 'Honolulu', state: 'HI' },
+  { phrase: 'anchorage', city: 'Anchorage', state: 'AK' },
+]);
+
+const CITY_LEADING_STOP_WORDS = new Set([
+  'in', 'at', 'near', 'from', 'around', 'across', 'outside', 'downtown', 'greater',
+  'the', 'a', 'an', 'of', 'for', 'to', 'by', 'on', 'with', 'and', 'or',
+  'annual', 'weekly', 'monthly', 'charity', 'poker', 'tournament', 'fundraiser',
+  'gala', 'night', 'casino', 'club', 'league', 'pub', 'bar', 'home', 'game',
+  'host', 'hosting', 'hosts', 'hosted', 'live', 'free', 'open', 'classic', 'series',
+]);
+
+const NON_CITY_NOUN_RE =
+  /\b(?:county|parish|poker|tournament|fundraiser|casino|night|league|club|charity|nonprofit|rotary|elks|vfw|university|college|hotel|resort|news|times|herald|tribune|chronicle|gazette)\b/i;
+
+function cleanCandidateCityPrefix(rawCandidate) {
+  const words = String(rawCandidate || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  while (words.length > 0 && CITY_LEADING_STOP_WORDS.has(words[0].toLowerCase())) {
+    words.shift();
+  }
+  if (words.length === 0 || words.length > 3) return null;
+  const candidate = words.join(' ');
+  if (candidate.length < 3 || candidate.length > 44) return null;
+  if (NON_CITY_NOUN_RE.test(candidate)) return null;
+  if (!/^[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2}$/.test(candidate)) return null;
+  return candidate;
+}
+
+function matchVenueFromGeoOrText(scrubbedText, city, state, venueIndex) {
+  if (!venueIndex) return null;
+  const list = Array.isArray(venueIndex)
+    ? venueIndex
+    : Array.isArray(venueIndex?.venues)
+      ? venueIndex.venues
+      : [];
+  if (list.length === 0) return null;
+
+  const lowerText = String(scrubbedText || '').toLowerCase();
+  for (const v of list) {
+    if (!v || typeof v !== 'object') continue;
+    const vName = String(v.name || '').trim();
+    const vSlug = String(v.slug || '').trim();
+    if (vName.length < 6 || /^room-\d+$/i.test(vSlug)) continue;
+    const nameLower = vName.toLowerCase();
+    const idx = lowerText.indexOf(nameLower);
+    if (idx !== -1) {
+      const before = idx === 0 ? ' ' : lowerText[idx - 1];
+      const after = idx + nameLower.length >= lowerText.length ? ' ' : lowerText[idx + nameLower.length];
+      if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) {
+        return v;
+      }
+    }
+  }
+
+  if (city && state) {
+    const cLower = city.toLowerCase();
+    const sUpper = state.toUpperCase();
+    const hit = list.find(
+      (v) =>
+        v &&
+        !/^room-\d+$/i.test(String(v.slug || '')) &&
+        String(v.city || '').trim().toLowerCase() === cLower &&
+        String(v.state || '').trim().toUpperCase() === sUpper
+    );
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function extractGeoFromPokerText(rawText, venueIndex = null) {
+  const empty = {
+    city: null,
+    state: null,
+    matchedVenueSlug: null,
+    matchedVenueName: null,
+    matched_venue_slug: null,
+    matched_venue_name: null,
+  };
+  const cleaned = cleanXmlOrHtmlToPlainText(rawText);
+  if (!cleaned) return empty;
+
+  // Scrub poker variant names ("Texas Hold'em", "Pot Limit Omaha", "Omaha Hi-Lo") so they never trigger TX or Omaha, NE
+  const scrubbed = cleaned
+    .replace(/\btexas\s+hold\s*['\u2019]?em\b/gi, 'holdem')
+    .replace(/\bpot[\s-]?limit\s+omaha\b/gi, 'plo')
+    .replace(/\bomaha\s+(?:poker|hi[\s/-]?lo|eight|8|plo|cash|tourney|tournament)\b/gi, 'plo');
+
+  let city = null;
+  let state = null;
+
+  // 1) Explicit `<City>, <2-letter UPPERCASE ST>` (e.g. "Ormond Beach, FL", "Columbus, OH")
+  const commaAbbrRe = /\b([A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3}),\s*([A-Z]{2})\b/g;
+  let m;
+  while ((m = commaAbbrRe.exec(scrubbed)) !== null) {
+    const st = VALID_US_STATE_CODES.has(m[2]) ? m[2] : null;
+    if (!st) continue;
+    const candCity = cleanCandidateCityPrefix(m[1]);
+    if (candCity) {
+      city = candCity;
+      state = st;
+      break;
+    }
+  }
+
+  // 2) Explicit `<City>, <Full State Name | AP Abbr>` (e.g. "Ormond Beach, Fla.", "Savannah, Georgia", "Santa Monica, Calif.")
+  if (!city || !state) {
+    const stateNamesAlternation = Object.keys(US_STATE_NAME_OR_AP_TO_CODE)
+      .sort((a, b) => b.length - a.length)
+      .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|');
+    const commaFullRe = new RegExp(
+      `\\b([A-Z][A-Za-z.'-]+(?:\\s+[A-Z][A-Za-z.'-]+){0,3}),\\s*(${stateNamesAlternation})(?=$|[^A-Za-z])`,
+      'gi'
+    );
+    while ((m = commaFullRe.exec(scrubbed)) !== null) {
+      const st = normalizeUsStateCode(m[2]);
+      if (!st) continue;
+      const candCity = cleanCandidateCityPrefix(m[1]);
+      if (candCity) {
+        city = candCity;
+        state = st;
+        break;
+      }
+    }
+  }
+
+  // 3) Preposition `<in|at|near> <City> <UPPERCASE_ST>` without comma (e.g. "in Dallas TX")
+  if (!city || !state) {
+    const prepCityStRe = /\b(?:in|at|near|around)\s+([A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2})\s+([A-Z]{2})\b/g;
+    while ((m = prepCityStRe.exec(scrubbed)) !== null) {
+      const st = VALID_US_STATE_CODES.has(m[2]) ? m[2] : null;
+      if (!st || st === 'IN' || st === 'OR' || st === 'ME' || st === 'OK' || st === 'HI') continue;
+      const candCity = cleanCandidateCityPrefix(m[1]);
+      if (candCity) {
+        city = candCity;
+        state = st;
+        break;
+      }
+    }
+  }
+
+  // 4) Unambiguous US poker cities & university campuses (never guessing ambiguous bare counties)
+  if (!city || !state) {
+    const lowerScrubbed = scrubbed.toLowerCase();
+    for (const loc of UNAMBIGUOUS_US_POKER_LOCATIONS) {
+      const idx = lowerScrubbed.indexOf(loc.phrase);
+      if (idx === -1) continue;
+      const before = idx === 0 ? ' ' : lowerScrubbed[idx - 1];
+      const afterIdx = idx + loc.phrase.length;
+      const after = afterIdx >= lowerScrubbed.length ? ' ' : lowerScrubbed[afterIdx];
+      if (/[a-z0-9]/.test(before) || /[a-z0-9]/.test(after)) continue;
+      // Do not match if immediately followed by " County" or " Parish" (e.g. "Wayne County", "Miami County")
+      const tail = lowerScrubbed.slice(afterIdx, afterIdx + 12);
+      if (/^\s+(?:county|parish)\b/.test(tail)) continue;
+      city = loc.city;
+      state = loc.state;
+      break;
+    }
+  }
+
+  // 5) Check explicit venue match or `(city, state)` venue directory match
+  const matchedVenue = matchVenueFromGeoOrText(scrubbed, city, state, venueIndex);
+  if (matchedVenue) {
+    if (!city && matchedVenue.city) city = String(matchedVenue.city).trim();
+    if (!state && matchedVenue.state) state = normalizeUsStateCode(matchedVenue.state);
+  }
+  const cleanSlug =
+    matchedVenue?.slug && !/^room-\d+$/i.test(String(matchedVenue.slug).trim())
+      ? String(matchedVenue.slug).trim()
+      : null;
+  const cleanVenueName =
+    cleanSlug && matchedVenue?.name ? String(matchedVenue.name).trim() : null;
+
+  return {
+    city: city || null,
+    state: state || null,
+    matchedVenueSlug: cleanSlug,
+    matchedVenueName: cleanVenueName,
+    matched_venue_slug: cleanSlug,
+    matched_venue_name: cleanVenueName,
+  };
+}
+
+export function parsePublicFeedXmlItems(rawXml, maxItems = 25) {
   const xml = String(rawXml || '');
   if (!xml.trim()) return [];
   const blocks = [];
@@ -3624,23 +4254,27 @@ function parsePublicFeedXmlItems(rawXml, maxItems = 25) {
   for (const block of blocks) {
     const title = stripXmlHtmlToText(extractTag(block, ['title']));
     const videoId = stripXmlHtmlToText(extractTag(block, ['yt:videoId']));
-    const rawLink = decodeXmlEntitiesSimple(
+    const rawExtractedLink =
       extractAtomHref(block) ||
-        extractTag(block, ['link', 'guid']) ||
-        (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '')
-    ).trim();
+      extractTag(block, ['link', 'guid']) ||
+      (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '');
+    const unwrappedLink = unwrapHarvestFeedLink(rawExtractedLink) || decodeXmlEntitiesSimple(rawExtractedLink).trim();
     const description = stripXmlHtmlToText(
       extractTag(block, ['media:description', 'description', 'summary', 'content:encoded', 'content'])
     );
     const authorBlock = extractTag(block, ['author']);
     const authorName =
-      stripXmlHtmlToText(extractTag(authorBlock || block, ['name', 'dc:creator', 'source', 'News:Source'])) || '';
+      stripXmlHtmlToText(
+        extractTag(authorBlock, ['name']) ||
+          extractTag(block, ['News:Source', 'news:source', 'dc:creator', 'source']) ||
+          authorBlock
+      ) || '';
     const authorUri = decodeXmlEntitiesSimple(extractTag(authorBlock, ['uri'])).trim();
     const pubDate = stripXmlHtmlToText(extractTag(block, ['pubDate', 'published', 'updated']));
     if (title || description) {
       items.push({
         title,
-        link: rawLink,
+        link: unwrappedLink,
         description,
         author: authorName,
         authorUri,
@@ -3694,7 +4328,14 @@ export function inferOrganizerHarvestVertical(rawText, defaultVertical = 'home_g
   return ALLOWED_VERTICALS.includes(defaultVertical) ? defaultVertical : 'home_games';
 }
 
-async function fetchXmlFeedSafe(fetchImpl, url, timeoutMs = 4000) {
+function delayIfRealNetwork(fetchImpl, ms) {
+  if (fetchImpl !== globalThis.fetch || !(ms > 0)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function fetchXmlFeedSafe(fetchImpl, url, timeoutMs = 4000) {
   const started = Date.now();
   if (typeof fetchImpl !== 'function') {
     return {
@@ -3706,46 +4347,84 @@ async function fetchXmlFeedSafe(fetchImpl, url, timeoutMs = 4000) {
       durationMs: 0,
     };
   }
-  try {
-    const signal =
-      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(timeoutMs)
-        : undefined;
-    const resp = await fetchImpl(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
-        'User-Agent': 'SmarterPokerGrowthHarvester/3.0 (+https://smarter.poker)',
-      },
-      ...(signal ? { signal } : {}),
-    });
-    const durationMs = Date.now() - started;
-    if (!resp) {
-      return { ok: false, httpStatus: null, status: 'error', error: 'empty_response', text: '', durationMs };
-    }
-    const httpStatus = Number(resp.status) || (resp.ok ? 200 : 500);
-    if (!resp.ok) {
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const signal =
+        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(timeoutMs)
+          : undefined;
+      const resp = await fetchImpl(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+          'User-Agent': 'SmarterPokerGrowthHarvester/3.0 (+https://smarter.poker)',
+        },
+        ...(signal ? { signal } : {}),
+      });
+      const durationMs = Date.now() - started;
+      if (!resp) {
+        return { ok: false, httpStatus: null, status: 'error', error: 'empty_response', text: '', durationMs };
+      }
+      const httpStatus = Number(resp.status) || (resp.ok ? 200 : 500);
+      if (!resp.ok) {
+        if ((httpStatus === 429 || httpStatus === 503) && attempt === 0) {
+          await delayIfRealNetwork(fetchImpl, 450);
+          continue;
+        }
+        return {
+          ok: false,
+          httpStatus,
+          status:
+            httpStatus === 403
+              ? 'blocked_403'
+              : httpStatus === 404
+                ? 'not_found_404'
+                : httpStatus === 429
+                  ? 'rate_limited_429'
+                  : 'error',
+          error: `http_${httpStatus}`,
+          text: '',
+          durationMs,
+        };
+      }
+      const text = String((typeof resp.text === 'function' ? await resp.text() : '') || '');
+      const trimmed = text.trimStart();
+      if (/^(?:<!doctype\s+html\b|<html\b)/i.test(trimmed)) {
+        return {
+          ok: false,
+          httpStatus,
+          status: 'invalid_html_response',
+          error: 'invalid_html_response',
+          text: '',
+          durationMs,
+        };
+      }
+      return { ok: true, httpStatus, status: 'ok', error: null, text, durationMs };
+    } catch (err) {
+      if (attempt === 0 && /429|503/.test(String(err?.message || ''))) {
+        await delayIfRealNetwork(fetchImpl, 450);
+        continue;
+      }
       return {
         ok: false,
-        httpStatus,
-        status: httpStatus === 403 ? 'blocked_403' : httpStatus === 404 ? 'not_found_404' : 'error',
-        error: `http_${httpStatus}`,
+        httpStatus: null,
+        status: 'error',
+        error: String(err?.message || 'fetch_failed').slice(0, 160),
         text: '',
-        durationMs,
+        durationMs: Date.now() - started,
       };
     }
-    const text = typeof resp.text === 'function' ? await resp.text() : '';
-    return { ok: true, httpStatus, status: 'ok', error: null, text: String(text || ''), durationMs };
-  } catch (err) {
-    return {
-      ok: false,
-      httpStatus: null,
-      status: 'error',
-      error: String(err?.message || 'fetch_failed').slice(0, 160),
-      text: '',
-      durationMs: Date.now() - started,
-    };
   }
+
+  return {
+    ok: false,
+    httpStatus: null,
+    status: 'error',
+    error: 'fetch_exhausted',
+    text: '',
+    durationMs: Date.now() - started,
+  };
 }
 
 function buildHarvestedLeadRecord({
@@ -3761,16 +4440,19 @@ function buildHarvestedLeadRecord({
   searchQuery,
   publishedAt = null,
   referenceDate = new Date(),
+  venueIndex = null,
 }) {
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   const dbVertical = toDbGrowthVertical(vertical);
   const dbPlatform = toDbSocialPlatform(platform);
   const dbSourceKind = toDbSocialSourceKind(sourceKind);
   const normalizedHandle = normalizeHandle(authorHandle);
+  const geo = extractGeoFromPokerText(rawText, venueIndex);
   const { whaleScore, leadTier, urgencyTier } = scoreSocialLead({
     vertical: dbVertical,
     rawText,
     quoteProblem,
+    matchedVenueSlug: geo.matched_venue_slug,
     publishedAt,
     referenceDate: refDate,
   });
@@ -3784,6 +4466,9 @@ function buildHarvestedLeadRecord({
     vertical: dbVertical,
     language: 'en',
     quoteProblem,
+    city: geo.city || '',
+    matchedVenueName: geo.matched_venue_name || '',
+    matchedVenueSlug: geo.matched_venue_slug || '',
     refCode,
   });
   const urgency = detectSocialLeadUrgency({
@@ -3809,6 +4494,10 @@ function buildHarvestedLeadRecord({
     whale_score: whaleScore,
     lead_tier: leadTier,
     urgency_tier: urgencyTier || urgency.urgencyTier,
+    city: geo.city,
+    state: geo.state,
+    matched_venue_slug: geo.matched_venue_slug,
+    matched_venue_name: geo.matched_venue_name,
     event_month: eventMonth ?? null,
     next_anniversary_remind_at: nextAnniversaryRemindAt ?? null,
     search_query: searchQuery,
@@ -3833,6 +4522,7 @@ export async function harvestPublicNewsOrganizerLeads({
   timeoutMs = 4000,
   referenceDate = new Date(),
   queries = NEWS_ORGANIZER_HARVEST_QUERIES,
+  venueIndex = null,
 } = {}) {
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   const nowIso = refDate.toISOString();
@@ -3842,11 +4532,22 @@ export async function harvestPublicNewsOrganizerLeads({
   const providers = [
     {
       platform: 'google_news',
+      sequential: true,
+      resolveQuery: (spec) => String(spec?.query || '').trim(),
       buildUrl: (q) =>
         `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`,
     },
     {
       platform: 'bing_news',
+      sequential: false,
+      resolveQuery: (spec) =>
+        String(
+          spec?.bingQuery ||
+            String(spec?.query || '')
+              .replace(/\s+OR\s+/gi, ' ')
+              .replace(/"/g, '')
+              .replace(/\s+/g, ' ')
+        ).trim(),
       buildUrl: (q) =>
         `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`,
     },
@@ -3885,35 +4586,59 @@ export async function harvestPublicNewsOrganizerLeads({
   await Promise.all(
     providers.map(async (provider) => {
       const t0 = Date.now();
-      const results = await Promise.all(
-        querySpecs.map(async (spec) => {
-          const url = provider.buildUrl(spec.query);
+      const results = [];
+      if (provider.sequential) {
+        for (let i = 0; i < querySpecs.length; i += 1) {
+          if (i > 0) await delayIfRealNetwork(fetchImpl, 280);
+          const spec = querySpecs[i];
+          const qStr = provider.resolveQuery(spec);
+          const url = provider.buildUrl(qStr);
           const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
-          return { spec, meta };
-        })
-      );
+          results.push({ spec, qStr, meta });
+        }
+      } else {
+        const batch = await Promise.all(
+          querySpecs.map(async (spec) => {
+            const qStr = provider.resolveQuery(spec);
+            const url = provider.buildUrl(qStr);
+            const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
+            return { spec, qStr, meta };
+          })
+        );
+        results.push(...batch);
+      }
 
       let anyOk = false;
       let any403 = false;
       let firstError = null;
-      let lastHttpStatus = null;
+      let lastOkHttpStatus = null;
+      let lastErrHttpStatus = null;
       const metric = telemetry[provider.platform];
 
-      for (const { spec, meta } of results) {
-        if (meta.httpStatus !== null) lastHttpStatus = meta.httpStatus;
-        if (meta.ok) anyOk = true;
-        else if (meta.status === 'blocked_403') any403 = true;
-        else if (meta.error && !firstError) firstError = meta.error;
+      for (const { spec, qStr, meta } of results) {
+        if (meta.ok) {
+          anyOk = true;
+          lastOkHttpStatus = meta.httpStatus || 200;
+        } else {
+          if (meta.httpStatus !== null) lastErrHttpStatus = meta.httpStatus;
+          if (meta.status === 'blocked_403') any403 = true;
+          else if (meta.error && !firstError) firstError = meta.error;
+        }
 
         const items = meta.ok && meta.text ? parsePublicFeedXmlItems(meta.text, 15) : [];
         metric.fetched += items.length;
 
         for (const item of items) {
-          const rawText = [item.title, item.description]
-            .filter(Boolean)
-            .join('. ')
-            .trim()
-            .slice(0, 4000);
+          const titleSourceMatch = /\s+-\s+([A-Za-z0-9 .&'/-]{2,50})$/.exec(item.title || '');
+          const publisherName =
+            item.author ||
+            (titleSourceMatch ? titleSourceMatch[1].trim() : '') ||
+            `${provider.platform}_${spec.defaultVertical}`;
+          const rawText = combineFeedTitleAndDescription(
+            item.title,
+            item.description,
+            publisherName
+          ).slice(0, 4000);
           if (
             !rawText ||
             isNonPokerHarvestNoise(rawText) ||
@@ -3921,7 +4646,7 @@ export async function harvestPublicNewsOrganizerLeads({
           ) {
             continue;
           }
-          const postUrl = sanitizeHttpUrl(item.link, 500);
+          const postUrl = unwrapHarvestFeedLink(item.link);
           if (!postUrl) continue;
 
           const span = extractVerbatimHarvestQuote(rawText);
@@ -3929,11 +4654,6 @@ export async function harvestPublicNewsOrganizerLeads({
           const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
           if (!quoteCheck.ok) continue;
 
-          const titleSourceMatch = /\s+-\s+([A-Za-z0-9 .&'/-]{2,50})$/.exec(item.title || '');
-          const publisherName =
-            item.author ||
-            (titleSourceMatch ? titleSourceMatch[1].trim() : '') ||
-            `${provider.platform}_${spec.defaultVertical}`;
           const normalizedHandle = normalizeHandle(publisherName);
           const dedupKey = `${provider.platform}|${normalizedHandle}|${postUrl}`;
           if (seenKeys.has(dedupKey)) continue;
@@ -3951,9 +4671,10 @@ export async function harvestPublicNewsOrganizerLeads({
               rawText,
               quoteProblem: quoteCheck.verified.problem,
               whyFit: `${provider.platform === 'google_news' ? 'Google News' : 'Bing News'} organizer event signal for ${vertical}`,
-              searchQuery: `${provider.platform}:${spec.query}`.slice(0, 160),
+              searchQuery: `${provider.platform}:${qStr}`.slice(0, 160),
               publishedAt: item.pubDate || null,
               referenceDate: refDate,
+              venueIndex,
             })
           );
           metric.accepted += 1;
@@ -3963,7 +4684,7 @@ export async function harvestPublicNewsOrganizerLeads({
       metric.durationMs = Date.now() - t0;
       metric.count = metric.accepted;
       metric.yield = metric.accepted;
-      metric.httpStatus = lastHttpStatus;
+      metric.httpStatus = anyOk ? lastOkHttpStatus || 200 : lastErrHttpStatus;
       metric.status = anyOk ? 'ok' : any403 ? 'blocked_403' : 'error';
       metric.lastSuccessAt = anyOk ? nowIso : null;
       metric.error = anyOk ? null : firstError || `${provider.platform}_unavailable`;
@@ -3984,6 +4705,7 @@ export async function harvestPublicCreatorYoutubeLeads({
   timeoutMs = 4000,
   referenceDate = new Date(),
   channels = CREATOR_YOUTUBE_HARVEST_CHANNELS,
+  venueIndex = null,
 } = {}) {
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   const nowIso = refDate.toISOString();
@@ -3992,23 +4714,55 @@ export async function harvestPublicCreatorYoutubeLeads({
     Array.isArray(channels) && channels.length > 0 ? channels : CREATOR_YOUTUBE_HARVEST_CHANNELS;
 
   const t0 = Date.now();
-  const feedResults = await Promise.all(
-    channelList.map(async (channel) => {
-      const explicitFeedUrl = typeof channel?.feedUrl === 'string' ? channel.feedUrl.trim() : '';
-      const channelId = String(channel?.channelId || '').trim();
-      if (!explicitFeedUrl && !channelId) {
-        return {
-          channel,
-          meta: { ok: false, httpStatus: null, status: 'error', error: 'missing_channel_id', text: '', durationMs: 0 },
-        };
+  const googleChannels = [];
+  const otherChannels = [];
+  for (const ch of channelList) {
+    const u = typeof ch?.feedUrl === 'string' ? ch.feedUrl.trim() : '';
+    if (u.includes('news.google.com')) googleChannels.push(ch);
+    else otherChannels.push(ch);
+  }
+
+  const runSingleChannel = async (channel) => {
+    const explicitFeedUrl = typeof channel?.feedUrl === 'string' ? channel.feedUrl.trim() : '';
+    const channelId = String(channel?.channelId || '').trim();
+    const isRealUcId = /^UC[A-Za-z0-9_-]{20,}$/.test(channelId);
+    if (!explicitFeedUrl && !isRealUcId) {
+      return {
+        channel,
+        meta: {
+          ok: false,
+          httpStatus: null,
+          status: 'error',
+          error: 'missing_valid_youtube_channel_id',
+          text: '',
+          durationMs: 0,
+        },
+      };
+    }
+    const url =
+      explicitFeedUrl ||
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
+    const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
+    return { channel, meta };
+  };
+
+  const [pacedGoogleResults, parallelOtherResults] = await Promise.all([
+    (async () => {
+      const out = [];
+      for (let i = 0; i < googleChannels.length; i += 1) {
+        if (i > 0) await delayIfRealNetwork(fetchImpl, 280);
+        out.push(await runSingleChannel(googleChannels[i]));
       }
-      const url =
-        explicitFeedUrl ||
-        `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
-      const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
-      return { channel, meta };
-    })
-  );
+      return out;
+    })(),
+    Promise.all(otherChannels.map(runSingleChannel)),
+  ]);
+
+  const resultByChannel = new Map();
+  for (const r of [...pacedGoogleResults, ...parallelOtherResults]) {
+    resultByChannel.set(r.channel, r);
+  }
+  const feedResults = channelList.map((ch) => resultByChannel.get(ch)).filter(Boolean);
 
   const metric = {
     fetched: 0,
@@ -4031,6 +4785,8 @@ export async function harvestPublicCreatorYoutubeLeads({
   let anyOk = false;
   let any403 = false;
   let firstError = null;
+  let lastOkHttpStatus = null;
+  let lastErrHttpStatus = null;
 
   for (const { channel, meta } of feedResults) {
     channelStatuses.push({
@@ -4042,29 +4798,33 @@ export async function harvestPublicCreatorYoutubeLeads({
       error: meta.error,
       durationMs: meta.durationMs,
     });
-    if (meta.httpStatus !== null && (metric.httpStatus === null || meta.ok)) {
-      metric.httpStatus = meta.httpStatus;
-    }
     if (meta.ok) {
       anyOk = true;
       metric.channelsOk += 1;
-    } else if (meta.status === 'blocked_403') {
-      any403 = true;
-    } else if (meta.error && !firstError) {
-      firstError = meta.error;
+      lastOkHttpStatus = meta.httpStatus || 200;
+    } else {
+      if (meta.httpStatus !== null) lastErrHttpStatus = meta.httpStatus;
+      if (meta.status === 'blocked_403') any403 = true;
+      else if (meta.error && !firstError) firstError = meta.error;
     }
 
     const items = meta.ok && meta.text ? parsePublicFeedXmlItems(meta.text, 6) : [];
     metric.fetched += items.length;
 
     for (const item of items) {
-      const rawText = [item.title, item.description]
-        .filter(Boolean)
-        .join('. ')
-        .trim()
-        .slice(0, 4000);
-      if (!rawText || isNonPokerHarvestNoise(rawText)) continue;
-      const postUrl = sanitizeHttpUrl(item.link, 500);
+      const rawText = combineFeedTitleAndDescription(
+        item.title,
+        item.description,
+        item.author || channel?.displayName || ''
+      ).slice(0, 4000);
+      if (
+        !rawText ||
+        isNonPokerHarvestNoise(rawText) ||
+        !HARVEST_GENUINE_POKER_SIGNAL_RE.test(rawText)
+      ) {
+        continue;
+      }
+      const postUrl = unwrapHarvestFeedLink(item.link);
       if (!postUrl) continue;
 
       const span = extractVerbatimHarvestQuote(rawText);
@@ -4082,12 +4842,20 @@ export async function harvestPublicCreatorYoutubeLeads({
       if (seenKeys.has(dedupKey)) continue;
       seenKeys.add(dedupKey);
 
+      const cleanChannelId = String(channel?.channelId || '').trim();
+      const isRealYoutubeUcId = /^UC[A-Za-z0-9_-]{20,}$/.test(cleanChannelId);
+      let postOrigin = '';
+      try {
+        postOrigin = new URL(postUrl).origin;
+      } catch {
+        postOrigin = '';
+      }
       const authorUrl =
         sanitizeHttpUrl(
           item.authorUri ||
-            (channel?.channelId
-              ? `https://www.youtube.com/channel/${encodeURIComponent(channel.channelId)}`
-              : ''),
+            (isRealYoutubeUcId
+              ? `https://www.youtube.com/channel/${encodeURIComponent(cleanChannelId)}`
+              : postOrigin),
           300
         ) || null;
 
@@ -4102,9 +4870,10 @@ export async function harvestPublicCreatorYoutubeLeads({
           rawText,
           quoteProblem: quoteCheck.verified.problem,
           whyFit: `Public YouTube poker creator upload (${channel?.displayName || authorHandle}) eligible for viewer freeroll & stream blind clock partnership`,
-          searchQuery: `youtube_atom:${channel?.channelId || authorHandle}`.slice(0, 160),
+          searchQuery: `youtube_atom:${cleanChannelId || authorHandle}`.slice(0, 160),
           publishedAt: item.pubDate || null,
           referenceDate: refDate,
+          venueIndex,
         })
       );
       metric.accepted += 1;
@@ -4114,6 +4883,7 @@ export async function harvestPublicCreatorYoutubeLeads({
   metric.durationMs = Date.now() - t0;
   metric.count = metric.accepted;
   metric.yield = metric.accepted;
+  metric.httpStatus = anyOk ? lastOkHttpStatus || 200 : lastErrHttpStatus;
   metric.status = anyOk ? 'ok' : any403 ? 'blocked_403' : 'error';
   metric.lastSuccessAt = anyOk ? nowIso : null;
   metric.error = anyOk ? null : firstError || 'youtube_feeds_unavailable';

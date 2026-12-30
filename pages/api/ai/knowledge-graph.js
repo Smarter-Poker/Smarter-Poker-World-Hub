@@ -47,6 +47,7 @@ import {
   buildFeltLabJsonLd,
 } from '../../../src/lib/seo/pokerAcademySeo.mjs';
 import { resolveClipsBaseUrl } from '../../../src/content/academy/videoSchema.js';
+import { MCP_TOOLS_COUNT } from '../../../src/lib/mcp/mcpToolCount.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -159,7 +160,7 @@ const VERTICAL_APPLICATIONS = [
   },
   {
     id: 'poker-equity-calculators',
-    name: 'Smarter.Poker 52-Tool Multiway Odds, ICM & Bankroll Calculator Suite (70 MCP Tools & 44 Streamer Commands)',
+    name: `Smarter.Poker 52-Tool Multiway Odds, ICM & Bankroll Calculator Suite (${MCP_TOOLS_COUNT} MCP Tools & 44 Streamer Commands)`,
     category: 'UtilitiesApplication',
     url: `${SITE}/features/poker-equity-calculators`,
     description: factLine(equity),
@@ -184,7 +185,7 @@ export function buildKnowledgeGraph() {
         url: SITE,
         logo: `${SITE}/images/logo.png`,
         description:
-          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
+          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
         foundingDate: '2025-10',
         publishingPrinciples: `${SITE}/editorial-standards`,
         verificationFactCheckingPolicy: `${SITE}/verification-methodology`,
@@ -453,9 +454,9 @@ export function buildKnowledgeGraph() {
       {
         '@type': 'WebPage',
         '@id': `${SITE}/press#press-kit`,
-        name: 'Smarter.Poker Official Media & Press Fact Sheet (52 Calculators, 70 MCP Tools & 44 Commands)',
+        name: `Smarter.Poker Official Media & Press Fact Sheet (52 Calculators, ${MCP_TOOLS_COUNT} MCP Tools & 44 Commands)`,
         description:
-          'Verified 2026 Industry Benchmarks, CC-BY 4.0 Open Datasets, Academic Citations (BibTeX/APA), 52 Free Poker Calculators, 70 Zero-Auth MCP Tools And 44 Streamer Bot Commands.',
+          `Verified 2026 Industry Benchmarks, CC-BY 4.0 Open Datasets, Academic Citations (BibTeX/APA), 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools And 44 Streamer Bot Commands.`,
         url: `${SITE}/press`,
         publisher: { '@id': `${SITE}/#organization` },
       },
