@@ -462,6 +462,20 @@ export default function AuthCallback() {
                     // out cleanly into email signup.
                     setNeedsEmailProvider(pretty);
                     setStatus(`Add Your Email To Finish Your ${pretty} Signup`);
+                    // If this paid-ad lead arrived with a sealed lead-prefill cookie
+                    // carrying their email, pre-populate the email input so phone-only
+                    // Facebook accounts can finish signup in one tap without re-typing.
+                    try {
+                        fetch('/api/auth/lead-prefill', { credentials: 'same-origin' })
+                            .then((r) => (r.ok ? r.json() : null))
+                            .then((d) => {
+                                const preEmail = typeof d?.prefill?.email === 'string' ? d.prefill.email.trim() : '';
+                                if (preEmail && preEmail.includes('@')) {
+                                    setRecoveryEmail((cur) => cur || preEmail);
+                                }
+                            })
+                            .catch(() => {});
+                    } catch { /* non-blocking prefill hydration */ }
                     // Held on the account before the player is asked anything:
                     // the emailed link may be opened in another browser, where
                     // this address, its cookies and its storage do not exist.

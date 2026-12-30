@@ -488,6 +488,12 @@ export function isOwnerActionAttentionItem(it) {
     return /anthropic|credit balance|renewal|stripe|manual review|dispute|promo wallet/i.test(title);
 }
 
+export function isBusinessOpsAttentionItem(it) {
+    if (!it || typeof it !== 'object') return false;
+    const rule = String(it.rule || '').toLowerCase();
+    return rule === 'commander_room_health' || rule === 'invoices_overdue';
+}
+
 export function attentionHtml(digest) {
     const items = digest.attention || [];
     if (!items.length) {
@@ -497,7 +503,8 @@ export function attentionHtml(digest) {
     const openItems = items.filter((it) => it.status !== 'fixed');
     const fixedItems = items.filter((it) => it.status === 'fixed');
     const ownerActionItems = openItems.filter(isOwnerActionAttentionItem);
-    const fleetItems = openItems.filter((it) => !isOwnerActionAttentionItem(it));
+    const businessOpsItems = openItems.filter((it) => !isOwnerActionAttentionItem(it) && isBusinessOpsAttentionItem(it));
+    const fleetItems = openItems.filter((it) => !isOwnerActionAttentionItem(it) && !isBusinessOpsAttentionItem(it));
     const allFixed = openItems.length === 0 && fixedItems.length > 0;
     const borderColor = allFixed ? C.green : C.red;
     const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
@@ -519,14 +526,26 @@ export function attentionHtml(digest) {
     const subhead = (label, color) => `<tr><td style="padding:8px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${color};">${esc(label)}</td></tr>`;
     let list = '';
     if (openItems.length) {
-        if (ownerActionItems.length && fleetItems.length) {
-            list += subhead(`Requires Owner Action (${ownerActionItems.length})`, C.red)
-                + ownerActionItems.map(renderItem).join('')
-                + subhead(`Tracked by System & Fleet (${fleetItems.length})`, C.amber)
-                + fleetItems.map(renderItem).join('');
+        const hasBuckets = [ownerActionItems.length > 0, fleetItems.length > 0, businessOpsItems.length > 0].filter(Boolean).length > 1;
+        if (hasBuckets) {
+            if (ownerActionItems.length) {
+                list += subhead(`Requires Owner Action (${ownerActionItems.length})`, C.red)
+                    + ownerActionItems.map(renderItem).join('');
+            }
+            if (fleetItems.length) {
+                list += subhead(`Tracked by System & Fleet (${fleetItems.length})`, C.amber)
+                    + fleetItems.map(renderItem).join('');
+            }
+            if (businessOpsItems.length) {
+                list += subhead(`Business & Room Ops (${businessOpsItems.length})`, C.muted)
+                    + businessOpsItems.map(renderItem).join('');
+            }
         } else if (ownerActionItems.length) {
             list += subhead(`Requires Owner Action (${ownerActionItems.length})`, C.red)
                 + ownerActionItems.map(renderItem).join('');
+        } else if (businessOpsItems.length) {
+            list += subhead(`Business & Room Ops (${businessOpsItems.length})`, C.muted)
+                + businessOpsItems.map(renderItem).join('');
         } else if (fixedItems.length) {
             list += subhead(`Still Open (${openItems.length})`, C.amber)
                 + openItems.map(renderItem).join('');

@@ -67,7 +67,7 @@ export const SENSITIVE_VERCEL_EVENTS = [
   /^login-connection-/, /^unlink-login-connection$/, /^sso-login$/, /^saml-/, /^admin-saml-/,
   /^access-group-/, /^project-member-/, /^edge-config-token-/, /^global-config-token-/,
   /^connect-(import-tokens|revoke-all-tokens|create-connector)$/, /^vercel-app-tokens-revoked$/,
-  /^password-protection-disabled$/, /^env-variable-read/, /^storage-access-token-set$/,
+  /^password-protection-disabled$/, /^env-variable-read(?!:cli:env:ls$)/, /^storage-access-token-set$/,
 ];
 export const isSensitiveVercelEvent = (type) => SENSITIVE_VERCEL_EVENTS.some((re) => re.test(String(type || '')));
 
