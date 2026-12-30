@@ -251,16 +251,8 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
             throw new Error('Authentication required. Please sign in and try again.');
         }
 
-        // Convert photo to base64 with proper error handling
-        const reader = new FileReader();
-        const photoBase64 = await new Promise((resolve, reject) => {
-            reader.onload = (e) => resolve(e.target.result);
-            reader.onerror = (e) => reject(new Error('Failed to read photo file'));
-            reader.onabort = () => reject(new Error('Photo read was aborted'));
-            reader.readAsDataURL(photoFile);
-        });
-
-
+        const { avatarPhotoData } = await import('../lib/avatars/avatarPhotoData.mjs');
+        const photoBase64 = await avatarPhotoData(photoFile);
 
         // Call API for image-to-image generation with a 90 second timeout
         const controller = new AbortController();

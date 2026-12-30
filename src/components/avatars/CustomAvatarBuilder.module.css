@@ -15,3 +15,8 @@
 .ideas button { font-size:14px; padding:6px 1px 9px; }
 .ideas img, .actions img { width:100%; height:clamp(56px,11dvh,104px); display:block; object-fit:contain; margin:0 auto 6px; }
 .preview { display:block; margin:auto; object-fit:contain; width:100%; height:clamp(100px,28dvh,276px); }
+
+.versions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.versions button { padding: 2px; min-width: 0; }
+.versions button[aria-pressed='true'] { outline: 2px solid #f5d28b; }
+.versions img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }

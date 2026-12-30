@@ -118,3 +118,42 @@ test('selecting a custom portrait unmounts previous pixels and reuses the origin
   assert.equal(current().props.loading,'eager');
   assert.equal(view.root.findAllByType('img').find(el=>el.props.alt==='Active Custom Avatar').props.unoptimized,true);
 });
+
+test('regenerating keeps the earlier portrait, and choosing it saves that one', async t => {
+  const urls = ['https://fixture.invalid/one.png', 'https://fixture.invalid/two.png'];
+  let made = 0, sent;
+  const Builder = mountComponent('src/components/avatars/CustomAvatarBuilder.jsx', {
+    'react-dom': {createPortal:node=>node},
+    AvatarContext:{useAvatar:()=>({user:{id:'player'},refreshAvatar:async()=>{},
+      createCustomAvatar:async()=>({success:true,imageUrl:urls[made++]})})},
+    'avatar-service':{getCustomAvatarGallery:async()=>[]},
+    'avatarImageModelSlotGuard.mjs':{},'customPortraitStyle.mjs':{customPortraitStyle:()=>({})},
+    authUtils:{getFreshAccessToken:async()=>'fixture'}, broadcastSync:{broadcastSync(){}},
+    FeatureGatePopup:{useFeatureGate:()=>({isVip:true,hasAccess:true,guardAction:fn=>fn()})},
+    VipKit:{VipDialog:({children})=>children},'CustomAvatarBuilder.module.css':{},
+  }, async (_path,init)=>{ sent=JSON.parse(init.body).imageUrl; return Response.json({success:true,avatar:{id:'new',image_url:sent}}); });
+  let view;
+  await act(async()=>{view=create(React.createElement(Builder));});
+  t.after(()=>act(()=>view.unmount()));
+  const find = text=>view.root.findAllByType('button').find(el=>el.children.includes(text));
+  const portrait = () => view.root.findByProps({alt:'Generated Poker Avatar'});
+  await act(async()=>view.root.findByType('textarea').props.onChange({target:{value:'a fox'}}));
+  await act(async()=>{ find('Generate Avatar').props.onClick(); });
+  await act(async()=>{ find('Regenerate').props.onClick(); });
+  assert.equal(portrait().props.src, urls[1]);
+  await act(async()=>view.root.findByProps({'aria-label':'Portrait 1'}).props.onClick());
+  assert.equal(portrait().props.src, urls[0]);
+  await act(async()=>find('Change Description').props.onClick());
+  await act(async()=>find('Back To Your Portraits').props.onClick());
+  await act(async()=>view.root.findByProps({'aria-label':'Portrait 1'}).props.onClick());
+  await act(async()=>portrait().props.onLoad());
+  await act(async()=>{ find('Save And Use In Arena').props.onClick(); });
+  assert.equal(sent, urls[0]);
+});
+
+test('a large phone photo is shrunk to a JPEG before it is sent', () => {
+  const service = readFileSync('src/services/avatar-service.js','utf8');
+  assert.match(service,/photoBase64 = await avatarPhotoData\(photoFile\)/);
+  assert.doesNotMatch(service,/readAsDataURL\(photoFile\)/);
+  assert.doesNotMatch(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx','utf8'),/3 \* 1024 \* 1024/);
+});
