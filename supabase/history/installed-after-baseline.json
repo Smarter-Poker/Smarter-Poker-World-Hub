@@ -3699,6 +3699,12 @@
       "installedName": "pnm_game_history_metrics"
     },
     {
+      "path": "supabase/migrations/20261230190542_poker_growth_autonomous_outreach_phase12.sql",
+      "sha256": "1787a6235d45fd2f0213d50593da27b4b369f3b15e8a62f08ba775df12ee84ed",
+      "installedVersion": "20261230190542",
+      "installedName": "poker_growth_autonomous_outreach_phase12"
+    },
+    {
       "path": "supabase/migrations/20261230200500_pnm_event_only_hours.sql",
       "sha256": "3a431759a33c7fa8173cfaabfd3ea52ce15ef6696d6b2471ecb2cb0c47c3f786",
       "installedVersion": "20261230200534",
