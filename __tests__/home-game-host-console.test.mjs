@@ -426,6 +426,7 @@ test('planner shows the room wall time and stops street addresses before sharing
   const Planner = load('src/components/home-games/HomePlanner.jsx', {
     useHomeAccount: { useHomeAccount: () => 'owner' },
     'memberPrivacy.mjs': await import('../src/lib/home-games/memberPrivacy.mjs'),
+    'hostSupplies.mjs': await import('../src/lib/home-games/hostSupplies.mjs'),
     plannerRpc: { planner }, HomeGameLineup: { listenToLineup: () => nothing },
   }, { window: observer, document: observer, navigator: { onLine: true }, setInterval: nothing, clearInterval: nothing,
     FormData: class { constructor(values) { return Object.entries(values); } } }).default;

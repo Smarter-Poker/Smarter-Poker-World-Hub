@@ -129,7 +129,7 @@ function MemberRow({ member, isHost, isOwnerViewing, reliability, onApprove, onR
 }
 
 export default function MembersTab({
-  id, group, pendingMembers, approvedMembers, currentUserId, isGroupStaff, router, fetchData, requestAction,
+  id, group, pendingMembers, approvedMembers, currentUserId, isGroupStaff, router, fetchData, requestAction, onScheduleDraft,
 }) {
   const isOwnerViewing = Boolean(currentUserId && group?.owner_id && currentUserId === group.owner_id);
   const handleStartDm = (userId) => startDirectMessage(id, userId, router);
@@ -215,6 +215,7 @@ export default function MembersTab({
 
   const [reliabilityByUser, setReliabilityByUser] = useState({});
   const [visibleCount, setVisibleCount] = useState(50);
+  const [pasted, setPasted] = useState(null);
 
   useEffect(() => {
     if (!isGroupStaff || !id) return undefined;
@@ -231,9 +232,10 @@ export default function MembersTab({
   return (
     <div className="space-y-4">
       {isGroupStaff && <MembershipCheck key={id+currentUserId} groupId={id} members={approvedMembers}/>}
-      {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id}/> }
-      {isGroupStaff && <HostRosterPhase3Tools groupId={id} groupCity={group?.city || ''} groupState={group?.state || ''} members={approvedMembers} isStaff={Boolean(isGroupStaff)} />}
-      <HomeCommunity groupId={id} userId={currentUserId} manage />
+      {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id} pasted={pasted}/> }
+      {isGroupStaff && <HostRosterPhase3Tools groupId={id} groupCity={group?.city || ''} groupState={group?.state || ''} members={approvedMembers} isStaff={Boolean(isGroupStaff)}
+        requestAction={requestAction} onImportNames={(text) => setPasted({ text })} />}
+      <HomeCommunity groupId={id} userId={currentUserId} manage onScheduleDraft={onScheduleDraft} />
       {pendingMembers.length > 0 && (
         <div className="cmd-panel">
           <div className="p-4 border-b border-[#445E77]">

@@ -8,11 +8,12 @@ import { getLocalDateKey, nextGameDate } from '../../../lib/home-games/playerSch
 import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
 import { venueTimeZone, scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import { registrationDeadline, suggestedNights, savedScheduleMatches, eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
+import { applyScheduleDraft, mentionsTournament } from '../../../lib/home-games/scheduleDraft.mjs';
 import { makeIdemKey } from './requests';
 
 // The manage page keeps this mounted after it is first opened, so a game the
 // host started typing is still here when they close the dialog and come back.
-export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview, group, events }) {
+export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview, group, events, initialDraft = null }) {
   const zone = scheduleTimeZoneForVenue(group);
   const areaZone = venueTimeZone({state: group?.state});
   const needsReview = areaZone && areaZone !== zone;
@@ -69,6 +70,16 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
       setMinDate(getLocalDateKey(zone));
     }
   }, [isOpen, zone, group?.id, areaZone]);
+  // A draft from JARVIS, a poll or an earlier game fills the form once. Opening
+  // the form again keeps what the host typed since.
+  const usedDraft = useRef(null);
+  const [draftFrom, setDraftFrom] = useState(null);
+  useEffect(() => {
+    if (!isOpen || !initialDraft || review || usedDraft.current === initialDraft) return;
+    usedDraft.current = initialDraft;
+    setDraftFrom(initialDraft);
+    setEventData(old => applyScheduleDraft(old, initialDraft, getLocalDateKey(zone)));
+  }, [isOpen, initialDraft, review, zone]);
   const deadline = registrationDeadline(eventData,zone);
   // Transport failures and throttling can follow a committed write. Keep the
   // operation key, and require schedule review before risking another write.
@@ -127,6 +138,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
       if (created) {
         idemKeyRef.current = makeIdemKey();
         setEventData(previous => ({ ...previous, scheduled_date: '' }));
+        setDraftFrom(null);
         if (data.host_seat_confirmed === false) toast.warning('Game Saved. Check Your Host Seat On The Roster.', 8000);
         onClose();
         onSubmit?.(data.event);
@@ -183,6 +195,11 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
         </div>}
         <fieldset className="min-w-0 p-4 space-y-4" disabled={submitting || !!review}>
           <p className="text-sm text-[#C9E4FF]">Room Time Zone · {zone}. Players Contact You Directly For The Address. Keep It Out Of Game Notes And Templates.</p>
+          {draftFrom && <div role="status" className="rounded-xl border border-[#6694BF] bg-[#0B1C34] p-3 text-sm text-white">
+            <p>{draftFrom.source}{draftFrom.text ? ' · ' + draftFrom.text : ''}</p>
+            <p>Check Every Field. Details That Were Not Stated Keep Your Usual Settings.</p>
+            {mentionsTournament(draftFrom.text) && <p>This Form Schedules Cash Games. Use The Tournaments Tab For A Tournament.</p>}
+          </div>}
           {needsReview && <div className="rounded-xl border border-[#6694BF] bg-[#0B1C34] p-3 text-white">
             <p role="alert">The Usual Zone For This State Is {areaZone}. Check Settings If The Room Clock Is Wrong.</p>
             <label className="flex items-center gap-2 py-3"><input type="checkbox" checked={confirmedZone===zone}
