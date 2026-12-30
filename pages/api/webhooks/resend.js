@@ -19,6 +19,7 @@ import {
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
 import { notifyOwnerOnInboundGrowthReply } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -342,8 +343,8 @@ export default async function handler(req, res) {
 
             // Mirror bounce/complaint to public.growth_suppressions so the Growth
             // Lead Engine immediately stops contacting bounced or complained addresses
-            // (strictly exempting owner alert email addresses).
-            if (!isOwnerAlertEmail) {
+            // (strictly exempting owner alert email addresses and synthetic CI/E2E probes).
+            if (!isOwnerAlertEmail && !isSyntheticDeliverabilityProbeEmail(email)) {
                 try {
                     const { data: growthSupRows, error: growthSupErr } = await sb
                         .from('growth_suppressions')

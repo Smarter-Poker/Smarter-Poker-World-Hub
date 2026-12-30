@@ -4077,6 +4077,53 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(fivePmRes.bellOk, true);
     assert.equal(fivePmTitles.length, 1);
     assert.match(fivePmTitles[0], /^5 PM Evening Lead Digest:/);
+
+    // 6. Forensic Hardening #146-#149:
+    //    #146: growth_captured_leads insert includes 64-hex SHA-256 capture_token_hash
+    //    #147: non-venue social/web leads keep venue_id = null (never Number(null) === 0)
+    //    #148: platform-wide/synthetic probe bounces never trip Growth circuit breaker, while real Growth bounces do
+    //    #149: editorial/newsroom local-parts (editor@smdp.com) & poker media/training sites (support@pokercoaching.com) are strictly rejected
+    for (const capRow of memTables.growth_captured_leads) {
+      assert.match(
+        String(capRow.capture_token_hash || ''),
+        /^[0-9a-f]{64}$/,
+        'Every auto-scraped growth_captured_leads row must carry a 64-hex SHA-256 capture_token_hash (#146)'
+      );
+    }
+    const venueOutreachRow = memTables.growth_auto_outreach_queue.find((q) => q.venue_id === 4101);
+    const socialOutreachRow = memTables.growth_auto_outreach_queue.find((q) => q.prospect_email === 'events@austinheartgala.org');
+    assert.equal(venueOutreachRow?.venue_id, 4101);
+    assert.equal(
+      socialOutreachRow?.venue_id,
+      null,
+      'Non-venue outreach queue rows must store venue_id = null, never 0 (#147)'
+    );
+
+    assert.equal(engine.isSyntheticDeliverabilityProbeEmail('check_mtt_1794269183080@smarter.poker'), true);
+    assert.equal(engine.isSyntheticDeliverabilityProbeEmail('e2e-p8-qcun31@audit.smarter.poker'), true);
+    assert.equal(engine.isSyntheticDeliverabilityProbeEmail('academy-learner@probe.smarter.poker'), true);
+    assert.equal(engine.isSyntheticDeliverabilityProbeEmail('info@lodgecc.com'), false);
+
+    // Unrelated sitewide growth_suppressions rows do NOT trip Growth circuit breaker
+    memTables.growth_suppressions.push(
+      ...Array.from({ length: 25 }, (_, i) => ({
+        id: `sup_site_${i}`,
+        suppression_type: 'email',
+        normalized_value: `oldnewsletter${i}@gmail.com`,
+        reason: 'resend_bounce',
+        created_at: '2026-12-30T19:00:00.000Z',
+      }))
+    );
+    const cbHealthy = await lifecycle.checkGrowthDeliverabilityCircuitBreaker(memSb, {
+      referenceDate: new Date('2026-12-30T20:15:00.000Z'),
+    });
+    assert.equal(cbHealthy.tripped, false, 'Unrelated sitewide suppressions must not trip Growth circuit breaker (#148)');
+
+    assert.equal(scraper.isEligibleScrapedOutreachEmail('editor@smdp.com', { pageHost: 'smdp.com', sourceMethod: 'mailto' }), false);
+    assert.equal(scraper.isEligibleScrapedOutreachEmail('editor@austindailypress.com', { pageHost: 'austindailypress.com', sourceMethod: 'mailto' }), false);
+    assert.equal(scraper.isEligibleScrapedOutreachEmail('newsroom@miamiherald.com', { pageHost: 'miamiherald.com', sourceMethod: 'mailto' }), false);
+    assert.equal(scraper.isEligibleScrapedOutreachEmail('support@pokercoaching.com', { pageHost: 'cardplayer.pokercoaching.com', sourceMethod: 'mailto' }), false);
+    assert.equal(scraper.isEligibleScrapedOutreachEmail('info@lodgecc.com', { pageHost: 'thelodgepokerclub.com', sourceMethod: 'cfemail' }), true);
   } finally {
     if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
     else process.env.RESEND_API_KEY = prevResendKey;
