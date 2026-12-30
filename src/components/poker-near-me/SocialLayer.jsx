@@ -328,6 +328,7 @@ function AccountSocialLayer({ userId, userLocation, venues = [], authToken, requ
     );
 
     const inviteFriends = async () => {
+        if (typeof requireOnline === 'function' && !requireOnline()) return;
         const revision = ++inviteRevision.current;
         if (typeof navigator.share === 'function') {
             try {
@@ -342,7 +343,8 @@ function AccountSocialLayer({ userId, userLocation, venues = [], authToken, requ
         }
     };
 
-    const copyInviteLink = async venueId => {
+    const copyInviteLink = async (venueId) => {
+        if (typeof requireOnline === 'function' && !requireOnline()) return;
         const revision = ++inviteRevision.current;
         const link = generateInviteLink(venueId);
         try {

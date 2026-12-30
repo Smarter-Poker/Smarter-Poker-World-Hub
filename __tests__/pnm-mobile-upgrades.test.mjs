@@ -128,6 +128,7 @@ test('every mutation is guarded by the online check and the primary taps have a 
   assert.match(report, /const handleSubmit = async \(e\) => \{\s*e\.preventDefault\(\);\s*if \(!requireOnlineNow\(toast\)\) return;/, 'report is guarded');
   const social = read(`${COMPONENT_DIR}/SocialLayer.jsx`);
   assert.match(social, /const copyInviteLink = async \(venueId\) => \{\s*if \(typeof requireOnline === 'function' && !requireOnline\(\)\) return;/, 'invite is guarded');
+  assert.match(social, /const inviteFriends = async \(\) => \{\s*if \(typeof requireOnline === 'function' && !requireOnline\(\)\) return;/, 'native share is guarded');
 });
 
 test('every overlay the pages open is a back-gesture sheet with a 44px close', () => {
