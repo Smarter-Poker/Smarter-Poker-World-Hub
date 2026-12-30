@@ -43,6 +43,11 @@ import { useVipOfferSeen } from '../../src/lib/store/vipOfferSeen';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_VERSION } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
+import {
+  VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  shouldAutoRetryVipCheckout,
+  waitForCheckoutRetry,
+} from '../../src/lib/store/vipCheckoutRetry.mjs';
 import { vipCheckoutAnalytics } from '../../src/lib/store/vipCheckoutAnalytics.mjs';
 import {
   normalizeVerifiedDiamondPackages,
@@ -2334,30 +2339,39 @@ export default function DiamondStorePage({
         // The amount due today: $1 when the $1 terms were the terms reviewed.
         ...vipCheckoutAnalytics(plan, introReviewed),
       });
-      const response = await boundedCommerceFetch('/api/store/create-checkout-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authorization.accessToken}`,
-          'X-Checkout-Request-ID': checkoutRequestId,
-          ...(plan.interval === 'month' ? { 'X-VIP-Terms': VIP_MONTHLY_VERSION } : {}),
-          ...(resume ? { 'X-VIP-Resume-Session': resume.sessionId } : {}),
-          ...(introReviewed && changeCard?.owner === expectedAccountId &&
-            changeCard.request === checkoutRequestId ? { 'X-VIP-Change-Card': checkoutRequestId } : {}),
-          ...(introReviewed && bankrollChallengeAccepted
-            ? { 'X-VIP-Bankroll-Challenge-1500': checkoutRequestId }
-            : {}),
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          type: checkoutType,
-          items: [{ plan: plan.id }],
-          offerConfirmation,
-        }),
-      });
+      const requestCheckout = () =>
+        boundedCommerceFetch('/api/store/create-checkout-session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authorization.accessToken}`,
+            'X-Checkout-Request-ID': checkoutRequestId,
+            ...(plan.interval === 'month' ? { 'X-VIP-Terms': VIP_MONTHLY_VERSION } : {}),
+            ...(resume ? { 'X-VIP-Resume-Session': resume.sessionId } : {}),
+            ...(introReviewed && changeCard?.owner === expectedAccountId &&
+              changeCard.request === checkoutRequestId ? { 'X-VIP-Change-Card': checkoutRequestId } : {}),
+            ...(introReviewed && bankrollChallengeAccepted
+              ? { 'X-VIP-Bankroll-Challenge-1500': checkoutRequestId }
+              : {}),
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            type: checkoutType,
+            items: [{ plan: plan.id }],
+            offerConfirmation,
+          }),
+        });
 
-      const data = await response.json().catch(() => null);
+      let response = await requestCheckout();
+      let data = await response.json().catch(() => null);
       if (!attemptIsCurrent()) return;
+      if ((!response.ok || !data?.success) && shouldAutoRetryVipCheckout(response.status, data)) {
+        await waitForCheckoutRetry(VIP_CHECKOUT_AUTO_RETRY_DELAY_MS, controller.signal);
+        if (!attemptIsCurrent()) return;
+        response = await requestCheckout();
+        data = await response.json().catch(() => null);
+        if (!attemptIsCurrent()) return;
+      }
       if (!response.ok || !data?.success) {
         const checkoutError = new Error(
           data?.error?.message || `Request Failed (${response.status})`
