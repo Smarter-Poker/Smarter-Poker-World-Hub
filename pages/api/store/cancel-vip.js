@@ -12,7 +12,11 @@ import { recordVipCancellation } from '../../../src/lib/store/vipLifecycleNotice
 import Stripe from 'stripe';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { BLOCKING_RECURRING_VIP_STATUSES } from '../../../src/lib/store/vipPurchaseGuards.mjs';
+import {
+    BLOCKING_RECURRING_VIP_STATUSES,
+    VIP_CANCEL_MIN_ACTIVE_DAYS,
+    evaluateVipCancelEligibility,
+} from '../../../src/lib/store/vipPurchaseGuards.mjs';
 const {
     inspectStripeRuntime,
 } = require('../../../src/lib/store/stripeRuntimeMode');
@@ -222,7 +226,7 @@ export default async function handler(req, res) {
 
         const { data: sub, error: subError } = await getSupabase()
             .from('vip_subscriptions')
-            .select('stripe_subscription_id, stripe_customer_id, status')
+            .select('stripe_subscription_id, stripe_customer_id, status, created_at')
             .eq('user_id', userId)
             .in('status', BLOCKING_RECURRING_VIP_STATUSES)
             .order('created_at', { ascending: false })
@@ -346,6 +350,22 @@ export default async function handler(req, res) {
         let confirmed = live;
         const idempotent = live.cancel_at_period_end === true;
         if (!idempotent) {
+            // Owner policy (Dan, 2026-12-29): VIP subscriptions may only be
+            // canceled after the first 10 days of activation; anytime after
+            // day 10 they can be canceled freely.
+            const cancelEligibility = evaluateVipCancelEligibility({
+                activatedAt: live.start_date || live.created || sub.created_at,
+            });
+            if (!cancelEligibility.eligible) {
+                return res.status(409).json({
+                    success: false,
+                    code: 'VIP_CANCEL_MIN_ACTIVE_PERIOD',
+                    cancelableAt: cancelEligibility.cancelableAt,
+                    daysRemaining: cancelEligibility.daysRemaining,
+                    minActiveDays: VIP_CANCEL_MIN_ACTIVE_DAYS,
+                    error: `VIP Memberships Can Be Canceled Anytime After The First ${VIP_CANCEL_MIN_ACTIVE_DAYS} Days Of Activation.`,
+                });
+            }
             providerMutationAttempted = true;
             try {
                 confirmed = await stripe.subscriptions.update(subscriptionId, {
