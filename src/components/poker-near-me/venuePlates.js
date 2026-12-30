@@ -147,7 +147,6 @@ const VENUE_PLATE_TONES = {
     '2270': 'own',
     '2274': 'dark',
     '2276': 'own',
-    '2281': 'own',
     '2284': 'own',
     '2286': 'own',
     '2293': 'own',
@@ -431,7 +430,7 @@ const VENUE_PLATE_TONES = {
     '3021': 'own',
     '3022': 'light',
     '3023': 'own',
-    '3024': 'own',
+    '3024': 'dark',
     '3025': 'own',
     '3026': 'light',
     '3027': 'light',
@@ -576,7 +575,7 @@ const VENUE_PLATE_TONES = {
     '3619': 'own',
     '3620': 'dark',
     '3621': 'own',
-    '3622': 'own',
+    '3622': 'dark',
     '3623': 'own',
     '3624': 'own',
     '3625': 'dark',
@@ -650,6 +649,12 @@ const VENUE_PLATE_TONES = {
     '3718': 'own',
     '3719': 'light',
     '3720': 'light',
+    '3721': 'dark',
+    '3722': 'dark',
+    '3723': 'dark',
+    '3724': 'own',
+    '3725': 'own',
+    '3726': 'own',
 };
 
 export function hasVenuePlate(id) {
