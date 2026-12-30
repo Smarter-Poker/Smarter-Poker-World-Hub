@@ -98,10 +98,13 @@ for (const route of Object.keys(requests)) {
     assert.equal(options.upsert, false);
     assert.equal(options.contentType, 'image/png');
     assert.equal(res.body.imageUrl, origin + '/storage/v1/object/public/custom-avatars/' + path);
-    const rgba = await sharp(bytes).raw().toBuffer();
-    assert.equal(rgba[3], 0);
-    assert.equal(rgba[(128 * 256 + 128) * 4 + 3], 255, 'preserve enclosed white detail');
-    assert.equal(rgba[(192 * 256 + 128) * 4 + 3], 0, 'no white patch where the character closes in the backdrop');
+    const { data: rgba, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [1024, 1024, 4], 'the square the table draws');
+    const alpha = (x, y) => rgba[(y * 1024 + x) * 4 + 3];
+    assert.equal(alpha(0, 0), 0);
+    assert.equal(alpha(512, 528), 255, 'preserve enclosed white detail');
+    assert.equal(alpha(512, 843), 0, 'no white patch where the character closes in the backdrop');
+    assert.equal(calls[0].payload.aspect_ratio, route === 'generate-from-text' ? '1:1' : undefined);
   });
   test(route + ' refuses unavailable access, denial, session failure and full galleries before billing', async () => {
     for (const [opts, status] of [
@@ -140,21 +143,47 @@ test('opaque, empty, invalid and refused responses cannot become gallery art', a
   }
 });
 
-test('a wide character with a clean backdrop gets room, and scenery beside a character is still refused', async () => {
-  const draw = body => sharp(Buffer.from('<svg width="256" height="256"><rect width="256" height="256" fill="#fff"/>' + body + '</svg>'))
+test('every finished portrait is the square the table draws, crown near the top, whatever shape the model returned', async () => {
+  const draw = (w, h, body) => sharp(Buffer.from('<svg width="' + w + '" height="' + h + '"><rect width="' + w + '" height="' + h + '" fill="#fff"/>' + body + '</svg>'))
     .png().toBuffer();
-  const wide = await avatarPreview.cutout(await draw('<path d="M4 256V50L20 30H236L252 50V256Z" fill="#402211"/>'));
-  assert.ok(wide, 'a wide character is not refused');
-  const { width, height } = await sharp(wide).metadata();
-  assert.ok(width > 256 && height === 256);
-  const rgba = await sharp(wide).raw().toBuffer();
-  assert.equal(rgba[3], 0);
-  assert.equal(rgba[(200 * width + (width >> 1)) * 4 + 3], 255);
-  assert.equal(await avatarPreview.cutout(await draw('<rect y="20" width="256" height="236" fill="#305060"/>')), null);
+  const pictures = {
+    landscape: await draw(600, 400, '<path d="M200 400V260L250 120H350L400 260V400Z" fill="#402211"/>'),
+    portrait: await draw(300, 400, '<path d="M0 400V260L90 60H210L300 260V400Z" fill="#402211"/>'),
+    wide: await draw(256, 256, '<path d="M4 256V50L20 30H236L252 50V256Z" fill="#402211"/>'),
+    small: await draw(600, 400, '<path d="M240 300V200L270 140H330L360 200V300Z" fill="#402211"/>'),
+  };
+  for (const [name, picture] of Object.entries(pictures)) {
+    const png = await avatarPreview.cutout(picture);
+    assert.ok(png, name + ' is accepted');
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height], [1024, 1024], name);
+    let crown = -1, left = 1024, right = 0;
+    for (let i = 0; i < 1024 * 1024; i++) {
+      if (data[i * 4 + 3] < 128) continue;
+      if (crown < 0) crown = Math.floor(i / 1024);
+      left = Math.min(left, i % 1024);
+      right = Math.max(right, i % 1024);
+    }
+    assert.ok(crown >= 55 && crown <= 70, name + ' crown at ' + crown);
+    assert.ok(Math.abs(left + right - 1023) <= 6, name + ' is centred');
+    assert.ok(right - left > 440, name + ' fills the frame');
+  }
+  assert.equal(await avatarPreview.cutout(await draw(256, 256, '<rect y="20" width="256" height="236" fill="#305060"/>')), null, 'scenery is refused');
+});
+test('small gaps go and highlights stay', async () => {
+  const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="1024" height="1024">'
+    + '<defs><radialGradient id="g"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fbfbfb"/><stop offset="1" stop-color="#402211"/></radialGradient></defs>'
+    + '<rect width="1024" height="1024" fill="#fff"/><path d="M232 1024V500L380 62H644L792 500V1024Z" fill="#402211"/>'
+    + '<rect x="420" y="300" width="24" height="24" fill="#fff"/><circle cx="600" cy="600" r="60" fill="url(#g)"/>'
+    + '<rect x="400" y="800" width="200" height="3" fill="#fff"/></svg>')).png().toBuffer());
+  const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  let holes = 0;
+  for (let y = 200; y < 1000; y++) for (let x = 400; x < 640; x++) if (data[(y * 1024 + x) * 4 + 3] === 0) holes++;
+  assert.ok(holes > 400 && holes < 900, 'exactly the 24 pixel gap opens, not the highlight or the line: ' + holes);
 });
 test('the edge of a cutout carries no white outline', async () => {
-  const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="256" height="256">'
-    + '<rect width="256" height="256" fill="#fff"/><circle cx="128" cy="150" r="70" fill="#181010"/></svg>')).png().toBuffer());
+  const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="1024" height="1024">'
+    + '<rect width="1024" height="1024" fill="#fff"/><circle cx="512" cy="600" r="380" fill="#181010"/></svg>')).png().toBuffer());
   const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] > 128) assert.ok(data[i] < 140, 'a visible pixel at ' + (i / 4) + ' is still pale');
