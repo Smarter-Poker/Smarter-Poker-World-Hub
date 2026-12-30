@@ -181,11 +181,39 @@ export function extractMetaAdIdFromParams({ adId = '', utmContent = '' } = {}) {
  * club_invite_ad_offer_map. Uses ignoreDuplicates: true so explicit operator
  * overrides are never overwritten.
  */
-export async function autoRegisterObservedMetaAd(supabase, { adId = '', offerType = '', label = '' } = {}) {
+export async function autoRegisterObservedMetaAd(
+  supabase,
+  { adId = '', offerType = '', label = '', fetchImpl = globalThis.fetch, accessToken = '' } = {},
+) {
   const cleanId = extractMetaAdIdFromParams({ adId });
-  const normalizedOffer = normalizeKingsClubAdOffer(offerType);
+  let resolvedLabel = cleanStr(label);
+  let normalizedOffer = normalizeKingsClubAdOffer(offerType);
   if (!cleanId || !normalizedOffer || !supabase || typeof supabase.from !== 'function') {
     return { registered: false };
+  }
+  // When Meta omits ad_name (or sends a numeric ID), do one bounded Graph API
+  // lookup so newly launched creatives get their real name and accurate offer
+  // classification (e.g. Nightly 35K -> ticket35) on Lead #1.
+  const needsNameHydration = !resolvedLabel || /^\d{8,24}$/.test(resolvedLabel);
+  const token = cleanStr(accessToken || (typeof process !== 'undefined' ? process.env?.META_LEADS_ACCESS_TOKEN : ''));
+  if (needsNameHydration && token && typeof fetchImpl === 'function') {
+    try {
+      const url = `https://graph.facebook.com/v25.0/${encodeURIComponent(cleanId)}?fields=name,campaign%7Bname%7D&access_token=${encodeURIComponent(token)}`;
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(2000) });
+      if (res && res.ok) {
+        const body = await res.json();
+        const hydratedName = cleanStr(body?.name);
+        const campaignName = cleanStr(body?.campaign?.name);
+        if (hydratedName) {
+          resolvedLabel = hydratedName;
+          const inferred = inferKingsClubAdOfferFromCampaign({
+            adName: hydratedName,
+            utmCampaign: campaignName,
+          });
+          if (inferred) normalizedOffer = inferred;
+        }
+      }
+    } catch { /* non-blocking Graph API name hydration */ }
   }
   try {
     const table = supabase.from('club_invite_ad_offer_map');
@@ -194,12 +222,12 @@ export async function autoRegisterObservedMetaAd(supabase, { adId = '', offerTyp
       {
         ad_or_campaign_id: cleanId,
         offer_type: normalizedOffer,
-        label: (cleanStr(label) || cleanId).slice(0, 160),
+        label: (resolvedLabel || cleanId).slice(0, 160),
         source: 'auto_inferred',
       },
       { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true },
     );
-    return { registered: true, adId: cleanId, offerType: normalizedOffer };
+    return { registered: true, adId: cleanId, offerType: normalizedOffer, label: (resolvedLabel || cleanId).slice(0, 160) };
   } catch {
     return { registered: false };
   }

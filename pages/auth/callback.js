@@ -76,6 +76,7 @@ import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryRe
 import {
     RESEND_WAIT_S, attachEmailError, attachEmailReturnUrl, heldSignupNext, holdSocialSignup,
 } from '../../src/lib/auth/noEmailSignup.mjs';
+import { readPrefillEmail } from '../../src/lib/signupPrefill.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -462,6 +463,13 @@ export default function AuthCallback() {
                     // out cleanly into email signup.
                     setNeedsEmailProvider(pretty);
                     setStatus(`Add Your Email To Finish Your ${pretty} Signup`);
+                    // If this paid-ad lead arrived with a prefilled email stashed during
+                    // /auth/signup, pre-populate recoveryEmail so phone-only Facebook
+                    // accounts can finish signup in one tap without re-typing.
+                    const preEmail = readPrefillEmail();
+                    if (preEmail) {
+                        setRecoveryEmail((cur) => cur || preEmail);
+                    }
                     // Held on the account before the player is asked anything:
                     // the emailed link may be opened in another browser, where
                     // this address, its cookies and its storage do not exist.
