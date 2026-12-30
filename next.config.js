@@ -2058,6 +2058,10 @@ const nextConfig = {
             key: 'Cross-Origin-Resource-Policy',
             value: 'cross-origin',
           },
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, follow',
+          },
         ],
       },
       // Public cross-origin embeddable assets, OG social cards, SEO badges/QR
@@ -3761,121 +3765,6 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/poker-rooms/comps-and-tipping-guide',
         },
         {
-          source: '/learn/formulas',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/formulas',
-        },
-        {
-          source: '/learn/formulas/:slug',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/formulas/:slug',
-        },
-        {
-          source: '/learn/tournament-stages',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages',
-        },
-        {
-          source: '/learn/tournament-stages/:stage',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages/:stage',
-        },
-        {
-          source: '/learn/leaks',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/leaks',
-        },
-        {
-          source: '/learn/leaks/:slug',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/leaks/:slug',
-        },
-        {
-          source: '/learn/hud-stats',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/hud-stats',
-        },
-        {
-          source: '/learn/hud-stats/:stat',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/hud-stats/:stat',
-        },
-        {
-          source: '/learn/poker-myths-debunked',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/poker-myths-debunked',
-        },
-        {
-          source: '/learn/format-migration-guide',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/learn/format-migration-guide',
-        },
-        {
-          source: '/authors',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/authors',
-        },
-        {
-          source: '/authors/:slug',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/authors/:slug',
-        },
-        {
-          source: '/compare/decision-matrix',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
-        },
-        {
-          source: '/poker-rooms',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms',
-        },
-        {
-          source: '/poker-rooms/corridors',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors',
-        },
-        {
-          source: '/poker-rooms/corridors/:slug',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors/:slug',
-        },
-        {
-          source: '/poker-rooms/by-game',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game',
-        },
-        {
-          source: '/poker-rooms/by-game/:game',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game/:game',
-        },
-        {
-          source: '/poker-rooms/security-and-disputes-guide',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/security-and-disputes-guide',
-        },
-        {
-          source: '/poker-rooms/seasonal-calendar',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/seasonal-calendar',
-        },
-        {
-          source: '/research/annual-state-of-poker-2026',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/research/annual-state-of-poker-2026',
-        },
-        {
-          source: '/research/benchmarks',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/research/benchmarks',
-        },
-        {
-          source: '/facts',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/facts',
-        },
-        {
           source: '/poker-series/guides',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/poker-series/guides',
@@ -3891,11 +3780,6 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
         },
         {
-          source: '/poker-rooms/first-time-guide',
-          has: [{ type: 'query', key: 'format', value: 'md' }],
-          destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
-        },
-        {
           source: '/press',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/press',
@@ -3904,6 +3788,36 @@ const nextConfig = {
           source: '/search',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/search',
+        },
+        {
+          source: '/guides/charity-poker-by-state',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/guides/charity-poker-by-state?format=md',
+        },
+        {
+          source: '/templates/charity-poker-blind-structure',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/templates/charity-poker-blind-structure?format=md',
+        },
+        {
+          source: '/embed/local-poker-nights',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/embed/local-poker-nights?format=md',
+        },
+        {
+          source: '/:growthRoot(charity|leagues)',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/:growthRoot?format=md',
+        },
+        {
+          source: '/:growthDyn(recap|league|charity|start)/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/:growthDyn/:slug?format=md',
+        },
+        {
+          source: '/guides/charity-poker-by-state/:state',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/guides/charity-poker-by-state/:state?format=md',
         },
       ],
       afterFiles: [
@@ -4601,6 +4515,34 @@ const nextConfig = {
         {
           source: '/compare/:slug.md',
           destination: '/api/compare-markdown?slug=:slug',
+        },
+        {
+          source: '/:growthDyn(recap|league|charity)/:slug.md',
+          destination: '/:growthDyn/:slug?format=md',
+        },
+        {
+          source: '/:growthRoot(charity|leagues).md',
+          destination: '/:growthRoot?format=md',
+        },
+        {
+          source: '/start/:vertical.md',
+          destination: '/start/:vertical?format=md',
+        },
+        {
+          source: '/guides/charity-poker-by-state/:state.md',
+          destination: '/guides/charity-poker-by-state/:state?format=md',
+        },
+        {
+          source: '/guides/charity-poker-by-state.md',
+          destination: '/guides/charity-poker-by-state?format=md',
+        },
+        {
+          source: '/templates/charity-poker-blind-structure.md',
+          destination: '/templates/charity-poker-blind-structure?format=md',
+        },
+        {
+          source: '/embed/local-poker-nights.md',
+          destination: '/embed/local-poker-nights?format=md',
         },
         {
           source: '/guides/:slug.md',

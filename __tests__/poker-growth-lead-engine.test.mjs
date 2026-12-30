@@ -416,7 +416,11 @@ test('Phase 2 charity prize_in_kind mode, 51-state guides, group-chat invite lin
   assert.ok(links.ogInviteImageUrl.includes('/api/og/table-invite?'));
 
   const rescue = buildClubArenaRescueUrl({ tableCode: 'HG-88K9P2', gameFormat: 'plo4', playersConfirmed: 4, fillWithAiHorses: true });
-  assert.equal(rescue, '/hub/club-arena?rescue=1&table=HG-88K9P2&format=plo4&players=4&horses=1');
+  assert.equal(rescue, '/hub/club-arena?rescue=1&table=HG-88K9P2&format=plo4&players=4&horses=1&auto=1');
+  const rescueTitled = buildClubArenaRescueUrl({ tableCode: 'BL-ATX-01', gameFormat: 'PLO5', playersConfirmed: 24, fillWithAiHorses: true, title: 'Austin Thursday League' });
+  assert.match(rescueTitled, /auto=1/);
+  assert.match(rescueTitled, /players=24/);
+  assert.match(rescueTitled, /title=Austin\+Thursday\+League|title=Austin%20Thursday%20League/);
 
   const toolLd = buildGrowthToolJsonLd({
     name: 'Home Game Blind Clock',
@@ -3123,7 +3127,7 @@ test('Phase 9 Master Build & Forensic Hardening (#73-#79): Multi-Vertical News/C
   assert.match(recapPageSrc, /circuit_code\.eq\.\$\{initialCode\}/, 'pages/recap/[code].js must support regional circuit recap codes (#78)');
 
   const localEmbedSrc = readFileSync(join(REPO_ROOT, 'pages/embed/local-poker-nights.js'), 'utf8');
-  assert.match(localEmbedSrc, /isSyntheticEventToken/, 'pages/embed/local-poker-nights.js must filter synthetic E2E probes (#78)');
+  assert.match(localEmbedSrc, /isSyntheticEventToken|isSyntheticGrowthRow|isSyntheticGrowthRecord/, 'pages/embed/local-poker-nights.js must filter synthetic E2E probes (#78, #113)');
   assert.match(localEmbedSrc, /noindex, follow/);
 
   const podiumOgSrc = readFileSync(join(REPO_ROOT, 'pages/api/og/podium-card.js'), 'utf8');
@@ -3189,5 +3193,177 @@ test('Phase 9 Master Build & Forensic Hardening (#73-#79): Multi-Vertical News/C
     mcpServerSrc,
     /\.in\('venue_key',\s*venueKeys\.slice\(0,\s*50\)\)/,
     'mcpServer.mjs plan_poker_club_migration_and_local_demand must slice venueKeys inline in .in() (#88)'
+  );
+});
+
+test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity-Before-Tag RSS Cleaning, Bing apiclick Unwrap, Geo Extraction, text[] RFP Matching, Scoped Unsubscribe Tokens, Rollover Hygiene, Client URL Sanitizers, Compare Vertical Overrides, & Embed SDK/oEmbed/Rewrite Parity', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const directTokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const directLifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { OEMBED_CALCULATORS, OEMBED_GROWTH_WIDGETS } = await import('../pages/api/seo/oembed.js');
+
+  // 1. Entity-before-tag XML/HTML cleaning (#99 — prevents <a href="https://news.google.com/..."> leak)
+  const rawEscapedNews =
+    '&lt;a href=&quot;https://news.google.com/rss/articles/CBMi123&quot;&gt;Junior League of Las Vegas invites all to charity poker tournament&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color=&quot;#6f6f6f&quot;&gt;KSNV&lt;/font&gt; - Texas Hold&#8217;em';
+  const cleanedNews = engine.cleanXmlOrHtmlToPlainText(rawEscapedNews);
+  assert.doesNotMatch(cleanedNews, /<\s*(?:a|font)\b|href=/i, 'Must never leak decoded HTML anchor/font tags into raw_text (#99)');
+  assert.doesNotMatch(cleanedNews, /&nbsp;/i, 'Must decode double-escaped &amp;nbsp; cleanly (#99)');
+  assert.match(cleanedNews, /Junior League of Las Vegas/);
+
+  // 2. Unified synthetic/QA probe detector (#99)
+  assert.equal(engine.isSyntheticGrowthRecord({ slug: 'e2e-phase-8-foundation-4ntr4u-austin-a3b9', organization_name: 'E2E Phase 8 Foundation 4ntr4u' }), true);
+  assert.equal(engine.isSyntheticGrowthRecord({ name: 'Home Games QA Walkthrough' }), true);
+  assert.equal(engine.isSyntheticGrowthRecord({ name: 'Home Games QA Table' }), true);
+  assert.equal(engine.isSyntheticGrowthRecord({ email: 'probe@audit.smarter.poker' }), true);
+  assert.equal(engine.isSyntheticGrowthRecord({ slug: 'austin-rotary-charity-gala-2027', organization_name: 'Rotary Club of Austin' }), false);
+
+  // 3. Deterministic US City & State geo extraction (#100)
+  const pickGeo = (g) => ({ city: g.city, state: g.state });
+  assert.deepEqual(
+    {
+      nv: pickGeo(engine.extractGeoFromPokerText('Junior League of Las Vegas invites all to charity poker tournament')),
+      fl: pickGeo(engine.extractGeoFromPokerText('Rotary Club of Ormond Beach, Fla. to host charity poker tournament')),
+      ca: pickGeo(engine.extractGeoFromPokerText('Santa Monica PAL Poker Tournament Raises $50K for Youth')),
+      tx: pickGeo(engine.extractGeoFromPokerText('Girls Haven Casino Night fundraiser returns to Beaumont, Texas')),
+      ambig: pickGeo(engine.extractGeoFromPokerText('Charity poker tournament raises $4,700 for Franklin County recreation projects')),
+    },
+    {
+      nv: { city: 'Las Vegas', state: 'NV' },
+      fl: { city: 'Ormond Beach', state: 'FL' },
+      ca: { city: 'Santa Monica', state: 'CA' },
+      tx: { city: 'Beaumont', state: 'TX' },
+      ambig: { city: null, state: null },
+    }
+  );
+
+  // 4. Bing apiclick.aspx URL unwrap, HTML WAF rejection, & Google News duplicate description dedupe (#100)
+  const bingMockFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('bing.com')) {
+      assert.doesNotMatch(u, /\+OR\+|%20OR%20/i, 'Bing News RSS URLs must never use compound OR queries (#100)');
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          `<?xml version="1.0"?><rss version="2.0" xmlns:News="https://www.bing.com/news"><channel><item><title>Ante4Autism Charity Poker Tournament at South Point Las Vegas</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;tid=random-guid-999&amp;url=https%3a%2f%2fwww.pokernews.com%2fnews%2fante4autism-charity-poker.htm&amp;mkt=en-us</link><description>South Point in Las Vegas hosts annual charity poker tournament fundraiser.</description><News:Source>PokerNews</News:Source></item></channel></rss>`,
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      text: async () =>
+        `<?xml version="1.0"?><rss><channel><item><title>Rotary Club of Las Vegas hosts charity poker tournament - KSNV</title><link>https://news.google.com/rss/articles/CBMiTest1</link><description>&lt;a href=&quot;https://news.google.com/rss/articles/CBMiTest1&quot;&gt;Rotary Club of Las Vegas hosts charity poker tournament&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color=&quot;#6f6f6f&quot;&gt;KSNV&lt;/font&gt;</description><source>KSNV</source></item></channel></rss>`,
+    };
+  };
+  const p10News = await engine.harvestPublicNewsOrganizerLeads({ fetchImpl: bingMockFetch });
+  assert.equal(p10News.ok, true);
+  const bingLead = p10News.leads.find((l) => l.platform === 'bing_news');
+  assert.ok(bingLead, 'Bing News non-OR query must yield parsed lead');
+  assert.equal(bingLead.post_url, 'https://www.pokernews.com/news/ante4autism-charity-poker.htm', 'Must unwrap Bing apiclick.aspx url= param (#100)');
+  assert.equal(bingLead.state, 'NV');
+  const gLead = p10News.leads.find((l) => l.platform === 'google_news');
+  assert.ok(gLead);
+  assert.doesNotMatch(gLead.raw_text, /<a\b|href=/i);
+  assert.equal((gLead.raw_text.match(/Rotary Club of Las Vegas/g) || []).length, 1, 'Must not stutter duplicate Google News headline+description (#100)');
+
+  // 5. Creator non-UC channel_id URL safety & poker signal filter (#100)
+  const p10Creators = await engine.harvestPublicCreatorYoutubeLeads({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () =>
+        `<?xml version="1.0"?><rss><channel><item><title>Las Vegas Craps Table Minimums Survey</title><link>https://vegasadvantage.com/craps-survey/</link><description>Craps and roulette minimums on the Strip.</description></item><item><title>Poker Vlog Community Home Game &amp; PLO Streamer Night</title><link>https://rec.poker/events/plo-streamer-night/</link><description>Weekly twitch poker community home game freeroll.</description></item></channel></rss>`,
+    }),
+  });
+  assert.equal(p10Creators.leads.some((l) => /craps/i.test(l.raw_text)), false, 'Must filter non-poker casino articles in creator harvester (#100)');
+  for (const cl of p10Creators.leads) {
+    assert.doesNotMatch(String(cl.author_url || ''), /youtube\.com\/channel\/(?!UC[A-Za-z0-9_-]{20,})/i, 'Must never fabricate 404 youtube.com/channel/<slug> URLs (#100)');
+  }
+
+  // 6. text[] service_area Vendor RFP matching (#101)
+  assert.equal(directLifecycle.matchesServiceArea(['Las Vegas', 'Henderson'], { city: 'Las Vegas', state: 'NV' }), true);
+  assert.equal(directLifecycle.matchesServiceArea(['Las Vegas', 'Henderson'], { city: 'Reno', state: 'NV' }), true);
+  assert.equal(directLifecycle.matchesServiceArea(['Las Vegas', 'Henderson'], { city: 'Austin', state: 'TX' }), false, 'Las Vegas dealer must never match Austin TX RFP (#101)');
+  assert.equal(directLifecycle.matchesServiceArea(['Las Vegas', 'Henderson'], { city: '', state: '' }), false, 'Null state must not match regional providers nationwide (#101)');
+  assert.equal(directLifecycle.matchesServiceArea(['Nationwide'], { city: 'Austin', state: 'TX' }), true);
+
+  // 7. Token secret SUPABASE_SECRET_KEY & demand:/sponsor: scoped unsubscribe normalization (#103)
+  const tokSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/pokerLeadTokens.server.mjs'), 'utf8');
+  assert.match(tokSrc, /SUPABASE_SECRET_KEY/, 'getGrowthTokenSecret must check SUPABASE_SECRET_KEY (#103)');
+  const demandUnsubTok = directTokens.issueGrowthUnsubscribeToken('demand:tx:austin:email:seeker@club.org');
+  assert.ok(demandUnsubTok && demandUnsubTok.includes('.'), 'demand: contact_key must issue valid HMAC unsubscribe token (#103)');
+  const verifiedDemandUnsub = directTokens.verifyGrowthUnsubscribeToken(demandUnsubTok);
+  assert.equal(verifiedDemandUnsub, 'email:seeker@club.org');
+  const sponsorUnsubTok = directTokens.issueGrowthUnsubscribeToken('table:CH-999888:sponsor:3:email:donor@charity.org');
+  assert.equal(directTokens.verifyGrowthUnsubscribeToken(sponsorUnsubTok), 'email:donor@charity.org');
+
+  // 8. API, UI, MCP, Embed SDK, oEmbed & Next.Config Rewrite Source Locks (#104-#124)
+  const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
+  assert.match(captureSrc, /hashHostPin/, 'capture.js must hash hostPin rather than storing plaintext (#104)');
+  assert.match(captureSrc, /charitySlug:/, 'capture.js Step 2 must return charitySlug (#104)');
+  assert.doesNotMatch(captureSrc, /lead\.vertical === 'casino_vendors'\s*\|\|\s*body\.createCharityPage/, 'capture.js must not auto-create public charity pages for casino_vendors (#104)');
+
+  const podiumSrc = readFileSync(join(REPO_ROOT, 'pages/api/og/podium-card.js'), 'utf8');
+  assert.doesNotMatch(podiumSrc, /604800/, 'podium-card.js must not freeze pre-game placeholders with 7-day s-maxage=604800 (#105)');
+  assert.doesNotMatch(podiumSrc, /select=[^\n`'"]*claimed_user_id/, 'podium-card.js must never select claimed_user_id (#105)');
+
+  const tableScanUiSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TableScanClient.jsx'), 'utf8');
+  assert.match(tableScanUiSrc, /sanitizeClientRescueUrl/, 'TableScanClient.jsx must sanitize incoming Realtime clubArenaRescueUrl (#114)');
+
+  const recapUiSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/SessionRecapClient.jsx'), 'utf8');
+  assert.match(recapUiSrc, /replaceState/, 'SessionRecapClient.jsx must scrub 14-day ht rollover token from URL bar (#114)');
+
+  const pokerClubUiSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/PokerClubStartClient.jsx'), 'utf8');
+  assert.match(pokerClubUiSrc, /\/club-commander\/demo/, 'PokerClubStartClient.jsx must link iPad demo CTA to /club-commander/demo (#115)');
+
+  const placardsSrc = readFileSync(join(REPO_ROOT, 'pages/tools/mixed-game-placards.js'), 'utf8');
+  assert.doesNotMatch(placardsSrc, /preset:\s*'HORSE'/, 'mixed-game-placards.js preset button must use HORSE_5 (#116)');
+
+  const adminCrmSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  assert.match(adminCrmSrc, /activeVendorRfps/, 'AdminGrowthLeadsClient.jsx must read activeVendorRfps (#116)');
+  assert.match(adminCrmSrc, /step2Unlocked/, 'AdminGrowthLeadsClient.jsx must read step2Unlocked (#116)');
+  assert.match(adminCrmSrc, /requiresMfa/, 'AdminGrowthLeadsClient.jsx must handle 403 requiresMfa (#116)');
+
+  assert.equal(MCP_TOOLS.length, 89);
+  const aliasRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 1001,
+    method: 'tools/call',
+    params: { name: 'get_public_charity_and_league_events', arguments: { state: 'TX', limit: 3 } },
+  });
+  assert.ok(aliasRpc?.result?.content?.[0]?.text, 'executeMcpTool must support get_public_charity_and_league_events alias (#121)');
+
+  assert.equal(OEMBED_CALCULATORS.length, 54);
+  assert.equal(OEMBED_GROWTH_WIDGETS.length, 4);
+  const embedSdkSrc = readFileSync(join(REPO_ROOT, 'public/embed-sdk.js'), 'utf8');
+  assert.match(embedSdkSrc, /'growth-local-poker-nights'/, 'public/embed-sdk.js must register all 4 growth widgets (#124)');
+  const nextCfgSrc = readFileSync(join(REPO_ROOT, 'next.config.js'), 'utf8');
+  assert.match(nextCfgSrc, /recap/, 'next.config.js must include /recap Markdown rewrites (#122)');
+
+  // 9. Isolated VM Sandbox & Closed Import Map Guards (#126-#127)
+  const callbackAuthSrc = readFileSync(join(REPO_ROOT, 'pages/auth/callback.js'), 'utf8');
+  assert.match(
+    callbackAuthSrc,
+    /typeof readStoredGrowthPartnerCode === 'function'\s*\?\s*readStoredGrowthPartnerCode\(\)\s*:\s*null/,
+    'pages/auth/callback.js section 6.5 must guard readStoredGrowthPartnerCode for isolated vm.runInNewContext slices (#126)'
+  );
+  const verifyOtpSrc = readFileSync(join(REPO_ROOT, 'pages/api/sms/verify-otp.js'), 'utf8');
+  assert.doesNotMatch(
+    verifyOtpSrc,
+    /from\s+['"][^'"]*pokerLeadEngine\.mjs['"]/,
+    'pages/api/sms/verify-otp.js must not add unmapped external imports that break api-route-vm loadSmsStack (#127)'
+  );
+  const embedsPageSrc = readFileSync(join(REPO_ROOT, 'pages/tools/embeds.js'), 'utf8');
+  assert.equal(
+    (embedsPageSrc.match(/style=\{\{/g) || []).length,
+    2,
+    'pages/tools/embeds.js must keep exactly one shared React snippet template (2 style={{ tokens) for SmarterDesign R1 law (#128)'
+  );
+  const venueDetailSrc = readFileSync(join(REPO_ROOT, 'pages/hub/venues/[id].js'), 'utf8');
+  assert.match(
+    venueDetailSrc,
+    /venue\.is_claimed !== true && venueContributionAccess\?\.is_claimed !== true/,
+    'pages/hub/venues/[id].js must preserve signed-out VenueOwnerClaimCard visibility contract (#129)'
   );
 });

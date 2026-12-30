@@ -20,6 +20,7 @@ const EmbedCharityCalculatorClient = dynamic(
 export async function getServerSideProps({ res }) {
   if (res) {
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
   }
   return { props: {} };
 }

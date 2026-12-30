@@ -298,25 +298,21 @@ export default function CreatorStartClient() {
 
   const applyUnlockResponse = (data, profileSeed = {}) => {
     const nextToken = data.captureToken || '';
-    const rawCode = data.tableCode || 'CR-LIVE01';
-    const normCrCode = rawCode.startsWith('CR-')
-      ? rawCode
-      : `CR-${rawCode.replace(/^[A-Z]+-/, '').slice(0, 6)}`;
+    const exactCode = String(data.tableCode || 'CR-LIVE01').trim().toUpperCase();
     const nextCreatorRef =
       data.creatorCode ||
       data.referralCode ||
-      `CREATOR-${normCrCode.replace(/^CR-/, '')}`;
+      `CREATOR-${exactCode.replace(/^[A-Z]+-/, '')}`;
 
     setCaptureToken(nextToken);
-    setTableCode(normCrCode);
+    setTableCode(exactCode);
     setCreatorReferralCode(nextCreatorRef);
     if (profileSeed.email && !email) setEmail(profileSeed.email);
     if (profileSeed.displayName && !displayName) setDisplayName(profileSeed.displayName);
     setUnlocked(true);
     if (typeof window !== 'undefined' && nextToken) {
       try {
-        window.localStorage.setItem(`sp_host_token_${rawCode}`, nextToken);
-        window.localStorage.setItem(`sp_host_token_${normCrCode}`, nextToken);
+        window.localStorage.setItem(`sp_host_token_${exactCode}`, nextToken);
       } catch {
         /* ignore */
       }

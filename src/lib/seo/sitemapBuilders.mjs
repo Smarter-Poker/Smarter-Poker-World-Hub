@@ -245,6 +245,7 @@ export const TOOLS_PAGES = [
   { path: '/tools/mixed-game-placards', priority: '0.9', changefreq: 'weekly' },
   { path: '/daily-spot', priority: '0.9', changefreq: 'daily' },
   { path: '/tools/poker-iq-test', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/gto-leak-finder', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/plo-outs-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/late-reg-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/winrate-confidence-calculator', priority: '0.9', changefreq: 'weekly' },
@@ -1110,16 +1111,43 @@ function withSitemapTimeout(promise, fallbackValue = [], timeoutMs = SITEMAP_GRO
   });
 }
 
+const SITEMAP_SYNTHETIC_GROWTH_RE =
+  /(?:^|[-_\s:])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9])/i;
+
+export function isSyntheticSitemapGrowthRow(...values) {
+  for (const val of values) {
+    if (val == null) continue;
+    const s = String(val).trim();
+    if (!s) continue;
+    if (
+      /audit\.smarter\.poker/i.test(s) ||
+      /^(?:[A-Z]{2,4}-)?E2E/i.test(s) ||
+      SITEMAP_SYNTHETIC_GROWTH_RE.test(s)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isSyntheticSitemapCharitySlug(rawSlug) {
   const slug = String(rawSlug || '').trim().toLowerCase();
   if (!slug) return true;
-  return /^e2e(?:[-_0-9]|$)/i.test(slug) || /(?:^|[-_])e2e(?:[-_]|$)/i.test(slug);
+  return (
+    /^e2e(?:[-_0-9]|$)/i.test(slug) ||
+    /(?:^|[-_])e2e(?:[-_]|$)/i.test(slug) ||
+    isSyntheticSitemapGrowthRow(slug)
+  );
 }
 
 export function isSyntheticSitemapLeagueCode(rawCode) {
   const code = String(rawCode || '').trim().toUpperCase();
   if (!code) return true;
-  return /^E2E/i.test(code) || /(?:^|[-_])E2E/i.test(code);
+  return (
+    /^E2E/i.test(code) ||
+    /(?:^|[-_])E2E/i.test(code) ||
+    isSyntheticSitemapGrowthRow(code)
+  );
 }
 
 export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
@@ -1137,7 +1165,7 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
       const res = await withSitemapTimeout(
         client
           .from('growth_charity_events')
-          .select('slug, is_public, updated_at')
+          .select('slug, table_code, organization_name, event_title, is_public, updated_at')
           .eq('is_public', true)
           .not('slug', 'is', null)
           .order('updated_at', { ascending: false })
@@ -1159,7 +1187,14 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || row.is_public === false) continue;
     const slug = String(row.slug || '').trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) || isSyntheticSitemapCharitySlug(slug) || seen.has(slug)) continue;
+    if (
+      !/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) ||
+      isSyntheticSitemapCharitySlug(slug) ||
+      isSyntheticSitemapGrowthRow(row.slug, row.table_code, row.organization_name, row.event_title) ||
+      seen.has(slug)
+    ) {
+      continue;
+    }
     seen.add(slug);
     const entry = {
       path: `/charity/${slug}`,
@@ -1192,7 +1227,9 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
       }
       const queryBuilder = client
         .from('growth_live_clocks')
-        .select('table_code, is_public_league, vertical, updated_at');
+        .select(
+          'table_code, is_public_league, vertical, event_title, cobrand_vendor_name, circuit_code, payout_structure, last_recap_at, updated_at'
+        );
       const filteredQuery =
         typeof queryBuilder.or === 'function'
           ? queryBuilder.or('is_public_league.eq.true,and(vertical.eq.bar_leagues,is_public_league.not.is.false)')
@@ -1217,16 +1254,40 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row) continue;
-    const isBarLeagueDefaultPublic =
-      String(row.vertical || '').trim().toLowerCase() === 'bar_leagues' &&
-      row.is_public_league !== false;
-    const isOptedInPublic = row.is_public_league === true || isBarLeagueDefaultPublic;
-    // Also preserve backward compatibility when unit tests pass synthetic `{ table_code }` rows without `vertical` or `is_public_league: false`
-    const hasExplicitVisibilityField = 'is_public_league' in row || 'vertical' in row;
-    if (hasExplicitVisibilityField ? !isOptedInPublic : row.is_public_league === false) continue;
+    const rawMeta = Array.isArray(row.payout_structure)
+      ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+      : null;
+    const meta = rawMeta && typeof rawMeta === 'object' ? rawMeta : {};
+    if (meta.is_public_league === false || meta.isPublicLeague === false) continue;
 
     const code = String(row.table_code || row.code || '').trim().toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) || isSyntheticSitemapLeagueCode(code) || seen.has(code)) continue;
+    const isBarLeagueDefaultPublic =
+      (String(row.vertical || '').trim().toLowerCase() === 'bar_leagues' || code.startsWith('BL-')) &&
+      row.is_public_league !== false;
+    const isOptedInPublic =
+      row.is_public_league === true ||
+      meta.is_public_league === true ||
+      isBarLeagueDefaultPublic;
+    // Also preserve backward compatibility when unit tests pass synthetic `{ table_code }` rows without `vertical` or `is_public_league: false`
+    const hasExplicitVisibilityField =
+      'is_public_league' in row || 'vertical' in row || 'is_public_league' in meta;
+    if (hasExplicitVisibilityField ? !isOptedInPublic : row.is_public_league === false) continue;
+
+    if (
+      !/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) ||
+      isSyntheticSitemapLeagueCode(code) ||
+      isSyntheticSitemapGrowthRow(
+        code,
+        row.event_title,
+        row.cobrand_vendor_name,
+        row.circuit_code,
+        meta.circuit_code,
+        meta.league_city
+      ) ||
+      seen.has(code)
+    ) {
+      continue;
+    }
     seen.add(code);
     const entry = {
       path: `/league/${code}`,
@@ -1240,7 +1301,22 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
       entry.lastmod = day;
     }
     out.push(entry);
-    if (out.length >= SITEMAP_GROWTH_STREAM_LIMIT) break;
+
+    if (row.last_recap_at != null && String(row.last_recap_at).trim() !== '') {
+      const recapEntry = {
+        path: `/recap/${code}`,
+        loc: `${SITE_URL}/recap/${code}`,
+        priority: '0.74',
+        changefreq: 'weekly',
+      };
+      const recapDay = String(row.last_recap_at || evidence).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(recapDay)) {
+        recapEntry.lastmod = recapDay;
+      }
+      out.push(recapEntry);
+    }
+
+    if (seen.size >= SITEMAP_GROWTH_STREAM_LIMIT) break;
   }
   return out;
 }

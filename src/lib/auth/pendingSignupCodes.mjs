@@ -10,9 +10,11 @@
 export const GROWTH_PENDING_TABLE_KEY = 'sp_growth_pending_table';
 export const GROWTH_PENDING_PLAYER_KEY = 'sp_growth_pending_player';
 export const GROWTH_PENDING_REF_KEY = 'sp_growth_pending_ref';
+export const GROWTH_PENDING_PARTNER_KEY = 'sp_growth_pending_partner';
 
 export const GROWTH_TABLE_CODE_RE = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16}$/i;
 export const GROWTH_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
+export const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 
 function firstScalar(val) {
   if (Array.isArray(val)) return val[0];
@@ -37,6 +39,11 @@ export function normalizePendingGrowthPlayer(raw) {
 export function normalizePendingGrowthRef(raw) {
   const candidate = String(firstScalar(raw) ?? '').trim();
   return GROWTH_REF_CODE_RE.test(candidate) ? candidate : '';
+}
+
+export function normalizePendingGrowthPartner(raw) {
+  const candidate = String(firstScalar(raw) ?? '').trim().toUpperCase();
+  return GROWTH_PARTNER_CODE_RE.test(candidate) ? candidate : '';
 }
 
 export function buildGrowthTableReturnHref(tableCode, playerName = '') {

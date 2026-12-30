@@ -2,7 +2,34 @@ import React from 'react';
 import Link from 'next/link';
 import GrowthContextualSeoBridge from '../growth/GrowthContextualSeoBridge';
 
+const VERTICAL_ROLE_MAP = Object.freeze({
+  poker_clubs: 'club_manager',
+  bar_leagues: 'bar_league_director',
+  creators: 'creator_partner',
+  online_players: 'online_player',
+  charities: 'charity_organizer',
+  home_games: 'host',
+});
+
 const VERTICAL_BRIDGE_META = {
+  charities: {
+    eyebrow: 'Nonprofit Charity Poker Gala & Table Sponsorship Suite',
+    heading: 'Plan A 3.5-Hour Charity Poker Fundraiser With Table Sponsorships & 50-State Guides',
+    subcopy:
+      'Model Net Fundraising Proceeds, Choose Cash Split Or Donated Prize-In-Kind Format, And Publish A Free Donor Seat & Table-Sponsor RSVP Page.',
+    links: (utmMedium, campaign) => [
+      {
+        href: `/start/charity-poker?utm_source=world_hub_internal&utm_medium=${utmMedium}&utm_campaign=${campaign}`,
+        label: 'Plan A Charity Poker Fundraiser',
+        primary: true,
+      },
+      {
+        href: `/charity?utm_source=world_hub_internal&utm_medium=${utmMedium}&utm_campaign=${campaign}`,
+        label: 'Browse Public Charity Poker Directory',
+        primary: false,
+      },
+    ],
+  },
   poker_clubs: {
     eyebrow: 'Poker Room & Card Club Operator Suite',
     heading: 'Check Live Local Player Demand & Test-Drive Club Commander On Any iPad Or Smart TV',
@@ -114,6 +141,8 @@ export default function CompareGrowthBridgeSection({
       .replace(/[^a-z0-9_-]+/g, '_')
       .slice(0, 64) || 'compare';
   const cleanMedium = String(utmMedium || 'compare_bridge').trim().toLowerCase() || 'compare_bridge';
+  const resolvedRoleType = VERTICAL_ROLE_MAP[vertical] || 'host';
+  const actualCompareSlug = String(slug || 'compare').trim().toLowerCase() || 'compare';
   const links = meta.links(cleanMedium, cleanCampaign);
 
   return (
@@ -186,11 +215,13 @@ export default function CompareGrowthBridgeSection({
 
       <GrowthContextualSeoBridge
         kind="tool"
-        slug={meta.bridgeSlug}
+        slug={actualCompareSlug}
         title={title}
         vertical={vertical}
+        roleType={resolvedRoleType}
         utmSource="world_hub_internal"
         utmMedium={cleanMedium}
+        utmCampaign={cleanCampaign}
       />
     </div>
   );

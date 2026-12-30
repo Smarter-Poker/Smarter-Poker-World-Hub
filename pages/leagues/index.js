@@ -7,6 +7,8 @@ import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CANONICAL_URL = 'https://smarter.poker/leagues';
+const isSyntheticGrowthRow = (row, meta = null) =>
+  Boolean(pokerLeadEngine.isSyntheticGrowthRecord(row) || (meta && pokerLeadEngine.isSyntheticGrowthRecord(meta)));
 const PAGE_DESC =
   'Browse Public No-Cost Bar, Pub, University Campus, Corporate, And Creator Poker Leagues By State And Regional Circuit With Live Season Standings On Smarter.Poker.';
 
@@ -42,6 +44,7 @@ function unpackPublicLeagueRow(row) {
   const meta = Array.isArray(row.payout_structure)
     ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) || {}
     : {};
+  if (isSyntheticGrowthRow(row, meta)) return null;
   const explicitlyOptedOut =
     meta.is_public_league === false || (row.is_public_league === false && meta.is_public_league !== true);
   if (explicitlyOptedOut) return null;

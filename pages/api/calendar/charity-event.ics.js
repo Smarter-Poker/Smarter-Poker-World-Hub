@@ -16,10 +16,11 @@ import {
   buildPoweredByOrganizerUrl,
   buildTableVipVcard,
   inferVerticalFromTableCode,
+  isSyntheticGrowthRecord,
   normalizeTableCode,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
-const SLUG_RE = /^[a-z0-9-]{2,80}$/;
+const SLUG_RE = /^[a-z0-9-]{3,80}$/;
 const TABLE_CODE_VCARD_RE = /^[A-Z0-9-]{4,24}$/i;
 const SITE_ORIGIN = 'https://smarter.poker';
 const ALLOWED_RECURRENCES = new Set(['weekly', 'biweekly', 'monthly']);
@@ -272,11 +273,11 @@ export default async function handler(req, res) {
             if (rawSlug && SLUG_RE.test(rawSlug)) {
               const { data, error } = await adm
                 .from('growth_charity_events')
-                .select('table_code, event_title, organization_name')
+                .select('slug, table_code, event_title, organization_name')
                 .eq('slug', rawSlug)
                 .eq('is_public', true)
                 .maybeSingle();
-              if (!error && data) {
+              if (!error && data && !isSyntheticGrowthRecord(data)) {
                 if (!vcfCode && data.table_code) vcfCode = String(data.table_code).trim().toUpperCase();
                 if (!vcfTitle) vcfTitle = data.event_title || data.organization_name || '';
               }
@@ -391,6 +392,9 @@ export default async function handler(req, res) {
           charityByCode = Array.isArray(chRes?.data) ? chRes.data[0] || null : chRes?.data || null;
           leadByCode = Array.isArray(leadRes?.data) ? leadRes.data[0] || null : leadRes?.data || null;
           clockByCode = Array.isArray(clockRes?.data) ? clockRes.data[0] || null : clockRes?.data || null;
+          if (charityByCode && isSyntheticGrowthRecord(charityByCode)) charityByCode = null;
+          if (leadByCode && isSyntheticGrowthRecord(leadByCode)) leadByCode = null;
+          if (clockByCode && isSyntheticGrowthRecord(clockByCode)) clockByCode = null;
         }
       } catch {
         dbChecked = false;
@@ -478,9 +482,9 @@ export default async function handler(req, res) {
             .eq('slug', rawSlug)
             .eq('is_public', true)
             .maybeSingle();
-          if (!error && data) {
+          if (!error && data && !isSyntheticGrowthRecord(data)) {
             dbEvent = data;
-          } else if (!error && !data && !hasPreviewParams) {
+          } else if (!error && (!data || isSyntheticGrowthRecord(data)) && !hasPreviewParams) {
             return res.status(404).json({ error: 'Charity Event Not Found.' });
           }
         }

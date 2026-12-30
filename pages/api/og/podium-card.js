@@ -9,8 +9,13 @@
 import React from 'react';
 import { ImageResponse } from '@vercel/og';
 import { buildQrMatrix } from '../../../src/lib/growth/qrSvg.mjs';
+import {
+  computeLeaguePlayoffCutline,
+  isSyntheticGrowthRecord,
+} from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 export const config = { runtime: 'edge' };
+const OG_PODIUM_CACHE_CONTROL = 'public, max-age=120, s-maxage=120, stale-while-revalidate=600';
 
 function box(style, ...children) {
   return React.createElement(
@@ -67,12 +72,13 @@ async function fetchPublicPodiumDataByCode(rawCode) {
 
   try {
     const signal = AbortSignal.timeout(2500);
+    // Privacy law: NEVER select claimed_user_id or payout_structure on public OG card routes.
     const clockEndpoint = `${baseUrl}/rest/v1/growth_live_clocks?table_code=eq.${encodeURIComponent(
       code
-    )}&select=table_code,event_title,podium_winners,total_entrants&limit=1`;
+    )}&select=table_code,event_title,podium_winners,total_entrants,qualifying_spots,circuit_code,cobrand_vendor_name&limit=1`;
     const standingsEndpoint = `${baseUrl}/rest/v1/growth_league_standings?league_code=eq.${encodeURIComponent(
       code
-    )}&select=display_name,season_label,season_points,wins_count,podiums_count&order=season_points.desc,wins_count.desc,podiums_count.desc&limit=50`;
+    )}&select=player_key,display_name,season_label,season_points,wins_count,podiums_count,bounties_won,games_played,claimed_at&order=season_points.desc,wins_count.desc,podiums_count.desc&limit=200`;
 
     const [clockResp, standingsResp] = await Promise.all([
       fetch(clockEndpoint, { method: 'GET', headers, signal }).catch(() => null),
@@ -83,9 +89,33 @@ async function fetchPublicPodiumDataByCode(rawCode) {
     const standingsRows =
       standingsResp && standingsResp.ok ? await standingsResp.json().catch(() => []) : [];
 
-    const clockRow = Array.isArray(clockRows) && clockRows[0] ? clockRows[0] : null;
-    const standings = Array.isArray(standingsRows) ? standingsRows : [];
-    if (!clockRow && standings.length === 0) return null;
+    const rawClockRow = Array.isArray(clockRows) && clockRows[0] ? clockRows[0] : null;
+    const clockRow =
+      rawClockRow && !isSyntheticGrowthRecord(rawClockRow) ? rawClockRow : null;
+    const filteredStandings = (Array.isArray(standingsRows) ? standingsRows : []).filter(
+      (r) => r && !isSyntheticGrowthRecord(r)
+    );
+    if (!clockRow && filteredStandings.length === 0) return null;
+
+    const qualifyingSpots =
+      Number.isFinite(Number(clockRow?.qualifying_spots)) && Number(clockRow?.qualifying_spots) >= 1
+        ? Math.max(1, Math.min(500, Math.round(Number(clockRow.qualifying_spots))))
+        : 9;
+    const rankedStandings = computeLeaguePlayoffCutline(filteredStandings, qualifyingSpots);
+    const standings = rankedStandings.map((r) => ({
+      rank: r.rank,
+      player_key: r.player_key || null,
+      display_name: r.display_name || null,
+      season_label: r.season_label || null,
+      season_points: Number(r.season_points || 0),
+      wins_count: Number(r.wins_count || 0),
+      podiums_count: Number(r.podiums_count || 0),
+      bounties_won: Number(r.bounties_won || 0),
+      games_played: Number(r.games_played || 0),
+      isClaimed: Boolean(r.isClaimed || r.claimed_at),
+      inPlayoffPosition: Boolean(r.inPlayoffPosition),
+      pointsToCutline: Number(r.pointsToCutline || 0),
+    }));
 
     const winners = Array.isArray(clockRow?.podium_winners) ? clockRow.podium_winners : [];
     const pickClockWinner = (place, idx) => {
@@ -101,6 +131,9 @@ async function fetchPublicPodiumDataByCode(rawCode) {
 
     return {
       title: clockRow?.event_title || null,
+      qualifyingSpots,
+      circuitCode: clockRow?.circuit_code || null,
+      standings,
       clockFirst: clockFirst || null,
       clockSecond: clockSecond || null,
       clockThird: clockThird || null,
@@ -116,6 +149,34 @@ async function fetchPublicPodiumDataByCode(rawCode) {
   }
 }
 
+function normalizePlayerLookupKey(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function matchPlayerInStandings(playerQuery, standings) {
+  if (!Array.isArray(standings) || standings.length === 0) return null;
+  const q = normalizePlayerLookupKey(playerQuery);
+  if (!q) return null;
+  const exact = standings.find(
+    (s) =>
+      normalizePlayerLookupKey(s?.display_name) === q ||
+      normalizePlayerLookupKey(s?.player_key) === q
+  );
+  if (exact) return exact;
+  const strippedQ = q.replace(/[^a-z0-9]/g, '');
+  if (!strippedQ) return null;
+  return (
+    standings.find(
+      (s) =>
+        normalizePlayerLookupKey(s?.display_name).replace(/[^a-z0-9]/g, '') === strippedQ ||
+        normalizePlayerLookupKey(s?.player_key).replace(/[^a-z0-9]/g, '') === strippedQ
+    ) || null
+  );
+}
+
 export function buildPodiumCardModel(searchParams, dbHydration = null) {
   const get = (k) => {
     if (!searchParams) return null;
@@ -123,7 +184,12 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
     const v = searchParams[k];
     return Array.isArray(v) ? v[0] : (v ?? null);
   };
+  const hasExplicitParam = (k) => {
+    const val = get(k);
+    return val !== null && val !== undefined && String(val).trim() !== '';
+  };
 
+  const hydratedStandings = Array.isArray(dbHydration?.standings) ? dbHydration.standings : [];
   const rawMode = cleanCardText(get('mode'), '', 24).toLowerCase();
   if (rawMode === 'vip_pass') {
     const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
@@ -132,20 +198,38 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       'Smarter.Poker Verified League',
       64
     );
+    const rawPlayerInput = get('player') || get('name');
+    const matchedRow = rawPlayerInput
+      ? matchPlayerInStandings(rawPlayerInput, hydratedStandings)
+      : hydratedStandings[0] || null;
+    const hasExplicitRank = hasExplicitParam('rank');
     const player = cleanCardText(
-      get('player') || get('name') || dbHydration?.leagueFirst,
-      'Verified League Player',
+      rawPlayerInput || matchedRow?.display_name || dbHydration?.leagueFirst,
+      'Checked-In Player',
       44
     );
-    const rank = cleanBoundedInt(get('rank'), 1, 1, 10000);
-    const points = cleanBoundedInt(get('points'), 0, 0, 1000000);
+    const rank = hasExplicitRank
+      ? cleanBoundedInt(get('rank'), 1, 1, 10000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.rank, 1, 1, 10000)
+        : null;
+    const points = hasExplicitParam('points')
+      ? cleanBoundedInt(get('points'), 0, 0, 1000000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.season_points, 0, 0, 1000000)
+        : 0;
     const season = cleanCardText(
-      get('season') || dbHydration?.seasonLabel,
+      get('season') || matchedRow?.season_label || dbHydration?.seasonLabel,
       '2027 Season 1',
       32
     );
-    const rawVerified = String(get('verified') ?? '1').trim().toLowerCase();
-    const isVerified = rawVerified !== '0' && rawVerified !== 'false';
+    let isVerified = false;
+    if (hasExplicitParam('verified')) {
+      const rawVerified = String(get('verified')).trim().toLowerCase();
+      isVerified = rawVerified === '1' || rawVerified === 'true';
+    } else {
+      isVerified = matchedRow ? Boolean(matchedRow.isClaimed) : false;
+    }
     const scanDisplayPath = `Smarter.Poker/table-scan/${code}`;
     const scanTargetUrl = `https://smarter.poker/table-scan/${encodeURIComponent(code)}`;
 
@@ -163,8 +247,9 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       points,
       season,
       isVerified,
+      matchedStanding: Boolean(matchedRow),
       verifiedLabel: isVerified ? 'VERIFIED LEAGUE PLAYER' : 'LEAGUE PLAYER PASS',
-      rankHeadline: `RANK #${rank}`,
+      rankHeadline: rank !== null ? `RANK #${rank}` : 'CHECKED-IN PLAYER',
       pointsHeadline: `${points} PTS`,
       scanDisplayPath,
       scanTargetUrl,
@@ -178,19 +263,70 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       'Smarter.Poker Season League',
       64
     );
-    const player = cleanCardText(get('player') || get('name'), 'League Contender', 44);
-    const rank = cleanBoundedInt(get('rank'), 1, 1, 10000);
-    const total = Math.max(rank, cleanBoundedInt(get('total') || get('players'), Math.max(rank, 28), 1, 10000));
-    const points = cleanBoundedInt(get('points'), 0, 0, 1000000);
-    const wins = cleanBoundedInt(get('wins'), 0, 0, 10000);
-    const bounties = cleanBoundedInt(get('bounties'), 0, 0, 10000);
-    const cutline = cleanBoundedInt(get('cutline'), 9, 1, 500);
-    const rawCircuit = cleanCardText(get('circuit'), '', 24).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const rawPlayerInput = get('player') || get('name');
+    const matchedRow = rawPlayerInput
+      ? matchPlayerInStandings(rawPlayerInput, hydratedStandings)
+      : hydratedStandings[0] || null;
+    const hasExplicitRank = hasExplicitParam('rank');
+    const player = cleanCardText(
+      rawPlayerInput || matchedRow?.display_name,
+      'League Contender',
+      44
+    );
+    const rank = hasExplicitRank
+      ? cleanBoundedInt(get('rank'), 1, 1, 10000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.rank, 1, 1, 10000)
+        : null;
+    const defaultTotal = hydratedStandings.length > 0 ? hydratedStandings.length : 28;
+    const minTotal = rank !== null ? rank : 1;
+    const total = Math.max(
+      minTotal,
+      cleanBoundedInt(get('total') || get('players'), Math.max(minTotal, defaultTotal), 1, 10000)
+    );
+    const points = hasExplicitParam('points')
+      ? cleanBoundedInt(get('points'), 0, 0, 1000000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.season_points, 0, 0, 1000000)
+        : 0;
+    const wins = hasExplicitParam('wins')
+      ? cleanBoundedInt(get('wins'), 0, 0, 10000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.wins_count, 0, 0, 10000)
+        : 0;
+    const bounties = hasExplicitParam('bounties')
+      ? cleanBoundedInt(get('bounties'), 0, 0, 10000)
+      : matchedRow
+        ? cleanBoundedInt(matchedRow.bounties_won, 0, 0, 10000)
+        : 0;
+    const cutline = cleanBoundedInt(
+      get('cutline') ?? dbHydration?.qualifyingSpots,
+      9,
+      1,
+      500
+    );
+    const rawCircuit = cleanCardText(
+      get('circuit') || dbHydration?.circuitCode,
+      '',
+      24
+    )
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '');
     const circuit = rawCircuit.length >= 4 ? rawCircuit : '';
-    const inPlayoffPosition = rank <= cutline;
-    const playoffBadgeLabel = inPlayoffPosition
-      ? `IN PLAYOFF POSITION (TOP ${cutline})`
-      : `CHASING TOP ${cutline} CHAMPIONSHIP CUTLINE`;
+    let isVerified = false;
+    if (hasExplicitParam('verified')) {
+      const rawVerified = String(get('verified')).trim().toLowerCase();
+      isVerified = rawVerified === '1' || rawVerified === 'true';
+    } else {
+      isVerified = matchedRow ? Boolean(matchedRow.isClaimed) : false;
+    }
+    const inPlayoffPosition = rank !== null && rank <= cutline;
+    const playoffBadgeLabel =
+      rank === null
+        ? 'CHECKED-IN PLAYER'
+        : inPlayoffPosition
+          ? `IN PLAYOFF POSITION (TOP ${cutline})`
+          : `CHASING TOP ${cutline} CHAMPIONSHIP CUTLINE`;
 
     return {
       mode: 'player_rank',
@@ -208,10 +344,12 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
       bounties,
       cutline,
       circuit,
+      isVerified,
+      matchedStanding: Boolean(matchedRow),
       inPlayoffPosition,
       badgeLabel: circuit ? `CIRCUIT ${circuit}` : 'SEASON RANK CARD',
       playoffBadgeLabel,
-      rankHeadline: `#${rank} OF ${total}`,
+      rankHeadline: rank !== null ? `#${rank} OF ${total}` : 'CHECKED-IN PLAYER',
       pointsHeadline: `${points} PTS`,
       winsBountiesHeadline: `${wins} WINS / ${bounties} KOS`,
       hostedLine: `Smarter.Poker/League/${code} | Check-In Code: ${code}`,
@@ -239,17 +377,17 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
     64
   );
   const first = cleanCardText(
-    get('first') || get('leader') || dbFirst,
+    get('first') || get('p1') || get('leader') || dbFirst,
     isLeague ? 'Season Points Leader' : 'Champion',
     44
   );
   const second = cleanCardText(
-    get('second') || dbSecond,
+    get('second') || get('p2') || dbSecond,
     isLeague ? '2nd In Season Points' : 'Runner-Up',
     44
   );
   const third = cleanCardText(
-    get('third') || dbThird,
+    get('third') || get('p3') || dbThird,
     isLeague ? '3rd In Season Points' : 'Third Place',
     44
   );
@@ -291,14 +429,21 @@ export default async function handler(req) {
   try {
     const { searchParams } = new URL(req.url);
     const rawCode = String(searchParams.get('code') || '').trim().toUpperCase();
+    const rawMode = String(searchParams.get('mode') || '').trim().toLowerCase();
+    const needsStandingLookup = rawMode === 'vip_pass' || rawMode === 'player_rank';
     const hasExplicitWinners = Boolean(
       searchParams.get('first') ||
+        searchParams.get('p1') ||
         searchParams.get('leader') ||
         searchParams.get('second') ||
-        searchParams.get('third')
+        searchParams.get('p2') ||
+        searchParams.get('third') ||
+        searchParams.get('p3')
     );
     const dbHydration =
-      rawCode && !hasExplicitWinners ? await fetchPublicPodiumDataByCode(rawCode) : null;
+      rawCode && (needsStandingLookup || !hasExplicitWinners)
+        ? await fetchPublicPodiumDataByCode(rawCode)
+        : null;
     const model = buildPodiumCardModel(searchParams, dbHydration);
 
     if (model.isVipPass) {
@@ -529,7 +674,7 @@ export default async function handler(req) {
           width: 1200,
           height: 630,
           headers: {
-            'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+            'Cache-Control': OG_PODIUM_CACHE_CONTROL,
           },
         }
       );
@@ -712,7 +857,7 @@ export default async function handler(req) {
           width: 1200,
           height: 630,
           headers: {
-            'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+            'Cache-Control': OG_PODIUM_CACHE_CONTROL,
           },
         }
       );
@@ -955,7 +1100,7 @@ export default async function handler(req) {
         width: 1080,
         height: 1920,
         headers: {
-          'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+          'Cache-Control': OG_PODIUM_CACHE_CONTROL,
         },
       }
     );

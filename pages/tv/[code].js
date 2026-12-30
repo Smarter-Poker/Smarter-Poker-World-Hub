@@ -38,13 +38,14 @@ export async function getServerSideProps({ params, query }) {
   if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
     try {
       const adm = createClient(supabaseUrl);
-      const { data: clockRow, error: clockErr } = await adm
+      const { data: clockRows, error: clockErr } = await adm
         .from('growth_live_clocks')
         .select('event_title, vertical, cobrand_vendor_name')
         .eq('table_code', initialCode)
-        .maybeSingle();
+        .limit(1);
 
-      if (!clockErr && clockRow) {
+      const clockRow = !clockErr && Array.isArray(clockRows) ? clockRows[0] : null;
+      if (clockRow) {
         if (clockRow.event_title) initialEventTitle = String(clockRow.event_title);
         if (clockRow.vertical) initialVertical = String(clockRow.vertical);
       }

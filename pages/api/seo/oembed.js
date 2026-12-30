@@ -570,6 +570,67 @@ export const OEMBED_CALCULATORS = [
   },
 ];
 
+export const OEMBED_GROWTH_WIDGETS = [
+  {
+    id: 'growth-home-game-clock',
+    aliases: ['home-game-clock'],
+    title: 'Live Home Game & Pub Poker Blind Timer',
+    description:
+      'Zero-cookie interactive tournament blind clock and chip stack breakdown widget for home game blogs, pub poker venues, and club websites.',
+    embedPath: '/embed/home-game-clock',
+    embedUrl: 'https://smarter.poker/embed/home-game-clock',
+    landerUrl: 'https://smarter.poker/start/home-game',
+    matchPaths: ['/embed/home-game-clock', '/start/home-game'],
+    height: 580,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker Free Home Game & Pub Poker Blind Timer',
+  },
+  {
+    id: 'growth-charity-calculator',
+    aliases: ['charity-calculator'],
+    title: '501(c)(3) Charity Poker Net Raise Calculator',
+    description:
+      'Zero-cookie charity poker fundraiser net raise, table sponsorship, rebuy add-on revenue, and prize budget estimator for nonprofit galas.',
+    embedPath: '/embed/charity-calculator',
+    embedUrl: 'https://smarter.poker/embed/charity-calculator',
+    landerUrl: 'https://smarter.poker/start/charity-poker',
+    matchPaths: ['/embed/charity-calculator', '/start/charity-poker'],
+    height: 600,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker 501(c)(3) Charity Poker Net Raise Calculator',
+  },
+  {
+    id: 'growth-league-standings',
+    aliases: ['league-standings'],
+    title: 'Live Poker League Season Standings',
+    description:
+      'Real-time season points leaderboard, championship cutline badge, and QR check-in widget for bar leagues, campus clubs, and creator circuits.',
+    embedPath: '/embed/league-standings',
+    embedUrl: 'https://smarter.poker/embed/league-standings?code=BL-SEASON',
+    landerUrl: 'https://smarter.poker/leagues',
+    matchPaths: ['/embed/league-standings', '/start/bar-league', '/leagues'],
+    defaultCode: 'BL-SEASON',
+    height: 560,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker Live Poker League Season Standings',
+  },
+  {
+    id: 'growth-local-poker-nights',
+    aliases: ['local-poker-nights'],
+    title: 'Upcoming Local Charity Galas & Bar Poker Calendar',
+    description:
+      'Filterable state-by-state calendar widget showcasing upcoming public charity poker fundraisers, bar poker nights, and regional league stops.',
+    embedPath: '/embed/local-poker-nights',
+    embedUrl: 'https://smarter.poker/embed/local-poker-nights?state=TX',
+    landerUrl: 'https://smarter.poker/charity',
+    matchPaths: ['/embed/local-poker-nights', '/charity'],
+    defaultState: 'TX',
+    height: 620,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker Local Charity Galas & Bar Poker Calendar',
+  },
+];
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -659,6 +720,70 @@ export function buildOembedPayload({
     };
   }
 
+  const leaguePathMatch = pathname.match(/^\/league\/([A-Za-z0-9_-]{1,64})$/);
+  const matchedGrowth = leaguePathMatch
+    ? OEMBED_GROWTH_WIDGETS.find((w) => w.id === 'growth-league-standings')
+    : OEMBED_GROWTH_WIDGETS.find((w) => w.matchPaths.includes(pathname));
+
+  if (matchedGrowth) {
+    const height = Math.min(
+      1000,
+      Math.max(420, Math.min(Number(maxheight) || matchedGrowth.height, matchedGrowth.height))
+    );
+    const rawCode = String(
+      (leaguePathMatch && leaguePathMatch[1]) || parsed.searchParams.get('code') || ''
+    )
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, '')
+      .slice(0, 64);
+    const rawState = String(parsed.searchParams.get('state') || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z]+/g, '')
+      .slice(0, 2);
+    const codeVal = rawCode || matchedGrowth.defaultCode || '';
+    const stateVal = rawState || matchedGrowth.defaultState || '';
+    const growthParams = [];
+    if (codeVal) growthParams.push(`code=${encodeURIComponent(codeVal)}`);
+    if (stateVal) growthParams.push(`state=${encodeURIComponent(stateVal)}`);
+    if (partnerSlug) {
+      growthParams.push(`utm_source=${encodeURIComponent(partnerSlug)}`);
+      growthParams.push('utm_medium=oembed');
+      growthParams.push('utm_campaign=partner_embed');
+    }
+    const iframeSrc = `${SITE_ORIGIN}${matchedGrowth.embedPath}${
+      growthParams.length ? `?${growthParams.join('&')}` : ''
+    }`;
+    const baseLanderUrl =
+      leaguePathMatch && rawCode
+        ? `${SITE_ORIGIN}/league/${encodeURIComponent(rawCode)}`
+        : matchedGrowth.landerUrl;
+    const landerHref = `${baseLanderUrl}${
+      landerUtm ? `${baseLanderUrl.includes('?') ? '&' : '?'}${landerUtm}` : ''
+    }`;
+    const html = `<iframe src="${escapeHtml(iframeSrc)}" width="100%" height="${height}" frameborder="0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:12px;overflow:hidden;max-width:${width}px;" title="${escapeHtml(matchedGrowth.title)}"></iframe><p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${escapeHtml(landerHref)}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${escapeHtml(matchedGrowth.creditAnchor)}</a></p>`;
+
+    return {
+      status: 200,
+      body: {
+        version: '1.0',
+        type: 'rich',
+        provider_name: 'Smarter.Poker',
+        provider_url: SITE_ORIGIN,
+        title: matchedGrowth.title,
+        author_name: 'Smarter.Poker Live Organizer & Growth Suite',
+        author_url: matchedGrowth.landerUrl,
+        width,
+        height,
+        thumbnail_url: `${SITE_ORIGIN}/api/og/tool-card?tool=${encodeURIComponent(matchedGrowth.id)}&title=${encodeURIComponent(matchedGrowth.title)}`,
+        thumbnail_width: 1200,
+        thumbnail_height: 630,
+        cache_age: 86400,
+        html,
+      },
+    };
+  }
+
   if (pathname.startsWith('/research/')) {
     const slug = pathname.replace('/research/', '');
     const report = RESEARCH_REPORTS.find((r) => r.slug === slug);
@@ -737,6 +862,7 @@ export function buildPartnerInstallationCatalog({ partner = '' } = {}) {
     partner_attribution_slug: partnerSlug || null,
     counts: {
       embeddable_calculators: OEMBED_CALCULATORS.length,
+      growth_widgets: OEMBED_GROWTH_WIDGETS.length,
       svg_attribution_badges: badgeKeys.length,
       streamer_chat_commands: STREAMER_BOT_COMMANDS.length,
       dead_tool_replacements: DEAD_TOOL_REPLACEMENTS.length,
@@ -752,6 +878,26 @@ export function buildPartnerInstallationCatalog({ partner = '' } = {}) {
       oembed_url: `${SITE_ORIGIN}/api/seo/oembed?url=${encodeURIComponent(w.landerUrl)}&format=json${partnerSlug ? `&partner=${encodeURIComponent(partnerSlug)}` : ''}`,
       sdk_snippet: `<div data-smarter-poker-widget="${w.id}"${partnerSlug ? ` data-partner="${partnerSlug}"` : ''}></div><script async src="https://smarter.poker/embed-sdk.js"></script>`,
     })),
+    growth_widgets: OEMBED_GROWTH_WIDGETS.map((w) => {
+      const joinChar = w.embedUrl.includes('?') ? '&' : '?';
+      const growthUtm = partnerSlug
+        ? `${joinChar}utm_source=${encodeURIComponent(partnerSlug)}&utm_medium=embed&utm_campaign=partner_kit`
+        : '';
+      const extraAttrs =
+        (w.defaultCode ? ` data-code="${w.defaultCode}"` : '') +
+        (w.defaultState ? ` data-state="${w.defaultState}"` : '') +
+        (partnerSlug ? ` data-partner="${partnerSlug}"` : '');
+      return {
+        id: w.id,
+        aliases: w.aliases,
+        title: w.title,
+        description: w.description,
+        lander_url: w.landerUrl,
+        embed_url: `${w.embedUrl}${growthUtm}`,
+        oembed_url: `${SITE_ORIGIN}/api/seo/oembed?url=${encodeURIComponent(w.embedUrl)}&format=json${partnerSlug ? `&partner=${encodeURIComponent(partnerSlug)}` : ''}`,
+        sdk_snippet: `<div data-smarter-poker-widget="${w.id}"${extraAttrs}></div><script async src="https://smarter.poker/embed-sdk.js"></script>`,
+      };
+    }),
     badges: badgeKeys.map((type) => ({
       type,
       label: BADGE_PRESETS[type].label,

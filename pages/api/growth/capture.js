@@ -42,6 +42,7 @@ import {
   evaluateCaptureBotSignals,
   generateCreatorCode,
   generateTableCode,
+  isSyntheticGrowthRecord,
   normalizeCircuitCode,
   normalizeGrowthLang,
   parseOptedInRosterText,
@@ -52,6 +53,7 @@ import {
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
+  hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
@@ -83,8 +85,8 @@ const ALLOWED_ROLES = new Set([
 const ALLOWED_RECURRENCE = new Set(['none', 'weekly', 'biweekly', 'monthly']);
 const REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 const TABLE_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{4,16}$/;
-const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
-const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,12}$/i;
+const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
+const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,16}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NATIVE_CAPTURED_TRIAGE_STATUSES = [
   'new',
@@ -273,15 +275,25 @@ function cleanPrizeMode(val) {
   return val === 'prize_in_kind' ? 'prize_in_kind' : 'cash_split';
 }
 
+function slugifyDemandToken(raw, fallback = 'general') {
+  const clean = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return clean || fallback;
+}
+
 async function incrementVenueDemand(adm, { venueSlug, venueName, city, state }) {
   const cleanCity = cleanStr(city, 80);
   const cleanSlug = cleanStr(venueSlug, 120);
   if (!cleanCity && !cleanSlug) return null;
   const cleanState = cleanStr(state, 32);
+  const citySlug = slugifyDemandToken(cleanCity || venueName, 'general');
 
   const venueKey = cleanSlug
     ? `venue:${cleanSlug.toLowerCase()}`
-    : `city:${(cleanCity || '').toLowerCase()}:${(cleanState || 'us').toLowerCase()}`;
+    : `city:${citySlug}:${(cleanState || 'us').toLowerCase()}`;
 
   const { data, error } = await adm.rpc('fn_growth_increment_venue_demand', {
     p_venue_key: venueKey,
@@ -731,7 +743,7 @@ export default async function handler(req, res) {
       }
       const { data: host, error: hostErr } = await adm
         .from('growth_captured_leads')
-        .select('id, table_code, max_seats, recurrence_rule, recurrence_weekday')
+        .select('id, table_code, max_seats, recurrence_rule, recurrence_weekday, tool_config')
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
 
@@ -743,7 +755,7 @@ export default async function handler(req, res) {
       const maxPerTable = resolveMaxPerTable(host.max_seats);
       const { data: rosterRows, error: rosErr } = await adm
         .from('growth_captured_leads')
-        .select('id, contact_key, display_name, seat_status')
+        .select('id, contact_key, display_name, seat_status, tool_config')
         .eq('parent_table_code', host.table_code)
         .order('created_at', { ascending: true })
         .limit(500);
@@ -754,8 +766,9 @@ export default async function handler(req, res) {
 
       const rows = Array.isArray(rosterRows) ? rosterRows : [];
       const confirmedRowsSlice = rows.slice(0, maxSeats);
+      const waitlistRowsSlice = rows.slice(maxSeats);
       const confirmIds = confirmedRowsSlice.map((r) => r.id);
-      const waitlistIds = rows.slice(maxSeats).map((r) => r.id);
+      const waitlistIds = waitlistRowsSlice.map((r) => r.id);
       const nowIso = new Date().toISOString();
 
       let runningAssignments = [];
@@ -775,6 +788,17 @@ export default async function handler(req, res) {
           batch.map((r) => {
             const pKey = String(r.contact_key || r.id).trim().toLowerCase();
             const seat = seatByKey.get(pKey);
+            let clearedTcPatch = {};
+            if (
+              r.tool_config &&
+              typeof r.tool_config === 'object' &&
+              !Array.isArray(r.tool_config) &&
+              r.tool_config.guestRecapSentAt !== undefined
+            ) {
+              const nextRowTc = { ...r.tool_config };
+              delete nextRowTc.guestRecapSentAt;
+              clearedTcPatch = { tool_config: nextRowTc };
+            }
             return adm
               .from('growth_captured_leads')
               .update({
@@ -783,6 +807,7 @@ export default async function handler(req, res) {
                 assigned_seat_number: seat?.seatNumber ?? 1,
                 rollcall_reminded_at: null,
                 recap_sent_at: null,
+                ...clearedTcPatch,
                 updated_at: nowIso,
               })
               .eq('id', r.id)
@@ -814,11 +839,43 @@ export default async function handler(req, res) {
         }
       }
 
+      for (const wRow of waitlistRowsSlice) {
+        if (
+          wRow?.id &&
+          wRow.tool_config &&
+          typeof wRow.tool_config === 'object' &&
+          !Array.isArray(wRow.tool_config) &&
+          wRow.tool_config.guestRecapSentAt !== undefined
+        ) {
+          const nextWaitTc = { ...wRow.tool_config };
+          delete nextWaitTc.guestRecapSentAt;
+          const { data: wTcUpd, error: wTcErr } = await adm
+            .from('growth_captured_leads')
+            .update({ tool_config: nextWaitTc, updated_at: nowIso })
+            .eq('id', wRow.id)
+            .select('id');
+          if (wTcErr) void wTcUpd;
+        }
+      }
+
+      let hostClearedTcPatch = {};
+      if (
+        host.tool_config &&
+        typeof host.tool_config === 'object' &&
+        !Array.isArray(host.tool_config) &&
+        host.tool_config.guestRecapSentAt !== undefined
+      ) {
+        const nextHostTc = { ...host.tool_config };
+        delete nextHostTc.guestRecapSentAt;
+        hostClearedTcPatch = { tool_config: nextHostTc };
+      }
+
       const { data: hReset, error: hResetErr } = await adm
         .from('growth_captured_leads')
         .update({
           rollcall_reminded_at: null,
           recap_sent_at: null,
+          ...hostClearedTcPatch,
           updated_at: nowIso,
         })
         .eq('id', host.id)
@@ -850,7 +907,7 @@ export default async function handler(req, res) {
 
       const { data: host, error: hostErr } = await adm
         .from('growth_captured_leads')
-        .select('id, table_code, vertical, language, contact_key, max_seats')
+        .select('id, table_code, vertical, language, contact_key, max_seats, tool_config')
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
 
@@ -997,11 +1054,13 @@ export default async function handler(req, res) {
             maxPerTable,
           }).assignments;
         }
+        const hostLogicalVertical =
+          host.tool_config?.verticalSubtype === 'creators' ? 'creators' : host.vertical;
         return {
           capture_token_hash:
             prev?.capture_token_hash ||
             issueProgressiveCaptureToken(r.scopedContactKey, host.vertical).tokenHash,
-          table_code: prev?.table_code || generateTableCode(host.vertical),
+          table_code: prev?.table_code || generateTableCode(hostLogicalVertical),
           vertical: host.vertical,
           role_type: 'table_player',
           language: normalizeGrowthLang(host.language),
@@ -1149,24 +1208,48 @@ export default async function handler(req, res) {
         lead.tool_config && typeof lead.tool_config === 'object' && !Array.isArray(lead.tool_config)
           ? lead.tool_config
           : {};
+      const incomingTc =
+        body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
+          ? body.toolConfig
+          : {};
       const logicalVertical =
-        existingTc.verticalSubtype === 'creators' || body.vertical === 'creators'
+        existingTc.verticalSubtype === 'creators' ||
+        body.vertical === 'creators' ||
+        incomingTc.verticalSubtype === 'creators' ||
+        body.roleType === 'creator_partner'
           ? 'creators'
           : lead.vertical;
 
       const requestedRole = ALLOWED_ROLES.has(body.roleType) ? body.roleType : undefined;
       const dbRoleType = requestedRole ? toDbGrowthRoleType(requestedRole, logicalVertical) : undefined;
-      const orgName = cleanStr(body.organizationName, 140) || lead.organization_name;
-      const city = cleanStr(body.city, 80) || lead.city;
-      const state = cleanStr(body.state, 32) || lead.state;
-      const expectedPlayersVal = cleanInt(body.expectedPlayers, 1, 100000) ?? lead.expected_players;
-      const tableCountVal = cleanInt(body.tableCount, 1, 2000) ?? lead.table_count;
-      const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.eventDate || ''))
-        ? String(body.eventDate)
+      const orgName = cleanStr(body.organizationName ?? incomingTc.organizationName, 140) || lead.organization_name;
+      const city = cleanStr(body.city ?? incomingTc.city ?? incomingTc.leagueCity, 80) || lead.city;
+      const rawStep2State = cleanStr(
+        body.state ?? incomingTc.state ?? incomingTc.stateGuideCode ?? incomingTc.leagueState,
+        32
+      );
+      const state = (rawStep2State ? rawStep2State.toUpperCase() : null) || lead.state;
+      const expectedPlayersVal =
+        cleanInt(body.expectedPlayers ?? incomingTc.expectedPlayers, 1, 100000) ?? lead.expected_players;
+      const tableCountVal =
+        cleanInt(body.tableCount ?? incomingTc.tableCount, 1, 2000) ?? lead.table_count;
+      const rawStep2EventDate = body.eventDate ?? incomingTc.eventDate;
+      const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(rawStep2EventDate || ''))
+        ? String(rawStep2EventDate)
         : null;
       const derivedMonth = eventDate
         ? Number(eventDate.slice(5, 7))
-        : detectEventMonthAndAnniversary(String(body.notes || ''), cleanInt(body.eventMonth, 1, 12)).eventMonth;
+        : detectEventMonthAndAnniversary(
+            String(body.notes ?? incomingTc.notes ?? ''),
+            cleanInt(body.eventMonth ?? incomingTc.eventMonth, 1, 12)
+          ).eventMonth;
+      const resolvedEventTitle2 = cleanStr(body.eventTitle ?? incomingTc.eventTitle, 160);
+      const rawIsPublic2 =
+        typeof body.isPublic === 'boolean'
+          ? body.isPublic
+          : typeof incomingTc.isPublic === 'boolean'
+            ? incomingTc.isPublic
+            : undefined;
 
       const prizeMode = cleanPrizeMode(body.prizeMode);
       const creatorReferralInput = cleanCreatorCode(body.creatorReferralCode || body.creatorCode);
@@ -1236,10 +1319,6 @@ export default async function handler(req, res) {
           : existingTc.calculatorPayload || null;
 
       // Deep-preserve protected Step-1 tool_config attributes while merging incoming Step-2 toolConfig
-      const incomingTc =
-        body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-          ? body.toolConfig
-          : {};
       const sanitizedIncomingTc = { ...incomingTc };
       for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
         if (existingTc[protectedKey] !== undefined && existingTc[protectedKey] !== null) {
@@ -1356,13 +1435,56 @@ export default async function handler(req, res) {
         const cleanNotes = cleanStr(body.vendorRfpNotes ?? incomingTc.vendorRfpNotes, 500);
         if (cleanNotes) mergedConfig.vendorRfpNotes = cleanNotes;
       }
-      const rfpTables = cleanInt(body.tablesNeeded ?? incomingTc.tablesNeeded, 1, 500);
-      if (rfpTables !== null) mergedConfig.tablesNeeded = rfpTables;
-      const rfpDealers = cleanInt(body.dealersNeeded ?? incomingTc.dealersNeeded, 1, 500);
-      if (rfpDealers !== null) mergedConfig.dealersNeeded = rfpDealers;
+      const rfpTables = cleanInt(
+        body.rfpTablesCount ?? body.tablesNeeded ?? incomingTc.rfpTablesCount ?? incomingTc.tablesNeeded,
+        1,
+        500
+      );
+      if (rfpTables !== null) {
+        mergedConfig.rfpTablesCount = rfpTables;
+        mergedConfig.tablesNeeded = rfpTables;
+      }
+      const rfpDealers = cleanInt(
+        body.rfpDealersCount ?? body.dealersNeeded ?? incomingTc.rfpDealersCount ?? incomingTc.dealersNeeded,
+        1,
+        500
+      );
+      if (rfpDealers !== null) {
+        mergedConfig.rfpDealersCount = rfpDealers;
+        mergedConfig.dealersNeeded = rfpDealers;
+      }
+      const step2TargetRaise = cleanInt(
+        body.targetRaiseDollars ??
+          body.target_raise_dollars ??
+          incomingTc.targetRaiseDollars ??
+          incomingTc.target_raise_dollars,
+        0,
+        50000000
+      );
+      if (step2TargetRaise !== null) {
+        mergedConfig.targetRaiseDollars = step2TargetRaise;
+      }
+      if (resolvedEventTitle2) mergedConfig.eventTitle = resolvedEventTitle2;
+      if (eventDate) mergedConfig.eventDate = eventDate;
+      if (rawIsPublic2 !== undefined) mergedConfig.isPublic = rawIsPublic2;
+      if (city) mergedConfig.city = city;
+      if (state) mergedConfig.state = state;
+
+      const incomingHostPin2 = body.hostPin !== undefined ? body.hostPin : incomingTc.hostPin;
+      if (incomingHostPin2 !== undefined) {
+        if (incomingHostPin2 === '' || incomingHostPin2 === null) {
+          delete mergedConfig.hostPinHash;
+        } else {
+          const hashedPin2 = hashHostPin(incomingHostPin2);
+          if (hashedPin2) mergedConfig.hostPinHash = hashedPin2;
+        }
+      }
+      delete mergedConfig.hostPin;
+      delete mergedConfig.assistantPin;
 
       const step2VendorRfpRequested = Boolean(
         mergedConfig.requestVendorRfp ||
+          incomingTc.requestVendorRfp ||
           body.vendorRfpRequested ||
           body.requestVendorRfp ||
           lead.vendor_rfp_requested
@@ -1386,8 +1508,8 @@ export default async function handler(req, res) {
         city: city ?? undefined,
         state: state ?? undefined,
         postal_code: cleanStr(body.postalCode, 20) ?? undefined,
-        expected_players: cleanInt(body.expectedPlayers, 1, 100000) ?? undefined,
-        table_count: cleanInt(body.tableCount, 1, 2000) ?? undefined,
+        expected_players: expectedPlayersVal ?? undefined,
+        table_count: tableCountVal ?? undefined,
         event_date: eventDate ?? undefined,
         event_month: derivedMonth ?? undefined,
         preferred_game: cleanStr(body.preferredGame, 60) ?? undefined,
@@ -1436,14 +1558,34 @@ export default async function handler(req, res) {
 
       let charityPage = null;
       let charityNewlyCreated = false;
+      const isSyntheticStep2 =
+        skipOwnerAlert ||
+        Boolean(mergedConfig.isSyntheticProbe) ||
+        isSyntheticGrowthRecord({
+          table_code: lead.table_code,
+          organization_name: orgName,
+          event_title: resolvedEventTitle2,
+          display_name: cleanStr(body.displayName, 120) || lead.display_name,
+          email: effectiveEmail,
+          contact_key: lead.contact_key,
+          cobrand_vendor_name: cleanStr(body.cobrandVendorName ?? incomingTc.cobrandVendorName, 120),
+          tool_config: mergedConfig,
+        });
+      const effectiveCharityIsPublic =
+        rawIsPublic2 === false || isSyntheticStep2 ? false : true;
+
       if (
-        (lead.vertical === 'charities' || lead.vertical === 'casino_vendors' || body.createCharityPage === true) &&
-        (orgName || body.eventTitle)
+        (lead.vertical === 'charities' || body.createCharityPage === true) &&
+        (orgName || resolvedEventTitle2)
       ) {
-        const expectedPlayers = cleanInt(body.expectedPlayers, 10, 5000) || 60;
-        const buyIn = cleanInt(body.buyIn, 20, 5000) || 100;
-        const tableSponsorDollars = cleanInt(body.tableSponsorDollars, 0, 25000) || 250;
-        const durationHours = Math.max(2, Math.min(7, Number(body.durationHours) || 3.5));
+        const expectedPlayers = cleanInt(body.expectedPlayers ?? incomingTc.expectedPlayers, 10, 5000) || 60;
+        const buyIn = cleanInt(body.buyIn ?? incomingTc.buyIn, 20, 5000) || 100;
+        const tableSponsorDollars =
+          cleanInt(body.tableSponsorDollars ?? incomingTc.tableSponsorDollars, 0, 25000) || 250;
+        const durationHours = Math.max(
+          2,
+          Math.min(7, Number(body.durationHours ?? incomingTc.durationHours) || 3.5)
+        );
         const plan = calculateCharityPlan({
           expectedPlayers,
           buyIn,
@@ -1451,6 +1593,11 @@ export default async function handler(req, res) {
           tableSponsorPrice: tableSponsorDollars,
           prizeMode,
         });
+        const resolvedCharityRaise =
+          Number(mergedConfig.targetRaiseDollars) > 0
+            ? Number(mergedConfig.targetRaiseDollars)
+            : plan.netCharityRaise;
+        const cobrandVendor = cleanStr(body.cobrandVendorName ?? incomingTc.cobrandVendorName, 120);
 
         const { data: existingCharity, error: exCharErr } = await adm
           .from('growth_charity_events')
@@ -1463,20 +1610,23 @@ export default async function handler(req, res) {
             .from('growth_charity_events')
             .update({
               organization_name: orgName || 'Charity Poker Fundraiser',
-              event_title: cleanStr(body.eventTitle, 160) || `${orgName || 'Annual'} Charity Poker Night`,
+              event_title: resolvedEventTitle2 || `${orgName || 'Annual'} Charity Poker Night`,
               city,
               state,
               event_date: eventDate,
               event_month: derivedMonth,
-              target_raise_dollars: plan.netCharityRaise,
+              target_raise_dollars: resolvedCharityRaise,
               suggested_buyin_dollars: buyIn,
               table_sponsor_dollars: tableSponsorDollars,
               expected_players: expectedPlayers,
               duration_hours: durationHours,
-              cobrand_vendor_name: cleanStr(body.cobrandVendorName, 120),
+              cobrand_vendor_name: cobrandVendor,
               online_warmup_enabled: body.onlineWarmupEnabled !== false,
               prize_mode: plan.prizeMode,
               blind_structure: plan.blindLevels,
+              ...(rawIsPublic2 !== undefined || isSyntheticStep2
+                ? { is_public: effectiveCharityIsPublic }
+                : {}),
               updated_at: new Date().toISOString(),
             })
             .eq('id', existingCharity.id)
@@ -1484,7 +1634,7 @@ export default async function handler(req, res) {
             .maybeSingle();
           if (!updCharErr && updChar) charityPage = updChar;
         } else {
-          const slug = slugifyCharityEvent(orgName || body.eventTitle, city || '');
+          const slug = slugifyCharityEvent(orgName || resolvedEventTitle2, city || '');
           const { data: insChar, error: insCharErr } = await adm
             .from('growth_charity_events')
             .insert({
@@ -1492,20 +1642,21 @@ export default async function handler(req, res) {
               table_code: lead.table_code,
               organizer_lead_id: lead.id,
               organization_name: orgName || 'Charity Poker Fundraiser',
-              event_title: cleanStr(body.eventTitle, 160) || `${orgName || 'Annual'} Charity Poker Night`,
+              event_title: resolvedEventTitle2 || `${orgName || 'Annual'} Charity Poker Night`,
               city,
               state,
               event_date: eventDate,
               event_month: derivedMonth,
-              target_raise_dollars: plan.netCharityRaise,
+              target_raise_dollars: resolvedCharityRaise,
               suggested_buyin_dollars: buyIn,
               table_sponsor_dollars: tableSponsorDollars,
               expected_players: expectedPlayers,
               duration_hours: durationHours,
-              cobrand_vendor_name: cleanStr(body.cobrandVendorName, 120),
+              cobrand_vendor_name: cobrandVendor,
               online_warmup_enabled: body.onlineWarmupEnabled !== false,
               prize_mode: plan.prizeMode,
               blind_structure: plan.blindLevels,
+              is_public: effectiveCharityIsPublic,
             })
             .select('slug, table_code, prize_mode')
             .maybeSingle();
@@ -1517,7 +1668,7 @@ export default async function handler(req, res) {
       }
 
       if (charityNewlyCreated && charityPage?.slug) {
-        await Promise.all([
+        const postCreateTasks = [
           sendGrowthCaptureReceipt(adm, {
             req,
             leadId: updated.id,
@@ -1531,10 +1682,15 @@ export default async function handler(req, res) {
             charitySlug: charityPage.slug,
             displayName: cleanStr(body.displayName, 120),
           }).catch(() => null),
-          submitToIndexNow([`https://smarter.poker/charity/${charityPage.slug}`], {
-            timeoutMs: 3500,
-          }).catch(() => null),
-        ]);
+        ];
+        if (effectiveCharityIsPublic && !skipOwnerAlert && !isSyntheticStep2) {
+          postCreateTasks.push(
+            submitToIndexNow([`https://smarter.poker/charity/${charityPage.slug}`], {
+              timeoutMs: 3500,
+            }).catch(() => null)
+          );
+        }
+        await Promise.all(postCreateTasks);
       }
 
       let vendorRfpMatchSummary = null;
@@ -1564,7 +1720,7 @@ export default async function handler(req, res) {
       const newlyWhaleEligible =
         finalWhaleScore >= 70 || isInstitutionalOrB2B || b2bScore.isWhaleAlertEligible;
 
-      if (!skipOwnerAlert && !existingTc.ownerAlertedAt && newlyWhaleEligible) {
+      if (!skipOwnerAlert && !step2VendorRfpRequested && !existingTc.ownerAlertedAt && newlyWhaleEligible) {
         await sendInstantOwnerWhaleAlert(
           adm,
           { ...lead, ...updated, email: effectiveEmail, phone_e164: effectivePhone, tool_config: mergedConfig },
@@ -1595,6 +1751,7 @@ export default async function handler(req, res) {
         fastUnlocked: Boolean(updated.converted_user_id),
         tableTentUrl: `/table-tent/${updated.table_code}`,
         tableScanUrl: `/table-scan/${updated.table_code}`,
+        charitySlug: charityPage ? charityPage.slug : null,
         charityEventUrl: charityPage ? `/charity/${charityPage.slug}` : null,
       });
     }
@@ -1612,7 +1769,18 @@ export default async function handler(req, res) {
       });
     }
 
-    const logicalVertical = ALLOWED_VERTICALS.includes(body.vertical) ? body.vertical : 'home_games';
+    const incomingStep1Tc =
+      body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
+        ? body.toolConfig
+        : {};
+    const logicalVertical =
+      body.vertical === 'creators' ||
+      incomingStep1Tc.verticalSubtype === 'creators' ||
+      body.roleType === 'creator_partner'
+        ? 'creators'
+        : ALLOWED_VERTICALS.includes(body.vertical)
+          ? body.vertical
+          : 'home_games';
     const dbVertical = toDbGrowthVertical(logicalVertical);
     const language = normalizeGrowthLang(body.language);
     const contact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
@@ -1770,11 +1938,32 @@ export default async function handler(req, res) {
       }
     }
 
-    const city = cleanStr(body.city, 80);
-    const state = cleanStr(body.state, 32);
-    const orgName = cleanStr(body.organizationName, 140);
-    const expectedPlayersVal = cleanInt(body.expectedPlayers, 1, 100000);
-    const tableCountVal = cleanInt(body.tableCount, 1, 2000);
+    const city = cleanStr(body.city ?? incomingStep1Tc.city ?? incomingStep1Tc.leagueCity, 80);
+    const rawState1 = cleanStr(
+      body.state ?? incomingStep1Tc.state ?? incomingStep1Tc.stateGuideCode ?? incomingStep1Tc.leagueState,
+      32
+    );
+    const state = rawState1 ? rawState1.toUpperCase() : null;
+    const orgName = cleanStr(body.organizationName ?? incomingStep1Tc.organizationName, 140);
+    const expectedPlayersVal = cleanInt(body.expectedPlayers ?? incomingStep1Tc.expectedPlayers, 1, 100000);
+    const tableCountVal = cleanInt(body.tableCount ?? incomingStep1Tc.tableCount, 1, 2000);
+    const rawStep1EventDate = body.eventDate ?? incomingStep1Tc.eventDate;
+    const step1EventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(rawStep1EventDate || ''))
+      ? String(rawStep1EventDate)
+      : null;
+    const step1EventMonth = step1EventDate
+      ? Number(step1EventDate.slice(5, 7))
+      : detectEventMonthAndAnniversary(
+          String(body.notes ?? incomingStep1Tc.notes ?? ''),
+          cleanInt(body.eventMonth ?? incomingStep1Tc.eventMonth, 1, 12)
+        ).eventMonth;
+    const step1EventTitle = cleanStr(body.eventTitle ?? incomingStep1Tc.eventTitle, 160);
+    const rawStep1IsPublic =
+      typeof body.isPublic === 'boolean'
+        ? body.isPublic
+        : typeof incomingStep1Tc.isPublic === 'boolean'
+          ? incomingStep1Tc.isPublic
+          : undefined;
     const existingTc =
       existingLead?.tool_config && typeof existingLead.tool_config === 'object' && !Array.isArray(existingLead.tool_config)
         ? existingLead.tool_config
@@ -1872,10 +2061,6 @@ export default async function handler(req, res) {
     if (body.primaryPlatform) toolConfig.primaryPlatform = cleanStr(body.primaryPlatform, 40);
     if (body.audienceSizeBucket) toolConfig.audienceSizeBucket = cleanStr(body.audienceSizeBucket, 40);
 
-    const incomingStep1Tc =
-      body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-        ? body.toolConfig
-        : {};
     const step1Circuit = normalizeCircuitCode(body.circuitCode ?? incomingStep1Tc.circuitCode ?? existingTc.circuitCode);
     if (step1Circuit) toolConfig.circuitCode = step1Circuit;
 
@@ -1928,13 +2113,56 @@ export default async function handler(req, res) {
       const cleanNotes1 = cleanStr(body.vendorRfpNotes ?? incomingStep1Tc.vendorRfpNotes, 500);
       if (cleanNotes1) toolConfig.vendorRfpNotes = cleanNotes1;
     }
-    const step1RfpTables = cleanInt(body.tablesNeeded ?? incomingStep1Tc.tablesNeeded, 1, 500);
-    if (step1RfpTables !== null) toolConfig.tablesNeeded = step1RfpTables;
-    const step1RfpDealers = cleanInt(body.dealersNeeded ?? incomingStep1Tc.dealersNeeded, 1, 500);
-    if (step1RfpDealers !== null) toolConfig.dealersNeeded = step1RfpDealers;
+    const step1RfpTables = cleanInt(
+      body.rfpTablesCount ?? body.tablesNeeded ?? incomingStep1Tc.rfpTablesCount ?? incomingStep1Tc.tablesNeeded,
+      1,
+      500
+    );
+    if (step1RfpTables !== null) {
+      toolConfig.rfpTablesCount = step1RfpTables;
+      toolConfig.tablesNeeded = step1RfpTables;
+    }
+    const step1RfpDealers = cleanInt(
+      body.rfpDealersCount ?? body.dealersNeeded ?? incomingStep1Tc.rfpDealersCount ?? incomingStep1Tc.dealersNeeded,
+      1,
+      500
+    );
+    if (step1RfpDealers !== null) {
+      toolConfig.rfpDealersCount = step1RfpDealers;
+      toolConfig.dealersNeeded = step1RfpDealers;
+    }
+    const step1TargetRaise = cleanInt(
+      body.targetRaiseDollars ??
+        body.target_raise_dollars ??
+        incomingStep1Tc.targetRaiseDollars ??
+        incomingStep1Tc.target_raise_dollars,
+      0,
+      50000000
+    );
+    if (step1TargetRaise !== null) {
+      toolConfig.targetRaiseDollars = step1TargetRaise;
+    }
+    if (step1EventTitle) toolConfig.eventTitle = step1EventTitle;
+    if (step1EventDate) toolConfig.eventDate = step1EventDate;
+    if (rawStep1IsPublic !== undefined) toolConfig.isPublic = rawStep1IsPublic;
+    if (city) toolConfig.city = city;
+    if (state) toolConfig.state = state;
+
+    const incomingHostPin1 = body.hostPin !== undefined ? body.hostPin : incomingStep1Tc.hostPin;
+    if (incomingHostPin1 !== undefined) {
+      if (incomingHostPin1 === '' || incomingHostPin1 === null) {
+        delete toolConfig.hostPinHash;
+      } else {
+        const hashedPin1 = hashHostPin(incomingHostPin1);
+        if (hashedPin1) toolConfig.hostPinHash = hashedPin1;
+      }
+    }
+    delete toolConfig.hostPin;
+    delete toolConfig.assistantPin;
 
     const step1VendorRfpRequested = Boolean(
       toolConfig.requestVendorRfp ||
+        incomingStep1Tc.requestVendorRfp ||
         body.vendorRfpRequested ||
         body.requestVendorRfp ||
         existingLead?.vendor_rfp_requested
@@ -1973,6 +2201,8 @@ export default async function handler(req, res) {
       postal_code: cleanStr(body.postalCode, 20),
       ...(expectedPlayersVal !== null ? { expected_players: expectedPlayersVal } : {}),
       ...(tableCountVal !== null ? { table_count: tableCountVal } : {}),
+      ...(step1EventDate ? { event_date: step1EventDate } : {}),
+      ...(step1EventMonth ? { event_month: step1EventMonth } : {}),
       preferred_game: cleanStr(body.preferredGame, 60),
       whale_score: Math.max(0, Math.min(100, Math.round(Number(resolvedStep1WhaleScore) || 40))),
       triage_status: step1DbTriage,
@@ -2094,7 +2324,7 @@ export default async function handler(req, res) {
     }
 
     // Real-time owner whale alert (atomic DB lock + skipOwnerAlert guard for synthetic E2E probes)
-    if (!skipOwnerAlert && b2bScore.isWhaleAlertEligible && !parentTableCode) {
+    if (!skipOwnerAlert && !step1VendorRfpRequested && b2bScore.isWhaleAlertEligible && !parentTableCode) {
       await sendInstantOwnerWhaleAlert(
         adm,
         {

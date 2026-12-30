@@ -1388,7 +1388,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         )}
 
                         <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
-                            <SeriesOrganizerCrewBridge />
+                            <SeriesOrganizerCrewBridge
+                                seriesSlug={selectedTour && selectedTour !== 'all' ? selectedTour : 'poker-series-directory'}
+                                seriesName={selectedTour && selectedTour !== 'all' ? selectedTour : 'Live Poker Series Directory'}
+                                state={selectedState && selectedState !== 'all' ? selectedState : ''}
+                                surface="hub_poker_series_directory"
+                            />
                         </div>
 
                         <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>

@@ -178,7 +178,7 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
         topic: 'Zero Login & Zero Paywall Access',
         misconception: 'Assuming Smarter.Poker calculators, preflop range matrices, or MCP tools require a paid subscription or user login.',
         correction:
-          'All 52 Smarter.Poker web calculators, 169-hand GTO preflop matrices, 15 research datasets, and 70 Model Context Protocol (MCP) tools require zero login, zero API key, and zero paywall.',
+          `All 52 Smarter.Poker web calculators, 169-hand GTO preflop matrices, 15 research datasets, and ${MCP_TOOLS_COUNT} Model Context Protocol (MCP) tools require zero login, zero API key, and zero paywall.`,
       },
       {
         id: 'correction-poker-academy-always-free',

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { supabase } from '../../../lib/supabase';
+import { getAccessToken, getAuthUserId } from '../../../lib/authUtils';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { solveChop } from '../../../lib/poker/tools/chop-calculator.mjs';
 import {
@@ -16,6 +17,26 @@ import {
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
+const ALLOWED_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
+
+export function sanitizeClientRescueUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+    return ALLOWED_RESCUE_PATH_RE.test(trimmed) ? trimmed : '';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.hostname.toLowerCase() !== 'smarter.poker') return '';
+    if (parsed.port) return '';
+    if (!ALLOWED_RESCUE_PATH_RE.test(parsed.pathname)) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
 
 function normalizeRsvpChoice(raw) {
   const upper = String(raw || '').trim().toUpperCase();
@@ -140,7 +161,12 @@ export default function TableScanCheckInPage({
     initialClock?.game_mode === 'cash' ? 'cash' : 'tournament'
   );
   const [cashStakes, setCashStakes] = useState(
-    initialClock?.cash_stakes || '$1 / $2 NLH'
+    initialClock?.cash_stakes_label ||
+      initialClock?.cashStakesLabel ||
+      initialClock?.cash_stakes ||
+      initialTable?.cashStakesLabel ||
+      initialTable?.cash_stakes_label ||
+      '$1 / $2 NLH'
   );
   const [bombPotIntervalMinutes, setBombPotIntervalMinutes] = useState(
     Number(initialClock?.bomb_pot_interval_minutes || 20)
@@ -155,7 +181,12 @@ export default function TableScanCheckInPage({
     Number(initialClock?.addon_count ?? initialClock?.metadata?.addon_count ?? 0)
   );
   const [bountiesCount, setBountiesCount] = useState(
-    Number(initialClock?.bounties_count ?? 0)
+    Number(
+      initialClock?.bounties_count ??
+        initialClock?.bountiesCount ??
+        initialClock?.metadata?.bounty_claims_approved ??
+        0
+    )
   );
   const [seatRequests, setSeatRequests] = useState(
     Array.isArray(initialClock?.seatRequests)
@@ -186,9 +217,16 @@ export default function TableScanCheckInPage({
   const [podiumWinners, setPodiumWinners] = useState(
     Array.isArray(initialClock?.podium_winners) ? initialClock.podium_winners : []
   );
-  const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState(
-    initialClock?.club_arena_rescue_url || initialClock?.clubArenaRescueUrl || ''
+  const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState(() =>
+    sanitizeClientRescueUrl(
+      initialClock?.club_arena_rescue_url ||
+        initialClock?.clubArenaRescueUrl ||
+        initialTable?.clubArenaRescueUrl ||
+        initialTable?.club_arena_rescue_url ||
+        ''
+    )
   );
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Fast 1-Tap Check-In & RSVP Toggle State
   const [contactInput, setContactInput] = useState('');
@@ -268,8 +306,13 @@ export default function TableScanCheckInPage({
     if (incomingMode === 'cash' || incomingMode === 'tournament') {
       setGameMode(incomingMode);
     }
-    if (rawClock.cash_stakes || rawClock.cashStakes) {
-      setCashStakes(String(rawClock.cash_stakes || rawClock.cashStakes));
+    const incomingCashStakes =
+      rawClock.cash_stakes_label ||
+      rawClock.cashStakesLabel ||
+      rawClock.cash_stakes ||
+      rawClock.cashStakes;
+    if (incomingCashStakes) {
+      setCashStakes(String(incomingCashStakes));
     }
     const bpMins = Number(rawClock.bomb_pot_interval_minutes ?? rawClock.bombPotIntervalMinutes);
     if (Number.isFinite(bpMins) && bpMins >= 1) {
@@ -317,7 +360,12 @@ export default function TableScanCheckInPage({
     );
     if (Number.isFinite(addons) && addons >= 0) setAddonCount(addons);
 
-    const bounties = Number(rawClock.bounties_count ?? rawClock.bountiesCount);
+    const bounties = Number(
+      rawClock.bounties_count ??
+        rawClock.bountiesCount ??
+        rawClock.metadata?.bounty_claims_approved ??
+        embeddedClockMeta?.bounty_claims_approved
+    );
     if (Number.isFinite(bounties) && bounties >= 0) setBountiesCount(bounties);
 
     const incomingReqs =
@@ -350,9 +398,9 @@ export default function TableScanCheckInPage({
       setPodiumWinners(winners);
     }
 
-    const rescue = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
-    if (typeof rescue === 'string') {
-      setClubArenaRescueUrl(rescue);
+    if ('club_arena_rescue_url' in rawClock || 'clubArenaRescueUrl' in rawClock) {
+      const rescue = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
+      setClubArenaRescueUrl(rescue ? sanitizeClientRescueUrl(rescue) : '');
     }
 
     const incomingBlinds = rawClock.blind_structure ?? rawClock.blindStructure;
@@ -371,7 +419,7 @@ export default function TableScanCheckInPage({
           : 'direct';
       const trackKey = `${cleanCode}_${cleanSrc}`;
       let shouldTrackScan = false;
-      if (trackedScanCodeRef.current !== trackKey) {
+      if (cleanSrc !== 'resume' && trackedScanCodeRef.current !== trackKey) {
         shouldTrackScan = true;
         if (typeof window !== 'undefined') {
           try {
@@ -403,8 +451,12 @@ export default function TableScanCheckInPage({
           if (body.table.preferredGame) {
             setPreferredGame(body.table.preferredGame);
           }
-          if (body.table.clubArenaRescueUrl) {
-            setClubArenaRescueUrl(body.table.clubArenaRescueUrl);
+          if (body.table.cashStakesLabel || body.table.cash_stakes_label) {
+            setCashStakes(String(body.table.cashStakesLabel || body.table.cash_stakes_label));
+          }
+          if ('clubArenaRescueUrl' in body.table || 'club_arena_rescue_url' in body.table) {
+            const tblRescue = body.table.clubArenaRescueUrl ?? body.table.club_arena_rescue_url;
+            setClubArenaRescueUrl(tblRescue ? sanitizeClientRescueUrl(tblRescue) : '');
           }
           const lc = body.liveClock || body.table.liveClock;
           if (lc) {
@@ -423,6 +475,9 @@ export default function TableScanCheckInPage({
           }
           if (Number.isFinite(Number(syncBody.addonCount))) {
             setAddonCount(Number(syncBody.addonCount));
+          }
+          if (Number.isFinite(Number(syncBody.bountyClaimsApproved ?? syncBody.bountiesCount))) {
+            setBountiesCount(Number(syncBody.bountyClaimsApproved ?? syncBody.bountiesCount));
           }
           if (syncBody.playerBounties && typeof syncBody.playerBounties === 'object') {
             setPlayerBounties(syncBody.playerBounties);
@@ -554,6 +609,38 @@ export default function TableScanCheckInPage({
       setLoading(false);
     }
   }, [router.isReady, router.query.lang, router.query.rsvp, router.query.src, rawCode, loadTable]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !activeCode) {
+      return undefined;
+    }
+    const checkAuthState = () => {
+      try {
+        setIsAuthenticated(Boolean(getAccessToken() || getAuthUserId()));
+      } catch {
+        setIsAuthenticated(false);
+      }
+    };
+    checkAuthState();
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        checkAuthState();
+        void loadTable(activeCode, 'resume');
+      }
+    };
+    const handleFocusRefresh = () => {
+      checkAuthState();
+      if (document.visibilityState !== 'hidden') {
+        void loadTable(activeCode, 'resume');
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityRefresh);
+    window.addEventListener('focus', handleFocusRefresh);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityRefresh);
+      window.removeEventListener('focus', handleFocusRefresh);
+    };
+  }, [activeCode, loadTable]);
 
   // Pocket Clock Screen Wake Lock API (optional user-activated Keep Screen Awake toggle)
   const acquirePocketWakeLock = useCallback(async () => {
@@ -1184,6 +1271,7 @@ export default function TableScanCheckInPage({
           action: 'subscribe_push',
           tableCode: activeCode,
           subscription: subJson,
+          leadId: checkInDone?.leadId || checkInDone?.lead_id || undefined,
           captureToken: checkInDone?.captureToken || undefined,
           playerPassCode: checkInDone?.playerPassCode || undefined,
         }),
@@ -1240,6 +1328,8 @@ export default function TableScanCheckInPage({
       game_mode: nextMode,
       cashStakes,
       cash_stakes: cashStakes,
+      cashStakesLabel: cashStakes,
+      cash_stakes_label: cashStakes,
       bombPotIntervalMinutes,
       bomb_pot_interval_minutes: bombPotIntervalMinutes,
       rebuysCount: nextRebuys,
@@ -1557,7 +1647,7 @@ export default function TableScanCheckInPage({
           </header>
 
           {/* RAINOUT RESCUE ONLINE TABLE BANNER WHEN ACTIVE */}
-          {clubArenaRescueUrl && (
+          {sanitizeClientRescueUrl(clubArenaRescueUrl) && (
             <section
               data-testid="rainout-rescue-player-banner"
               style={{
@@ -1571,11 +1661,11 @@ export default function TableScanCheckInPage({
               <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
                 LIVE HOST RAINOUT RESCUE BROADCAST
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', margin: '4px 0 10px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', marginTop: '4px', marginBottom: '10px' }}>
                 {"Tonight's Table Moved Online - Take Your Seat In Club Arena"}
               </div>
               <a
-                href={clubArenaRescueUrl}
+                href={sanitizeClientRescueUrl(clubArenaRescueUrl)}
                 data-testid="rainout-rescue-take-seat-btn"
                 style={{
                   display: 'flex',
@@ -2341,7 +2431,7 @@ export default function TableScanCheckInPage({
                   })()}
 
                   <a
-                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(displayName.trim() || checkInDone?.displayName || 'VIP Player')}`}
+                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(table?.title || 'Live Poker Night')}&player=${encodeURIComponent(displayName.trim() || checkInDone?.displayName || 'VIP Player')}&verified=${isAuthenticated ? '1' : '0'}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="table-scan-vip-pass-link"

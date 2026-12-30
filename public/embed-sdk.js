@@ -340,6 +340,74 @@
       title: 'Live Home Game Tournament Director Clock & Payout Console',
       anchor: 'Smarter.Poker Home Game Tournament Director',
       height: 800
+    },
+    'growth-home-game-clock': {
+      path: '/embed/home-game-clock',
+      landerPath: '/start/home-game',
+      isDirectEmbed: true,
+      title: 'Live Home Game & Pub Poker Blind Timer',
+      anchor: 'Smarter.Poker Free Home Game & Pub Poker Blind Timer',
+      height: 580
+    },
+    'home-game-clock': {
+      path: '/embed/home-game-clock',
+      landerPath: '/start/home-game',
+      isDirectEmbed: true,
+      title: 'Live Home Game & Pub Poker Blind Timer',
+      anchor: 'Smarter.Poker Free Home Game & Pub Poker Blind Timer',
+      height: 580
+    },
+    'growth-charity-calculator': {
+      path: '/embed/charity-calculator',
+      landerPath: '/start/charity-poker',
+      isDirectEmbed: true,
+      title: '501(c)(3) Charity Poker Net Raise Calculator',
+      anchor: 'Smarter.Poker 501(c)(3) Charity Poker Net Raise Calculator',
+      height: 600
+    },
+    'charity-calculator': {
+      path: '/embed/charity-calculator',
+      landerPath: '/start/charity-poker',
+      isDirectEmbed: true,
+      title: '501(c)(3) Charity Poker Net Raise Calculator',
+      anchor: 'Smarter.Poker 501(c)(3) Charity Poker Net Raise Calculator',
+      height: 600
+    },
+    'growth-league-standings': {
+      path: '/embed/league-standings',
+      landerPath: '/leagues',
+      isDirectEmbed: true,
+      defaultCode: 'BL-SEASON',
+      title: 'Live Poker League Season Standings',
+      anchor: 'Smarter.Poker Live Poker League Season Standings',
+      height: 560
+    },
+    'league-standings': {
+      path: '/embed/league-standings',
+      landerPath: '/leagues',
+      isDirectEmbed: true,
+      defaultCode: 'BL-SEASON',
+      title: 'Live Poker League Season Standings',
+      anchor: 'Smarter.Poker Live Poker League Season Standings',
+      height: 560
+    },
+    'growth-local-poker-nights': {
+      path: '/embed/local-poker-nights',
+      landerPath: '/charity',
+      isDirectEmbed: true,
+      defaultState: 'TX',
+      title: 'Upcoming Local Charity Galas & Bar Poker Calendar',
+      anchor: 'Smarter.Poker Local Charity Galas & Bar Poker Calendar',
+      height: 620
+    },
+    'local-poker-nights': {
+      path: '/embed/local-poker-nights',
+      landerPath: '/charity',
+      isDirectEmbed: true,
+      defaultState: 'TX',
+      title: 'Upcoming Local Charity Galas & Bar Poker Calendar',
+      anchor: 'Smarter.Poker Local Charity Galas & Bar Poker Calendar',
+      height: 620
     }
   };
 
@@ -351,6 +419,59 @@
       .replace(/[^a-z0-9._-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 64);
+  }
+
+  function sanitizeCodeAttr(str) {
+    return String(str || '')
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, '')
+      .slice(0, 64);
+  }
+
+  function sanitizeStateAttr(str) {
+    return String(str || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z]+/g, '')
+      .slice(0, 2);
+  }
+
+  function buildEmbedIframeSrc(spec, el, partner, medium) {
+    var params = [];
+    if (!spec.isDirectEmbed) {
+      params.push('embed=true');
+    }
+    if (spec.query) {
+      params.push(spec.query);
+    }
+    var rawCode = sanitizeCodeAttr(el.getAttribute('data-code'));
+    var codeVal = rawCode || spec.defaultCode || '';
+    if (codeVal) {
+      params.push('code=' + encodeURIComponent(codeVal));
+    }
+    var rawState = sanitizeStateAttr(el.getAttribute('data-state'));
+    var stateVal = rawState || spec.defaultState || '';
+    if (stateVal) {
+      params.push('state=' + encodeURIComponent(stateVal));
+    }
+    if (partner) {
+      params.push('utm_source=' + encodeURIComponent(partner));
+      params.push(medium === 'embed-tooltip' ? 'utm_medium=embed-tooltip' : 'utm_medium=embed-sdk');
+    }
+    return 'https://smarter.poker' + spec.path + (params.length ? '?' + params.join('&') : '');
+  }
+
+  function buildLanderHref(spec, partner, medium) {
+    var basePath = spec.landerPath || spec.path;
+    var params = [];
+    if (!spec.landerPath && spec.query) {
+      params.push(spec.query);
+    }
+    if (partner) {
+      params.push('utm_source=' + encodeURIComponent(partner));
+      params.push(medium === 'embed-tooltip' ? 'utm_medium=embed-tooltip' : 'utm_medium=embed-sdk');
+    }
+    return 'https://smarter.poker' + basePath + (params.length ? '?' + params.join('&') : '');
   }
 
   function mountWidgets() {
@@ -367,11 +488,9 @@
       var customHeight = parseInt(container.getAttribute('data-height') || '', 10);
       var height = !isNaN(customHeight) && customHeight >= 420 && customHeight <= 1200 ? customHeight : spec.height;
       var partner = sanitizeHost(container.getAttribute('data-partner') || defaultHost);
-      var utmSuffix = partner ? '&utm_source=' + encodeURIComponent(partner) + '&utm_medium=embed-sdk' : '';
-      var landerSuffix = partner ? '?utm_source=' + encodeURIComponent(partner) + '&utm_medium=embed-sdk' : '';
 
       var iframe = document.createElement('iframe');
-      iframe.src = 'https://smarter.poker' + spec.path + '?embed=true' + (spec.query ? '&' + spec.query : '') + utmSuffix;
+      iframe.src = buildEmbedIframeSrc(spec, container, partner, 'embed-sdk');
       iframe.width = '100%';
       iframe.height = String(height);
       iframe.setAttribute('frameborder', '0');
@@ -393,7 +512,7 @@
       footer.appendChild(document.createTextNode('Powered By '));
 
       var link = document.createElement('a');
-      link.href = 'https://smarter.poker' + spec.path + (spec.query ? '?' + spec.query + landerSuffix.replace('?', '&') : landerSuffix);
+      link.href = buildLanderHref(spec, partner, 'embed-sdk');
       link.target = '_blank';
       link.rel = 'noopener';
       link.style.color = '#4E9CFF';
@@ -433,8 +552,6 @@
         var tKey = String(el.getAttribute('data-smarter-poker-tooltip') || 'pot-odds-calculator').trim().toLowerCase();
         var tSpec = WIDGET_REGISTRY[tKey] || WIDGET_REGISTRY['pot-odds-calculator'];
         var tPartner = sanitizeHost(el.getAttribute('data-partner') || defaultHost);
-        var tLanderSuffix = tPartner ? '?utm_source=' + encodeURIComponent(tPartner) + '&utm_medium=embed-tooltip' : '';
-        var tEmbedSuffix = tPartner ? '&utm_source=' + encodeURIComponent(tPartner) + '&utm_medium=embed-tooltip' : '';
 
         el.style.position = el.style.position || 'relative';
         el.style.display = el.style.display || 'inline-block';
@@ -465,7 +582,7 @@
           popover.style.fontFamily = 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif';
 
           var miniFrame = document.createElement('iframe');
-          miniFrame.src = 'https://smarter.poker' + tSpec.path + '?embed=true' + (tSpec.query ? '&' + tSpec.query : '') + tEmbedSuffix;
+          miniFrame.src = buildEmbedIframeSrc(tSpec, el, tPartner, 'embed-tooltip');
           miniFrame.width = '100%';
           miniFrame.height = '420';
           miniFrame.setAttribute('frameborder', '0');
@@ -483,7 +600,7 @@
           bar.style.fontSize = '11px';
 
           var anchorLink = document.createElement('a');
-          anchorLink.href = 'https://smarter.poker' + tSpec.path + (tSpec.query ? '?' + tSpec.query + tLanderSuffix.replace('?', '&') : tLanderSuffix);
+          anchorLink.href = buildLanderHref(tSpec, tPartner, 'embed-tooltip');
           anchorLink.target = '_blank';
           anchorLink.rel = 'noopener';
           anchorLink.style.color = '#38bdf8';

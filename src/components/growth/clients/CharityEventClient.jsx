@@ -10,7 +10,7 @@ import {
 } from '../../../lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
 
-const SLUG_RE = /^[a-z0-9-]{3,80}$/;
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/i;
 
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },

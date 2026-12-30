@@ -27,6 +27,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
+import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
 import { resolveCompareEditorialDesk } from '../../src/lib/seo/authorityLinkGraph.mjs';
 import { COMPARE_CSS } from '../../src/components/compare/CompareStyles';
@@ -71,6 +72,30 @@ function Cell({ productId, column }) {
       {cell.value}
     </td>
   );
+}
+
+function resolveCompareVertical(rawSlug) {
+  const s = String(rawSlug || '').trim().toLowerCase();
+  if (
+    /(?:club-commander|poker-room|bellagio|commerce-casino|wynn|borgata|pokeratlas|bravo-poker-live|tablecaptain)/.test(
+      s
+    )
+  ) {
+    return 'poker_clubs';
+  }
+  if (/(?:charity|fundraiser|nonprofit)/.test(s)) {
+    return 'charities';
+  }
+  if (/(?:bar-league|meetup|league)/.test(s)) {
+    return 'bar_leagues';
+  }
+  if (/(?:creator|dealer|streamer)/.test(s)) {
+    return 'creators';
+  }
+  if (/(?:friends|pokernow|home-game)/.test(s)) {
+    return 'home_games';
+  }
+  return 'online_players';
 }
 
 function ComparePage({ slug }) {
@@ -254,6 +279,13 @@ function ComparePage({ slug }) {
           <SmarterHandPasteTeaser
             context={`compare-${page.slug}`}
             redirectPath={comparePath(page.slug)}
+          />
+
+          <CompareGrowthBridgeSection
+            vertical={resolveCompareVertical(page.slug)}
+            slug={page.slug}
+            title={page.h1}
+            utmMedium="compare_bridge"
           />
 
           <section

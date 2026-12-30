@@ -36,15 +36,19 @@ export default function CharityDirectoryClient({
   const handleSubmitCityDemand = async (e) => {
     e.preventDefault();
     const cleanCity = demandCity.trim();
-    const cleanState = (demandState || selectedState || '').trim().toUpperCase().slice(0, 2);
-    const cleanContact = demandContact.trim();
+    const cleanState = demandState.trim().toUpperCase().slice(0, 2);
+    const trimmedContact = demandContact.trim();
     if (!cleanCity) {
       setDemandError('Enter Your City To Request Local Charity & Bar Poker Alerts.');
       return;
     }
+    if (!trimmedContact) {
+      setDemandError('Enter Your Email Address Or Mobile Number To Request Local Game Alerts.');
+      return;
+    }
     setDemandSubmitting(true);
     setDemandError('');
-    const isEmail = cleanContact.includes('@');
+    const isEmail = trimmedContact.includes('@');
     try {
       const res = await fetch('/api/growth/venue-demand', {
         method: 'POST',
@@ -52,9 +56,10 @@ export default function CharityDirectoryClient({
         body: JSON.stringify({
           city: cleanCity,
           state: cleanState || undefined,
-          contact: cleanContact || undefined,
-          email: isEmail ? cleanContact : undefined,
-          phone: !isEmail && cleanContact ? cleanContact : undefined,
+          contact: trimmedContact,
+          email: isEmail ? trimmedContact : undefined,
+          phone: !isEmail ? trimmedContact : undefined,
+          smsOptIn: !trimmedContact.includes('@'),
           vertical: 'charities',
           source: 'charity_directory',
         }),
@@ -77,6 +82,10 @@ export default function CharityDirectoryClient({
       setDemandSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    setDemandState(selectedState);
+  }, [selectedState]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -896,7 +905,7 @@ export default function CharityDirectoryClient({
               }}
             />
             <select
-              value={demandState || selectedState}
+              value={demandState}
               onChange={(e) => setDemandState(e.target.value)}
               aria-label="Your State"
               style={{
@@ -920,6 +929,7 @@ export default function CharityDirectoryClient({
             </select>
             <input
               type="text"
+              required
               value={demandContact}
               onChange={(e) => setDemandContact(e.target.value)}
               placeholder="Email Or SMS Mobile"
@@ -955,12 +965,18 @@ export default function CharityDirectoryClient({
             </button>
           </form>
 
+          <div style={{ fontSize: '11.5px', color: '#94a3b8', lineHeight: 1.45 }}>
+            By Entering A Mobile Number, You Consent To Automated SMS Local Game &amp; Seat Alerts From Smarter.Poker. Msg &amp; Data Rates May Apply. Reply STOP Anytime To Opt Out.
+          </div>
+
           {demandError ? (
             <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{demandError}</div>
           ) : null}
           {demandResult ? (
             <div role="status" style={{ fontSize: '13.5px', fontWeight: 900, color: '#10b981' }}>
-              {`${demandResult.playerRequestCount} local players waiting in ${demandResult.city}`}
+              {`${demandResult.playerRequestCount} Local ${
+                demandResult.playerRequestCount === 1 ? 'Player' : 'Players'
+              } Waiting In ${demandResult.city}`}
             </div>
           ) : null}
         </section>

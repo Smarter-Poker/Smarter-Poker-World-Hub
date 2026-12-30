@@ -2,9 +2,31 @@ import React from 'react';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import { createClient } from '../../src/lib/supabaseServerClient';
-import { buildCharityEventJsonLd } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,78}[a-z0-9]$/i;
+const { buildCharityEventJsonLd } = pokerLeadEngine;
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/i;
+const SYNTHETIC_PROBE_RE =
+  /(?:^|[-_\s:])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9])/i;
+
+function isSyntheticProbeToken(val) {
+  if (!val) return false;
+  const s = String(val).trim();
+  if (!s) return false;
+  return SYNTHETIC_PROBE_RE.test(s) || /audit\.smarter\.poker/i.test(s);
+}
+
+function isSyntheticGrowthRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  if (row.isSyntheticProbe === true || row.is_synthetic_probe === true) return true;
+  return [
+    row.slug,
+    row.table_code,
+    row.organization_name,
+    row.event_title,
+    row.cobrand_vendor_name,
+  ].some(isSyntheticProbeToken);
+}
 
 const CharityEventClient = dynamic(
   () => import('../../src/components/growth/clients/CharityEventClient'),
@@ -22,48 +44,97 @@ const CharityEventClient = dynamic(
   }
 );
 
-export async function getServerSideProps({ params }) {
+export async function getServerSideProps({ req, res, params, query }) {
   const rawSlug = String(params?.slug || '').trim().toLowerCase();
-  if (!SLUG_RE.test(rawSlug)) {
+  if (!SLUG_RE.test(rawSlug) || isSyntheticProbeToken(rawSlug)) {
     return { notFound: true };
   }
+
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+  const lang =
+    typeof pokerLeadEngine.normalizeGrowthLang === 'function'
+      ? pokerLeadEngine.normalizeGrowthLang(query?.lang)
+      : 'en';
+  const canonicalUrl = `https://smarter.poker/charity/${encodeURIComponent(rawSlug)}`;
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasServerKey = Boolean(
     process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
   );
 
+  let foundEvent = null;
+
   if (supabaseUrl && hasServerKey) {
     try {
       const adm = createClient(supabaseUrl);
-      const { data: ev, error: evErr } = await adm
+      const { data: evRows, error: evErr } = await adm
         .from('growth_charity_events')
         .select(
           'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public'
         )
         .eq('slug', rawSlug)
         .eq('is_public', true)
-        .maybeSingle();
+        .limit(1);
 
-      if (!evErr && !ev) {
+      const ev = !evErr && Array.isArray(evRows) ? evRows[0] : null;
+      if (!evErr && (!ev || isSyntheticGrowthRow(ev))) {
         return { notFound: true };
       }
       if (!evErr && ev) {
-        return {
-          props: {
-            initialEvent: ev,
-            initialSlug: rawSlug,
-          },
-        };
+        foundEvent = ev;
       }
     } catch {
       /* graceful fallback when server env is unavailable */
     }
   }
 
+  if (wantsMd && res) {
+    const evTitle = foundEvent?.event_title || 'Charity Poker Fundraiser';
+    const orgName = foundEvent?.organization_name || 'Verified Nonprofit';
+    const loc = [foundEvent?.city, foundEvent?.state].filter(Boolean).join(', ');
+    let md =
+      typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
+        ? pokerLeadEngine.renderGrowthPageMarkdown({
+            pageKey: 'charity_event',
+            lang,
+            slug: rawSlug,
+            event: foundEvent,
+          })
+        : '';
+    if (!md || !md.includes(`/charity/${rawSlug}`)) {
+      md = [
+        `# ${evTitle} | Smarter.Poker Charity Poker`,
+        '',
+        `Canonical URL: ${canonicalUrl}`,
+        '',
+        `- **Benefiting Organization**: ${orgName}`,
+        ...(loc ? [`- **Location**: ${loc}`] : []),
+        ...(foundEvent?.event_date ? [`- **Event Date**: ${foundEvent.event_date}`] : []),
+        `- **Fundraising Goal**: $${Number(foundEvent?.target_raise_dollars || 5000).toLocaleString()}`,
+        `- **Donor Seat Buy-In**: $${Number(foundEvent?.suggested_buyin_dollars || 100).toLocaleString()}`,
+        `- **Official Table Sponsorship**: $${Number(foundEvent?.table_sponsor_dollars || 250).toLocaleString()}`,
+        '',
+      ].join('\n');
+    }
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${canonicalUrl}>; rel="canonical"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=86400');
+    res.statusCode = 200;
+    res.end(md);
+    return { props: {} };
+  }
+
+  if (res) {
+    res.setHeader('Vary', 'Accept');
+  }
+
   return {
     props: {
-      initialEvent: null,
+      initialEvent: foundEvent,
       initialSlug: rawSlug,
     },
   };
@@ -96,6 +167,11 @@ export default function PublicCharityEventPage(props) {
         <meta name="description" content={metaDescription} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="canonical" href={`https://smarter.poker/charity/${encodeURIComponent(initialSlug)}`} />
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href={`https://smarter.poker/charity/${encodeURIComponent(initialSlug)}?format=md`}
+        />
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:image" content={ogImageUrl} />

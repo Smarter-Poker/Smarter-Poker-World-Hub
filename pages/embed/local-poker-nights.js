@@ -25,17 +25,46 @@ function normalizeVerticalFilter(raw) {
   return 'all';
 }
 
-function isSyntheticEventToken(raw) {
-  const s = String(raw || '').trim();
-  return /^(?:[A-Z]{2,4}-)?E2E/i.test(s) || /(?:^|[-_\s])e2e(?:[-_\s0-9]|$)/i.test(s);
+const CANONICAL_URL = 'https://smarter.poker/charity';
+const SYNTHETIC_PROBE_RE =
+  /(?:^|[-_\s:])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9])/i;
+
+function isSyntheticProbeToken(raw) {
+  if (!raw) return false;
+  const s = String(raw).trim();
+  if (!s) return false;
+  return SYNTHETIC_PROBE_RE.test(s) || /audit\.smarter\.poker/i.test(s);
+}
+
+function isSyntheticGrowthRow(row, meta = null) {
+  if (!row || typeof row !== 'object') return false;
+  if (row.isSyntheticProbe === true || row.is_synthetic_probe === true) return true;
+  if (
+    row.payout_structure &&
+    !Array.isArray(row.payout_structure) &&
+    row.payout_structure.__clockMeta?.isSyntheticProbe
+  ) {
+    return true;
+  }
+  if (meta && (meta.isSyntheticProbe === true || meta.is_synthetic_probe === true)) return true;
+  return [
+    row.slug,
+    row.table_code,
+    row.league_code,
+    row.organization_name,
+    row.event_title,
+    row.cobrand_vendor_name,
+    row.circuit_code,
+    meta?.circuit_code,
+  ].some(isSyntheticProbeToken);
 }
 
 function mapPublicLeagueEvent(row) {
   if (!row || !row.table_code || row.is_public_league === false) return null;
-  if (isSyntheticEventToken(row.table_code) || isSyntheticEventToken(row.event_title)) return null;
   const meta = Array.isArray(row.payout_structure)
     ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) || {}
     : {};
+  if (isSyntheticGrowthRow(row, meta)) return null;
   if (meta.is_public_league === false || meta.isPublicLeague === false) return null;
   const optedIn =
     row.is_public_league === true ||
@@ -61,11 +90,10 @@ function mapPublicLeagueEvent(row) {
   };
 }
 
-export async function getServerSideProps({ res, query }) {
-  if (res) {
-    setPublicSeoHtmlCache(res, { sMaxAge: 300, staleWhileRevalidate: 3600 });
-    res.setHeader('X-Robots-Tag', 'noindex, follow');
-  }
+export async function getServerSideProps({ req, res, query }) {
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
   const initialState =
     typeof query?.state === 'string' ? query.state.trim().toUpperCase().slice(0, 2) : '';
   const initialVertical = normalizeVerticalFilter(query?.vertical);
@@ -82,21 +110,21 @@ export async function getServerSideProps({ res, query }) {
       const [charityRes, leagueRes] = await Promise.all([
         adm
           .from('growth_charity_events')
-          .select('slug, organization_name, event_title, city, state, event_date, is_public')
+          .select('slug, table_code, organization_name, event_title, cobrand_vendor_name, city, state, event_date, is_public')
           .eq('is_public', true)
           .order('event_date', { ascending: true, nullsFirst: false })
           .limit(40),
         adm
           .from('growth_live_clocks')
           .select(
-            'table_code, vertical, event_title, cobrand_vendor_name, is_public_league, league_city, league_state, championship_date, payout_structure, updated_at'
+            'table_code, vertical, event_title, cobrand_vendor_name, is_public_league, circuit_code, league_city, league_state, championship_date, payout_structure, updated_at'
           )
           .order('updated_at', { ascending: false })
           .limit(50),
       ]);
 
       const charities = (!charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : [])
-        .filter((ev) => ev && ev.slug && ev.is_public !== false && !isSyntheticEventToken(ev.slug) && !isSyntheticEventToken(ev.event_title))
+        .filter((ev) => ev && ev.slug && ev.is_public !== false && !isSyntheticGrowthRow(ev))
         .map((ev) => ({
           id: `charity-${ev.slug}`,
           kind: 'charities',
@@ -117,6 +145,46 @@ export async function getServerSideProps({ res, query }) {
     } catch {
       /* graceful offline fallback */
     }
+  }
+
+  if (wantsMd && res) {
+    const filtered = initialEvents.filter((ev) => {
+      if (initialState && ev.state !== initialState) return false;
+      if (initialVertical !== 'all' && ev.kind !== initialVertical) return false;
+      return true;
+    });
+    const rows = filtered.map(
+      (ev) =>
+        `| ${ev.title} | ${ev.organizer} | ${[ev.city, ev.state].filter(Boolean).join(', ') || 'US'} | ${ev.eventDate || 'Weekly'} | https://smarter.poker${ev.href} |`
+    );
+    const md = [
+      `# Local Charity Poker Galas & Pub Poker Nights${initialState ? ` (${initialState})` : ''} | Smarter.Poker`,
+      '',
+      `Canonical URL: ${CANONICAL_URL}`,
+      '',
+      'Zero-Cookie Embeddable Local Charity Poker Galas And Free Bar Poker Leagues Calendar Widget Powered By Smarter.Poker.',
+      '',
+      '| Event | Organizer | Location | Date | Link |',
+      '| --- | --- | --- | --- | --- |',
+      ...(rows.length
+        ? rows
+        : ['| Public Charity & Bar Leagues Directory | Smarter.Poker | United States | Open | https://smarter.poker/charity |']),
+      '',
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${CANONICAL_URL}>; rel="canonical"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+    res.statusCode = 200;
+    res.end(md);
+    return { props: {} };
+  }
+
+  if (res) {
+    setPublicSeoHtmlCache(res, { sMaxAge: 300, staleWhileRevalidate: 3600 });
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Vary', 'Accept');
   }
 
   return {

@@ -284,9 +284,10 @@ export default async function handler(req, res) {
         urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
       });
 
+      const mediaAnchor = encodeURIComponent(String(ev.mediaId || ev.commentId || 'comment'));
       const resolvedPostUrl =
         sanitizeHttpUrl(ev.permalinkUrl) ||
-        `https://www.${ev.platform}.com/${encodeURIComponent(normalizedCommenterHandle)}`;
+        `https://www.${ev.platform}.com/${encodeURIComponent(normalizedCommenterHandle)}#media-${mediaAnchor}`;
       const computedWhaleScore = Math.min(
         100,
         Math.round((cfg.baseWhaleScore || 65) + Number(urgency.urgencyBoost || 0))

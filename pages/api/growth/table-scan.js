@@ -348,6 +348,7 @@ function sanitizePublicLiveClock(clockRow, hostLead = null) {
   const rescueUrl = clonedRow.club_arena_rescue_url ?? null;
   const rescueAnnouncedAt = clonedRow.rescue_announced_at ?? null;
   const lastRecapAt = clonedRow.last_recap_at ?? null;
+  const cashStakes = clonedRow.cash_stakes_label ?? null;
 
   return {
     ...clonedRow,
@@ -357,6 +358,8 @@ function sanitizePublicLiveClock(clockRow, hostLead = null) {
     rescueAnnouncedAt,
     last_recap_at: lastRecapAt,
     lastRecapAt,
+    cash_stakes_label: cashStakes,
+    cashStakesLabel: cashStakes,
     rebuy_count: publicMeta.rebuy_count,
     payout_structure: cleanPayouts,
     metadata: publicMeta,
@@ -364,21 +367,89 @@ function sanitizePublicLiveClock(clockRow, hostLead = null) {
 }
 
 function buildClockExtraFields(safeClock, sponsorSlots = []) {
+  const rescueUrl = safeClock?.club_arena_rescue_url || null;
+  const rescueAnnouncedAt = safeClock?.rescue_announced_at || null;
+  const cashStakesLabel = safeClock?.cash_stakes_label || null;
   return {
     gameMode: safeClock?.game_mode || 'tournament',
     bombPotIntervalMinutes: safeClock?.bomb_pot_interval_minutes ?? 30,
     bombPotRemainingSeconds: safeClock?.bomb_pot_remaining_seconds ?? 1800,
-    cashStakesLabel: safeClock?.cash_stakes_label || null,
+    cash_stakes_label: cashStakesLabel,
+    cashStakesLabel,
     rebuyCount: safeClock?.rebuy_count ?? 0,
     bountyAmountDollars: safeClock?.bounty_amount_dollars ?? 0,
-    clubArenaRescueUrl: safeClock?.club_arena_rescue_url || null,
-    rescueAnnouncedAt: safeClock?.rescue_announced_at || null,
+    club_arena_rescue_url: rescueUrl,
+    clubArenaRescueUrl: rescueUrl,
+    rescue_announced_at: rescueAnnouncedAt,
+    rescueAnnouncedAt,
     lastRecapAt: safeClock?.last_recap_at || null,
     seatAssignments: Array.isArray(safeClock?.seat_assignments) ? safeClock.seat_assignments : [],
     cashLedger: Array.isArray(safeClock?.cash_ledger) ? safeClock.cash_ledger : [],
     sponsorBanners: Array.isArray(safeClock?.sponsor_banners) ? safeClock.sponsor_banners : [],
     sponsorSlots,
   };
+}
+
+function buildTopLevelClockAliases(safeClock) {
+  const rescueUrl = safeClock?.club_arena_rescue_url || null;
+  const rescueAnnouncedAt = safeClock?.rescue_announced_at || null;
+  const cashStakesLabel = safeClock?.cash_stakes_label || null;
+  return {
+    club_arena_rescue_url: rescueUrl,
+    clubArenaRescueUrl: rescueUrl,
+    rescue_announced_at: rescueAnnouncedAt,
+    rescueAnnouncedAt,
+    cash_stakes_label: cashStakesLabel,
+    cashStakesLabel,
+  };
+}
+
+async function resolveVerifiedTablePlayerLead(
+  adm,
+  {
+    tableCode,
+    captureToken = '',
+    playerPassCode = '',
+    selectCols = 'id, table_code, parent_table_code, seat_status, contact_key, display_name, assigned_table_number, assigned_seat_number',
+  }
+) {
+  const tokenHash = captureToken ? hashProgressiveCaptureToken(captureToken) : null;
+  const rawPass = typeof playerPassCode === 'string' ? playerPassCode.trim().toUpperCase() : '';
+  const cleanPassCode = CODE_RE.test(rawPass) ? rawPass : null;
+
+  if (tokenHash) {
+    const { data: tokLead, error: tokErr } = await adm
+      .from('growth_captured_leads')
+      .select(selectCols)
+      .eq('capture_token_hash', tokenHash)
+      .maybeSingle();
+    if (!tokErr && tokLead?.id) {
+      if (
+        !tableCode ||
+        !tokLead.parent_table_code ||
+        tokLead.parent_table_code === tableCode ||
+        tokLead.table_code === tableCode
+      ) {
+        return tokLead;
+      }
+    }
+  }
+
+  if (cleanPassCode) {
+    let passQuery = adm
+      .from('growth_captured_leads')
+      .select(selectCols)
+      .eq('table_code', cleanPassCode);
+    if (tableCode) {
+      passQuery = passQuery.eq('parent_table_code', tableCode);
+    }
+    const { data: passLead, error: passErr } = await passQuery.maybeSingle();
+    if (!passErr && passLead?.id) {
+      return passLead;
+    }
+  }
+
+  return null;
 }
 
 export default async function handler(req, res) {
@@ -600,6 +671,7 @@ export default async function handler(req, res) {
             ? safeClock.sponsor_banners
             : [];
       const clockExtras = buildClockExtraFields(safeClock, sponsorSlots);
+      const topClockAliases = buildTopLevelClockAliases(safeClock);
 
       if (!charErr && charity) {
         const maxSeats = safeClock?.max_seats || (!hostErr && hostLead?.max_seats) || charity.expected_players || 60;
@@ -607,6 +679,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           liveClock: safeClock,
+          ...topClockAliases,
           seatsTaken,
           waitlistCount: safeWaitlist,
           maxSeats,
@@ -650,6 +723,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           liveClock: safeClock,
+          ...topClockAliases,
           seatsTaken: safeConfirmed,
           waitlistCount: safeWaitlist,
           maxSeats,
@@ -695,6 +769,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         liveClock: safeClock,
+        ...topClockAliases,
         seatsTaken: safeConfirmed,
         waitlistCount: safeWaitlist,
         maxSeats: fallbackMax,
@@ -756,7 +831,20 @@ export default async function handler(req, res) {
       }
 
       const rawLeadId = String(body.leadId || '').trim();
-      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+      const rawPushToken = body.captureToken || body.leadToken || '';
+      const rawPushPassCode = body.playerPassCode || body.passCode || '';
+      let validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+      if (rawPushToken || rawPushPassCode) {
+        const verifiedPushLead = await resolveVerifiedTablePlayerLead(adm, {
+          tableCode: code,
+          captureToken: rawPushToken,
+          playerPassCode: rawPushPassCode,
+          selectCols: 'id, table_code, parent_table_code',
+        });
+        if (verifiedPushLead?.id) {
+          validLeadId = verifiedPushLead.id;
+        }
+      }
 
       const { data: subRow, error: subErr } = await adm
         .from('growth_table_push_subscriptions')
@@ -841,6 +929,8 @@ export default async function handler(req, res) {
             : null;
       const rawToken = body.captureToken || body.leadToken || '';
       const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
+      const rawPassInput = String(body.playerPassCode || body.passCode || '').trim().toUpperCase();
+      const cleanPassCode = CODE_RE.test(rawPassInput) ? rawPassInput : null;
       const cleanEmail =
         typeof body.email === 'string' && body.email.trim().includes('@')
           ? body.email.trim().toLowerCase()
@@ -854,21 +944,33 @@ export default async function handler(req, res) {
           (typeof body.playerName === 'string' && body.playerName.trim())
       );
 
-      if (!rsvpClaim && !validLeadId && !tokenHash && !cleanEmail && !cleanPhone) {
+      if (!rsvpClaim && !validLeadId && !tokenHash && !cleanPassCode && !cleanEmail && !cleanPhone) {
         if (hasBareDisplayNameOnly || rawRsvpTok) {
           return res.status(403).json({
             error:
-              'Verified Seat Credential (RSVP Token, Capture Token, Lead ID, Email, Or Phone) Is Required To Release A Seat.',
+              'Verified Seat Credential (RSVP Token, Capture Token, Player Pass Code, Lead ID, Email, Or Phone) Is Required To Release A Seat.',
           });
         }
         return res.status(400).json({
-          error: 'Provide rt, captureToken, leadId, email, Or phone To Pass Your Seat.',
+          error: 'Provide rt, captureToken, playerPassCode, leadId, email, Or phone To Pass Your Seat.',
         });
       }
 
       let targetRow = null;
 
-      if (validLeadId) {
+      if (!targetRow && (rawToken || cleanPassCode)) {
+        const verifiedSeat = await resolveVerifiedTablePlayerLead(adm, {
+          tableCode: cleanCode,
+          captureToken: rawToken,
+          playerPassCode: cleanPassCode || '',
+          selectCols: 'id, table_code, parent_table_code, email, phone_e164, display_name, seat_status',
+        });
+        if (verifiedSeat?.id && ['confirmed', 'waitlist'].includes(verifiedSeat.seat_status)) {
+          targetRow = verifiedSeat;
+        }
+      }
+
+      if (!targetRow && validLeadId) {
         const { data: byIdRow, error: byIdErr } = await adm
           .from('growth_captured_leads')
           .select('id, parent_table_code, email, phone_e164, display_name, seat_status')
@@ -883,7 +985,7 @@ export default async function handler(req, res) {
       if (!targetRow) {
         const { data: guestRows, error: guestErr } = await adm
           .from('growth_captured_leads')
-          .select('id, parent_table_code, email, phone_e164, contact_key, capture_token_hash, display_name, seat_status')
+          .select('id, table_code, parent_table_code, email, phone_e164, contact_key, capture_token_hash, display_name, seat_status')
           .eq('parent_table_code', cleanCode)
           // in-list: bounded 2 active seat statuses
           .in('seat_status', ['confirmed', 'waitlist'])
@@ -898,6 +1000,7 @@ export default async function handler(req, res) {
           if (!r?.id) return false;
           if (validLeadId && r.id === validLeadId) return true;
           if (tokenHash && r.capture_token_hash === tokenHash) return true;
+          if (cleanPassCode && String(r.table_code || '').trim().toUpperCase() === cleanPassCode) return true;
           if (cleanEmail && String(r.email || '').trim().toLowerCase() === cleanEmail) return true;
           if (cleanPhone && String(r.phone_e164 || '').trim() === cleanPhone) return true;
           return false;
@@ -1006,6 +1109,8 @@ export default async function handler(req, res) {
       }
 
       const tokenHash = hashProgressiveCaptureToken(body.captureToken || body.leadToken);
+      const rawRsvpPassInput = String(body.playerPassCode || body.passCode || '').trim().toUpperCase();
+      const cleanRsvpPassCode = CODE_RE.test(rawRsvpPassInput) ? rawRsvpPassInput : null;
       const cleanEmail =
         typeof body.email === 'string' && body.email.trim().includes('@')
           ? body.email.trim().toLowerCase()
@@ -1015,12 +1120,12 @@ export default async function handler(req, res) {
           ? normalizePhoneE164(body.phone)
           : null;
 
-      if (!rsvpClaim && !tokenHash && !(cleanCodeParam && (cleanEmail || cleanPhone))) {
+      if (!rsvpClaim && !tokenHash && !cleanRsvpPassCode && !(cleanCodeParam && (cleanEmail || cleanPhone))) {
         if (rawRsvpTok) {
           return res.status(403).json({ error: 'Invalid Or Expired Roll-Call RSVP Token.' });
         }
         return res.status(400).json({
-          error: 'Valid Roll-Call Token (rt), Capture Token, Or Matching Email/Phone Is Required.',
+          error: 'Valid Roll-Call Token (rt), Capture Token, Player Pass Code, Or Matching Email/Phone Is Required.',
         });
       }
 
@@ -1043,18 +1148,15 @@ export default async function handler(req, res) {
         }
       }
 
-      if (!playerLead && tokenHash) {
-        const { data: tokLead, error: plErr } = await adm
-          .from('growth_captured_leads')
-          .select('id, table_code, parent_table_code, seat_status, contact_key, display_name, assigned_table_number, assigned_seat_number')
-          .eq('capture_token_hash', tokenHash)
-          .maybeSingle();
-        if (!plErr && tokLead) {
-          playerLead = tokLead;
-        }
+      if (!playerLead && (tokenHash || cleanRsvpPassCode)) {
+        playerLead = await resolveVerifiedTablePlayerLead(adm, {
+          tableCode: cleanCodeParam || null,
+          captureToken: body.captureToken || body.leadToken || '',
+          playerPassCode: cleanRsvpPassCode || '',
+        });
       }
 
-      if (!playerLead && cleanCodeParam && (cleanEmail || cleanPhone)) {
+      if (!playerLead && cleanCodeParam && (cleanRsvpPassCode || cleanEmail || cleanPhone)) {
         const { data: tableGuests, error: tgErr } = await adm
           .from('growth_captured_leads')
           .select('id, table_code, parent_table_code, email, phone_e164, seat_status, contact_key, display_name, assigned_table_number, assigned_seat_number')
@@ -1065,6 +1167,9 @@ export default async function handler(req, res) {
           playerLead =
             tableGuests.find((r) => {
               if (!r?.id) return false;
+              if (cleanRsvpPassCode && String(r.table_code || '').trim().toUpperCase() === cleanRsvpPassCode) {
+                return true;
+              }
               if (cleanEmail && String(r.email || '').trim().toLowerCase() === cleanEmail) return true;
               if (cleanPhone && String(r.phone_e164 || '').trim() === cleanPhone) return true;
               return false;

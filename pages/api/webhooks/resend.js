@@ -53,6 +53,7 @@ export {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_RESEND_WEBHOOK_BYTES = 512 * 1024;
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 
 async function readRawBody(req) {
     if (typeof req.body === 'string') {
@@ -309,30 +310,44 @@ export default async function handler(req, res) {
                 } catch { /* non-blocking lead bounce suppression */ }
             }
 
-            // Mirror bounce/complaint to public.growth_suppressions so the Growth
-            // Lead Engine immediately stops contacting bounced or complained addresses.
-            try {
-                const { data: growthSupRows, error: growthSupErr } = await sb
-                    .from('growth_suppressions')
-                    .upsert(
-                        {
-                            suppression_type: 'email',
-                            normalized_value: email,
-                            reason: source,
-                        },
-                        { onConflict: 'suppression_type,normalized_value' }
-                    )
-                    .select('id');
-                if (growthSupErr) void growthSupRows;
-            } catch { /* non-blocking growth suppression mirror */ }
-
             const { data: matchedProfiles } = await sb
                 .from('profiles')
                 .select('id')
                 .ilike('email', exactEmailPattern(email))
                 .limit(20);
+
+            const ownerAlertEmails = [
+                process.env.OWNER_ALERT_EMAIL,
+                process.env.ALERT_EMAIL_TO,
+            ]
+                .map((v) => String(v || '').trim().toLowerCase())
+                .filter(Boolean);
+            const isOwnerAlertEmail =
+                ownerAlertEmails.includes(email) ||
+                (Array.isArray(matchedProfiles) && matchedProfiles.some((p) => p?.id === OWNER_USER_ID));
+
+            // Mirror bounce/complaint to public.growth_suppressions so the Growth
+            // Lead Engine immediately stops contacting bounced or complained addresses
+            // (strictly exempting owner alert email addresses).
+            if (!isOwnerAlertEmail) {
+                try {
+                    const { data: growthSupRows, error: growthSupErr } = await sb
+                        .from('growth_suppressions')
+                        .upsert(
+                            {
+                                suppression_type: 'email',
+                                normalized_value: email,
+                                reason: source,
+                            },
+                            { onConflict: 'suppression_type,normalized_value' }
+                        )
+                        .select('id');
+                    if (growthSupErr) void growthSupRows;
+                } catch { /* non-blocking growth suppression mirror */ }
+            }
+
             for (const profile of matchedProfiles || []) {
-                if (!profile?.id) continue;
+                if (!profile?.id || profile.id === OWNER_USER_ID) continue;
                 const { data: prefRows, error: prefErr } = await sb
                     .from('notification_preferences')
                     .upsert(

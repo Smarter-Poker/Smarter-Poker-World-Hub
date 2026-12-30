@@ -5,6 +5,25 @@ import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const SYNTHETIC_PROBE_RE =
+  /(?:^|[-_\s:])(?:e2e|postdeploy|synthetic|crest[-_]?cert|playwright|cypress|audit[-_]?probe|qa[\s_-]?(?:walkthrough|table|test)|smoke[\s_-]?test)(?:$|[-_\s:0-9])/i;
+
+function isSyntheticProbeToken(raw) {
+  if (!raw) return false;
+  const s = String(raw).trim();
+  if (!s) return false;
+  return SYNTHETIC_PROBE_RE.test(s) || /audit\.smarter\.poker/i.test(s);
+}
+
+function isSyntheticStandingsRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  return [
+    row.league_code,
+    row.circuit_code,
+    row.display_name,
+    row.player_key,
+  ].some(isSyntheticProbeToken);
+}
 
 const EmbedLeagueStandingsClient = dynamic(
   () => import('../../src/components/growth/clients/EmbedLeagueStandingsClient'),
@@ -23,6 +42,7 @@ const EmbedLeagueStandingsClient = dynamic(
 export async function getServerSideProps({ res, query }) {
   if (res) {
     setPublicSeoHtmlCache(res, { sMaxAge: 300, staleWhileRevalidate: 3600 });
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
   }
   const rawCode = typeof query?.code === 'string' ? query.code.trim().toUpperCase() : 'BL-SEASON';
   const initialCode = CODE_RE.test(rawCode) ? rawCode : 'BL-SEASON';
@@ -30,28 +50,39 @@ export async function getServerSideProps({ res, query }) {
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasServerKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
-  if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode)) {
+  if (supabaseUrl && hasServerKey && CODE_RE.test(rawCode) && !isSyntheticProbeToken(initialCode)) {
     try {
       const adm = createClient(supabaseUrl);
-      const baseCols = 'display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
+      const baseCols = 'league_code, circuit_code, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
+      const legacyBaseCols = 'league_code, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points';
       let standingsRes = await adm
         .from('growth_league_standings')
         .select(`${baseCols}, claimed_at`)
-        .eq('league_code', initialCode)
+        .or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`)
         .order('season_points', { ascending: false })
         .order('wins_count', { ascending: false })
-        .limit(27);
+        .limit(40);
       if (standingsRes.error) {
         standingsRes = await adm
           .from('growth_league_standings')
           .select(baseCols)
+          .or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`)
+          .order('season_points', { ascending: false })
+          .order('wins_count', { ascending: false })
+          .limit(40);
+      }
+      if (standingsRes.error) {
+        standingsRes = await adm
+          .from('growth_league_standings')
+          .select(legacyBaseCols)
           .eq('league_code', initialCode)
           .order('season_points', { ascending: false })
           .order('wins_count', { ascending: false })
-          .limit(27);
+          .limit(40);
       }
       if (!standingsRes.error && Array.isArray(standingsRes.data)) {
-        initialStandings = standingsRes.data.map((r, idx) => ({
+        const cleanRows = standingsRes.data.filter((r) => !isSyntheticStandingsRow(r)).slice(0, 27);
+        initialStandings = cleanRows.map((r, idx) => ({
           rank: idx + 1,
           displayName: String(r.display_name || `Player ${idx + 1}`),
           playerName: String(r.display_name || `Player ${idx + 1}`),

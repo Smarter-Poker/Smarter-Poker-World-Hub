@@ -245,11 +245,7 @@ export default async function handler(req, res) {
             typeof body.vertical === 'string' && ALLOWED_VERTICALS.includes(body.vertical.trim())
               ? body.vertical.trim()
               : 'bar_leagues';
-          const dbVert = toDbGrowthVertical(
-            typeof body.vertical === 'string' && body.vertical.trim()
-              ? body.vertical.trim()
-              : 'online_players'
-          );
+          const dbVert = toDbGrowthVertical(requestedVertical);
           const demandContactKey = `demand:${lowerState}:${citySlug}:${validatedContact.contactKey}`;
           const { tokenHash } = issueProgressiveCaptureToken(demandContactKey, dbVert);
 
@@ -280,7 +276,7 @@ export default async function handler(req, res) {
             .upsert(
               {
                 capture_token_hash: existingLead?.capture_token_hash || tokenHash,
-                table_code: existingLead?.table_code || generateTableCode(dbVert),
+                table_code: existingLead?.table_code || generateTableCode(requestedVertical),
                 vertical: dbVert,
                 role_type: 'player',
                 language: 'en',
@@ -297,6 +293,7 @@ export default async function handler(req, res) {
                   ...existingTc,
                   demandWaitlist: true,
                   requestedVertical,
+                  ...(requestedVertical === 'creators' ? { verticalSubtype: 'creators' } : {}),
                   requestedVenueSlug: cleanVenueSlug || null,
                 },
                 updated_at: nowIso,

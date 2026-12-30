@@ -90,9 +90,71 @@ export default function SessionRecapClient({
   const [rolloverError, setRolloverError] = useState('');
   const [rolloverResult, setRolloverResult] = useState(null);
 
-  const isAdvanceMode = router.query.advance === '1';
+  const [latchedAdvance, setLatchedAdvance] = useState(() => {
+    if (router.query.advance === '1') return true;
+    if (typeof window !== 'undefined') {
+      try {
+        return new URLSearchParams(window.location.search || '').get('advance') === '1';
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
+  const [latchedHostToken, setLatchedHostToken] = useState(() => {
+    if (typeof router.query.ht === 'string' && router.query.ht.trim()) {
+      return router.query.ht.trim();
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const fromSearch = (new URLSearchParams(window.location.search || '').get('ht') || '').trim();
+        return fromSearch;
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let shouldScrub = false;
+    try {
+      const sp = new URLSearchParams(window.location.search || '');
+      const qAdv = sp.get('advance') || (typeof router.query.advance === 'string' ? router.query.advance : '');
+      const qHt = (sp.get('ht') || (typeof router.query.ht === 'string' ? router.query.ht : '')).trim();
+      if (qAdv === '1') {
+        setLatchedAdvance(true);
+      }
+      if (qHt) {
+        setLatchedHostToken((prev) => prev || qHt);
+      }
+      if (sp.has('advance') || sp.has('ht')) {
+        sp.delete('advance');
+        sp.delete('ht');
+        shouldScrub = true;
+        const nextQs = sp.toString();
+        const cleanHref = `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}${window.location.hash || ''}`;
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(window.history.state, '', cleanHref);
+        }
+      }
+    } catch {
+      /* ignore URL / history restrictions */
+    }
+    if (!shouldScrub && (router.query.advance === '1' || (typeof router.query.ht === 'string' && router.query.ht.trim()))) {
+      if (router.query.advance === '1') setLatchedAdvance(true);
+      if (typeof router.query.ht === 'string' && router.query.ht.trim()) {
+        const cleanHt = router.query.ht.trim();
+        setLatchedHostToken((prev) => prev || cleanHt);
+      }
+    }
+  }, [router.isReady, router.query.advance, router.query.ht]);
+
+  const isAdvanceMode = latchedAdvance || router.query.advance === '1';
   const hostRolloverToken =
-    typeof router.query.ht === 'string' && router.query.ht.trim() ? router.query.ht.trim() : '';
+    latchedHostToken ||
+    (typeof router.query.ht === 'string' && router.query.ht.trim() ? router.query.ht.trim() : '');
 
   useEffect(() => {
     if (typeof window === 'undefined' || !code) return;
@@ -427,14 +489,55 @@ export default function SessionRecapClient({
                 border: '1.5px solid #10b981',
                 color: '#f8fafc',
                 display: 'grid',
-                gap: '4px',
+                gap: '10px',
               }}
             >
-              <div style={{ fontSize: '15px', fontWeight: 900, color: '#10b981' }}>
-                Next Session Scheduled &amp; Roll-Call Queued!
+              <div style={{ display: 'grid', gap: '4px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: '#10b981' }}>
+                  Next Session Scheduled &amp; Roll-Call Queued!
+                </div>
+                <div style={{ fontSize: '13.5px', fontWeight: 800 }}>
+                  {`Next Event Date: ${rolloverResult.nextEventDate} · Roll-Calls Queued: ${rolloverResult.rollCallsQueued}`}
+                </div>
               </div>
-              <div style={{ fontSize: '13.5px', fontWeight: 800 }}>
-                {`Next Event Date: ${rolloverResult.nextEventDate} · Roll-Calls Queued: ${rolloverResult.rollCallsQueued}`}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                <Link
+                  href={`/tv/${encodeURIComponent(code)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '42px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    background: '#10b981',
+                    color: '#060d1a',
+                    textDecoration: 'none',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                  }}
+                >
+                  Open 4K TV Clock
+                </Link>
+                <Link
+                  href={`/table-scan/${encodeURIComponent(code)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '42px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#081121',
+                    color: '#38bdf8',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: '13px',
+                  }}
+                >
+                  Open Player Check-In
+                </Link>
               </div>
             </div>
           ) : (
@@ -561,6 +664,15 @@ export default function SessionRecapClient({
         {resolvedPodium.map((slot) => {
           const isFirst = slot.place === 1;
           const winnerName = slot.winner?.name || 'Seat Open';
+          const matchedStanding = slot.winner?.name
+            ? standings.find(
+                (r) =>
+                  r.displayName.trim().toLowerCase() === slot.winner.name.trim().toLowerCase()
+              ) || null
+            : null;
+          const podiumPoints = matchedStanding ? matchedStanding.seasonPoints : 0;
+          const podiumVerified = matchedStanding?.isClaimed ? '1' : '0';
+          const podiumRank = matchedStanding ? matchedStanding.rank : slot.place;
           return (
             <div
               key={slot.place}
@@ -592,7 +704,7 @@ export default function SessionRecapClient({
               {slot.winner?.name ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
                   <a
-                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&player=${encodeURIComponent(slot.winner.name)}&rank=${slot.place}`}
+                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel || '2027 Season 1')}&player=${encodeURIComponent(slot.winner.name)}&rank=${podiumRank}&points=${podiumPoints}&verified=${podiumVerified}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
@@ -848,7 +960,7 @@ export default function SessionRecapClient({
                           Claim &amp; Lock My Career Stats
                         </Link>
                         <a
-                          href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`}
+                          href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}&season=${encodeURIComponent(seasonLabel || '2027 Season 1')}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{

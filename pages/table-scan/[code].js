@@ -5,6 +5,8 @@ import { createClient } from '../../src/lib/supabaseServerClient';
 import { calculateHomeGamePlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const PUBLIC_CLOCK_COLUMNS =
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 const TableScanClient = dynamic(
   () => import('../../src/components/growth/clients/TableScanClient'),
@@ -45,6 +47,29 @@ function sanitizeSsrClock(rawClock) {
     delete safeMeta.assistant_pin_hash;
     copy.metadata = safeMeta;
   }
+  const rescueUrl = copy.club_arena_rescue_url ?? copy.clubArenaRescueUrl ?? null;
+  const rescueAnnouncedAt = copy.rescue_announced_at ?? copy.rescueAnnouncedAt ?? null;
+  const cashStakesLabel =
+    copy.cash_stakes_label ??
+    copy.cashStakesLabel ??
+    copy.metadata?.cash_stakes_label ??
+    copy.metadata?.cashStakesLabel ??
+    null;
+  const bountiesCount = Number(
+    copy.bounties_count ??
+      copy.bountiesCount ??
+      copy.metadata?.bounty_claims_approved ??
+      copy.metadata?.bounties_count ??
+      0
+  );
+  copy.club_arena_rescue_url = rescueUrl;
+  copy.clubArenaRescueUrl = rescueUrl;
+  copy.rescue_announced_at = rescueAnnouncedAt;
+  copy.rescueAnnouncedAt = rescueAnnouncedAt;
+  copy.cash_stakes_label = cashStakesLabel;
+  copy.cashStakesLabel = cashStakesLabel;
+  copy.bounties_count = Number.isFinite(bountiesCount) && bountiesCount >= 0 ? bountiesCount : 0;
+  copy.bountiesCount = copy.bounties_count;
   return copy;
 }
 
@@ -63,6 +88,12 @@ export async function getServerSideProps({ params, query }) {
     vertical: initialCode.startsWith('CH-') ? 'charities' : initialCode.startsWith('BL-') ? 'bar_leagues' : initialCode.startsWith('PC-') ? 'poker_clubs' : 'home_games',
     preferredGame: 'NLH', checkedInPlayers: 0, seatsTaken: 0, waitlistCount: 0, maxSeats: 9,
     blindLevels: defaultPlan.blindLevels,
+    club_arena_rescue_url: null,
+    clubArenaRescueUrl: null,
+    rescue_announced_at: null,
+    rescueAnnouncedAt: null,
+    cash_stakes_label: null,
+    cashStakesLabel: null,
   };
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -75,9 +106,9 @@ export async function getServerSideProps({ params, query }) {
   try {
     const adm = createClient(supabaseUrl);
     const [
-      { data: charity, error: charErr },
-      { data: hostLead, error: hostErr },
-      { data: liveClock, error: clockErr },
+      { data: charityRows, error: charErr },
+      { data: hostLeadRows, error: hostErr },
+      { data: liveClockRows, error: clockErr },
       { count: confirmedCount, error: confErr },
       { count: waitlistCount, error: waitErr },
     ] = await Promise.all([
@@ -88,7 +119,7 @@ export async function getServerSideProps({ params, query }) {
         )
         .eq('table_code', initialCode)
         .eq('is_public', true)
-        .maybeSingle(),
+        .limit(1),
       // Privacy law: NEVER select city, state, email, or phone_e164 from growth_captured_leads on a public route.
       adm
         .from('growth_captured_leads')
@@ -96,12 +127,12 @@ export async function getServerSideProps({ params, query }) {
           'table_code, vertical, display_name, organization_name, preferred_game, max_seats, recurrence_rule, recurrence_weekday, tool_config'
         )
         .eq('table_code', initialCode)
-        .maybeSingle(),
+        .limit(1),
       adm
         .from('growth_live_clocks')
-        .select('*')
+        .select(PUBLIC_CLOCK_COLUMNS)
         .eq('table_code', initialCode)
-        .maybeSingle(),
+        .limit(1),
       adm
         .from('growth_captured_leads')
         .select('id', { count: 'exact', head: true })
@@ -114,15 +145,26 @@ export async function getServerSideProps({ params, query }) {
         .eq('seat_status', 'waitlist'),
     ]);
 
-    const safeClock = !clockErr && liveClock ? liveClock : null;
+    const charity = !charErr && Array.isArray(charityRows) ? charityRows[0] : null;
+    const hostLead = !hostErr && Array.isArray(hostLeadRows) ? hostLeadRows[0] : null;
+    const liveClock = !clockErr && Array.isArray(liveClockRows) ? liveClockRows[0] : null;
+    const safeClock = liveClock || null;
     const publicClock = sanitizeSsrClock(safeClock);
+    const clockTableFields = {
+      club_arena_rescue_url: publicClock?.club_arena_rescue_url ?? null,
+      clubArenaRescueUrl: publicClock?.clubArenaRescueUrl ?? null,
+      rescue_announced_at: publicClock?.rescue_announced_at ?? null,
+      rescueAnnouncedAt: publicClock?.rescueAnnouncedAt ?? null,
+      cash_stakes_label: publicClock?.cash_stakes_label ?? null,
+      cashStakesLabel: publicClock?.cashStakesLabel ?? null,
+    };
 
     const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
     const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
     const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
 
-    if (!charErr && charity) {
-      const maxSeats = publicClock?.max_seats || (!hostErr && hostLead?.max_seats) || charity.expected_players || 60;
+    if (charity) {
+      const maxSeats = publicClock?.max_seats || hostLead?.max_seats || charity.expected_players || 60;
       const seatsTaken = Math.max(Number(charity.rsvp_player_count || 0), safeConfirmed);
       return {
         props: {
@@ -133,6 +175,7 @@ export async function getServerSideProps({ params, query }) {
             vertical: 'charities', charitySlug: charity.slug, prizeMode: charity.prize_mode || 'cash_split',
             sponsorSlots: Array.isArray(charity.sponsor_slots) ? charity.sponsor_slots : [],
             checkedInPlayers: seatsTaken, seatsTaken, waitlistCount: safeWaitlist, maxSeats, inboundSmsNumber,
+            ...clockTableFields,
             blindLevels:
               Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
                 ? publicClock.blind_structure
@@ -144,7 +187,7 @@ export async function getServerSideProps({ params, query }) {
       };
     }
 
-    if (!hostErr && hostLead) {
+    if (hostLead) {
       const cfg = hostLead.tool_config || {};
       const maxSeats = publicClock?.max_seats || hostLead.max_seats || 9;
       return {
@@ -157,6 +200,7 @@ export async function getServerSideProps({ params, query }) {
             cobrandVendorName: publicClock?.cobrand_vendor_name || cfg.cobrandVendorName || null,
             city: null, state: null, vertical: hostLead.vertical || 'home_games', preferredGame: hostLead.preferred_game || 'NLH',
             checkedInPlayers: safeConfirmed, seatsTaken: safeConfirmed, waitlistCount: safeWaitlist, maxSeats, inboundSmsNumber,
+            ...clockTableFields,
             blindLevels:
               Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
                 ? publicClock.blind_structure
@@ -177,6 +221,7 @@ export async function getServerSideProps({ params, query }) {
           title: publicClock?.event_title || fallbackTable.title,
           cobrandVendorName: publicClock?.cobrand_vendor_name || null,
           checkedInPlayers: safeConfirmed, seatsTaken: safeConfirmed, waitlistCount: safeWaitlist, maxSeats: fallbackMax, inboundSmsNumber,
+          ...clockTableFields,
           blindLevels:
             Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
               ? publicClock.blind_structure

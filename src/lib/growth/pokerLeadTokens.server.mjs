@@ -12,6 +12,7 @@ function getGrowthTokenSecret() {
   const candidates = [
     process.env.GROWTH_CAPTURE_SECRET,
     process.env.ADMIN_ROUTE_SECRET,
+    process.env.SUPABASE_SECRET_KEY,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
   ];
   for (const c of candidates) {
@@ -40,15 +41,31 @@ export function hashProgressiveCaptureToken(token) {
 export function normalizeUnsubscribeContactKey(rawKey) {
   const clean = String(rawKey || '').trim();
   if (!clean) return null;
-  const stripped = clean.replace(/^table:[A-Za-z0-9_-]+:/i, '');
-  if (
-    !stripped.startsWith('email:') &&
-    !stripped.startsWith('phone:') &&
-    !stripped.startsWith('handle:')
-  ) {
-    return null;
+  // Handle scoped contact keys such as `table:<CODE>:email:...`, `table:<CODE>:sponsor:<N>:email:...`, `demand:<state>:<city>:email:...`
+  const scopedMatch = /(?:^|:)(email|phone|handle):(.+)$/i.exec(clean);
+  if (scopedMatch) {
+    const kind = scopedMatch[1].toLowerCase();
+    const val = scopedMatch[2].trim();
+    if (!val) return null;
+    if (kind === 'email') return `email:${val.toLowerCase()}`;
+    if (kind === 'handle') return `handle:${val.toLowerCase().replace(/^@+/, '')}`;
+    return `phone:${val}`;
   }
-  return stripped;
+  // Unprefixed email fallback
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    return `email:${clean.toLowerCase()}`;
+  }
+  // Unprefixed E.164 / 10+ digit phone fallback
+  const digits = clean.replace(/\D/g, '');
+  if (
+    (clean.startsWith('+') || /^[\d()\s.-]+$/.test(clean)) &&
+    digits.length >= 10 &&
+    digits.length <= 15
+  ) {
+    const e164 = digits.length === 10 ? `+1${digits}` : `+${digits}`;
+    return `phone:${e164}`;
+  }
+  return null;
 }
 
 export function issueGrowthUnsubscribeToken(contactKey) {

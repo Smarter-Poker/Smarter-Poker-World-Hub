@@ -533,6 +533,12 @@ export default function BountyCalculatorPage({
               Launch Home Game TV Clock &amp; QR Kit
             </Link>
             <Link
+              href={buildInternalBridgeHref('/start/charity-poker', 'bounty-calculator')}
+              className="sd-button"
+            >
+              Plan Charity Poker Fundraiser
+            </Link>
+            <Link
               href={buildInternalBridgeHref('/start/bar-league', 'bounty-calculator')}
               className="sd-button"
             >
@@ -583,6 +589,7 @@ export async function getServerSideProps({ req, res, query }) {
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
     res.write(mdContent);
     res.end();
     return { props: {} };

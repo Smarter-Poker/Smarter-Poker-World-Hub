@@ -68,8 +68,10 @@ export const PRIORITY_WAVE_PATHS = Object.freeze([
   '/templates/charity-poker-blind-structure',
   '/guides/charity-poker-by-state',
   ...STATE_CHARITY_GUIDES.map((g) => `/guides/charity-poker-by-state/${g.slug}`),
-  '/embed/home-game-clock',
-  '/embed/charity-calculator',
+  '/charity',
+  '/leagues',
+  '/start/creator',
+  '/tools/gto-leak-finder',
 ]);
 
 export function extractSitemapLocs(xml) {

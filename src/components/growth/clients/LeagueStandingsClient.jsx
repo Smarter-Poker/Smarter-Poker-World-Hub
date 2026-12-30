@@ -261,11 +261,29 @@ export default function LeagueStandingsClient({
   const buildPlayerRankBragPath = useCallback(
     (row) =>
       `/api/og/podium-card?mode=player_rank&code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(
-        leagueTitle
+        rollupMode === 'circuit' && circuitCode
+          ? `Regional Circuit Standings (${circuitCode})`
+          : leagueTitle
       )}&player=${encodeURIComponent(row.playerName)}&rank=${row.rank}&total=${
         standings.length
       }&points=${row.seasonPoints}&wins=${row.wins}&bounties=${row.bounties}&cutline=${safeCutline}`,
-    [activeCode, leagueTitle, standings.length, safeCutline]
+    [activeCode, rollupMode, circuitCode, leagueTitle, standings.length, safeCutline]
+  );
+
+  const buildPlayerVipPassPath = useCallback(
+    (row) => {
+      const effectiveTitle =
+        rollupMode === 'circuit' && circuitCode
+          ? `Regional Circuit Standings (${circuitCode})`
+          : leagueTitle;
+      const effectiveSeason = seasonLabel || '2027 Season 1';
+      return `/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(
+        effectiveTitle
+      )}&season=${encodeURIComponent(effectiveSeason)}&player=${encodeURIComponent(
+        row.displayName
+      )}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`;
+    },
+    [activeCode, rollupMode, circuitCode, leagueTitle, seasonLabel]
   );
 
   const handleSharePlayerRank = async (row) => {
@@ -1002,7 +1020,7 @@ export default function LeagueStandingsClient({
                               {copiedRankRowKey === rowKey ? 'Rank Card Copied' : 'Share Rank'}
                             </button>
                             <a
-                              href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`}
+                              href={buildPlayerVipPassPath(row)}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
@@ -1244,7 +1262,7 @@ export default function LeagueStandingsClient({
               </a>
 
               <a
-                href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(selectedPlayer.displayName)}&rank=${selectedPlayer.rank}&points=${selectedPlayer.seasonPoints}&verified=${selectedPlayer.isClaimed ? '1' : '0'}`}
+                href={buildPlayerVipPassPath(selectedPlayer)}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="download-verified-vip-pass-link"

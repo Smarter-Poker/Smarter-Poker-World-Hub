@@ -5,7 +5,6 @@ import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import GrowthConversionBridge from '../GrowthConversionBridge';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
-  buildGrowthToolJsonLd,
   calculateHomeGamePlan,
   normalizeGrowthLang,
   resolveGrowthAttributionUtms,
@@ -16,17 +15,6 @@ const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Espanol' },
   { code: 'pt', label: 'Portugues' },
-];
-
-const VENDOR_FAQS = [
-  {
-    question: 'Can Casino Party Rental Companies And Bar Poker Leagues Co-Brand QR Table-Tents?',
-    answer: 'Yes. Enter Your Company Or League Name To Print High-Contrast Folded QR Table-Tents Displaying Powered By Your Company x Smarter.Poker Across Every Rental Table.',
-  },
-  {
-    question: 'How Many Dealers And 500-Chip Cases Are Recommended For Multi-Table Events?',
-    answer: 'Our Fleet Calculator Budgets 1 Active Dealer Per Table Plus 1 Relief Breaker Every 4 Tables, Along With 1 Standard 500-Chip Case For Every 14 Seated Players.',
-  },
 ];
 
 export default function StartCasinoVendorPage() {
@@ -418,20 +406,6 @@ export default function StartCasinoVendorPage() {
       setRosterImporting(false);
     }
   };
-
-  const pageDesc =
-    'Multi-Table Fleet Calculator, Dealer And Chip Case Planner, Co-Branded QR Table-Tents, And Event Tournament Clock Suite For Casino Rentals And Bar Poker Leagues.';
-
-  const jsonLd = useMemo(
-    () =>
-      buildGrowthToolJsonLd({
-        name: 'Casino Party & Bar League Fleet Clock Suite | Smarter.Poker',
-        description: pageDesc,
-        canonicalPath: '/start/casino-vendor',
-        faqs: VENDOR_FAQS,
-      }),
-    []
-  );
 
   return (
     <>

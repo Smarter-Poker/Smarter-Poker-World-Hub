@@ -345,6 +345,7 @@ const staticPages = [
   { path: '/tools/who-wins-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/mixed-game-placards', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/poker-iq-test', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/gto-leak-finder', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/plo-outs-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/late-reg-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/winrate-confidence-calculator', priority: '0.9', changefreq: 'weekly' },
@@ -615,8 +616,8 @@ async function buildHomeGameUrls() {
     const supabase = createClient(url, key);
     const { data, error } = await supabase
       .from('social_pages')
-      .select('slug, location_state, location_city, linked_entity_id')
-      .eq('page_type', 'home_game')
+      .select('slug, location_state, location_city, linked_entity_id, is_public, home_listing:metadata->home_listing')
+      .or('page_type.eq.home_game,linked_entity_type.eq.home_group')
       .eq('is_public', true)
       // A null slug produced /hub/home-games/null, which the public API 404s.
       .not('slug', 'is', null);
@@ -625,6 +626,9 @@ async function buildHomeGameUrls() {
 
     const { US_STATES_BY_CODE, cityTitleToSlug, isGroupPubliclyVisible } =
       await import('../src/lib/home-games/locationUtils');
+    const { homeListingHidden } =
+      await import('../src/lib/home-games/publicVenueProjection.mjs');
+    const unpausedRows = data.filter((r) => !homeListingHidden(r));
 
     // VISIBILITY (audit M-4): this builder previously applied only
     // `is_public`, while the three geo pages additionally require
@@ -633,7 +637,7 @@ async function buildHomeGameUrls() {
     // page itself 404s — it returns notFound once zero visible games remain —
     // plus detail URLs for deactivated and private groups. Apply the same
     // predicate here so the sitemap can only ever contain URLs that resolve.
-    const groupIds = data
+    const groupIds = unpausedRows
       .map((r) => r.linked_entity_id)
       .filter(Boolean)
       .map(String);
@@ -652,7 +656,7 @@ async function buildHomeGameUrls() {
     }
     // NOTE: `data` is const (destructured above) — bind the filtered set to a
     // new name rather than reassigning it.
-    const visibleRows = data.filter(
+    const visibleRows = unpausedRows.filter(
       (r) => r.linked_entity_id && visibleGroupIds.has(String(r.linked_entity_id))
     );
 

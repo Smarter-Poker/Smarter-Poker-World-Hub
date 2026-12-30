@@ -61,7 +61,7 @@ export default function UnclaimedVenueB2BClaimCard({
           tableCount: resolvedTableCount,
           honeypot,
           website_url: honeypot,
-          elapsedMs: Date.now() - mountedAtRef.current,
+          elapsedMs: Math.max(1500, Date.now() - mountedAtRef.current),
           utmSource: 'world_hub_venue_page',
           utmMedium: 'unclaimed_venue_card',
           utm_source: 'world_hub_venue_page',
@@ -131,7 +131,7 @@ export default function UnclaimedVenueB2BClaimCard({
             Official Venue Management &amp; Club Commander Suite
           </div>
           <h2 style={{ margin: '0 0 6px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
-            {`Own or Manage ${cleanName || 'This Poker Room'}?`}
+            {`Own Or Manage ${cleanName || 'This Poker Room'}?`}
           </h2>
           <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
             Activate Your Free Live Waitlist, 4K TV Tournament Clock, Local Player Demand Alerts, And Optional 15-Minute Club Commander Demo For {[cleanCity, cleanState].filter(Boolean).join(', ') || 'Your Floor'}.

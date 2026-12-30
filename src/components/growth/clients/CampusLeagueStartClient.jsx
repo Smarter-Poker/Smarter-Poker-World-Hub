@@ -7,7 +7,6 @@ import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   buildGroupChatInviteLinks,
-  buildGrowthToolJsonLd,
   calculateHomeGamePlan,
   normalizeGrowthLang,
   resolveGrowthAttributionUtms,
@@ -17,17 +16,6 @@ const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Espanol' },
   { code: 'pt', label: 'Portugues' },
-];
-
-const CAMPUS_FAQS = [
-  {
-    question: 'How Does The Semester Points Leaderboard Formula Work?',
-    answer: 'Points Follow 100 * Sqrt(Field / Finish), Rewarding Deep Runs In Large Student Or Corporate Turnouts Without Allowing One Huge Night To Lock Out Consistency.',
-  },
-  {
-    question: 'Why Does The Weeknight Turbo Schedule Target 2.5 Hours?',
-    answer: 'A 2.5-Hour Structure With 15-Minute Levels Wraps Up Cleanly Before 10:30 PM For Weeknight Campus Meetings And After-Work Team Events.',
-  },
 ];
 
 export default function StartCampusLeaguePage() {
@@ -441,20 +429,6 @@ export default function StartCampusLeaguePage() {
       /* ignore */
     }
   };
-
-  const pageDesc =
-    'University Poker Club, Alumni Chapter, And Corporate Team Night Suite: Semester Points Leaderboard Formula Calculator, 2.5-Hour Weeknight Turbo Clock, And Online Tables.';
-
-  const jsonLd = useMemo(
-    () =>
-      buildGrowthToolJsonLd({
-        name: 'Campus & Corporate Poker League Planner | Smarter.Poker',
-        description: pageDesc,
-        canonicalPath: '/start/campus-league',
-        faqs: CAMPUS_FAQS,
-      }),
-    []
-  );
 
   return (
     <>

@@ -23,6 +23,7 @@ import {
   calculateLeaguePoints,
   computeLeaguePlayoffCutline,
   inferVerticalFromTableCode,
+  isSyntheticGrowthRecord,
   normalizeCircuitCode,
   normalizeTableCode,
   parseCompetitorStandingsImport,
@@ -431,6 +432,7 @@ function formatClockForResponse(clockRow, hostRow = null) {
   const rescueUrl = cloned.club_arena_rescue_url ?? null;
   const rescueAnnouncedAt = cloned.rescue_announced_at ?? null;
   const lastRecapAt = cloned.last_recap_at ?? null;
+  const cashStakes = cloned.cash_stakes_label ?? null;
   return {
     ...cloned,
     club_arena_rescue_url: rescueUrl,
@@ -439,6 +441,10 @@ function formatClockForResponse(clockRow, hostRow = null) {
     rescueAnnouncedAt,
     last_recap_at: lastRecapAt,
     lastRecapAt,
+    cash_stakes_label: cashStakes,
+    cashStakesLabel: cashStakes,
+    bounties_count: publicMeta.bounty_claims_approved,
+    bountiesCount: publicMeta.bounty_claims_approved,
     rebuy_count: publicMeta.rebuy_count,
     payout_structure: cleanPayouts,
     metadata: publicMeta,
@@ -501,35 +507,44 @@ function cleanInt(val, min, max) {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-function validateAndNormalizeBroadcastRescueUrl(raw) {
+function isAllowedRescuePathname(pathname) {
+  if (typeof pathname !== 'string') return false;
+  if (pathname === '/hub/club-arena' || pathname.startsWith('/hub/club-arena/')) return true;
+  if (pathname.startsWith('/clubs/') && pathname.length > '/clubs/'.length) return true;
+  if (pathname === '/start/play-online' || pathname.startsWith('/start/play-online/')) return true;
+  return false;
+}
+
+function parseAllowedRescueUrl(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 360 || trimmed.startsWith('//') || /[\r\n\\]/.test(trimmed)) {
     return null;
   }
   try {
-    if (trimmed.startsWith('/')) {
-      if (!trimmed.startsWith('/hub/club-arena') && !trimmed.startsWith('/start/play-online')) {
-        return null;
-      }
-      const normalizedRel = new URL(trimmed, 'https://smarter.poker');
-      if (normalizedRel.origin !== 'https://smarter.poker') return null;
-      return normalizedRel.toString().slice(0, 360);
-    }
-    const parsed = new URL(trimmed);
+    const parsed = trimmed.startsWith('/')
+      ? new URL(trimmed, 'https://smarter.poker')
+      : new URL(trimmed);
     if (
       parsed.protocol !== 'https:' ||
       parsed.hostname !== 'smarter.poker' ||
       parsed.origin !== 'https://smarter.poker' ||
       parsed.username ||
-      parsed.password
+      parsed.password ||
+      !isAllowedRescuePathname(parsed.pathname)
     ) {
       return null;
     }
-    return parsed.toString().slice(0, 360);
+    return { parsed, isRelative: trimmed.startsWith('/') };
   } catch {
     return null;
   }
+}
+
+function validateAndNormalizeBroadcastRescueUrl(raw) {
+  const checked = parseAllowedRescueUrl(raw);
+  if (!checked) return null;
+  return checked.parsed.toString().slice(0, 360);
 }
 
 function advanceRolloverDateIso(existingIsoDate, cadence = 'weekly', nowDate = new Date()) {
@@ -547,23 +562,12 @@ function advanceRolloverDateIso(existingIsoDate, cadence = 'weekly', nowDate = n
 }
 
 function sanitizeRescueUrl(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  const trimmed = raw.trim().slice(0, 300);
-  if (trimmed.startsWith('/hub/club-arena') || trimmed.startsWith('/start/')) {
-    return trimmed;
+  const checked = parseAllowedRescueUrl(raw);
+  if (!checked) return null;
+  if (checked.isRelative) {
+    return `${checked.parsed.pathname}${checked.parsed.search}${checked.parsed.hash}`.slice(0, 360);
   }
-  try {
-    const u = new URL(trimmed);
-    if (
-      u.origin === 'https://smarter.poker' &&
-      (u.pathname.startsWith('/hub/club-arena') || u.pathname.startsWith('/start/'))
-    ) {
-      return `${u.pathname}${u.search}`.slice(0, 300);
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return `${checked.parsed.pathname}${checked.parsed.search}${checked.parsed.hash}`.slice(0, 360);
 }
 
 function sanitizePodiumWinners(raw) {
@@ -958,6 +962,7 @@ export default async function handler(req, res) {
         const leagues = [];
         for (const row of Array.isArray(recentClocks) ? recentClocks : []) {
           if (!row?.table_code) continue;
+          if (isSyntheticGrowthRecord(row)) continue;
           const explicitlyOptedOut =
             row.is_public_league === false ||
             (Array.isArray(row.payout_structure) &&
@@ -1022,6 +1027,7 @@ export default async function handler(req, res) {
 
         for (const cRow of Array.isArray(allClocks) ? allClocks : []) {
           if (!cRow?.table_code) continue;
+          if (isSyntheticGrowthRecord(cRow)) continue;
           const { meta: cMeta } = unpackClockPayoutAndMeta(cRow);
           if (cMeta.circuit_code === explicitCircuitParam && !seenCodes.has(cRow.table_code)) {
             seenCodes.add(cRow.table_code);
@@ -1046,7 +1052,9 @@ export default async function handler(req, res) {
             // in-list: bounded max 40 member league codes in a regional circuit
             .in('league_code', memberCodes.slice(0, 40))
             .limit(1000);
-          if (!stErr && Array.isArray(stRows)) rawStandings = stRows;
+          if (!stErr && Array.isArray(stRows)) {
+            rawStandings = stRows.filter((r) => !isSyntheticGrowthRecord(r));
+          }
         }
 
         const standings = aggregateCircuitStandings(rawStandings, qualifyingSpots);
@@ -1070,7 +1078,10 @@ export default async function handler(req, res) {
       const wantCircuitRollup =
         String(req.query.rollup || '').toLowerCase() === 'circuit' || Boolean(explicitCircuitParam);
       const includeLeague =
-        req.query.include === 'league' || req.query.league === '1' || wantCircuitRollup;
+        req.query.include === 'league' ||
+        req.query.league === '1' ||
+        req.query.standings === '1' ||
+        wantCircuitRollup;
 
       const [
         { data: clock, error: clockErr },
@@ -1185,6 +1196,7 @@ export default async function handler(req, res) {
           if (!cirErr && Array.isArray(allClocks)) {
             for (const cRow of allClocks) {
               if (!cRow?.table_code || memberSet.size >= 40) continue;
+              if (isSyntheticGrowthRecord(cRow)) continue;
               const { meta: cMeta } = unpackClockPayoutAndMeta(cRow);
               if (cMeta.circuit_code === targetCircuit) {
                 memberSet.add(cRow.table_code);
@@ -1202,7 +1214,9 @@ export default async function handler(req, res) {
               // in-list: bounded max 40 member league codes in a regional circuit
               .in('league_code', memberCodes.slice(0, 40))
               .limit(1000);
-            if (!cirStErr && Array.isArray(cirStRows)) circuitRows = cirStRows;
+            if (!cirStErr && Array.isArray(cirStRows)) {
+              circuitRows = cirStRows.filter((r) => !isSyntheticGrowthRecord(r));
+            }
           }
           const circuitStandings = aggregateCircuitStandings(circuitRows, qualifyingSpots);
           responseBody.rollupMode = 'circuit';
@@ -1215,9 +1229,13 @@ export default async function handler(req, res) {
           responseBody.cobrandVendorName = cobrandVendorName;
           responseBody.seasonLabel = circuitStandings[0]?.season_label || '2027 Season 1';
         } else {
+          const isSyntheticHostOrClock = Boolean(
+            (clock && isSyntheticGrowthRecord(clock)) ||
+              (hostData && isSyntheticGrowthRecord(hostData))
+          );
           const rawStandings =
-            !leagueQueryRes?.error && Array.isArray(leagueQueryRes?.data)
-              ? leagueQueryRes.data
+            !isSyntheticHostOrClock && !leagueQueryRes?.error && Array.isArray(leagueQueryRes?.data)
+              ? leagueQueryRes.data.filter((r) => !isSyntheticGrowthRecord(r))
               : [];
           const standings = computeLeaguePlayoffCutline(rawStandings, qualifyingSpots);
           responseBody.rollupMode = 'venue';
@@ -1652,14 +1670,25 @@ export default async function handler(req, res) {
       }
 
       const { targetCode, meta } = authRes;
-      const rawInput =
-        typeof body.rawStandingsText === 'string' && body.rawStandingsText.trim()
-          ? body.rawStandingsText
-          : typeof body.standingsText === 'string' && body.standingsText.trim()
-            ? body.standingsText
-            : Array.isArray(body.rows)
-              ? body.rows
-              : '';
+      const candidateStandingsInputs = [
+        body.rawStandingsText,
+        body.standingsText,
+        body.rawStandings,
+        body.standings,
+        body.csv,
+        body.rows,
+      ];
+      let rawInput = '';
+      for (const candidate of candidateStandingsInputs) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+          rawInput = candidate;
+          break;
+        }
+        if (Array.isArray(candidate) && candidate.length > 0) {
+          rawInput = candidate;
+          break;
+        }
+      }
       const parsed = parseCompetitorStandingsImport(rawInput, { maxRows: 250 });
       if (!parsed.ok || parsed.rows.length === 0) {
         return res.status(400).json({
@@ -1913,6 +1942,18 @@ export default async function handler(req, res) {
         if (updHostErr) void updHost;
       }
 
+      await Promise.resolve(
+        adm
+          .from('growth_charity_events')
+          .update({
+            event_date: nextEventDate,
+            event_month: nextEventMonth,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select('id')
+      ).catch(() => null);
+
       const prevSession = Math.max(1, Math.round(Number(meta.session_number) || 1));
       const nextSession = prevSession + 1;
       const archiveEntry = {
@@ -2040,6 +2081,7 @@ export default async function handler(req, res) {
 
       const { targetCode, hostRow, existingClock, cleanPayouts, meta } = authRes;
       const nowIso = new Date().toISOString();
+
       const prevSession = Math.max(1, Math.round(Number(meta.session_number) || 1));
       const nextSession = prevSession + 1;
 
@@ -2088,6 +2130,8 @@ export default async function handler(req, res) {
             level_started_at: null,
             rebuy_count: 0,
             podium_winners: [],
+            club_arena_rescue_url: null,
+            rescue_announced_at: null,
             payout_structure: packedPayouts,
             updated_at: nowIso,
           })
@@ -2178,9 +2222,13 @@ export default async function handler(req, res) {
       const triedModifyLeagueConfig =
         action === 'set_fundraising_goal' ||
         body.isPublicLeague !== undefined ||
+        body.is_public_league !== undefined ||
         body.circuitCode !== undefined ||
+        body.circuit_code !== undefined ||
         body.qualifyingSpots !== undefined ||
+        body.qualifying_spots !== undefined ||
         body.championshipDate !== undefined ||
+        body.championship_date !== undefined ||
         body.targetRaiseDollars !== undefined ||
         body.target_raise_dollars !== undefined;
 
@@ -2209,12 +2257,37 @@ export default async function handler(req, res) {
 
     const nowIso = new Date().toISOString();
 
-    // Optional action: Record Bounty Knockout Delta on matching player lead
+    // Optional action: Record Bounty Knockout Delta on matching player lead & live clock metadata
     let bountyRecord = null;
-    if (action === 'record_bounty') {
+    let nextBountyClaimsApproved = existingMeta.bounty_claims_approved;
+    const nextPlayerBountiesMap = { ...(existingMeta.player_bounties || {}) };
+    const explicitBountiesCountInput =
+      body.bounties_count ?? body.bountiesCount ?? body.bounty_claims_approved ?? body.bountyClaimsApproved;
+    if (explicitBountiesCountInput !== undefined) {
+      nextBountyClaimsApproved =
+        cleanInt(explicitBountiesCountInput, 0, 10000) ?? nextBountyClaimsApproved;
+    }
+
+    if (action === 'record_bounty' || action === 'bounty') {
+      const rawPlayerLabel = cleanStr(
+        body.displayName || body.playerName || body.player || body.playerKey,
+        60
+      );
       const targetKey = String(body.playerKey || '').trim().toLowerCase();
-      const targetName = String(body.displayName || '').trim().toLowerCase();
+      const targetName = String(rawPlayerLabel || body.displayName || '').trim().toLowerCase();
       const delta = cleanInt(body.delta, -10, 50) ?? 1;
+
+      if (explicitBountiesCountInput === undefined) {
+        nextBountyClaimsApproved = Math.max(0, nextBountyClaimsApproved + delta);
+      }
+      if (rawPlayerLabel) {
+        const updatedPlayerCnt = Math.max(
+          0,
+          (Number(nextPlayerBountiesMap[rawPlayerLabel]) || 0) + delta
+        );
+        if (updatedPlayerCnt > 0) nextPlayerBountiesMap[rawPlayerLabel] = updatedPlayerCnt;
+        else delete nextPlayerBountiesMap[rawPlayerLabel];
+      }
 
       const { data: rosterRows, error: rosErr } = await adm
         .from('growth_captured_leads')
@@ -2313,75 +2386,100 @@ export default async function handler(req, res) {
       }
     }
 
-    const isPaused =
+    const rawIsPausedInput =
       typeof body.isPaused === 'boolean'
         ? body.isPaused
+        : typeof body.is_paused === 'boolean'
+          ? body.is_paused
+          : undefined;
+    const isPaused =
+      rawIsPausedInput !== undefined
+        ? rawIsPausedInput
         : (existingClock ? Boolean(existingClock.is_paused) : true);
+    const rawRemainingSecondsInput = body.remainingSeconds ?? body.remaining_seconds;
     const remainingSeconds =
-      cleanInt(body.remainingSeconds, 0, 86400) ??
+      cleanInt(rawRemainingSecondsInput, 0, 86400) ??
       existingClock?.remaining_seconds ??
       1200;
 
     const prevLevel = Number(existingClock?.current_level ?? 1);
-    const nextLevel = cleanInt(body.currentLevel, 1, 100) ?? prevLevel;
+    const rawCurrentLevelInput = body.currentLevel ?? body.current_level;
+    const nextLevel = cleanInt(rawCurrentLevelInput, 1, 100) ?? prevLevel;
 
     let levelStartedAt = existingClock?.level_started_at || null;
+    const rawLevelStartedAtInput = body.levelStartedAt ?? body.level_started_at;
     const timerExplicitlyMutated =
-      body.remainingSeconds !== undefined ||
-      (body.currentLevel !== undefined && nextLevel !== prevLevel) ||
-      (typeof body.isPaused === 'boolean' && Boolean(existingClock?.is_paused ?? true) !== isPaused);
+      rawRemainingSecondsInput !== undefined ||
+      (rawCurrentLevelInput !== undefined && nextLevel !== prevLevel) ||
+      (rawIsPausedInput !== undefined && Boolean(existingClock?.is_paused ?? true) !== isPaused);
     if (isPaused) {
       levelStartedAt = null;
-    } else if (typeof body.levelStartedAt === 'string' && !Number.isNaN(Date.parse(body.levelStartedAt))) {
-      levelStartedAt = new Date(Date.parse(body.levelStartedAt)).toISOString();
+    } else if (typeof rawLevelStartedAtInput === 'string' && !Number.isNaN(Date.parse(rawLevelStartedAtInput))) {
+      levelStartedAt = new Date(Date.parse(rawLevelStartedAtInput)).toISOString();
     } else if (timerExplicitlyMutated || !existingClock?.level_started_at) {
       levelStartedAt = nowIso;
     }
 
     const vertical = toDbGrowthVertical(host.vertical);
     const blindStructure =
-      sanitizeBlindLevels(body.blindStructure || body.blindLevels) ??
+      sanitizeBlindLevels(body.blindStructure || body.blind_structure || body.blindLevels) ??
       existingClock?.blind_structure ??
       (Array.isArray(host.tool_config?.blindLevels) ? sanitizeBlindLevels(host.tool_config.blindLevels) : []);
     const cleanPayoutStructure =
-      sanitizePayoutStructure(body.payoutStructure || body.payouts) ??
+      sanitizePayoutStructure(body.payoutStructure || body.payout_structure || body.payouts) ??
       existingCleanPayouts;
-    const podiumWinners =
-      sanitizePodiumWinners(body.podiumWinners) ??
+    const rawPodiumInput = body.podiumWinners ?? body.podium_winners ?? body.winners;
+    let podiumWinners =
+      sanitizePodiumWinners(rawPodiumInput) ??
       existingClock?.podium_winners ??
       [];
-    const clubArenaRescueUrl =
+    const rawRescueInput =
       body.clubArenaRescueUrl !== undefined
-        ? sanitizeRescueUrl(body.clubArenaRescueUrl)
+        ? body.clubArenaRescueUrl
+        : body.club_arena_rescue_url !== undefined
+          ? body.club_arena_rescue_url
+          : body.rescueUrl;
+    const clubArenaRescueUrl =
+      rawRescueInput !== undefined
+        ? sanitizeRescueUrl(rawRescueInput)
         : (existingClock?.club_arena_rescue_url || null);
 
+    const rawGameModeInput = body.gameMode ?? body.game_mode;
     const gameMode =
-      body.gameMode === 'cash'
+      rawGameModeInput === 'cash'
         ? 'cash'
-        : body.gameMode === 'tournament'
+        : rawGameModeInput === 'tournament'
           ? 'tournament'
           : (existingClock?.game_mode || 'tournament');
     const bombPotIntervalMinutes =
-      cleanInt(body.bombPotIntervalMinutes, 5, 240) ??
+      cleanInt(body.bombPotIntervalMinutes ?? body.bomb_pot_interval_minutes, 5, 240) ??
       existingClock?.bomb_pot_interval_minutes ??
       30;
     const bombPotRemainingSeconds =
-      cleanInt(body.bombPotRemainingSeconds, 0, 86400) ??
+      cleanInt(body.bombPotRemainingSeconds ?? body.bomb_pot_remaining_seconds, 0, 86400) ??
       existingClock?.bomb_pot_remaining_seconds ??
       bombPotIntervalMinutes * 60;
-    const cashStakesLabel =
+    const rawCashStakesInput =
       body.cashStakesLabel !== undefined
-        ? cleanStr(body.cashStakesLabel, 60)
+        ? body.cashStakesLabel
+        : body.cashStakes !== undefined
+          ? body.cashStakes
+          : body.cash_stakes_label !== undefined
+            ? body.cash_stakes_label
+            : body.cash_stakes;
+    const cashStakesLabel =
+      rawCashStakesInput !== undefined
+        ? cleanStr(rawCashStakesInput, 60)
         : (existingClock?.cash_stakes_label || null);
     const bountyAmountDollars =
-      cleanInt(body.bountyAmountDollars, 0, 100000) ??
+      cleanInt(body.bountyAmountDollars ?? body.bounty_amount_dollars, 0, 100000) ??
       existingClock?.bounty_amount_dollars ??
       0;
 
     let nextRebuyCount = Math.max(existingClock?.rebuy_count ?? 0, existingMeta.rebuy_count);
-    if (body.rebuyCount !== undefined || body.rebuysCount !== undefined) {
-      nextRebuyCount =
-        cleanInt(body.rebuyCount ?? body.rebuysCount, 0, 10000) ?? nextRebuyCount;
+    const rawRebuyInput = body.rebuyCount ?? body.rebuysCount ?? body.rebuy_count;
+    if (rawRebuyInput !== undefined) {
+      nextRebuyCount = cleanInt(rawRebuyInput, 0, 10000) ?? nextRebuyCount;
     } else if (body.rebuyDelta !== undefined) {
       const rebuyDelta = cleanInt(body.rebuyDelta, -10, 50) ?? 0;
       nextRebuyCount = Math.max(0, nextRebuyCount + rebuyDelta);
@@ -2442,27 +2540,40 @@ export default async function handler(req, res) {
         }
       }
 
-      if (body.circuitCode !== undefined) {
+      const rawCircuitInput = body.circuitCode !== undefined ? body.circuitCode : body.circuit_code;
+      if (rawCircuitInput !== undefined) {
         nextCircuitCode =
-          body.circuitCode === '' || body.circuitCode === null
+          rawCircuitInput === '' || rawCircuitInput === null
             ? null
-            : normalizeCircuitCode(body.circuitCode);
+            : normalizeCircuitCode(rawCircuitInput);
       }
-      if (typeof body.isPublicLeague === 'boolean') {
-        nextIsPublicLeague = body.isPublicLeague;
+      const rawIsPublicLeagueInput =
+        typeof body.isPublicLeague === 'boolean'
+          ? body.isPublicLeague
+          : typeof body.is_public_league === 'boolean'
+            ? body.is_public_league
+            : undefined;
+      if (rawIsPublicLeagueInput !== undefined) {
+        nextIsPublicLeague = rawIsPublicLeagueInput;
       }
-      if (body.leagueCity !== undefined) {
-        nextLeagueCity = cleanStr(body.leagueCity, 80);
+      const rawLeagueCityInput = body.leagueCity !== undefined ? body.leagueCity : body.league_city;
+      if (rawLeagueCityInput !== undefined) {
+        nextLeagueCity = cleanStr(rawLeagueCityInput, 80);
       }
-      if (body.leagueState !== undefined) {
-        const st = cleanStr(body.leagueState, 32);
+      const rawLeagueStateInput = body.leagueState !== undefined ? body.leagueState : body.league_state;
+      if (rawLeagueStateInput !== undefined) {
+        const st = cleanStr(rawLeagueStateInput, 32);
         nextLeagueState = st ? st.toUpperCase() : null;
       }
-      if (body.qualifyingSpots !== undefined) {
-        nextQualifyingSpots = cleanInt(body.qualifyingSpots, 1, 500) ?? nextQualifyingSpots;
+      const rawQualSpotsInput =
+        body.qualifyingSpots !== undefined ? body.qualifyingSpots : body.qualifying_spots;
+      if (rawQualSpotsInput !== undefined) {
+        nextQualifyingSpots = cleanInt(rawQualSpotsInput, 1, 500) ?? nextQualifyingSpots;
       }
-      if (body.championshipDate !== undefined) {
-        nextChampionshipDate = cleanIsoDateOrNull(body.championshipDate);
+      const rawChampDateInput =
+        body.championshipDate !== undefined ? body.championshipDate : body.championship_date;
+      if (rawChampDateInput !== undefined) {
+        nextChampionshipDate = cleanIsoDateOrNull(rawChampDateInput);
       }
       if (body.targetRaiseDollars !== undefined || body.target_raise_dollars !== undefined) {
         const rawGoal = body.targetRaiseDollars ?? body.target_raise_dollars;
@@ -2474,6 +2585,8 @@ export default async function handler(req, res) {
     const syncedMeta = {
       ...existingMeta,
       rebuy_count: nextRebuyCount,
+      bounty_claims_approved: nextBountyClaimsApproved,
+      player_bounties: nextPlayerBountiesMap,
       circuit_code: nextCircuitCode,
       is_public_league: nextIsPublicLeague,
       league_city: nextLeagueCity,
@@ -2494,32 +2607,91 @@ export default async function handler(req, res) {
     let isDuplicateFinalize = false;
 
     if (wantFinalizeLeagueNight) {
-      finalizeSeasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
-      finalizeRawResults =
+      finalizeSeasonLabel = cleanStr(body.seasonLabel ?? body.season_label, 60) || '2027 Season 1';
+      const trackedBountiesByLowerName = new Map();
+      for (const [bName, bCnt] of Object.entries(syncedMeta.player_bounties || {})) {
+        const normKey = String(bName || '').trim().toLowerCase();
+        const cntNum = Math.max(0, Math.round(Number(bCnt) || 0));
+        if (normKey && cntNum > 0) trackedBountiesByLowerName.set(normKey, cntNum);
+      }
+
+      const explicitFinishList =
         Array.isArray(body.results) && body.results.length > 0
           ? body.results
-          : Array.isArray(podiumWinners)
-            ? podiumWinners.map((w) => ({
-                playerKey: w.name,
-                displayName: w.name,
-                finishPlace: w.place,
-                bountiesWon: 0,
-              }))
-            : [];
+          : Array.isArray(body.finishOrder) && body.finishOrder.length > 0
+            ? body.finishOrder
+            : Array.isArray(body.finish_order) && body.finish_order.length > 0
+              ? body.finish_order
+              : null;
+      const sourceResultsList =
+        explicitFinishList ||
+        (Array.isArray(podiumWinners) && podiumWinners.length > 0 ? podiumWinners : []);
+
+      finalizeRawResults = sourceResultsList
+        .slice(0, 200)
+        .map((entry, idx) => {
+          if (typeof entry === 'string') {
+            const name = cleanStr(entry, 80);
+            if (!name) return null;
+            const tracked = trackedBountiesByLowerName.get(name.toLowerCase()) || 0;
+            return {
+              playerKey: name,
+              displayName: name,
+              finishPlace: idx + 1,
+              bountiesWon: tracked,
+              payout: null,
+            };
+          }
+          if (!entry || typeof entry !== 'object') return null;
+          const displayName = cleanStr(
+            entry.displayName || entry.display_name || entry.name || entry.player || entry.playerKey,
+            80
+          );
+          const playerKey = cleanStr(
+            entry.playerKey || entry.player_key || entry.contactKey || displayName,
+            120
+          );
+          if (!displayName || !playerKey) return null;
+          const finishPlace = cleanInt(entry.finishPlace ?? entry.finish_place ?? entry.place ?? entry.rank, 1, 2000) || idx + 1;
+          const rawExplicitBounties = entry.bountiesWon ?? entry.bounties_won ?? entry.bounties;
+          const tracked =
+            trackedBountiesByLowerName.get(displayName.toLowerCase()) ||
+            trackedBountiesByLowerName.get(playerKey.toLowerCase()) ||
+            0;
+          const resolvedBounties =
+            rawExplicitBounties !== undefined && rawExplicitBounties !== null
+              ? Math.max(cleanInt(rawExplicitBounties, 0, 500) || 0, tracked)
+              : tracked;
+          return {
+            playerKey,
+            displayName,
+            finishPlace,
+            bountiesWon: resolvedBounties,
+            payout: cleanInt(entry.payout ?? entry.amount, 0, 1000000),
+          };
+        })
+        .filter(Boolean);
+
+      if (explicitFinishList && rawPodiumInput === undefined && finalizeRawResults.length > 0) {
+        const sortedTop3 = [...finalizeRawResults]
+          .sort((a, b) => (a.finishPlace || 999) - (b.finishPlace || 999))
+          .slice(0, 3)
+          .map((item, idx) => ({
+            place: item.finishPlace || idx + 1,
+            name: item.displayName,
+            payout: item.payout ?? null,
+          }));
+        if (sortedTop3.length > 0) {
+          podiumWinners = sortedTop3;
+        }
+      }
 
       const normalizedForHash = finalizeRawResults.slice(0, 200).map((entry) => ({
-        k: String(
-          entry?.playerKey ||
-            entry?.contactKey ||
-            entry?.displayName ||
-            entry?.name ||
-            entry?.player ||
-            ''
-        )
+        k: String(entry.playerKey || entry.displayName || '')
           .trim()
           .toLowerCase(),
-        p: cleanInt(entry?.finishPlace ?? entry?.place, 1, 2000),
-        b: cleanInt(entry?.bountiesWon, 0, 500) || 0,
+        p: cleanInt(entry.finishPlace, 1, 2000),
+        b: cleanInt(entry.bountiesWon, 0, 500) || 0,
       }));
       const finalizeHash = sha256HexDigest(
         JSON.stringify({ seasonLabel: finalizeSeasonLabel, results: normalizedForHash })
@@ -2544,11 +2716,12 @@ export default async function handler(req, res) {
 
     const payoutStructure = packPayoutWithMeta(cleanPayoutStructure, syncedMeta);
 
+    const rawPlayersRemainingInput = body.playersRemaining ?? body.players_remaining;
     let nextPlayersRemaining =
-      body.playersRemaining !== undefined
-        ? cleanInt(body.playersRemaining, 0, 10000)
+      rawPlayersRemainingInput !== undefined
+        ? cleanInt(rawPlayersRemainingInput, 0, 10000)
         : (existingClock?.players_remaining ?? null);
-    if (eliminateKey && body.playersRemaining === undefined) {
+    if (eliminateKey && rawPlayersRemainingInput === undefined) {
       if (typeof nextPlayersRemaining === 'number') {
         nextPlayersRemaining = Math.max(0, nextPlayersRemaining - 1);
       } else if (seatRebalance) {
@@ -2557,24 +2730,27 @@ export default async function handler(req, res) {
     }
 
     const sponsorBanners =
-      sanitizeSponsorBanners(body.sponsorBanners) ??
+      sanitizeSponsorBanners(body.sponsorBanners || body.sponsor_banners) ??
       existingClock?.sponsor_banners ??
       [];
-    const sanitizedLedger = sanitizeCashLedger(body.cashLedger);
+    const sanitizedLedger = sanitizeCashLedger(body.cashLedger || body.cash_ledger);
     const nextCashLedger = sanitizedLedger ?? existingClock?.cash_ledger ?? [];
+    const rawTotalEntrantsInput = body.totalEntrants ?? body.total_entrants;
+    const rawCobrandInput =
+      body.cobrandVendorName !== undefined ? body.cobrandVendorName : body.cobrand_vendor_name;
 
     const payload = {
       table_code: host.table_code,
       ...(host.id ? { host_lead_id: host.id } : {}),
       vertical,
       event_title:
-        cleanStr(body.eventTitle, 160) ||
+        cleanStr(body.eventTitle ?? body.event_title, 160) ||
         existingClock?.event_title ||
         host.organization_name ||
         'Poker Night',
       cobrand_vendor_name:
-        body.cobrandVendorName !== undefined
-          ? cleanStr(body.cobrandVendorName, 120)
+        rawCobrandInput !== undefined
+          ? cleanStr(rawCobrandInput, 120)
           : (existingClock?.cobrand_vendor_name || null),
       current_level: nextLevel,
       remaining_seconds: remainingSeconds,
@@ -2582,10 +2758,14 @@ export default async function handler(req, res) {
       level_started_at: levelStartedAt,
       players_remaining: nextPlayersRemaining,
       total_entrants:
-        body.totalEntrants !== undefined
-          ? cleanInt(body.totalEntrants, 0, 10000)
+        rawTotalEntrantsInput !== undefined
+          ? cleanInt(rawTotalEntrantsInput, 0, 10000)
           : (existingClock?.total_entrants ?? null),
-      max_seats: cleanInt(body.maxSeats, 2, 2000) ?? existingClock?.max_seats ?? host.max_seats ?? 9,
+      max_seats:
+        cleanInt(body.maxSeats ?? body.max_seats, 2, 2000) ??
+        existingClock?.max_seats ??
+        host.max_seats ??
+        9,
       blind_structure: blindStructure,
       payout_structure: payoutStructure,
       podium_winners: podiumWinners,
@@ -2711,6 +2891,8 @@ export default async function handler(req, res) {
       pendingSeatRequestsCount: syncedMeta.seat_requests.filter((r) => r.status === 'pending').length,
       rebuyCount: nextRebuyCount,
       addonCount: syncedMeta.addon_count,
+      bountiesCount: syncedMeta.bounty_claims_approved,
+      bounties_count: syncedMeta.bounty_claims_approved,
       playerBounties: syncedMeta.player_bounties,
       qrScansTotal: syncedMeta.qr_scans_total,
       qrScansBySurface: syncedMeta.qr_scans_by_surface,

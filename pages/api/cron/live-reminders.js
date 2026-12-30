@@ -26,10 +26,15 @@ import {
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
+  buildGovernanceSafeSocialDraft,
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
+  draftLeadMessages,
+  extractGeoFromPokerText,
+  generateRefCode,
   isNonPokerHarvestNoise,
   scoreSocialLead,
+  serializeSocialLeadMeta,
   toDbSocialSourceKind,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -259,28 +264,30 @@ async function growthEventRemindersHandler(req, res) {
     const summary = await runGrowthEventLifecycle(supabase, { dryRun });
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
-    await recordGrowthCronModeTelemetry('growth-event-reminders', {
-      status: summary.ok ? 'success' : 'error',
-      durationMs,
-      errorMessage: summary.ok ? null : summary.error || 'lifecycle_failed',
-      metadata: {
-        mode: 'growth-events',
-        dryRun,
-        recordedAt,
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-event-reminders', {
+        status: summary.ok ? 'success' : 'error',
         durationMs,
-        heldQuietHours: Boolean(summary.heldQuietHours),
-        rollcallCandidates: Number(summary.rollcallCandidates || 0),
-        rollcallEmailsSent: Number(summary.rollcallEmailsSent || 0),
-        rollcallSmsSent: Number(summary.rollcallSmsSent || 0),
-        recapCandidates: Number(summary.recapCandidates || 0),
-        recapEmailsSent: Number(summary.recapEmailsSent || 0),
-        step1RecoveryCandidates: Number(summary.step1RecoveryCandidates || 0),
-        step1RecoveryNudgesSent: Number(summary.step1RecoveryNudgesSent || 0),
-        nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
-        nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
-        guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
-      },
-    });
+        errorMessage: summary.ok ? null : summary.error || 'lifecycle_failed',
+        metadata: {
+          mode: 'growth-events',
+          dryRun,
+          recordedAt,
+          durationMs,
+          heldQuietHours: Boolean(summary.heldQuietHours),
+          rollcallCandidates: Number(summary.rollcallCandidates || 0),
+          rollcallEmailsSent: Number(summary.rollcallEmailsSent || 0),
+          rollcallSmsSent: Number(summary.rollcallSmsSent || 0),
+          recapCandidates: Number(summary.recapCandidates || 0),
+          recapEmailsSent: Number(summary.recapEmailsSent || 0),
+          step1RecoveryCandidates: Number(summary.step1RecoveryCandidates || 0),
+          step1RecoveryNudgesSent: Number(summary.step1RecoveryNudgesSent || 0),
+          nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
+          nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
+          guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
+        },
+      });
+    }
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -306,23 +313,26 @@ async function growthHarvesterHandler(req, res) {
     const summary = await runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
-    await recordGrowthCronModeTelemetry('growth-lead-harvester', {
-      status: summary.ok ? 'success' : 'error',
-      durationMs,
-      errorMessage: summary.ok ? null : summary.error || 'harvester_failed',
-      metadata: {
-        mode: 'growth-harvester',
-        dryRun: dry,
-        recordedAt,
+    if (!dry) {
+      await recordGrowthCronModeTelemetry('growth-lead-harvester', {
+        status: summary.ok ? 'success' : 'error',
         durationMs,
-        harvestedCount: Number(summary.harvestedCandidates || 0),
-        upsertedCount: Number(summary.insertedSocialCount || 0),
-        undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
-        undigestedCapturedCount: Number(summary.undigestedCapturedCount || 0),
-        digestSent: Boolean(summary.digestSent),
-        sourceTelemetry: summary.sourceTelemetry || null,
-      },
-    });
+        errorMessage: summary.ok ? null : summary.error || 'harvester_failed',
+        metadata: {
+          mode: 'growth-harvester',
+          dryRun: dry,
+          recordedAt,
+          durationMs,
+          harvestedCount: Number(summary.harvestedCandidates || 0),
+          upsertedCount: Number(summary.insertedSocialCount || 0),
+          undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
+          undigestedCapturedCount: Number(summary.undigestedCapturedCount || 0),
+          digestSent: Boolean(summary.digestSent),
+          zeroYieldCanary: Boolean(summary.zeroYieldCanary),
+          sourceTelemetry: summary.sourceTelemetry || null,
+        },
+      });
+    }
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-lead-harvester]', err?.message || err);
@@ -348,25 +358,27 @@ async function growthMorningPlaybookHandler(req, res) {
     const summary = await runMorningLeadOutreachPlaybook(supabase, { dry });
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
-    await recordGrowthCronModeTelemetry('growth-morning-playbook', {
-      status: summary.ok ? 'success' : 'error',
-      durationMs,
-      errorMessage: summary.ok ? null : summary.error || 'morning_playbook_failed',
-      metadata: {
-        mode: 'growth-morning-playbook',
-        dryRun: dry,
-        recordedAt,
+    if (!dry) {
+      await recordGrowthCronModeTelemetry('growth-morning-playbook', {
+        status: summary.ok ? 'success' : 'error',
         durationMs,
-        heldQuietHours: Boolean(summary.heldQuietHours),
-        playbookSent: Boolean(summary.playbookSent),
-        topWhalesCount: Number(summary.topWhalesCount || 0),
-        slaOverdueCount: Number(summary.slaOverdueCount || 0),
-        b2bOpportunitiesCount: Number(summary.b2bOpportunitiesCount || 0),
-        unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
-        socialDraftsCount: Number(summary.socialDraftsCount || 0),
-        charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
-      },
-    });
+        errorMessage: summary.ok ? null : summary.error || 'morning_playbook_failed',
+        metadata: {
+          mode: 'growth-morning-playbook',
+          dryRun: dry,
+          recordedAt,
+          durationMs,
+          heldQuietHours: Boolean(summary.heldQuietHours),
+          playbookSent: Boolean(summary.playbookSent),
+          topWhalesCount: Number(summary.topWhalesCount || 0),
+          slaOverdueCount: Number(summary.slaOverdueCount || 0),
+          b2bOpportunitiesCount: Number(summary.b2bOpportunitiesCount || 0),
+          unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
+          socialDraftsCount: Number(summary.socialDraftsCount || 0),
+          charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
+        },
+      });
+    }
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-morning-playbook]', err?.message || err);
@@ -495,14 +507,6 @@ function ingestNormalizeHandle(rawHandle) {
   return clean.slice(0, 80) || 'unknown_author';
 }
 
-function ingestRandomRefCode() {
-  let hex = '';
-  for (let i = 0; i < 10; i += 1) {
-    hex += Math.floor(Math.random() * 16).toString(16);
-  }
-  return `lf_${hex}`;
-}
-
 function extractFallbackVerbatimQuote(rawText) {
   const clean = String(rawText || '').trim();
   if (!clean) return null;
@@ -564,25 +568,28 @@ async function growthIngestHandler(req, res) {
   const ingestStartedMs = Date.now();
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const dryRun = req.query?.dry === '1' || body.dry === true || body.dryRun === true;
     if (!Array.isArray(body.leads)) {
-      return res.status(400).json({ error: 'Provide A `leads` Array In POST Body (Max 100 Per Batch).' });
+      return res.status(400).json({ error: 'Provide A `leads` Array In POST Body (Max 120 Per Batch).' });
     }
-    const rawLeads = body.leads.slice(0, 100);
+    const rawLeads = body.leads.slice(0, 120);
     if (rawLeads.length === 0) {
       const emptyRecordedAt = new Date().toISOString();
       const emptyDurationMs = Math.max(0, Date.now() - ingestStartedMs);
-      await recordGrowthCronModeTelemetry('growth-lead-ingest', {
-        status: 'success',
-        durationMs: emptyDurationMs,
-        metadata: {
-          mode: 'growth-ingest',
-          recordedAt: emptyRecordedAt,
+      if (!dryRun) {
+        await recordGrowthCronModeTelemetry('growth-lead-ingest', {
+          status: 'success',
           durationMs: emptyDurationMs,
-          received: 0,
-          ingestedCount: 0,
-          rejectedCount: 0,
-        },
-      });
+          metadata: {
+            mode: 'growth-ingest',
+            recordedAt: emptyRecordedAt,
+            durationMs: emptyDurationMs,
+            received: 0,
+            ingestedCount: 0,
+            rejectedCount: 0,
+          },
+        });
+      }
       return res.status(200).json({
         ok: true,
         success: true,
@@ -601,24 +608,59 @@ async function growthIngestHandler(req, res) {
           ingestNormalizeHandle(l?.authorHandle || l?.author_handle || l?.author)
         )
       ),
-    ].slice(0, 100);
+    ];
 
     const suppressedHandles = new Set();
     if (normHandles.length > 0 && supabase && typeof supabase.from === 'function') {
-      try {
-        const { data: supRows, error: supErr } = await supabase
-          .from('growth_suppressions')
-          .select('normalized_value')
-          .eq('suppression_type', 'handle')
-          // in-list: bounded max 100 cron-ingested social handles
-          .in('normalized_value', normHandles);
-        if (!supErr && Array.isArray(supRows)) {
-          for (const s of supRows) {
-            if (s?.normalized_value) suppressedHandles.add(s.normalized_value);
+      for (let i = 0; i < normHandles.length; i += 100) {
+        try {
+          const { data: supRows, error: supErr } = await supabase
+            .from('growth_suppressions')
+            .select('normalized_value')
+            .eq('suppression_type', 'handle')
+            // in-list: bounded max 100 cron-ingested social handles per chunk
+            .in('normalized_value', normHandles.slice(i, i + 100));
+          if (!supErr && Array.isArray(supRows)) {
+            for (const s of supRows) {
+              if (s?.normalized_value) suppressedHandles.add(s.normalized_value);
+            }
           }
+        } catch {
+          /* non-blocking suppression read */
         }
-      } catch {
-        /* non-blocking suppression read */
+      }
+    }
+
+    const candidateUrls = [
+      ...new Set(
+        rawLeads
+          .map((l) => ingestSanitizeHttpUrl(l?.postUrl || l?.post_url || l?.url, 500))
+          .filter(Boolean)
+      ),
+    ];
+    const existingByKey = new Map();
+    const existingByUrl = new Map();
+    if (candidateUrls.length > 0 && supabase && typeof supabase.from === 'function') {
+      for (let i = 0; i < candidateUrls.length; i += 100) {
+        const urls = candidateUrls.slice(i, i + 100);
+        try {
+          const { data: exRows, error: exErr } = await supabase
+            .from('growth_social_leads')
+            .select(
+              'platform, normalized_handle, post_url, ref_code, city, state, matched_venue_slug, matched_venue_name, admin_notes, hourly_digest_included_at, morning_playbook_included_at'
+            )
+            // in-list: bounded max 100 cron-ingested post_url values
+            .in('post_url', urls.slice(0, 100));
+          if (!exErr && Array.isArray(exRows)) {
+            for (const row of exRows) {
+              if (!row?.post_url) continue;
+              existingByKey.set(`${row.platform}|${row.normalized_handle}|${row.post_url}`, row);
+              if (!existingByUrl.has(row.post_url)) existingByUrl.set(row.post_url, row);
+            }
+          }
+        } catch {
+          /* non-blocking existing social lead lookup */
+        }
       }
     }
 
@@ -713,8 +755,23 @@ async function growthIngestHandler(req, res) {
         if (fallbackSpan) verifiedProblems = [fallbackSpan];
       }
 
-      const city = typeof item.city === 'string' ? item.city.trim().slice(0, 80) : null;
-      const state = typeof item.state === 'string' ? item.state.trim().slice(0, 32) : null;
+      const dbVertical = INGEST_DB_VERTICALS.has(logicalVertical)
+        ? logicalVertical
+        : 'online_players';
+      const dbPlatform = INGEST_DB_PLATFORMS.has(logicalPlatform)
+        ? logicalPlatform
+        : 'web';
+      const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
+      const existingRow = existingByKey.get(dedupeKey) || existingByUrl.get(postUrl) || null;
+
+      const geo = extractGeoFromPokerText(rawText);
+      const explicitCity = typeof item.city === 'string' && item.city.trim() ? item.city.trim().slice(0, 80) : null;
+      const explicitState = typeof item.state === 'string' && item.state.trim() ? item.state.trim().slice(0, 32) : null;
+      const city = explicitCity || geo.city || existingRow?.city || null;
+      const state = explicitState || geo.state || existingRow?.state || null;
+      const matchedVenueSlug = existingRow?.matched_venue_slug || geo.matched_venue_slug || null;
+      const matchedVenueName = existingRow?.matched_venue_name || geo.matched_venue_name || null;
+
       const vMeta = INGEST_VERTICAL_META[logicalVertical] || INGEST_VERTICAL_META.home_games;
       const itemPublishedAt =
         item.publishedAt || item.published_at || item.createdAt || item.created_at || null;
@@ -727,6 +784,7 @@ async function growthIngestHandler(req, res) {
         rawText,
         quoteProblem: verifiedProblems,
         quoteWish: verifiedWishes,
+        matchedVenueSlug,
         publishedAt: itemPublishedAt,
       });
 
@@ -742,20 +800,21 @@ async function growthIngestHandler(req, res) {
       const refCode =
         typeof rawRefCode === 'string' && /^lf_[a-z0-9_-]{4,40}$/i.test(rawRefCode)
           ? rawRefCode
-          : ingestRandomRefCode();
+          : existingRow?.ref_code && /^lf_[a-z0-9_-]{4,40}$/i.test(existingRow.ref_code)
+            ? existingRow.ref_code
+            : generateRefCode();
 
-      const params = new URLSearchParams({ ref: refCode });
-      if (city) params.set('city', city);
-      if (language !== 'en') params.set('lang', language);
-      const prebuiltAssetPath = `${vMeta.startPath}?${params.toString()}`;
-      const fullUrl = `https://smarter.poker${prebuiltAssetPath}`;
-
-      const dbVertical = INGEST_DB_VERTICALS.has(logicalVertical)
-        ? logicalVertical
-        : 'online_players';
-      const dbPlatform = INGEST_DB_PLATFORMS.has(logicalPlatform)
-        ? logicalPlatform
-        : 'web';
+      const drafted = draftLeadMessages({
+        vertical: logicalVertical,
+        language,
+        quoteProblem: verifiedProblems,
+        quoteWish: verifiedWishes,
+        city: city || '',
+        matchedVenueName: matchedVenueName || '',
+        matchedVenueSlug: matchedVenueSlug || '',
+        refCode,
+      });
+      const prebuiltAssetPath = drafted.prebuiltAssetPath;
 
       const tagParts = [];
       if (urgency.adminTag) tagParts.push(urgency.adminTag);
@@ -763,17 +822,37 @@ async function growthIngestHandler(req, res) {
       if (logicalPlatform !== dbPlatform) tagParts.push(`[PLATFORM: ${logicalPlatform.toUpperCase()}]`);
       const rawNote = typeof item.admin_notes === 'string' ? item.admin_notes.trim() : '';
       const cleanedNote = urgency.adminTag ? rawNote.replace(urgency.adminTag, '').trim() : rawNote;
-      const noteText = [tagParts.join(' '), cleanedNote].filter(Boolean).join(' ').trim();
 
-      const approvalDraftText = `Full Disclosure: I Work With Smarter.Poker. We offer a no-cost browser setup for this with zero app install required: ${fullUrl}`;
-      const metaObj = {
-        note: noteText,
+      const approvalDraftText = buildGovernanceSafeSocialDraft({
+        vertical: logicalVertical,
+        language,
+        platform: logicalPlatform,
+        quote_problem: verifiedProblems,
+        quote_wish: verifiedWishes,
+        city: city || '',
+        matched_venue_name: matchedVenueName || '',
+        matched_venue_slug: matchedVenueSlug || '',
+        ref_code: refCode,
+        prebuilt_asset_path: prebuiltAssetPath,
+      });
+
+      const adminNotes = serializeSocialLeadMeta(existingRow?.admin_notes || '', {
+        ...(cleanedNote || tagParts.length > 0
+          ? {
+              note: [tagParts.join(' '), cleanedNote].filter(Boolean).join(' ').trim(),
+            }
+          : {}),
         ...(logicalPlatform !== dbPlatform ? { originalPlatform: logicalPlatform } : {}),
         ...(logicalVertical !== dbVertical ? { verticalSubtype: logicalVertical } : {}),
         ...(urgency.urgencyTier !== 'standard' ? { urgencyTier: urgency.urgencyTier } : {}),
+        ...(existingRow?.hourly_digest_included_at
+          ? { hourlyDigestIncludedAt: existingRow.hourly_digest_included_at }
+          : {}),
+        ...(existingRow?.morning_playbook_included_at
+          ? { morningPlaybookIncludedAt: existingRow.morning_playbook_included_at }
+          : {}),
         approvalDraftText,
-      };
-      const adminNotes = JSON.stringify(metaObj).slice(0, 3800);
+      });
 
       const rawEventMonth = Number(item.event_month ?? item.eventMonth);
       const explicitEventMonth =
@@ -790,7 +869,6 @@ async function growthIngestHandler(req, res) {
         : detectedAnniv.nextAnniversaryRemindAt;
 
       const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
-      const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
       dedupedUpserts.set(dedupeKey, {
         ref_code: refCode,
         vertical: dbVertical,
@@ -816,6 +894,8 @@ async function growthIngestHandler(req, res) {
         urgency_tier: urgency.urgencyTier,
         city,
         state,
+        ...(matchedVenueSlug ? { matched_venue_slug: matchedVenueSlug } : {}),
+        ...(matchedVenueName ? { matched_venue_name: matchedVenueName } : {}),
         event_month: eventMonth,
         next_anniversary_remind_at: nextAnniversaryRemindAt,
         search_query:
@@ -826,12 +906,12 @@ async function growthIngestHandler(req, res) {
           typeof (item.publicKeywordReply ?? item.public_keyword_reply) === 'string' &&
           String(item.publicKeywordReply ?? item.public_keyword_reply).trim()
             ? String(item.publicKeywordReply ?? item.public_keyword_reply).trim().slice(0, 600)
-            : `We built a no-cost tool for this. Reply or DM @Smarter.Poker the word ${vMeta.keyword} for your setup link.`,
+            : drafted.publicKeywordReply,
         outreach_message:
           typeof (item.outreachMessage ?? item.outreach_message) === 'string' &&
           String(item.outreachMessage ?? item.outreach_message).trim()
             ? String(item.outreachMessage ?? item.outreach_message).trim().slice(0, 1000)
-            : `We built a ready-to-use setup on Smarter.Poker for this: ${fullUrl}`,
+            : drafted.outreachMessage,
         prebuilt_asset_path: prebuiltAssetPath,
         admin_notes: adminNotes,
         updated_at: nowIso,
@@ -840,7 +920,7 @@ async function growthIngestHandler(req, res) {
 
     const toUpsert = [...dedupedUpserts.values()];
     let saved = [];
-    if (toUpsert.length > 0) {
+    if (!dryRun && toUpsert.length > 0) {
       const { data: upsertedRows, error: upErr } = await supabase
         .from('growth_social_leads')
         .upsert(toUpsert, { onConflict: 'platform,normalized_handle,post_url' })
@@ -861,18 +941,20 @@ async function growthIngestHandler(req, res) {
 
     const ingestRecordedAt = new Date().toISOString();
     const ingestDurationMs = Math.max(0, Date.now() - ingestStartedMs);
-    await recordGrowthCronModeTelemetry('growth-lead-ingest', {
-      status: 'success',
-      durationMs: ingestDurationMs,
-      metadata: {
-        mode: 'growth-ingest',
-        recordedAt: ingestRecordedAt,
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-lead-ingest', {
+        status: 'success',
         durationMs: ingestDurationMs,
-        received: rawLeads.length,
-        ingestedCount: saved.length,
-        rejectedCount: rejected.length,
-      },
-    });
+        metadata: {
+          mode: 'growth-ingest',
+          recordedAt: ingestRecordedAt,
+          durationMs: ingestDurationMs,
+          received: rawLeads.length,
+          ingestedCount: saved.length,
+          rejectedCount: rejected.length,
+        },
+      });
+    }
 
     return res.status(200).json({
       ok: true,

@@ -177,6 +177,17 @@ function collectCalculatorQueryPayload(routerQuery, extraMeta = {}) {
   return payload;
 }
 
+const DEFAULT_ROLE_BY_VERTICAL = Object.freeze({
+  poker_clubs: 'club_manager',
+  bar_leagues: 'bar_league_director',
+  creators: 'creator_partner',
+  online_players: 'online_player',
+  charities: 'charity_organizer',
+  home_games: 'host',
+  casino_vendors: 'vendor_partner',
+  college_corporate: 'campus_organizer',
+});
+
 export default function GrowthContextualSeoBridge({
   kind = 'tool',
   slug = '',
@@ -186,6 +197,11 @@ export default function GrowthContextualSeoBridge({
   stateSlug = '',
   ruleSlug = '',
   ruleTitle = '',
+  vertical: verticalOverride = '',
+  roleType: roleTypeOverride = '',
+  utmSource: utmSourceOverride = '',
+  utmMedium: utmMediumOverride = '',
+  utmCampaign: utmCampaignOverride = '',
 }) {
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
@@ -207,12 +223,34 @@ export default function GrowthContextualSeoBridge({
   const safeRuleSlug = String(ruleSlug || '').trim().toLowerCase();
   const safeRuleTitle = String(ruleTitle || 'Official Floor Rule').trim();
 
+  const cleanVerticalOverride = String(verticalOverride || '').trim().toLowerCase();
+  const cleanRoleTypeOverride = String(roleTypeOverride || '').trim().toLowerCase();
+  const cleanUtmSourceOverride = String(utmSourceOverride || '').trim();
+  const cleanUtmMediumOverride = String(utmMediumOverride || '').trim();
+  const cleanUtmCampaignOverride = String(utmCampaignOverride || '').trim();
+
   const bridgeConfig = useMemo(() => {
+    const applyOverrides = (base) => {
+      const resolvedVertical = cleanVerticalOverride || base.vertical;
+      const resolvedRoleType =
+        cleanRoleTypeOverride ||
+        (cleanVerticalOverride ? DEFAULT_ROLE_BY_VERTICAL[cleanVerticalOverride] || base.roleType : base.roleType);
+      return {
+        ...base,
+        vertical: resolvedVertical,
+        roleType: resolvedRoleType,
+        utmSource: cleanUtmSourceOverride || base.utmSource,
+        utmMedium: cleanUtmMediumOverride || 'inline_micro_capture',
+        utmCampaign: cleanUtmCampaignOverride || base.surfaceSlug,
+        utmContent: cleanUtmCampaignOverride || base.utmContent,
+      };
+    };
+
     if (kind === 'state') {
       const encodedCode = encodeURIComponent(safeStateCode);
       const encodedSlug = encodeURIComponent(safeStateSlug);
       const surfaceSlug = `state_${safeStateSlug || safeStateCode.toLowerCase() || 'guide'}`;
-      return {
+      return applyOverrides({
         vertical: 'charities',
         roleType: 'charity_organizer',
         surfaceSlug,
@@ -242,13 +280,13 @@ export default function GrowthContextualSeoBridge({
             label: `Claim Or Launch A ${safeStateName} Poker Club`,
           },
         ],
-      };
+      });
     }
 
     if (kind === 'rule') {
       const encodedRule = encodeURIComponent(safeRuleSlug || 'floor-rule');
       const surfaceSlug = `rule_${safeRuleSlug || 'floor_rule'}`;
-      return {
+      return applyOverrides({
         vertical: 'home_games',
         roleType: 'host',
         surfaceSlug,
@@ -274,12 +312,12 @@ export default function GrowthContextualSeoBridge({
             label: 'Printable 3.5-Hour Blind Structure Sheet',
           },
         ],
-      };
+      });
     }
 
     const toolMeta = resolveContextualToolBridgeMeta(slug, title);
     const surfaceSlug = String(slug || 'calculator').trim().toLowerCase() || 'calculator';
-    return {
+    return applyOverrides({
       vertical: toolMeta.vertical,
       roleType: toolMeta.roleType,
       surfaceSlug,
@@ -296,8 +334,22 @@ export default function GrowthContextualSeoBridge({
         { href: buildInternalBridgeHref('/start/charity-poker', surfaceSlug), label: 'Charity Fundraiser & Sponsor Planner' },
         { href: buildInternalBridgeHref('/start/bar-league', surfaceSlug), label: 'Bar & Pub Poker League Suite' },
       ],
-    };
-  }, [kind, slug, title, safeStateCode, safeStateName, safeStateSlug, safeRuleSlug, safeRuleTitle]);
+    });
+  }, [
+    kind,
+    slug,
+    title,
+    safeStateCode,
+    safeStateName,
+    safeStateSlug,
+    safeRuleSlug,
+    safeRuleTitle,
+    cleanVerticalOverride,
+    cleanRoleTypeOverride,
+    cleanUtmSourceOverride,
+    cleanUtmMediumOverride,
+    cleanUtmCampaignOverride,
+  ]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -334,8 +386,13 @@ export default function GrowthContextualSeoBridge({
           ...(isEmail ? { email: trimmed } : { phone: trimmed, smsOptIn: true }),
           ...(safeStateCode ? { state: safeStateCode } : {}),
           utmSource: bridgeConfig.utmSource,
-          utmMedium: 'inline_micro_capture',
+          utmMedium: bridgeConfig.utmMedium,
+          utmCampaign: bridgeConfig.utmCampaign,
           utmContent: bridgeConfig.utmContent,
+          utm_source: bridgeConfig.utmSource,
+          utm_medium: bridgeConfig.utmMedium,
+          utm_campaign: bridgeConfig.utmCampaign,
+          utm_content: bridgeConfig.utmContent,
           landingPath,
           calculatorPayload,
           toolConfig: calculatorPayload,

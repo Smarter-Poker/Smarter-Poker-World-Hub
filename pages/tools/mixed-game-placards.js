@@ -199,7 +199,13 @@ export default function MixedGamePlacardsPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.preset && ROTATION_PRESETS.some((p) => p.id === q.preset)) setPresetId(String(q.preset));
+    if (q.preset) {
+      const rawPreset = String(q.preset).trim().toUpperCase();
+      const aliasedPreset = rawPreset === 'HORSE' ? 'HORSE_5' : rawPreset;
+      if (ROTATION_PRESETS.some((p) => p.id === aliasedPreset)) {
+        setPresetId(aliasedPreset);
+      }
+    }
     if (q.orbit && ['6', '8', 'TIMED_20'].includes(String(q.orbit))) setOrbitMode(String(q.orbit));
     if (q.hand !== undefined) setHandCounter(Math.max(1, Number(q.hand) || 1));
   }, [router.isReady, router.query]);
@@ -327,7 +333,7 @@ export default function MixedGamePlacardsPage() {
             toolPath={canonicalPath}
             summaryText={`${tracker.presetObj.label} (Hand #${tracker.safeHand}): Active Game = ${tracker.currentGame.name} (${tracker.currentGame.limitType}) | Next Up = ${tracker.nextGame.name}`}
             presets={[
-              { id: 'p_horse', label: 'HORSE 5-Game (8 Hands/Variant)', preset: 'HORSE', orbit: '8' },
+              { id: 'p_horse', label: 'HORSE 5-Game (8 Hands/Variant)', preset: 'HORSE_5', orbit: '8' },
               { id: 'p_8game', label: 'WSOP 8-Game Mix (6 Hands/Variant)', preset: 'EIGHT_GAME', orbit: '6' },
               { id: 'p_10game', label: 'Super 10-Game Mix (8 Hands/Variant)', preset: 'TEN_GAME', orbit: '8' },
             ]}
@@ -619,6 +625,12 @@ export default function MixedGamePlacardsPage() {
                   Launch Home Game TV Clock &amp; QR Kit
                 </Link>
                 <Link
+                  href={buildInternalBridgeHref('/start/charity-poker', 'mixed-game-placards')}
+                  className="sd-button"
+                >
+                  Plan Charity Poker Fundraiser
+                </Link>
+                <Link
                   href={buildInternalBridgeHref('/start/bar-league', 'mixed-game-placards')}
                   className="sd-button"
                 >
@@ -659,13 +671,15 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
+    const rawPresetQuery = String(query?.preset || '').trim().toUpperCase();
     const md = renderMixedGamePlacardsMarkdown({
-      preset: query?.preset,
+      preset: rawPresetQuery === 'HORSE' ? 'HORSE_5' : query?.preset,
       handsPerGame: query?.orbit,
     });
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       res.write(md);
       res.end();
