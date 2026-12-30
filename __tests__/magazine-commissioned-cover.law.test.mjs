@@ -17,9 +17,17 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const { COMMISSIONED_COVERS, applyCommissionedCover, auditCommissionedCover, commissionedCoverUrls, isCommissionedCoverUrl } =
-    await import('../src/lib/magazine/commissionedCovers.mjs');
-const { MAGAZINE_PAGE_KINDS, isValidIssuePeriod, magazineScreenImageUrl, normalizeIssueManifest } = await import('../src/lib/magazine/magazineSchema.mjs');
+const {
+    COMMISSIONED_COVERS,
+    applyCommissionedCover,
+    auditCommissionedCover,
+    commissionedCoverUrls,
+    isCommissionedCoverUrl,
+    MAGAZINE_PAGE_KINDS,
+    isValidIssuePeriod,
+    magazineScreenImageUrl,
+    normalizeIssueManifest,
+} = await import('../src/lib/magazine/magazineSchema.mjs');
 
 const COVER = {
     art: '2031-05-test-cover',

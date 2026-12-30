@@ -31,9 +31,9 @@ import {
     normalizeIssueManifest,
     stripMagazineDashes,
     MAGAZINE_FREE_TOOL_COUNT,
+    isCommissionedCoverUrl,
 } from './magazineSchema.mjs';
 import { padPagesToSignature } from './magazineImposition.mjs';
-import { isCommissionedCoverUrl } from './commissionedCovers.mjs';
 import { MAGAZINE_ITEM_QR_IN, isMagazineFeatureLinkKind, magazineFeatureItemQrUrl } from './magazineFeatureLinks.mjs';
 
 const PAGE_W = MAGAZINE_TRIM.widthIn; // 8.375 in

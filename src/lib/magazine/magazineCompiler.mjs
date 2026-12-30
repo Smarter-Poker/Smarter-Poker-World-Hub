@@ -58,6 +58,7 @@ import {
     normalizeManifestReaderHand,
     normalizeSignaturePageCount,
     stripMagazineDashes,
+    applyCommissionedCover,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
@@ -67,7 +68,6 @@ import { loadPickedReaderHand } from './readerHandServer.mjs';
 import { readStoredReaderStats } from './readerFavorites.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
-import { applyCommissionedCover } from './commissionedCovers.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
 import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';

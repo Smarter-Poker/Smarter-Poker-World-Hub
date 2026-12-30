@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import useSWR from 'swr';
-import { magazineScreenImageUrl } from '../../lib/magazine/magazineSchema.mjs';
-import { isCommissionedCoverUrl } from '../../lib/magazine/commissionedCovers.mjs';
+import { magazineScreenImageUrl, isCommissionedCoverUrl } from '../../lib/magazine/magazineSchema.mjs';
 
 // #SMARTERDESIGN (Dan, 2026-11-27): one steel rim (`sd-panel`), the eyebrow as
 // ice-blue lettering, a white condensed title, silver body copy, and the two

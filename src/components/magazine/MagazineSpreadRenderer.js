@@ -30,8 +30,8 @@ import {
     magazinePlayerStoriesForPage,
     magazineReaderHandForPage,
     stripMagazineDashes,
+    isCommissionedCoverUrl,
 } from '../../lib/magazine/magazineSchema.mjs';
-import { isCommissionedCoverUrl } from '../../lib/magazine/commissionedCovers.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
 import { quizKeysFromPage, useMagazineQuiz } from './useMagazineQuiz';
 import { MAGAZINE_HAND_PICK_EVENT, sendMagazineEvent } from '../../lib/magazine/magazineReaderMetrics.mjs';

@@ -30,12 +30,12 @@ import {
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     stripMagazineDashes,
+    auditCommissionedCover,
 } from './magazineSchema.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
 import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
 import { auditHouseSections } from './magazineHouseSections.mjs';
 import { auditSponsorPages } from './sponsorPlacements.mjs';
-import { auditCommissionedCover } from './commissionedCovers.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
 export const MAGAZINE_ISSUE_PAGE_COUNT = 48;

@@ -16,7 +16,6 @@
  */
 import { buildMastheadCrestUrl, buildSignedEmailImageUrl } from '../newsletter/emailImageProxy.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
-import { isCommissionedCoverUrl } from './commissionedCovers.mjs';
 import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
@@ -24,6 +23,7 @@ import {
     formatPeriodLabel,
     normalizeIssueManifest,
     stripMagazineDashes,
+    isCommissionedCoverUrl,
 } from './magazineSchema.mjs';
 
 function escapeHtml(value) {

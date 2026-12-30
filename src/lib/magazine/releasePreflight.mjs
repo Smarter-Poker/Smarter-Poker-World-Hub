@@ -108,7 +108,7 @@ const FIX = {
     cover_hotlink: 'pick a vaulted cover photo in the newsletter studio',
     outlet_card: 'run the daily refresh, which replaces it with a real photo',
     picked_cover_missing: 'run the daily refresh, which puts the picked cover back on',
-    cover_line_page: 'correct the page number in the cover art and in commissionedCovers.mjs',
+    cover_line_page: 'correct the page number in the cover art and in COMMISSIONED_COVERS (magazineSchema.mjs)',
     plate_art: 'swap in real photos in the newsletter studio, or let the vault harvester find them',
     art_missing: 'add real photos in the newsletter studio, or let the vault harvester find them',
     hotlink: 'let the vault harvester copy the pictures to our storage, or swap them in the newsletter studio',

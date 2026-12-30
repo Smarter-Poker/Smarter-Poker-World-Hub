@@ -7,12 +7,12 @@ import {
     handleMagazineImageError,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import { isCommissionedCoverUrl } from '../../../src/lib/magazine/commissionedCovers.mjs';
 import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     formatPeriodLabel,
     stripMagazineDashes,
+    isCommissionedCoverUrl,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
 
 const US_STATE_CODES = [

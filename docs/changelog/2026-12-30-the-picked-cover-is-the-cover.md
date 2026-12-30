@@ -3,7 +3,7 @@
 The magazine rebuilds itself twice a day and once more at release, and each rebuild chose a news photo for the front.
 A designed cover had no way to stay on.
 
-`src/lib/magazine/commissionedCovers.mjs` now holds one designed cover per issue. It goes on after every rebuild. The
+`COMMISSIONED_COVERS` in `src/lib/magazine/magazineSchema.mjs` now holds one designed cover per issue. It goes on after every rebuild. The
 art is the whole page, so the reader, newsstand, email, PDF and press file show it with nothing drawn over it, and on
 screen each printed cover line still opens its page. The quality gate stops an issue that lost its picked cover or
 whose cover names the wrong page.
