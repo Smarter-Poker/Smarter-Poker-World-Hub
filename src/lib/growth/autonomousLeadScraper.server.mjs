@@ -441,6 +441,61 @@ export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', source
   return true;
 }
 
+const GENERIC_BRAND_WORDS_RE =
+  /poker|casinos?|cardroom|cards?|clubs?|social|rooms?|leagues?|charity|charities|events?|games?|gaming|resorts?|hotels?|the/g;
+
+function brandLabel(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(GENERIC_BRAND_WORDS_RE, '');
+}
+
+function sharesBrand(left, right) {
+  const a = brandLabel(left);
+  const b = brandLabel(right);
+  for (let i = 0; i + 5 <= a.length; i += 1) {
+    if (b.includes(a.slice(i, i + 5))) return true;
+  }
+  return false;
+}
+
+/**
+ * The one rule for "does this address belong to this business".
+ *
+ * On 2026-12-30 cold email reached a PR agency (`golin.com`, published in a
+ * casino's JSON-LD), an ad agency (`ldww.co`) and a site builder's placeholder
+ * (`info@website.com`), because any address found on a page was accepted. A
+ * list of bad domains cannot close that. The address must match the business:
+ *  - it is on the business's own website domain, or
+ *  - it is a consumer mailbox the business links as its own contact, or
+ *  - it is a linked role mailbox on a second domain that carries its brand.
+ * An address with no known website or no known origin is never attributable.
+ */
+export function isAttributableOutreachEmail(
+  rawEmail,
+  { websiteUrl = '', organizationName = '', sourceMethod = '' } = {}
+) {
+  const [local, domain] = String(rawEmail || '').trim().toLowerCase().split('@');
+  if (!local || !domain) return false;
+  let siteRoot = '';
+  try {
+    siteRoot = registrableDomainApprox(new URL(String(websiteUrl || '').trim()).hostname);
+  } catch {
+    return false;
+  }
+  const emailRoot = registrableDomainApprox(domain);
+  if (!siteRoot || !emailRoot) return false;
+  if (hostMatchesDomainList(siteRoot, NEWS_AND_AGGREGATOR_DOMAINS)) return false;
+  if (siteRoot === emailRoot) return true;
+
+  const method = String(sourceMethod || '').replace(/^outbound_org_/, '');
+  if (method !== 'mailto' && method !== 'cfemail') return false;
+  if (PERSONAL_MAILBOX_DOMAINS.has(domain)) return true;
+
+  const role = local.split(/[._-]/)[0];
+  if (![...HIGH_VALUE_ROLE_PREFIXES, ...GENERAL_CONTACT_PREFIXES].includes(role)) return false;
+  const emailBrand = emailRoot.split('.')[0];
+  return sharesBrand(emailBrand, siteRoot.split('.')[0]) || sharesBrand(emailBrand, organizationName);
+}
+
 function scoreCandidateEmail(email, { pageHost = '', sourceMethod = 'body' } = {}) {
   const [local, domain] = email.split('@');
   const pageRoot = registrableDomainApprox(pageHost);
@@ -502,6 +557,7 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
       .replace(/^[<('"[\s]+|[>)'"\],\s.;:]+$/g, '')
       .toLowerCase();
     if (!isEligibleScrapedOutreachEmail(clean, { pageHost, sourceMethod })) return;
+    if (parsedPage && !isAttributableOutreachEmail(clean, { websiteUrl: parsedPage.href, sourceMethod })) return;
     const nextScore = scoreCandidateEmail(clean, { pageHost, sourceMethod });
     const prev = candidateScores.get(clean);
     if (!prev || nextScore > prev.score) {
@@ -858,40 +914,41 @@ function buildPrebuiltDestinationForProspect({
 
 async function isEmailBlockedFromAutoOutreach(supabase, cleanEmail) {
   if (!cleanEmail || isSyntheticOrInternalLeadContact({ email: cleanEmail })) return true;
-  try {
-    const [supRes, unsubRes, existingQueueRes] = await Promise.all([
-      Promise.resolve(
-        supabase
-          .from('growth_suppressions')
-          .select('id')
-          .eq('suppression_type', 'email')
-          .eq('normalized_value', cleanEmail)
-          .limit(1)
-      ).catch(() => ({ data: [] })),
-      Promise.resolve(
-        supabase
-          .from('newsletter_subscribers')
-          .select('id')
-          .eq('email', cleanEmail)
-          .eq('is_active', false)
-          .limit(1)
-      ).catch(() => ({ data: [] })),
-      Promise.resolve(
-        supabase
-          .from('growth_auto_outreach_queue')
-          .select('id, outreach_status')
-          .eq('dedupe_key', `email:${cleanEmail}`)
-          .limit(1)
-      ).catch(() => ({ data: [] })),
-    ]);
-
-    if (Array.isArray(supRes?.data) && supRes.data.length > 0) return true;
-    if (Array.isArray(unsubRes?.data) && unsubRes.data.length > 0) return true;
-    if (Array.isArray(existingQueueRes?.data) && existingQueueRes.data.length > 0) return true;
-    return false;
-  } catch {
-    return false;
-  }
+  // An opt-out that could not be read is an opt-out. Never queue on a failed lookup.
+  const blockedOrUnknown = async (query) => {
+    try {
+      const { data, error } = await query;
+      return Boolean(error) || !Array.isArray(data) || data.length > 0;
+    } catch {
+      return true;
+    }
+  };
+  const checks = await Promise.all([
+    blockedOrUnknown(
+      supabase
+        .from('growth_suppressions')
+        .select('id')
+        .eq('suppression_type', 'email')
+        .eq('normalized_value', cleanEmail)
+        .limit(1)
+    ),
+    blockedOrUnknown(
+      supabase
+        .from('newsletter_subscribers')
+        .select('id')
+        .eq('email', cleanEmail)
+        .eq('is_active', false)
+        .limit(1)
+    ),
+    blockedOrUnknown(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, outreach_status')
+        .eq('dedupe_key', `email:${cleanEmail}`)
+        .limit(1)
+    ),
+  ]);
+  return checks.some(Boolean);
 }
 
 /**
@@ -924,6 +981,15 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!isEligibleScrapedOutreachEmail(cleanEmail, { sourceMethod: 'mailto' })) {
     return { queued: false, reason: 'ineligible_email' };
+  }
+  if (
+    !isAttributableOutreachEmail(cleanEmail, {
+      websiteUrl,
+      organizationName,
+      sourceMethod: extraMetadata?.extractionMethod,
+    })
+  ) {
+    return { queued: false, reason: 'unattributed_email' };
   }
   if (await isEmailBlockedFromAutoOutreach(supabase, cleanEmail)) {
     return { queued: false, reason: 'already_queued_or_suppressed' };
@@ -1114,7 +1180,7 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
   const { data: venues, error } = await supabase
     .from('poker_venues')
     .select(
-      'id, name, slug, city, state, website, email, phone, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at'
+      'id, name, slug, city, state, website, email, phone, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source'
     )
     .eq('is_active', true)
     .eq('commander_enabled', false)
@@ -1154,18 +1220,27 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
         if (!/^https?:\/\//i.test(rawSite)) {
           rawSite = `https://${rawSite}`;
         }
+        // A saved address keeps the way it was found. One this crawler saved
+        // before the attribution rule existed is checked again, not trusted.
+        const savedMethod = String(venue.outreach_email_source || '').replace(/^auto_crawler:/, '');
         const existingEmail =
           typeof venue.email === 'string' &&
-          isEligibleScrapedOutreachEmail(venue.email, { sourceMethod: 'mailto' })
+          isEligibleScrapedOutreachEmail(venue.email, { sourceMethod: 'mailto' }) &&
+          isAttributableOutreachEmail(venue.email, {
+            websiteUrl: rawSite,
+            organizationName: venue.name,
+            sourceMethod: savedMethod || 'mailto',
+          })
             ? venue.email.trim().toLowerCase()
             : null;
+        const staleAutoEmail = Boolean(venue.email && venue.outreach_email_source && !existingEmail);
 
         const crawled = existingEmail
           ? {
               ok: true,
               finalUrl: rawSite,
               primaryEmail: existingEmail,
-              primaryEmailMethod: 'existing_db',
+              primaryEmailMethod: savedMethod || 'mailto',
               phoneE164: normalizePhoneE164(venue.phone || ''),
             }
           : await crawlWebsiteForVerifiedContacts(rawSite, {
@@ -1174,11 +1249,11 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
               followContactPages: true,
             });
 
-        return { venue, rawSite, crawled };
+        return { venue, rawSite, crawled, staleAutoEmail };
       })
     );
 
-    for (const { venue, rawSite, crawled } of chunkResults) {
+    for (const { venue, rawSite, crawled, staleAutoEmail } of chunkResults) {
       scanned += 1;
       const foundEmail = crawled?.primaryEmail || null;
       const foundPhone = crawled?.phoneE164 || normalizePhoneE164(venue.phone || '') || null;
@@ -1186,7 +1261,8 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
       if (!dryRun) {
         const venuePatch = {
           last_outreach_crawled_at: nowIso,
-          ...(foundEmail && !venue.email
+          ...(staleAutoEmail && !foundEmail ? { email: null, outreach_email_source: null } : {}),
+          ...(foundEmail && (!venue.email || staleAutoEmail)
             ? {
                 email: foundEmail,
                 outreach_email_source: `auto_crawler:${crawled.primaryEmailMethod || 'website'}`,
