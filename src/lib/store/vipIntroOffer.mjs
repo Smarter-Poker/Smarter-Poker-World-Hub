@@ -89,8 +89,8 @@ export function vipIntroOfferPublicTerms() {
    ./vipSignupPromo.mjs). */
 export const VIP_INTRO_COPY = Object.freeze({
   price: '$1 First Month',
-  then: 'Then $20/Month. Cancel Anytime.',
-  full: '$1 First Month With 500 Diamonds And 25 Chips, Then $20/Month. Cancel Anytime.',
+  then: 'Then $20/Month. Cancel Anytime After The First 10 Days Of Activation.',
+  full: '$1 First Month With 500 Diamonds And 25 Chips, Then $20/Month. Cancel Anytime After The First 10 Days Of Activation.',
   includes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
   chipsNote: '25 Promo Chips Once Per Account With Your Paid VIP Signup.',
   cta: 'Go VIP: $1 First Month',

@@ -118,7 +118,7 @@ export default function VipComparePage() {
               <VipPricePlate
                 amount={`$${formatStoreUsd(plan.price)}`}
                 unit={lifetime ? 'One Payment' : plan.interval === 'year' ? '/Year' : '/Month'}
-                note={lifetime ? 'Never Expires. No Renewal.' : 'Cancel Anytime.'}
+                note={lifetime ? 'Never Expires. No Renewal.' : 'Cancel Anytime After The First 10 Days Of Activation.'}
               />
             );
           return (

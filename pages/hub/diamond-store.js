@@ -640,7 +640,7 @@ function useDialogFocus(isOpen, dialogRef, onDismiss, isBusy) {
 const VIP_FAQ = [
   {
     q: 'Can I Cancel Anytime?',
-    a: 'Yes. Schedule Cancellation From The VIP Command Center At Any Time And Your Benefits Stay Active Through The End Of The Period You Have Already Paid For. There Is No Cancellation Fee, And No Partial Refund For The Days Remaining.',
+    a: 'Yes, Anytime After The First 10 Days Of Activation. Schedule Cancellation From The VIP Command Center And Your Benefits Stay Active Through The End Of The Period You Have Already Paid For. There Is No Cancellation Fee, And No Partial Refund For The Days Remaining.',
   },
   {
     q: 'What Are My Options For Getting VIP?',
@@ -3936,7 +3936,7 @@ export default function DiamondStorePage({
                     <VipArt name="lounge" />
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your Plan'}</h2>
-                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Cancel Monthly Or Yearly Anytime. Lifetime Never Renews.'}</p>
+                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Cancel Monthly Or Yearly Anytime After The First 10 Days Of Activation. Lifetime Never Renews.'}</p>
                     </div>
                     {!vipProduct && <>
                     <div className={vipStyles.plans} role="region" aria-label="VIP Membership Plans">
@@ -3967,7 +3967,7 @@ export default function DiamondStorePage({
                             : selectedVIPPlan.oneTime
                               ? { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: 'One Payment' }
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
-                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
+                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime After The First 10 Days Of Activation.`}
                         />
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
@@ -4020,7 +4020,7 @@ export default function DiamondStorePage({
                         <p>{foundVip?.state === 'open'
                           ? 'Your ' + (foundVip.plan === 'yearly' ? 'Yearly' : 'Monthly') + ' Checkout Is Open. $' +
                             formatStoreUsd(foundVip.due / 100) + ' Today, Then ' +
-                            (foundVip.plan === 'yearly' ? '$200/Year.' : '$20/Month.') + ' Cancel Anytime.'
+                            (foundVip.plan === 'yearly' ? '$200/Year.' : '$20/Month.') + ' Cancel Anytime After The First 10 Days Of Activation.'
                           : foundVip?.state === 'unknown' ? 'We Could Not Verify Your Checkout. Please Check Order History Before Paying Again.'
                           : foundVip?.state === 'empty' ? 'No Recent VIP Card Checkout Found. For Older Purchases, Check Order History.'
                           : 'Find A Checkout From The Last 48 Hours Or Check Signup And Renewal Rewards In Manage VIP. Neither Starts A Payment.'}</p>
@@ -4405,7 +4405,7 @@ export default function DiamondStorePage({
                               note={
                                 VIP_MEMBERSHIP.yearly.savings > 0
                                   ? `Save $${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.`
-                                  : 'Renews Every Year. Cancel Anytime.'
+                                  : 'Renews Every Year. Cancel Anytime After The First 10 Days Of Activation.'
                               }
                             />
                           </div>

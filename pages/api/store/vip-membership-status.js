@@ -20,7 +20,7 @@ import {
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
 import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 import { readVipMemberHistory } from '../../../src/lib/store/vipMemberHistory.mjs';
-import { evaluateVipCancelEligibility } from '../../../src/lib/store/vipPurchaseGuards.mjs';
+import { earliestVipActivation, evaluateVipCancelEligibility } from '../../../src/lib/store/vipPurchaseGuards.mjs';
 
 import Stripe from 'stripe';
 import { readVipMemberBilling } from '../../../src/lib/store/vipMemberBilling.mjs';
@@ -86,7 +86,7 @@ export default async function handler(req, res) {
         .maybeSingle(),
       getSupabase()
         .from('vip_subscriptions')
-        .select('tier, status, current_period_end, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, created_at')
+        .select('tier, status, current_period_start, current_period_end, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, created_at')
         .eq('user_id', user.id)
         .in('status', ['active', 'trialing'])
         .order('created_at', { ascending: false })
@@ -98,7 +98,7 @@ export default async function handler(req, res) {
          its card instead of to a checkout that refuses it (2026-12-17). */
       getSupabase()
         .from('vip_subscriptions')
-        .select('status, stripe_subscription_id, stripe_customer_id, current_period_end, cancel_at_period_end, created_at')
+        .select('status, stripe_subscription_id, stripe_customer_id, current_period_start, current_period_end, cancel_at_period_end, created_at')
         .eq('user_id', user.id)
         .in('status', ['past_due', 'unpaid', 'incomplete', 'paused'])
         .order('created_at', { ascending: false })
@@ -214,7 +214,7 @@ export default async function handler(req, res) {
     const settlingCard = !isCardSubscription && settlingCardStatus ? settlingRow : null;
     const cancelAtPeriodEnd = Boolean((settlingCard || subscription)?.cancel_at_period_end);
     const cancelEligibility = evaluateVipCancelEligibility({
-      activatedAt: (settlingCard || subscription)?.created_at,
+      activatedAt: earliestVipActivation(settlingCard || subscription),
     });
     const menuOffer = resolveVipMenuOffer({
           isLifetime,
