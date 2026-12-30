@@ -42,3 +42,8 @@ export async function refreshDueSources(db) {
   }
   return counts;
 }
+
+// One website being down is an ordinary day: its source is marked failed and
+// staff see it first on the discovery board. The job itself is unhealthy only
+// when nothing it tried worked. An unreadable registry throws before this.
+export const discoveryDown = ({ refreshed, failed }) => failed > 0 && refreshed === 0;

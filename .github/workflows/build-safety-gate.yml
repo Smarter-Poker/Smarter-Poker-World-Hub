@@ -466,6 +466,7 @@ jobs:
           __tests__/every-home-game-test-runs-in-ci.law.test.mjs
           __tests__/collector-home-games.test.mjs
           __tests__/home-game-discovery-imports.test.mjs
+          __tests__/home-game-discovery-engine.test.mjs
           __tests__/pnm-discovery-search-alerts-planner.test.mjs
           __tests__/pnm-commander-social-triangle.law.test.mjs
           __tests__/pnm-phase32-directory-highhands-homegames.law.test.mjs

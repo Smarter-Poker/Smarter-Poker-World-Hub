@@ -1,5 +1,4 @@
-// Only the name column leaves the browser. Extra contact fields are ignored.
-function delimited(raw) {
+export function delimited(raw) {
   const sep = raw.includes('\t') ? '\t' : raw.split(/\r?\n/)[0].includes(';') ? ';' : ',';
   const rows = [];
   let quoted = false, line = [], cell = '';
@@ -17,6 +16,7 @@ function delimited(raw) {
   return rows;
 }
 
+// Only the name column leaves the browser. Extra contact fields are ignored.
 export function importNames(input, current=[]) {
   if (typeof input==='string' && input.length>512000) throw new Error('Use A Smaller File.');
   const rows = typeof input==='string' ? delimited(input) : input;

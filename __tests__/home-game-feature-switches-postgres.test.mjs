@@ -203,6 +203,35 @@ if (public.pnm_game_metrics()#>>'{totals,claimed}')::int<>1 then raise exception
 END $$;
 ROLLBACK;
 `);
+    // Why importServer.mjs sends recurring games without a date, checks an
+    // empty batch and offers a renewal: this is what the installed function does.
+    query(`BEGIN;
+insert into auth.users values(gen_random_uuid(),'weekly@probe.smarter.poker');
+DO $$
+DECLARE s uuid; lid uuid; a uuid; undated jsonb; dated jsonb;
+BEGIN
+select id into a from auth.users;
+insert into public.pnm_game_sources(url,format,city,state,country,timezone,permission,created_by)
+values('https://example.org/weekly','json','Amarillo','TX','US','America/Chicago','Isolated regression fixture',a) returning id into s;
+undated:=jsonb_build_array(jsonb_build_object('name','Amarillo NLH Home Game','fingerprint',repeat('b',64),'frequency','weekly','game_type','NLH'));
+perform public.pnm_game_ingest(s,undated,0,clock_timestamp());
+update public.pnm_game_imports set status='published',reviewed_by=a where source_id=s returning id into lid;
+perform public.pnm_game_ingest(s,undated,0,clock_timestamp());
+if (select status from public.pnm_game_imports where id=lid)<>'published' then raise exception 'undated weekly game returned to review'; end if;
+dated:=jsonb_set(undated,'{0,starts_at}',to_jsonb(now()+interval '3 days'));
+perform public.pnm_game_ingest(s,dated,0,clock_timestamp());
+if (select status from public.pnm_game_imports where id=lid)<>'review' then raise exception 'a moving date no longer returns to review'; end if;
+if (select expires_at from public.pnm_game_imports where id=lid)>now()+interval '4 days' then raise exception 'a dated game outlives its date'; end if;
+perform public.pnm_game_ingest(s,undated,0,clock_timestamp());
+perform public.pnm_game_ingest(s,'[]',0,clock_timestamp());
+if (select expires_at from public.pnm_game_imports where id=lid)>clock_timestamp() then raise exception 'an empty batch no longer expires a source'; end if;
+perform public.pnm_game_ingest(s,undated,0,clock_timestamp());
+if (select expires_at from public.pnm_game_imports where id=lid)>clock_timestamp() then raise exception 'an unchanged ad revived itself'; end if;
+update public.pnm_game_imports set status='review',reviewed_by=null,reviewed_at=null,starts_at=null,expires_at=now()+interval '30 days' where id=lid;
+if public.pnm_game_ingest(s,undated,0,clock_timestamp())<>1 then raise exception 'a renewed listing is not seen again'; end if;
+END $$;
+ROLLBACK;
+`);
   } finally {
     if (started) execFileSync(tool('pg_ctl'), ['-D',data,'-m','fast','-w','stop'], {stdio:'ignore'});
     rmSync(scratch, { recursive: true, force: true });

@@ -1340,6 +1340,9 @@
     "pages/api/public/home-game/[code]/posts.js": {
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/public/home-games/suggest.js": {
+      "LIMITS.write": "Sized for one signed-in player sending the suggestion form by hand; generic LIMITS.write 30 a minute, and five open suggestions per account; no timer, keystroke or per-item caller"
+    },
     "pages/api/public/home-games/[slug].js": {
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
