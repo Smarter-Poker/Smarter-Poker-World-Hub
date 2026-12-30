@@ -8,7 +8,7 @@
  */
 
 /** PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena, word for word. */
-const PLAY_THROUGH = 'All Promo Chips Received Can Be Played Right Away. Before Any Cashout, Pay Four Times All Promo Chips Ever Received In That Club In Qualifying Fees. Every New Promo Credit From Any Source Adds Four Times Its Amount To The Total. Spending, Losing Or Returning Chips Does Not Reduce It. Deposits Do Not Bypass This Rule. To Cash Out Promo Winnings, Pay Twice Those Winnings In Additional Qualifying Fees. Each Fee Counts Only Once.';
+const PLAY_THROUGH = 'All Promo Chips Received Can Be Played Right Away. Active Promo Chips Require Four Times Their Amount In Qualifying Fees Before They Can Be Cashed Out. Losing Or Returning All Promo Chips And Restricted Promo Profits Ends That Requirement Permanently. If You Hold Under 25 Promo Chips And Have Over 25 Chips In Unrestricted Net Deposits, Your Deposited Chips And Real Profits Can Be Cashed Out Immediately While Only The Promo Chips Keep Their Play-Through Requirement. To Cash Out Promo Winnings, Pay Twice Those Winnings In Additional Qualifying Fees. Each Fee Counts Only Once.';
 
 export const PROMO_CHIP_RULES = PLAY_THROUGH
   + ' Cashouts Open 14 Days After Signup.'
