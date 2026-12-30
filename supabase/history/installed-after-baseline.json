@@ -3709,6 +3709,12 @@
       "sha256": "18c15a6a6cae17eae5161eca326799fc8ff88e24bcb588a6e78d281100d1f779",
       "installedVersion": "20261230194227",
       "installedName": "organizer_invitation_access"
+    },
+    {
+      "path": "supabase/migrations/20261230194500_organizer_business_contacts.sql",
+      "sha256": "28e184b4a3d72fb8b4f8770b0c22cbe01a83e9299b62be1008851298292f20a9",
+      "installedVersion": "20261230194721",
+      "installedName": "organizer_business_contacts"
     }
   ]
 }
