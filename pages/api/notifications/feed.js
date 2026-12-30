@@ -20,6 +20,7 @@ import {
     enforceNotificationTitleCase,
     formatNotificationDisplayText,
 } from '../../../src/lib/notifications/operationalCopy.mjs';
+import { withOwnerAlertHeadline } from '../../../src/lib/notifications/operationalCopy.mjs';
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
@@ -368,7 +369,7 @@ export default async function handler(req, res) {
 
 
         // ── Phase 5: Apply actor profile enrichment to combined list ──
-        const enrichedRows = combined.map(n => {
+        const enrichedRows = combined.map(withOwnerAlertHeadline).map(n => {
             // Poker/page notifications carry no actor profile, but they still
             // need a destination — they were previously handed to the client
             // with no `link` at all and relied on each renderer guessing.
