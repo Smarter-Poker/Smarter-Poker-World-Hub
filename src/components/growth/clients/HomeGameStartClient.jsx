@@ -134,7 +134,12 @@ export default function StartHomeGamePage() {
   const [importingStandings, setImportingStandings] = useState(false);
   const [importedStandingsResult, setImportedStandingsResult] = useState(null);
   const [importStandingsError, setImportStandingsError] = useState('');
+  const [partnerCode, setPartnerCode] = useState('');
+  const [cobrandVendorName, setCobrandVendorName] = useState('');
+  const [previewBannerLabel, setPreviewBannerLabel] = useState('');
+  const [clonedBannerActive, setClonedBannerActive] = useState(false);
   const hydratedCodeRef = useRef('');
+  const clonedKeyRef = useRef('');
 
   const handleImportMigratedStandings = async (e) => {
     e.preventDefault();
@@ -277,11 +282,70 @@ export default function StartHomeGamePage() {
   useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
+    const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
+    const qTitle = typeof router.query.title === 'string' ? router.query.title.trim() : '';
+    if (qTitle || qOrg) {
+      setOrganizationName((prev) => prev || qTitle || qOrg);
+      setPreviewBannerLabel(qTitle || qOrg);
+    }
+    const qPartner = typeof router.query.partner === 'string' ? router.query.partner.trim().toUpperCase() : '';
+    const qCobrand = typeof router.query.cobrand === 'string' ? router.query.cobrand.trim() : '';
+    if (qPartner) setPartnerCode(qPartner);
+    if (qCobrand) setCobrandVendorName((prev) => prev || qCobrand);
+    const qPlayers = Number(router.query.players);
+    const qTables = Number(router.query.tables);
+    if (Number.isFinite(qPlayers) && qPlayers >= 2) {
+      setPlayers(Math.max(4, Math.min(90, Math.round(qPlayers))));
+      setMaxSeats(Math.min(180, Math.round(qPlayers)));
+    } else if (Number.isFinite(qTables) && qTables >= 1) {
+      const calcSeats = Math.round(qTables * 9);
+      setPlayers(Math.max(4, Math.min(90, calcSeats)));
+      setMaxSeats(Math.min(180, calcSeats));
+    }
+    const qBuyIn = Number(router.query.buyIn);
+    if (Number.isFinite(qBuyIn) && qBuyIn >= 5) {
+      setBuyIn(Math.min(2500, Math.round(qBuyIn)));
+    }
+    const qFormat = typeof router.query.format === 'string' ? router.query.format.trim() : '';
+    if (qFormat) {
+      if (qFormat.toLowerCase() === 'cash') setGameMode('cash');
+      else setPreferredGame(qFormat.toUpperCase().includes('PLO') ? 'PLO' : 'NLH');
+    }
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
     if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
       setStateCode(router.query.state.trim().toUpperCase());
+    }
+    const qClone = typeof router.query.clone === 'string' ? router.query.clone.trim().toUpperCase() : '';
+    const qCt = typeof router.query.ct === 'string' ? router.query.ct.trim() : '';
+    if (qClone && qCt && clonedKeyRef.current !== `${qClone}:${qCt}`) {
+      clonedKeyRef.current = `${qClone}:${qCt}`;
+      fetch(`/api/growth/capture?clone=${encodeURIComponent(qClone)}&ct=${encodeURIComponent(qCt)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          if (!body || body.ok === false) return;
+          const src = body.clone || body.lead || body.event || body;
+          const tc = src.tool_config || src.toolConfig || {};
+          if (src.organization_name || src.organizationName || src.event_title) {
+            setOrganizationName(String(src.organization_name || src.organizationName || src.event_title));
+          }
+          if (src.display_name || src.displayName) setDisplayName(String(src.display_name || src.displayName));
+          if (src.city) setCity(String(src.city));
+          if (src.state) setStateCode(String(src.state).trim().toUpperCase().slice(0, 2));
+          const clPlayers = Number(src.expected_players ?? src.max_seats ?? tc.players);
+          if (Number.isFinite(clPlayers) && clPlayers >= 4) {
+            setPlayers(Math.min(90, Math.round(clPlayers)));
+            setMaxSeats(Math.min(180, Math.round(clPlayers)));
+          }
+          const clBuyIn = Number(src.buyIn ?? tc.buyIn);
+          if (Number.isFinite(clBuyIn) && clBuyIn >= 5) setBuyIn(Math.round(clBuyIn));
+          if (src.cobrand_vendor_name || tc.cobrandVendorName) {
+            setCobrandVendorName(String(src.cobrand_vendor_name || tc.cobrandVendorName));
+          }
+          setClonedBannerActive(true);
+        })
+        .catch(() => {});
     }
     const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
     const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
@@ -359,6 +423,16 @@ export default function StartHomeGamePage() {
     router.query.state,
     router.query.code,
     router.query.rebook,
+    router.query.org,
+    router.query.title,
+    router.query.tables,
+    router.query.players,
+    router.query.buyIn,
+    router.query.format,
+    router.query.partner,
+    router.query.cobrand,
+    router.query.clone,
+    router.query.ct,
   ]);
 
   const plan = useMemo(
@@ -757,9 +831,16 @@ export default function StartHomeGamePage() {
     setStep1Error('');
     setEmailSuggestion('');
     try {
-      const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
-      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
-      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
+      const ref =
+        (typeof router.query.ref === 'string' && router.query.ref) ||
+        partnerCode ||
+        undefined;
+      const dealerReferralCode =
+        (typeof router.query.dealer === 'string' && router.query.dealer) ||
+        (partnerCode.startsWith('DEALER-') ? partnerCode : '');
+      const creatorReferralCode =
+        (typeof router.query.creator === 'string' && router.query.creator) ||
+        (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -771,6 +852,9 @@ export default function StartHomeGamePage() {
           step: 1,
           vertical: 'home_games',
           roleType: 'host',
+          organizationName: organizationName.trim() || undefined,
+          cobrandVendorName: cobrandVendorName.trim() || undefined,
+          partnerCode: partnerCode || undefined,
           email,
           phone,
           smsOptIn,
@@ -798,6 +882,7 @@ export default function StartHomeGamePage() {
             gameMode,
             cashStakes,
             bombPotIntervalMinutes,
+            cobrandVendorName: cobrandVendorName.trim() || null,
           },
         }),
       });
@@ -1244,6 +1329,63 @@ export default function StartHomeGamePage() {
                 </div>
               </div>
             </header>
+          )}
+
+          {!fullScreenClock && clonedBannerActive && (
+            <div
+              role="status"
+              data-testid="pre-anniversary-clone-banner"
+              style={{
+                marginTop: '16px',
+                padding: '14px 18px',
+                borderRadius: '14px',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1.5px solid #10b981',
+                color: '#f8fafc',
+                fontSize: '14.5px',
+                fontWeight: 900,
+              }}
+            >
+              Last Season Event Settings Cloned - Confirm New Date To Launch
+            </div>
+          )}
+
+          {!fullScreenClock && previewBannerLabel && !clockUnlocked && (
+            <div
+              role="status"
+              data-testid="personalized-live-preview-banner"
+              style={{
+                marginTop: '16px',
+                padding: '14px 18px',
+                borderRadius: '14px',
+                background: '#0c192e',
+                border: '1.5px solid #38bdf8',
+                color: '#f8fafc',
+                fontSize: '14.5px',
+                fontWeight: 900,
+              }}
+            >
+              {`Personalized Live Preview Ready For ${previewBannerLabel}`}
+            </div>
+          )}
+
+          {!fullScreenClock && cobrandVendorName && (
+            <div style={{ marginTop: '14px' }}>
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  fontSize: '12px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Powered By ${cobrandVendorName} x Smarter.Poker`}
+              </span>
+            </div>
           )}
 
           {!fullScreenClock && rebookCode && (
@@ -2055,7 +2197,7 @@ export default function StartHomeGamePage() {
                       if (rescueBroadcastError) setRescueBroadcastError('');
                       if (rescueSynced) setRescueSynced(false);
                     }}
-                    placeholder="Paste Club Invite Link (https://smarter.poker/clubs/... Or ?join=...)"
+                    placeholder="Paste Created Club Invite Link"
                     aria-label="Club Invite Link For Seated Players"
                     style={{
                       flex: '1 1 250px',

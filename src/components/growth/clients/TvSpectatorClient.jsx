@@ -34,6 +34,36 @@ function formatClock(totalSeconds) {
 
 const ALLOWED_TV_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
 
+function getTvOfflineQueueKey(codeStr) {
+  return `sp_tv_offline_queue_${String(codeStr || 'HG-LIVE01').trim().toUpperCase()}`;
+}
+
+function readTvOfflineQueue(codeStr) {
+  if (typeof window === 'undefined' || !codeStr) return [];
+  try {
+    const raw = window.localStorage.getItem(getTvOfflineQueueKey(codeStr));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 50) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTvOfflineQueue(codeStr, items) {
+  if (typeof window === 'undefined' || !codeStr) return;
+  try {
+    const key = getTvOfflineQueueKey(codeStr);
+    if (!Array.isArray(items) || items.length === 0) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(items.slice(0, 50)));
+    }
+  } catch {
+    /* ignore restricted storage */
+  }
+}
+
 function sanitizeTvRescueUrl(raw) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
@@ -132,6 +162,15 @@ export default function BigScreenTvSpectatorPage({
   const [podiumFirstInput, setPodiumFirstInput] = useState('');
   const [podiumSecondInput, setPodiumSecondInput] = useState('');
   const [podiumThirdInput, setPodiumThirdInput] = useState('');
+  const [cobrandVendorName, setCobrandVendorName] = useState('');
+  const [pendingSponsorPledges, setPendingSponsorPledges] = useState([]);
+  const [resolvingSponsorId, setResolvingSponsorId] = useState('');
+  const [onlineWarmupClubUrl, setOnlineWarmupClubUrl] = useState('');
+  const [onlineWarmupPublishing, setOnlineWarmupPublishing] = useState(false);
+  const [onlineWarmupNotice, setOnlineWarmupNotice] = useState('');
+  const [isOnline, setIsOnline] = useState(true);
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  const flushingOfflineQueueRef = useRef(false);
   const pendingQueryRescueUrlRef = useRef(false);
   const hostPinInputRef = useRef(null);
 
@@ -306,6 +345,39 @@ export default function BigScreenTvSpectatorPage({
       setSponsorBanners(incomingSponsors);
     }
 
+    const incomingCobrand =
+      rawClock.cobrand_vendor_name ??
+      rawClock.cobrandVendorName ??
+      rawClock.metadata?.cobrand_vendor_name ??
+      embeddedClockMeta?.cobrand_vendor_name;
+    if (typeof incomingCobrand === 'string' && incomingCobrand.trim()) {
+      setCobrandVendorName(incomingCobrand.trim());
+    }
+
+    const incomingPendingSponsors =
+      rawClock.pending_sponsor_pledges ??
+      rawClock.pendingSponsorPledges ??
+      rawClock.metadata?.pending_sponsor_pledges ??
+      rawClock.metadata?.pendingSponsorPledges ??
+      embeddedClockMeta?.pending_sponsor_pledges ??
+      embeddedClockMeta?.pendingSponsorPledges;
+    if (Array.isArray(incomingPendingSponsors)) {
+      setPendingSponsorPledges(
+        incomingPendingSponsors.filter(
+          (p) => p && String(p.status || 'pending').toLowerCase() === 'pending'
+        )
+      );
+    }
+
+    const incomingWarmupUrl =
+      rawClock.online_warmup_club_url ??
+      rawClock.onlineWarmupClubUrl ??
+      rawClock.metadata?.online_warmup_club_url ??
+      embeddedClockMeta?.online_warmup_club_url;
+    if (typeof incomingWarmupUrl === 'string' && incomingWarmupUrl.trim()) {
+      setOnlineWarmupClubUrl((prev) => prev || incomingWarmupUrl.trim());
+    }
+
     const winners = rawClock.podium_winners ?? rawClock.podiumWinners;
     if (Array.isArray(winners)) {
       setPodiumWinners(winners);
@@ -427,6 +499,9 @@ export default function BigScreenTvSpectatorPage({
           if (tbl.title) setEventTitle(tbl.title);
           if (tbl.hostName) setHostName(tbl.hostName);
           if (tbl.vertical) setVertical(tbl.vertical);
+          if (tbl.cobrandVendorName || tbl.cobrand_vendor_name) {
+            setCobrandVendorName(String(tbl.cobrandVendorName || tbl.cobrand_vendor_name));
+          }
           if (Array.isArray(tbl.blindLevels) && tbl.blindLevels.length > 0) {
             setBlindLevels(tbl.blindLevels);
           }
@@ -472,6 +547,13 @@ export default function BigScreenTvSpectatorPage({
           }
           if (Array.isArray(syncBody.seatRequests)) {
             setSeatRequests(syncBody.seatRequests);
+          }
+          if (Array.isArray(syncBody.pendingSponsorPledges)) {
+            setPendingSponsorPledges(
+              syncBody.pendingSponsorPledges.filter(
+                (p) => p && String(p.status || 'pending').toLowerCase() === 'pending'
+              )
+            );
           }
           if (Number.isFinite(Number(syncBody.rebuyCount))) {
             setRebuysCount(Number(syncBody.rebuyCount));
@@ -696,6 +778,135 @@ export default function BigScreenTvSpectatorPage({
     return [];
   }, [playerBounties]);
 
+  const hasHostAuthCredentials = Boolean(
+    leadToken.trim() || hostPin.trim() || assistantPin.trim()
+  );
+
+  const enqueueOfflineClockMutation = useCallback(
+    (payload) => {
+      if (!activeCode || !payload) return 0;
+      const current = readTvOfflineQueue(activeCode);
+      const next = [
+        ...current,
+        {
+          id: `tvq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          payload,
+          queuedAt: new Date().toISOString(),
+        },
+      ];
+      writeTvOfflineQueue(activeCode, next);
+      setOfflineQueueCount(next.length);
+      return next.length;
+    },
+    [activeCode]
+  );
+
+  const flushTvOfflineQueue = useCallback(async () => {
+    const MAX_TV_OFFLINE_FLUSH_PER_PASS = 15;
+    if (!activeCode || flushingOfflineQueueRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const queued = readTvOfflineQueue(activeCode);
+    if (queued.length === 0) {
+      setOfflineQueueCount(0);
+      return;
+    }
+    flushingOfflineQueueRef.current = true;
+    const batchLimit = Math.min(queued.length, MAX_TV_OFFLINE_FLUSH_PER_PASS);
+    const remaining = [];
+    let haltedEarly = false;
+    for (let i = 0; i < batchLimit; i += 1) {
+      const entry = queued[i];
+      try {
+        const res = await fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry.payload),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body?.ok) {
+          if (body.clock) applyClockPayload(body.clock);
+        } else if (res.status === 429 || res.status >= 500) {
+          remaining.push(...queued.slice(i));
+          haltedEarly = true;
+          break;
+        }
+      } catch {
+        remaining.push(...queued.slice(i));
+        haltedEarly = true;
+        break;
+      }
+    }
+    if (!haltedEarly && queued.length > batchLimit) {
+      remaining.push(...queued.slice(batchLimit));
+    }
+    writeTvOfflineQueue(activeCode, remaining);
+    setOfflineQueueCount(remaining.length);
+    if (remaining.length === 0) {
+      setDirectorStatus('Queued Offline Floor Actions Synced Live To Cloud!');
+    }
+    flushingOfflineQueueRef.current = false;
+  }, [activeCode, applyClockPayload]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeCode) return undefined;
+    setIsOnline(window.navigator?.onLine !== false);
+    setOfflineQueueCount(readTvOfflineQueue(activeCode).length);
+    if (typeof router.query.cobrand === 'string' && router.query.cobrand.trim()) {
+      setCobrandVendorName((prev) => prev || router.query.cobrand.trim());
+    }
+    const onOnline = () => {
+      setIsOnline(true);
+      void flushTvOfflineQueue();
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    const retryTimer = window.setInterval(() => {
+      if (window.navigator?.onLine !== false && readTvOfflineQueue(activeCode).length > 0) {
+        void flushTvOfflineQueue();
+      }
+    }, 10000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.clearInterval(retryTimer);
+    };
+  }, [activeCode, flushTvOfflineQueue, router.query.cobrand]);
+
+  const sendOrQueueClockMutation = useCallback(
+    async (payload) => {
+      const authed = Boolean(
+        payload.leadToken || payload.captureToken || payload.hostPin || payload.assistantPin
+      );
+      if (authed && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const count = enqueueOfflineClockMutation(payload);
+        return { queuedOffline: true, queueCount: count };
+      }
+      try {
+        const res = await fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (authed && res.status >= 500) {
+          const count = enqueueOfflineClockMutation(payload);
+          return { queuedOffline: true, queueCount: count };
+        }
+        const body = await res.json().catch(() => ({}));
+        return { res, body, queuedOffline: false };
+      } catch (err) {
+        if (authed) {
+          const count = enqueueOfflineClockMutation(payload);
+          return { queuedOffline: true, queueCount: count };
+        }
+        throw err;
+      }
+    },
+    [enqueueOfflineClockMutation]
+  );
+
   const handleResolveSeatAction = async (requestId, resolution) => {
     if (!activeCode || !requestId || resolvingReqId) return;
     if (!leadToken.trim() && !hostPin.trim() && !assistantPin.trim()) {
@@ -704,23 +915,25 @@ export default function BigScreenTvSpectatorPage({
     }
     setResolvingReqId(requestId);
     setDirectorStatus('');
+    const reqPayload = {
+      action: 'resolve_seat_action',
+      code: activeCode,
+      tableCode: activeCode,
+      hostPin: hostPin.trim() || undefined,
+      assistantPin: assistantPin.trim() || undefined,
+      leadToken: leadToken.trim() || undefined,
+      captureToken: leadToken.trim() || undefined,
+      requestId,
+      resolution,
+    };
     try {
-      const res = await fetch('/api/growth/clock-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'resolve_seat_action',
-          code: activeCode,
-          tableCode: activeCode,
-          hostPin: hostPin.trim() || undefined,
-          assistantPin: assistantPin.trim() || undefined,
-          leadToken: leadToken.trim() || undefined,
-          captureToken: leadToken.trim() || undefined,
-          requestId,
-          resolution,
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
+      const outcome = await sendOrQueueClockMutation(reqPayload);
+      if (outcome.queuedOffline) {
+        setSeatRequests((prev) => prev.filter((r) => r?.id !== requestId));
+        setDirectorStatus(`Saved Offline (${outcome.queueCount} Queued) - Auto-Syncing On Wi-Fi Reconnect.`);
+        return;
+      }
+      const { res, body } = outcome;
       if (res.ok && body?.ok) {
         persistVerifiedHostPin(hostPin);
         if (body.clock) applyClockPayload(body.clock);
@@ -757,22 +970,32 @@ export default function BigScreenTvSpectatorPage({
     }
     setDirectorBusyAction(actionName);
     setDirectorStatus('');
+    const floorPayload = {
+      action: actionName,
+      code: activeCode,
+      tableCode: activeCode,
+      hostPin: hostPin.trim() || undefined,
+      assistantPin: assistantPin.trim() || undefined,
+      leadToken: leadToken.trim() || undefined,
+      captureToken: leadToken.trim() || undefined,
+      ...extraPayload,
+    };
     try {
-      const res = await fetch('/api/growth/clock-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: actionName,
-          code: activeCode,
-          tableCode: activeCode,
-          hostPin: hostPin.trim() || undefined,
-          assistantPin: assistantPin.trim() || undefined,
-          leadToken: leadToken.trim() || undefined,
-          captureToken: leadToken.trim() || undefined,
-          ...extraPayload,
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
+      const outcome = await sendOrQueueClockMutation(floorPayload);
+      if (outcome.queuedOffline) {
+        if (actionName === 'start_break') {
+          const endsAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          setActiveBreak({ active: true, label: '15-Minute Color-Up Break', durationMinutes: 15, endsAt });
+          setBreakSecondsLeft(900);
+          setClockPaused(true);
+        } else if (actionName === 'end_break') {
+          setActiveBreak(null);
+          setBreakSecondsLeft(0);
+        }
+        setDirectorStatus(`Saved In Offline Queue (${outcome.queueCount}) - Auto-Syncing On Wi-Fi Reconnect.`);
+        return;
+      }
+      const { res, body } = outcome;
       if (res.ok && body?.ok) {
         persistVerifiedHostPin(hostPin);
         if (body.clock) applyClockPayload(body.clock);
@@ -867,20 +1090,22 @@ export default function BigScreenTvSpectatorPage({
     setRescueBroadcasting(true);
     setRescueBroadcastNotice('');
     setDirectorStatus('');
+    const rescuePayload = {
+      tableCode: activeCode,
+      code: activeCode,
+      action: 'announce_rainout_rescue',
+      clubArenaRescueUrl: cleanRescue,
+      captureToken: leadToken.trim() || undefined,
+      leadToken: leadToken.trim() || undefined,
+      hostPin: hostPin.trim() || undefined,
+    };
     try {
-      const res = await fetch('/api/growth/clock-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tableCode: activeCode,
-          code: activeCode,
-          action: 'announce_rainout_rescue',
-          clubArenaRescueUrl: cleanRescue,
-          captureToken: leadToken.trim() || undefined,
-          hostPin: hostPin.trim() || undefined,
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
+      const outcome = await sendOrQueueClockMutation(rescuePayload);
+      if (outcome.queuedOffline) {
+        setRescueBroadcastNotice(`Saved Offline (${outcome.queueCount}) - Auto-Syncing On Reconnect.`);
+        return;
+      }
+      const { res, body } = outcome;
       if (res.ok && body?.ok) {
         pendingQueryRescueUrlRef.current = false;
         persistVerifiedHostPin(hostPin);
@@ -907,6 +1132,100 @@ export default function BigScreenTvSpectatorPage({
       setDirectorStatus('Network Error Broadcasting Online Rescue Table.');
     } finally {
       setRescueBroadcasting(false);
+    }
+  };
+
+  const handleResolveGuestSponsorPledge = async (pledgeId, resolution) => {
+    if (!activeCode || !pledgeId || resolvingSponsorId) return;
+    if (!leadToken.trim() && !hostPin.trim()) {
+      promptHostPinFocus('Enter Primary Host PIN Or Host Token Before Approving Sponsor Signage.');
+      return;
+    }
+    setResolvingSponsorId(pledgeId);
+    setDirectorStatus('');
+    const payload = {
+      action: 'approve_guest_sponsor_pledge',
+      code: activeCode,
+      tableCode: activeCode,
+      pledgeId,
+      resolution,
+      approved: resolution === 'approve',
+      hostPin: hostPin.trim() || undefined,
+      leadToken: leadToken.trim() || undefined,
+      captureToken: leadToken.trim() || undefined,
+    };
+    try {
+      const outcome = await sendOrQueueClockMutation(payload);
+      if (outcome.queuedOffline) {
+        setPendingSponsorPledges((prev) => prev.filter((p) => (p.id || p.pledgeId) !== pledgeId));
+        setDirectorStatus(`Sponsor Decision Queued Offline (${outcome.queueCount}) - Auto-Syncing On Reconnect.`);
+        return;
+      }
+      const { res, body } = outcome;
+      if (res.ok && body?.ok) {
+        persistVerifiedHostPin(hostPin);
+        if (body.clock) applyClockPayload(body.clock);
+        setPendingSponsorPledges((prev) => prev.filter((p) => (p.id || p.pledgeId) !== pledgeId));
+        setDirectorStatus(
+          resolution === 'approve'
+            ? 'Guest Sponsor Approved & Added To Live TV Ticker!'
+            : 'Guest Sponsor Application Dismissed.'
+        );
+      } else {
+        setDirectorStatus(body?.error || 'Provide Valid Host Token Or Host PIN To Approve Sponsor Pledges.');
+        setDirectorControlsOpen(true);
+      }
+    } catch {
+      setDirectorStatus('Network Error Resolving Guest Sponsor Pledge.');
+    } finally {
+      setResolvingSponsorId('');
+    }
+  };
+
+  const handlePublishOnlineWarmupClub = async () => {
+    const defaultWarmup = `https://smarter.poker/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(
+      activeCode
+    )}&title=${encodeURIComponent(eventTitle)}`;
+    const cleanWarmup = (onlineWarmupClubUrl || defaultWarmup).trim();
+    if (!activeCode || !cleanWarmup || onlineWarmupPublishing) return;
+    if (!leadToken.trim() && !hostPin.trim()) {
+      promptHostPinFocus('Enter Primary Host PIN Or Host Token Before Publishing Online Warmup Club.');
+      return;
+    }
+    setOnlineWarmupPublishing(true);
+    setOnlineWarmupNotice('');
+    setDirectorStatus('');
+    const payload = {
+      action: 'announce_online_warmup_club',
+      code: activeCode,
+      tableCode: activeCode,
+      onlineWarmupClubUrl: cleanWarmup,
+      online_warmup_club_url: cleanWarmup,
+      captureToken: leadToken.trim() || undefined,
+      leadToken: leadToken.trim() || undefined,
+      hostPin: hostPin.trim() || undefined,
+    };
+    try {
+      const outcome = await sendOrQueueClockMutation(payload);
+      if (outcome.queuedOffline) {
+        setOnlineWarmupNotice(`Saved Offline (${outcome.queueCount}) - Auto-Syncing On Reconnect.`);
+        return;
+      }
+      const { res, body } = outcome;
+      if (res.ok && body?.ok) {
+        persistVerifiedHostPin(hostPin);
+        if (body.clock) applyClockPayload(body.clock);
+        setOnlineWarmupClubUrl(cleanWarmup);
+        setOnlineWarmupNotice('Year-Round Online Warmup Club Published Live!');
+        setDirectorStatus('Year-Round Online Warmup Club Published Live!');
+      } else {
+        setDirectorStatus(body?.error || 'Provide Valid Host Token Or Host PIN To Publish Warmup Club.');
+        setDirectorControlsOpen(true);
+      }
+    } catch {
+      setDirectorStatus('Network Error Publishing Online Warmup Club.');
+    } finally {
+      setOnlineWarmupPublishing(false);
     }
   };
 
@@ -1495,12 +1814,47 @@ export default function BigScreenTvSpectatorPage({
                 {eventTitle}
               </h1>
               <div style={{ fontSize: '14px', color: '#94a3b8', fontWeight: 700 }}>
-                {`${hostName} | ${clockPaused ? 'Clock Paused / Ready' : 'Live Sync Active'}`}
+                {cobrandVendorName
+                  ? `Powered By ${cobrandVendorName} x Smarter.Poker | ${clockPaused ? 'Clock Paused / Ready' : 'Live Sync Active'}`
+                  : `${hostName} | ${clockPaused ? 'Clock Paused / Ready' : 'Live Sync Active'}`}
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {offlineQueueCount > 0 || !isOnline ? (
+              <span
+                role="status"
+                data-testid="tv-offline-queue-pill"
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  background: '#0c192e',
+                  border: '1.5px solid #38bdf8',
+                  color: '#f8fafc',
+                  fontSize: '12.5px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Offline Queue (${offlineQueueCount} Saved Locally - Auto-Syncing On Wi-Fi Reconnect)`}
+              </span>
+            ) : (
+              <span
+                role="status"
+                data-testid="tv-live-cloud-sync-pill"
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  color: '#34d399',
+                  fontSize: '12.5px',
+                  fontWeight: 900,
+                }}
+              >
+                Live Cloud Sync Active
+              </span>
+            )}
             {rebuysCount > 0 ? (
               <span
                 style={{
@@ -1900,8 +2254,8 @@ export default function BigScreenTvSpectatorPage({
           </section>
         ) : null}
 
-        {/* PENDING SEAT REBUY & BOUNTY REQUESTS + HOST DIRECTOR CONTROLS */}
-        {(pendingSeatRequests.length > 0 || directorControlsOpen) ? (
+        {/* PENDING SEAT REBUY, BOUNTY & GUEST SPONSOR REQUESTS + HOST DIRECTOR CONTROLS */}
+        {(pendingSeatRequests.length > 0 || (hasHostAuthCredentials && pendingSponsorPledges.length > 0) || directorControlsOpen) ? (
           <section
             aria-label="Pending Seat Rebuy And Bounty Requests"
             className="tv-no-print"
@@ -2404,6 +2758,65 @@ export default function BigScreenTvSpectatorPage({
                     </span>
                   ) : null}
                 </div>
+
+                {/* #12: PUBLISH YEAR-ROUND ONLINE WARMUP CLUB BAR */}
+                <div
+                  data-testid="tv-online-warmup-publish-bar"
+                  style={{
+                    width: '100%',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                    gap: '8px',
+                    alignItems: 'center',
+                    paddingTop: '10px',
+                    borderTop: '1px solid rgba(148, 184, 224, 0.16)',
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={onlineWarmupClubUrl}
+                    onChange={(e) => setOnlineWarmupClubUrl(e.target.value)}
+                    placeholder={`https://smarter.poker/hub/club-arena/?warmup=1&auto=1&table=${activeCode}`}
+                    aria-label="Year-Round Online Warmup Club URL"
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.42)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={onlineWarmupPublishing}
+                    onClick={() => void handlePublishOnlineWarmupClub()}
+                    data-testid="publish-online-warmup-club-btn"
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13px',
+                      cursor: onlineWarmupPublishing ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {onlineWarmupPublishing
+                      ? 'Publishing Warmup Club...'
+                      : 'Publish Year-Round Online Warmup Club'}
+                  </button>
+                  {onlineWarmupNotice ? (
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
+                      {onlineWarmupNotice}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
@@ -2497,6 +2910,100 @@ export default function BigScreenTvSpectatorPage({
                 })}
               </div>
             )}
+
+            {/* #11: PENDING GUEST SPONSOR & PRIZE PLEDGE APPROVAL QUEUE */}
+            {pendingSponsorPledges.length > 0 ? (
+              <div
+                data-testid="tv-pending-sponsor-pledges-queue"
+                style={{
+                  marginTop: '10px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid rgba(148, 184, 224, 0.2)',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  {`Pending Guest Sponsor & Prize Applications (${pendingSponsorPledges.length})`}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '10px' }}>
+                  {pendingSponsorPledges.map((pledge, idx) => {
+                    const pId = pledge.id || pledge.pledgeId || `sp_${idx}`;
+                    const brand =
+                      pledge.companyName ||
+                      pledge.businessName ||
+                      pledge.sponsorName ||
+                      pledge.displayName ||
+                      'Community Sponsor';
+                    const detail =
+                      pledge.prizeDescription ||
+                      pledge.prize_description ||
+                      (pledge.pledgeDollars ? `$${Number(pledge.pledgeDollars).toLocaleString()} Sponsorship` : 'Table Sponsorship');
+                    return (
+                      <div
+                        key={pId}
+                        style={{
+                          background: '#060d1a',
+                          border: '1px solid rgba(16, 185, 129, 0.42)',
+                          borderRadius: '12px',
+                          padding: '12px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '10px',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '15px', fontWeight: 900, color: '#f8fafc' }}>{brand}</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#38bdf8', marginTop: '2px' }}>
+                            {detail}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button
+                            type="button"
+                            disabled={resolvingSponsorId === pId}
+                            onClick={() => void handleResolveGuestSponsorPledge(pId, 'approve')}
+                            style={{
+                              minHeight: '44px',
+                              padding: '0 14px',
+                              borderRadius: '9px',
+                              border: 'none',
+                              background: '#10b981',
+                              color: '#060d1a',
+                              fontWeight: 900,
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Approve To TV Ticker
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resolvingSponsorId === pId}
+                            onClick={() => void handleResolveGuestSponsorPledge(pId, 'dismiss')}
+                            style={{
+                              minHeight: '44px',
+                              padding: '0 12px',
+                              borderRadius: '9px',
+                              border: '1px solid rgba(148, 184, 224, 0.28)',
+                              background: '#081121',
+                              color: '#cbd5e1',
+                              fontWeight: 800,
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : null}
 
@@ -3090,7 +3597,9 @@ export default function BigScreenTvSpectatorPage({
               textDecoration: 'none',
             }}
           >
-            Powered By Smarter.Poker - No-Cost Smart TV Blind Clocks &amp; Seat Check-In
+            {cobrandVendorName
+              ? `Powered By ${cobrandVendorName} x Smarter.Poker`
+              : 'Powered By Smarter.Poker - No-Cost Smart TV Blind Clocks & Seat Check-In'}
           </a>
         </footer>
       </div>

@@ -990,6 +990,102 @@ export default function SessionRecapClient({
         )}
       </section>
 
+      {/* VIRAL CONVERSION CARDS: PRACTICE AGAINST AI HORSES & CLONE LIVE CLOCK (#12 & #13) */}
+      <section
+        data-testid="recap-warmup-and-clone-cards"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+          gap: '14px',
+        }}
+      >
+        <div
+          style={{
+            background: '#081526',
+            border: '1.5px solid rgba(56, 189, 248, 0.45)',
+            borderRadius: '16px',
+            padding: '18px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+              Year-Round Online Practice Club
+            </div>
+            <h2 style={{ margin: '4px 0 6px', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+              {"Practice Tonight's Blinds Against AI Horses In Club Arena"}
+            </h2>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+              Sharpen Final-Table ICM And Short-Stack Spots Online Against AI Horses Before Next Session Night.
+            </p>
+          </div>
+          <a
+            href={`/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(code)}&title=${encodeURIComponent(eventTitle)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '46px',
+              padding: '0 16px',
+              borderRadius: '11px',
+              background: '#1d4ed8',
+              color: '#f8fafc',
+              fontWeight: 900,
+              fontSize: '13.5px',
+              textDecoration: 'none',
+            }}
+          >
+            {"Practice Tonight's Blinds Against AI Horses In Club Arena"}
+          </a>
+        </div>
+
+        <div
+          style={{
+            background: '#081526',
+            border: '1.5px solid rgba(16, 185, 129, 0.45)',
+            borderRadius: '16px',
+            padding: '18px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              1-Click Viral Host Cloning
+            </div>
+            <h2 style={{ margin: '4px 0 6px', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+              Run This Same Live Clock At Your Own Home Game
+            </h2>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+              Launch Your Own 4K Smart-TV Blind Clock, Door QR Check-In, And Automatic Podium Recaps In 60 Seconds.
+            </p>
+          </div>
+          <Link
+            href={`/start/home-game?ref=${encodeURIComponent(code)}&title=My%20Home%20Game`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '46px',
+              padding: '0 16px',
+              borderRadius: '11px',
+              background: '#10b981',
+              color: '#060d1a',
+              fontWeight: 900,
+              fontSize: '13.5px',
+              textDecoration: 'none',
+            }}
+          >
+            Run This Same Live Clock At Your Own Home Game
+          </Link>
+        </div>
+      </section>
+
       {/* PROMINENT VIRAL FOOTER CTA */}
       <footer
         data-testid="recap-viral-footer-cta"

@@ -33,6 +33,7 @@ import TournamentValueBadges from '../../src/components/poker-near-me/Tournament
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
+import ThinGeoDemandCaptureCard from '../../src/components/growth/ThinGeoDemandCaptureCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import TournamentFormatSelect from '../../src/components/poker-near-me/TournamentFormatSelect';
@@ -1026,6 +1027,10 @@ export default function DailyTournaments() {
         }
         return list;
     }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, viewerNow, smartSearchParsed, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
+    const filteredTournaments = sortedTournaments;
+    const activeDemandStateCode = selectedState?.abbr || smartSearchParsed?.stateCode || '';
+    const activeDemandStateName = selectedState?.name || (activeDemandStateCode && US_STATES_BY_CODE[activeDemandStateCode]) || '';
+    const activeDemandCity = filteredTournaments[0]?.city || '';
 
     useEffect(() => {
         setVisibleCount(60);
@@ -1881,6 +1886,14 @@ export default function DailyTournaments() {
                                     </div>
                                 )}
                             </>
+                        )}
+                        {!loading && filteredTournaments.length <= 2 && (!error || offlineDailyFallback) && (
+                            <ThinGeoDemandCaptureCard
+                                stateCode={activeDemandStateCode}
+                                stateName={activeDemandStateName}
+                                city={activeDemandCity}
+                                resultCount={filteredTournaments.length}
+                            />
                         )}
                     </div>
 

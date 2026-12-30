@@ -3819,6 +3819,16 @@ const nextConfig = {
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/guides/charity-poker-by-state/:state?format=md',
         },
+        {
+          source: '/club-commander/demo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/club-commander/demo?format=md',
+        },
+        {
+          source: '/partner/:code',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/partner/:code?format=md',
+        },
       ],
       afterFiles: [
         /* Clean Root OpenAPI & Knowledge Graph Aliases for AI crawlers */
@@ -4521,6 +4531,10 @@ const nextConfig = {
           destination: '/:growthDyn/:slug?format=md',
         },
         {
+          source: '/partner/:code.md',
+          destination: '/partner/:code?format=md',
+        },
+        {
           source: '/:growthRoot(charity|leagues).md',
           destination: '/:growthRoot?format=md',
         },
@@ -4887,6 +4901,10 @@ const nextConfig = {
         {
           source: '/club-commander/cities/:city.md',
           destination: '/club-commander/cities/:city?format=md',
+        },
+        {
+          source: '/club-commander/demo.md',
+          destination: '/club-commander/demo?format=md',
         },
         {
           source: '/club-commander/:slug.md',

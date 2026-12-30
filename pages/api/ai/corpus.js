@@ -12,7 +12,7 @@ import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
  * - /llms-rules.txt -> /api/ai/corpus?topic=rules
  *
  * Serves structured JSON or <20KB high-density Markdown summaries of Smarter.Poker's
- * 15 free platform verticals, 52 interactive calculators, 89 zero-auth MCP tools,
+ * 15 free platform verticals, 52 interactive calculators, 90 zero-auth MCP tools,
  * 44 streamer bot commands, live venue directory, GTO curriculum, and rules.
  *
  * House style: Title Case, zero em dashes.
