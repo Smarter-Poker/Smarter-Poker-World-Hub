@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 /**
  * GET /api/club-arena/shop-analytics?clubId=...&days=30
  * ═══════════════════════════════════════════════════════════════════════════
@@ -323,7 +324,8 @@ export default async function handler(req, res) {
         }
 
         const topItems = [...byItem.values()].sort((a, b) => b.netRevenue - a.netRevenue).slice(0, 20);
-        const topBuyers = [...byBuyer.values()].sort((a, b) => b.netSpent - a.netSpent).slice(0, 20);
+        const listed = await listedPlayerMap(getSupabase(), [...byBuyer.keys()]);
+        const topBuyers = [...byBuyer.values()].filter(b => listed.has(b.userId)).sort((a, b) => b.netSpent - a.netSpent).slice(0, 20);
 
         // Attach display names for the leaderboard without leaking emails.
         if (topBuyers.length > 0) {

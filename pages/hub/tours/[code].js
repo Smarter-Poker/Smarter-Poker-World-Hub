@@ -825,6 +825,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
       <main id="main-content" className="tour-page" data-pnm-secondary-foundation="interaction-v1">
         {!loading && !error && typeof FestivalBudgetEstimator === 'function' && (
           <FestivalBudgetEstimator
+            currency={inferCurrencyForEvent(tour || {})}
             events={events}
             metadata={{
               mainEventBuyin: facts?.mainEvent,

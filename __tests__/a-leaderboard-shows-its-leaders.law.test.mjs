@@ -7,9 +7,7 @@
 // fields the page already shows.
 //
 // Deliberately left alone:
-// - /hub/trivia/leaderboard reads trivia_scores in the browser with the anon
-//   key, and the anon role sees zero rows (content-range */0 on 2026-09-22),
-//   so a signed-out visitor sees "No Scores Yet" today. Nothing public to seed.
+// - /hub/trivia/leaderboard reads a separate filtered service endpoint.
 // - /hub/preflop-charts/leaderboard re-exports the memory-games page, which
 //   deliberately shows no rankings while verified matchmaking is prepared.
 import assert from 'node:assert/strict';
@@ -27,6 +25,8 @@ const page = readFileSync(new URL('../pages/hub/training/leaderboard.js', import
 
 test('the training leaderboard fetches its default board on the server', () => {
   assert.match(page, /export async function getServerSideProps/);
+  assert.match(page, /res\.setHeader\('Cache-Control', 'private, no-store'\)/);
+  assert.doesNotMatch(page, /s-maxage|stale-while-revalidate/);
   assert.match(page, /await fetchPublicTrainingLeaderboardSeed\(requestOrigin\(req\)\)/);
   assert.match(page, /return \{ props: \{ seed \} \}/);
 });

@@ -227,14 +227,14 @@ export default async function handler(req, res) {
             .order('created_at', { ascending: false })
             .limit(15),
           supabase
-            .from('training_pvp_ratings')
+            .from('hub_listed_training_pvp_ratings')
             .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb, updated_at')
             .order('elo_rating', { ascending: false })
             .order('wins', { ascending: false })
             .limit(25),
           user?.id
             ? supabase
-              .from('training_pvp_ratings')
+              .from('hub_listed_training_pvp_ratings')
               .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb')
               .eq('user_id', user.id)
               .limit(1)
@@ -279,7 +279,7 @@ export default async function handler(req, res) {
       const profileIds = [...profileIdSet].slice(0, 100);
       if (profileIds.length > 0) {
         const { data: profileRows, error: profileErr } = await supabase
-          .from('profiles')
+          .from('hub_listed_profiles')
           .select('id, username, avatar_url')
           // in-list: bounded to <= 100 distinct players from paginated match rows
           .in('id', profileIds.slice(0, 100))
@@ -294,7 +294,7 @@ export default async function handler(req, res) {
         }
       }
 
-      const openRooms = rawOpenRooms.map((r) => {
+      const openRooms = rawOpenRooms.filter(r => profileMap.has(r.challenger_id)).map((r) => {
         const prof = profileMap.get(String(r.challenger_id || '')) || null;
         return {
           ...r,
@@ -303,7 +303,7 @@ export default async function handler(req, res) {
         };
       });
 
-      const leaderboard = rawLeaderboard.map((r) => {
+      const leaderboard = rawLeaderboard.filter(r => profileMap.has(r.user_id)).map((r) => {
         const prof = profileMap.get(String(r.user_id || '')) || null;
         return {
           ...r,
@@ -312,7 +312,7 @@ export default async function handler(req, res) {
         };
       });
 
-      const myMatches = rawMyMatches.map((r) => {
+      const myMatches = rawMyMatches.filter(r => profileMap.has(r.challenger_id) && (!r.opponent_id || profileMap.has(r.opponent_id))).map((r) => {
         const cProf = profileMap.get(String(r.challenger_id || '')) || null;
         const oProf = profileMap.get(String(r.opponent_id || '')) || null;
         return {
@@ -325,11 +325,11 @@ export default async function handler(req, res) {
       });
 
       if (!user?.id) {
-        res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'public, no-store');
         if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       }
 
-      // A signed-out answer is public and CDN-cached, and it carried every
+      // A signed-out answer is public, and it carried every
       // listed player's account id (open-room hosts and the top 25 ratings)
       // next to their username (2026-12-10, WH-D6). The lobby page uses those
       // ids only to tell a signed-in viewer which room is their own, so a

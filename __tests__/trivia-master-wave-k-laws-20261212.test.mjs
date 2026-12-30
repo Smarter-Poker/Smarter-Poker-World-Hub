@@ -91,7 +91,7 @@ test('Trivia bounded IN exemptions retain the 25-question Coach Deck schema and 
   const deck = { id: boundaryIds[0], slug: 'boundary-deck', question_ids: boundaryIds.slice(0, 25), is_public: true };
   const db = boundedQueryDb(({ table }) => table === 'trivia_coach_decks'
     ? { data: deck, error: null }
-    : table === 'trivia_coach_deck_attempts' ? { data: [], error: null } : boundaryFailure);
+    : table === 'hub_listed_trivia_coach_deck_attempts' ? { data: [], error: null } : boundaryFailure);
   let res = await runBoundedQueryRoute('coach-decks', db, {
     body: { action: 'create', title: 'Boundary Deck', questionIds: boundaryIds.slice(0, 26) },
   });

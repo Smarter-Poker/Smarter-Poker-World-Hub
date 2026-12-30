@@ -48,7 +48,7 @@ import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // page renders the default board from it. The browser still owns refresh,
 // timeframes and categories.
 export async function getServerSideProps({ req, res }) {
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'private, no-store');
   const seed = await fetchPublicTrainingLeaderboardSeed(requestOrigin(req));
   return { props: { seed } };
 }

@@ -72,11 +72,15 @@ test('settings sync distinguishes clean, pending and conflicting device copies',
 test('leaderboard exposes compatible solo boards and stable official tournament results', () => {
   const source = read('pages/hub/trivia/leaderboard.js');
   assert.doesNotMatch(source, /id:\s*['"]all['"]\s*,\s*label:\s*['"]All Modes/);
-  assert.match(source, /\.eq\('server_verified', true\)/);
-  assert.match(source, /\.eq\('mode', mode\)/);
-  assert.match(source, /triviaPeriodStart\(period, today\)/);
-  assert.match(source, /\.gte\('play_date', periodStart\)/);
-  assert.match(source, /rankComparableTriviaScores/);
+  const server = read('pages/api/trivia/leaderboard.js');
+  assert.doesNotMatch(source, /\.from\('trivia_scores'\)/);
+  assert.match(source, /\/api\/trivia\/leaderboard/);
+  assert.match(server, /\.from\('hub_listed_trivia_scores'\)/);
+  assert.match(server, /\.eq\('server_verified', true\)/);
+  assert.match(server, /\.eq\('mode', mode\)/);
+  assert.match(server, /triviaPeriodStart\(period, today\)/);
+  assert.match(server, /\.gte\('play_date', periodStartDate\)/);
+  assert.match(server, /trivia_mode_leaderboard_v1/);
   assert.match(source, /Equal Scores Share A Rank/);
   assert.match(source, /Your Rank/);
   assert.match(source, /Previous/);
@@ -292,13 +296,13 @@ test('desktop layouts are distinct while mobile tables and settings stay semanti
 test('paged verified-score reads use an immutable total order', () => {
   for (const [file, primaryOrder] of [
     ['pages/hub/trivia/stats.js', "order('play_date', { ascending: false })"],
-    ['pages/hub/trivia/leaderboard.js', "order('score', { ascending: false })"],
+    ['pages/api/trivia/leaderboard.js', "order('score', { ascending: false })"],
   ]) {
     const source = read(file);
     assert.match(source, /\.select\('id, /, `${file} must select its immutable row id`);
     assert.ok(source.indexOf(primaryOrder) >= 0, `${file} must retain its primary ranking order`);
     assert.ok(
-      source.indexOf("order('id', { ascending: true })") > source.indexOf(primaryOrder),
+      source.indexOf("order('id', { ascending: true })", source.indexOf(primaryOrder)) > source.indexOf(primaryOrder),
       `${file} must break page-boundary ties by immutable id`,
     );
   }

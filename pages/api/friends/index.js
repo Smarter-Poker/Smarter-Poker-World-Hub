@@ -36,8 +36,8 @@ export default async function handler(req, res) {
     const userId = localUser.id;
 
     if (req.method === 'GET') {
-      // Friends data is private per-user — safe to cache briefly in browser only
-      res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+      // A deleted account must not survive a new search in a cached list.
+      res.setHeader('Cache-Control', 'private, no-store');
       const { action = 'list' } = req.query;
 
       // ═══ STATUS: relationship between the caller and ONE other user ═══
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
         const safeQ = q.replace(/[^a-zA-Z0-9\s\-_']/g, '');
         if (!safeQ) return res.status(200).json({ success: true, data: [] });
         const { data, error } = await getSupabase()
-          .from('profiles')
+          .from('hub_listed_profiles')
           .select('id, username, display_name, avatar_url, favorite_game, is_vip, is_online')
           // A stranger is found by the names they chose to show - never by
           // their legal name (owner-only since 2026-09-30, profileColumns.js).
@@ -141,7 +141,7 @@ export default async function handler(req, res) {
             const batch = await Promise.all(
               chunks.slice(i, i + parallel).map(async (chunk) => {
                 const { data, error } = await getSupabase()
-                  .from('profiles')
+                  .from('hub_listed_profiles')
                   .select(fields)
                   .in('id', chunk);
                 if (error) throw error;
@@ -215,7 +215,7 @@ export default async function handler(req, res) {
             const requesterProfiles = await resolveFriendIds(requesterIds, 'id, username, display_name, avatar_url');
             const profileMap = {};
             requesterProfiles.forEach(p => { profileMap[p.id] = p; });
-            incomingRequests = incomingRaw.map(r => ({
+            incomingRequests = incomingRaw.filter(r => profileMap[r.user_id]).map(r => ({
               id: r.id,
               user_id: r.user_id,
               requester: profileMap[r.user_id] || null,
@@ -241,7 +241,8 @@ export default async function handler(req, res) {
           ]);
           const followingIds = followingRaw.map(f => f.following_id);
           const followerIds = followerRaw.map(f => f.follower_id);
-          const [following, followers] = await Promise.all([
+          const [following, followers, pendingProfiles] = await Promise.all([
+            resolveFriendIds((outgoingRequests || []).map(r => r.friend_id), 'id'),
             resolveFriendIds(followingIds, fullFields),
             resolveFriendIds(followerIds, fullFields),
           ]);
@@ -253,7 +254,7 @@ export default async function handler(req, res) {
           ];
 
           let suggestionsQuery = getSupabase()
-            .from('profiles')
+            .from('hub_listed_profiles')
             .select(fullFields)
             .neq('id', userId)
             .order('is_online', { ascending: false, nullsLast: true })
@@ -271,13 +272,13 @@ export default async function handler(req, res) {
             success: true,
             data: {
               friends,
-              friendIds: allFriendIds,
+              friendIds: friends.map(p => p.id),
               friendRequests: incomingRequests,
-              pendingOutgoing: outgoingRequests || [],
+              pendingOutgoing: pendingProfiles.map(p => ({ friend_id: p.id })),
               following,
-              followingIds,
+              followingIds: following.map(p => p.id),
               followers,
-              followerIds,
+              followerIds: followers.map(p => p.id),
               suggestions: filteredSuggestions,
             }
           });

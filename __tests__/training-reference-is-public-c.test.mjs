@@ -306,7 +306,7 @@ test('tournaments: anonymous list and standings omit viewer fields and raw user 
   assert.equal(Object.hasOwn(list.body, 'userEntries'), false);
   assert.equal(Object.hasOwn(list.body.tournaments[0], 'created_by'), false);
   assert.equal(
-    calls.some((call) => call.table === 'training_tournament_entries'),
+    calls.some((call) => ['training_tournament_entries', 'hub_listed_training_tournament_entries'].includes(call.table)),
     false,
     'an anonymous list must not read anybody\'s entries',
   );

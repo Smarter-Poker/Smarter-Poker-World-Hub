@@ -265,14 +265,14 @@ export default async function handler(req, res) {
 
               // Resolve names
               const { data: profiles } = await getSupabase()
-                  .from('profiles')
+                  .from('hub_listed_profiles')
                   .select('id, display_name, username')
                   .in('id', agentIds);
 
               const nameMap = {};
               for (const p of (profiles || [])) nameMap[p.id] = p.display_name || p.username || p.id.substring(0, 8);
 
-              const leaderboard = (agents || []).map(a => ({
+              const leaderboard = (agents || []).filter(a => nameMap[a.user_id]).map(a => ({
                   agentId: a.user_id,
                   name: nameMap[a.user_id] || a.user_id.substring(0, 8),
                   commissionRate: a.commission_rate,

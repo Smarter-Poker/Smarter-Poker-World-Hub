@@ -283,20 +283,27 @@ test('streak and badges answer only the signed-in caller, from the JWT', async (
 
 test('the venue leaderboard never returns a user id and names only the caller and their friends', async () => {
   const leaderboardModule = await import('../src/lib/poker-near-me/checkinLeaderboard.mjs');
+  const listedPlayers = await import('../src/lib/server/listedPlayers.mjs');
+  const stranger = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const friend = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const rows = [
-    { user_id: 'stranger', user_name: 'Real Name One' },
-    { user_id: 'stranger', user_name: 'Real Name One' },
-    { user_id: 'friend', user_name: 'Pat Friend' },
+    { user_id: stranger, user_name: 'Real Name One' },
+    { user_id: stranger, user_name: 'Real Name One' },
+    { user_id: friend, user_name: 'Pat Friend' },
   ];
   const venueCheckins = (modules) => {
     const db = modules['../../../../src/lib/supabaseServerClient'].createClient();
     const from = db.from.bind(db);
     db.from = (table) => {
       const b = from(table);
+      if (table === 'hub_listed_profiles') {
+        const players = [{ id: friend, username: 'pat', display_name: 'Pat' }, { id: stranger }];
+        b.in = (_, ids) => Promise.resolve({ data: players.filter(p => ids.includes(p.id)), error: null });
+      }
       if (table === 'venue_checkins') b.limit = () => Promise.resolve({ data: rows, error: null });
       return b;
     };
-    return { ...modules, '../../../../src/lib/supabaseServerClient': { createClient: () => db } };
+    return { ...modules, '../../../../src/lib/server/listedPlayers.mjs': listedPlayers, '../../../../src/lib/supabaseServerClient': { createClient: () => db } };
   };
 
   // Anonymous.
@@ -313,7 +320,7 @@ test('the venue leaderboard never returns a user id and names only the caller an
 
   // Signed in with "friend" as an accepted friend.
   route = compile('pages/api/poker/checkins/leaderboard.js', {
-    ...venueCheckins(checkinModules({ user: 'caller', friends: [{ user_id: 'caller', friend_id: 'friend' }] })),
+    ...venueCheckins(checkinModules({ user: 'caller', friends: [{ user_id: 'caller', friend_id: friend }] })),
     '../../../../src/lib/poker-near-me/checkinLeaderboard.mjs': leaderboardModule,
   });
   res = response();
