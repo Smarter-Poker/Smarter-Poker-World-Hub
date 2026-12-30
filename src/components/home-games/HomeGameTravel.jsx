@@ -9,9 +9,13 @@ export default function HomeGameTravel({ filters, prefs, onApply, onClear, onSav
   const [prompt, setPrompt] = useState('');
   const [draft, setDraft] = useState({ ...empty, ...filters, open: !!prefs.open, beginners: prefs.style === 'beginners' });
   const [note, setNote] = useState('');
+  const edit = (key, value) => {
+    setNote('');
+    setDraft(previous => ({ ...previous, [key]: value }));
+  };
   const field = key => ({
     value: draft[key],
-    onChange: e => { setNote(''); setDraft({ ...draft, [key]: e.target.value }); },
+    onChange: e => edit(key, e.target.value),
   });
   function fill(e) {
     e.preventDefault();
@@ -70,8 +74,8 @@ export default function HomeGameTravel({ filters, prefs, onApply, onClear, onSav
           </select></LobbyPodField>
         </div>
         <LobbyPodField label="Blinds (Optional)"><input {...field('tripStakes')} placeholder="$1/$2" maxLength={24} /></LobbyPodField>
-        <label className="min-h-[44px]"><input type="checkbox" checked={!!draft.open} onChange={e => setDraft({ ...draft, open: e.target.checked })} /> Open Seats Only</label>
-        <label className="min-h-[44px]"><input type="checkbox" checked={!!draft.beginners} onChange={e => setDraft({ ...draft, beginners: e.target.checked })} /> Beginner Friendly</label>
+        <label className="min-h-[44px]"><input type="checkbox" checked={!!draft.open} onChange={e => edit('open', e.target.checked)} /> Open Seats Only</label>
+        <label className="min-h-[44px]"><input type="checkbox" checked={!!draft.beginners} onChange={e => edit('beginners', e.target.checked)} /> Beginner Friendly</label>
         <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">{draft.tripCity ? 'Find Trip Games' : 'Find Games'}</LobbyPodAction></div>
       </form>
     </details>

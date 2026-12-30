@@ -1,3 +1,4 @@
+import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
@@ -221,7 +222,8 @@ function Directory({ defaultState }) {
     <form className="grid min-w-0 gap-3" onSubmit={search}>
       <div className="pnm-lobby-pod__field-row">
         <LobbyPodField label="City" icon="search">
-          <input type="search" value={city} maxLength={60} placeholder="Any City" onChange={e => setCity(e.target.value)} />
+          <input type="search" autoComplete="off" spellCheck={false} className="text-base"
+            onKeyDown={event => handleSearchInputEscape(event, city, setCity)} value={city} maxLength={60} placeholder="Any City" onChange={e => setCity(e.target.value)} />
         </LobbyPodField>
         <LobbyPodField label="State" icon="filter">
           <select value={state} onChange={e => setState(e.target.value)}>
@@ -240,9 +242,9 @@ function Directory({ defaultState }) {
       {reply.rows.map(row => <ListingCard key={row.id} row={row} />)}
     </>}
     <div className="pnm-lobby-pod__actions">
-      {filters.offset > 0 && <LobbyPodAction variant="secondary" onClick={() => setFilters({ ...filters, offset: filters.offset - PAGE_SIZE })}>Previous Page</LobbyPodAction>}
+      {filters.offset > 0 && <LobbyPodAction variant="secondary" onClick={() => setFilters(previous => ({ ...previous, offset: Math.max(0, previous.offset - PAGE_SIZE) }))}>Previous Page</LobbyPodAction>}
       {reply?.more && filters.offset >= 5000 && <p>Choose A City Or State To Narrow Your Search.</p>}
-      {reply?.more && filters.offset < 5000 && <LobbyPodAction onClick={() => setFilters({ ...filters, offset: filters.offset + PAGE_SIZE })}>Next Page</LobbyPodAction>}
+      {reply?.more && filters.offset < 5000 && <LobbyPodAction onClick={() => setFilters(previous => ({ ...previous, offset: Math.min(5000, previous.offset + PAGE_SIZE) }))}>Next Page</LobbyPodAction>}
     </div>
   </div>;
 }

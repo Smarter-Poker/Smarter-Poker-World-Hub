@@ -554,6 +554,7 @@ export default function PersonalAssistantPage() {
                         </p>
                         <div className={styles.featureActions}>
                           <Link
+                            prefetch={false}
                             href="/hub/personal-assistant/sandbox"
                             className={styles.featureCtaSecondary}
                             onClick={(event) => {
@@ -750,7 +751,7 @@ export default function PersonalAssistantPage() {
                     <Link href="/hub/personal-assistant/review" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
                       Open Review My Play
                     </Link>
-                    <Link href="/hub/personal-assistant/sandbox" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                    <Link prefetch={false} href="/hub/personal-assistant/sandbox" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
                       Open Virtual Sandbox
                     </Link>
                     <Link href="/hub/personal-assistant/leaks" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
