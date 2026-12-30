@@ -7,6 +7,7 @@ import {
 } from '../src/lib/store/vipIntroOffer.mjs';
 import {
   VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
   isConcurrentStripeReplayError,
   isStripeIdempotencyParamMismatch,
@@ -110,10 +111,89 @@ test('LAW: create-checkout-session wires truthful Retry-After, first-party refus
   assert.match(src, /Recovered orphaned initializing VIP subscription claim/);
   assert.match(src, /Preserving initializing VIP subscription claim after ambiguous Stripe create failure/);
 
-  // 4. Stale Stripe idempotency parameter-mismatch & expired-replay recovery
-  assert.match(src, /isStripeIdempotencyParamMismatch\(firstCreateError\)/);
-  assert.match(src, /session\?\.status === 'expired'/);
-  assert.match(src, /Recovering from stale Stripe idempotency parameter mismatch with zero open VIP sessions/);
+  // 4. Stale Stripe idempotency parameter-mismatch & expired-replay recovery across all checkout rails
+  assert.match(src, /createStripeCheckoutSessionWithIdempotencyRecovery\(/);
+  assert.match(src, /canRecoverStaleKey/);
+  assert.match(src, /Recovering from stale Stripe idempotency parameter mismatch/);
+});
+
+test('Stripe 24h idempotency simulator: recovers from expires_at drift and expired replays, never from concurrent 409 replays', async () => {
+  const stripeStore = new Map();
+  let seq = 0;
+  const fakeStripeCreate = async (config, opts) => {
+    const key = opts?.idempotencyKey;
+    const serialized = JSON.stringify(config);
+    if (key && stripeStore.has(key)) {
+      const prior = stripeStore.get(key);
+      if (prior.inFlight) {
+        const err = new Error('There is currently another in-progress request using this idempotent key.');
+        err.type = 'StripeIdempotencyError';
+        err.statusCode = 409;
+        err.code = 'idempotency_key_in_use';
+        throw err;
+      }
+      if (prior.serialized !== serialized) {
+        const err = new Error('Keys for idempotent requests can only be used with the same parameters they were first used with.');
+        err.type = 'StripeIdempotencyError';
+        err.statusCode = 400;
+        throw err;
+      }
+      return prior.session;
+    }
+    const session = { id: `cs_sim_${++seq}`, status: 'open', url: `https://checkout.stripe.com/c/pay/cs_sim_${seq}` };
+    if (key) stripeStore.set(key, { serialized, session, inFlight: false });
+    return session;
+  };
+
+  const baseKey = 'commerce:vip-subscription:user-1:vip-vip-monthly-original';
+  // 1. Original attempt at T0
+  const first = await createStripeCheckoutSessionWithIdempotencyRecovery({
+    createSession: fakeStripeCreate,
+    sessionConfig: { mode: 'subscription', expires_at: 1_700_003_600 },
+    idempotencyKey: baseKey,
+    canRecoverStaleKey: true,
+  });
+  assert.equal(first.id, 'cs_sim_1');
+
+  // 2. Retry 18h later with SAME request_id and NEW expires_at -> Stripe throws 400 StripeIdempotencyError -> recovers seamlessly
+  const recoveries = [];
+  const recovered = await createStripeCheckoutSessionWithIdempotencyRecovery({
+    createSession: fakeStripeCreate,
+    sessionConfig: { mode: 'subscription', expires_at: 1_700_068_400 },
+    idempotencyKey: baseKey,
+    canRecoverStaleKey: true,
+    onRecover: (ev) => recoveries.push(ev),
+  });
+  assert.equal(recovered.id, 'cs_sim_2');
+  assert.equal(recovered.status, 'open');
+  assert.equal(recoveries.length, 1);
+  assert.equal(recoveries[0].reason, 'param_mismatch');
+
+  // 3. Replayed expired session with identical params -> recovers seamlessly
+  stripeStore.get(baseKey).session.status = 'expired';
+  const refreshed = await createStripeCheckoutSessionWithIdempotencyRecovery({
+    createSession: fakeStripeCreate,
+    sessionConfig: { mode: 'subscription', expires_at: 1_700_003_600 },
+    idempotencyKey: baseKey,
+    canRecoverStaleKey: true,
+    onRecover: (ev) => recoveries.push(ev),
+  });
+  assert.equal(refreshed.id, 'cs_sim_3');
+  assert.equal(recoveries[1].reason, 'expired_replay');
+
+  // 4. Concurrent 409 idempotency_key_in_use -> MUST NOT mint a recovery key
+  const concurrentKey = 'commerce:vip-subscription:user-1:concurrent';
+  stripeStore.set(concurrentKey, { inFlight: true });
+  await assert.rejects(
+    () =>
+      createStripeCheckoutSessionWithIdempotencyRecovery({
+        createSession: fakeStripeCreate,
+        sessionConfig: { mode: 'subscription', expires_at: 1_700_099_999 },
+        idempotencyKey: concurrentKey,
+        canRecoverStaleKey: true,
+      }),
+    (err) => err?.code === 'idempotency_key_in_use'
+  );
 });
 
 test('isStripeIdempotencyParamMismatch separates HTTP 400 param mismatch from concurrent 409/idempotency_key_in_use replays', () => {

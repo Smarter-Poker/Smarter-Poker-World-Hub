@@ -62,6 +62,45 @@ export function isConcurrentStripeReplayError(error) {
   return false;
 }
 
+/**
+ * Execute stripe.checkout.sessions.create with safe recovery when Stripe's
+ * 24-hour idempotency cache either rejects a stale key due to parameter drift
+ * (HTTP 400 StripeIdempotencyError, e.g., changed `expires_at`) or replays an
+ * already-expired session.
+ *
+ * Never recovers from true concurrent replays (`idempotency_key_in_use` / 409)
+ * or when `canRecoverStaleKey` is false.
+ */
+export async function createStripeCheckoutSessionWithIdempotencyRecovery({
+  createSession,
+  sessionConfig,
+  idempotencyKey,
+  canRecoverStaleKey = false,
+  nowSeconds = () => Math.floor(Date.now() / 1000),
+  onRecover = null,
+}) {
+  const options = idempotencyKey ? { idempotencyKey } : undefined;
+  const buildRecoveryKey = () =>
+    `${idempotencyKey}:r${Number.isSafeInteger(sessionConfig?.expires_at) ? sessionConfig.expires_at : nowSeconds()}`;
+
+  try {
+    const session = await createSession(sessionConfig, options);
+    if (canRecoverStaleKey && idempotencyKey && session?.status === 'expired') {
+      const recoveryKey = buildRecoveryKey();
+      onRecover?.({ reason: 'expired_replay', expiredSessionId: session.id, recoveryKey });
+      return await createSession(sessionConfig, { idempotencyKey: recoveryKey });
+    }
+    return session;
+  } catch (firstError) {
+    if (canRecoverStaleKey && idempotencyKey && isStripeIdempotencyParamMismatch(firstError)) {
+      const recoveryKey = buildRecoveryKey();
+      onRecover?.({ reason: 'param_mismatch', recoveryKey });
+      return await createSession(sessionConfig, { idempotencyKey: recoveryKey });
+    }
+    throw firstError;
+  }
+}
+
 export function shouldAutoRetryVipCheckout(status, payload) {
   if (status === 503 && payload?.retryable === true) return true;
   if (status === 409 && payload?.error?.code === 'CHECKOUT_RECOVERY_PENDING') return true;
