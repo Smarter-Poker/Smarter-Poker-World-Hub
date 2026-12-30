@@ -34,11 +34,11 @@ import {
     checkBotVelocityAndAgent,
     isDisposableEmailDomain,
     canonicalEmailHash,
+    isValidHardwareFingerprintHash,
     NON_LEAKING_OFFRAMP_MESSAGE,
     resolvePhone,
 } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
-import { isValidHardwareFingerprintHash } from '../../../src/lib/security/hardwareFingerprint.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 

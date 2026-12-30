@@ -109,6 +109,10 @@ export const ABUSE_DENIED_OFFRAMP_MESSAGE =
 export const NON_LEAKING_OFFRAMP_MESSAGE =
     'This account is not eligible for the free promotional bonus under our One-Account-Per-Player policy. You can still unlock Club Arena immediately with the $1 VIP intro offer.';
 
+export function isValidHardwareFingerprintHash(value) {
+    return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
 /**
  * Curated disposable / burner email domains frequently used by bonus farmers.
  */

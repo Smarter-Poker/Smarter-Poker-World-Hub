@@ -10,7 +10,6 @@ import {
     splitStoredPhone,
     OTP_RESEND_SECONDS,
 } from '../../src/lib/phoneVerification.mjs';
-import { getHardwareFingerprintHash } from '../../src/lib/security/hardwareFingerprint.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — VERIFY PHONE / PICK YOUR WELCOME
    /hub/verify-phone
@@ -693,7 +692,9 @@ export default function VerifyPhonePage() {
                 countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
                     ? digits
                     : phone.trim();
-            const hwFp = await getHardwareFingerprintHash();
+            const hwFp = await import('../../src/lib/security/hardwareFingerprint.mjs')
+                .then((m) => (typeof m?.getHardwareFingerprintHash === 'function' ? m.getHardwareFingerprintHash() : null))
+                .catch(() => null);
             const res = await authedFetch('/api/sms/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
