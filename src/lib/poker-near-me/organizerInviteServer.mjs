@@ -44,9 +44,24 @@ export async function staffOperation(db, actor, method, input) {
     args = { action: 'issue', id, kind, email, evidence, verified: true, requestId: input.requestId, hash };
   } else return invalid();
 
+  const blocks = async rows => {
+    const {data,error} = await db.rpc('organizer_contact_blocks',{p_rows:{rows}});
+    if (error || !Array.isArray(data)) throw Error('Unable to check exclusions');
+    return new Set(data);
+  };
+  if (args.action === 'issue' && (await blocks([{kind,id,email:args.email}])).has(id))
+    return fail(409, 'Contact restricted.');
   const { data, error } = await db.rpc('organizer_invite_staff', { p_actor: actor, p_input: args });
   if (error) return failure(error);
-  if (args.action === 'list') return Array.isArray(data?.rows) && typeof data.hasMore === 'boolean' ? ok(data) : unavailable();
+  if (args.action === 'list') {
+    if (!Array.isArray(data?.rows) || typeof data.hasMore !== 'boolean') return unavailable();
+    const restricted = await blocks(data.rows.map(row => ({kind,id:row.id,email:row.email,recipient:row.invitation?.email})));
+    return ok({...data,rows:data.rows.map(row => {
+      if (restricted.has(row.id)) return {...row,blocked:'Contact Restricted',email:null,
+        invitation:row.invitation ? {...row.invitation,email:null} : null};
+      return ['venue','social'].includes(kind) ? {...row,email:null} : row;
+    })});
+  }
   if (!uuid(data?.id)) return unavailable();
   if (args.action === 'revoke') return data.id === id ? ok({ id }) : unavailable();
   if (!(Date.parse(data.expiresAt) > Date.now())) return unavailable();

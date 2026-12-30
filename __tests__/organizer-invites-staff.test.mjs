@@ -10,9 +10,11 @@ const React = require('react');
 const ts = require('typescript');
 const { create, act } = require('react-test-renderer');
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const compiled = ts.transpileModule(read('src/components/admin/OrganizerInvites.jsx'), {
+const compile = name => ts.transpileModule(read('src/components/admin/' + name + '.jsx'), {
   compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText;
+const compiled = compile('OrganizerInvites');
+const contacts = compile('OrganizerContacts');
 const id = '11111111-1111-4111-8111-111111111111';
 const inviteId = '22222222-2222-4222-8222-222222222222';
 const email = 'owner@example.invalid';
@@ -40,17 +42,23 @@ async function mount(reply, props={}) {
     buildAdminMfaHref: enroll => enroll ? '/enroll' : '/verify',
   };
   const exports = {};
-  vm.runInNewContext(compiled, {
-    exports, URLSearchParams, crypto:webcrypto,
+  const context = {
+    exports, URL, URLSearchParams, crypto:webcrypto,
     window:{location:{hash:'#organizer-invites'},addEventListener(){},removeEventListener(){}},
     require(name) {
+      if (name === './OrganizerContacts') {
+        const child = {};
+        vm.runInNewContext(contacts, {...context, exports: child});
+        return child;
+      }
       if (name === 'react') return React;
       if (name === 'next/link') return 'a';
       if (name.endsWith('/adminClientFetch')) return api;
       if (name.endsWith('.css') || name.endsWith('/searchInputHardening.mjs')) return {};
       throw Error(name);
     },
-  });
+  };
+  vm.runInNewContext(compiled, context);
   let view;
   await act(async () => {
     view = create(React.createElement(exports.default, props), {
@@ -188,4 +196,71 @@ test('an exact match may be mixed-case on entry, but a changed invitation or rec
     assert.equal(panel.copied.length,0);
     assert.ok(!panel.button('Copy Link'));
   }
+});
+
+const site = 'https://club.example.invalid/';
+const details = {
+  success:true, blocked:null, website:site, checkedAt:expiresAt,
+  contacts:[{type:'email', value:'staff@example.invalid', sourceUrl:site+'about?key=private', foundAt:expiresAt}],
+};
+
+test('business contacts load on demand only, without changing invitation data or sending anything', async () => {
+  for (const initialKind of ['venue','lead','social','group','import']) {
+    const target = initialKind === 'venue' ? '312' : id;
+    const panel = await mount((body,n)=> n===1 ? listed({...row,id:target}) : response(details),{initialKind});
+    assert.equal(panel.sent.length,1);
+    if (['group','import'].includes(initialKind)) {
+      assert.ok(!panel.button('Business Contacts'));
+      continue;
+    }
+    await panel.click('Business Contacts');
+    assert.equal(panel.sent[1].url,'/api/admin/organizer-contacts?kind='+initialKind+'&id='+target);
+    assert.match(panel.markup(),/staff@example.invalid/);
+    assert.match(panel.markup(),/club.example.invalid\/about/);
+    assert.doesNotMatch(panel.markup(),/key=private/);
+    assert.equal(panel.by('a').length,0);
+    await panel.click('Refresh From Website');
+    assert.deepEqual(panel.sent[2],{url:'/api/admin/organizer-contacts',body:{kind:initialKind,id:target,action:'refresh'}});
+    await panel.click('Prepare Invitation');
+    assert.equal(panel.by('input').find(i=>i.props.type==='email').props.value,email);
+    assert.equal(panel.copied.length,0);
+    assert.equal(panel.sent.length,3);
+    await panel.toggle(false);
+    assert.doesNotMatch(panel.markup(),/staff@example.invalid/);
+  }
+});
+
+test('suppression, incomplete results, and MFA never leave cached contacts or a refresh action', async () => {
+  const blocked = await mount(()=>listed({...row,blocked:'Do Not Contact'}));
+  assert.ok(!blocked.button('Business Contacts'));
+  for (const result of [
+    response({...details,blocked:'Do Not Contact'}),
+    response({...details,blocked:undefined}),
+    response({...details,contacts:[null]}),
+    response({code:'mfa_required'},403),
+    response({error:'private'},500),
+  ]) {
+    const panel = await mount((body,n)=>n===1 ? listed() : n===2 ? response(details) : result);
+    await panel.click('Business Contacts');
+    await panel.click('Refresh From Website');
+    assert.doesNotMatch(panel.markup(),/staff@example.invalid|club.example.invalid|private/);
+    assert.ok(!panel.button('Refresh From Website'));
+    if (result.response.status===403) assert.equal(panel.by('a')[0].props.href,'/verify');
+    if (result.response.status===500) assert.ok(panel.button('Check Saved Contacts'));
+  }
+});
+
+test('closing and reopening discards stale responses and only allows refresh for a public website', async () => {
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const panel = await mount((body,n)=>n===1 ? listed() : n===2 ? wait :
+    response({...details,website:'javascript:void(0)',contacts:[]}));
+  await panel.click('Business Contacts');
+  assert.match(panel.markup(),/Loading Contacts/);
+  await panel.click('Hide Business Contacts');
+  await panel.click('Business Contacts');
+  await act(async()=>release(response(details)));
+  assert.match(panel.markup(),/No Business Contacts Found/);
+  assert.doesNotMatch(panel.markup(),/staff@example.invalid|javascript:/);
+  assert.ok(!panel.button('Refresh From Website'));
 });

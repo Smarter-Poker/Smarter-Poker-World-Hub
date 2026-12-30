@@ -3697,6 +3697,18 @@
       "sha256": "9fbc9ead66b24ca01d2d6c27cc691a49d6236ffa8e4425c8786d148e112a0d78",
       "installedVersion": "20261230181125",
       "installedName": "pnm_game_history_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261230193509_organizer_invitations.sql",
+      "sha256": "eccc77c2695149d6fa9da5d58fc387a18ebf8ab0453e8012cd1bc8829723aa06",
+      "installedVersion": "20261230194058",
+      "installedName": "organizer_invitations"
+    },
+    {
+      "path": "supabase/migrations/20261230194015_organizer_invitation_access.sql",
+      "sha256": "18c15a6a6cae17eae5161eca326799fc8ff88e24bcb588a6e78d281100d1f779",
+      "installedVersion": "20261230194227",
+      "installedName": "organizer_invitation_access"
     }
   ]
 }

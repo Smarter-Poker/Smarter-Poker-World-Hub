@@ -34,6 +34,9 @@
     "pages/api/admin/execute-sql.js": {
       "LIMITS.write": "Sized for one staff member on an admin page saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/admin/organizer-contacts.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for an MFA-verified staff member manually reviewing one business at a time. 120 reads and 30 writes per minute, with a ten-minute database cooldown per listing."
+    },
     "pages/api/admin/organizer-invites.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for an MFA-verified staff member searching 20 records at a time and manually issuing or revoking one invitation. 120 reads and 30 writes per minute, with no per-row requests."
     },

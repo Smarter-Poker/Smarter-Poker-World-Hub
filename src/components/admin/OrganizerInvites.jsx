@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch, buildAdminMfaHref, copyTextWithFallback } from '../../lib/admin/adminClientFetch';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
+import OrganizerContacts from './OrganizerContacts';
 import styles from './OrganizerInvites.module.css';
 
 const kinds = {
@@ -31,8 +32,8 @@ function canCopy(row) {
     Boolean(invite.email) && Date.parse(invite.expiresAt) > Date.now();
 }
 
-async function request({kind, q, page}, body) {
-  const { response, redirected } = await adminFetch(body ? api : api + '?' + new URLSearchParams({ kind, q, page }), {
+async function request(params, body, endpoint = api) {
+  const { response, redirected } = await adminFetch(body ? endpoint : endpoint + '?' + new URLSearchParams(params), {
     redirectPath: back,
     cache: 'no-store',
     ...(body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}),
@@ -97,6 +98,7 @@ function VerifyOrganizer({row, kind, busy, onSubmit, cancel}) {
 export default function OrganizerInvites({initialKind, initialId}) {
   const [kind, setKind] = useState(typeof initialKind === 'string' && Object.hasOwn(kinds, initialKind) ? initialKind : 'venue');
   const [query, setQuery] = useState(isTargetId(kind, initialId) ? initialId : '');
+  const [expanded, setExpanded] = useState(false);
   const [data, setData] = useState(null);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -113,8 +115,9 @@ export default function OrganizerInvites({initialKind, initialId}) {
     setCopyId(null);
   }
   useEffect(() => {
-    window.addEventListener('pagehide', forget);
-    return () => window.removeEventListener('pagehide', forget);
+    function hide() { forget(); setExpanded(false); if (details.current) details.current.open = false; }
+    window.addEventListener('pagehide', hide);
+    return () => window.removeEventListener('pagehide', hide);
   }, []);
 
   useEffect(() => {
@@ -214,6 +217,7 @@ export default function OrganizerInvites({initialKind, initialId}) {
 
   return <details id="organizer-invites" ref={details} className={styles.panel}
     onToggle={event => {
+      setExpanded(event.currentTarget.open);
       if (!event.currentTarget.open) { forget(); setEditing(null); setNote(''); }
       else if (!data && !busy) search();
     }}>
@@ -245,6 +249,8 @@ export default function OrganizerInvites({initialKind, initialId}) {
           <span>{[row.city,row.state].filter(Boolean).join(', ')}</span>
         </div>
         <small>{row.id}</small>
+        {expanded && !row.blocked && invite?.status !== 'accepted' && ['venue','lead','social'].includes(kind) &&
+          <OrganizerContacts key={kind + row.id} kind={kind} id={row.id} request={request} />}
         {row.id === feedbackId && feedback}
         {row.blocked && <p>{row.blocked}</p>}
         {invite && <p><span className={styles.status}>{invite.status}</span> · {invite.email}{pending && ' · Expires ' + new Date(invite.expiresAt).toLocaleString()}</p>}
