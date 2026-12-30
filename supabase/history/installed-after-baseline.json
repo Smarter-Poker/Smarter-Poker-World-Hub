@@ -3745,6 +3745,12 @@
       "sha256": "6e94aa3ae4cc181afe951cdec671b916572f8afc333baace5c5cc294ff51b7fc",
       "installedVersion": "20261230214434",
       "installedName": "pnm_directory_sweep_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261230220600_pnm_revo_brand_logo.sql",
+      "sha256": "0611ec444546792c9d09b048764c9b7884efc7cfdcd67e5282b950b2eb238bf6",
+      "installedVersion": "20261230214538",
+      "installedName": "pnm_revo_brand_logo"
     }
   ]
 }
