@@ -3751,6 +3751,12 @@
       "sha256": "0611ec444546792c9d09b048764c9b7884efc7cfdcd67e5282b950b2eb238bf6",
       "installedVersion": "20261230214538",
       "installedName": "pnm_revo_brand_logo"
+    },
+    {
+      "path": "supabase/migrations/20261230220700_pnm_new_room_schedule_sources.sql",
+      "sha256": "58abd97ac7624c505a26e795e251ba8396dcdffd2a366a3509e8fd21dc459cd2",
+      "installedVersion": "20261230220439",
+      "installedName": "pnm_new_room_schedule_sources"
     }
   ]
 }
