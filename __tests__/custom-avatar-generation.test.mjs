@@ -12,7 +12,11 @@ const prefix = origin + '/storage/v1/object/public/custom-avatars/generated/' + 
 const preview = prefix + 'aa2de60da1504a998810372b91bf19d4.png';
 const fixture = await sharp({ create: { width: 256, height: 256, channels: 3, background: '#ffffff' } })
   .composite([{ input: { create: { width: 114, height: 190, channels: 3, background: '#402211' } } },
-    { input: { create: { width: 50, height: 50, channels: 3, background: '#ffffff' } } }])
+    // A white shirt is shaded; backdrop closed in by an arm or a horn is flat.
+    { input: Buffer.from('<svg width="50" height="50"><defs><linearGradient id="g" x2="1" y2="1">'
+      + '<stop stop-color="#fff"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient></defs>'
+      + '<rect width="50" height="50" fill="url(#g)"/></svg>') },
+    { input: { create: { width: 24, height: 24, channels: 3, background: '#ffffff' } }, left: 116, top: 180 }])
   .png().toBuffer();
 const dataUri = 'data:image/png;base64,' + fixture.toString('base64');
 const requests = {
@@ -97,6 +101,7 @@ for (const route of Object.keys(requests)) {
     const rgba = await sharp(bytes).raw().toBuffer();
     assert.equal(rgba[3], 0);
     assert.equal(rgba[(128 * 256 + 128) * 4 + 3], 255, 'preserve enclosed white detail');
+    assert.equal(rgba[(192 * 256 + 128) * 4 + 3], 0, 'no white patch where the character closes in the backdrop');
   });
   test(route + ' refuses unavailable access, denial, session failure and full galleries before billing', async () => {
     for (const [opts, status] of [
@@ -132,6 +137,27 @@ test('opaque, empty, invalid and refused responses cannot become gallery art', a
     assert.equal(res.body.success, false);
     assert.ok(res.statusCode >= 500);
     assert.doesNotMatch(JSON.stringify(res.body), /sensitive detail/);
+  }
+});
+
+test('a wide character with a clean backdrop gets room, and scenery beside a character is still refused', async () => {
+  const draw = body => sharp(Buffer.from('<svg width="256" height="256"><rect width="256" height="256" fill="#fff"/>' + body + '</svg>'))
+    .png().toBuffer();
+  const wide = await avatarPreview.cutout(await draw('<path d="M4 256V50L20 30H236L252 50V256Z" fill="#402211"/>'));
+  assert.ok(wide, 'a wide character is not refused');
+  const { width, height } = await sharp(wide).metadata();
+  assert.ok(width > 256 && height === 256);
+  const rgba = await sharp(wide).raw().toBuffer();
+  assert.equal(rgba[3], 0);
+  assert.equal(rgba[(200 * width + (width >> 1)) * 4 + 3], 255);
+  assert.equal(await avatarPreview.cutout(await draw('<rect y="20" width="256" height="236" fill="#305060"/>')), null);
+});
+test('the edge of a cutout carries no white outline', async () => {
+  const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="256" height="256">'
+    + '<rect width="256" height="256" fill="#fff"/><circle cx="128" cy="150" r="70" fill="#181010"/></svg>')).png().toBuffer());
+  const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] > 128) assert.ok(data[i] < 140, 'a visible pixel at ' + (i / 4) + ' is still pale');
   }
 });
 
