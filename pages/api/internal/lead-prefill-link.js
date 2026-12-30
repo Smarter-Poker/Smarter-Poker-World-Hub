@@ -19,7 +19,10 @@ import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs'
 import { buildLeadFollowupEmail } from '../../../src/lib/meta/leadAdsWebhook.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
-import { inferKingsClubAdOfferFromCampaign } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
+import {
+  autoRegisterObservedMetaAd,
+  inferKingsClubAdOfferFromCampaign,
+} from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
 const DEFAULT_INVITE_CODE = 'ZG9YGMZ';
@@ -82,6 +85,15 @@ export default async function handler(req, res) {
   // Every Meta Lead Ad defaults to 25 Promo Chips unless explicitly classified as ticket35 (Dan 2026-12-21).
   if (!offerType) {
     offerType = 'chips25';
+  }
+  // Auto-register newly observed Meta ad creatives from the Mac Lead Watcher intake
+  // so no ad_id written to meta_lead_ads_intake falls out of club_invite_ad_offer_map.
+  if (adIdTop && offerType) {
+    await autoRegisterObservedMetaAd(supabase, {
+      adId: adIdTop,
+      offerType,
+      label: adName || adIdTop,
+    });
   }
 
   const rawLeadCandidateTop = body.leadgenId ?? body.leadgen_id ?? body.leadId;
