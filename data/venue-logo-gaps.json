@@ -1,6 +1,8 @@
 {
   "_about": "Listed Poker Near Me rooms that have no logo plate, and why. Leave the artwork empty until a correct mark is verified. Remove an entry when a reviewed logo for the room is added to data/venue-logo-sources.json. Checked by __tests__/every-listed-room-has-a-logo-plate.test.mjs.",
   "rooms": {
-    "2281": "The mirrored artwork was the former San Antonio Poker Palace brand. SA Card House publishes no working logo file on its own site (checked December 30, 2026)."
+    "2281": "The mirrored artwork was the former San Antonio Poker Palace brand. SA Card House publishes no working logo file on its own site (checked December 30, 2026).",
+    "3728": "Prime Time Social opened December 4, 2026 and has no website; no logo file it publishes could be read (checked December 30, 2026).",
+    "3738": "The Diamond Social Club publishes only social pages; no logo file could be read from them (checked December 30, 2026)."
   }
 }

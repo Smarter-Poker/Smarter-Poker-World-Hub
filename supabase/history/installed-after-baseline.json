@@ -3757,6 +3757,18 @@
       "sha256": "58abd97ac7624c505a26e795e251ba8396dcdffd2a366a3509e8fd21dc459cd2",
       "installedVersion": "20261230220439",
       "installedName": "pnm_new_room_schedule_sources"
+    },
+    {
+      "path": "supabase/migrations/20261230224500_pnm_review_queue_corrections.sql",
+      "sha256": "68196c1eb190e854bbd200ef57829c2e395e4e0360b192d1f883560a75a30d39",
+      "installedVersion": "20261230222623",
+      "installedName": "pnm_review_queue_corrections"
+    },
+    {
+      "path": "supabase/migrations/20261230224600_pnm_diamond_social_club.sql",
+      "sha256": "b92ecfa4f8968e92c6e3d225830d528a4b28d0a1676bdba18f75d422659e0c79",
+      "installedVersion": "20261230222905",
+      "installedName": "pnm_diamond_social_club"
     }
   ]
 }

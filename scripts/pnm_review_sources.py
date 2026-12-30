@@ -96,7 +96,7 @@ REVIEWED_ROOMS = (
     (2276, 'Fort Worth Poker Club', 'Fort Worth', 'TX', 'Poker House Fort Worth', 'Fort Worth', 'https://chipguide.themogh.org/cg_chip2.php?id=TXFWPH'),
     (2945, 'The Speakeasy Card Room', 'Gordon', 'TX', 'SpeakEasy Card Room', 'Gordon', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSPR3'),
     (3736, 'Motor Head Reds Poker Club', 'West Alexandria', 'OH', 'MotorHead Reds', 'West Alexandria', 'https://chipguide.themogh.org/cg_chip2.php?id=OHWAMR'),
-    (3737, 'The Diamond Social Club', 'Corbin', 'KY', 'Diamond Social Club', 'Corbin', 'https://chipguide.themogh.org/cg_chip2.php?id=KYCODS'),
+    (3738, 'The Diamond Social Club', 'Corbin', 'KY', 'Diamond Social Club', 'Corbin', 'https://chipguide.themogh.org/cg_chip2.php?id=KYCODS'),
     (2823, 'Play Poker Chicago', 'Joliet', 'IL', 'Play Poker Chicago', 'Worth', 'https://www.pokeratlas.com/poker-room/play-poker-chicago-worth'),
     (3479, 'CCG Poker', 'Willowbrook', 'IL', 'Chicago Charitable Games', 'Darien', 'https://www.pokeratlas.com/poker-room/ccg-poker-darien'),
     (3480, 'Chicagoland Charity Poker', 'Schaumburg', 'IL', 'Chicagoland Charity Poker', 'Streamwood', 'https://www.pokeratlas.com/poker-room/chicagoland-poker-streamwood'),
