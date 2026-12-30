@@ -11,7 +11,7 @@ const CHANNEL_LABELS = {
 
 /** The owner's artwork is the complete surface. Transparent semantic controls
  * occupy its measured input, plate, close and link faces at the native ratio. */
-export default function VerificationConsole({ checking, alreadyVerified, stage, busy, error,
+export default function VerificationConsole({ checking, alreadyVerified, stage, busy, error, vipOffRamp = false,
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
     sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, welcomeDiamonds,
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
@@ -203,8 +203,18 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
         </section>
         {/* Directly under the console: at the end of the page it was 400px below the button that caused it. */}
         {error && <div className={styles.issue} ref={showError}>
-            <strong>Verification Paused</strong>
+            <strong>{vipOffRamp ? 'Free Promo Unavailable' : 'Verification Paused'}</strong>
             <p id="verification-error" role="alert" className={styles.error}>{error}</p>
+            {vipOffRamp && (
+                <Link
+                    className="sd-button sd-primary"
+                    href={checkoutHref || '/hub/vip-membership'}
+                    onClick={onVipCheckout}
+                    data-vip-offramp-cta=""
+                >
+                    Unlock Club Arena With $1 VIP
+                </Link>
+            )}
             <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
         </div>}
         {!complete && !checking && typeof onChangeChoice === 'function' && (

@@ -111,9 +111,21 @@ export default async function handler(req, res) {
 
         let session;
         try {
+            // Deep-link directly into Stripe's payment_method_update flow so
+            // "Update Payment Card" updates the card on file and returns to our
+            // Manage page without exposing Stripe's generic portal home (where
+            // a member inside their first 10 active days could bypass our
+            // 10-day minimum active period before cancellation).
             session = await stripe.billingPortal.sessions.create({
                 customer: customerId,
                 return_url: RETURN_URL,
+                flow_data: {
+                    type: 'payment_method_update',
+                    after_completion: {
+                        type: 'redirect',
+                        redirect: { return_url: RETURN_URL },
+                    },
+                },
             });
         } catch (portalError) {
             try { reportApiError(portalError, req); } catch (_reportError) { /* response below is the result */ }

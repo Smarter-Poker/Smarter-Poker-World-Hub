@@ -341,6 +341,7 @@ export default function VerifyPhonePage() {
     }, [queryChoice]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [vipOffRamp, setVipOffRamp] = useState(false);
     const [cooldown, setCooldown] = useState(0);
     const [result, setResult] = useState(null);
     const codeRef = useRef(null);
@@ -687,6 +688,7 @@ export default function VerifyPhonePage() {
         }
         setBusy(true);
         setError('');
+        setVipOffRamp(false);
         try {
             const payloadPhone =
                 countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
@@ -707,6 +709,7 @@ export default function VerifyPhonePage() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) {
+                setVipOffRamp(Boolean(data.vipOffRamp));
                 if (data.reason === 'phone_taken') {
                     clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
                     deliveryWatch.current += 1;
@@ -748,6 +751,7 @@ export default function VerifyPhonePage() {
         }
         setBusy(true);
         setError('');
+        setVipOffRamp(false);
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
             // 500 phone Diamonds on the authenticated path.
@@ -1570,7 +1574,7 @@ export default function VerifyPhonePage() {
                 wheelPath={toFirstStop ? null : wheelPath}
                 toFirstStop={toFirstStop}
                 returningToRewards={fromRewards && !nextPath && !promoChips}
-                busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
+                busy={busy} error={error} vipOffRamp={vipOffRamp} phone={phone} digits={digits} code={code} codeRef={codeRef}
                 cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
                 countryCode={countryCode} countryCodes={COUNTRY_CODES}
                 onCountryCodeChange={(event) => {
@@ -1578,9 +1582,10 @@ export default function VerifyPhonePage() {
                     setCountryCode(nextCode);
                     countryCodeRef.current = nextCode;
                     setError('');
+                    setVipOffRamp(false);
                 }}
                 channel={channel}
-                onChannelChange={(nextChannel) => { setChannel(nextChannel); setError(''); }}
+                onChannelChange={(nextChannel) => { setChannel(nextChannel); setError(''); setVipOffRamp(false); }}
                 whatsappEnabled={whatsappEnabled}
                 phoneValid={phoneValid}
                 normalizedPhone={stage === 'code' && sentPhone ? sentPhone : normalizedPhone}
@@ -1600,7 +1605,7 @@ export default function VerifyPhonePage() {
                         ? 'Continue To The Club'
                         : (nextPath ? 'Continue' : undefined)
                 }
-                onPhoneChange={(event) => { setPhone(event.target.value); setError(''); }}
+                onPhoneChange={(event) => { setPhone(event.target.value); setError(''); setVipOffRamp(false); }}
                 onCodeChange={(event) => {
                     setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
                     setError('');
