@@ -64,7 +64,7 @@ export async function cutout(input) {
   for (let y = 0; y < height; y++) edge.push(y * width, y * width + width - 1);
   flood(edge, visited, matte);
 
-  // Measured on 154 closed white areas in 47 live portraits: a gap ends sharply
+  // Measured on 155 closed white areas in 48 live portraits: a gap ends sharply
   // at the character, while a highlight fades out, is a thin line, or is
   // uneven. Four pixels past the border of a gap the picture is no longer pale.
   const looked = Uint8Array.from(visited);
@@ -73,7 +73,7 @@ export async function cutout(input) {
     if (looked[i] || low(i) < 248 || !flat(i)) continue;
     const size = flood([i], looked, flat);
     if (size < area * 0.0002) continue;
-    let sum = 0, squares = 0, border = 0, crossed = 0, sharp = 0;
+    let sum = 0, squares = 0, border = 0, crossed = 0, sharp = 0, ends = 0;
     for (let k = 0; k < size; k++) {
       const at = queue[k];
       const value = low(at);
@@ -87,17 +87,19 @@ export async function cutout(input) {
         if (past < 0 || past >= area) continue;
         crossed++;
         if (low(past) < 190) sharp++;
+        if (low(past) < 226) ends++;
       }
     }
     const mean = sum / size;
     const deviation = Math.sqrt(Math.max(0, squares / size - mean * mean));
     const cliff = sharp / Math.max(1, crossed);
     const thick = size / Math.max(1, border);
-    // The last case is a broad gap beside pale fur or a bright rim, such as the
-    // forehead under a crown. No highlight measured is broad, flat and sharp.
+    // The last two cases are gaps beside pale fur or a bright rim, such as the
+    // forehead under a crown or the space above an ear. No highlight measured is broad, flat and sharp.
     if ((cliff >= 0.92 && thick >= 2.1 && deviation <= 2.4)
       || (cliff >= 0.86 && thick >= 1.8 && deviation <= 2.15 && mean >= 252.3)
-      || (cliff >= 0.7 && thick >= 4.6 && deviation <= 2.1)) trapped.push(i);
+      || (cliff >= 0.7 && thick >= 4.6 && deviation <= 2.1)
+      || (ends / Math.max(1, crossed) >= 0.93 && thick >= 3.2 && deviation <= 2.45)) trapped.push(i);
   }
   flood(trapped, visited, matte);
 
