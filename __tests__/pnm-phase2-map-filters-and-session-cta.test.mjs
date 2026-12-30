@@ -68,3 +68,15 @@ test('VenueWarmupAndSessionCard exposes permanent 44px Start Cash Session CTA wi
   assert.match(src, /trackPnmAttribution\('bankroll_prefill', \{ surface: 'venue_warmup_card'/);
   assert.match(src, /href=\{bankrollHref\}/);
 });
+
+test('both venue session links meet normal text contrast, including the return prompt', async () => {
+  const { contrastRatio } = await import('../src/lib/home-games/seatAccessibility.mjs');
+  const src = read('src/components/poker-near-me/VenueWarmupAndSessionCard.jsx');
+  const links = [...src.matchAll(/<Link\s+href=\{bankrollHref\}([\s\S]*?)<\/Link>/g)];
+  assert.equal(links.length, 2);
+  for (const [, link] of links) {
+    const [, background] = link.match(/background: '(#[\da-f]{6})'/i);
+    const [, color] = link.match(/color: '(#[\da-f]{6})'/i);
+    assert.ok(contrastRatio(color, background) >= 4.5, color + ' on ' + background);
+  }
+});
