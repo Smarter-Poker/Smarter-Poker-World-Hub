@@ -3183,4 +3183,11 @@ test('Phase 9 Master Build & Forensic Hardening (#73-#79): Multi-Vertical News/C
   assert.match(venueDemandSrc, /countedCaller\(req,\s*VENUE_SEARCH/);
 
   assert.doesNotMatch(recapPageSrc, /\bfaqs\s*:/, 'pages/recap/[code].js must not pass empty inline faqs literal without FaqSection (#86)');
+
+  const mcpServerSrc = readFileSync(join(REPO_ROOT, 'src/lib/mcp/mcpServer.mjs'), 'utf8');
+  assert.match(
+    mcpServerSrc,
+    /\.in\('venue_key',\s*venueKeys\.slice\(0,\s*50\)\)/,
+    'mcpServer.mjs plan_poker_club_migration_and_local_demand must slice venueKeys inline in .in() (#88)'
+  );
 });

@@ -10408,7 +10408,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               .from('growth_venue_demand')
               .select('venue_key, venue_name, venue_slug, city, state, player_request_count, claim_alert_ready');
             if (venueKeys.length > 0 && typeof dQuery.in === 'function') {
-              dQuery = dQuery.in('venue_key', venueKeys);
+              // in-list: bounded to <= 50 venue keys (.slice(0, 50) above and inline)
+              dQuery = dQuery.in('venue_key', venueKeys.slice(0, 50));
             } else if (cleanState && typeof dQuery.eq === 'function') {
               dQuery = dQuery.eq('state', cleanState);
             }
