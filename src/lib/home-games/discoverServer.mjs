@@ -1,4 +1,5 @@
 import { validTrip, tripOccurrence } from './travelSearch.mjs';
+import { parsePlace } from './locationUtils.js';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 import { offeredGames, gameMatches } from './venueSchedule.mjs';
 import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMiles } from './geoPrivacy.js';
@@ -29,9 +30,10 @@ function escapeIlike(s) {
   // LIKE wildcards are escaped first, then each delimiter becomes `_`, which
   // matches exactly the one character it stands for: "St. Louis" finds St. Louis.
   // Until 2026-12-22 it became a space, so any name with a period found nothing.
+  // PostgREST also reads `*` as `%`, so it is a delimiter here too.
   return String(s || '')
     .replace(/[%_\\]/g, (c) => '\\' + c)
-    .replace(/[(),.]/g, '_');
+    .replace(/[(),.*]/g, '_');
 }
 
 function jitterCoord(val, groupId, salt) {
@@ -244,8 +246,13 @@ export async function discoverHomeGames(db, params = {}) {
 
     if (frequency) query = query.eq('frequency', frequency);
     if (escapedSearch) {
+      // "Austin, TX" is no single column's text, and a state is stored as its
+      // code, so a named place is also matched by its city and state.
+      const place = parsePlace(search);
+      const byPlace = place && (place.city
+        ? `and(city.ilike.%${escapeIlike(place.city)}%,state.eq.${place.state})` : `state.eq.${place.state}`);
       query = query.or(
-        `name.ilike.%${escapedSearch}%,city.ilike.%${escapedSearch}%,state.ilike.%${escapedSearch}%`
+        `name.ilike.%${escapedSearch}%,city.ilike.%${escapedSearch}%,state.ilike.%${escapedSearch}%${byPlace ? ',' + byPlace : ''}`
       );
     }
     // The id tiebreaker makes offset paging stable when groups share the

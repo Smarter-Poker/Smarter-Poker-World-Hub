@@ -494,6 +494,7 @@ jobs:
           __tests__/home-game-feature-switches.law.test.mjs
           __tests__/home-game-saved-search-one-matcher.law.test.mjs
           __tests__/home-game-saved-search-match.test.mjs
+          __tests__/home-game-search-filters.test.mjs
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
           __tests__/home-game-room-camera-page.test.mjs

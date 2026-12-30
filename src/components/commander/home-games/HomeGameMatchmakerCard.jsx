@@ -14,14 +14,22 @@ import Link from 'next/link';
 import { Compass, Shield, RefreshCw, Users, ChevronRight, Loader2 } from 'lucide-react';
 import { usePlayerLocale } from '../../../lib/commander/usePlayerLocale';
 import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
+import { tripStakeKey } from '../../../lib/home-games/travelSearch.mjs';
+import { blindsLabel } from '../../../lib/home-games/searchFilters.mjs';
 
 export const MATCHMAKER_FILTER_MAX = 80;
 export const MATCHMAKER_RATE_LIMIT_TEXT =
   'Recommendation Limit Reached (5 Per Minute, 50 Per Day). Please Wait Before Refreshing.';
 
+/** The directory calls Hold'em `nlh`; the matchmaker and its list call it `nlhe`. */
+export function matchmakerGameType(value) {
+  const game = String(value || '').trim().toLowerCase();
+  if (game === 'nlh') return 'nlhe';
+  return ['nlhe', 'plo', 'mixed'].includes(game) ? game : 'all';
+}
+
 export function buildMatchmakerQueryParams({
   gameType = '',
-  stakes = '',
   city = '',
   state = '',
   maxResults = 5,
@@ -42,8 +50,7 @@ export function buildMatchmakerQueryParams({
   const cappedMax = Math.min(Math.max(Number.parseInt(maxResults, 10) || 5, 1), 10);
   params.set('max_results', String(cappedMax));
 
-  const cleanStakes = String(stakes || '').trim().slice(0, 40);
-  return { queryString: params.toString(), clientStakesFilter: cleanStakes };
+  return params.toString();
 }
 
 /**
@@ -57,10 +64,9 @@ export function matchDestination(match) {
   return match.type === 'game' ? room + '?lineupEvent=' + encodeURIComponent(match.id) : room;
 }
 
-export function normalizeMatchmakerMatches(payload, clientStakesFilter = '') {
+export function normalizeMatchmakerMatches(payload) {
   const root = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
   const rawMatches = Array.isArray(root?.matches) ? root.matches : [];
-  const stakesNeedle = String(clientStakesFilter || '').trim().toLowerCase();
 
   return rawMatches
     .map((item) => {
@@ -73,8 +79,6 @@ export function normalizeMatchmakerMatches(payload, clientStakesFilter = '') {
         .replace(/[\u2013\u2014]/g, '-')
         .trim()
         .slice(0, 300);
-      const rawScore = Number(item.score);
-      const score = Number.isFinite(rawScore) ? Math.min(100, Math.max(0, Math.round(rawScore))) : 75;
 
       // Exact-Address Privacy Shield: never retain any street or arrival note keys
       return {
@@ -82,19 +86,31 @@ export function normalizeMatchmakerMatches(payload, clientStakesFilter = '') {
         id,
         group_id: type === 'game' ? String(item.group_id || '').trim() : id,
         name,
-        score,
         reason,
         address_shielded: true,
       };
     })
-    .filter(Boolean)
-    .filter((m) => {
-      if (!stakesNeedle) return true;
-      return (
-        m.name.toLowerCase().includes(stakesNeedle)
-        || m.reason.toLowerCase().includes(stakesNeedle)
-      );
-    });
+    .filter(Boolean);
+}
+
+/**
+ * Put the preferred stakes first and say what each match plays. The matchmaker
+ * does not return stakes, so they are read from the directory's own rows; a
+ * match it has no stakes for is kept and says so. Nothing is hidden: until
+ * 2026-12-30 the typed text was looked for in the match's name and reason, and
+ * every game whose sentence did not happen to repeat it disappeared.
+ */
+export function withStakes(matches, listings, preferred = '') {
+  const rows = new Map((listings || []).map((row) => [String(row.id), row]));
+  const wanted = tripStakeKey(preferred);
+  return matches
+    .map((match) => {
+      const row = rows.get(match.group_id);
+      // A listing's stakes are its next game's; another night of that group may differ.
+      const known = row && (match.type === 'group' || String(row.next_game_id) === match.id) ? tripStakeKey(row.stakes) : '';
+      return { ...match, stakes: known ? blindsLabel(known) : '', preferredStakes: !!wanted && known === wanted };
+    })
+    .sort((a, b) => Number(b.preferredStakes) - Number(a.preferredStakes));
 }
 
 export default function HomeGameMatchmakerCard({
@@ -103,12 +119,18 @@ export default function HomeGameMatchmakerCard({
   defaultGameType = 'all',
   autoLoadWhenSignedIn = true,
   className = '',
+  returnPath = '/hub/home-games',
+  listings = [],
 }) {
   const { t } = usePlayerLocale();
-  const [gameType, setGameType] = useState(defaultGameType || 'all');
+  // The page's filters show through until the player changes a field here, so
+  // filters read from the address after mount are never missed.
+  const [edits, setEdits] = useState({});
+  const edit = (key, value) => setEdits((previous) => ({ ...previous, [key]: value }));
+  const gameType = edits.gameType ?? matchmakerGameType(defaultGameType);
+  const city = edits.city ?? (defaultCity || '');
+  const stateCode = edits.stateCode ?? (defaultState || '');
   const [stakes, setStakes] = useState('');
-  const [city, setCity] = useState(defaultCity || '');
-  const [stateCode, setStateCode] = useState(defaultState || '');
   const [matches, setMatches] = useState([]);
   const [playerSummary, setPlayerSummary] = useState(null);
   const [statusNote, setStatusNote] = useState('');
@@ -135,7 +157,7 @@ export default function HomeGameMatchmakerCard({
   }, []);
 
   const runMatchmaker = useCallback(
-    async (filterOverrides = {}) => {
+    async () => {
       const token = await resolveBearerToken();
       if (!token) {
         setSignedIn(false);
@@ -153,12 +175,7 @@ export default function HomeGameMatchmakerCard({
       setRateLimited(false);
       setStatusNote('');
 
-      const { queryString, clientStakesFilter } = buildMatchmakerQueryParams({
-        gameType: filterOverrides.gameType ?? gameType,
-        stakes: filterOverrides.stakes ?? stakes,
-        city: filterOverrides.city ?? city,
-        state: filterOverrides.state ?? stateCode,
-      });
+      const queryString = buildMatchmakerQueryParams({ gameType, city, state: stateCode });
 
       try {
         const res = await fetch(`/api/commander/home-games/matchmaker?${queryString}`, {
@@ -188,7 +205,7 @@ export default function HomeGameMatchmakerCard({
           return;
         }
 
-        const normalized = normalizeMatchmakerMatches(json, clientStakesFilter);
+        const normalized = normalizeMatchmakerMatches(json);
         setMatches(normalized);
         setPlayerSummary(json?.data?.player_summary || null);
         if (normalized.length === 0) {
@@ -209,7 +226,7 @@ export default function HomeGameMatchmakerCard({
         }
       }
     },
-    [resolveBearerToken, gameType, stakes, city, stateCode]
+    [resolveBearerToken, gameType, city, stateCode]
   );
 
   useEffect(() => {
@@ -233,9 +250,10 @@ export default function HomeGameMatchmakerCard({
         activeControllerRef.current.abort();
       }
     };
-    // Run initial check once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Once on mount, and once more if the page only then has its filters ready.
+  }, [autoLoadWhenSignedIn]);
+
+  const shown = withStakes(matches, listings, stakes);
 
   return (
     <section
@@ -282,7 +300,7 @@ export default function HomeGameMatchmakerCard({
           </button>
         ) : (
           <Link
-            href="/auth/login?redirect=%2Fhub%2Fhome-games"
+            href={`/auth/login?redirect=${encodeURIComponent(returnPath)}`}
             data-testid="matchmaker-signin-link"
             className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1054AE] hover:bg-[#1981EC] border border-[#86DAFF] text-xs font-bold text-[#F2F7FF] transition-colors inline-flex items-center gap-2"
           >
@@ -303,16 +321,16 @@ export default function HomeGameMatchmakerCard({
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
           <div>
             <label htmlFor="hg-mm-game-type" className="block text-[11px] font-bold text-[#9FB3C8] mb-1">
-              Game Format
+              Game Type
             </label>
             <select
               id="hg-mm-game-type"
               data-testid="matchmaker-filter-game-type"
               value={gameType}
-              onChange={(e) => setGameType(e.target.value)}
+              onChange={(e) => edit('gameType', e.target.value)}
               className="w-full min-h-[44px] rounded-lg bg-[#0A1829] border border-[#445E77] px-3 text-xs font-semibold text-[#F2F7FF] focus:outline-none focus:border-[#86DAFF]"
             >
-              <option value="all">All Formats</option>
+              <option value="all">All Games</option>
               <option value="nlhe">No-Limit Hold&apos;Em</option>
               <option value="plo">Pot-Limit Omaha</option>
               <option value="mixed">Mixed Games</option>
@@ -331,8 +349,12 @@ export default function HomeGameMatchmakerCard({
               onChange={(e) => setStakes(e.target.value.slice(0, 40))}
               maxLength={40}
               placeholder="1/2 Or 2/5"
+              aria-describedby="hg-mm-stakes-hint"
               className="w-full min-h-[44px] rounded-lg bg-[#0A1829] border border-[#445E77] px-3 text-xs text-[#F2F7FF] placeholder-[#9FB3C8] focus:outline-none focus:border-[#86DAFF]"
             />
+            <p id="hg-mm-stakes-hint" className="text-[11px] text-[#9FB3C8] mt-1">
+              {stakes.trim() && !tripStakeKey(stakes) ? 'Enter Both Blinds, Like 1/2.' : 'Matching Stakes Are Listed First.'}
+            </p>
           </div>
 
           <div>
@@ -344,7 +366,7 @@ export default function HomeGameMatchmakerCard({
               data-testid="matchmaker-filter-city"
               type="text"
               value={city}
-              onChange={(e) => setCity(e.target.value.slice(0, MATCHMAKER_FILTER_MAX))}
+              onChange={(e) => edit('city', e.target.value.slice(0, MATCHMAKER_FILTER_MAX))}
               maxLength={MATCHMAKER_FILTER_MAX}
               placeholder="Austin"
               className="w-full min-h-[44px] rounded-lg bg-[#0A1829] border border-[#445E77] px-3 text-xs text-[#F2F7FF] placeholder-[#9FB3C8] focus:outline-none focus:border-[#86DAFF]"
@@ -360,7 +382,7 @@ export default function HomeGameMatchmakerCard({
               data-testid="matchmaker-filter-state"
               type="text"
               value={stateCode}
-              onChange={(e) => setStateCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))}
+              onChange={(e) => edit('stateCode', e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))}
               maxLength={2}
               placeholder="TX"
               className="w-full min-h-[44px] rounded-lg bg-[#0A1829] border border-[#445E77] px-3 text-xs text-[#F2F7FF] placeholder-[#9FB3C8] focus:outline-none focus:border-[#86DAFF]"
@@ -389,7 +411,7 @@ export default function HomeGameMatchmakerCard({
       {/* Match Cards */}
       {signedIn && matches.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="matchmaker-results-list">
-          {matches.map((match) => (
+          {shown.map((match) => (
             <div
               key={`${match.type}-${match.id}`}
               data-testid={`matchmaker-item-${match.id}`}
@@ -403,10 +425,11 @@ export default function HomeGameMatchmakerCard({
                     </span>
                     <h3 className="text-sm font-bold text-[#F2F7FF] truncate">{match.name}</h3>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-[#1054AE] border border-[#86DAFF]/70 text-xs font-extrabold text-[#F2F7FF] shrink-0">
-                    {`${match.score}% Match`}
-                  </span>
                 </div>
+                <p className="text-xs font-bold text-[#F2F7FF]">
+                  {match.stakes ? `Stakes ${match.stakes}` : 'Stakes Not Listed'}
+                  {match.preferredStakes ? ' · Your Preferred Stakes' : ''}
+                </p>
                 {match.reason && (
                   <p className="text-xs text-[#BDD0E2] leading-relaxed">{match.reason}</p>
                 )}
