@@ -172,6 +172,18 @@ export async function cutout(input) {
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
+  // A CARD IS A BACKGROUND (2026-12-30). A photo came back as a framed playing
+  // card: clear outside, scenery inside, so every check above passed. A card is
+  // as wide at its top as anywhere. Measured near the top: two cards 0.98 and
+  // 1.00 of their full width, 49 characters 0.59 at most.
+  const rows = [];
+  for (let y = y0; y <= y1; y++) {
+    let filled = 0;
+    for (let x = x0; x <= x1; x++) if (data[(y * width + x) * 4 + 3] > 60) filled++;
+    if (rows.length || filled > width * 0.02) rows.push(filled);
+  }
+  const widest = Math.max(...rows);
+  if (Math.max(...rows.slice(0, Math.ceil(rows.length * 0.04) + 1)) >= widest * 0.8) return null;
   const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
   const subject = await sharp(data, drawn)
     .extract({ left: x0, top: y0, width: wide, height: tall }).png().toBuffer();
@@ -238,7 +250,7 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
     if (!checked.ok) return fail(502, 'INVALID_OUTPUT', 'The image service returned an unreadable preview. Please try again.');
     stage = 'cutout';
     const png = await cutout(checked.buffer);
-    if (!png) return fail(422, 'NO_CUTOUT', 'We could not isolate this portrait. Try a simpler head and shoulders description.');
+    if (!png) return fail(422, 'NO_CUTOUT', 'That portrait came back with a background, so we did not use it. Please try again.');
     stage = 'storage';
     const path = 'generated/' + userId + '_' + randomUUID().replaceAll('-', '') + '.png';
     const bucket = db.storage.from('custom-avatars');

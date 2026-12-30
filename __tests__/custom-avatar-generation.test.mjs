@@ -16,7 +16,9 @@ const fixture = await sharp({ create: { width: 256, height: 256, channels: 3, ba
     { input: Buffer.from('<svg width="50" height="50"><defs><linearGradient id="g" x2="1" y2="1">'
       + '<stop stop-color="#fff"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient></defs>'
       + '<rect width="50" height="50" fill="url(#g)"/></svg>') },
-    { input: { create: { width: 24, height: 24, channels: 3, background: '#ffffff' } }, left: 116, top: 180 }])
+    { input: { create: { width: 24, height: 24, channels: 3, background: '#ffffff' } }, left: 116, top: 180 },
+    // Shoulders: a plain rectangle is a card, and cards are refused.
+    ...[71, 151].map(left => ({ input: { create: { width: 34, height: 24, channels: 3, background: '#ffffff' } }, left, top: 33 }))])
   .png().toBuffer();
 const dataUri = 'data:image/png;base64,' + fixture.toString('base64');
 const requests = {
@@ -149,7 +151,7 @@ test('every finished portrait is the square the table draws, crown near the top,
   const pictures = {
     landscape: await draw(600, 400, '<path d="M200 400V260L250 120H350L400 260V400Z" fill="#402211"/>'),
     portrait: await draw(300, 400, '<path d="M0 400V260L90 60H210L300 260V400Z" fill="#402211"/>'),
-    wide: await draw(256, 256, '<path d="M4 256V50L20 30H236L252 50V256Z" fill="#402211"/>'),
+    wide: await draw(256, 256, '<path d="M4 256V120L90 60V30H166V60L252 120V256Z" fill="#402211"/>'),
     small: await draw(600, 400, '<path d="M240 300V200L270 140H330L360 200V300Z" fill="#402211"/>'),
   };
   for (const [name, picture] of Object.entries(pictures)) {
@@ -230,4 +232,22 @@ test('legacy edits and unreadable photos never become model inputs', async () =>
     assert.ok([400, 415].includes(res.statusCode));
     assert.equal(calls.length, 0);
   }
+});
+
+test('a portrait drawn on a card is refused, with or without scenery inside', async () => {
+  const card = fill => sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>'
+    + '<rect x="190" y="60" width="640" height="880" rx="30" fill="' + fill + '"/>'
+    + '<circle cx="512" cy="330" r="170" fill="#a55c32"/><rect x="300" y="540" width="424" height="400" rx="60" fill="#8a1f1f"/></svg>')).png().toBuffer();
+  assert.equal(await avatarPreview.cutout(await card('#000000')), null);
+  assert.equal(await avatarPreview.cutout(await card('#c79a3a')), null);
+  const hat = await sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>'
+    + '<rect x="370" y="80" width="284" height="200" fill="#222"/><rect x="250" y="270" width="524" height="40" fill="#222"/>'
+    + '<circle cx="512" cy="430" r="150" fill="#a55c32"/><rect x="200" y="600" width="624" height="424" rx="80" fill="#8a1f1f"/></svg>')).png().toBuffer();
+  assert.ok(await avatarPreview.cutout(hat), 'a top hat is not a card');
+});
+
+test('the photo request never asks for a poker portrait', async () => {
+  const { calls } = await run('generate-from-photo');
+  assert.doesNotMatch(calls[0].payload.prompt, /poker portrait/i);
+  assert.match(calls[0].payload.prompt, /Erase everything behind/);
 });
