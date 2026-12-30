@@ -13,7 +13,6 @@ const DAY = 86400000;
 const FRESH_MS = 30 * DAY;
 // Stop opening new batches early enough for the route's 300 second ceiling.
 const BUDGET_MS = 120000;
-const TYPES = ['casino', 'poker_room', 'poker_club', 'charity'];
 
 const host = website => {
   const url = String(website || '').trim().replace(/^http:/i, 'https:');
@@ -24,7 +23,7 @@ async function directory(db) {
   const rows = [];
   for (let start = 0; ; start += PAGE) {
     const { data, error } = await db.from('poker_venues').select('id,website')
-      .eq('is_active', true).in('venue_type', TYPES).is('canonical_venue_id', null)
+      .eq('is_active', true).in('venue_type', ['casino', 'poker_room', 'poker_club', 'charity']).is('canonical_venue_id', null)
       .is('retired_at', null).is('home_group_id', null).not('website', 'is', null)
       .order('id').range(start, start + PAGE - 1);
     if (error || !Array.isArray(data)) throw Error('Contact Schedule Unavailable');
