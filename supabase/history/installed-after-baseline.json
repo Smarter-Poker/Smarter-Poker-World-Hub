@@ -3697,6 +3697,12 @@
       "sha256": "9fbc9ead66b24ca01d2d6c27cc691a49d6236ffa8e4425c8786d148e112a0d78",
       "installedVersion": "20261230181125",
       "installedName": "pnm_game_history_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261230190542_poker_growth_autonomous_outreach_phase12.sql",
+      "sha256": "1787a6235d45fd2f0213d50593da27b4b369f3b15e8a62f08ba775df12ee84ed",
+      "installedVersion": "20261230190542",
+      "installedName": "poker_growth_autonomous_outreach_phase12"
     }
   ]
 }

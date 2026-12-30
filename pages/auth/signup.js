@@ -59,7 +59,7 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
-import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
+import { hasPrefillParams, readPrefillPhone, rememberPrefillEmail, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { PROMO_CHIP_RULES } from '../../src/lib/promo/promoChipRules.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
@@ -868,6 +868,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           lastName: prev.lastName || data.lastName || '',
           email: prev.email || data.email || '',
         }));
+        if (data.email && typeof rememberPrefillEmail === 'function') {
+          rememberPrefillEmail(data.email);
+        }
         if (data.phone && typeof rememberPrefillPhone === 'function') {
           rememberPrefillPhone(data.phone);
           setPrefillPhoneSaved(true);
@@ -1712,6 +1715,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     const safeLast = prefill.lastName;
     const safeEmail = prefill.email;
     // Signup collects no phone; the verify-phone step prefills it from here.
+    if (safeEmail) rememberPrefillEmail(safeEmail);
     if (prefill.phone) rememberPrefillPhone(prefill.phone);
     if (prefill.phone) setPrefillPhoneSaved(true);
     if (safeEmail || safeFirst || safeLast) {

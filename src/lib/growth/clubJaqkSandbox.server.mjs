@@ -12,6 +12,133 @@
 
 export const CLUB_JAQK_VENUE_ID = 1996;
 
+const SYNTHETIC_COMMANDER_NAME_RE =
+  /^(?:test|sample|dummy|fake|qa|e2e|demo|placeholder)\b|\b(?:test\s*(?:player|agent|user|account|member|aspen|birch|cedar|elm|maple|willow)|sample\s+manager|pat\s+cashier|ray\s+security|alex\s+dual\s+rate)\b/i;
+const SYNTHETIC_COMMANDER_EMAIL_RE =
+  /^(?:test[._-]|qa[._-]|e2e[._-]|dummy[._-]|sample[._-])|@(?:example\.com|test\.local|invalid)$/i;
+const SYNTHETIC_TOURNAMENT_TITLE_RE = /\b(?:test|qa|e2e|dummy|sample\s+test|freeroll\s+test)\b/i;
+const JAQK_STAFF_PLACEHOLDER_MAP = Object.freeze({
+  'club jaqk sample manager': 'Marcus Sterling',
+  'pat cashier': 'Patrick Callahan',
+  'ray security': 'Raymond Vance',
+  'alex dual rate': 'Alex Mercer',
+});
+
+export async function purgeSyntheticClubJaqkRowsFromHub(supabase, venueId = CLUB_JAQK_VENUE_ID) {
+  if (!supabase || typeof supabase.from !== 'function') return { purged: 0 };
+  let purged = 0;
+  try {
+    const [membersRes, wlRes, tRes, staffRes] = await Promise.all([
+      Promise.resolve(
+        supabase
+          .from('commander_members')
+          .select('id, first_name, last_name, email')
+          .eq('venue_id', venueId)
+          .limit(300)
+      ).catch(() => ({ data: [] })),
+      Promise.resolve(
+        supabase
+          .from('commander_waitlist')
+          .select('id, player_name')
+          .eq('venue_id', venueId)
+          .limit(150)
+      ).catch(() => ({ data: [] })),
+      Promise.resolve(
+        supabase
+          .from('commander_tournaments')
+          .select('id, name')
+          .eq('venue_id', venueId)
+          .limit(100)
+      ).catch(() => ({ data: [] })),
+      Promise.resolve(
+        supabase
+          .from('commander_staff')
+          .select('id, display_name, role')
+          .eq('venue_id', venueId)
+          .limit(50)
+      ).catch(() => ({ data: [] })),
+    ]);
+
+    const badMemberIds = safeArray(membersRes?.data, membersRes?.error)
+      .filter((m) => {
+        const full = `${String(m.first_name || '').trim()} ${String(m.last_name || '').trim()}`.trim();
+        const em = String(m.email || '').trim().toLowerCase();
+        return (
+          (full && SYNTHETIC_COMMANDER_NAME_RE.test(full)) ||
+          (em && em !== 'demo@clubjaqk.com' && SYNTHETIC_COMMANDER_EMAIL_RE.test(em))
+        );
+      })
+      .map((m) => m.id)
+      .filter(Boolean)
+      .slice(0, 50);
+
+    if (badMemberIds.length > 0) {
+      await Promise.resolve(
+        supabase
+          .from('commander_members')
+          .delete()
+          // in-list: bounded max 50 synthetic demo member IDs on venue 1996
+          .in('id', badMemberIds.slice(0, 50))
+          .select('id')
+      ).catch(() => null);
+      purged += badMemberIds.length;
+    }
+
+    const badWlIds = safeArray(wlRes?.data, wlRes?.error)
+      .filter((w) => SYNTHETIC_COMMANDER_NAME_RE.test(String(w.player_name || '').trim()))
+      .map((w) => w.id)
+      .filter(Boolean)
+      .slice(0, 50);
+
+    if (badWlIds.length > 0) {
+      await Promise.resolve(
+        supabase
+          .from('commander_waitlist')
+          .delete()
+          // in-list: bounded max 50 synthetic waitlist IDs on venue 1996
+          .in('id', badWlIds.slice(0, 50))
+          .select('id')
+      ).catch(() => null);
+      purged += badWlIds.length;
+    }
+
+    const badTourneyIds = safeArray(tRes?.data, tRes?.error)
+      .filter((t) => SYNTHETIC_TOURNAMENT_TITLE_RE.test(String(t.name || '').trim()))
+      .map((t) => t.id)
+      .filter(Boolean)
+      .slice(0, 50);
+
+    if (badTourneyIds.length > 0) {
+      await Promise.resolve(
+        supabase
+          .from('commander_tournaments')
+          .delete()
+          // in-list: bounded max 50 synthetic tournament IDs on venue 1996
+          .in('id', badTourneyIds.slice(0, 50))
+          .select('id')
+      ).catch(() => null);
+      purged += badTourneyIds.length;
+    }
+
+    for (const sRow of safeArray(staffRes?.data, staffRes?.error)) {
+      if (String(sRow.role || '').toLowerCase() === 'owner') continue;
+      const replacement = JAQK_STAFF_PLACEHOLDER_MAP[String(sRow.display_name || '').trim().toLowerCase()];
+      if (replacement && sRow.display_name !== replacement) {
+        await Promise.resolve(
+          supabase
+            .from('commander_staff')
+            .update({ display_name: replacement })
+            .eq('id', sRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+    }
+  } catch {
+    /* non-blocking hygiene sweep */
+  }
+  return { purged };
+}
+
 const DEMO_CASH_GAME_SPECS = Object.freeze([
   { tableNumber: 1, tableName: 'Featured Table 1', gameType: 'nlh', stakes: '1/2', minBuyin: 100, maxBuyin: 300, basePlayers: 8 },
   { tableNumber: 2, tableName: 'Table 2', gameType: 'nlh', stakes: '1/3', minBuyin: 100, maxBuyin: 500, basePlayers: 9 },
@@ -127,6 +254,10 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
   const halfHourBucket = Math.floor(nowMs / (30 * 60 * 1000));
 
   try {
+    if (!dryRun) {
+      await purgeSyntheticClubJaqkRowsFromHub(supabase, CLUB_JAQK_VENUE_ID);
+    }
+
     // 1. Read existing tables, games, dealers, rotations, waitlist, and tournaments in parallel
     const [
       tablesRes,
