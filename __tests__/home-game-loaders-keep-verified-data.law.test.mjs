@@ -54,6 +54,7 @@ const LOADERS = [
 
 // Reads again in the background, but is not a loader of what a player sees.
 const NOT_LOADERS = {
+  'src/components/home-games/ImportedHomeGames.jsx': 'public access revalidation must hide suppressed imports even on connection loss, covered by poker-near-me-console-home-games.test.mjs',
   'pages/hub/home-games/[slug].js': 'public access revalidation must hide revoked listings even on connection loss, covered by poker-near-me-console-home-games.test.mjs',
   'src/components/home-games/MembershipCheck.jsx': 'clears codes when hidden or offline, only explicit actions contact the server',
   'src/components/home-games/manage/SettingsOverview.jsx': 'updates cutoff time on visibility, listing preview requires an explicit click',

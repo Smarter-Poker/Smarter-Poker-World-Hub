@@ -48,11 +48,11 @@ export default function HomeSetupInvite({group}) {
       <a className="cmd-btn cmd-btn-secondary" href={path}>Open Game Page</a>
     </div>
     <details>
-      <summary>15-Second Import From Existing Group Invite</summary>
+      <summary>Check An Existing Invite</summary>
       <div className="mt-2 space-y-2">
-        <textarea rows={2} className="cmd-input w-full" value={pasteRaw} onChange={(e)=>setPasteRaw(e.target.value)} placeholder="Paste Your Existing Meetup, Facebook Or Text Invite Here"/>
+        <textarea rows={2} aria-label="Existing Invite" autoComplete="off" spellCheck={false} className="cmd-input w-full" value={pasteRaw} onChange={(e)=>{setPasteRaw(e.target.value);setParsedInvite(null);}} placeholder="Paste Your Existing Meetup, Facebook Or Text Invite Here"/>
         <button type="button" className="cmd-btn cmd-btn-secondary" onClick={()=>setParsedInvite(parseExistingInviteText(pasteRaw))}>Parse Invite Details</button>
-        {parsedInvite && <p role="status" aria-live="polite">Detected: {parsedInvite.day} At {parsedInvite.startTime} | {parsedInvite.gameType} ({parsedInvite.stakes}) | {parsedInvite.maxPlayers} Seats</p>}
+        {parsedInvite && <p role="status" aria-live="polite">{parsedInvite.problem || parsedInvite.safeNotes || 'No Game Details Detected.'} Your Group Has Not Changed.</p>}
       </div>
     </details>
     {notice && <p role="status">{notice}</p>}

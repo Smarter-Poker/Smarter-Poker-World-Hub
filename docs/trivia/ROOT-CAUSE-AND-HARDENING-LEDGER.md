@@ -545,3 +545,12 @@ paths. The paid games and recorded attempts are unchanged.
 `__tests__/listed-players-in-search-and-rankings.test.mjs` exercises repeated
 scores crossing a page boundary. The public leaderboard and progress tests
 enforce the server read and immutable ordering.
+
+### 2026-12-30 · Recheck eligibility for every public PvP board
+
+The anonymous ratings response overrode the private cache header on success.
+A shared cache could therefore serve a player for 30 seconds plus 60 stale
+seconds after account removal. The handler now retains no-store for all
+responses. Law 2 in `trivia-forensic-hardening-laws-20261202.test.mjs` checks
+that the header precedes the service lookup, cannot be replaced and a failed
+profile lookup still returns 503.

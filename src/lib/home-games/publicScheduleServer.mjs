@@ -67,30 +67,33 @@ export async function addPublicHomeGameSeatCounts(supabase, games) {
  * Reads the complete schedule before choosing, so a group with a dense schedule
  * cannot hide another group's game. Throws when it cannot be read whole.
  */
-export async function readNextHomeGames(supabase, groups, { select = '', now = Date.now(), format = null } = {}) {
+export async function readNextHomeGames(supabase, groups, { select = '', now = Date.now(), format = null, firstDay, lastDay, accepts } = {}) {
   const zones = new Map((groups || []).filter((g) => g?.id != null).map((g) => [String(g.id), g.timezone]));
   const ids = [...zones.keys()];
   // Two days back is earlier than "now" in every time zone; nextGame decides.
   const from = new Date(now - 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const byGroup = new Map();
   for (let i = 0; i < ids.length; i += 100) {
-    const result = await fetchAllHomeGameDirectoryRows((start, end) => supabase
-      .from('commander_home_games')
+    const result = await fetchAllHomeGameDirectoryRows((start, end) => {
+      const query = supabase.from('commander_home_games')
       .select('id, group_id, scheduled_date, start_time, timezone, status' + (select ? ', ' + select : ''))
       // in-list: at most 100 group ids per request
       .in('group_id', ids.slice(i, i + 100))
-      .gte('scheduled_date', from)
+      .gte('scheduled_date', firstDay && firstDay > from ? firstDay : from);
+      return (lastDay ? query.lte('scheduled_date', lastDay) : query)
       // UNIFIED 2026-08-14: 'upcoming' is scheduled or confirmed only. A game
       // being played is Playing Now, never the next game.
       .in('status', ['scheduled', 'confirmed'])
       .order('scheduled_date', { ascending: true })
       .order('start_time', { ascending: true })
       .order('id', { ascending: true })
-      .range(start, end));
+      .range(start, end);
+    });
     if (result.error || !result.complete) throw result.error || new Error('Incomplete Upcoming Schedule');
     for (const row of result.rows) {
       const key = String(row.group_id);
       if (format && row.format !== format) continue;
+      if (accepts && !accepts(row)) continue;
       if (!byGroup.has(key)) byGroup.set(key, []);
       byGroup.get(key).push(row);
     }

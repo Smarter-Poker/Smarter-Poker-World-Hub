@@ -130,7 +130,7 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
       if (name.startsWith('hg_') && name.includes('search')) {
         calls.push(name);
         assert.ok(who.endsWith('player'), 'only the player holds a search');
-        if (name === 'hg_save_search') search = { id: 's-1', name: args.p_name, alerts: false, checked: false };
+        if (name === 'hg_save_search') search = { id: 's-1', name: args.p_name, value: args.p_value, hasLocation: false, alerts: false, checked: false };
         if (name === 'hg_set_saved_search_alerts') search = { ...search, alerts: args.p_on, checked: swept };
         if (name === 'hg_remove_saved_search') search = null;
         return { data: { limit: 8, alertsPaused: false, searches: search ? [search] : [] }, error: null };
