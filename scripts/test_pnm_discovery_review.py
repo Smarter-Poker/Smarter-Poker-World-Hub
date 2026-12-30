@@ -1,7 +1,6 @@
 """Offline checks for the private discovery queue."""
-import os
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import offline_test_network
 offline_test_network.install()
 
