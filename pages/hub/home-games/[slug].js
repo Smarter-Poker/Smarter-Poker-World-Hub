@@ -1824,6 +1824,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
               roomTimezone={group?.timezone || 'America/Chicago'}
               currentUserId={currentUserId}
               isMember={memberStatus === 'approved'}
+              seatDestination={seatDestination}
             />
             {!group?.is_private && page?.slug && (
               <section className="hgs-section">

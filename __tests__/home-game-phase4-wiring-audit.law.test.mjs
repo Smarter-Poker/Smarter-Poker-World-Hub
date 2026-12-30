@@ -66,6 +66,7 @@ test('multi-action Home Games RPCs have both producer and consumer actions wired
   const uiText = [
     corpus.get('src/components/home-games/GameNightPhase3Tools.jsx') || '',
     corpus.get('src/components/home-games/PlayerPhase3Panel.jsx') || '',
+    corpus.get('src/components/home-games/LookingForGame.jsx') || '',
     corpus.get('src/components/home-games/HostRosterPhase3Tools.jsx') || '',
   ].join('\n');
 

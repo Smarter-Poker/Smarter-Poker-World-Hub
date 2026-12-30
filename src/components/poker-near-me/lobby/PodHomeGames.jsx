@@ -14,6 +14,8 @@
  */
 
 import ImportedHomeGames from '../../home-games/ImportedHomeGames';
+import LookingForGame from '../../home-games/LookingForGame';
+import { readReturnedRequest } from '../../../lib/home-games/localInterest.mjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
@@ -175,6 +177,9 @@ export default function PodHomeGames({
   // amenity and style choices added (see serverListingIds in NightDirectory).
   const [discoverQuery, setDiscoverQuery] = useState(null);
   useEffect(() => () => { requestRef.current = null; }, []);
+  // Back from sign in with a game request: the search is gone, the card is not.
+  const [returned] = useState(() => typeof window !== 'undefined' && !!readReturnedRequest(window.location.search));
+  const noMatches = hgHasSearched && !discovering && !discoverError;
 
   // Only the canonical home-game feed populates this list. We no longer
   // pull from `venues.filter(v => v.venue_type === 'home_game')` — that
@@ -402,7 +407,7 @@ export default function PodHomeGames({
 
           {matches.length === 0 && !discovering && !discoverError && !loading && !failed ? (
             <LobbyPodState kind="empty" title="No Home Games Found">
-              <p>Try Different Filters Or Load More Games.</p>
+              <p>{displayGames.length > 0 ? 'Your Filters Hide Every Loaded Game.' : 'Try Another Search Or Ask For A Game Below.'}</p>
             </LobbyPodState>
           ) : null}
         </>
@@ -411,6 +416,10 @@ export default function PodHomeGames({
           <p>Search For Home Games Near You Or Filter By State. Use The Search Controls Above To Get Started.</p>
         </LobbyPodState>
       )}
+
+      {returned || (noMatches && matches.length === 0 && !loading && !failed) ? (
+        <LobbyPodPanel as="div"><LookingForGame state={hgState} /></LobbyPodPanel>
+      ) : null}
 
       <section className="pnm-lobby-pod__create-region" aria-label="List Your Home Game">
         <LobbyPodAction

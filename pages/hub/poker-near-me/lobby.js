@@ -563,6 +563,9 @@ export default function PokerNearMeLobby() {
     const params = new URLSearchParams();
     const planning = new URLSearchParams(window.location.search).get('pnm_planning');
     if (planning) params.set('pnm_planning', planning);
+    // A game request carried back from sign in. The Home Games pod loads after
+    // this runs, so dropping it here would lose the player's choices.
+    new URLSearchParams(window.location.search).forEach((value, key) => { if (key.startsWith('lfg_')) params.set(key, value); });
     if (activePod) params.set('pod', activePod);
     if (searchQuery) params.set('q', searchQuery);
     // Persist filter state for shareable URLs

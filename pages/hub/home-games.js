@@ -34,6 +34,7 @@ import dynamic from 'next/dynamic';
 import { useNightDirectory, NightBadges, SavedHomeSearch } from '../../src/components/home-games/NightDirectory';
 // One definition of the discovery request, the directory row and the directory
 // filters, shared with the server's saved search alerts.
+import LookingForGame from '../../src/components/home-games/LookingForGame';
 import { coarsePoint, discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES } from '../../src/lib/home-games/savedSearchMatch.mjs';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -1068,6 +1069,7 @@ export default function HomeGamesPage() {
                                                 <span>Browse Poker Near Me</span>
                                             </Link>
                                             <HostHomeGameButton />
+                                            {!night.loading && !night.failed && <LookingForGame area={filters.tripCity ? '' : gpsLocationLabel || ''} city={filters.tripCity || ''} state={filters.selectedState} />}
                                         </PokerNearMePanelShell>
                                     ) : (
                                         <div className="hgd-cards-section">

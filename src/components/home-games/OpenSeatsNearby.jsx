@@ -1,7 +1,7 @@
 import useOriginPicker from '../../components/poker-near-me/useOriginPicker';
 import { manualOnly } from '../../lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
-import { discoverPages } from '../../lib/home-games/savedSearchMatch.mjs';
+import { discoverPages, coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
 import styles from './HomeGameLineup.module.css';
@@ -67,7 +67,9 @@ function OpenSeatsNearbyList({ exclude = [] }) {
     navigator.geolocation.getCurrentPosition(
       pos => {
         if (seq !== request.current) return;
-        const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        // Round before storage and discovery, as /hub/home-games does.
+        const fix = coarsePoint({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (!fix) { setStatus('unavailable'); return; }
         try { localStorage.setItem(LOCATION_KEY, JSON.stringify({ ...fix, time: Date.now() })); } catch { /* Storage Blocked. */ }
         load(fix);
       },

@@ -57,6 +57,7 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
+import { hostPrefill } from '../../../../src/lib/home-games/localInterest.mjs';
 import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
@@ -273,6 +274,16 @@ function SetupWizard({owner}) {
   });
 
   const blank=useRef(formData);
+  // "Host This Game" on a local interest card opens the wizard filled in with
+  // what players asked for. It becomes the blank form, so it is not a draft
+  // until the host changes something, and a saved draft still wins.
+  useEffect(()=>{
+    const asked=hostPrefill(window.location.search,STAKES_OPTIONS);
+    if (!asked) return;
+    const empty=blank.current;
+    blank.current={...empty,...asked};
+    setFormData(old=>old===empty?blank.current:{...old,...asked});
+  },[]);
   const previousDraft=useRef(null);
   const [saved,setSaved]=useState(null);
   const [ready,setReady]=useState(false);

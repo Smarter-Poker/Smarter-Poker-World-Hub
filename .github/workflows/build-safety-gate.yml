@@ -531,6 +531,7 @@ jobs:
           __tests__/home-game-host-help.test.mjs
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
+          __tests__/home-game-local-interest.test.mjs
           __tests__/home-game-phase4-wiring-audit.law.test.mjs
           __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-phase6-polish.law.test.mjs
