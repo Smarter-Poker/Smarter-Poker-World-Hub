@@ -54,7 +54,7 @@ function fixture({ member=true, role='player', broken=null, cap=200, page=true }
         let data=[...(tables[table] || [])], limit=Infinity, order=null, ascending=true;
         const q={select(){return q;},eq(k,v){data=data.filter(r=>r[k]===v);return q;},neq(k,v){data=data.filter(r=>r[k]!==v);return q;},contains(k,v){data=data.filter(r=>Object.entries(v).every(([key,value])=>r[k]?.[key]===value));return q;},in(k,values){data=data.filter(r=>values.includes(r[k]));return q;},gt(k,v){data=data.filter(r=>r[k]>v);return q;},not(k,op,v){data=data.filter(r=>r[k]!==v);return q;},lte(k,v){data=data.filter(r=>r[k]<=v);return q;},order(k,options={}){order=k;ascending=options.ascending!==false;return q;},limit(n){limit=n;return q;},then(resolve,reject){calls.push(table);if(order)data.sort((a,b)=>String(a[order]).localeCompare(String(b[order]))*(ascending?1:-1));return Promise.resolve({data:data.slice(0,Math.min(cap,limit)),error:broken===table?{code:'42501'}:null}).then(resolve,reject);}};
         return q;
-    },async rpc(name,args){calls.push({...args,rpc:name});if(name==='fn_messenger_private_message_page')return {data:tables.messages||[],error:broken==='messages'?{code:'42883'}:null};if(name==='fn_messenger_private_search_messages')return {data:tables.searchResults||[],error:broken==='search'?{code:'57014'}:null};if(name==='fn_messenger_private_accounting_threads')return {data:tables.accounting_conversations.filter(c=>args.p_conversation_ids.includes(c.conversation_id)).map(c=>({conversation_id:c.conversation_id,recipient_visible:c.recipient_visible!==false&&c.recipient_id===args.p_user_id,last_message_preview:'Visible Document'})),error:broken==='visibility'?{code:'42501'}:null};if(name==='fn_messenger_private_invoice_attention')return {data:tables.accounting_conversations.filter(c=>args.p_conversation_ids.includes(c.conversation_id)).map(c=>({conversation_id:c.conversation_id,requires_action:c.requires_action===true})),error:broken==='attention'?{code:'42501'}:null};if(name==='fn_messenger_private_weekly_summary')return {data:Object.hasOwn(tables,'weeklyReceipt')?tables.weeklyReceipt:{contract_version:1,user_id:args.p_user_id,club_id:args.p_club_id,period_id:args.p_period_id,summary:tables.report},error:broken==='summary'?{code:'42501'}:null};if(broken==='rpc')return {data:null,error:{code:'57014'}}; const convs=args.p_context_entity_id ? [ids.chat,ids.invoice,ids.agentInvoice] : page ? [ids.social] : [ids.social,ids.invoice,ids.agentInvoice];return {data:convs.map(id=>({conversation_id:id,title:id,is_group:true,unread_count:tables.unread_counts?.[id]??1})),error:null};}};
+    },async rpc(name,args){calls.push({...args,rpc:name});if(name==='fn_ca_is_cert_account')return {data:false};if(name==='fn_messenger_private_message_page')return {data:tables.messages||[],error:broken==='messages'?{code:'42883'}:null};if(name==='fn_messenger_private_search_messages')return {data:tables.searchResults||[],error:broken==='search'?{code:'57014'}:null};if(name==='fn_messenger_private_accounting_threads')return {data:tables.accounting_conversations.filter(c=>args.p_conversation_ids.includes(c.conversation_id)).map(c=>({conversation_id:c.conversation_id,recipient_visible:c.recipient_visible!==false&&c.recipient_id===args.p_user_id,last_message_preview:'Visible Document'})),error:broken==='visibility'?{code:'42501'}:null};if(name==='fn_messenger_private_invoice_attention')return {data:tables.accounting_conversations.filter(c=>args.p_conversation_ids.includes(c.conversation_id)).map(c=>({conversation_id:c.conversation_id,requires_action:c.requires_action===true})),error:broken==='attention'?{code:'42501'}:null};if(name==='fn_messenger_private_weekly_summary')return {data:Object.hasOwn(tables,'weeklyReceipt')?tables.weeklyReceipt:{contract_version:1,user_id:args.p_user_id,club_id:args.p_club_id,period_id:args.p_period_id,summary:tables.report},error:broken==='summary'?{code:'42501'}:null};if(broken==='rpc')return {data:null,error:{code:'57014'}}; const convs=args.p_context_entity_id ? [ids.chat,ids.invoice,ids.agentInvoice] : page ? [ids.social] : [ids.social,ids.invoice,ids.agentInvoice];return {data:convs.map(id=>({conversation_id:id,title:id,is_group:true,unread_count:tables.unread_counts?.[id]??1})),error:null};}};
     return {db,tables,calls};
 }
 
@@ -540,7 +540,8 @@ test('a thread the inbox omits for any other reason is not reopened by the welco
         [{sender_id:ids.other,media_metadata:{club_welcome:true}}],
         [{sender_id:ids.user,media_metadata:{club_welcome:'true'}}],
     ]) {
-        const {db}=welcomeFixture(messages);
+        const {db,tables}=welcomeFixture(messages);
+        if (!messages.length) tables.messenger_conversation_state=[{conversation_id:welcomeThread,user_id:ids.user,draft_text:'unsent'}];
         await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:welcomeThread},{authorizeOnly:true}),unavailable);
     }
     const nameless=welcomeFixture([ownWelcome],{profile:false});
@@ -616,4 +617,30 @@ test('invoice questions reuse visible original deliveries and keep withheld docu
     tables.social_messages[0].is_deleted = false;
     tables.accounting_conversations[0].recipient_visible = false;
     await assert.rejects(getMessengerWorkspace(db, ids.user, request), e => e.status === 404);
+});
+
+test('empty and welcome-only fallback cannot revive a retired DM after it disappears from the inbox',async()=>{
+    for (const messages of [[],[ownWelcome]]) {
+        const {db,tables}=welcomeFixture(messages);
+        if (!messages.length) tables.messenger_conversation_state=[{conversation_id:welcomeThread,user_id:ids.user,draft_text:'unsent'}];
+        const rpc=db.rpc;
+        db.rpc=(name,args)=>name==='fn_ca_is_cert_account'?{data:args.p_user_id===ids.other}:rpc(name,args);
+        await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:welcomeThread}),e=>e.status===404);
+    }
+});
+
+test('a send to an older thread filters the private inbox before the gateway row limit',async()=>{
+    const {db,tables}=fixture();
+    const rpc=db.rpc;
+    const filters=[];
+    db.rpc=(name,args)=>name!=='fn_get_user_conversations'?rpc(name,args):{
+        then(resolve){resolve({data:[]});},
+        eq(column,id){filters.push([column,id]);return {data:[{conversation_id:ids.social,is_group:true}]};}
+    };
+    tables.social_conversation_participants.push({conversation_id:ids.social,user_id:ids.user,context_entity_id:null});
+    tables.social_messages=[{id:'prior',conversation_id:ids.social,sender_id:ids.other}];
+    const {authorizeMessengerConversation}=await import('../src/lib/messengerWorkspace.mjs');
+    const result=await authorizeMessengerConversation(db,ids.user,ids.social);
+    assert.equal(result.conversation.id,ids.social);
+    assert.deepEqual(filters,[['conversation_id',ids.social]]);
 });
