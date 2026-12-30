@@ -7298,17 +7298,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
         subject: content.subject,
         html: content.html,
         text: content.text,
-        replyTo: 'support@smarter.poker',
         idempotencyKey: `growth-auto-outreach-${row.id}-t${touchNumber}`,
         headers: {
+          'Reply-To': 'organizers@smarter.poker',
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
-        tags: [
-          { name: 'category', value: 'growth_auto_outreach' },
-          { name: 'touch', value: String(touchNumber) },
-          ...(row.captured_lead_id ? [{ name: 'lead_id', value: String(row.captured_lead_id) }] : []),
-        ],
         fetchImpl,
       });
 

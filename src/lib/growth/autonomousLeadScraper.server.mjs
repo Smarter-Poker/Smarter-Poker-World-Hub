@@ -129,8 +129,6 @@ const BLOCKED_EMAIL_DOMAINS = new Set([
   'eventbrite.com',
   'evbqa.com',
   'meetup.com',
-  'sentry.io',
-  'sentry-next.wixpress.com',
   'wixpress.com',
   'wix.com',
   'squarespace.com',
@@ -192,7 +190,7 @@ const PERSONAL_MAILBOX_DOMAINS = new Set([
 ]);
 
 const BLOCKED_EMAIL_LOCAL_PREFIX_RE =
-  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|sentry|noreply[-_.])/i;
+  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.])/i;
 
 const ASSET_EXTENSION_RE =
   /\.(?:png|jpe?g|gif|webp|svg|ico|bmp|avif|css|less|scss|m?js|ts|tsx|jsx|json|xml|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip)$/i;
@@ -398,7 +396,7 @@ export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', source
   }
   if (ASSET_EXTENSION_RE.test(local)) return false;
   if (BLOCKED_EMAIL_LOCAL_PREFIX_RE.test(local)) return false;
-  // Reject random tracking hashes / Sentry DSN local parts
+  // Reject random tracking hashes / telemetry DSN local parts
   if (/^[0-9a-f]{24,}$/.test(local) || /^\d{7,}$/.test(local)) return false;
 
   if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
