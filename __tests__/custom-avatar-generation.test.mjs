@@ -143,7 +143,7 @@ test('opaque, empty, invalid and refused responses cannot become gallery art', a
 test('a wide character with a clean backdrop gets room, and scenery beside a character is still refused', async () => {
   const draw = body => sharp(Buffer.from('<svg width="256" height="256"><rect width="256" height="256" fill="#fff"/>' + body + '</svg>'))
     .png().toBuffer();
-  const wide = await avatarPreview.cutout(await draw('<path d="M12 256V120L60 36H196L244 120V256Z" fill="#402211"/>'));
+  const wide = await avatarPreview.cutout(await draw('<path d="M4 256V50L20 30H236L252 50V256Z" fill="#402211"/>'));
   assert.ok(wide, 'a wide character is not refused');
   const { width, height } = await sharp(wide).metadata();
   assert.ok(width > 256 && height === 256);
