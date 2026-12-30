@@ -642,6 +642,14 @@ const VENUE_PLATE_TONES = {
     '3702': 'art',
     '3703': 'own',
     '3704': 'own',
+    '3713': 'own',
+    '3714': 'light',
+    '3715': 'dark',
+    '3716': 'light',
+    '3717': 'own',
+    '3718': 'own',
+    '3719': 'light',
+    '3720': 'light',
 };
 
 export function hasVenuePlate(id) {
