@@ -8,7 +8,7 @@ on:
       verification:
         description: Verification to run
         type: choice
-        options: [authority, academy, academy-full, catalog, results-mobile, results-desktop, replay-mobile, replay-desktop]
+        options: [authority, academy, academy-full, catalog, results-mobile, results-desktop, replay-mobile, replay-desktop, production-catalog]
         default: authority
       game_ids:
         description: Optional comma-separated game IDs for a results verification follow-up
@@ -130,6 +130,7 @@ jobs:
       - name: Collect public evidence only
         timeout-minutes: 100
         env:
+          TRAINING_PRODUCTION_ID: ${{ matrix.production_id }}
           TRAINING_VERIFICATION: ${{ matrix.verification }}
           TRAINING_GAME_IDS: ${{ matrix.game_ids }}
           TRAINING_VERIFY_RECOVERY: ${{ matrix.verify_recovery }}

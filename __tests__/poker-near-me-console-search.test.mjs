@@ -1,3 +1,4 @@
+import { isVenueOpenAtMinutes } from '../src/lib/poker-near-me/openNow.mjs';
 import { parseSmartDiscoveryQuery } from '../src/lib/poker-near-me/smartSearch.mjs';
 import { localEvents, localTours } from '../src/lib/poker-near-me/localDiscovery.mjs';
 /**
@@ -100,9 +101,9 @@ test('actual overlay opening effect restores the validated saved document even w
 
 function searchHelpers() {
   const src = read(SEARCH);
-  const scope = vm.createContext({ Date, URLSearchParams, fuzzyMatchScore, parseBuyInBounds: discoverySearch.parseBuyInBounds });
+  const scope = vm.createContext({ Date, URLSearchParams, fuzzyMatchScore, isVenueOpenAtMinutes, parseBuyInBounds: discoverySearch.parseBuyInBounds });
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
-    + ';this.helpers={parseNaturalLanguageQuery,overlapsWindow,timeWindowRange,venueMatchesStakes,collectSearchVenuePages,tourMatchesDiscoveryFilters,venueNameMatchScore};', scope);
+    + ';this.helpers={openThisEvening,parseNaturalLanguageQuery,overlapsWindow,timeWindowRange,venueMatchesStakes,collectSearchVenuePages,tourMatchesDiscoveryFilters,venueNameMatchScore};', scope);
   return scope.helpers;
 }
 
@@ -143,6 +144,37 @@ test('actual search parser keeps stakes, cities and longest state identity witho
   assert.equal(parse("Hold'em tournaments in Chicago").gameType, 'NLH');
   assert.equal(parse("Hold'em tournaments in Chicago").tournament, true);
   assert.equal(parse("Hold'em tournaments in Chicago").cleanQuery, 'chicago');
+});
+
+test('spoken prompts remove only the question words, preserving the room, state, blind and guarantee filters', () => {
+  const { parseNaturalLanguageQuery: parse } = searchHelpers();
+  const game = parse('Find a $1/$3 game within 30 miles.');
+  assert.equal(game.cleanQuery, '');
+  assert.equal(game.miles, 30);
+  assert.deepEqual(Array.from(game.stakes), [1, 3]);
+  assert.equal(parse('Where can I play PLO tonight?').cleanQuery, '');
+  assert.equal(parse('Where can I play PLO at Rivers tonight?').cleanQuery, 'rivers');
+  const series = parse('SHOW ME POKER SERIES IN FLORIDA NEXT MONTH');
+  assert.equal(series.cleanQuery, '');
+  assert.equal(series.stateCode, 'FL');
+  assert.equal(series.timeWindow, 'next_month');
+  assert.equal(series.category, 'series');
+  assert.equal(parse('Find a tournament with at least a $50,000 guarantee.').cleanQuery, '');
+  assert.equal(parse('World Series of Poker').cleanQuery, 'World Series of Poker');
+  assert.equal(parse('tournaments in ME').stateCode, 'ME');
+  assert.equal(parse('POKER NEAR ME').stateCode, null);
+});
+
+test('tonight uses remaining published evening hours in the room timezone', () => {
+  const { openThisEvening } = searchHelpers();
+  const room = { timezone: 'America/Chicago', hours: '8pm - 1am' };
+  const noon = new Date('2026-12-30T18:00:00Z');
+  assert.equal(openThisEvening(room, noon), true);
+  assert.equal(openThisEvening({ ...room, hours: '10am - 6pm' }, noon), false);
+  assert.equal(openThisEvening({ ...room, hours: '7pm - 10pm' }, noon), true);
+  assert.equal(openThisEvening({ ...room, hours: '7pm - 10pm' }, new Date('2026-12-31T04:30:00Z')), false);
+  assert.equal(openThisEvening({ ...room, timezone: null }, noon), false);
+  assert.equal(openThisEvening({ ...room, hours: null }, noon), false);
 });
 
 test('date and stake filters require actual published evidence, never unknown or normalized dates', () => {
@@ -261,6 +293,8 @@ test('the actual submit callback refuses an older cached failure after a newer r
   scope.parseSmartDiscoveryQuery = () => ({openAfterMinutes:null});
   await scope.submit(null, 'tournaments near me');
   assert.equal(state.SearchError, 'distance');
+  await scope.submit(null,'Tournaments near me in Florida');
+  assert.equal(state.SearchError, 'distance');
   await scope.submit(null,'NLH within 20 miles');
   assert.equal(state.SearchError,'distance');
   scope.userLocation = {lat:41.7143,lng:-87.7516};
@@ -297,6 +331,65 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.DailyResults.matches.length, 1);
   assert.equal(state.DailyResults.matches[0], start);
   assert.equal(state.VenueResults.length + state.TourResults.length + state.SeriesResults.length, 0);
+
+  const requests = [];
+  scope.cachedFetch = async url => {
+    const params = new URL(url, 'https://smarter.poker').searchParams;
+    requests.push(params);
+    if (url.includes('/venues?')) return { data: [{id: 1}], has_more: false };
+    const event = { ...start, event_date: '2026-12-01', guaranteed: 50000 };
+    return { tournaments: [event, { ...event, guaranteed: null }, { ...event, guaranteed: 49999 }, { ...event, venue_id: 2 }] };
+  };
+  await scope.submit(null, 'Find a tournament with at least a $50,000 guarantee within 30 miles.');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].has('search'), false);
+  assert.equal(requests[1].get('minGuaranteed'), '50000');
+  assert.ok(requests.every(p => p.get('radius') === '30'));
+  assert.equal(state.DailyResults.matches.length, 1);
+  assert.equal(state.DailyResults.matches[0].venue_id, 1);
+
+  const next = new Date();
+  const start_date = new Date(next.getFullYear(), next.getMonth()+1, 2, 12).toISOString().slice(0,10);
+  let seriesQuery;
+  scope.matchSeries = (query, limit, miles) => {
+    seriesQuery = [query,miles];
+    return [{id:3,state:'FL',start_date},{id:4,state:'GA',start_date},{id:5,state:'FL'}];
+  };
+  await scope.submit(null, 'Show me poker series in Florida next month within 100 miles.');
+  assert.deepEqual(seriesQuery, ['',50]);
+  assert.deepEqual(Array.from(state.SeriesResults, r => r.id), [3]);
+  assert.equal(state.TourResults.length + state.VenueResults.length, 0);
+  assert.equal(state.DailyResults, null);
+  assert.equal(requests.length, 2, 'catalog-only search needs no venue request');
+  const beforeUnsupported = requests.length;
+  await scope.submit(null, "What tournaments can I still register for within an hour's drive?");
+  assert.equal(state.SearchError, 'travel');
+  await scope.submit(null, 'Tournaments with late registration open');
+  assert.equal(state.SearchError, 'registration');
+  await scope.submit(null, 'Tournaments within 121.5 miles');
+  assert.equal(state.SearchError, 'distance');
+  assert.equal(requests.length, beforeUnsupported);
+  assert.equal(state.TourResults.length + state.VenueResults.length + state.SeriesResults.length, 0);
+  assert.equal(state.IsLoading, false);
+  scope.isVenueOpenAtMinutes = isVenueOpenAtMinutes;
+  scope.cachedFetch = async url => {
+    if (url.includes('/live-tables')) return {venues:[]};
+    if (url.includes('/venues?')) return {data:[
+      {id:1, games_offered:['PLO'], hours:'24 Hours', timezone:'America/Chicago'},
+      {id:2, games_offered:['PLO'], hours:'8am - 4pm', timezone:'America/Chicago'},
+      {id:3, games_offered:['PLO']},
+      {id:4, games_offered:['NLH'], hours:'24 Hours', timezone:'America/Chicago'},
+    ],has_more:false};
+    return { tournaments: ['5:59 PM','6 PM','9 PM','TBD'].map(start_time =>
+      ({ ...start, event_date:'2026-12-01', start_time })) };
+  };
+  await scope.submit(null, 'Where can I play PLO tonight?');
+  assert.equal(state.SearchError, false);
+  assert.deepEqual(Array.from(state.VenueResults, r => r.id), [1]);
+  assert.equal(state.NlIntent.applied.evening, true);
+  await scope.submit(null, 'Show me tournaments tonight.');
+  assert.deepEqual(Array.from(state.DailyResults.matches, r => r.start_time), ['6 PM','9 PM']);
+  assert.equal(state.DailyResults.unknown, 1);
 });
 
 test('saved search deep links preserve structured scope and open the actual search overlay', () => {
@@ -380,6 +473,9 @@ test('filter-only queries search the full event collection before applying dates
   assert.equal(tourMatchesDiscoveryFilters({ stops_2026: [{ state: 'NV', start_date: '2026-10-10' }] }, 'NV', range), true);
   assert.equal(tourMatchesDiscoveryFilters({ stops_2026: [{ state: 'TX', start_date: '2026-10-10' }] }, 'NV', range), false);
   assert.equal(tourMatchesDiscoveryFilters({ stops_2026: [{ state: 'NV' }] }, 'NV', range), false);
+  assert.equal(tourMatchesDiscoveryFilters({ stops: [{ state: 'NV', start_date: '2026-10-10' }] }, 'NV', range), true);
+  assert.equal(tourMatchesDiscoveryFilters({ series_2027: [{ state: 'NV', start_date: '2027-02-10' }] }, 'NV', range), false);
+  assert.equal(tourMatchesDiscoveryFilters({ stops_2027: [{ state: 'NV', start_date: '2027-02-10' }] }, 'NV', null), true);
   const api = read('pages/api/poker/venues.js');
   assert.match(api, /hasMore = \(dbVenues \|\| \[\]\)\.length === maxResults/);
   assert.match(api, /hasMore = venues\.length > offset \+ maxResults/);

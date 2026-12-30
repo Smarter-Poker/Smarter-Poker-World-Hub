@@ -10,10 +10,18 @@ import {
   inferCurrencyForEvent,
 } from '../../lib/poker-near-me/currencyFormat.mjs';
 
+function conflictRow({ date, secondDate, a, b }, index) {
+  return (
+    <div key={index}>
+      {date} · {a} Overlaps {secondDate !== date && `${secondDate} · `}{b}
+    </div>
+  );
+}
+
 /**
  * Personal Festival Itinerary Builder shared by Series & Tour schedule pages.
  * Tracks selected events, calculates combined buy-in budget in the stop's
- * currency, warns about same-day overlapping flights, and exports a single ICS.
+ * currency, checks overnight conflicts, and exports a single ICS.
  */
 export default function FestivalItineraryBuilder({
   title = 'Festival Itinerary',
@@ -37,14 +45,17 @@ export default function FestivalItineraryBuilder({
     return inferCurrencyForEvent(selectedEvents[0] || events[0] || {});
   }, [currency, selectedEvents, events]);
 
-  const totalBuyin = useMemo(
-    () => selectedEvents.reduce((sum, evt) => sum + (Number(evt?.buy_in) || 0), 0),
-    [selectedEvents],
-  );
-
   const conflicts = useMemo(
     () => detectItineraryConflicts(selectedEvents),
     [selectedEvents],
+  );
+
+  const totalBuyin = useMemo(
+    () => conflicts.plannedEvents.reduce((sum, evt) => {
+      const amount = Number(evt.buy_in);
+      return Number.isFinite(amount) && amount > 0 ? sum + amount : sum;
+    }, 0),
+    [conflicts],
   );
 
   const [shareCopied, setShareCopied] = useState(false);
@@ -93,8 +104,8 @@ export default function FestivalItineraryBuilder({
   };
 
   const handleDownloadIcs = () => {
-    if (!selectedEvents.length || typeof window === 'undefined') return;
-    const ics = buildItineraryIcs(`${title} - My Plan`, selectedEvents);
+    if (!conflicts.plannedEvents.length || typeof window === 'undefined') return;
+    const ics = buildItineraryIcs(`${title} - My Plan`, conflicts.plannedEvents, effectiveCurrency);
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -235,6 +246,7 @@ export default function FestivalItineraryBuilder({
           <button
             type="button"
             onClick={handleDownloadIcs}
+            disabled={!conflicts.plannedEvents.length}
             style={{
               minHeight: '36px',
               padding: '6px 12px',
@@ -271,6 +283,18 @@ export default function FestivalItineraryBuilder({
         </div>
       </div>
 
+      {conflicts.excludedCount > 0 && (
+        <span role="status">{conflicts.excludedCount} Unavailable Or Undated {conflicts.excludedCount === 1 ? 'Pick' : 'Picks'} Excluded From Budget And Download.</span>
+      )}
+      {conflicts.untimedCount > 0 && (
+        <span>Confirm Start Times For {conflicts.untimedCount} Date-Only {conflicts.untimedCount === 1 ? 'Reminder' : 'Reminders'} Excluded From Conflict Checks.</span>
+      )}
+      {conflicts.floating && (
+        <span>Times Without A Zone Stay In Venue Local Time. {conflicts.mixedZones && 'Check Those Against Events With A Known Time Zone Manually.'}</span>
+      )}
+      {conflicts.estimated && (
+        <span>Planning And Download Assume Four Hours When Duration Is Unknown.</span>
+      )}
       {conflicts.hasConflicts && (
         <div
           role="alert"
@@ -283,9 +307,14 @@ export default function FestivalItineraryBuilder({
             fontSize: '12px',
           }}
         >
-          Schedule Conflict Warning: {conflicts.conflictPairs.length}{' '}
-          {conflicts.conflictPairs.length === 1 ? 'Overlapping Event Pair' : 'Overlapping Event Pairs'} Detected (
-          {conflicts.conflictPairs[0].date}: {conflicts.conflictPairs[0].a} Vs {conflicts.conflictPairs[0].b}).
+          <strong>{conflicts.conflictPairs.length} Possible Schedule {conflicts.conflictPairs.length === 1 ? 'Conflict' : 'Conflicts'}</strong>
+          {conflicts.conflictPairs.slice(0, 3).map(conflictRow)}
+          {conflicts.conflictPairs.length > 3 && (
+            <details>
+              <summary>Show {conflicts.conflictPairs.length - 3} More</summary>
+              {conflicts.conflictPairs.slice(3).map(conflictRow)}
+            </details>
+          )}
         </div>
       )}
     </section>
