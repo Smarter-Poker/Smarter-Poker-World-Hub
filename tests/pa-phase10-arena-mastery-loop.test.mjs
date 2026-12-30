@@ -78,7 +78,9 @@ test('P0-2: Training Arena awaits in-flight mastery sync on exit, writes session
   const paBannerSlice = src.slice(paBannerStart, syncedHandStart);
   assert.doesNotMatch(paBannerSlice, /<a\s+href=\{personalAssistantReturnHref\}/);
   assert.match(paBannerSlice, /<button[\s\S]*data-testid="pa-return-banner-btn"[\s\S]*onClick=\{handleExit\}/);
-  assert.match(paBannerSlice, /← Return To Personal Assistant/);
+  // The banner and in-game exit must share the same localized destination.
+  assert.match(src, /const assistantLabel = pt \? '← Voltar ao assistente pessoal' : '← Return To Personal Assistant';/);
+  assert.match(paBannerSlice, /data-testid="pa-return-banner-btn"[\s\S]*?>\s*\{assistantLabel\}\s*<\/button>/);
 
   // Both retry button and return button enforce >=44px mobile touch target
   const retryBtnIdx = paBannerSlice.indexOf('data-testid="pa-leak-review-retry-btn"');
@@ -94,7 +96,7 @@ test('P0-2: Training Arena awaits in-flight mastery sync on exit, writes session
   // Passes exitLabel prop to GodModeArena when launched from Personal Assistant
   assert.match(
     src,
-    /exitLabel=\{isFromPersonalAssistant\s*\?\s*'← Return To Personal Assistant'\s*:\s*undefined\}/,
+    /exitLabel=\{isFromPersonalAssistant\s*\?\s*assistantLabel\s*:\s*undefined\}/,
   );
 });
 
