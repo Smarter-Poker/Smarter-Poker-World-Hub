@@ -16,6 +16,7 @@ import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { triggerHaptic } from '../../hooks/useHaptics';
 import useDistanceUnit from '../../hooks/useDistanceUnit';
 import { formatDistance } from '../../lib/poker-near-me/constants.mjs';
+import { formatDriveTime } from '../../lib/poker-near-me/driveTime.mjs';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import toast from '../../stores/toastStore';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
@@ -649,11 +650,12 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
             {/* Status line: distance, open/closed and posted hours print on the glass
                 under the identity, so they can never squeeze the venue name. */}
             <div className="pnm-console-card__status-line">
-                {/* Distance */}
+                {/* Distance & Estimated Drive Time */}
                 {venue.distance_mi != null && (
                     <span className="vc3-distance">
                         <PokerNearMeConsoleIcon name="directions" className="pnm-console-card__meta-icon" />
                         {formatDistance(venue.distance_mi, distanceUnit) || `${typeof venue.distance_mi === 'number' ? venue.distance_mi.toFixed(1) : venue.distance_mi} Mi`}
+                        {formatDriveTime(venue.distance_mi) ? ` · ${formatDriveTime(venue.distance_mi)}` : ''}
                     </span>
                 )}
                 {/* GAP FIX: getOpenStatus(venue) was computed on every render but its

@@ -24,6 +24,10 @@ class PnmWebsiteHealthCheckTests(unittest.TestCase):
             "parked_or_closed_copy",
         )
         self.assertEqual(
+            health.classify_website_response("https://starspokerclubs.com", 200, body_snippet="539 ยูฟ่าเบท Get Cricket Id")["reason"],
+            "hijacked_spam_domain",
+        )
+        self.assertEqual(
             health.classify_website_response("https://example.com", None, error="SSL: CERTIFICATE_VERIFY_FAILED")["reason"],
             "tls_error",
         )
@@ -52,16 +56,19 @@ class PnmWebsiteHealthCheckTests(unittest.TestCase):
 class PnmLiveCanaryTests(unittest.TestCase):
     def test_evaluate_canary_passes_on_healthy_responses_and_fails_on_leaks(self):
         good_venues = [
-            {"id": i, "slug": f"room-{i}", "timezone": "America/Chicago", "latitude": 30.0, "longitude": -97.0, "website": "https://example.com"}
+            {"id": i, "slug": f"room-{i}", "timezone": "America/Chicago", "latitude": 30.0, "longitude": -97.0, "website": "https://example.com", "logo_url": f"https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/{i}.png"}
             for i in range(520)
         ]
 
-        def make_fetcher(leak_scraped=False, degrade_daily=False, drop_nv=False):
+        def make_fetcher(leak_scraped=False, degrade_daily=False, drop_nv=False, leak_retired=False):
             def _fetch(url):
                 if url.endswith("/api/health"):
                     return 200, {}, {"status": "ok", "commitSha": "abc123", "checks": {"db": {"status": "ok"}}}
                 if url.endswith("snapshot.json"):
-                    return 200, {}, {"venues": good_venues}
+                    venues_list = list(good_venues)
+                    if leak_retired:
+                        venues_list.append({"id": 1996, "slug": "the-felt-society-louisville", "timezone": "America/New_York", "latitude": 38.0, "longitude": -85.0, "website": "https://example.com", "logo_url": "https://example.com/1996.png"})
+                    return 200, {}, {"venues": venues_list}
                 if "/api/poker/venues?id=" in url:
                     data = {"id": 1828, "name": "Lodge", "schedule_freshness": {"status": "current"}}
                     if leak_scraped:
@@ -81,6 +88,10 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/api/og/plan-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/og/venue-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/poker/zip?zip=" in url:
+                    return 200, {}, {"lat": 41.71, "lng": -87.75, "label": "60453", "state": "IL", "source": "zip"}
                 if "/api/poker/tours" in url:
                     return 200, {}, {"success": True, "data": [{"tour_code": f"T{i}", "tour_name": f"Tour {i}", "upcoming_series_total": 3} for i in range(25)]}
                 if "/api/poker/calendar-feed" in url:
@@ -125,6 +136,9 @@ class PnmLiveCanaryTests(unittest.TestCase):
 
         drop_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(drop_nv=True))
         self.assertFalse(drop_report["ok"])
+
+        retired_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(leak_retired=True))
+        self.assertFalse(retired_report["ok"])
 
     def test_statistical_scraper_drift_guard_catches_drops_and_null_buyins(self):
         import pnm_scraper_drift_guard as drift

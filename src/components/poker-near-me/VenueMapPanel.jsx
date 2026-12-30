@@ -17,6 +17,7 @@ import MapCoverageReadout from './MapCoverageReadout';
 import MapSurfaceFrame from './MapSurfaceFrame';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import {
+  attachPokerClusterPicker,
   attachPokerPopupViewportGuard,
   buildPokerTourPopupHtml,
   buildPokerUserLocationPopupHtml,
@@ -218,8 +219,20 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         L,
         map,
         clusteringAvailable: runtime.clusteringAvailable,
+        zoomToBoundsOnClick: false,
         iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster, { variant: 'compact' }),
       }).layer;
+      const detachClusterPicker = attachPokerClusterPicker({
+        L,
+        map,
+        clusterGroup: markersLayerRef.current,
+        variant: 'compact',
+      });
+      const prevDetach = popupGuardDetachRef.current;
+      popupGuardDetachRef.current = () => {
+        detachClusterPicker();
+        prevDetach?.();
+      };
 
       // ═══ LABEL VISIBILITY BASED ON ZOOM ═══
       function updateLabelVisibility() {
@@ -341,6 +354,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
 
       const marker = L.marker(coords, {
         icon: venueIcon,
+        venueData: v,
         roomLogo: isTourStop || v.is_private || v.is_home_game || v.venue_type==='home_game' ? null : v.logo_url,
         zIndexOffset: isTourStop ? 500 : 0,
         keyboard: true,

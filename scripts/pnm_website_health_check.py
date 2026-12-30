@@ -39,6 +39,10 @@ CLOSURE_OR_PARKED_PATTERNS = (
     re.compile(r"\b(?:account\s+suspended|this\s+site\s+can'?t\s+be\s+reached|expired\s+domain)\b", re.I),
 )
 
+HIJACKED_SPAM_PATTERNS = (
+    re.compile(r"(?:ยูฟ่าเบท|\bufabet\b|\bslot\s+gacor\b|\bjudi\s+online\b|\bbandar\s+togel\b|\bget\s+cricket\s+id\b)", re.I),
+)
+
 
 def classify_website_response(
     url: str,
@@ -97,6 +101,15 @@ def classify_website_response(
                 "final_url": final_url,
                 "health": "broken",
                 "reason": "parked_or_closed_copy",
+                "status": status,
+            }
+    for pattern in HIJACKED_SPAM_PATTERNS:
+        if pattern.search(body_snippet or ""):
+            return {
+                "url": clean_url,
+                "final_url": final_url,
+                "health": "broken",
+                "reason": "hijacked_spam_domain",
                 "status": status,
             }
     return {

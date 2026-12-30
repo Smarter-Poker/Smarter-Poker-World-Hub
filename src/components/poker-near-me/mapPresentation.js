@@ -1,4 +1,5 @@
 import { cashRoomView } from '../../lib/poker-near-me/cashGameView.mjs';
+import { formatDriveTime } from '../../lib/poker-near-me/driveTime.mjs';
 import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import { escapeHtml, getOpenStatus } from './pnm-utils.js';
@@ -339,8 +340,9 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const coords = restricted ? null : toLeafletLatLng(venue?.latitude ?? venue?.lat,venue?.longitude ?? venue?.lng);
   const satellite = coords && !compact ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/@?api=1&amp;map_action=map&amp;center=${coords.join(',')}&amp;zoom=17&amp;basemap=satellite">Satellite View</a>` : '';
   const phone = !restricted && venue?.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
+  const driveLabel = Number.isFinite(venue?._distanceMi) ? formatDriveTime(venue._distanceMi) : '';
   const distance = Number.isFinite(venue?._distanceMi)
-    ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}</span>`
+    ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${driveLabel ? ` · ${escapeHtml(driveLabel)}` : ''}</span>`
     : '';
   const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
@@ -566,6 +568,98 @@ export function attachPokerPopupViewportGuard(map) {
     map.off('moveend zoomend resize', schedule);
     clearCovering();
     current = null;
+  };
+}
+
+export const CLUSTER_PICKER_MAX_VENUES = 6;
+export const CLUSTER_PICKER_MIN_ZOOM = 11;
+
+/**
+ * Compact painted picker dossier when tapping a small city-scale cluster
+ * (2..6 rooms, e.g. Helena's Rialto + Miller's Crossing or Strip clusters).
+ * Reuses the existing .pnm-map-dossier and fsp-trigger click delegation so
+ * no inline handlers or extra stylesheet bytes are added.
+ */
+export function buildPokerClusterPickerPopupHtml(venues, options = {}) {
+  const compact = options.variant === 'compact';
+  const list = (Array.isArray(venues) ? venues : [])
+    .filter((v) => v && (v.id || v.name))
+    .slice(0, CLUSTER_PICKER_MAX_VENUES);
+  const rows = list.map((venue) => {
+    const name = escapeHtml(venue?.name || 'Poker Room');
+    const detailPath = escapeHtml(venueDetailPath(venue));
+    const logo = escapeHtml(venueLogo(venue));
+    const open = getOpenStatus(venue);
+    const status = open?.open === true ? 'Open' : open?.open === false ? 'Closed' : '';
+    const dist = Number.isFinite(venue?._distanceMi)
+      ? `${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${formatDriveTime(venue._distanceMi) ? ` · ${escapeHtml(formatDriveTime(venue._distanceMi))}` : ''}`
+      : '';
+    const meta = [status, dist].filter(Boolean).join(' · ');
+    return `<button type="button" class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-url="${detailPath}" data-title="${name}" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;justify-content:flex-start;padding:6px 8px;">${logo ? `<img src="${logo}" data-pnm-fallback="logo" alt="" style="width:22px;height:22px;object-fit:contain;background:#fff;border-radius:4px;flex:none;" />` : ''}<span style="display:flex;flex-direction:column;min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>${meta ? `<span style="font-size:11px;opacity:0.85;">${meta}</span>` : ''}</span></button>`;
+  }).join('');
+  const body = `<div class="pnm-map-dossier__identity"><div class="pnm-map-dossier__identity-copy"><strong>${list.length} Nearby Poker Rooms</strong><span>Select A Room Or Zoom In</span></div></div><div class="pnm-map-dossier__actions" style="flex-direction:column;gap:6px;margin-top:8px;">${rows}<button type="button" class="cluster-zoom-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" style="width:100%;">Zoom In To Map Pins</button></div>`;
+  return paintedMapDossier(body, { accent: '#48c7ff', compact, kind: 'cluster-picker' });
+}
+
+/**
+ * Intercepts small city-scale cluster clicks to present a direct room picker,
+ * while keeping normal zoomToBounds behavior for larger or zoomed-out clusters.
+ * Returns a detach function for map teardown.
+ */
+export function attachPokerClusterPicker({ L, map, clusterGroup, variant = 'primary' } = {}) {
+  if (!L || !map || !clusterGroup || typeof clusterGroup.on !== 'function') return () => {};
+  let activeCluster = null;
+
+  const handleClusterClick = (event) => {
+    const cluster = event?.layer;
+    if (!cluster || typeof cluster.getAllChildMarkers !== 'function') return;
+    const markers = cluster.getAllChildMarkers() || [];
+    const zoom = typeof map.getZoom === 'function' ? map.getZoom() : 0;
+    const venues = markers.map((m) => m?.options?.venueData).filter(Boolean);
+    if (
+      markers.length >= 2
+      && markers.length <= CLUSTER_PICKER_MAX_VENUES
+      && venues.length === markers.length
+      && zoom >= CLUSTER_PICKER_MIN_ZOOM
+      && typeof L.popup === 'function'
+    ) {
+      activeCluster = cluster;
+      L.popup({
+        maxWidth: variant === 'compact' ? 300 : 320,
+        className: variant === 'compact' ? 'pnm-popup' : 'venue-popup',
+        closeButton: true,
+      })
+        .setLatLng(cluster.getLatLng())
+        .setContent(buildPokerClusterPickerPopupHtml(venues, { variant }))
+        .openOn(map);
+      return;
+    }
+    activeCluster = null;
+    if (typeof cluster.zoomToBounds === 'function') {
+      cluster.zoomToBounds({ padding: [36, 36] });
+    }
+  };
+
+  const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
+  const handleZoomButton = (event) => {
+    const btn = event?.target?.closest?.('.cluster-zoom-trigger');
+    if (!btn || !activeCluster) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = activeCluster;
+    activeCluster = null;
+    map.closePopup?.();
+    if (typeof target.zoomToBounds === 'function') {
+      target.zoomToBounds({ padding: [36, 36] });
+    }
+  };
+
+  clusterGroup.on('clusterclick', handleClusterClick);
+  container?.addEventListener?.('click', handleZoomButton);
+  return () => {
+    activeCluster = null;
+    clusterGroup.off?.('clusterclick', handleClusterClick);
+    container?.removeEventListener?.('click', handleZoomButton);
   };
 }
 
