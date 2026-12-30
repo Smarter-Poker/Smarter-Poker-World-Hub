@@ -251,6 +251,7 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
       `);
       await db.query("INSERT INTO auth.users(id,email) VALUES ($1,'owner@example.invalid'),($2,'staff@example.invalid'),($3,'other@example.invalid')",[actor,staff,stranger]);
       await db.query(readFileSync(path.join(root,'supabase/migrations/20261230193509_organizer_invitations.sql'),'utf8'));
+      await db.query(readFileSync(path.join(root,'supabase/migrations/20261230194015_organizer_invitation_access.sql'),'utf8'));
       const call=(op,args,c=db)=>invoke('service_role',null,'organizer_invite_'+op,args,c);
       const issue={action:'issue',id:'3',email:'owner@example.invalid',kind:'venue',verified:true,evidence:'Designated owner independently verified',hash:'a'.repeat(64),requestId:randomUUID()};
       const details={confirmed:true,name:'Fixture Owner',phone:'+1 555 010 1000'};
