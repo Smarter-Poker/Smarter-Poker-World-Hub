@@ -693,7 +693,7 @@ test('mint: the destination picker keeps its 500 cap and reads wallets for the p
 
 test('mint: player search does not count, and says total is unknown', async () => {
   const players = seq(30, (i) => ({ id: `p${i}`, username: `dan${i}`, player_number: i, diamonds: i }));
-  const db = fakeDb({ profiles: { rows: players, count: 30 } });
+  const db = fakeDb({ hub_listed_profiles: { rows: players, count: 30 } });
   const payload = await mintHandle({
     req: fakeReq(),
     op: fakeOp(db),
@@ -702,7 +702,7 @@ test('mint: player search does not count, and says total is unknown', async () =
     query: { section: 'player_search', q: 'dan' },
     method: 'GET',
   });
-  const call = db.calls.find((c) => c.table === 'profiles');
+  const call = db.calls.find((c) => c.table === 'hub_listed_profiles');
   assert.equal(call.countMode, null, 'a leading-wildcard search must not ask for a count');
   assert.equal(payload.total, null, 'total is null, never a number the route cannot stand behind');
   assert.equal(payload.hasMore, true);
@@ -916,7 +916,7 @@ test('club-arena-admin: section=club sums chips over ALL members, not the page',
 
 test('club-arena-admin: user_search does not count and reports an unknown total', async () => {
   const profiles = seq(80, (i) => ({ id: `p${i}`, display_name: `Dan ${i}`, created_at: 80 - i }));
-  const db = fakeDb({ profiles: { rows: profiles, count: 80 } });
+  const db = fakeDb({ hub_listed_profiles: { rows: profiles, count: 80 } });
   const payload = await caHandle({
     req: fakeReq(),
     op: fakeOp(db),
@@ -925,7 +925,7 @@ test('club-arena-admin: user_search does not count and reports an unknown total'
     query: { section: 'user_search', q: 'dan' },
     method: 'GET',
   });
-  const call = db.calls.find((c) => c.table === 'profiles');
+  const call = db.calls.find((c) => c.table === 'hub_listed_profiles');
   assert.equal(call.countMode, null, 'no exact count behind a leading-wildcard ilike');
   assert.equal(payload.total, null);
   assert.equal(payload.hasMore, true);
