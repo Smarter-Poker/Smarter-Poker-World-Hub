@@ -126,6 +126,9 @@ test('every mutation is guarded by the online check and the primary taps have a 
   assert.match(reviews, /const voteReview = async \(reviewId, action\) => \{\s*if \(!requireOnlineNow\(toast\)\) return;/, 'review vote is guarded');
   const report = read(`${COMPONENT_DIR}/ReportGameModal.jsx`);
   assert.match(report, /const handleSubmit = async \(e\) => \{\s*e\.preventDefault\(\);\s*if \(!requireOnlineNow\(toast\)\) return;/, 'report is guarded');
+  for (const host of [lobby, read(`${COMPONENT_DIR}/MoreTabPanel.jsx`)]) {
+    assert.match(host, /<SocialLayer\b[^>]*requireOnline=\{requireOnline\}/, 'both invite surfaces supply the online guard');
+  }
   const social = read(`${COMPONENT_DIR}/SocialLayer.jsx`);
   assert.match(social, /const copyInviteLink = async \(venueId\) => \{\s*if \(typeof requireOnline === 'function' && !requireOnline\(\)\) return;/, 'invite is guarded');
   assert.match(social, /const inviteFriends = async \(\) => \{\s*if \(typeof requireOnline === 'function' && !requireOnline\(\)\) return;/, 'native share is guarded');

@@ -1641,7 +1641,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     [promoRead.value, commanderFloor, venue?.commander_enabled]);
 
   useEffect(() => {
-    if (!commanderId) return;
+    if (!id || !venue?.commander_enabled) return;
+    if (isShowingOfflineCache || isNetworkOffline) return;
     const whenVisible = () => { if (!document.hidden) refreshWaitlist(); };
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -1652,7 +1653,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       clearInterval(timer);
       document.removeEventListener('visibilitychange', whenVisible);
     };
-  }, [commanderId, refreshWaitlist]);
+  }, [id, venue?.commander_enabled, isShowingOfflineCache, isNetworkOffline, refreshWaitlist]);
 
   // Fetch check-ins
   var fetchCheckins = async function () {

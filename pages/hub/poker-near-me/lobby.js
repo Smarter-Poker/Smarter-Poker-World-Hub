@@ -2376,7 +2376,7 @@ export default function PokerNearMeLobby() {
       }
 
       case 'social':
-        component = <SocialLayer userId={userId} venues={localRows(venues, userLocation, nearbyRadius)} userLocation={userLocation} />;
+        component = <SocialLayer userId={userId} requireOnline={requireOnline} venues={localRows(venues, userLocation, nearbyRadius)} userLocation={userLocation} />;
         break;
 
       case 'alerts':
