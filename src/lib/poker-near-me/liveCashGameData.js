@@ -39,6 +39,9 @@ function qualifyGame(game, venue, seenAt, maxAgeMs) {
   // this game's activity. Both the tables API and Commander stamp each row.
   const stamp = typeof game.scraped_at === 'string' ? Date.parse(game.scraped_at) : NaN;
   const age = seenAt - stamp;
+  if (game.source === 'operator' && game.data_quality === 'operator_verified') {
+    maxAgeMs = Math.min(maxAgeMs, 120000);
+  }
   const stale = game.is_stale === true || venue.is_stale === true ||
     String(game.data_quality || '').trim().toLowerCase() === 'stale' ||
     !(stamp > 0 && age >= 0 && age <= maxAgeMs);

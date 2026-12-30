@@ -1315,6 +1315,10 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                 ))}
                 {/* Also render the payload's stops when the schedule endpoint has only generic consolidated stops (no granular venue/city data) */}
                 {!allStops.some(s => s.stop_city || s.stop_venue) && payloadStops.map((s, idx) => {
+                  // A stop with its own series page opens that page; any other
+                  // stop opens its schedule card.
+                  const seriesHref = !payloadIsDatabase && Number.isSafeInteger(s.series_id) && s.series_id > 0
+                    ? '/hub/series/' + s.series_id : null;
                   // Convert registry stop to stop shape for modal
                   const stopShape = {
                     stop_name: s.name,
@@ -1334,12 +1338,13 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       key={'reg-' + idx}
                       className="series-card series-card-clickable"
                       bodyClassName="series-card__body"
-                      onClick={() => setSelectedStop(stopShape)}
+                      onClick={() => (seriesHref ? router.push(seriesHref) : setSelectedStop(stopShape))}
                       role="button" tabIndex={0}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
-                          setSelectedStop(stopShape);
+                          if (seriesHref) router.push(seriesHref);
+                          else setSelectedStop(stopShape);
                         }
                       }}
                     >

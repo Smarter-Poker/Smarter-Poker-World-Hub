@@ -1,8 +1,9 @@
+import { sparseIntentResponse } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 /**
  * "<Game> Games In <State>": the listed rooms in one state that spread one
  * game (src/lib/poker-near-me/intentPages.mjs). 404 below the room floor.
  */
-import PokerNearMeIntentPage from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
+import PokerNearMeIntentPage, { SparseIntentPage } from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
 import { fetchPokerVenueLocation, resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import {
   MIN_GAME_ROOMS,
@@ -45,7 +46,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       res.setHeader('Retry-After', '120');
       res.setHeader('Cache-Control', 'no-store');
     } else {
-      return { notFound: true };
+      return sparseIntentResponse(res, state);
     }
   } else {
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=900, stale-while-revalidate=3600');
@@ -105,7 +106,8 @@ export async function getServerSideProps({ params, req, res, query }) {
   };
 }
 
-export default function PokerGameInStatePage({ state, game, rooms, related, unavailable }) {
+export default function PokerGameInStatePage({ sparse, state, game, rooms, related, unavailable }) {
+  if (sparse) return <SparseIntentPage state={state} />;
   const title = gamePageTitle(game, state.name);
   const canonical = `https://smarter.poker${gamePagePath(state.code, game.slug)}`;
   const count = rooms.length;

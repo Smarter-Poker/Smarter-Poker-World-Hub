@@ -3727,6 +3727,18 @@
       "sha256": "28e184b4a3d72fb8b4f8770b0c22cbe01a83e9299b62be1008851298292f20a9",
       "installedVersion": "20261230194721",
       "installedName": "organizer_business_contacts"
+    },
+    {
+      "path": "supabase/migrations/20261230200500_pnm_event_only_hours.sql",
+      "sha256": "3a431759a33c7fa8173cfaabfd3ea52ce15ef6696d6b2471ecb2cb0c47c3f786",
+      "installedVersion": "20261230200534",
+      "installedName": "pnm_event_only_hours"
+    },
+    {
+      "path": "supabase/migrations/20261230201500_pnm_reviewed_rooms.sql",
+      "sha256": "4473a49c68d5c8c95680babe3712827695ba27d3c5b1d4b3182778d2df6c2650",
+      "installedVersion": "20261230201504",
+      "installedName": "pnm_reviewed_rooms"
     }
   ]
 }
