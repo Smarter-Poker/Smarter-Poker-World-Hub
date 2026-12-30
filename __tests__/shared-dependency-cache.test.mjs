@@ -69,6 +69,8 @@ test('PostgreSQL 17 comes from packages main keeps, and no pull request waits fo
   }
   const text = readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(text, /apt-get[^\n]*postgresql-17/, 'the gate installs PostgreSQL 17 through the one script');
+  const script = readFileSync(new URL('../scripts/ci/install-postgres-17.sh', import.meta.url), 'utf8');
+  assert.match(script, /install postgresql-17 locales libfaketime/);
   const warm = gate.jobs['dependency-cache'].steps;
   const save = warm.find(step => step.uses?.startsWith('actions/cache/save@') && step.with.path === '~/postgres-17-debs');
   assert.ok(save, 'only main can keep packages every pull request can read');
