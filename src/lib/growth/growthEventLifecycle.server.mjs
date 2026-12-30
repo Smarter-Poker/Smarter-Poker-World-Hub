@@ -34,6 +34,7 @@ import {
   discoverDirectWebOrganizerWebsites,
   extractContactsFromOrgHtml,
   fetchPublicOrgWebsiteSafe,
+  isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
   isNewsOrAggregatorUrl,
   isSafePublicCrawlUrl,
@@ -6593,6 +6594,7 @@ export async function runGrowthEventLifecycle(
           if (!r?.id || Number(r.step_completed) !== 1) return false;
           if (r.step1_recovery_sent_at || r.event_date || r.roster_quarantined_at) return false;
           if (r.converted_user_id || r.parent_table_code) return false;
+          if (isScrapedColdLead(r)) return false;
           if (r.vertical === 'online_players') return false;
           if (r.triage_status === 'suppressed' || r.tool_config?.triageStatus === 'suppressed') {
             return false;
@@ -6633,6 +6635,7 @@ export async function runGrowthEventLifecycle(
           typeof r?.email === 'string' &&
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
+          !isScrapedColdLead(r) &&
           !r?.tool_config?.nurtureD2SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           !isSyntheticGrowthRecord(r) &&
@@ -6650,6 +6653,7 @@ export async function runGrowthEventLifecycle(
           typeof r?.email === 'string' &&
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
+          !isScrapedColdLead(r) &&
           !r?.tool_config?.nurtureD7SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           r?.triage_status !== 'suppressed' &&
@@ -7246,6 +7250,47 @@ export function buildAutonomousOutreachEmailContent(
 }
 
 /**
+ * A lead the website crawler created. Nobody at that business signed up, so the
+ * "finish your setup" recovery and Day 2 / Day 7 nurture emails are untrue for
+ * them, and would lift the two email maximum of cold outreach to five.
+ */
+export function isScrapedColdLead(row) {
+  return row?.tool_config?.autoScraped === true;
+}
+
+/**
+ * Opt-out answer for cold outreach only: true (opted out), false (not opted
+ * out) or null (could not be read). Callers must not send on null.
+ */
+async function readColdOutreachOptOut(supabase, email, phoneE164) {
+  const lookups = [
+    supabase
+      .from('growth_suppressions')
+      .select('id')
+      // in-list: bounded max 2 contact values (email + E.164 phone)
+      .in('normalized_value', [email, phoneE164].filter(Boolean).slice(0, 2))
+      .limit(1),
+    supabase
+      .from('newsletter_subscribers')
+      .select('id')
+      .eq('email', email)
+      .eq('is_active', false)
+      .limit(1),
+  ];
+  let unreadable = false;
+  for (const lookup of lookups) {
+    try {
+      const { data, error } = await lookup;
+      if (error || !Array.isArray(data)) unreadable = true;
+      else if (data.length > 0) return true;
+    } catch {
+      unreadable = true;
+    }
+  }
+  return unreadable ? null : false;
+}
+
+/**
  * 100% Automatic Zero-Human-Intervention Touch-1 & Day-4 Touch-2 Email Dispatch.
  * Enforces Chicago daytime send hours (`09:00-20:00 CT`), deliverability circuit
  * breaker, `growth_suppressions` & `email_unsubscribes` checks, atomic `'sending'`
@@ -7300,7 +7345,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       supabase
         .from('growth_auto_outreach_queue')
         .select(
-          'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, social_lead_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count'
+          'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, social_lead_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, website_url, metadata'
         )
         .eq('outreach_status', 'queued')
         .eq('touch_count', 0)
@@ -7311,7 +7356,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       supabase
         .from('growth_auto_outreach_queue')
         .select(
-          'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, social_lead_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, first_clicked_at, replied_at, next_touch_after'
+          'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, social_lead_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, first_clicked_at, replied_at, next_touch_after, website_url, metadata'
         )
         .eq('outreach_status', 'touch1_sent')
         .eq('touch_count', 1)
@@ -7340,6 +7385,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   let touch1SentCount = 0;
   let touch2SentCount = 0;
   let skippedSuppressedCount = 0;
+  let optOutUnreadableCount = 0;
   const sentEmails = [];
 
   const dispatchBatch = async (rows, touchNumber, expectedStatus) => {
@@ -7349,6 +7395,11 @@ export async function runAutonomousLeadOutreachAndFollowups(
         !row?.id ||
         !cleanEmail ||
         !isEligibleScrapedOutreachEmail(cleanEmail, { sourceMethod: 'mailto' }) ||
+        !isAttributableOutreachEmail(cleanEmail, {
+          websiteUrl: row.website_url,
+          organizationName: row.organization_name,
+          sourceMethod: row.metadata?.extractionMethod,
+        }) ||
         isSyntheticOrInternalLeadContact({
           email: cleanEmail,
           displayName: row.prospect_name,
@@ -7367,16 +7418,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
       }
 
       // Check global suppressions & inactive newsletter_subscribers right before sending
-      const suppressed = await isContactSuppressed(supabase, cleanEmail, row.prospect_phone || null);
-      const { data: unsubRows } = await Promise.resolve(
-        supabase
-          .from('newsletter_subscribers')
-          .select('id')
-          .eq('email', cleanEmail)
-          .eq('is_active', false)
-          .limit(1)
-      ).catch(() => ({ data: [] }));
-      if (suppressed || (Array.isArray(unsubRows) && unsubRows.length > 0)) {
+      const optOut = await readColdOutreachOptOut(supabase, cleanEmail, row.prospect_phone || null);
+      if (optOut === null) {
+        // Unreadable is not permission. Leave the row for the next run.
+        optOutUnreadableCount += 1;
+        continue;
+      }
+      if (optOut || (await isContactSuppressed(supabase, cleanEmail, row.prospect_phone || null))) {
         await Promise.resolve(
           supabase
             .from('growth_auto_outreach_queue')
@@ -7506,6 +7554,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     touch1SentCount,
     touch2SentCount,
     skippedSuppressedCount,
+    optOutUnreadableCount,
     sentEmails,
   };
 }
