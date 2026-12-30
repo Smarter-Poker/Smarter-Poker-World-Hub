@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
+import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.mjs';
 import dynamic from 'next/dynamic';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
@@ -17,12 +18,22 @@ const AREA = Symbol('selectedViewport');
 const MAP_FILTER_OPTIONS = [
     ['cashGames', 'Cash Games'],
     ['tournaments', 'Tournaments'],
+    ['openNow', 'Open Now'],
     ['is24Hours', 'Open 24 Hours'],
+    ['plo', 'PLO / Omaha'],
     ['lowStakes', 'Low Stakes'],
+    ['age18', '18+ Poker'],
     ['topRated', 'Top Rated'],
 ];
 
 const isOpen24Hours = venue => getVenueOpenStatus(venue).is24Hours;
+const isOpenNow = venue => {
+    const state = getVenueOpenStatus(venue).state;
+    return state === 'open' || state === 'open_24h' || state === 'closing_soon';
+};
+const spreadsPlo = venue => Array.isArray(venue?.games_offered)
+    && venue.games_offered.some(g => /\b(?:plo|plo8|omaha|big\s*o)\b/i.test(String(g)));
+const isAge18Venue = venue => extractVenueAmenities(venue).some(a => a.id === 'age_18');
 
 export default function MapTabPanel({
     allVenuesForMap,
@@ -83,9 +94,15 @@ export default function MapTabPanel({
             // Tournaments chip: tour stops ARE tournaments — include them
             list = list.filter(v => isTour(v) || v.has_tournaments);
         }
+        if (mapFilters.openNow) {
+            list = list.filter(v => !isTour(v) && isOpenNow(v));
+        }
         if (mapFilters.is24Hours) {
             // Charity rooms and home games never run 24/7 (mirrors NEVER_24_7_TYPES in pnm-utils)
             list = list.filter(v => !isTour(v) && !['charity', 'home_game'].includes(v.venue_type) && isOpen24Hours(v));
+        }
+        if (mapFilters.plo) {
+            list = list.filter(v => !isTour(v) && spreadsPlo(v));
         }
         if (mapFilters.lowStakes) {
             // Low stakes chip: tours have no stakes — exclude them
@@ -93,6 +110,9 @@ export default function MapTabPanel({
                 const match = String(s).match(/\$?(\d+)/);
                 return match && parseInt(match[1], 10) <= 2;
             })));
+        }
+        if (mapFilters.age18) {
+            list = list.filter(v => !isTour(v) && isAge18Venue(v));
         }
         if (mapFilters.topRated) {
             list = list.filter(v => (v.trust_score || 0) >= 4.0);
