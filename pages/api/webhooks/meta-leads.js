@@ -156,9 +156,7 @@ export default async function handler(req, res) {
     // in club_invite_ad_offer_map without overwriting explicit operator mappings.
     if (supabase && adId && (offerType === 'chips25' || offerType === 'ticket35')) {
       try {
-        await supabase
-          .from('club_invite_ad_offer_map')
-          .upsert(
+        await supabase.from('club_invite_ad_offer_map').upsert(
             {
               ad_or_campaign_id: adId,
               offer_type: offerType,
