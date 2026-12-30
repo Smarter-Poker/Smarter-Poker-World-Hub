@@ -91,6 +91,8 @@ export const ALLOWED_SOCIAL_SOURCE_KINDS = Object.freeze([
   'venue_b2b',
   'news_event',
   'forum_thread',
+  'event_schema',
+  'state_registry',
   'inbound_comment',
   'inbound_keyword',
   'rss_feed',
@@ -1053,24 +1055,148 @@ export function slugifyCharityEvent(organizationName, city = '') {
   return `${base}-${rand}`;
 }
 
-export function buildPrebuiltAssetPath({
+const GENERIC_ORG_PLACEHOLDER_RE =
+  /^(?:unknown_author|poker_organizer|reddit_poker_host|ig_commenter|fb_commenter|youtube_poker_creator|google_news_[a-z_]+|bing_news_[a-z_]+|hn_[a-z0-9_-]+|poker_se_\d+|.+_reviewer|.+_desk|ksnv|kvue|kxan|wfaa|khou|ktla|wgn|fox\s*\d*|cbs\s*\d*|nbc\s*\d*|abc\s*\d*|associated\s+press|yahoo\s+news|msn|patch|pr\s*newswire|business\s*wire)$/i;
+
+const EXTRACTABLE_ORG_PATTERNS = [
+  /\b((?:Rotary|Lions|Kiwanis|Optimist|Exchange)\s+Club\s+of\s+[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})\b/,
+  /\b(Junior\s+League\s+of\s+[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})\b/,
+  /\b(Boys\s*(?:&|and)\s*Girls\s+Clubs?\s+of\s+[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})\b/,
+  /\b(Habitat\s+for\s+Humanity(?:\s+of\s+[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2})?)\b/,
+  /\b(United\s+Way\s+of\s+[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})\b/,
+  /\b(Knights\s+of\s+Columbus(?:\s+Council\s+#?\d+)?)\b/,
+  /\b([A-Z][A-Za-z0-9.'&-]+(?:\s+[A-Z][A-Za-z0-9.'&-]+){0,3}\s+(?:VFW|Elks|American\s+Legion)(?:\s+(?:Post|Lodge)\s+#?\d+)?)\b/,
+  /\b([A-Z][A-Za-z0-9.'&-]+(?:\s+[A-Z][A-Za-z0-9.'&-]+){0,4}\s+(?:Foundation|Charities|Nonprofit|Alliance|Association|Society|Coalition|Hospital|Hospice|Ministry|Ministries))\b/,
+  /\b([A-Z][A-Za-z0-9.'&-]+(?:\s+[A-Z][A-Za-z0-9.'&-]+){0,3}\s+(?:Bar\s+Poker\s+League|Pub\s+Poker\s+League|Poker\s+League|Poker\s+Club|Card\s+House|Card\s+Room))\b/,
+];
+
+export function sanitizeCsvFormulaInjection(raw, maxLen = 160) {
+  if (raw === null || raw === undefined) return '';
+  let cleaned = String(raw)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  while (/^[=+\-@\t\r|]/.test(cleaned)) {
+    cleaned = cleaned.slice(1).trim();
+  }
+  return cleaned.slice(0, maxLen);
+}
+
+export function extractOrganizationTitleFromLead({
+  organizationName = '',
+  authorHandle = '',
+  rawText = '',
+} = {}) {
+  const cleanExplicit = sanitizeCsvFormulaInjection(organizationName, 80);
+  if (
+    cleanExplicit.length >= 3 &&
+    !GENERIC_ORG_PLACEHOLDER_RE.test(cleanExplicit) &&
+    !isSyntheticGrowthRecord({ organization_name: cleanExplicit })
+  ) {
+    return cleanExplicit;
+  }
+
+  const plainText = String(rawText || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (plainText) {
+    for (const re of EXTRACTABLE_ORG_PATTERNS) {
+      const m = re.exec(plainText);
+      if (m && m[1]) {
+        const cand = sanitizeCsvFormulaInjection(m[1], 80)
+          .replace(/^(?:The|Annual|Upcoming|Local)\s+/i, '')
+          .trim();
+        if (
+          cand.length >= 4 &&
+          !GENERIC_ORG_PLACEHOLDER_RE.test(cand) &&
+          !isSyntheticGrowthRecord({ organization_name: cand })
+        ) {
+          return cand;
+        }
+      }
+    }
+  }
+
+  const cleanHandle = sanitizeCsvFormulaInjection(String(authorHandle || '').replace(/^@+/, ''), 64);
+  if (
+    cleanHandle.length >= 4 &&
+    /\s/.test(cleanHandle) &&
+    !GENERIC_ORG_PLACEHOLDER_RE.test(cleanHandle) &&
+    !/^(?:http|www\.)/i.test(cleanHandle) &&
+    !/\b(?:news|times|herald|tribune|gazette|chronicle|post|journal|tv|radio)\b/i.test(cleanHandle) &&
+    !isSyntheticGrowthRecord({ display_name: cleanHandle })
+  ) {
+    return cleanHandle;
+  }
+
+  return '';
+}
+
+export function buildPersonalizedStartAssetPath({
   vertical = 'home_games',
-  refCode,
+  organizationName = '',
+  authorHandle = '',
+  rawText = '',
   city = '',
+  state = '',
   matchedVenueSlug = '',
   language = 'en',
-}) {
+  refCode = '',
+} = {}) {
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   const base = cfg.startPath;
   const sep = base.includes('?') ? '&' : '?';
   const params = new URLSearchParams();
-  if (refCode) params.set('ref', refCode);
-  if (city) params.set('city', city);
-  if (matchedVenueSlug) params.set('venue', matchedVenueSlug);
+  const cleanRef = String(refCode || '').trim();
+  const cleanCity = sanitizeCsvFormulaInjection(city, 64);
+  const cleanState = normalizeUsStateCode(state) || '';
+  const cleanOrg = extractOrganizationTitleFromLead({
+    organizationName,
+    authorHandle,
+    rawText,
+  });
+  const cleanVenue = String(matchedVenueSlug || '').trim();
+
+  if (cleanRef) params.set('ref', cleanRef);
+  if (cleanCity) params.set('city', cleanCity);
+  if (cleanState) params.set('state', cleanState);
+  if (cleanOrg) params.set('org', cleanOrg);
+  if (cleanVenue) params.set('venue', cleanVenue);
+
   const normLang = normalizeGrowthLang(language);
   if (normLang === 'es' || normLang === 'pt') params.set('lang', normLang);
+
   const qs = params.toString();
   return qs ? `${base}${sep}${qs}` : base;
+}
+
+export function buildPrebuiltAssetPath({
+  vertical = 'home_games',
+  refCode,
+  city = '',
+  state = '',
+  organizationName = '',
+  authorHandle = '',
+  rawText = '',
+  matchedVenueSlug = '',
+  language = 'en',
+}) {
+  return buildPersonalizedStartAssetPath({
+    vertical,
+    organizationName,
+    authorHandle,
+    rawText,
+    city,
+    state,
+    matchedVenueSlug,
+    language,
+    refCode,
+  });
 }
 
 export function draftLeadMessages({
@@ -1079,6 +1205,10 @@ export function draftLeadMessages({
   quoteProblem = [],
   quoteWish = [],
   city = '',
+  state = '',
+  organizationName = '',
+  authorHandle = '',
+  rawText = '',
   matchedVenueName = '',
   matchedVenueSlug = '',
   refCode = '',
@@ -1086,10 +1216,14 @@ export function draftLeadMessages({
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   const normLang = normalizeGrowthLang(language);
   const anchorQuote = (quoteProblem[0] || quoteWish[0] || '').slice(0, 95);
-  const assetPath = buildPrebuiltAssetPath({
+  const assetPath = buildPersonalizedStartAssetPath({
     vertical,
+    organizationName,
+    authorHandle,
+    rawText,
     refCode,
     city,
+    state,
     matchedVenueSlug,
     language: normLang,
   });
@@ -1350,6 +1484,42 @@ export function buildClubArenaRescueUrl({
     .slice(0, 120);
   if (rawTitle) params.set('title', rawTitle);
   return `/hub/club-arena?${params.toString()}`;
+}
+
+export function buildClubArenaWarmupUrl({
+  tableCode = '',
+  code = '',
+  format,
+  gameFormat,
+  game,
+  preferredGame,
+  maxSeats,
+  players,
+  expectedPlayers,
+  includeHorses = true,
+  horses,
+  eventTitle = '',
+  title = '',
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('warmup', '1');
+  params.set('auto', '1');
+  const resolvedTable = String(tableCode || code || '').trim().toUpperCase();
+  if (resolvedTable) params.set('table', resolvedTable);
+  const resolvedFormat = format ?? gameFormat ?? game ?? preferredGame ?? 'nlh';
+  params.set('format', normalizeRescueGameFormat(resolvedFormat));
+  const rawPlayers = maxSeats ?? players ?? expectedPlayers ?? 9;
+  const safePlayers = Math.max(2, Math.min(200, Math.round(Number(rawPlayers) || 9)));
+  params.set('players', String(safePlayers));
+  const resolvedHorses = horses !== undefined ? Boolean(horses) : Boolean(includeHorses);
+  params.set('horses', resolvedHorses ? '1' : '0');
+  const rawTitle = String(eventTitle || title || '')
+    .replace(/[\u0000-\u001F\u007F\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (rawTitle) params.set('title', rawTitle);
+  return `https://smarter.poker/hub/club-arena/?${params.toString()}`;
 }
 
 export function buildGrowthToolJsonLd({
@@ -2534,6 +2704,8 @@ export const DB_ALLOWED_SOURCE_KINDS = new Set([
   'venue_b2b',
   'news_event',
   'forum_thread',
+  'event_schema',
+  'state_registry',
   'inbound_comment',
   'inbound_keyword',
   'rss_feed',
@@ -2589,6 +2761,13 @@ export function parseSocialLeadMeta(adminNotesRaw) {
             typeof parsed.morningPlaybookIncludedAt === 'string' ? parsed.morningPlaybookIncludedAt : null,
           triageStatus: typeof parsed.triageStatus === 'string' ? parsed.triageStatus : null,
           triageSnoozedUntil: typeof parsed.triageSnoozedUntil === 'string' ? parsed.triageSnoozedUntil : null,
+          nonprofitName: typeof parsed.nonprofitName === 'string' ? parsed.nonprofitName : null,
+          nonprofitEin: typeof parsed.nonprofitEin === 'string' ? parsed.nonprofitEin : null,
+          nonprofitRevenueDollars:
+            Number.isFinite(Number(parsed.nonprofitRevenueDollars)) &&
+            Number(parsed.nonprofitRevenueDollars) >= 0
+              ? Math.round(Number(parsed.nonprofitRevenueDollars))
+              : null,
         };
       }
     } catch {
@@ -2715,6 +2894,7 @@ export function projectCapturedLeadRow(row) {
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
     inbound_sms_replies: Array.isArray(tc.inboundSmsReplies) ? tc.inboundSmsReplies : [],
+    inbound_email_replies: Array.isArray(tc.inboundEmailReplies) ? tc.inboundEmailReplies : [],
     outbound_followups: Array.isArray(tc.outboundFollowups) ? tc.outboundFollowups : [],
   };
 }
@@ -3294,6 +3474,12 @@ export function projectSocialLeadRow(row) {
             ? 'contacted'
             : 'new'),
     triage_snoozed_until: meta.triageSnoozedUntil || null,
+    nonprofit_name: meta.nonprofitName || null,
+    nonprofit_ein: row.nonprofit_ein || meta.nonprofitEin || null,
+    nonprofit_revenue_dollars:
+      row.nonprofit_revenue_dollars !== null && row.nonprofit_revenue_dollars !== undefined
+        ? Number(row.nonprofit_revenue_dollars)
+        : (meta.nonprofitRevenueDollars ?? null),
     admin_notes: meta.note || '',
   };
 }
@@ -4441,6 +4627,8 @@ function buildHarvestedLeadRecord({
   publishedAt = null,
   referenceDate = new Date(),
   venueIndex = null,
+  fallbackCity = null,
+  fallbackState = null,
 }) {
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   const dbVertical = toDbGrowthVertical(vertical);
@@ -4448,6 +4636,8 @@ function buildHarvestedLeadRecord({
   const dbSourceKind = toDbSocialSourceKind(sourceKind);
   const normalizedHandle = normalizeHandle(authorHandle);
   const geo = extractGeoFromPokerText(rawText, venueIndex);
+  const resolvedCity = geo.city || fallbackCity || null;
+  const resolvedState = geo.state || normalizeUsStateCode(fallbackState) || null;
   const { whaleScore, leadTier, urgencyTier } = scoreSocialLead({
     vertical: dbVertical,
     rawText,
@@ -4466,9 +4656,22 @@ function buildHarvestedLeadRecord({
     vertical: dbVertical,
     language: 'en',
     quoteProblem,
-    city: geo.city || '',
+    city: resolvedCity || '',
+    state: resolvedState || '',
+    authorHandle,
+    rawText,
     matchedVenueName: geo.matched_venue_name || '',
     matchedVenueSlug: geo.matched_venue_slug || '',
+    refCode,
+  });
+  const personalizedAssetPath = buildPersonalizedStartAssetPath({
+    vertical: dbVertical,
+    authorHandle,
+    rawText,
+    city: resolvedCity || '',
+    state: resolvedState || '',
+    matchedVenueSlug: geo.matched_venue_slug || '',
+    language: 'en',
     refCode,
   });
   const urgency = detectSocialLeadUrgency({
@@ -4494,8 +4697,8 @@ function buildHarvestedLeadRecord({
     whale_score: whaleScore,
     lead_tier: leadTier,
     urgency_tier: urgencyTier || urgency.urgencyTier,
-    city: geo.city,
-    state: geo.state,
+    city: resolvedCity,
+    state: resolvedState,
     matched_venue_slug: geo.matched_venue_slug,
     matched_venue_name: geo.matched_venue_name,
     event_month: eventMonth ?? null,
@@ -4503,7 +4706,7 @@ function buildHarvestedLeadRecord({
     search_query: searchQuery,
     public_keyword_reply: drafted.publicKeywordReply,
     outreach_message: drafted.outreachMessage,
-    prebuilt_asset_path: drafted.prebuiltAssetPath,
+    prebuilt_asset_path: personalizedAssetPath || drafted.prebuiltAssetPath,
   };
   const approvalDraft = buildGovernanceSafeSocialDraft(draftBase);
   const adminNotes = serializeSocialLeadMeta('', {
@@ -4517,6 +4720,311 @@ function buildHarvestedLeadRecord({
   };
 }
 
+export const US_POKER_METRO_ROTATION_SHARDS = Object.freeze([
+  Object.freeze([
+    { metro: 'Austin Texas', city: 'Austin', state: 'TX', stateName: 'Texas' },
+    { metro: 'Chicago Illinois', city: 'Chicago', state: 'IL', stateName: 'Illinois' },
+    { metro: 'Detroit Michigan', city: 'Detroit', state: 'MI', stateName: 'Michigan' },
+    { metro: 'Columbus Ohio', city: 'Columbus', state: 'OH', stateName: 'Ohio' },
+    { metro: 'Indianapolis Indiana', city: 'Indianapolis', state: 'IN', stateName: 'Indiana' },
+    { metro: 'Miami Florida', city: 'Miami', state: 'FL', stateName: 'Florida' },
+    { metro: 'Los Angeles California', city: 'Los Angeles', state: 'CA', stateName: 'California' },
+    { metro: 'Las Vegas Nevada', city: 'Las Vegas', state: 'NV', stateName: 'Nevada' },
+  ]),
+  Object.freeze([
+    { metro: 'Dallas Texas', city: 'Dallas', state: 'TX', stateName: 'Texas' },
+    { metro: 'Naperville Illinois', city: 'Naperville', state: 'IL', stateName: 'Illinois' },
+    { metro: 'Grand Rapids Michigan', city: 'Grand Rapids', state: 'MI', stateName: 'Michigan' },
+    { metro: 'Cleveland Ohio', city: 'Cleveland', state: 'OH', stateName: 'Ohio' },
+    { metro: 'Fort Wayne Indiana', city: 'Fort Wayne', state: 'IN', stateName: 'Indiana' },
+    { metro: 'Tampa Florida', city: 'Tampa', state: 'FL', stateName: 'Florida' },
+    { metro: 'San Diego California', city: 'San Diego', state: 'CA', stateName: 'California' },
+    { metro: 'Reno Nevada', city: 'Reno', state: 'NV', stateName: 'Nevada' },
+  ]),
+  Object.freeze([
+    { metro: 'Houston Texas', city: 'Houston', state: 'TX', stateName: 'Texas' },
+    { metro: 'Philadelphia Pennsylvania', city: 'Philadelphia', state: 'PA', stateName: 'Pennsylvania' },
+    { metro: 'New York NY', city: 'New York', state: 'NY', stateName: 'New York' },
+    { metro: 'Manchester New Hampshire', city: 'Manchester', state: 'NH', stateName: 'New Hampshire' },
+    { metro: 'Denver Colorado', city: 'Denver', state: 'CO', stateName: 'Colorado' },
+    { metro: 'Phoenix Arizona', city: 'Phoenix', state: 'AZ', stateName: 'Arizona' },
+    { metro: 'Baltimore Maryland', city: 'Baltimore', state: 'MD', stateName: 'Maryland' },
+    { metro: 'Boston Massachusetts', city: 'Boston', state: 'MA', stateName: 'Massachusetts' },
+  ]),
+  Object.freeze([
+    { metro: 'San Antonio Texas', city: 'San Antonio', state: 'TX', stateName: 'Texas' },
+    { metro: 'Pittsburgh Pennsylvania', city: 'Pittsburgh', state: 'PA', stateName: 'Pennsylvania' },
+    { metro: 'Buffalo New York', city: 'Buffalo', state: 'NY', stateName: 'New York' },
+    { metro: 'Nashua New Hampshire', city: 'Nashua', state: 'NH', stateName: 'New Hampshire' },
+    { metro: 'Colorado Springs Colorado', city: 'Colorado Springs', state: 'CO', stateName: 'Colorado' },
+    { metro: 'Scottsdale Arizona', city: 'Scottsdale', state: 'AZ', stateName: 'Arizona' },
+    { metro: 'National Harbor Maryland', city: 'National Harbor', state: 'MD', stateName: 'Maryland' },
+    { metro: 'Worcester Massachusetts', city: 'Worcester', state: 'MA', stateName: 'Massachusetts' },
+  ]),
+  Object.freeze([
+    { metro: 'Charlotte North Carolina', city: 'Charlotte', state: 'NC', stateName: 'North Carolina' },
+    { metro: 'Atlanta Georgia', city: 'Atlanta', state: 'GA', stateName: 'Georgia' },
+    { metro: 'New Orleans Louisiana', city: 'New Orleans', state: 'LA', stateName: 'Louisiana' },
+    { metro: 'St. Louis Missouri', city: 'St. Louis', state: 'MO', stateName: 'Missouri' },
+    { metro: 'Minneapolis Minnesota', city: 'Minneapolis', state: 'MN', stateName: 'Minnesota' },
+    { metro: 'Seattle Washington', city: 'Seattle', state: 'WA', stateName: 'Washington' },
+    { metro: 'Portland Oregon', city: 'Portland', state: 'OR', stateName: 'Oregon' },
+    { metro: 'Atlantic City New Jersey', city: 'Atlantic City', state: 'NJ', stateName: 'New Jersey' },
+  ]),
+  Object.freeze([
+    { metro: 'Raleigh North Carolina', city: 'Raleigh', state: 'NC', stateName: 'North Carolina' },
+    { metro: 'Savannah Georgia', city: 'Savannah', state: 'GA', stateName: 'Georgia' },
+    { metro: 'Baton Rouge Louisiana', city: 'Baton Rouge', state: 'LA', stateName: 'Louisiana' },
+    { metro: 'Kansas City Missouri', city: 'Kansas City', state: 'MO', stateName: 'Missouri' },
+    { metro: 'St. Paul Minnesota', city: 'St. Paul', state: 'MN', stateName: 'Minnesota' },
+    { metro: 'Spokane Washington', city: 'Spokane', state: 'WA', stateName: 'Washington' },
+    { metro: 'Eugene Oregon', city: 'Eugene', state: 'OR', stateName: 'Oregon' },
+    { metro: 'Newark New Jersey', city: 'Newark', state: 'NJ', stateName: 'New Jersey' },
+  ]),
+  Object.freeze([
+    { metro: 'Hartford Connecticut', city: 'Hartford', state: 'CT', stateName: 'Connecticut' },
+    { metro: 'Richmond Virginia', city: 'Richmond', state: 'VA', stateName: 'Virginia' },
+    { metro: 'Nashville Tennessee', city: 'Nashville', state: 'TN', stateName: 'Tennessee' },
+    { metro: 'Milwaukee Wisconsin', city: 'Milwaukee', state: 'WI', stateName: 'Wisconsin' },
+    { metro: 'Des Moines Iowa', city: 'Des Moines', state: 'IA', stateName: 'Iowa' },
+    { metro: 'Oklahoma City Oklahoma', city: 'Oklahoma City', state: 'OK', stateName: 'Oklahoma' },
+    { metro: 'Louisville Kentucky', city: 'Louisville', state: 'KY', stateName: 'Kentucky' },
+    { metro: 'Charleston South Carolina', city: 'Charleston', state: 'SC', stateName: 'South Carolina' },
+  ]),
+  Object.freeze([
+    { metro: 'Stamford Connecticut', city: 'Stamford', state: 'CT', stateName: 'Connecticut' },
+    { metro: 'Virginia Beach Virginia', city: 'Virginia Beach', state: 'VA', stateName: 'Virginia' },
+    { metro: 'Memphis Tennessee', city: 'Memphis', state: 'TN', stateName: 'Tennessee' },
+    { metro: 'Madison Wisconsin', city: 'Madison', state: 'WI', stateName: 'Wisconsin' },
+    { metro: 'Cedar Rapids Iowa', city: 'Cedar Rapids', state: 'IA', stateName: 'Iowa' },
+    { metro: 'Tulsa Oklahoma', city: 'Tulsa', state: 'OK', stateName: 'Oklahoma' },
+    { metro: 'Lexington Kentucky', city: 'Lexington', state: 'KY', stateName: 'Kentucky' },
+    { metro: 'Wichita Kansas', city: 'Wichita', state: 'KS', stateName: 'Kansas' },
+  ]),
+]);
+
+export function selectHourlyMetroQueryShard(refDate = new Date()) {
+  let hourVal = 0;
+  let dayVal = 0;
+  if (typeof refDate === 'number' && Number.isFinite(refDate)) {
+    hourVal = Math.floor(refDate);
+  } else {
+    const d = refDate instanceof Date ? refDate : new Date(refDate);
+    hourVal = Number.isNaN(d.getTime()) ? 0 : d.getUTCHours();
+    dayVal = Number.isNaN(d.getTime()) ? 0 : Math.floor(d.getTime() / 86_400_000);
+  }
+  const shardIndex = ((hourVal % 8) + 8) % 8;
+  const markets = US_POKER_METRO_ROTATION_SHARDS[shardIndex];
+
+  const makeTemplateQueriesForMarket = (m) => [
+    {
+      defaultVertical: 'charities',
+      sourceKind: 'event_schema',
+      source_kind: 'event_schema',
+      query: `"upcoming charity poker tournament" ${m.metro}`,
+      bingQuery: `upcoming charity poker tournament ${m.city} ${m.state}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
+    {
+      defaultVertical: 'charities',
+      sourceKind: 'event_schema',
+      source_kind: 'event_schema',
+      query: `"annual casino night fundraiser" "poker" ${m.metro}`,
+      bingQuery: `annual casino night fundraiser poker ${m.city} ${m.state}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
+    {
+      defaultVertical: 'bar_leagues',
+      sourceKind: 'event_schema',
+      source_kind: 'event_schema',
+      query: `"bar poker league" ${m.metro}`,
+      bingQuery: `bar poker league ${m.city} ${m.state}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
+    {
+      defaultVertical: 'charities',
+      sourceKind: 'state_registry',
+      source_kind: 'state_registry',
+      query: `"charitable gaming" "poker" ${m.stateName}`,
+      bingQuery: `charitable gaming poker ${m.stateName}`,
+      city: m.city,
+      state: m.state,
+      metro: m.metro,
+    },
+  ];
+
+  const queries = [];
+  const cronQueries = [];
+  for (let i = 0; i < markets.length; i += 1) {
+    const m = markets[i];
+    const marketSpecs = makeTemplateQueriesForMarket(m);
+    queries.push(...marketSpecs);
+    // Pick 1 rotating pre-event query per market for live hourly cron ticks so all 8 markets
+    // and all 4 pre-event templates (both event_schema and state_registry) run every hour
+    cronQueries.push(marketSpecs[(i + Math.abs(dayVal)) % marketSpecs.length]);
+  }
+
+  return {
+    shardIndex,
+    markets,
+    queries,
+    cronQueries,
+  };
+}
+
+const PROPUBLICA_NOISE_TAIL_RE =
+  /\b(?:hosts?|hosting|to\s+host|announces?|invites?|returns?|presents?|charity\s+poker|poker\s+tournament|poker\s+fundraiser|casino\s+night|texas\s+hold\s*['\u2019]?em|holdem|fundraiser|tournament|poker\s+night)\b[\s\S]*$/i;
+
+const PROPUBLICA_STOP_TOKENS = new Set([
+  'the', 'of', 'for', 'and', 'inc', 'corp', 'llc', 'co', 'in', 'at', 'to', 'a', 'an',
+  'club', 'foundation', 'charity', 'charities', 'association', 'society', 'fund',
+  'chapter', 'post', 'lodge', 'council', 'nonprofit', 'organization',
+]);
+
+function formatNonprofitEin(rawEin) {
+  const str = String(rawEin ?? '').trim();
+  if (/^\d{2}-\d{7}$/.test(str)) return str;
+  const digits = str.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 9) return null;
+  const padded = digits.padStart(9, '0');
+  return `${padded.slice(0, 2)}-${padded.slice(2)}`;
+}
+
+function extractProPublicaSearchOrgQuery(orgOrHeadline) {
+  const extracted = extractOrganizationTitleFromLead({ rawText: orgOrHeadline });
+  if (extracted && extracted.length >= 4) return extracted;
+
+  let cleaned = cleanXmlOrHtmlToPlainText(orgOrHeadline)
+    .replace(/\s+-\s+[A-Za-z0-9 .&'/-]{2,45}$/, '')
+    .replace(PROPUBLICA_NOISE_TAIL_RE, '')
+    .replace(/^(?:Annual|Upcoming|\d+(?:st|nd|rd|th)\s+Annual)\s+/i, '')
+    .replace(/[^A-Za-z0-9 &'./-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleaned.length > 72) {
+    cleaned = cleaned.split(/\s+/).slice(0, 7).join(' ');
+  }
+  return cleaned.length >= 3 ? cleaned : '';
+}
+
+export async function enrichCharityLeadWithProPublica501c3(
+  orgOrHeadline,
+  { state = null, fetchImpl = globalThis.fetch, timeoutMs = 2800 } = {}
+) {
+  const empty = {
+    matched: false,
+    nonprofitName: null,
+    nonprofitEin: null,
+    nonprofitRevenueDollars: null,
+    whaleScoreBoost: 0,
+  };
+  if (typeof fetchImpl !== 'function') return empty;
+
+  const queryName = extractProPublicaSearchOrgQuery(orgOrHeadline);
+  if (!queryName || queryName.length < 3) return empty;
+  const cleanState = normalizeUsStateCode(state);
+  const safeTimeout = Math.max(300, Math.min(8000, Math.round(Number(timeoutMs) || 2800)));
+
+  const url = `https://projects.propublica.org/nonprofits/api/v2/search.json?q=${encodeURIComponent(
+    queryName
+  )}${cleanState ? `&state%5Bid%5D=${encodeURIComponent(cleanState)}` : ''}`;
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), safeTimeout) : null;
+
+  try {
+    const resp = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!resp || !resp.ok || typeof resp.json !== 'function') return empty;
+    const payload = await resp.json();
+    const orgs = Array.isArray(payload?.organizations) ? payload.organizations : [];
+    if (orgs.length === 0) return empty;
+
+    const tokenize = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !PROPUBLICA_STOP_TOKENS.has(w));
+
+    const queryTokens = tokenize(queryName);
+    let bestOrg = null;
+    let bestScore = -1;
+
+    for (const candidate of orgs.slice(0, 10)) {
+      if (!candidate || typeof candidate !== 'object' || !candidate.name) continue;
+      const candState = normalizeUsStateCode(candidate.state);
+      if (cleanState && candState && candState !== cleanState) continue;
+
+      const candNameLower = String(candidate.name).toLowerCase();
+      const queryLower = queryName.toLowerCase();
+      const candTokens = new Set(tokenize(candidate.name));
+      let overlap = 0;
+      for (const t of queryTokens) {
+        if (candTokens.has(t)) overlap += 1;
+      }
+
+      const exactSubstring =
+        candNameLower.includes(queryLower) || queryLower.includes(candNameLower);
+      if (!exactSubstring && queryTokens.length > 0 && overlap === 0) {
+        continue;
+      }
+
+      const matchScore =
+        (exactSubstring ? 10 : 0) +
+        overlap * 4 +
+        (cleanState && candState === cleanState ? 3 : 0);
+      if (matchScore > bestScore) {
+        bestScore = matchScore;
+        bestOrg = candidate;
+      }
+    }
+
+    if (!bestOrg) return empty;
+    const formattedEin = formatNonprofitEin(bestOrg.strein || bestOrg.ein);
+    if (!formattedEin) return empty;
+
+    const rawRev = Number(
+      bestOrg.totrevenue ||
+        bestOrg.totfuncexpns ||
+        bestOrg.totassetsend ||
+        bestOrg.revenue_amount ||
+        bestOrg.income_amount ||
+        0
+    );
+    const nonprofitRevenueDollars =
+      Number.isFinite(rawRev) && rawRev >= 0 ? Math.round(rawRev) : 0;
+    const whaleScoreBoost =
+      nonprofitRevenueDollars >= 1_000_000
+        ? 14
+        : nonprofitRevenueDollars >= 250_000
+          ? 8
+          : 0;
+
+    return {
+      matched: true,
+      nonprofitName: sanitizeCsvFormulaInjection(String(bestOrg.name).trim(), 140),
+      nonprofitEin: formattedEin,
+      nonprofitRevenueDollars,
+      whaleScoreBoost,
+    };
+  } catch {
+    return empty;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function harvestPublicNewsOrganizerLeads({
   fetchImpl = globalThis.fetch,
   timeoutMs = 4000,
@@ -4528,6 +5036,7 @@ export async function harvestPublicNewsOrganizerLeads({
   const nowIso = refDate.toISOString();
   const safeTimeout = Math.max(500, Math.min(10_000, Number(timeoutMs) || 4000));
   const querySpecs = Array.isArray(queries) && queries.length > 0 ? queries : NEWS_ORGANIZER_HARVEST_QUERIES;
+  const sequentialPaceMs = querySpecs.length > 8 ? 140 : 280;
 
   const providers = [
     {
@@ -4589,7 +5098,7 @@ export async function harvestPublicNewsOrganizerLeads({
       const results = [];
       if (provider.sequential) {
         for (let i = 0; i < querySpecs.length; i += 1) {
-          if (i > 0) await delayIfRealNetwork(fetchImpl, 280);
+          if (i > 0) await delayIfRealNetwork(fetchImpl, sequentialPaceMs);
           const spec = querySpecs[i];
           const qStr = provider.resolveQuery(spec);
           const url = provider.buildUrl(qStr);
@@ -4660,10 +5169,13 @@ export async function harvestPublicNewsOrganizerLeads({
           seenKeys.add(dedupKey);
 
           const vertical = inferOrganizerHarvestVertical(rawText, spec.defaultVertical);
+          const resolvedSourceKind = toDbSocialSourceKind(
+            spec?.sourceKind || spec?.source_kind || 'news_event'
+          );
           leads.push(
             buildHarvestedLeadRecord({
               platform: provider.platform,
-              sourceKind: 'news_event',
+              sourceKind: resolvedSourceKind,
               vertical,
               authorHandle: publisherName,
               authorUrl: item.authorUri || null,
@@ -4675,6 +5187,8 @@ export async function harvestPublicNewsOrganizerLeads({
               publishedAt: item.pubDate || null,
               referenceDate: refDate,
               venueIndex,
+              fallbackCity: spec?.city || null,
+              fallbackState: spec?.state || null,
             })
           );
           metric.accepted += 1;
@@ -4895,5 +5409,120 @@ export async function harvestPublicCreatorYoutubeLeads({
     candidates: leads,
     channelStatuses,
     telemetry: metric,
+  };
+}
+
+const META_LEADGEN_VERTICAL_ALIAS_MAP = Object.freeze({
+  home_games: 'home_games',
+  home_game: 'home_games',
+  'home-game': 'home_games',
+  poker_clubs: 'poker_clubs',
+  poker_club: 'poker_clubs',
+  'poker-club': 'poker_clubs',
+  charities: 'charities',
+  charity: 'charities',
+  charity_poker: 'charities',
+  'charity-poker': 'charities',
+  online_players: 'online_players',
+  online_player: 'online_players',
+  'play-online': 'online_players',
+  casino_vendors: 'casino_vendors',
+  casino_vendor: 'casino_vendors',
+  'casino-vendor': 'casino_vendors',
+  college_corporate: 'college_corporate',
+  campus_league: 'college_corporate',
+  'campus-league': 'college_corporate',
+  bar_leagues: 'bar_leagues',
+  bar_league: 'bar_leagues',
+  'bar-league': 'bar_leagues',
+  creators: 'creators',
+  creator: 'creators',
+});
+
+function cleanInstantFormFieldText(val, maxLen = 140) {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  return trimmed ? trimmed.slice(0, maxLen) : null;
+}
+
+function resolveInstantFormGrowthVertical(rawVertical, adName = '') {
+  const key = String(rawVertical || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  if (META_LEADGEN_VERTICAL_ALIAS_MAP[key]) return META_LEADGEN_VERTICAL_ALIAS_MAP[key];
+  if (ALLOWED_VERTICALS.includes(key)) return key;
+
+  const hint = `${key} ${String(adName || '').toLowerCase()}`;
+  if (/\b(charity|fundraiser|nonprofit|501c3|gala)\b/.test(hint)) return 'charities';
+  if (/\b(bar|pub|tavern|brewery|league)\b/.test(hint)) return 'bar_leagues';
+  if (/\b(vendor|casino_night|rental)\b/.test(hint)) return 'casino_vendors';
+  if (/\b(club|card_room|cardroom|commander)\b/.test(hint)) return 'poker_clubs';
+  if (/\b(campus|college|fraternity|corporate)\b/.test(hint)) return 'college_corporate';
+  if (/\b(creator|streamer|youtube|twitch)\b/.test(hint)) return 'creators';
+  return 'home_games';
+}
+
+export function extractGrowthInstantFormFields(fieldData = [], directObj = {}) {
+  const fieldMap = {};
+  if (Array.isArray(fieldData)) {
+    for (const item of fieldData) {
+      if (!item || typeof item.name !== 'string') continue;
+      const k = item.name.trim().toLowerCase();
+      const val = Array.isArray(item.values)
+        ? String(item.values[0] ?? '').trim()
+        : typeof item.value === 'string'
+          ? item.value.trim()
+          : '';
+      if (k && val && !fieldMap[k]) {
+        fieldMap[k] = val;
+      }
+    }
+  }
+
+  const pick = (...keys) => {
+    for (const k of keys) {
+      const directVal = directObj?.[k];
+      if (typeof directVal === 'string' && directVal.trim()) return directVal.trim();
+      const lower = k.toLowerCase();
+      if (typeof fieldMap[lower] === 'string' && fieldMap[lower]) return fieldMap[lower];
+    }
+    return '';
+  };
+
+  const email = pick('email', 'work_email', 'email_address');
+  const phone = pick('phone', 'phone_number', 'mobile_phone', 'work_phone_number');
+  const firstPart = cleanInstantFormFieldText(pick('first_name', 'firstName'), 60);
+  const lastPart = cleanInstantFormFieldText(pick('last_name', 'lastName'), 60);
+  const combinedParts = [firstPart, lastPart].filter(Boolean).join(' ');
+  const submittedFull = cleanInstantFormFieldText(pick('full_name', 'fullName', 'contact_name', 'name'), 120);
+  const resolvedContactName = submittedFull || (combinedParts ? combinedParts.slice(0, 120) : null);
+
+  const organizationName = cleanInstantFormFieldText(
+    pick('organization_name', 'organizationName', 'company_name', 'club_name', 'charity_name', 'venue_name'),
+    140
+  );
+  const city = cleanInstantFormFieldText(pick('city', 'town', 'metro'), 80);
+  const rawState = cleanInstantFormFieldText(pick('state', 'province', 'region'), 32);
+  const state = normalizeUsStateCode(rawState) || (rawState ? rawState.toUpperCase().slice(0, 16) : null);
+  const vertical = resolveInstantFormGrowthVertical(
+    pick('vertical', 'lead_vertical', 'segment'),
+    pick('ad_name', 'adName', 'campaign_name')
+  );
+  const expectedPlayersRaw = Number(pick('expected_players', 'expectedPlayers', 'player_count'));
+  const expectedPlayers =
+    Number.isFinite(expectedPlayersRaw) && expectedPlayersRaw >= 2
+      ? Math.min(10000, Math.round(expectedPlayersRaw))
+      : null;
+
+  return {
+    vertical,
+    email,
+    phone,
+    contactName: resolvedContactName,
+    organizationName,
+    city,
+    state,
+    expectedPlayers,
   };
 }

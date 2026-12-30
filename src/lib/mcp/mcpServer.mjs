@@ -222,14 +222,14 @@ export function inferVerticalFromTableCode(tableCode, rawVertical, meta = null) 
 }
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 89 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 90 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
   '5. Tournament Math, Satellites, Cash Session, Promotions, Staking, Taxes & Hand History Family: Use calculate_icm_payouts for Malmuth-Harville ICM equity; use calculate_bubble_factor_matrix for pairwise final table ICM bubble factors and required equity; use calculate_late_reg_icm_ev for tournament late-registration ICM chip appreciation at 15BB-30BB; use calculate_tournament_m_ratio for Harrington M-Ratio, Effective M, Q-Ratio, and Zone classification; use calculate_satellite_bubble_factor for satellite seat-lock thresholds and bubble factors; use calculate_tournament_chop to compare ICM Chop vs Chip Chop vs Save-Amount deals; use calculate_bounty_chip_equity for PKO/Mystery Bounty chip conversion; use calculate_mystery_bounty_live_pool for remaining mystery bounty envelope EV and chip equivalence; use calculate_cash_session_plan for net $/hr with comps/expenses, stop-loss, and 5% RoR bankroll; use calculate_bankroll_shot_taking_plan for 2-tier bankroll shot-taking and stop-loss triggers; use calculate_bad_beat_jackpot_ev for Bad Beat Jackpot and high-hand promotion EV; use format_poker_hand_history to convert raw hand details into Reddit/Discord markdown with street-by-street SPR; use calculate_bankroll_risk_of_ruin for Risk of Ruin; use simulate_poker_variance and calculate_winrate_confidence_interval for sample confidence intervals; use calculate_poker_taxes_w2g for IRS Form W-2G and Schedule A vs C tax math; use calculate_staking_markup_split for tournament staking markup; use calculate_home_game_chip_set for physical chip tube breakdowns.',
-  '6. Live Poker Organizers, Charity Galas, Bar Leagues, Standings & Club Migration Family: Use plan_home_game_night, draw_home_game_random_seats, settle_home_game_cash_ledger, calculate_home_game_bounty_payouts, build_home_game_invite_kit, rebalance_multi_table_poker_seats, and generate_recurring_game_night_kit for home game and multi-table tournament hosting; use plan_charity_poker_fundraiser, get_charity_poker_state_guide, and search_public_charity_and_bar_poker_events (alias get_public_charity_and_league_events) for 501(c)(3) charity poker fundraisers, state compliance guides, and public event discovery; use plan_bar_poker_league_season, get_poker_league_standings_and_embed_kit, and discover_public_poker_leagues_and_circuits for bar, campus, and creator leagues, regional circuits, season points, recaps, and zero-cookie embeds; use plan_poker_club_migration_and_local_demand for migrating clubs, importing CSV/TSV standings, and scoring local venue demand.',
+  '6. Live Poker Organizers, Charity Galas, Bar Leagues, Standings & Club Migration Family: Use plan_home_game_night, draw_home_game_random_seats, settle_home_game_cash_ledger, calculate_home_game_bounty_payouts, build_home_game_invite_kit, rebalance_multi_table_poker_seats, and generate_recurring_game_night_kit for home game and multi-table tournament hosting; use plan_charity_poker_fundraiser, plan_charity_gala_with_nonprofit_benchmarks, get_charity_poker_state_guide, and search_public_charity_and_bar_poker_events (alias get_public_charity_and_league_events) for 501(c)(3) charity poker fundraisers, gala nonprofit benchmarks, state compliance guides, and public event discovery; use plan_bar_poker_league_season, get_poker_league_standings_and_embed_kit, and discover_public_poker_leagues_and_circuits for bar, campus, and creator leagues, regional circuits, season points, recaps, and zero-cookie embeds; use plan_poker_club_migration_and_local_demand for migrating clubs, importing CSV/TSV standings, and scoring local venue demand.',
 ].join('\n');
 
 export const MCP_TOOLS = [
@@ -3273,6 +3273,53 @@ export const MCP_TOOLS = [
         rawStandingsSample: {
           type: 'string',
           description: 'Optional CSV or TSV season standings rows (for example "Alice,140,5\\nBob,115,5") to normalize into a ranked leaderboard preview and championship cutline.',
+        },
+      },
+    },
+  },
+  {
+    name: 'plan_charity_gala_with_nonprofit_benchmarks',
+    description: 'Plan an IRS 501(c)(3) nonprofit charity poker gala with fundraising benchmarks (recommended buy-in, rebuy/add-on multiplier, Silver/Gold/Presenting table sponsor pricing tiers, net-to-charity percentage, tables and dealers needed), state charitable-gaming compliance summary and official .gov regulator reference, matching public upcoming charity events in that state from growth_charity_events (excluding synthetic rows), and zero-friction launch, printable event flyer, and Club JAQK 24/7 live sample floor URLs.',
+    annotations: {
+      title: 'Plan IRS 501(c)(3) Charity Poker Gala With Nonprofit Benchmarks & State Compliance',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        organization_name: {
+          type: 'string',
+          description: 'Optional 501(c)(3) nonprofit, school booster, Rotary, VFW, or charity organization name (for example "Austin Youth Foundation").',
+        },
+        state: {
+          type: 'string',
+          description: 'Optional two-letter US state code or state name (for example "TX", "CA", "MI", "florida") for state charitable-gaming compliance and upcoming charity events lookup.',
+        },
+        city: {
+          type: 'string',
+          description: 'Optional city name for the gala venue and personalized launch URL (for example "Austin").',
+        },
+        expected_players: {
+          type: 'number',
+          description: 'Expected gala player count (10-2000, default 72).',
+          minimum: 10,
+          maximum: 2000,
+          default: 72,
+        },
+        target_raise_dollars: {
+          type: 'number',
+          description: 'Optional target net charity fundraising goal in USD (500-1000000) used to size recommended entry donation and sponsorship tiers.',
+          minimum: 500,
+          maximum: 1000000,
+        },
+        table_sponsors_count: {
+          type: 'number',
+          description: 'Optional number of sponsored poker tables (0-250; defaults to tables needed at 9 players per table).',
+          minimum: 0,
+          maximum: 250,
         },
       },
     },
@@ -10875,6 +10922,303 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         clubArenaRescueUrl,
         leaguesDirectoryUrl,
         localPokerNightsEmbedUrl,
+      };
+
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'plan_charity_gala_with_nonprofit_benchmarks': {
+      const organizationName =
+        String(args?.organization_name ?? args?.organizationName ?? '501(c)(3) Nonprofit Gala')
+          .replace(/[\u2013\u2014]/g, '-')
+          .trim()
+          .slice(0, 120) || '501(c)(3) Nonprofit Gala';
+      const cleanCity = String(args?.city || '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 80);
+
+      const rawState = String(args?.state || '').trim();
+      const matchedStateGuide = rawState ? getStateCharityGuide(rawState) : null;
+      const cleanTwoLetter = !matchedStateGuide && rawState
+        ? rawState.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2)
+        : '';
+      const effectiveGuide =
+        matchedStateGuide ||
+        (cleanTwoLetter ? getStateCharityGuide(cleanTwoLetter) : null) ||
+        getStateCharityGuide('TX');
+      const resolvedStateCode = matchedStateGuide
+        ? matchedStateGuide.code
+        : cleanTwoLetter.length === 2
+          ? cleanTwoLetter
+          : effectiveGuide.code;
+
+      const govRegulatorFallbackByCode = {
+        DC: 'https://otr.cfo.dc.gov/',
+        MA: 'https://www.mass.gov/orgs/massachusetts-state-lottery-commission',
+        MD: 'https://www.marylandattorneygeneral.gov/',
+        NH: 'https://www.doj.nh.gov/bureaus/charitable-trusts',
+      };
+      const officialGovRegulatorUrl = String(effectiveGuide.agencyUrl || '').includes('.gov')
+        ? effectiveGuide.agencyUrl
+        : govRegulatorFallbackByCode[effectiveGuide.code] || effectiveGuide.agencyUrl;
+
+      const rawExpectedPlayers = Number(args?.expected_players ?? args?.expectedPlayers);
+      const expectedPlayers = Number.isFinite(rawExpectedPlayers)
+        ? Math.max(10, Math.min(2000, Math.round(rawExpectedPlayers)))
+        : 72;
+      const tablesNeeded = Math.max(1, Math.ceil(expectedPlayers / 9));
+
+      const rawSponsors = args?.table_sponsors_count ?? args?.tableSponsorsCount;
+      const parsedSponsors = rawSponsors !== undefined && rawSponsors !== null ? Number(rawSponsors) : NaN;
+      const tableSponsorsCount = Number.isFinite(parsedSponsors)
+        ? Math.max(0, Math.min(250, Math.round(parsedSponsors)))
+        : tablesNeeded;
+
+      const rawTargetRaise = Number(args?.target_raise_dollars ?? args?.targetRaiseDollars);
+      const hasTargetRaise = Number.isFinite(rawTargetRaise) && rawTargetRaise > 0;
+      const targetRaiseInput = hasTargetRaise
+        ? Math.max(500, Math.min(1000000, Math.round(rawTargetRaise)))
+        : null;
+
+      const rebuyRate = 0.45;
+      const rebuyAddonMultiplier = 1.45;
+      const prizeMode = effectiveGuide.recommendedPrizeMode || 'prize_in_kind';
+      const entryRetainFraction = prizeMode === 'prize_in_kind' ? 1.0 : 0.6;
+
+      const tableSponsorPricingTiers = [
+        {
+          id: 'silver_table',
+          tier: 'Silver Table Sponsor',
+          priceDollars: 250,
+          includes: 'Branded 4-Up QR Table Tent Logo And 1 Complimentary Gala Player Seat',
+        },
+        {
+          id: 'gold_felt',
+          tier: 'Gold Felt Sponsor',
+          priceDollars: 500,
+          includes: 'Full Table Felt And Smart TV Clock Sponsor Banner Plus 2 Complimentary VIP Seats',
+        },
+        {
+          id: 'presenting_title',
+          tier: 'Presenting Title Gala Sponsor',
+          priceDollars: 1500,
+          includes: 'Headline Logo On Live TV Blind Clock, Event Flyer And Full 9-Seat VIP Table',
+        },
+      ];
+
+      const recommendedTableSponsorDollars = targetRaiseInput && targetRaiseInput >= 15000 ? 500 : 350;
+      const projectedSponsorRevenueDollars = tableSponsorsCount * recommendedTableSponsorDollars;
+
+      let recommendedBuyInDollars = 100;
+      if (targetRaiseInput !== null) {
+        const neededFromEntries = Math.max(0, targetRaiseInput - projectedSponsorRevenueDollars);
+        if (neededFromEntries === 0) {
+          recommendedBuyInDollars = 75;
+        } else {
+          const rawBuyIn =
+            neededFromEntries / Math.max(1, expectedPlayers * rebuyAddonMultiplier * entryRetainFraction);
+          recommendedBuyInDollars = Math.max(25, Math.min(2500, Math.ceil(rawBuyIn / 5) * 5));
+        }
+      }
+
+      const baseCharityPlan = calculateCharityPlan({
+        expectedPlayers,
+        buyIn: recommendedBuyInDollars,
+        durationHours: 3.5,
+        rebuyRate,
+        tableSponsorPrice: recommendedTableSponsorDollars,
+        charityRetainPct: Math.round(entryRetainFraction * 100),
+        prizeMode,
+      });
+
+      const dealersNeeded =
+        Number(baseCharityPlan?.dealersNeeded) > 0
+          ? Number(baseCharityPlan.dealersNeeded)
+          : tablesNeeded + Math.max(1, Math.ceil(tablesNeeded / 4));
+      const grossEntryAndRebuyDollars = Math.round(
+        expectedPlayers * recommendedBuyInDollars * rebuyAddonMultiplier
+      );
+      const prizePoolDollars =
+        prizeMode === 'prize_in_kind'
+          ? 0
+          : Math.round(grossEntryAndRebuyDollars * (1 - entryRetainFraction));
+      const netFromEntriesDollars = grossEntryAndRebuyDollars - prizePoolDollars;
+      const projectedNetCharityRaiseDollars = netFromEntriesDollars + projectedSponsorRevenueDollars;
+      const projectedGrossReceiptsDollars = grossEntryAndRebuyDollars + projectedSponsorRevenueDollars;
+      const netToCharityPct =
+        projectedGrossReceiptsDollars > 0
+          ? Math.round((projectedNetCharityRaiseDollars / projectedGrossReceiptsDollars) * 1000) / 10
+          : 100;
+
+      let upcomingPublicCharityEvents = [];
+      let eventsSource = 'deterministic_offline_fallback';
+      try {
+        let client = supabase && typeof supabase.from === 'function' ? supabase : null;
+        if (!client) {
+          const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+          const readKey =
+            serviceRoleKeyOrNull('src/lib/mcp/mcpServer') ||
+            String(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+          if (supabaseUrl && readKey) {
+            client = createSupabaseReadClient(supabaseUrl, readKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
+          }
+        }
+
+        if (client) {
+          let cQuery = client
+            .from('growth_charity_events')
+            .select(
+              'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, prize_mode, rsvp_player_count, sponsor_pledge_count, cobrand_vendor_name, is_public'
+            );
+          if (typeof cQuery.eq === 'function') cQuery = cQuery.eq('is_public', true);
+          if (matchedStateGuide && typeof cQuery.in === 'function') {
+            const stateVariants = [
+              matchedStateGuide.code,
+              matchedStateGuide.code.toLowerCase(),
+              matchedStateGuide.name,
+              matchedStateGuide.slug,
+            ];
+            // in-list: bounded 4 static state identifier variants from STATE_CHARITY_GUIDES
+            cQuery = cQuery.in('state', stateVariants.slice(0, 4));
+          } else if (rawState && cleanTwoLetter.length === 2 && typeof cQuery.eq === 'function') {
+            cQuery = cQuery.eq('state', cleanTwoLetter);
+          }
+          if (typeof cQuery.order === 'function') cQuery = cQuery.order('event_date', { ascending: true });
+          if (typeof cQuery.limit === 'function') cQuery = cQuery.limit(25);
+
+          const cRes = await Promise.race([
+            Promise.resolve(cQuery).catch(() => ({ data: null, error: true })),
+            new Promise((resolve) => setTimeout(() => resolve({ data: null, error: true }), 2500)),
+          ]);
+
+          if (!cRes?.error && Array.isArray(cRes?.data)) {
+            eventsSource = 'live_supabase';
+            const todayIso = new Date().toISOString().slice(0, 10);
+            upcomingPublicCharityEvents = cRes.data
+              .filter((r) => {
+                if (!r || r.is_public === false || !r.slug) return false;
+                if (
+                  isSyntheticGrowthRecord(
+                    r.slug,
+                    r.table_code,
+                    r.organization_name,
+                    r.event_title,
+                    r.cobrand_vendor_name,
+                    r.city
+                  )
+                ) {
+                  return false;
+                }
+                if (r.event_date && /^\d{4}-\d{2}-\d{2}/.test(String(r.event_date))) {
+                  if (String(r.event_date).slice(0, 10) < todayIso) return false;
+                }
+                return true;
+              })
+              .slice(0, 10)
+              .map((r) => ({
+                slug: r.slug,
+                tableCode: r.table_code || null,
+                organizationName: r.organization_name || '501(c)(3) Fundraiser',
+                eventTitle: r.event_title || r.organization_name || 'Charity Poker Fundraiser',
+                city: r.city || null,
+                state: r.state || resolvedStateCode,
+                eventDate: r.event_date || null,
+                eventMonth: r.event_month || null,
+                suggestedBuyInDollars: Number(r.suggested_buyin_dollars) || null,
+                targetRaiseDollars: Number(r.target_raise_dollars) || null,
+                expectedPlayers: Number(r.expected_players) || null,
+                prizeMode: r.prize_mode || prizeMode,
+                eventUrl: `${base}/charity/${encodeURIComponent(String(r.slug))}`,
+                flyerUrl: `${base}/api/og/event-flyer?code=${encodeURIComponent(String(r.table_code || 'CH-EXAMPLE'))}`,
+              }));
+          }
+        }
+      } catch {
+        eventsSource = 'deterministic_offline_fallback';
+      }
+
+      const launchUrl = `${base}/start/charity-poker?org=${encodeURIComponent(organizationName)}&city=${encodeURIComponent(cleanCity)}&state=${encodeURIComponent(resolvedStateCode)}&players=${encodeURIComponent(String(expectedPlayers))}`;
+      const printableFlyerUrlPattern = `${base}/api/og/event-flyer?code=CH-EXAMPLE`;
+      const clubJaqkLiveSampleFloorUrl = `${base}/commander/demo`;
+      const clubCommanderSandboxUrl = `${base}/club-commander/demo`;
+      const stateComplianceGuideUrl = `${base}/guides/charity-poker-by-state/${effectiveGuide.slug}`;
+
+      const payload = {
+        tool: 'Smarter.Poker IRS 501(c)(3) Charity Gala & Nonprofit Benchmarks Planner',
+        organizationName,
+        organization_name: organizationName,
+        city: cleanCity || null,
+        state: resolvedStateCode,
+        galaSizingAndProjection: {
+          irsClassification: '501(c)(3) Nonprofit Charitable Gala Benchmark',
+          expectedPlayers,
+          tablesNeeded,
+          dealersNeeded,
+          recommendedBuyInDollars,
+          rebuyAddonMultiplier,
+          tableSponsorsCount,
+          recommendedTableSponsorDollars,
+          tableSponsorPricingTiers,
+          prizeMode,
+          grossEntryAndRebuyDollars,
+          projectedSponsorRevenueDollars,
+          prizePoolDollars,
+          projectedGrossReceiptsDollars,
+          projectedNetCharityRaiseDollars,
+          targetRaiseDollars: targetRaiseInput ?? projectedNetCharityRaiseDollars,
+          netToCharityPct,
+          targetDurationHours: 3.5,
+          blindLevels: baseCharityPlan?.blindLevels || [],
+        },
+        recommended_buy_in: recommendedBuyInDollars,
+        rebuy_addon_multiplier: rebuyAddonMultiplier,
+        table_sponsor_pricing_tiers: tableSponsorPricingTiers,
+        net_to_charity_percentage: netToCharityPct,
+        tables_needed: tablesNeeded,
+        dealers_needed: dealersNeeded,
+        stateCompliance: {
+          matchedRequestedState: Boolean(matchedStateGuide || !rawState),
+          requestedState: rawState || null,
+          state: effectiveGuide.name,
+          code: effectiveGuide.code,
+          slug: effectiveGuide.slug,
+          recommendedPrizeMode: effectiveGuide.recommendedPrizeMode,
+          agencyName: effectiveGuide.agencyName,
+          agencyUrl: effectiveGuide.agencyUrl,
+          officialGovRegulatorUrl,
+          quickSummary: effectiveGuide.summary,
+          organizerChecklist: effectiveGuide.organizerChecklist,
+          guideUrl: stateComplianceGuideUrl,
+          disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+        },
+        upcomingPublicCharityEvents: {
+          source: eventsSource,
+          stateFilter: rawState ? resolvedStateCode : null,
+          count: upcomingPublicCharityEvents.length,
+          events: upcomingPublicCharityEvents,
+        },
+        launchUrl,
+        launch_url: launchUrl,
+        printableFlyerUrlPattern,
+        printable_flyer_url_pattern: printableFlyerUrlPattern,
+        clubJaqkLiveSampleFloorUrl,
+        club_jaqk_live_sample_floor_url: clubJaqkLiveSampleFloorUrl,
+        canonical_url: `${base}/start/charity-poker`,
+        urls: {
+          launchUrl,
+          printableFlyerUrlPattern,
+          clubJaqkLiveSampleFloorUrl,
+          clubCommanderSandboxUrl,
+          stateComplianceGuideUrl,
+          charityDirectoryUrl: `${base}/charity`,
+          blindStructureTemplateUrl: `${base}/templates/charity-poker-blind-structure`,
+        },
+        disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
       };
 
       return {

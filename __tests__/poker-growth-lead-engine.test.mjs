@@ -689,8 +689,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84+ MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 89);
-  assert.equal(MCP_TOOLS.length, 89);
+  assert.equal(MCP_TOOLS_COUNT, 90);
+  assert.equal(MCP_TOOLS.length, 90);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1079,8 +1079,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
 
   // 1. 86th MCP tool live execution & embed iframe parity
-  assert.equal(MCP_TOOLS_COUNT, 89);
-  assert.equal(MCP_TOOLS.length, 89);
+  assert.equal(MCP_TOOLS_COUNT, 90);
+  assert.equal(MCP_TOOLS.length, 90);
   const leagueMcpRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 501,
@@ -1450,8 +1450,8 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
   assert.equal(installedHist.files.some((f) => f.installedVersion === '20261229170446'), true);
 
   // 2. 87th MCP Tool (discover_public_poker_leagues_and_circuits)
-  assert.equal(MCP_TOOLS_COUNT, 89);
-  assert.equal(MCP_TOOLS.length, 89);
+  assert.equal(MCP_TOOLS_COUNT, 90);
+  assert.equal(MCP_TOOLS.length, 90);
   const discRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 601,
@@ -2964,8 +2964,8 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
   assert.match(clockSyncSrc, /claimed_at/, 'clock-sync.js must select claimed_at so live refreshes preserve Verified Claimed Profile badges (#70)');
 
   // 9. 88th Zero-Auth MCP Tool (generate_recurring_game_night_kit) & Discovery Parity (#18)
-  assert.equal(MCP_TOOLS_COUNT, 89);
-  assert.equal(MCP_TOOLS.length, 89);
+  assert.equal(MCP_TOOLS_COUNT, 90);
+  assert.equal(MCP_TOOLS.length, 90);
   const kitRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 801,
@@ -3338,7 +3338,7 @@ test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity
   assert.match(adminCrmSrc, /step2Unlocked/, 'AdminGrowthLeadsClient.jsx must read step2Unlocked (#116)');
   assert.match(adminCrmSrc, /requiresMfa/, 'AdminGrowthLeadsClient.jsx must handle 403 requiresMfa (#116)');
 
-  assert.equal(MCP_TOOLS.length, 89);
+  assert.equal(MCP_TOOLS.length, 90);
   const aliasRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 1001,
@@ -3378,5 +3378,230 @@ test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity
     venueDetailSrc,
     /venue\.is_claimed !== true && venueContributionAccess\?\.is_claimed !== true/,
     'pages/hub/venues/[id].js must preserve signed-out VenueOwnerClaimCard visibility contract (#129)'
+  );
+});
+
+test('Phase 11 Master Build & Forensic Hardening Suite (#1-#27): Metro Shards, ProPublica 501(c)(3) Enrichment, Personalized Asset Paths, Event Clone Tokens, Warmup Club, Event Flyer OG, Meta Leadgen & CAPI, Deliverability Circuit Breaker, 90th MCP Tool, Partner Portals & Club JAQK 24/7 Live Sample Login', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const jaqkSandbox = await import('../src/lib/growth/clubJaqkSandbox.server.mjs');
+  const { buildEventFlyerModel } = await import('../pages/api/og/event-flyer.js');
+  const { extractGrowthInstantFormFields } = engine;
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+
+  // 1. Phase 11 Migration Lineage (#1-#20)
+  const p11MigPath = join(REPO_ROOT, 'supabase/migrations/20261230163409_poker_growth_lead_engine_phase11.sql');
+  assert.equal(existsSync(p11MigPath), true, 'Phase 11 migration file must exist');
+  const p11Sql = readFileSync(p11MigPath, 'utf8');
+  assert.match(p11Sql, /nonprofit_ein/);
+  assert.match(p11Sql, /listing_origin/);
+  assert.match(p11Sql, /online_warmup_club_url/);
+  assert.match(p11Sql, /roster_quarantined_at/);
+  assert.match(p11Sql, /meta_capi_qualified_sent_at/);
+  const installedHist = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  assert.equal(installedHist.files.some((f) => f.installedVersion === '20261230163409'), true);
+
+  // 2. 64-Market 8-Hour Metro Shard Rotation & Pre-Event Schema/State Registry Queries (#2 & #3)
+  assert.equal(engine.US_POKER_METRO_ROTATION_SHARDS.length, 8);
+  const allMetros = engine.US_POKER_METRO_ROTATION_SHARDS.flat();
+  assert.equal(allMetros.length, 64);
+  const shard0 = engine.selectHourlyMetroQueryShard(new Date('2026-12-30T08:15:00Z'));
+  const shard3 = engine.selectHourlyMetroQueryShard(new Date('2026-12-30T11:15:00Z'));
+  assert.equal(shard0.shardIndex, 0);
+  assert.equal(shard3.shardIndex, 3);
+  assert.notDeepEqual(shard0.markets.map((m) => m.city), shard3.markets.map((m) => m.city));
+  assert.equal(shard0.queries.some((q) => q.sourceKind === 'event_schema'), true);
+  assert.equal(shard0.queries.some((q) => q.sourceKind === 'state_registry'), true);
+  assert.equal(engine.DB_ALLOWED_SOURCE_KINDS.has('event_schema'), true);
+  assert.equal(engine.DB_ALLOWED_SOURCE_KINDS.has('state_registry'), true);
+
+  // 3. Zero-Cost ProPublica 501(c)(3) Nonprofit Enrichment & Fail-Open Timeout (#4)
+  const enriched501 = await engine.enrichCharityLeadWithProPublica501c3(
+    'Rotary Club of Austin Hosts Annual Charity Poker Tournament',
+    {
+      state: 'TX',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          organizations: [
+            {
+              name: 'ROTARY CLUB OF AUSTIN FOUNDATION',
+              strein: '74-6062271',
+              state: 'TX',
+              totrevenue: 1450000,
+            },
+          ],
+        }),
+      }),
+    }
+  );
+  assert.equal(enriched501.matched, true);
+  assert.equal(enriched501.nonprofitEin, '74-6062271');
+  assert.equal(enriched501.nonprofitRevenueDollars, 1450000);
+  assert.equal(enriched501.whaleScoreBoost, 14);
+
+  const failOpen501 = await engine.enrichCharityLeadWithProPublica501c3('Austin Lions Poker Night', {
+    state: 'TX',
+    fetchImpl: async () => {
+      throw new Error('network_timeout');
+    },
+  });
+  assert.equal(failOpen501.matched, false);
+  assert.equal(failOpen501.whaleScoreBoost, 0);
+
+  // 4. Personalized Prebuilt Start Asset Path & Year-Round Club Arena Warmup URL (#5, #8, #12)
+  const assetPath = engine.buildPersonalizedStartAssetPath({
+    vertical: 'charities',
+    organizationName: 'Austin Lions Foundation',
+    city: 'Austin',
+    state: 'TX',
+    refCode: 'SP-LION99',
+  });
+  assert.match(assetPath, /^\/start\/charity-poker\?/);
+  assert.match(assetPath, /ref=SP-LION99/);
+  assert.match(assetPath, /city=Austin/);
+  assert.match(assetPath, /state=TX/);
+  assert.match(assetPath, /org=Austin\+Lions\+Foundation/);
+
+  const warmupUrl = engine.buildClubArenaWarmupUrl({
+    tableCode: 'bl-atx-01',
+    format: 'plo4',
+    players: 18,
+    horses: true,
+    title: 'Austin Pub League Warmup',
+  });
+  assert.match(warmupUrl, /^https:\/\/smarter\.poker\/hub\/club-arena\/\?/);
+  assert.match(warmupUrl, /warmup=1/);
+  assert.match(warmupUrl, /auto=1/);
+  assert.match(warmupUrl, /table=BL-ATX-01/);
+  assert.match(warmupUrl, /format=plo4/i);
+  assert.match(warmupUrl, /players=18/);
+  assert.match(warmupUrl, /horses=1/);
+
+  // 5. 45-Day Pre-Anniversary Signed Event Clone Tokens (#18)
+  const cloneToken = tokens.issueEventCloneToken({
+    tableCode: 'CH-GALA26',
+  });
+  const verifiedClone = tokens.verifyEventCloneToken(cloneToken);
+  assert.equal(verifiedClone?.ok, true);
+  assert.equal(verifiedClone?.tableCode, 'CH-GALA26');
+  const tamperedClone = tokens.verifyEventCloneToken(`${cloneToken}tamper`);
+  assert.equal(tamperedClone, null);
+
+  // 6. Event Flyer 1080x1920 Model & Meta Leadgen Instant-Form Extractor (#10 & #16)
+  const flyerModel = buildEventFlyerModel(
+    new URLSearchParams({
+      code: 'ch-gala26',
+      title: 'Annual Gala Poker Night',
+      org: 'Austin Childrens Charity',
+      city: 'Austin',
+      state: 'tx',
+      goal: '50000',
+    })
+  );
+  assert.equal(flyerModel.code, 'CH-GALA26');
+  assert.equal(flyerModel.vertical, 'charities');
+  assert.match(flyerModel.locationLine, /Austin, TX/);
+
+  const metaExtracted = extractGrowthInstantFormFields([
+    { name: 'email', values: ['director@austingala.org'] },
+    { name: 'full_name', values: ['Sarah Jenkins'] },
+    { name: 'organization_name', values: ['Austin Gala Foundation'] },
+    { name: 'city', values: ['Austin'] },
+    { name: 'state', values: ['Texas'] },
+    { name: 'vertical', values: ['charities'] },
+  ]);
+  assert.equal(metaExtracted.email, 'director@austingala.org');
+  assert.equal(metaExtracted.organizationName, 'Austin Gala Foundation');
+  assert.equal(metaExtracted.state, 'TX');
+  assert.equal(metaExtracted.vertical, 'charities');
+
+  // 7. Harvester Dedupe-Before-Cap, Fair-Share Ceiling, Circuit Breaker & Inbound Email Threading (#1, #17, #19)
+  const lifecycleSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthEventLifecycle.server.mjs'), 'utf8');
+  assert.match(lifecycleSrc, /freshCandidatesCount/, 'Harvester must record freshCandidatesCount after dedupe-before-cap (#1)');
+  assert.match(lifecycleSrc, /app_store/, 'Harvester must enforce per-source app_store fair-share ceiling (#1)');
+  assert.equal(typeof lifecycle.checkGrowthDeliverabilityCircuitBreaker, 'function');
+  assert.equal(typeof lifecycle.promoteVerifiedPublicEventsFromSocialLeads, 'function');
+  assert.equal(typeof lifecycle.emitGrowthQualifiedLeadCapiOnce, 'function');
+
+  const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
+  assert.match(captureSrc, /'inboundEmailReplies'/, 'capture.js PROTECTED_STEP1_TOOL_KEYS must protect inboundEmailReplies (#17)');
+  assert.match(captureSrc, /'onlineWarmupClubUrl'/, 'capture.js PROTECTED_STEP1_TOOL_KEYS must protect onlineWarmupClubUrl (#12)');
+  const resendWebhookSrc = readFileSync(join(REPO_ROOT, 'pages/api/webhooks/resend.js'), 'utf8');
+  assert.match(resendWebhookSrc, /email\.received/, 'pages/api/webhooks/resend.js must handle email.received inbound replies (#17)');
+  assert.match(resendWebhookSrc, /roster_quarantined_at/, 'pages/api/webhooks/resend.js must quarantine contacts at bounce_count >= 2 (#19)');
+
+  // 8. 90th Zero-Auth MCP Tool (plan_charity_gala_with_nonprofit_benchmarks) & Manifest Parity (#20)
+  assert.equal(MCP_TOOLS_COUNT, 90);
+  assert.equal(MCP_TOOLS.length, 90);
+  const galaRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 1101,
+    method: 'tools/call',
+    params: {
+      name: 'plan_charity_gala_with_nonprofit_benchmarks',
+      arguments: {
+        organization_name: 'Austin Heart Foundation',
+        state: 'TX',
+        expected_players: 90,
+        ticket_donation_dollars: 150,
+        rebuy_donation_dollars: 50,
+        table_sponsors_count: 10,
+        table_sponsor_price_dollars: 500,
+      },
+    },
+  });
+  assert.ok(galaRpc?.result?.content?.[0]?.text, '90th MCP tool must return benchmark payload');
+  const galaPayload = JSON.parse(galaRpc.result.content[0].text);
+  assert.equal(galaPayload.state, 'TX');
+  assert.ok(Number(galaPayload.galaSizingAndProjection?.projectedGrossReceiptsDollars) > 10000);
+  assert.match(galaPayload.launchUrl || '', /\/start\/charity-poker/);
+  assert.equal(galaPayload.clubJaqkLiveSampleFloorUrl, 'https://smarter.poker/commander/demo');
+
+  // 9. Partner Portal, Offline TV Queue, SmarterDesign Calculator Handoffs & Club JAQK 24/7 Demo Routing (#9, #14, #15, #19, #22-#27)
+  assert.equal(existsSync(join(REPO_ROOT, 'pages/partner/[code].js')), true);
+  assert.equal(existsSync(join(REPO_ROOT, 'src/components/growth/ThinGeoDemandCaptureCard.jsx')), true);
+  assert.equal(jaqkSandbox.CLUB_JAQK_VENUE_ID, 1996);
+  assert.equal(typeof jaqkSandbox.runClubJaqk24x7FloorHeartbeatFromHub, 'function');
+
+  const tvClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TvSpectatorClient.jsx'), 'utf8');
+  assert.match(tvClientSrc, /sp_tv_offline_queue_/, 'TvSpectatorClient.jsx must persist offline clock mutations (#19)');
+
+  for (const [calcFile, allowedInlineStyles] of [
+    ['pages/tools/home-game-kit.js', 0],
+    ['pages/tools/chop-calculator.js', 0],
+    ['pages/tools/icm-calculator.js', 4],
+    ['pages/tools/mixed-game-placards.js', 0],
+  ]) {
+    const calcSrc = readFileSync(join(REPO_ROOT, calcFile), 'utf8');
+    assert.equal(
+      (calcSrc.match(/style=\{\{/g) || []).length,
+      allowedInlineStyles,
+      `${calcFile} must maintain exact SmarterDesign R1-R5 inline style budget (${allowedInlineStyles}) (#14)`
+    );
+    assert.match(calcSrc, /\/start\/home-game/, `${calcFile} must link calculator state into /start/home-game (#14)`);
+  }
+
+  const middlewareSrc = readFileSync(join(REPO_ROOT, 'middleware.ts'), 'utf8');
+  assert.match(middlewareSrc, /\/commander\/demo/, 'middleware.ts must allowlist /commander/demo for signed-out prospects (#22)');
+  assert.match(middlewareSrc, /\/club-commander\/demo/, 'middleware.ts must allowlist /club-commander/demo (#22)');
+  assert.match(middlewareSrc, /\/partner\//, 'middleware.ts must allowlist /partner/ portals (#9)');
+  const geoBlocks = JSON.parse(readFileSync(join(REPO_ROOT, 'config/geo-blocks.json'), 'utf8'));
+  assert.equal(geoBlocks.allow_paths.includes('/commander/demo'), true);
+  assert.equal(geoBlocks.allow_paths.includes('/club-commander/demo'), true);
+
+  // 10. Schema-Contract Guard (#130): pages/charity/[slug].js hydrates online_warmup_club_url from growth_live_clocks, not growth_charity_events
+  const charitySlugPageSrc = readFileSync(join(REPO_ROOT, 'pages/charity/[slug].js'), 'utf8');
+  assert.doesNotMatch(
+    charitySlugPageSrc,
+    /from\('growth_charity_events'\)\s*\.select\([^)]*online_warmup_club_url/,
+    'pages/charity/[slug].js must not select online_warmup_club_url from growth_charity_events (#130)'
+  );
+  assert.match(
+    charitySlugPageSrc,
+    /from\('growth_live_clocks'\)\s*\.select\('online_warmup_club_url'\)/,
+    'pages/charity/[slug].js must hydrate online_warmup_club_url from growth_live_clocks (#130)'
   );
 });

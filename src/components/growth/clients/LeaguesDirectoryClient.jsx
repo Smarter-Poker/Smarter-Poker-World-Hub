@@ -661,7 +661,7 @@ export default function LeaguesDirectoryClient({
                     type="text"
                     value={demandCity}
                     onChange={(e) => setDemandCity(e.target.value)}
-                    placeholder="Your City (e.g. Austin)"
+                    placeholder="Your City (Austin)"
                     aria-label="Your City"
                     style={{
                       width: '100%',
@@ -794,6 +794,22 @@ export default function LeaguesDirectoryClient({
                         >
                           {`${formatLeagueCategoryBadge(lg.category)} · ${lg.table_code}`}
                         </span>
+
+                        {lg.listing_origin === 'public_unclaimed' ? (
+                          <span
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              background: 'rgba(16, 185, 129, 0.16)',
+                              border: '1px solid rgba(16, 185, 129, 0.45)',
+                              color: '#34d399',
+                              fontSize: '11px',
+                              fontWeight: 900,
+                            }}
+                          >
+                            Unclaimed Public Event Listing
+                          </span>
+                        ) : null}
 
                         {lg.circuitCode ? (
                           <button

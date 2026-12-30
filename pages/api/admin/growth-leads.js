@@ -39,6 +39,7 @@ import {
   ALLOWED_VERTICALS,
   VERTICAL_CONFIG,
   buildGovernanceSafeSocialDraft,
+  buildPersonalizedStartAssetPath,
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
   draftLeadMessages,
@@ -66,6 +67,7 @@ import {
   buildClosedLoopRoiLeaderboard,
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
+  promoteVerifiedPublicEventsFromSocialLeads,
   runHourlyPublicLeadHarvesterAndDigest,
   runMorningGrowthOutreachPlaybook,
   sendDirectGrowthLeadFollowup,
@@ -194,6 +196,7 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'growth-event-reminders',
   'growth-morning-playbook',
   'growth-lead-ingest',
+  'jaqk-demo-heartbeat',
   'live-reminders',
 ]);
 
@@ -1106,6 +1109,20 @@ async function handler(req, res) {
       }));
 
       const marketIndexPromise = loadGroupedMarketVenuesIndex(adm);
+      const unclaimedCharitiesPromise = Promise.resolve(
+        adm
+          .from('growth_charity_events')
+          .select('id, listing_origin')
+          .eq('is_public', true)
+          .eq('listing_origin', 'public_unclaimed')
+          .limit(500)
+      ).catch(() => ({ data: [], error: null }));
+      const liveClocksStatsPromise = Promise.resolve(
+        adm
+          .from('growth_live_clocks')
+          .select('table_code, vertical, qr_scans_count, listing_origin, is_public_league')
+          .limit(1000)
+      ).catch(() => ({ data: [], error: null }));
 
       const [
         { data: socialLeads, error: slErr },
@@ -1124,6 +1141,8 @@ async function handler(req, res) {
         b2bOpportunities,
         unifiedB2BPipeline,
         marketVenuesIndex,
+        unclaimedCharitiesRes,
+        liveClocksStatsRes,
       ] = await Promise.all([
         q,
         adm
@@ -1151,6 +1170,8 @@ async function handler(req, res) {
         b2bOpportunitiesPromise,
         unifiedB2BPipelinePromise,
         marketIndexPromise,
+        unclaimedCharitiesPromise,
+        liveClocksStatsPromise,
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -1496,6 +1517,104 @@ async function handler(req, res) {
         vapidReady,
       };
 
+      // Phase 11 #20: Cohort Attribution Matrix (per-vertical & per-platform end-to-end funnel counts)
+      const unclaimedCharityList =
+        !unclaimedCharitiesRes?.error && Array.isArray(unclaimedCharitiesRes?.data)
+          ? unclaimedCharitiesRes.data
+          : [];
+      const liveClockStatsList =
+        !liveClocksStatsRes?.error && Array.isArray(liveClocksStatsRes?.data)
+          ? liveClocksStatsRes.data
+          : [];
+
+      const unclaimedByVert = {};
+      unclaimedByVert.charities = unclaimedCharityList.length;
+      const clockQrScansByVert = {};
+      let unclaimedLeaguesCount = 0;
+      for (const ck of liveClockStatsList) {
+        if (!ck || typeof ck !== 'object') continue;
+        const v = ck.vertical || 'home_games';
+        clockQrScansByVert[v] =
+          (clockQrScansByVert[v] || 0) + Math.max(0, Number(ck.qr_scans_count || 0));
+        if (ck.is_public_league === true && ck.listing_origin === 'public_unclaimed') {
+          unclaimedLeaguesCount += 1;
+          unclaimedByVert[v] = (unclaimedByVert[v] || 0) + 1;
+        }
+      }
+
+      const socialRefMap = new Map();
+      for (const l of leads) {
+        if (l?.ref_code) socialRefMap.set(String(l.ref_code), l);
+      }
+
+      const cohortAttributionByVertical = {};
+      for (const v of ALLOWED_VERTICALS) {
+        const cv = cohortByVertical[v] || {};
+        cohortAttributionByVertical[v] = {
+          harvested: Number(cv.socialFound || 0),
+          outreached: Number(cv.socialMessaged || 0),
+          step1Captured: Number(cv.capturedStep1 || 0),
+          step2Completed: Number(cv.capturedStep2 || 0),
+          totalQrScans: Math.max(Number(cv.totalTableScans || 0), Number(clockQrScansByVert[v] || 0)),
+          convertedUsers: Number(cv.convertedUsersCount || 0),
+          unclaimedPublicListings: Number(unclaimedByVert[v] || 0),
+        };
+      }
+
+      const cohortAttributionByPlatform = {};
+      for (const [plat, pStats] of Object.entries(byPlatform)) {
+        cohortAttributionByPlatform[plat] = {
+          harvested: Number(pStats.found || 0),
+          outreached: Number(pStats.messaged || 0),
+          step1Captured: Number(pStats.captured || 0),
+          step2Completed: 0,
+          totalQrScans: 0,
+          convertedUsers: Number(pStats.converted || 0),
+          unclaimedPublicListings: 0,
+        };
+      }
+      for (const rawCap of roiSourceRows) {
+        if (!rawCap || typeof rawCap !== 'object') continue;
+        const c = rawCap.b2b_domain_tier ? rawCap : projectCapturedLeadRow(rawCap);
+        const linkedSocial = c.source_ref_code ? socialRefMap.get(String(c.source_ref_code)) : null;
+        const rawUtmPlat = String(c.utm_source || '').trim().toLowerCase();
+        const platKey =
+          linkedSocial?.platform ||
+          (rawUtmPlat.startsWith('meta') ? 'facebook' : rawUtmPlat) ||
+          'organic_direct';
+        if (!cohortAttributionByPlatform[platKey]) {
+          cohortAttributionByPlatform[platKey] = {
+            harvested: 0,
+            outreached: 0,
+            step1Captured: 0,
+            step2Completed: 0,
+            totalQrScans: 0,
+            convertedUsers: 0,
+            unclaimedPublicListings: 0,
+          };
+        }
+        const pb = cohortAttributionByPlatform[platKey];
+        if (!linkedSocial) pb.step1Captured += 1;
+        if (Number(c.step_completed) >= 2) pb.step2Completed += 1;
+        if (c.parent_table_code) pb.totalQrScans += 1;
+        if (c.converted_user_id && !linkedSocial) pb.convertedUsers += 1;
+      }
+
+      const totalClockScansSum = Object.values(clockQrScansByVert).reduce((a, b) => a + b, 0);
+      const cohortAttribution = {
+        totals: {
+          harvested: leads.length,
+          outreached: socialMessaged,
+          step1Captured: capturedStep1,
+          step2Completed: capturedStep2,
+          totalQrScans: Math.max(qrViralCaptures, totalClockScansSum),
+          convertedUsers: convertedUsersCount,
+          unclaimedPublicListings: unclaimedCharityList.length + unclaimedLeaguesCount,
+        },
+        byVertical: cohortAttributionByVertical,
+        byPlatform: cohortAttributionByPlatform,
+      };
+
       return res.status(200).json({
         ok: true,
         leads,
@@ -1509,6 +1628,7 @@ async function handler(req, res) {
         cronHealthByJob,
         harvesterTelemetry,
         attributionMatrix,
+        cohortAttribution,
         slaEscalations,
         webhookHealth,
         webhookDiagnostics,
@@ -1548,6 +1668,43 @@ async function handler(req, res) {
 
       if (body.action === 'export_captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, body.vertical || '');
+      }
+
+      if (body.action === 'publish_unclaimed_listing') {
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) {
+          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        }
+        const singleId = body.socialLeadId ? String(body.socialLeadId).trim() : null;
+        const listIds = Array.isArray(body.socialLeadIds)
+          ? body.socialLeadIds
+              .map((id) => String(id || '').trim())
+              .filter((id) => UUID_RE.test(id))
+              .slice(0, 50)
+          : [];
+        if (singleId && !UUID_RE.test(singleId)) {
+          return res.status(400).json({ error: 'Valid socialLeadId UUID Is Required.' });
+        }
+        if (!singleId && listIds.length === 0 && body.autoSelect !== true) {
+          return res.status(400).json({
+            error: 'Provide socialLeadId Or socialLeadIds Array To Publish Unclaimed Directory Listings.',
+          });
+        }
+        const promo = await promoteVerifiedPublicEventsFromSocialLeads(adm, {
+          socialLeadId: singleId,
+          socialLeadIds: listIds,
+          limit: Math.max(1, Math.min(30, listIds.length || 6)),
+        });
+        if (!promo.ok) {
+          return res.status(500).json({
+            error: promo.error || 'Failed To Publish Unclaimed Directory Listing.',
+          });
+        }
+        return res.status(200).json({
+          ok: true,
+          action: 'publish_unclaimed_listing',
+          ...promo,
+        });
       }
 
       if (body.action === 'send_direct_followup') {
@@ -2243,6 +2400,18 @@ async function handler(req, res) {
           matchedVenueSlug: resolvedVenueSlug || '',
           refCode,
         });
+        const personalizedAssetPath =
+          buildPersonalizedStartAssetPath({
+            vertical,
+            organizationName: item.organizationName || item.organization_name || null,
+            authorHandle,
+            rawText,
+            city: resolvedCity || '',
+            state: resolvedState || '',
+            matchedVenueSlug: resolvedVenueSlug || '',
+            language,
+            refCode,
+          }) || drafted.prebuiltAssetPath;
 
         const approvalDraft = buildGovernanceSafeSocialDraft({
           vertical,
@@ -2254,7 +2423,7 @@ async function handler(req, res) {
           matched_venue_name: resolvedVenueName || '',
           matched_venue_slug: resolvedVenueSlug || '',
           ref_code: refCode,
-          prebuilt_asset_path: drafted.prebuiltAssetPath,
+          prebuilt_asset_path: personalizedAssetPath,
         });
         const tagParts = [];
         if (urgency.adminTag) tagParts.push(urgency.adminTag);
@@ -2313,7 +2482,7 @@ async function handler(req, res) {
           outreach_message: typeof (item.outreachMessage ?? item.outreach_message) === 'string' && String(item.outreachMessage ?? item.outreach_message).trim()
             ? String(item.outreachMessage ?? item.outreach_message).trim().slice(0, 1000)
             : drafted.outreachMessage,
-          prebuilt_asset_path: drafted.prebuiltAssetPath,
+          prebuilt_asset_path: personalizedAssetPath,
           admin_notes: adminNotes,
           updated_at: new Date().toISOString(),
         });

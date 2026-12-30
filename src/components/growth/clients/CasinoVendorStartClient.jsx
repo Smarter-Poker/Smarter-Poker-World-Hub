@@ -59,7 +59,11 @@ export default function StartCasinoVendorPage() {
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [partnerCode, setPartnerCode] = useState('');
+  const [previewBannerLabel, setPreviewBannerLabel] = useState('');
+  const [clonedBannerActive, setClonedBannerActive] = useState(false);
   const hydratedCodeRef = useRef('');
+  const clonedKeyRef = useRef('');
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -68,11 +72,49 @@ export default function StartCasinoVendorPage() {
   useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
+    const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
+    const qTitle = typeof router.query.title === 'string' ? router.query.title.trim() : '';
+    const qCobrand = typeof router.query.cobrand === 'string' ? router.query.cobrand.trim() : '';
+    if (qOrg || qTitle || qCobrand) {
+      setCompanyName((prev) => prev || qCobrand || qOrg || qTitle);
+      if (qOrg || qTitle) setPreviewBannerLabel(qOrg || qTitle);
+    }
+    const qPartner = typeof router.query.partner === 'string' ? router.query.partner.trim().toUpperCase() : '';
+    if (qPartner) setPartnerCode(qPartner);
+    const qTables = Number(router.query.tables);
+    const qPlayers = Number(router.query.players);
+    if (Number.isFinite(qTables) && qTables >= 1) {
+      setFleetTables(Math.max(1, Math.min(40, Math.round(qTables))));
+    } else if (Number.isFinite(qPlayers) && qPlayers >= 9) {
+      setFleetTables(Math.max(1, Math.min(40, Math.ceil(qPlayers / 9))));
+    }
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
     if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
       setStateCode(router.query.state.trim().toUpperCase());
+    }
+    const qClone = typeof router.query.clone === 'string' ? router.query.clone.trim().toUpperCase() : '';
+    const qCt = typeof router.query.ct === 'string' ? router.query.ct.trim() : '';
+    if (qClone && qCt && clonedKeyRef.current !== `${qClone}:${qCt}`) {
+      clonedKeyRef.current = `${qClone}:${qCt}`;
+      fetch(`/api/growth/capture?clone=${encodeURIComponent(qClone)}&ct=${encodeURIComponent(qCt)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          if (!body || body.ok === false) return;
+          const src = body.clone || body.lead || body.event || body;
+          const tc = src.tool_config || src.toolConfig || {};
+          if (src.organization_name || src.cobrand_vendor_name || tc.cobrandVendorName) {
+            setCompanyName(String(src.organization_name || src.cobrand_vendor_name || tc.cobrandVendorName));
+          }
+          if (src.city) setCity(String(src.city));
+          if (src.state) setStateCode(String(src.state).trim().toUpperCase().slice(0, 2));
+          if (Number(tc.fleetTables ?? src.table_count) >= 1) {
+            setFleetTables(Math.max(1, Math.min(40, Number(tc.fleetTables ?? src.table_count))));
+          }
+          setClonedBannerActive(true);
+        })
+        .catch(() => {});
     }
     const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
     const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
@@ -131,6 +173,14 @@ export default function StartCasinoVendorPage() {
     router.query.state,
     router.query.code,
     router.query.rebook,
+    router.query.org,
+    router.query.title,
+    router.query.tables,
+    router.query.players,
+    router.query.partner,
+    router.query.cobrand,
+    router.query.clone,
+    router.query.ct,
     seatsPerTable,
   ]);
 
@@ -215,9 +265,16 @@ export default function StartCasinoVendorPage() {
     setStep1Error('');
     setEmailSuggestion('');
     try {
-      const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
-      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
-      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
+      const ref =
+        (typeof router.query.ref === 'string' && router.query.ref) ||
+        partnerCode ||
+        undefined;
+      const dealerReferralCode =
+        (typeof router.query.dealer === 'string' && router.query.dealer) ||
+        (partnerCode.startsWith('DEALER-') ? partnerCode : '');
+      const creatorReferralCode =
+        (typeof router.query.creator === 'string' && router.query.creator) ||
+        (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -230,6 +287,8 @@ export default function StartCasinoVendorPage() {
           vertical: 'casino_vendors',
           roleType: 'vendor_operator',
           organizationName: companyName.trim() || undefined,
+          cobrandVendorName: companyName.trim() || undefined,
+          partnerCode: partnerCode || undefined,
           email,
           phone,
           smsOptIn,
@@ -486,6 +545,44 @@ export default function StartCasinoVendorPage() {
           </header>
 
           <section style={{ padding: '26px 0 18px' }}>
+            {clonedBannerActive ? (
+              <div
+                role="status"
+                data-testid="pre-anniversary-clone-banner"
+                style={{
+                  marginBottom: '14px',
+                  padding: '14px 18px',
+                  borderRadius: '14px',
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  border: '1.5px solid #10b981',
+                  color: '#f8fafc',
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                }}
+              >
+                Last Season Event Settings Cloned - Confirm New Date To Launch
+              </div>
+            ) : null}
+
+            {previewBannerLabel && !unlocked ? (
+              <div
+                role="status"
+                data-testid="personalized-live-preview-banner"
+                style={{
+                  marginBottom: '14px',
+                  padding: '14px 18px',
+                  borderRadius: '14px',
+                  background: '#0c192e',
+                  border: '1.5px solid #38bdf8',
+                  color: '#f8fafc',
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Personalized Live Preview Ready For ${previewBannerLabel}`}
+              </div>
+            ) : null}
+
             <div
               style={{
                 display: 'inline-block',

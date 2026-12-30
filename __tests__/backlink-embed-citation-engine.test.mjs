@@ -647,12 +647,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 89, '89 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 90, '90 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 89);
+  assert.equal(a2a.capabilities.mcpTools, 90);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -825,10 +825,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 89 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 90 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 89 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('89 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 90 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('90 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();
@@ -931,6 +931,29 @@ test('35-Item Master Expansion: 10 New Calculators, 9 New Authority Hubs, 45 MCP
   assert.ok(charityStateParsed.agency_name.includes('Texas'));
   assert.ok(charityStateParsed.agency_url.startsWith('https://'));
   assert.ok(Array.isArray(charityStateParsed.organizer_checklist) && charityStateParsed.organizer_checklist.length >= 3);
+
+  const charityGalaRes = await executeMcpTool('plan_charity_gala_with_nonprofit_benchmarks', {
+    organization_name: 'Austin Youth Foundation',
+    state: 'TX',
+    city: 'Austin',
+    expected_players: 90,
+    target_raise_dollars: 15000,
+    table_sponsors_count: 10,
+  });
+  const charityGalaParsed = JSON.parse(charityGalaRes.content[0].text);
+  assert.equal(charityGalaParsed.state, 'TX');
+  assert.equal(charityGalaParsed.tables_needed, 10);
+  assert.ok(charityGalaParsed.dealers_needed >= 10);
+  assert.equal(charityGalaParsed.rebuy_addon_multiplier, 1.45);
+  assert.ok(Array.isArray(charityGalaParsed.table_sponsor_pricing_tiers) && charityGalaParsed.table_sponsor_pricing_tiers.length === 3);
+  assert.ok(charityGalaParsed.net_to_charity_percentage >= 60);
+  assert.ok(charityGalaParsed.stateCompliance.officialGovRegulatorUrl.includes('.gov'));
+  assert.equal(
+    charityGalaParsed.launchUrl,
+    'https://smarter.poker/start/charity-poker?org=Austin%20Youth%20Foundation&city=Austin&state=TX&players=90'
+  );
+  assert.equal(charityGalaParsed.printableFlyerUrlPattern, 'https://smarter.poker/api/og/event-flyer?code=CH-EXAMPLE');
+  assert.equal(charityGalaParsed.clubJaqkLiveSampleFloorUrl, 'https://smarter.poker/commander/demo');
 
   // Verify Markdown ingestion across all 20 new calculator & authority hub routes
   for (const newMdRoute of [

@@ -601,13 +601,18 @@
       "LIMITS.write": "Sized for one signed-in new player saving where they came from, once per device; generic LIMITS.write 30 a minute; the app root sends it on a page load until it is saved and never for an account older than 30 days"
     },
     "pages/api/growth/capture.js": {
+      "LIMITS.read": "Sized for one returning organizer opening a 45-day pre-anniversary clone link (?clone=&ct=) once on mount to prefill their previous gala or league configuration; generic LIMITS.read 120 a minute; no timer or polling loop.",
       "LIMITS.write": "Sized for one visitor submitting Step 1 contact capture, Step 2 progressive details, or a share-invite tap by hand on /start/* with the submit button disabled while pending; generic LIMITS.write 30 a minute."
     },
     "pages/api/growth/charity-event.js": {
       "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one charity donor or sponsor loading /charity/[slug] once on mount (LIMITS.read 120 a minute) and submitting one RSVP or table-sponsorship form by hand (LIMITS.write 30 a minute)."
     },
     "pages/api/growth/clock-sync.js": {
-      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one table player loading the live pocket blind clock on /table-scan/[code] (LIMITS.read 120 a minute; timer ticks locally from level_started_at + remaining_seconds with zero 1s polling) and one host pushing manual Start, Pause, Level Change, Podium, or Rainout Rescue actions (LIMITS.write 30 a minute)."
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one table player loading the live pocket blind clock on /table-scan/[code] (LIMITS.read 120 a minute; timer ticks locally from level_started_at + remaining_seconds with zero 1s polling) and one host pushing manual floor actions plus at most MAX_TV_OFFLINE_FLUSH_PER_PASS (15) queued offline mutations per reconnect pass stopping on 429 (LIMITS.write 30 a minute)."
+    },
+    "pages/api/growth/meta-leadgen.js": {
+      "LIMITS.read": "Sized for Meta App Dashboard hub.challenge GET webhook verification once on configuration save; generic LIMITS.read 120 a minute.",
+      "LIMITS.write": "Sized for Meta Lead Ads HMAC-SHA256 signed leadgen webhook deliveries arriving once per Instant Form submission; generic LIMITS.write 30 a minute."
     },
     "pages/api/growth/dealer-ambassador.js": {
       "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one signed-in dealer reading their DEALER-XXXXXX ambassador card once on mount (LIMITS.read 120 a minute) or clicking Mint Card / linking signup conversion once by hand (LIMITS.write 30 a minute); no timer or polling loop."

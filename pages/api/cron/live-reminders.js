@@ -19,14 +19,11 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
-import {
-  runGrowthEventLifecycle,
-  runHourlyPublicLeadHarvesterAndDigest,
-  runMorningLeadOutreachPlaybook,
-} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
   buildGovernanceSafeSocialDraft,
+  buildPersonalizedStartAssetPath,
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
   draftLeadMessages,
@@ -261,7 +258,10 @@ async function growthEventRemindersHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
-    const summary = await runGrowthEventLifecycle(supabase, { dryRun });
+    const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, { dryRun });
+    if (!dryRun && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
+      await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
+    }
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dryRun) {
@@ -310,7 +310,10 @@ async function growthHarvesterHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dry = req.query?.dry === '1';
-    const summary = await runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
+    const summary = await growthLifecycle.runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
+    if (!dry && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
+      await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
+    }
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dry) {
@@ -355,7 +358,7 @@ async function growthMorningPlaybookHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dry = req.query?.dry === '1';
-    const summary = await runMorningLeadOutreachPlaybook(supabase, { dry });
+    const summary = await growthLifecycle.runMorningLeadOutreachPlaybook(supabase, { dry });
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dry) {
@@ -814,7 +817,18 @@ async function growthIngestHandler(req, res) {
         matchedVenueSlug: matchedVenueSlug || '',
         refCode,
       });
-      const prebuiltAssetPath = drafted.prebuiltAssetPath;
+      const prebuiltAssetPath =
+        buildPersonalizedStartAssetPath({
+          vertical: logicalVertical,
+          organizationName: item.organizationName || item.organization_name || null,
+          authorHandle,
+          rawText,
+          city: city || '',
+          state: state || '',
+          matchedVenueSlug: matchedVenueSlug || '',
+          language,
+          refCode,
+        }) || drafted.prebuiltAssetPath;
 
       const tagParts = [];
       if (urgency.adminTag) tagParts.push(urgency.adminTag);
@@ -972,6 +986,52 @@ async function growthIngestHandler(req, res) {
   }
 }
 
+async function jaqkDemoHeartbeatHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const startedMs = Date.now();
+  try {
+    const dryRun = req.query?.dry === '1';
+    const runHeartbeat = growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub;
+    if (typeof runHeartbeat !== 'function') {
+      return res.status(503).json({ success: false, error: 'Club JAQK Heartbeat Unavailable' });
+    }
+    const summary = await runHeartbeat(supabase, { dryRun });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('jaqk-demo-heartbeat', {
+        status: summary?.ok ? 'success' : 'error',
+        durationMs,
+        errorMessage: summary?.ok ? null : summary?.error || 'jaqk_heartbeat_failed',
+        metadata: {
+          mode: 'jaqk-demo-heartbeat',
+          dryRun,
+          recordedAt,
+          durationMs,
+          venueId: summary?.venueId || 1996,
+          runningCashGames: Number(summary?.runningCashGames || 0),
+          waitlistCount: Number(summary?.waitlistCount || 0),
+          tournamentsMaintained: Number(summary?.tournamentsMaintained || 0),
+        },
+      });
+    }
+    return res.status(summary?.ok ? 200 : 500).json({ success: Boolean(summary?.ok), ...summary });
+  } catch (err) {
+    console.error('[jaqk-demo-heartbeat]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
@@ -981,6 +1041,7 @@ const growthEventReminders = withCronHealth('growth-event-reminders', growthEven
 const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterHandler);
 const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
 const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
+const jaqkDemoHeartbeat = withCronHealth('jaqk-demo-heartbeat', jaqkDemoHeartbeatHandler);
 
 export default function reminders(req, res) {
   if (typeof res?.setHeader === 'function') {
@@ -991,5 +1052,6 @@ export default function reminders(req, res) {
   if (req.query?.mode === 'growth-harvester') return growthHarvester(req, res);
   if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
   if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
+  if (req.query?.mode === 'jaqk-demo-heartbeat') return jaqkDemoHeartbeat(req, res);
   return liveReminders(req, res);
 }

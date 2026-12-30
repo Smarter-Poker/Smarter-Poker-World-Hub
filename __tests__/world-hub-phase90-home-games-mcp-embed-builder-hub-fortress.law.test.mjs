@@ -50,7 +50,7 @@ test('Phase 90 Law 3: Main /hub/home-games page emits unique RSS autodiscovery l
 
 test('Phase 90 Law 4: MCP manifests and llms files stay synchronized at 84 tools and live audit tests get_home_game_host_kit', () => {
   const reg = JSON.parse(read('public/.well-known/mcp-registry.json'));
-  assert.equal(reg.tools_count, 89);
+  assert.equal(reg.tools_count, 90);
   assert.ok(reg.tools.includes('plan_home_game_tournament'));
   assert.ok(reg.tools.includes('get_home_game_host_kit'));
 
