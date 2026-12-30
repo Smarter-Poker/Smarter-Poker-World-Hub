@@ -107,7 +107,8 @@ const AVATAR_LIBRARY = new Function('return ' + extractArrayLiteral(librarySourc
 // with AVATAR_LIBRARY supplied as an argument -- everything else is untouched.
 const sharedSource = fs.readFileSync(SHARED_FILE, 'utf8');
 
-const SHARED_IMPORT_LINE = "import { AVATAR_LIBRARY } from '../data/AVATAR_LIBRARY';";
+const catalogImport = path.relative(path.dirname(SHARED_FILE), LIBRARY_FILE).split(path.sep).join('/').replace(/\.js$/, '');
+const SHARED_IMPORT_LINE = `import { AVATAR_LIBRARY } from '${catalogImport}';`;
 if (!sharedSource.includes(SHARED_IMPORT_LINE)) {
     throw new Error('expected import line not found in ' + SHARED_FILE + ' -- update the anchor');
 }
