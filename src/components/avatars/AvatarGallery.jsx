@@ -13,7 +13,7 @@ import toast from '../../stores/toastStore';
 import SPImage from '../common/SPImage';
 
 // --- NEW COMPONENT FOR PHASE 1: PERFORMANCE SKELETON LOADING ---
-const AvatarMedia = ({ src, alt, index, frame = '', aura = '' }) => {
+const AvatarMedia = ({ src, alt, index, frame = '', aura = '', custom = false, current = false }) => {
     const [loaded, setLoaded] = React.useState(false);
     const isVideo = src?.match(/\.(webm|mp4)$/i);
     const isAnimatedWebp = src?.match(/\.(webp|gif)$/i);
@@ -23,7 +23,7 @@ const AvatarMedia = ({ src, alt, index, frame = '', aura = '' }) => {
         <div 
             className="avatar-image-wrapper" 
             style={{ 
-                animation: `ambientBreathe ${3 + (index % 3)}s ease-in-out infinite`,
+                animation: current ? 'none' : `ambientBreathe ${3 + (index % 3)}s ease-in-out infinite`,
                 animationDelay: `${-(index % 5)}s` 
             }}
         >
@@ -62,7 +62,8 @@ const AvatarMedia = ({ src, alt, index, frame = '', aura = '' }) => {
                     src={src}
                     alt={alt}
                     fill
-                    unoptimized={!!isAnimatedWebp}
+                    unoptimized={custom || !!isAnimatedWebp}
+                    loading={current ? 'eager' : 'lazy'}
                     onLoad={() => setLoaded(true)}
                     onLoadingComplete={() => setLoaded(true)}
                     style={{ objectFit: 'cover', ...customPortraitStyle(src), opacity: loaded ? 1 : 0, transition: 'opacity 0.5s ease-in-out' }}
@@ -254,7 +255,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
                 {isVideo ? (
                     <video src={imageUrl} autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
-                    <SPImage src={imageUrl} alt={name} fill style={{ objectFit: 'cover', ...customPortraitStyle(imageUrl) }} />
+                    <SPImage src={imageUrl} alt={name} fill unoptimized={isCustom} style={{ objectFit: 'cover', ...customPortraitStyle(imageUrl) }} />
                 )}
             </div>
         </div>
@@ -818,7 +819,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                   >
                     <div className="screws"></div>
                     {/* Phase 1 Skeleton Loader */}
-                    <AvatarMedia src={customAvatar.image_url} alt={`Custom Avatar ${index + 1}`} index={index} frame={customAvatar.equipped_frame} aura={customAvatar.equipped_aura} />
+                    <AvatarMedia custom src={customAvatar.image_url} alt={`Custom Avatar ${index + 1}`} index={index} frame={customAvatar.equipped_frame} aura={customAvatar.equipped_aura} />
 
                     {/* DELETE BUTTON */}
                     <button
@@ -862,7 +863,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                         flexShrink: 0
                     }}>
                         <div className="screws"></div>
-                        <SPImage src={activeCustom.image_url} alt="Active Custom Avatar" fill style={{ objectFit: 'cover', ...customPortraitStyle(activeCustom.image_url) }} />
+                        <SPImage key={activeCustom.image_url} src={activeCustom.image_url} alt="Active Custom Avatar" fill unoptimized loading="eager" style={{ objectFit: 'cover', ...customPortraitStyle(activeCustom.image_url) }} />
                     </div>
                   );
                 })()}
@@ -876,8 +877,13 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
         <div className="current-avatar-side">
             {currentAvatar ? (
                 <div className="current-avatar">
-                    <div style={{ position: 'relative', width: 60, height: 60, flexShrink: 0, animation: 'ambientBreathe 4s ease-in-out infinite', filter: 'drop-shadow(0 5px 10px rgba(0,0,0,0.8))' }}>
-                        <AvatarMedia 
+                    <div style={{ position: 'relative', width: 60, height: 60, flexShrink: 0, filter: 'drop-shadow(0 5px 10px rgba(0,0,0,0.8))' }}>
+                        {/* Start a fresh image on selection. Reuse the preview instead of keeping
+                            the last portrait visible during another optimized request. */}
+                        <AvatarMedia
+                            key={currentAvatar.imageUrl}
+                            current
+                            custom={currentAvatar.type === 'custom'}
                             src={currentAvatar.imageUrl || '/avatars/free/ninja.webp'} 
                             alt="Current Avatar" 
                             index={0} 

@@ -2525,36 +2525,6 @@ export default async function handler(req, res) {
           }
         }
 
-        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
-           for, so the number of NEW $1 Checkout Sessions one account (and one
-           network) may open in a day is bounded by the durable limiter. A
-           request that is only re-reading its own open session
-           (`matchingSession`) opens nothing and is not counted. This runs
-           before the claim so a refusal leaves no claim behind. */
-        if (preparedCheckout.intro && !matchingSession) {
-          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
-          if (allowance === 'unavailable') {
-            return res.status(503).json({
-              success: false,
-              retryable: true,
-              error: {
-                code: 'CHECKOUT_PROTECTION_UNAVAILABLE',
-                message: 'Checkout Protection Is Temporarily Unavailable. Please Try Again.',
-              },
-            });
-          }
-          if (allowance !== 'allowed') {
-            res.setHeader('Retry-After', String(VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds));
-            return res.status(429).json({
-              success: false,
-              error: {
-                code: 'VIP_INTRO_CHECKOUT_LIMIT',
-                message: 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.',
-              },
-            });
-          }
-        }
-
         let { data: claim, error: claimError } = await getSupabase().rpc(
           'claim_vip_subscription_checkout',
           {
@@ -2748,6 +2718,60 @@ export default async function handler(req, res) {
               offer: checkoutOffer,
             },
           });
+        }
+
+        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
+           for, so the number of NEW $1 Checkout Sessions one account (and one
+           network) may open in a day is bounded by the durable limiter.
+           This runs AFTER claim_vip_subscription_checkout succeeds and after
+           matchingSession recovery so 409 claim conflicts and duplicate-session
+           re-reads never burn a player's daily allowance when zero Stripe
+           sessions are opened. On refusal, release the claim immediately so
+           no initializing lease is left behind. */
+        if (preparedCheckout.intro && !matchingSession) {
+          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          if (allowance !== 'allowed') {
+            try {
+              const { error: releaseError } = await getSupabase().rpc(
+                'release_vip_subscription_checkout',
+                {
+                  p_user_id: subscriptionClaim.userId,
+                  p_request_id: subscriptionClaim.requestId,
+                }
+              );
+              if (releaseError) {
+                console.warn(
+                  '[Checkout] Subscription claim release after intro limit refusal was refused:',
+                  releaseError.message
+                );
+              }
+            } catch (releaseError) {
+              console.warn(
+                '[Checkout] Subscription claim release after intro limit refusal failed:',
+                releaseError?.message || releaseError
+              );
+            }
+            subscriptionClaim = null;
+
+            if (allowance === 'unavailable') {
+              return res.status(503).json({
+                success: false,
+                retryable: true,
+                error: {
+                  code: 'CHECKOUT_PROTECTION_UNAVAILABLE',
+                  message: 'Checkout Protection Is Temporarily Unavailable. Please Try Again.',
+                },
+              });
+            }
+            res.setHeader('Retry-After', String(VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds));
+            return res.status(429).json({
+              success: false,
+              error: {
+                code: 'VIP_INTRO_CHECKOUT_LIMIT',
+                message: 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.',
+              },
+            });
+          }
         }
       }
 

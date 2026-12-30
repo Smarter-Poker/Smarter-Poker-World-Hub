@@ -5528,3 +5528,45 @@ export function extractGrowthInstantFormFields(fieldData = [], directObj = {}) {
     expectedPlayers,
   };
 }
+
+/**
+ * Identifies internal/CI/E2E/platform-probe email addresses (`check_mtt_*@smarter.poker`,
+ * `@audit.smarter.poker`, `@probe.smarter.poker`, `@smarterpoker.org`, `*.invalid`,
+ * `@example.*`, `e2e-*`) whose Resend bounce webhooks must never pollute
+ * `growth_suppressions` or trip the Growth Deliverability Circuit Breaker.
+ */
+export function isSyntheticDeliverabilityProbeEmail(rawEmail) {
+  if (!rawEmail || typeof rawEmail !== 'string') return false;
+  const email = rawEmail.trim().toLowerCase();
+  if (!email.includes('@')) return false;
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return false;
+  if (
+    domain === 'smarter.poker' ||
+    domain.endsWith('.smarter.poker') ||
+    domain === 'smarterpoker.org' ||
+    domain.endsWith('.smarterpoker.org') ||
+    domain === 'clubjaqk.com' ||
+    domain.endsWith('.clubjaqk.com') ||
+    domain === 'invalid' ||
+    domain.endsWith('.invalid') ||
+    domain === 'localhost' ||
+    domain.endsWith('.localhost') ||
+    domain === 'local' ||
+    domain.endsWith('.local') ||
+    domain === 'example.com' ||
+    domain === 'example.org' ||
+    domain === 'example.net' ||
+    domain.endsWith('.example.com')
+  ) {
+    return true;
+  }
+  if (
+    /^(?:e2e[-_.]|smoke[-_.]|playwright[-_.]|vitest[-_.]|jest[-_.]|ci[-_.]|check_mtt_|ca-customization-cert-)/i.test(
+      local
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
