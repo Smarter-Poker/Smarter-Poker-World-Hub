@@ -16,6 +16,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { findSharedConversation } from '../../../src/lib/inBatches.mjs';
+import { directRecipientVisible } from '../../../src/lib/messenger/directRecipient.mjs';
 import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 
 let _supabase = null;
@@ -201,6 +202,14 @@ export default async function handler(req, res) {
         // the inbox, past Message Requests. Unknown now refuses with 503 and
         // the sender tries again; nothing is created and nothing is buried.
         if (friendship === null) {
+            return res.status(503).json({ success: false, error: 'Messenger Is Temporarily Unavailable' });
+        }
+        // Check before creating a thread or accepting an existing request.
+        try {
+            if (!await directRecipientVisible(supabase, user.id, otherUserId)) {
+                return res.status(404).json({ success: false, error: 'Conversation Unavailable' });
+            }
+        } catch {
             return res.status(503).json({ success: false, error: 'Messenger Is Temporarily Unavailable' });
         }
         const agentPair = friendship === true ? false : await isClubAgentPair(supabase, user.id, otherUserId);

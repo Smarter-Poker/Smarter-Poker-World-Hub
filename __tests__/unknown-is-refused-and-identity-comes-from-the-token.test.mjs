@@ -115,7 +115,7 @@ async function startConversation({ blockedError = null, friendshipError = null }
       if (table === 'club_members') return { data: [], error: null };
       return { data: null, error: null };
     },
-    rpc: () => ({ data: { success: true, conversation_id: 'c1', created: true }, error: null }),
+    rpc: name => name==='fn_ca_is_cert_account' ? {data:false} : ({ data: { success: true, conversation_id: 'c1', created: true }, error: null }),
   });
   const route = await loadRoute('pages/api/messenger/start-conversation.js', {
     doubles: {
@@ -125,7 +125,7 @@ async function startConversation({ blockedError = null, friendshipError = null }
       '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
       '../../../src/lib/inBatches.mjs': { findSharedConversation: async () => ({ data: null, error: null }) },
     },
-    real: ['../../../src/lib/security/postgrestInput.mjs'],
+    real: ['../../../src/lib/security/postgrestInput.mjs', '../../../src/lib/messenger/directRecipient.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ method: 'POST', headers: { authorization: 'Bearer x' }, body: { otherUserId: OTHER } }), res);

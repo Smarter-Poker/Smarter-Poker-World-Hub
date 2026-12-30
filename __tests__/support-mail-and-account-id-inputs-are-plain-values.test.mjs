@@ -197,7 +197,8 @@ test('legitimate: friend status and a friend request with real account ids work 
   assert.deepEqual(JSON.parse(JSON.stringify(request.asked.inserts)), [{ user_id: USER, friend_id: OTHER, status: 'pending' }]);
 });
 
-async function startConversation(otherUserId) {
+import * as directRecipient from '../src/lib/messenger/directRecipient.mjs';
+async function startConversation(otherUserId, retired=false) {
   const asked = { or: [], rpc: [] };
   const q = {
     select: () => q, eq: () => q, limit: () => q, update: () => q,
@@ -205,12 +206,13 @@ async function startConversation(otherUserId) {
     maybeSingle: async () => ({ data: null, error: null }),
     then(resolve, reject) { return Promise.resolve({ data: [], error: null }).then(resolve, reject); },
   };
-  const db = { from: () => q, rpc: async (name, args) => { asked.rpc.push({ name, args }); return { data: { success: true, conversation_id: 'c1', created: true }, error: null }; } };
+  const db = { from: () => q, rpc: async (name, args) => { asked.rpc.push({ name, args }); if(name==='fn_ca_is_cert_account') return {data:retired && args.p_user_id===OTHER}; return { data: { success: true, conversation_id: 'c1', created: true }, error: null }; } };
   const route = await loadRoute('pages/api/messenger/start-conversation.js', {
     imports: {
       serverAuth: { getServerUserWithFallback: async () => ({ user: { id: USER }, error: null }) },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
       supabaseServerClient: { createClient: () => db },
+      directRecipient: { ...directRecipient },
       inBatches: { findSharedConversation: async () => ({ data: null, error: null }) },
       postgrestInput: { ...postgrestInput },
     },
@@ -235,5 +237,11 @@ test('legitimate: start-conversation with a real account id checks blocks and op
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
   assert.equal(res.body.conversationId, 'c1');
   assert.equal(asked.or.length, 1);
-  assert.equal(asked.rpc[0].name, 'fn_get_or_create_conversation');
+  assert.deepEqual(asked.rpc.map(call=>call.name), ['fn_ca_is_cert_account','fn_get_or_create_conversation']);
+});
+
+test('a retired recipient cannot create or reopen a direct conversation',async()=>{
+  const {res,asked}=await startConversation(OTHER,true);
+  assert.equal(res.statusCode,404);
+  assert.deepEqual(asked.rpc.map(call=>call.name),['fn_ca_is_cert_account','fn_ca_is_cert_account']);
 });

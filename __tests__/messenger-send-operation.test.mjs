@@ -120,3 +120,56 @@ test('only a whole, non-negative draft revision is sent or reported',async()=>{
         assert.equal(bodies[0],op.body);assert.equal(takeCleared(op),null);
     }
 });
+
+test('a refused destination survives reload without another send, even if retry is invoked directly', async()=>{
+    for (const status of [403,404,409,413,400]) {
+        const disk=storage(), op=operation();
+        let sends=0;
+        const deps={storage:disk,currentActor:()=>actor,changed:()=>{},send:async()=>{
+            sends++;return {ok:false,status,json:async()=>({success:false,error:'Private diagnostic'})};
+        }};
+        await perform(op,deps);
+        const [saved]=restore(disk,actor);
+        assert.equal(saved.refusal,status);
+        assert.equal(row(saved).content,'Original Reply');
+        assert.doesNotMatch(row(saved).sendProblem,/Private diagnostic|Retry/i);
+        await perform(saved,deps);
+        assert.equal(sends,1);
+        assert.equal(restore(disk,uuid(9)).length,0);
+        assert.ok(acknowledge(saved,{...row(saved),id:uuid(8)},disk));
+        assert.equal(disk.length,0);
+    }
+});
+test('a temporary failure and an unreadable 404 can still retry the original operation',async()=>{
+    for (const status of [429,503,404]) {
+        const disk=storage(),op=operation();
+        const deps={storage:disk,currentActor:()=>actor,changed:()=>{},send:async()=>({ok:false,status,json:async()=>status===404?{}:{success:false}})};
+        await perform(op,deps);
+        const [saved]=restore(disk,actor);
+        assert.ok(!saved.refusal);
+        await perform(saved,{...deps,send:async body=>{assert.equal(body,op.body);return response(op)}});
+        assert.equal(saved.status,'sent');
+    }
+});
+test('a committed automatic welcome is distinguished from an unrelated request conflict',async()=>{
+    const disk=storage(),op=operation();
+    await perform(op,{storage:disk,currentActor:()=>actor,changed:()=>{},send:async()=>({
+        ok:false,status:409,json:async()=>({success:false,code:'already_welcomed'})
+    })});
+    assert.match(row(restore(disk,actor)[0]).sendProblem,/already been welcomed/);
+});
+
+test('an already open tab cannot overwrite a refusal learned by the dock',async()=>{
+    const disk=storage(),op=operation();
+    save(disk,op);
+    const [stale]=restore(disk,actor);
+    let sends=0;
+    const deps={storage:disk,currentActor:()=>actor,changed:()=>{},send:async()=>{
+        sends++;return {ok:false,status:404,json:async()=>({success:false})};
+    }};
+    await perform(op,deps);
+    await perform(stale,deps);
+    assert.equal(sends,1);
+    assert.equal(stale.refusal,404);
+    assert.equal(restore(disk,actor)[0].refusal,404);
+});
