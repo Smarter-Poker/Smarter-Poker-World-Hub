@@ -33,7 +33,7 @@ import {
     subscribeReliabilityIncidentUpdates,
 } from '../../../lib/messenger/reliabilityIncident.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
-import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend, takeClearedDraftRevision,
+import { createMessengerSendOperation, forgetMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend, takeClearedDraftRevision,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';
 import { persistReadWithRetry, readFailureMessage } from '../../../lib/messengerReadRetry.mjs';
 import { encodeMessageMedia, extractMediaDimensions, extractReplyPrefix, formatReplyQuote, isVisualMediaKind, mediaThumbnailUrl, parseMessageMedia, resolveUploadMedia, videoPreviewUrl } from '../../../lib/messenger/messageMedia.mjs';
@@ -732,6 +732,17 @@ export default function MessengerChat({ actorId, identity, conversation, service
             if (current()) setError(dockFailureText(failure));
         }
     };
+    // A refused message has no Retry, so without this it would sit in the chat
+    // and block the same words for good, even after the reason was put right.
+    const removeRefused = requestId => {
+        const operation = ops.current.get(requestId);
+        if (!operation?.refusal || operation.receipt || operation.inFlight) return;
+        try { forgetMessengerSendOperation(window.localStorage, operation); }
+        catch { setError('This Message Could Not Be Removed. Try Again.'); return; }
+        ops.current.delete(requestId);
+        setError('');
+        setMessages(previous => previous.filter(message => message.id !== `temp-${requestId}`));
+    };
     const send = (content = draft.text, consume = true, metadata = null) => {
         if (!current() || !content.trim() || content.length > 2000) return;
         const captured = continuity.state(id).draft;
@@ -1127,7 +1138,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                                 onClick={() => handleDockClearResolved([message.id])}>Delete</button>
                         )}
                     </div>
-                    {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' && message.sendProblem ? <span role="alert">{message.sendProblem}</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
+                    {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' && message.sendProblem ? <span key="status-refused"><span role="alert">{message.sendProblem}</span>{' '}<button type="button" onClick={() => removeRefused(message.request_id)}>Remove</button></span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
                     {!officialBroadcaster && !message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuityOwner.edit(continuity, id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
                 </div>;
             })}

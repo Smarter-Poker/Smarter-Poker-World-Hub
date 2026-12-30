@@ -662,6 +662,20 @@ The send-operation, workspace and account-id route tests exercise these cases.
 The send browser fixture checks the refused reply after returning to the inbox,
 a lost response, one explicit retry and a realtime receipt before HTTP.
 
+## 2026-12-30 · A refused message could not be cleared from the floating chat
+
+Found while finishing the fix above. Taking Retry away from a refused message
+was right, but the dock put nothing in its place. The words stayed in the chat
+and matched every later send of the same text, so "ok" or a thumbs up refused
+once could never be sent there again, even after the block was lifted. It got
+in because the inbox was given a Remove for unconfirmed messages and the dock
+was not. The dock now has Remove on a refused message only. It sends nothing.
+A message whose outcome is unknown keeps its request ID and its Retry.
+
+Guards: `messenger-send-operation.test.mjs` and `messenger-dock.test.mjs`. Club
+Arena renders its dock and presses the button in
+`tests/components/dockRefusedMessageCanBeRemoved.test.tsx`.
+
 ## 2026-12-30 Player eligibility in search
 
 People search queried every profile. Message search also accepted a caller's own

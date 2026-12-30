@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMessengerSendOperation as create, saveMessengerSendOperation as save,
     restoreMessengerSendOperations as restore, performMessengerSend as perform,
-    messengerOperationMessage as row, acknowledgeMessengerSend as acknowledge,
+    messengerOperationMessage as row, acknowledgeMessengerSend as acknowledge, forgetMessengerSendOperation as forget,
     reconcileMessengerMessage as reconcile, mergeMessengerPendingMessages as merge,
     takeClearedDraftRevision as takeCleared } from '../src/lib/messengerSendOperation.mjs';
 
@@ -172,4 +172,15 @@ test('an already open tab cannot overwrite a refusal learned by the dock',async(
     assert.equal(sends,1);
     assert.equal(stale.refusal,404);
     assert.equal(restore(disk,actor)[0].refusal,404);
+});
+test('removing a refused message frees its words for a new request',async()=>{
+    const disk=storage(),refused=operation();let status=403;const sent=[];
+    const deps={storage:disk,currentActor:()=>actor,changed:()=>{},send:async body=>{const id=JSON.parse(body).requestId;sent.push(id);
+        return status===403?{ok:false,status,json:async()=>({success:false,error:'Blocked'})}:{ok:true,status,json:async()=>({success:true,msgId:uuid(6),requestId:id,content:'Original Reply'})}}};
+    assert.equal(await perform(refused,deps),null);
+    assert.equal(await perform(restore(disk,actor)[0],deps),null);
+    assert.equal(sent.length,1,'a refused request is never repeated');
+    forget(disk,refused); assert.equal(restore(disk,actor).length,0);
+    status=200; const again=operation({requestId:uuid(7)});
+    assert.ok(await perform(again,deps)); assert.deepEqual(sent,[refused.requestId,uuid(7)]);
 });
