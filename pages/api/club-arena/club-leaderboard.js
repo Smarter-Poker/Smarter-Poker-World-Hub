@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../src/lib/server/listedPlayers.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/club-arena/club-leaderboard
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
       if (!clubId) return res.status(400).json({ error: 'clubId required' });
       if (!isUUID(clubId)) return res.status(400).json({ error: 'Invalid clubId format' });
 
-      const maxLimit = Math.min(limit || 50, 100);
+      const maxLimit = Math.max(1, Math.min(Math.trunc(Number(limit)) || 50, 100));
 
       // CLUB STAFF ONLY (2026-10-07). This route runs as the service role, so
       // the club_members row policy - a member reads their own row, club staff
@@ -79,23 +80,30 @@ export default async function handler(req, res) {
       // ─── CHIPS: Top players by chip balance ──────────────────
       if (action === 'chips' || !action) {
           try {
-              const { data: members } = await getSupabase()
-                  .from('club_members')
-                  .select('user_id, chip_balance, role, joined_at')
-                  .eq('club_id', clubId)
-                  // in-list: bounded, two words
-                  .in('status', CURRENT_MEMBER)
-                  .order('chip_balance', { ascending: false })
-                  .limit(maxLimit);
-
-              const userIds = (members || []).map(m => m.user_id);
-              const { data: profiles } = await getSupabase()
-                  .from('profiles')
-                  .select('id, display_name, username, avatar_url')
-                  .in('id', userIds);
-
+              const members = [];
               const profileMap = {};
-              for (const p of (profiles || [])) profileMap[p.id] = p;
+              // Keep paging when a higher balance belongs to an unlisted account.
+              for (let offset = 0; members.length < maxLimit; offset += 100) {
+                  const { data: page, error } = await getSupabase()
+                      .from('club_members')
+                      .select('user_id, chip_balance, role, joined_at')
+                      .eq('club_id', clubId)
+                      // in-list: bounded, two words
+                      .in('status', CURRENT_MEMBER)
+                      .order('chip_balance', { ascending: false })
+                      .order('user_id', { ascending: true })
+                      .range(offset, offset + 99);
+                  if (error) throw error;
+                  const profiles = await listedPlayerMap(getSupabase(), page.map(m => m.user_id),
+                      'id, display_name, username, avatar_url');
+                  for (const member of page) {
+                      if (!profiles.has(member.user_id)) continue;
+                      profileMap[member.user_id] = profiles.get(member.user_id);
+                      members.push(member);
+                      if (members.length === maxLimit) break;
+                  }
+                  if (page.length < 100) break;
+              }
 
               const rankings = (members || []).map((m, i) => ({
                   rank: i + 1,
@@ -151,20 +159,14 @@ export default async function handler(req, res) {
               if (action === 'activity') sortKey = 'txCount';
               if (action === 'big_winners') sortKey = 'netFlow';
 
-              const sorted = Object.entries(stats || {})
+              const profileMap = Object.fromEntries(await listedPlayerMap(getSupabase(), Object.keys(stats),
+                  'id, display_name, username, avatar_url'));
+              const sorted = Object.entries(stats)
+                  .filter(([id]) => profileMap[id])
                   .sort((a, b) => (b[1][sortKey] || 0) - (a[1][sortKey] || 0))
                   .slice(0, maxLimit);
 
-              // Resolve profiles
               const userIds = sorted.map(([uid]) => uid);
-              const { data: profiles } = await getSupabase()
-                  .from('profiles')
-                  .select('id, display_name, username, avatar_url')
-                  .in('id', userIds);
-
-              const profileMap = {};
-              for (const p of (profiles || [])) profileMap[p.id] = p;
-
               // Get roles
               const { data: members } = await getSupabase()
                   .from('club_members')

@@ -135,7 +135,7 @@ export function quizBoardName(profile) {
 }
 
 function isDeletedProfile(profile) {
-    if (!profile) return false;
+    if (!profile) return true;
     if (String(profile.status || '').toLowerCase() === 'deleted') return true;
     return /^deleted-/i.test(String(profile.username || ''));
 }

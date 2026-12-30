@@ -78,7 +78,7 @@ const CHECKINS = [
 const globals = { Date, JSON, Object, Number, String, Array, Set, Map, Math, parseInt, Promise, Boolean, RegExp, Error };
 
 async function leaderboards(query, { viewer = null, authorization } = {}) {
-    const db = database({ venue_checkins: CHECKINS, venue_reviews: [], social_posts: [], profiles: PROFILES });
+    const db = database({ venue_checkins: CHECKINS, venue_reviews: [], social_posts: [], hub_listed_profiles: PROFILES });
     const context = createRouteContext({ process: { env: ENV }, ...globals });
     const route = await loadModule('pages/api/poker/leaderboards.js', {
         supabaseServerClient: { createClient: () => db },

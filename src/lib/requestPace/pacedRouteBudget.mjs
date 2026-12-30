@@ -53,6 +53,9 @@ function paced(name, { minGapMs, direct, room }) {
 // `direct` covers what the same person asks of the same route without typing:
 // opening the picker, loading saved or nearby items, a second tab.
 
+/** People type-ahead shares this route with explicit message searches. */
+export const MESSENGER_SEARCH = paced('messenger-search', { minGapMs: 600, direct: 19 });
+
 /** GIF picker search in the messenger, the Club Arena messenger and comments. */
 export const GIF_SEARCH = paced('gif-search', { minGapMs: 600, direct: 19 });
 
@@ -131,7 +134,7 @@ export const TOOL_RECORDS_SAVE = paced('tool-records-save', { minGapMs: 2500, di
 export const PROMO_CODE_CHECK = paced('promo-code-check', { minGapMs: 2500, direct: 5, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: sign-up page
 
 export const PACED_ROUTE_BUDGETS = Object.freeze([
-    GIF_SEARCH, VENUE_SEARCH, USERNAME_CHECK, SIGNUP_ALIAS_CHECK, PAGE_SLUG_CHECK, VENUE_INTEGRITY_QUEUE,
+    MESSENGER_SEARCH, GIF_SEARCH, VENUE_SEARCH, USERNAME_CHECK, SIGNUP_ALIAS_CHECK, PAGE_SLUG_CHECK, VENUE_INTEGRITY_QUEUE,
     NOTICE_BOARD_REFRESH, CLUB_FLOOR_REFRESH, HEADER_STATS_REFRESH,
     TOURNAMENT_ALERTS_SAVE, TRAINING_PREFERENCES_SAVE, TOOL_RECORDS_SAVE, PROMO_CODE_CHECK,
 ]);

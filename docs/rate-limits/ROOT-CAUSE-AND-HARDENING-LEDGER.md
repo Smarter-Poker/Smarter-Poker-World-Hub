@@ -167,3 +167,10 @@ computed from the pacing, and a test drives the real page code against the real 
 22. One request is counted once. Two in-memory counters on one request (or one counter bumped twice) refuse at the smaller number for the wrong reason. A database counter beside the in-memory one is not a double count: it counts across servers.
 23. No source file is a copy of another unless it is listed with its reason in `a-fix-cannot-land-in-one-copy-only.law.test.mjs`; a listed copy with logic stays byte-identical to its twin.
 25. A refusal that names no page records the kind of client (`no-page:crawler`, `script`, `browser`, `unnamed`). Read that before deciding whether a refused route needs a change: a crawler or script over the cap is the cap working.
+
+## 2026-12-30 Messenger people search
+
+A 300 ms delay between searches can exceed the shared route's 120 requests
+per minute. The search input and API use MESSENGER_SEARCH with a 600 ms
+minimum gap and room for 19 explicit searches. The timed caller test checks
+both the server cap and the browser pace.

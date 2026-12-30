@@ -6800,7 +6800,7 @@ function SocialMediaPage() {
     searchTimeout.current = setTimeout(async () => {
       try {
         const { data } = await supabase
-          .from('profiles')
+          .from('ca_listed_profiles')
           .select('id, username')
           .ilike('username', `%${q}%`)
           .limit(10);
@@ -6824,7 +6824,7 @@ function SocialMediaPage() {
       try {
         // Search users (search both username and display_name)
         const { data: users } = await supabase
-          .from('profiles')
+          .from('ca_listed_profiles')
           .select('id, username, avatar_url')
           .or(`username.ilike.%${query}%,display_name.ilike.%${query}%`)
           .limit(8);
@@ -6841,12 +6841,12 @@ function SocialMediaPage() {
         if (posts?.length) {
           const authorIds = [...new Set(posts.map((p) => p.author_id))];
           const { data: authors } = await supabase
-            .from('profiles')
+            .from('ca_listed_profiles')
             .select('id, username')
             // in-list: bounded by the .limit(5) post search above
             .in('id', authorIds);
           const authorMap = Object.fromEntries((authors || []).map((a) => [a.id, a]));
-          enrichedPosts = posts.map((p) => ({
+          enrichedPosts = posts.filter((p) => authorMap[p.author_id]).map((p) => ({
             ...p,
             author: authorMap[p.author_id],
           }));

@@ -1,3 +1,4 @@
+import { listedPlayerMap } from '../../../../src/lib/server/listedPlayers.mjs';
 /**
  * GET /api/sandbox/leaderboard
  * Weekly accuracy leaderboard from sandbox_coach_results.
@@ -104,8 +105,9 @@ export default async function handler(req, res) {
 
           // Rank once — the top-10 list is a slice of the same ranking used for
           // the caller's rank.
+          const profiles = await listedPlayerMap(supabase, Object.keys(userStats), 'id, username, display_name');
           const allRanked = Object.entries(userStats)
-              .filter(([, v]) => v.total >= MIN_HANDS)
+              .filter(([uid, v]) => profiles.has(uid) && v.total >= MIN_HANDS)
               .map(([uid, v]) => ({
                   user_id: uid,
                   total_hands: v.total,
@@ -116,19 +118,7 @@ export default async function handler(req, res) {
 
           const top = allRanked.slice(0, 10);
 
-          // Fetch usernames for the top 10
-          const userIds = top.map(q => q.user_id);
-          const usernameMap = {};
-          if (userIds.length > 0) {
-              const { data: profiles, error: profilesErr } = await supabase
-                  .from('profiles')
-                  .select('id, username, display_name')
-                  .in('id', userIds);
-              if (profilesErr) console.warn('[leaderboard] Profiles query error:', profilesErr.message);
-              (profiles || []).forEach(p => {
-                  usernameMap[p.id] = p.display_name || p.username || 'Player';
-              });
-          }
+          const usernameMap = Object.fromEntries([...profiles].map(([id, p]) => [id, p.display_name || p.username]));
 
           const leaderboard = top.map(q => {
               const isYou = q.user_id === userId;
