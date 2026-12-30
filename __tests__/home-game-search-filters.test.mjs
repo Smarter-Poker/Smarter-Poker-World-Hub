@@ -165,7 +165,15 @@ test('Why This Fits says only what the listing or a met filter says', () => {
   assert.deepEqual(matchReasons({ row }, { filters: plain, prefs: { amenity: 'parking,food' } }), ['1 Open Seat', 'Verified Host', 'Parking'], 'food is not listed, so it is not claimed');
   assert.deepEqual(matchReasons({ row: directoryRow(group()) }, { filters: plain }), [], 'nothing to say, nothing said');
   assert.deepEqual(matchReasons(undefined), []);
-  assert.doesNotMatch(read('src/lib/home-games/matchReasons.mjs') + read('src/components/commander/home-games/HomeGameMatchmakerCard.jsx'), /% Match|\bscore\s*[:=]/i);
+  assert.doesNotMatch(read('src/lib/home-games/matchReasons.mjs'), /% Match|\bscore\s*[:=]/i);
+});
+
+test('the matchmaker shows a score only when Commander sent one', () => {
+  const { exports } = component('src/components/commander/home-games/HomeGameMatchmakerCard.jsx', {
+    'next/link': { __esModule: true, default: 'a' }, 'lucide-react': new Proxy({}, { get: () => () => null }),
+    '/usePlayerLocale': { usePlayerLocale: () => ({ t: (k) => k }) }, '/authUtils': {}, '/travelSearch.mjs': travelSearch, '/searchFilters.mjs': searchFilters });
+  const scores = [94, 0, undefined, null, '88', 140, NaN].map((score, i) => ({ type: 'group', id: 'g' + i, score }));
+  assert.deepEqual(Array.from(exports.normalizeMatchmakerMatches({ matches: scores }), (m) => m.score), [94, 0, null, null, null, null, null]);
 });
 
 // ---- the real components -----------------------------------------------------
@@ -229,7 +237,7 @@ test('the matchmaker follows the page\u2019s filters and never hides a match for
   assert.deepEqual(names(), ['Beta', 'Alpha', 'Beta Special'], 'the preferred stakes come first and nothing is dropped');
   const words = textOf(tree.toJSON());
   assert.match(words, /Stakes \$1\/\$2/); assert.match(words, /Stakes \$2\/\$5/); assert.match(words, /Stakes Not Listed/);
-  assert.doesNotMatch(words, /%/);
+  assert.deepEqual(words.match(/\d+% ?Match/g), ['91% Match'], 'only the score Commander sent');
   // A field the player set stays theirs when the page's filters change; the others follow.
   await renderer.act(async () => field('hg-mm-city').onChange({ target: { value: 'Dallas' } }));
   await show({ defaultGameType: 'plo', defaultState: 'IL', defaultCity: 'Joliet', autoLoadWhenSignedIn: true });

@@ -87,6 +87,8 @@ export function normalizeMatchmakerMatches(payload) {
         group_id: type === 'game' ? String(item.group_id || '').trim() : id,
         name,
         reason,
+        // Commander's own score, or null. A missing score is never filled in.
+        score: typeof item.score === 'number' && item.score >= 0 && item.score <= 100 ? Math.round(item.score) : null,
         address_shielded: true,
       };
     })
@@ -425,6 +427,11 @@ export default function HomeGameMatchmakerCard({
                     </span>
                     <h3 className="text-sm font-bold text-[#F2F7FF] truncate">{match.name}</h3>
                   </div>
+                  {match.score != null && (
+                    <span className="px-2 py-0.5 rounded bg-[#1054AE] border border-[#86DAFF]/70 text-xs font-extrabold text-[#F2F7FF] shrink-0">
+                      {`${match.score}% Match`}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs font-bold text-[#F2F7FF]">
                   {match.stakes ? `Stakes ${match.stakes}` : 'Stakes Not Listed'}
