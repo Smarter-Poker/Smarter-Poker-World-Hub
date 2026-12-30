@@ -13,7 +13,7 @@ const text = value => typeof value === 'string' ? value.trim() : '';
 function AccountLinks({ id, expired }) {
   const { login, signup } = organizerAuthLinks(id);
   return <>
-    <p>Use the email address that received this invitation. After signing in, return to this tab to review your listing.</p>
+    <p>Use The Email Address That Received This Invitation. After Signing In, Return To This Tab To Review Your Listing.</p>
     <div className="flex flex-wrap gap-3">
       <Link className={linkClass + ' sd-primary'} href={expired ? login + '&authError=session_expired' : login}>Sign In</Link>
       <Link className={linkClass} href={signup}>Create A Smarter.Poker Account</Link>
@@ -70,14 +70,14 @@ function ContinueSetup({ id, invite, userId }) {
   }
   return <section className="grid gap-3" aria-label="Organizer Setup">
     <h2 role="status">Invitation Accepted</h2>
-    <p>Continue to Club Commander to review your details, accept the terms and finish setup. Ownership may require additional verification.</p>
+    <p>Continue To Club Commander To Review Your Details, Accept The Terms And Finish Setup. Ownership May Require Additional Verification.</p>
     {path && <button type="button" className={buttonClass + ' sd-primary'} disabled={busy} onClick={openCommander}>
       {busy ? 'Opening Club Commander...' : 'Continue To Club Commander'}
     </button>}
-    {failed && <p role="alert">We could not sign you in automatically. Try again or{' '}
-      <a className="text-sky-300 underline" href={'https://commander.smarter.poker' + path} rel="noreferrer">open setup directly</a>.
+    {failed && <p role="alert">We Could Not Sign You In Automatically. Try Again or{' '}
+      <a className="text-sky-300 underline" href={'https://commander.smarter.poker' + path} rel="noreferrer">Open Setup Directly</a>.
     </p>}
-    {!path && <p role="alert">The setup link is unavailable. Reopen your invitation or contact support.</p>}
+    {!path && <p role="alert">The Setup Link Is Unavailable. Reopen Your Invitation Or Contact Support.</p>}
     {group && <Link className={linkClass} href={'/hub/commander/home-games/' + group + '/manage'}>Manage Home Game</Link>}
   </section>;
 }
@@ -153,8 +153,8 @@ function InvitationSession({ id, userId }) {
   if (!invite) return <section className="grid gap-3">
     <h1 className="text-xl font-bold">Organizer Invitation</h1>
     {error}
-    {expired ? <AccountLinks id={id} expired /> : busy ? <p role="status">Checking invitation...</p> : <>
-      <p>Open the original invitation link with the account that received it. If the invitation expired, request a new one.</p>
+    {expired ? <AccountLinks id={id} expired /> : busy ? <p role="status">Checking Invitation...</p> : <>
+      <p>Open The Original Invitation Link With The Account That Received It. If The Invitation Expired, Request A New One.</p>
       {recheck}
       <a className={linkClass} href="/auth/login" target="_blank" rel="noopener noreferrer">Switch Account In A New Tab</a>
     </>}
@@ -173,7 +173,7 @@ function InvitationSession({ id, userId }) {
     {invite.status === 'accepted' ? <ContinueSetup id={id} invite={invite} userId={userId} /> :
       <section className="grid gap-3" aria-label="Review Your Invitation">
         <h2>Confirm Your Details</h2>
-        <p>Check that this is your listing before continuing. You can review setup in Club Commander next.</p>
+        <p>Check That This Is Your Listing Before Continuing. You Can Review Setup In Club Commander Next.</p>
         <form className="grid min-w-0 gap-4" onSubmit={submit}>
           <label className="grid min-w-0 gap-1">Account Email
             <input className="px-3" type="email" readOnly value={invite.email} autoComplete="off" />
@@ -189,14 +189,14 @@ function InvitationSession({ id, userId }) {
           <label className="flex min-h-[44px] items-center gap-3">
             <input className="h-5 w-5 shrink-0" type="checkbox" required checked={confirmed}
               disabled={!!busy || uncertain} onChange={event => setConfirmed(event.target.checked)} />
-            I am authorized to represent this listing.
+            I Am Authorized To Represent This Listing.
           </label>
           {error}
           {uncertain ? recheck : <button type="submit" className={buttonClass} disabled={!!busy || !confirmed}>
             {busy ? 'Confirming...' : 'Accept Invitation'}
           </button>}
         </form>
-        {Number.isFinite(expiry) && <p className="text-sm text-slate-300">Invitation expires {new Date(expiry).toLocaleString()}.</p>}
+        {Number.isFinite(expiry) && <p className="text-sm text-slate-300">Invitation Expires {new Date(expiry).toLocaleString()}.</p>}
       </section>}
   </>;
 }
@@ -205,8 +205,8 @@ export default function OrganizerInvite({ invitationId }) {
   const { user, loading } = useAuthUser();
   const id = organizerId(invitationId);
   return <div className="mx-auto grid max-w-xl gap-4 text-base text-slate-100 [overflow-wrap:anywhere]">
-    {!id ? <p role="alert">This invitation link is incomplete. Open the original link you received.</p> :
-      loading ? <p role="status">Checking your account...</p> : user?.id ?
+    {!id ? <p role="alert">This Invitation Link Is Incomplete. Open The Original Link You Received.</p> :
+      loading ? <p role="status">Checking Your Account...</p> : user?.id ?
         <InvitationSession key={id + ':' + user.id} id={id} userId={user.id} /> :
         <section className="grid gap-4">
           <h1 className="text-2xl font-bold">Your Organizer Invitation</h1>

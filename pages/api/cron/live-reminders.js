@@ -333,6 +333,11 @@ async function growthHarvesterHandler(req, res) {
           digestSent: Boolean(summary.digestSent),
           zeroYieldCanary: Boolean(summary.zeroYieldCanary),
           sourceTelemetry: summary.sourceTelemetry || null,
+          autoScrapedCount: Number(summary.autonomousScrape?.totalScanned || 0),
+          autoEmailsExtracted: Number(summary.autonomousScrape?.totalEmailsExtracted || 0),
+          autoQueuedCount: Number(summary.autonomousScrape?.totalQueuedForOutreach || 0),
+          autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
+          autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
         },
       });
     }
@@ -883,6 +888,22 @@ async function growthIngestHandler(req, res) {
         : detectedAnniv.nextAnniversaryRemindAt;
 
       const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
+      const rawExtractedEmail = String(item.extractedEmail || item.extracted_email || '')
+        .trim()
+        .toLowerCase();
+      const validExtractedEmail =
+        rawExtractedEmail &&
+        typeof growthLifecycle.isEligibleScrapedOutreachEmail === 'function' &&
+        growthLifecycle.isEligibleScrapedOutreachEmail(rawExtractedEmail, {
+          sourceMethod: 'mailto',
+        })
+          ? rawExtractedEmail
+          : null;
+      const rawExtractedWebsite = String(item.extractedWebsite || item.extracted_website || '').trim();
+      const validExtractedWebsite = rawExtractedWebsite
+        ? ingestSanitizeHttpUrl(rawExtractedWebsite, 500)
+        : null;
+
       dedupedUpserts.set(dedupeKey, {
         ref_code: refCode,
         vertical: dbVertical,
@@ -910,6 +931,10 @@ async function growthIngestHandler(req, res) {
         state,
         ...(matchedVenueSlug ? { matched_venue_slug: matchedVenueSlug } : {}),
         ...(matchedVenueName ? { matched_venue_name: matchedVenueName } : {}),
+        ...(validExtractedEmail
+          ? { extracted_email: validExtractedEmail, deep_crawled_at: nowIso }
+          : {}),
+        ...(validExtractedWebsite ? { extracted_website: validExtractedWebsite } : {}),
         event_month: eventMonth,
         next_anniversary_remind_at: nextAnniversaryRemindAt,
         search_query:
@@ -951,6 +976,33 @@ async function growthIngestHandler(req, res) {
         ref_code: r.ref_code,
         dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
       }));
+
+      // Phase 12: Automatically enqueue any synced residential-IP lead that already carries a verified organizer email
+      if (typeof growthLifecycle.upsertScrapedLeadAndEnqueueOutreach === 'function') {
+        const idByDedupe = new Map(
+          upsertedRows.map((r) => [`${r.platform}|${r.normalized_handle}|${r.post_url}`, r.id])
+        );
+        for (const [dKey, payload] of dedupedUpserts.entries()) {
+          if (!payload.extracted_email) continue;
+          await growthLifecycle
+            .upsertScrapedLeadAndEnqueueOutreach(supabase, {
+              email: payload.extracted_email,
+              prospectName: payload.author_handle,
+              organizationName: payload.author_handle,
+              vertical: payload.vertical,
+              sourceType: 'social_lead_website',
+              sourceUrl: payload.post_url,
+              websiteUrl: payload.extracted_website || payload.post_url,
+              socialLeadId: idByDedupe.get(dKey) || null,
+              city: payload.city || null,
+              state: payload.state || null,
+              prebuiltAssetPath: payload.prebuilt_asset_path || null,
+              whaleScore: payload.whale_score || 82,
+              nowIso,
+            })
+            .catch(() => null);
+        }
+      }
     }
 
     const ingestRecordedAt = new Date().toISOString();

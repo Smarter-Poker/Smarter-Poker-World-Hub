@@ -26,6 +26,8 @@
 export const PREFILL_PARAM_KEYS = Object.freeze(['fn', 'ln', 'email', 'phone', 'name']);
 export const PREFILL_PHONE_STORAGE_KEY = 'sp-signup-prefill-phone';
 export const PREFILL_PHONE_TTL_MS = 30 * 60 * 1000;
+export const PREFILL_EMAIL_STORAGE_KEY = 'sp-signup-prefill-email';
+export const PREFILL_EMAIL_TTL_MS = 10 * 60 * 1000;
 /**
  * The details never stay in a page address. A URL is read by the Meta pixel,
  * PostHog and the pagehide PageView beacon, so a page that renders with
@@ -129,6 +131,32 @@ export function readPrefillPhone(now = Date.now(), store = storage()) {
 
 export function clearPrefillPhone(store = storage()) {
     try { store?.removeItem(PREFILL_PHONE_STORAGE_KEY); } catch { /* ignore */ }
+}
+
+function sessionStore() {
+    try { return typeof window !== 'undefined' ? window.sessionStorage : null; } catch { return null; }
+}
+
+/** Remember a lead's prefilled email in sessionStorage for 10 minutes so phone-only Facebook OAuth callbacks can pre-fill recoveryEmail. */
+export function rememberPrefillEmail(email, now = Date.now(), store = sessionStore()) {
+    const clean = cleanPrefillEmail(email);
+    if (!clean || !store) return false;
+    try { store.setItem(PREFILL_EMAIL_STORAGE_KEY, JSON.stringify({ email: clean, savedAt: now })); return true; } catch { return false; }
+}
+
+/** Read and consume the remembered prefill email if still within 10 minutes. */
+export function readPrefillEmail(now = Date.now(), store = sessionStore()) {
+    if (!store) return '';
+    try {
+        const raw = store.getItem(PREFILL_EMAIL_STORAGE_KEY);
+        if (!raw) return '';
+        store.removeItem(PREFILL_EMAIL_STORAGE_KEY);
+        const record = JSON.parse(raw);
+        const email = cleanPrefillEmail(record?.email);
+        const savedAt = Number(record?.savedAt);
+        if (email && Number.isFinite(savedAt) && savedAt <= now + 60_000 && now - savedAt < PREFILL_EMAIL_TTL_MS) return email;
+        return '';
+    } catch { return ''; }
 }
 
 /** True when the query carries any detail key (valid or not): it must be stripped. */

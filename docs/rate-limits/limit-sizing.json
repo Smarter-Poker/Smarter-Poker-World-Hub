@@ -607,7 +607,7 @@
       "LIMITS.write": "Sized for one signed-in new player saving where they came from, once per device; generic LIMITS.write 30 a minute; the app root sends it on a page load until it is saved and never for an account older than 30 days"
     },
     "pages/api/growth/capture.js": {
-      "LIMITS.read": "Sized for one returning organizer opening a 45-day pre-anniversary clone link (?clone=&ct=) once on mount to prefill their previous gala or league configuration; generic LIMITS.read 120 a minute; no timer or polling loop.",
+      "LIMITS.read": "Sized for one organizer clicking an automated outreach tracking link (?outreach=&dest=) or opening a 45-day pre-anniversary clone link (?clone=&ct=) once by hand; generic LIMITS.read 120 a minute; no timer or polling loop.",
       "LIMITS.write": "Sized for one visitor submitting Step 1 contact capture, Step 2 progressive details, or a share-invite tap by hand on /start/* with the submit button disabled while pending; generic LIMITS.write 30 a minute."
     },
     "pages/api/growth/charity-event.js": {

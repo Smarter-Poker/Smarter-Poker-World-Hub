@@ -541,6 +541,20 @@ export default async function handler(req, res) {
       });
     }
 
+    if (rawType === 'email' && normalizedValue) {
+      await Promise.resolve(
+        adm
+          .from('growth_auto_outreach_queue')
+          .update({
+            outreach_status: 'unsubscribed',
+            next_touch_after: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('dedupe_key', `email:${normalizedValue}`)
+          .select('id')
+      ).catch(() => null);
+    }
+
     if (!wantsJson) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(200).send(
