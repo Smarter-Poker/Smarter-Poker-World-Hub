@@ -26,6 +26,7 @@ import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLea
 
 const VALID_VIEW_TABS = new Set([
   'outreach',
+  'auto_outreach',
   'approval_queue',
   'captured',
   'demand',
@@ -99,12 +100,39 @@ const LANGUAGE_OPTIONS = [
 
 const VIEW_TABS = [
   { key: 'outreach', label: 'Social Outreach Cards' },
+  { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
   { key: 'approval_queue', label: 'Reddit & LinkedIn Approval Drafts' },
   { key: 'captured', label: 'Captured Funnel & QR Leads' },
   { key: 'demand', label: 'Club Reverse-Demand Alerts' },
   { key: 'orphaned', label: 'Orphaned & High-Demand Rooms' },
   { key: 'attribution', label: 'ROI & Win-Rate Attribution' },
 ];
+
+const AUTO_OUTREACH_STATUS_PILLS = [
+  { key: 'all', label: 'All' },
+  { key: 'queued', label: 'Queued' },
+  { key: 'touch1_sent', label: 'Touch 1 Sent' },
+  { key: 'human_clicked', label: 'Human Clicked' },
+  { key: 'demo_launched', label: 'JAQK Demo Launched' },
+  { key: 'replied', label: 'Replied' },
+  { key: 'bounced', label: 'Bounced' },
+  { key: 'unsubscribed', label: 'Unsubscribed' },
+];
+
+const AUTO_OUTREACH_SOURCE_LABELS = {
+  poker_venue_website: 'Poker Venue Website',
+  poker_series_website: 'Poker Series Website',
+  propublica_nonprofit: 'ProPublica 501(c)(3)',
+  creator_channel: 'Creator Channel',
+  meetup_event_website: 'Meetup Event Website',
+  social_intent_post: 'Social Intent Post',
+};
+
+function formatAutoOutreachSourceBadge(rawSource) {
+  const key = String(rawSource || 'poker_venue_website').trim().toLowerCase();
+  const pretty = AUTO_OUTREACH_SOURCE_LABELS[key];
+  return pretty ? `${pretty} (${key})` : key;
+}
 
 const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR', 'PARTNER', 'CAMPUS'];
 
@@ -902,6 +930,11 @@ export default function AdminGrowthLeadsConsole() {
   const [b2bOpportunities, setB2bOpportunities] = useState(null);
   const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
   const [autonomousPipeline, setAutonomousPipeline] = useState(null);
+  const [autoOutreachPipeline, setAutoOutreachPipeline] = useState(null);
+  const [autoOutreachStatusFilter, setAutoOutreachStatusFilter] = useState('all');
+  const [autoOutreachBusyIds, setAutoOutreachBusyIds] = useState({});
+  const [autoPipelineRunBusy, setAutoPipelineRunBusy] = useState('');
+  const [autoPipelineRunResult, setAutoPipelineRunResult] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
   const [cohortAttribution, setCohortAttribution] = useState(null);
   const [publishingListingIds, setPublishingListingIds] = useState({});
@@ -1120,6 +1153,7 @@ export default function AdminGrowthLeadsConsole() {
       );
       setCohortAttribution(json.cohortAttribution ?? json.cohort_attribution ?? null);
       setAutonomousPipeline(json.autonomousPipeline ?? null);
+      setAutoOutreachPipeline(json.autoOutreachPipeline ?? null);
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -1800,6 +1834,155 @@ export default function AdminGrowthLeadsConsole() {
       });
     } finally {
       setCronTriggerBusy('');
+    }
+  };
+
+  const handleRunAutonomousPipeline = async (isDryRun) => {
+    if (autoPipelineRunBusy) return;
+    const busyMode = isDryRun ? 'dry_run' : 'live';
+    setAutoPipelineRunBusy(busyMode);
+    setAutoPipelineRunResult(null);
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'trigger_autonomous_pipeline',
+          dryRun: Boolean(isDryRun),
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Run Live Auto-Outreach.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text:
+            json?.error ||
+            `Autonomous Outreach Run Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      const crawled = Number(
+        json?.scrape?.venuesCrawledCount ??
+          json?.scrape?.crawledCount ??
+          json?.scrape?.queuedCount ??
+          0
+      );
+      const queued = Number(json?.scrape?.queuedCount ?? json?.scrape?.enqueuedCount ?? 0);
+      const touch1 = Number(json?.outreach?.touch1SentCount ?? 0);
+      const touch2 = Number(json?.outreach?.touch2SentCount ?? 0);
+      const summaryLine = isDryRun
+        ? `Scraper Dry-Run Completed (${crawled} Crawled · ${queued} Candidate Prospects · ${touch1} Touch 1 Ready · ${touch2} Touch 2 Ready).`
+        : `Scraper & Auto-Outreach Completed (${crawled} Crawled · ${queued} Queued · ${touch1} Touch 1 Sent · ${touch2} Touch 2 Sent).`;
+      setAutoPipelineRunResult({
+        dryRun: Boolean(isDryRun),
+        summary: summaryLine,
+      });
+      setFeedback({
+        type: 'ok',
+        text: summaryLine,
+      });
+      if (!isDryRun) {
+        await loadDashboard();
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Running Autonomous Outreach Pipeline.',
+      });
+    } finally {
+      setAutoPipelineRunBusy('');
+    }
+  };
+
+  const handleUpdateAutoOutreachItem = async (row, subAction) => {
+    if (!row?.id || autoOutreachBusyIds[row.id]) return;
+    const queueId = row.id;
+    setAutoOutreachBusyIds((prev) => ({ ...prev, [queueId]: true }));
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_auto_outreach_item',
+          queueId,
+          subAction,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setMfaRequired(true);
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required For Autonomous Queue Controls.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Update Outreach Prospect (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setMfaRequired(false);
+      if (json.item) {
+        setAutoOutreachPipeline((prev) => {
+          if (!prev || typeof prev !== 'object') return prev;
+          const nextItems = (Array.isArray(prev.items) ? prev.items : []).map((it) =>
+            it.id === queueId ? { ...it, ...json.item } : it
+          );
+          return { ...prev, items: nextItems };
+        });
+      }
+      const orgLabel = row.organization_name || row.prospect_email || 'Prospect';
+      const actionVerb =
+        subAction === 'pause'
+          ? 'Paused'
+          : subAction === 'requeue'
+            ? 'Re-Queued For Touch 1'
+            : subAction === 'rotate_alternate'
+              ? `Rotated To Alternate Inbox (${json.item?.prospect_email || 'Queued'})`
+              : 'Suppressed & Unsubscribed';
+      setFeedback({
+        type: 'ok',
+        text: `${orgLabel}: ${actionVerb}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Updating Autonomous Outreach Prospect.',
+      });
+    } finally {
+      setAutoOutreachBusyIds((prev) => {
+        const next = { ...prev };
+        delete next[queueId];
+        return next;
+      });
     }
   };
 
@@ -2716,6 +2899,129 @@ export default function AdminGrowthLeadsConsole() {
       convertedPlayers: v.convertedUsersCount,
     }));
   }, [cohortAttribution, verticalRows]);
+
+  const resolvedAutoOutreach = useMemo(() => {
+    const pipe =
+      autoOutreachPipeline && typeof autoOutreachPipeline === 'object'
+        ? autoOutreachPipeline
+        : {};
+    const legacy =
+      autonomousPipeline && typeof autonomousPipeline === 'object' ? autonomousPipeline : {};
+    const st = pipe.stats && typeof pipe.stats === 'object' ? pipe.stats : {};
+    const rawItems = Array.isArray(pipe.items)
+      ? pipe.items
+      : Array.isArray(legacy.recentItems)
+        ? legacy.recentItems
+        : [];
+
+    const venuesCrawledCount = Number(st.venuesCrawledCount ?? legacy.venuesCrawledCount ?? 0) || 0;
+    const seriesCrawledCount = Number(st.seriesCrawledCount ?? 0) || 0;
+    const venuesEmailsBackfilledCount =
+      Number(st.venuesEmailsBackfilledCount ?? legacy.venuesWithEmailCount ?? 0) || 0;
+    const totalUnclaimedVenuesWithWebsite = Number(st.totalUnclaimedVenuesWithWebsite ?? 0) || 0;
+    const totalUnclaimedVenuesMissingWebsite =
+      Number(st.totalUnclaimedVenuesMissingWebsite ?? 0) || 0;
+    const queuedCount = Number(st.queuedCount ?? legacy.queuedCount ?? 0) || 0;
+    const touch1SentCount = Number(st.touch1SentCount ?? legacy.touch1SentCount ?? 0) || 0;
+    const touch2SentCount = Number(st.touch2SentCount ?? legacy.touch2SentCount ?? 0) || 0;
+    const humanClickedRowsCount =
+      Number(st.humanClickedRowsCount ?? legacy.clickedCount ?? 0) || 0;
+    const totalHumanClicks =
+      Number(st.totalHumanClicks ?? humanClickedRowsCount) || 0;
+    const totalScannerPrefetches = Number(st.totalScannerPrefetches ?? 0) || 0;
+    const demoLaunchedCount = Number(st.demoLaunchedCount ?? 0) || 0;
+    const repliedCount = Number(st.repliedCount ?? legacy.repliedCount ?? 0) || 0;
+    const bouncedCount = Number(st.bouncedCount ?? 0) || 0;
+    const unsubscribedCount = Number(st.unsubscribedCount ?? 0) || 0;
+    const fallbackRotatedCount = Number(st.fallbackRotatedCount ?? 0) || 0;
+
+    return {
+      stats: {
+        venuesCrawledCount,
+        seriesCrawledCount,
+        venuesEmailsBackfilledCount,
+        totalUnclaimedVenuesWithWebsite,
+        totalUnclaimedVenuesMissingWebsite,
+        queuedCount,
+        touch1SentCount,
+        touch2SentCount,
+        humanClickedRowsCount,
+        totalHumanClicks,
+        totalScannerPrefetches,
+        demoLaunchedCount,
+        repliedCount,
+        bouncedCount,
+        unsubscribedCount,
+        fallbackRotatedCount,
+      },
+      items: rawItems,
+    };
+  }, [autoOutreachPipeline, autonomousPipeline]);
+
+  const filteredAutoOutreachItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return resolvedAutoOutreach.items.filter((row) => {
+      if (!row || typeof row !== 'object') return false;
+      if (vertical && row.vertical && row.vertical !== vertical) return false;
+      const status = String(row.outreach_status || 'queued').toLowerCase();
+      const touchCount = Number(row.touch_count || 0);
+      const humanClicks =
+        row.human_click_count !== undefined && row.human_click_count !== null
+          ? Number(row.human_click_count) || 0
+          : Number(row.click_count || 0);
+      const surfaces = Array.isArray(row.demo_surfaces_explored)
+        ? row.demo_surfaces_explored
+        : [];
+      const demoLaunched = Boolean(row.demo_launched_at) || surfaces.length > 0;
+
+      if (autoOutreachStatusFilter === 'queued' && status !== 'queued') return false;
+      if (
+        autoOutreachStatusFilter === 'touch1_sent' &&
+        !(
+          touchCount >= 1 ||
+          Boolean(row.touch1_sent_at) ||
+          status === 'touch1_sent' ||
+          status === 'touch2_sent'
+        )
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'human_clicked' &&
+        !(humanClicks > 0 || status === 'clicked')
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'demo_launched' && !demoLaunched) return false;
+      if (
+        autoOutreachStatusFilter === 'replied' &&
+        !(Boolean(row.replied_at) || status === 'replied')
+      ) {
+        return false;
+      }
+      if (autoOutreachStatusFilter === 'bounced' && status !== 'bounced') return false;
+      if (autoOutreachStatusFilter === 'unsubscribed' && status !== 'unsubscribed') return false;
+
+      if (q) {
+        const hay = [
+          row.organization_name,
+          row.prospect_name,
+          row.prospect_email,
+          row.city,
+          row.state,
+          row.vertical,
+          row.source_type,
+          row.recipient_domain,
+          row.website_url,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [autoOutreachStatusFilter, resolvedAutoOutreach.items, searchQuery, vertical]);
 
   return (
     <div style={S.page}>
@@ -4147,6 +4453,376 @@ export default function AdminGrowthLeadsConsole() {
             );
           })}
         </nav>
+
+        {/* VIEW 1B: Phase 13 Autonomous Outreach Pipeline Tab & Controls */}
+        {activeView === 'auto_outreach' ? (
+          <section
+            aria-label="Autonomous Outreach Pipeline"
+            data-testid="auto-outreach-pipeline-view"
+            style={{ display: 'grid', gap: 16 }}
+          >
+            {/* Top 6-Card Live Machine Scorecard */}
+            <div
+              data-testid="auto-outreach-scorecard"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gap: 12,
+              }}
+            >
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Venues &amp; Series Crawled</div>
+                <div style={{ ...S.scoreValue, color: '#38bdf8' }}>
+                  {resolvedAutoOutreach.stats.venuesCrawledCount +
+                    resolvedAutoOutreach.stats.seriesCrawledCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.venuesCrawledCount} Venues · ${resolvedAutoOutreach.stats.seriesCrawledCount} Series · ${resolvedAutoOutreach.stats.venuesEmailsBackfilledCount} Backfilled`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Missing Websites Remaining</div>
+                <div style={S.scoreValue}>
+                  {resolvedAutoOutreach.stats.totalUnclaimedVenuesMissingWebsite}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.totalUnclaimedVenuesWithWebsite} Unclaimed Venues With Website`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Auto-Contacted Prospects</div>
+                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                  {resolvedAutoOutreach.stats.touch1SentCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.queuedCount} Queued · ${resolvedAutoOutreach.stats.touch2SentCount} Touch 2 Sent`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Verified Human Clicks</div>
+                <div style={{ ...S.scoreValue, color: '#10b981' }}>
+                  {resolvedAutoOutreach.stats.totalHumanClicks}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.humanClickedRowsCount} Prospects · ${resolvedAutoOutreach.stats.totalScannerPrefetches} Mail-Firewall Pre-Fetches Filtered`}
+                </div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Club JAQK Demo Sessions</div>
+                <div style={{ ...S.scoreValue, color: '#00d4ff' }}>
+                  {resolvedAutoOutreach.stats.demoLaunchedCount}
+                </div>
+                <div style={S.scoreHint}>24/7 Live Sample Floor Sessions</div>
+              </div>
+
+              <div style={S.scoreCard}>
+                <div style={S.scoreLabel}>Replies &amp; Fallback Rotations</div>
+                <div style={{ ...S.scoreValue, color: '#34d399' }}>
+                  {resolvedAutoOutreach.stats.repliedCount}
+                </div>
+                <div style={S.scoreHint}>
+                  {`${resolvedAutoOutreach.stats.fallbackRotatedCount} Fallback Rotations · ${resolvedAutoOutreach.stats.bouncedCount} Bounced`}
+                </div>
+              </div>
+            </div>
+
+            {/* Action Toolbar + Status Filter Pills */}
+            <div
+              data-testid="auto-outreach-toolbar"
+              style={{
+                ...S.panel,
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0 }}>
+                    Autonomous Multi-Source Scraper &amp; Outreach Queue Controls
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                    MX-Verified Deliverability, Mail-Firewall Pre-Fetch Filtering, Club JAQK Surface Attribution &amp; Automatic Bounce Fallback
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    disabled={Boolean(autoPipelineRunBusy)}
+                    onClick={() => void handleRunAutonomousPipeline(true)}
+                    data-testid="run-scraper-dry-run-btn"
+                    style={S.btnSecondary}
+                  >
+                    {autoPipelineRunBusy === 'dry_run'
+                      ? 'Running Dry-Run...'
+                      : 'Run Scraper Dry-Run'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={Boolean(autoPipelineRunBusy)}
+                    onClick={() => void handleRunAutonomousPipeline(false)}
+                    data-testid="run-scraper-auto-outreach-now-btn"
+                    style={S.btnEmerald}
+                  >
+                    {autoPipelineRunBusy === 'live'
+                      ? 'Running Scraper & Outreach...'
+                      : 'Run Scraper & Auto-Outreach Now'}
+                  </button>
+                </div>
+              </div>
+
+              {autoPipelineRunResult ? (
+                <div
+                  role="status"
+                  style={{
+                    background: '#06101e',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    padding: '9px 12px',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: '#d1fae5',
+                  }}
+                >
+                  {autoPipelineRunResult.summary}
+                </div>
+              ) : null}
+
+              <div
+                role="group"
+                aria-label="Autonomous Outreach Status Filter"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+              >
+                {AUTO_OUTREACH_STATUS_PILLS.map((pill) => {
+                  const active = autoOutreachStatusFilter === pill.key;
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setAutoOutreachStatusFilter(pill.key)}
+                      style={active ? S.pillActive : S.pill}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Prospect Queue Cards */}
+            {loading && filteredAutoOutreachItems.length === 0 ? (
+              <div style={S.emptyBox}>Loading Autonomous Outreach Prospects...</div>
+            ) : filteredAutoOutreachItems.length === 0 ? (
+              <div style={S.emptyBox}>
+                No Autonomous Outreach Prospects Match Current Filters. Run Scraper Dry-Run Or Clear Active Status Filters.
+              </div>
+            ) : (
+              <div data-testid="auto-outreach-prospect-list" style={S.cardStack}>
+                {filteredAutoOutreachItems.map((row) => {
+                  const isBusy = Boolean(autoOutreachBusyIds[row.id]);
+                  const locStr = [row.city, row.state].filter(Boolean).join(', ');
+                  const siteHref = safeExternalUrl(row.website_url || row.source_url);
+                  const altEmails = Array.isArray(row.alternate_emails)
+                    ? row.alternate_emails.filter((e) => typeof e === 'string' && e.trim())
+                    : [];
+                  const humanClicks =
+                    row.human_click_count !== undefined && row.human_click_count !== null
+                      ? Math.max(0, Number(row.human_click_count) || 0)
+                      : Math.max(0, Number(row.click_count) || 0);
+                  const scannerPrefetches = Math.max(
+                    0,
+                    Number(row.scanner_prefetch_count) || 0
+                  );
+                  const surfacesExplored = Array.isArray(row.demo_surfaces_explored)
+                    ? row.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+                    : [];
+                  const hasDemoLaunched =
+                    Boolean(row.demo_launched_at) || surfacesExplored.length > 0;
+                  const statusUpper = String(row.outreach_status || 'queued').toUpperCase();
+                  const touchCount = Math.max(0, Number(row.touch_count) || 0);
+
+                  return (
+                    <article
+                      key={`ao-card-${row.id}`}
+                      data-testid={`auto-outreach-card-${row.id}`}
+                      style={S.leadCard}
+                    >
+                      <div style={S.leadCardTop}>
+                        <div style={S.badgeWrap}>
+                          <span style={S.verticalBadge}>
+                            {formatVerticalLabel(row.vertical || 'poker_clubs')}
+                          </span>
+                          <span style={S.platformBadge}>
+                            {formatAutoOutreachSourceBadge(row.source_type)}
+                          </span>
+                          <span style={S.statusBadge}>
+                            {`Status: ${statusUpper} · Touch ${touchCount}`}
+                          </span>
+                          {row.mx_verified_at ? (
+                            <span style={S.channelReadyPill}>MX Verified</span>
+                          ) : null}
+                          <span style={S.tierBadge}>
+                            {`Alternate Inboxes: ${altEmails.length}`}
+                          </span>
+                          {row.fallback_attempted ? (
+                            <span style={S.annivBadge}>Fallback Rotated</span>
+                          ) : null}
+                        </div>
+
+                        <div style={S.metaRight}>
+                          <strong style={{ color: '#f8fafc', fontSize: 15 }}>
+                            {row.organization_name || row.prospect_name || 'Poker Organizer'}
+                          </strong>
+                          {locStr ? <span style={S.geoBadge}>{locStr}</span> : null}
+                          {siteHref ? (
+                            <a
+                              href={siteHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={S.navLink}
+                            >
+                              Open Source Website
+                            </a>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                          gap: 10,
+                          marginBottom: 12,
+                          background: '#06101e',
+                          border: '1px solid #1e3a5f',
+                          padding: '10px 12px',
+                        }}
+                      >
+                        <div>
+                          <div style={S.quoteLabel}>Primary Prospect Inbox</div>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#38bdf8' }}>
+                            {row.prospect_email || '-'}
+                          </div>
+                          {altEmails.length > 0 ? (
+                            <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
+                              {`Next Fallback: ${altEmails[0]}`}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div>
+                          <div style={S.quoteLabel}>Human Clicks Vs. Scanner Pre-Fetches</div>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
+                            <span style={{ color: '#10b981' }}>
+                              {`${humanClicks} Human Click${humanClicks === 1 ? '' : 's'}`}
+                            </span>
+                            {' · '}
+                            <span style={{ color: '#94a3b8' }}>
+                              {`${scannerPrefetches} Scanner Pre-Fetch${
+                                scannerPrefetches === 1 ? '' : 'es'
+                              }`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={S.quoteLabel}>Club JAQK Sample Session</div>
+                          {hasDemoLaunched ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 3 }}>
+                              <span style={S.channelReadyPill}>JAQK Demo Active</span>
+                              {(surfacesExplored.length > 0 ? surfacesExplored : ['floor']).map(
+                                (surf) => (
+                                  <span key={`${row.id}-surf-${surf}`} style={S.langPill}>
+                                    {surf}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                              Awaiting 1-Click Floor Launch
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {row.last_error ? (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: '#fca5a5',
+                            marginBottom: 10,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {`Last Delivery Note: ${row.last_error}`}
+                        </div>
+                      ) : null}
+
+                      <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'pause')}
+                          style={S.btnAction}
+                        >
+                          Pause
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'requeue')}
+                          style={S.btnActionPrimary}
+                        >
+                          Re-Queue
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy || altEmails.length === 0}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'rotate_alternate')}
+                          style={{
+                            ...S.btnStatusMessaged,
+                            opacity: altEmails.length === 0 ? 0.5 : 1,
+                            cursor: isBusy
+                              ? 'wait'
+                              : altEmails.length === 0
+                                ? 'not-allowed'
+                                : 'pointer',
+                          }}
+                        >
+                          Try Alternate Inbox
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUpdateAutoOutreachItem(row, 'suppress')}
+                          style={S.btnSuppress}
+                        >
+                          Suppress
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {/* VIEW 1: Social Outreach Cards */}
         {activeView === 'outreach' ? (
