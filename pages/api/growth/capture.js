@@ -58,6 +58,7 @@ import {
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
 import {
   broadcastTableWebPush,
+  matchVendorRfpProvidersAndAlert,
   sendInstantOwnerWhaleAlert,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
@@ -131,6 +132,13 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'qualifyingSpots',
   'championshipDate',
   'targetRaiseDollars',
+  'requestVendorRfp',
+  'rfpTablesCount',
+  'rfpDealersCount',
+  'vendorRfpNotes',
+  'tablesNeeded',
+  'dealersNeeded',
+  'vendorRfpAlertedAt',
   'inboundSmsReplies',
   'outboundFollowups',
   'isSyntheticProbe',
@@ -1087,7 +1095,7 @@ export default async function handler(req, res) {
       const { data: lead, error: leadErr } = await adm
         .from('growth_captured_leads')
         .select(
-          'id, vertical, role_type, table_code, display_name, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, tool_config'
+          'id, vertical, role_type, table_code, display_name, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, tool_config'
         )
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
@@ -1344,6 +1352,25 @@ export default async function handler(req, res) {
         mergedConfig.triageStatus = authedUser?.id || lead.converted_user_id ? 'converted' : 'new';
       }
 
+      if (body.vendorRfpNotes !== undefined || incomingTc.vendorRfpNotes !== undefined) {
+        const cleanNotes = cleanStr(body.vendorRfpNotes ?? incomingTc.vendorRfpNotes, 500);
+        if (cleanNotes) mergedConfig.vendorRfpNotes = cleanNotes;
+      }
+      const rfpTables = cleanInt(body.tablesNeeded ?? incomingTc.tablesNeeded, 1, 500);
+      if (rfpTables !== null) mergedConfig.tablesNeeded = rfpTables;
+      const rfpDealers = cleanInt(body.dealersNeeded ?? incomingTc.dealersNeeded, 1, 500);
+      if (rfpDealers !== null) mergedConfig.dealersNeeded = rfpDealers;
+
+      const step2VendorRfpRequested = Boolean(
+        mergedConfig.requestVendorRfp ||
+          body.vendorRfpRequested ||
+          body.requestVendorRfp ||
+          lead.vendor_rfp_requested
+      );
+      if (step2VendorRfpRequested) {
+        mergedConfig.requestVendorRfp = true;
+      }
+
       const nowIso = new Date().toISOString();
       if (skipOwnerAlert) {
         mergedConfig.isSyntheticProbe = true;
@@ -1366,6 +1393,7 @@ export default async function handler(req, res) {
         preferred_game: cleanStr(body.preferredGame, 60) ?? undefined,
         whale_score: Math.max(0, Math.min(100, Math.round(Number(finalWhaleScore) || 40))),
         triage_status: step2DbTriage,
+        vendor_rfp_requested: step2VendorRfpRequested,
         tool_config: mergedConfig,
         updated_at: nowIso,
       };
@@ -1509,6 +1537,29 @@ export default async function handler(req, res) {
         ]);
       }
 
+      let vendorRfpMatchSummary = null;
+      if (step2VendorRfpRequested) {
+        vendorRfpMatchSummary = await matchVendorRfpProvidersAndAlert(
+          adm,
+          {
+            ...lead,
+            ...updated,
+            state: updated.state || state || lead.state || null,
+            city: updated.city || city || lead.city || null,
+            email: effectiveEmail,
+            phone_e164: effectivePhone,
+            vendor_rfp_requested: true,
+            tool_config: mergedConfig,
+          },
+          { skipOwnerAlert }
+        ).catch(() => ({
+          requested: true,
+          state: (updated.state || state || lead.state || '').toUpperCase() || null,
+          matchedVendorsCount: 0,
+          matchedDealersCount: 0,
+        }));
+      }
+
       const isInstitutionalOrB2B = Boolean(finalB2BDomainTier && finalB2BDomainTier !== 'freemail');
       const newlyWhaleEligible =
         finalWhaleScore >= 70 || isInstitutionalOrB2B || b2bScore.isWhaleAlertEligible;
@@ -1539,6 +1590,8 @@ export default async function handler(req, res) {
         leagueState: mergedConfig.leagueState || null,
         qualifyingSpots: mergedConfig.qualifyingSpots || 9,
         championshipDate: mergedConfig.championshipDate || null,
+        vendorRfpRequested: step2VendorRfpRequested,
+        ...(vendorRfpMatchSummary ? { vendorRfpMatchSummary } : {}),
         fastUnlocked: Boolean(updated.converted_user_id),
         tableTentUrl: `/table-tent/${updated.table_code}`,
         tableScanUrl: `/table-scan/${updated.table_code}`,
@@ -1602,7 +1655,7 @@ export default async function handler(req, res) {
     const { data: existingLead, error: exErr } = await adm
       .from('growth_captured_leads')
       .select(
-        'id, table_code, step_completed, invite_count, seat_status, display_name, organization_name, email, phone_e164, sms_opt_in, receipt_sent_at, converted_user_id, converted_at, dealer_referral_code, tool_config'
+        'id, table_code, step_completed, invite_count, seat_status, display_name, organization_name, email, phone_e164, sms_opt_in, receipt_sent_at, converted_user_id, converted_at, dealer_referral_code, vendor_rfp_requested, vendor_rfp_matched_at, tool_config'
       )
       .eq('vertical', dbVertical)
       .eq('contact_key', effectiveContactKey)
@@ -1871,6 +1924,25 @@ export default async function handler(req, res) {
       toolConfig.triageStatus = authedUser?.id || existingLead?.converted_user_id ? 'converted' : 'new';
     }
 
+    if (body.vendorRfpNotes !== undefined || incomingStep1Tc.vendorRfpNotes !== undefined) {
+      const cleanNotes1 = cleanStr(body.vendorRfpNotes ?? incomingStep1Tc.vendorRfpNotes, 500);
+      if (cleanNotes1) toolConfig.vendorRfpNotes = cleanNotes1;
+    }
+    const step1RfpTables = cleanInt(body.tablesNeeded ?? incomingStep1Tc.tablesNeeded, 1, 500);
+    if (step1RfpTables !== null) toolConfig.tablesNeeded = step1RfpTables;
+    const step1RfpDealers = cleanInt(body.dealersNeeded ?? incomingStep1Tc.dealersNeeded, 1, 500);
+    if (step1RfpDealers !== null) toolConfig.dealersNeeded = step1RfpDealers;
+
+    const step1VendorRfpRequested = Boolean(
+      toolConfig.requestVendorRfp ||
+        body.vendorRfpRequested ||
+        body.requestVendorRfp ||
+        existingLead?.vendor_rfp_requested
+    );
+    if (step1VendorRfpRequested) {
+      toolConfig.requestVendorRfp = true;
+    }
+
     const nowIso = new Date().toISOString();
     if (skipOwnerAlert) {
       toolConfig.isSyntheticProbe = true;
@@ -1904,6 +1976,7 @@ export default async function handler(req, res) {
       preferred_game: cleanStr(body.preferredGame, 60),
       whale_score: Math.max(0, Math.min(100, Math.round(Number(resolvedStep1WhaleScore) || 40))),
       triage_status: step1DbTriage,
+      vendor_rfp_requested: step1VendorRfpRequested,
       tool_config: toolConfig,
       sms_opt_in: Boolean(body.smsOptIn),
       online_opt_in: Boolean(body.onlineOptIn),
@@ -2002,6 +2075,24 @@ export default async function handler(req, res) {
       existingLead,
     }).catch(() => null);
 
+    let step1VendorRfpMatchSummary = null;
+    if (step1VendorRfpRequested && !parentTableCode) {
+      step1VendorRfpMatchSummary = await matchVendorRfpProvidersAndAlert(
+        adm,
+        {
+          ...rowPayload,
+          id: savedLead.id,
+          table_code: savedLead.table_code,
+        },
+        { skipOwnerAlert }
+      ).catch(() => ({
+        requested: true,
+        state: state ? state.toUpperCase() : null,
+        matchedVendorsCount: 0,
+        matchedDealersCount: 0,
+      }));
+    }
+
     // Real-time owner whale alert (atomic DB lock + skipOwnerAlert guard for synthetic E2E probes)
     if (!skipOwnerAlert && b2bScore.isWhaleAlertEligible && !parentTableCode) {
       await sendInstantOwnerWhaleAlert(
@@ -2038,6 +2129,8 @@ export default async function handler(req, res) {
       leagueState: toolConfig.leagueState || null,
       qualifyingSpots: toolConfig.qualifyingSpots || 9,
       championshipDate: toolConfig.championshipDate || null,
+      vendorRfpRequested: step1VendorRfpRequested,
+      ...(step1VendorRfpMatchSummary ? { vendorRfpMatchSummary: step1VendorRfpMatchSummary } : {}),
       fastUnlocked: Boolean(savedLead.converted_user_id),
       convertedUserId: savedLead.converted_user_id || null,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,

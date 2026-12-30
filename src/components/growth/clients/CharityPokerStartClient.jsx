@@ -103,6 +103,10 @@ export default function StartCharityPokerPage() {
   const [exportSponsorsBusy, setExportSponsorsBusy] = useState(false);
   const [exportSponsorsMsg, setExportSponsorsMsg] = useState('');
   const [exportSponsorsErr, setExportSponsorsErr] = useState('');
+  const [requestVendorRfp, setRequestVendorRfp] = useState(false);
+  const [rfpTablesRequested, setRfpTablesRequested] = useState('');
+  const [rfpDealersRequested, setRfpDealersRequested] = useState('');
+  const [vendorRfpMatchSummary, setVendorRfpMatchSummary] = useState(null);
   const hydratedCodeRef = useRef('');
 
   const resolvedCharitySlug = useMemo(() => {
@@ -411,6 +415,8 @@ export default function StartCharityPokerPage() {
           maxSeats: plan.expectedPlayers,
           language: lang,
           landingPath: router.asPath || '/start/charity-poker',
+          requestVendorRfp,
+          vendorRfpRequested: requestVendorRfp,
           ...utms,
           toolConfig: {
             expectedPlayers: plan.expectedPlayers,
@@ -422,6 +428,9 @@ export default function StartCharityPokerPage() {
             durationHours,
             cobrandVendorName: cobrandVendorName || null,
             blindLevels: activeBlindLevels,
+            requestVendorRfp,
+            rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
+            rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
           },
         }),
       });
@@ -437,6 +446,9 @@ export default function StartCharityPokerPage() {
             )
         );
         return;
+      }
+      if (data.vendorRfpMatchSummary) {
+        setVendorRfpMatchSummary(data.vendorRfpMatchSummary);
       }
       setCaptureToken(data.captureToken || '');
       setTableCode(data.tableCode || '');
@@ -499,6 +511,8 @@ export default function StartCharityPokerPage() {
           durationHours,
           cobrandVendorName: cobrandVendorName.trim() || undefined,
           onlineWarmupEnabled,
+          requestVendorRfp,
+          vendorRfpRequested: requestVendorRfp,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -513,6 +527,9 @@ export default function StartCharityPokerPage() {
             durationHours,
             cobrandVendorName: cobrandVendorName.trim() || null,
             blindLevels: activeBlindLevels,
+            requestVendorRfp,
+            rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
+            rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
           },
         }),
       });
@@ -530,6 +547,7 @@ export default function StartCharityPokerPage() {
       }
       if (data.tableCode) setTableCode(data.tableCode);
       if (data.charityEventUrl) setCharityEventUrl(data.charityEventUrl);
+      if (data.vendorRfpMatchSummary) setVendorRfpMatchSummary(data.vendorRfpMatchSummary);
     } catch {
       setStep2Error(
         tr('Connection Error Creating Event Page.', 'Error De Conexion.', 'Erro De Conexao Ao Publicar.')
@@ -1482,6 +1500,8 @@ export default function StartCharityPokerPage() {
                       dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                       creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/charity-poker',
+                      requestVendorRfp,
+                      vendorRfpRequested: requestVendorRfp,
                       ...resolveGrowthAttributionUtms({
                         query: router.query,
                         firstTouch: firstTouchMetadata(),
@@ -1495,6 +1515,9 @@ export default function StartCharityPokerPage() {
                         stateGuideCode: selectedStateCode,
                         durationHours,
                         blindLevels: activeBlindLevels,
+                        requestVendorRfp,
+                        rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
+                        rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -1512,6 +1535,9 @@ export default function StartCharityPokerPage() {
                       const nextCode = data.tableCode || '';
                       setCaptureToken(nextToken);
                       setTableCode(nextCode);
+                      if (data.vendorRfpMatchSummary) {
+                        setVendorRfpMatchSummary(data.vendorRfpMatchSummary);
+                      }
                       if (seed.email && !email) setEmail(seed.email);
                       if (typeof window !== 'undefined' && nextToken && nextCode) {
                         try {
@@ -1642,6 +1668,84 @@ export default function StartCharityPokerPage() {
                       </span>
                     </label>
 
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        minHeight: '48px',
+                        padding: '10px 12px',
+                        borderRadius: '12px',
+                        background: '#081121',
+                        border: '1px solid rgba(56, 189, 248, 0.38)',
+                        cursor: 'pointer',
+                        fontSize: '13px',
+                        color: '#f8fafc',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={requestVendorRfp}
+                        onChange={(e) => setRequestVendorRfp(e.target.checked)}
+                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
+                      />
+                      <span>
+                        Need Certified Poker Tables &amp; Professional Dealers for This Gala? Match With Local Casino Party Vendors
+                      </span>
+                    </label>
+
+                    {requestVendorRfp ? (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+                          gap: '10px',
+                        }}
+                      >
+                        <input
+                          type="number"
+                          min="1"
+                          max="200"
+                          value={rfpTablesRequested}
+                          onChange={(e) => setRfpTablesRequested(e.target.value)}
+                          placeholder={`Tables Needed (${plan.tablesNeeded})`}
+                          aria-label="Poker Tables Requested"
+                          style={{
+                            width: '100%',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '16px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <input
+                          type="number"
+                          min="1"
+                          max="200"
+                          value={rfpDealersRequested}
+                          onChange={(e) => setRfpDealersRequested(e.target.value)}
+                          placeholder={`Dealers Needed (${plan.dealersRecommended})`}
+                          aria-label="Professional Dealers Requested"
+                          style={{
+                            width: '100%',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '16px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                      </div>
+                    ) : null}
+
                     <button
                       type="submit"
                       disabled={step1Loading}
@@ -1665,6 +1769,36 @@ export default function StartCharityPokerPage() {
                 </form>
               ) : (
                 <div style={{ display: 'grid', gap: '20px' }}>
+                  {vendorRfpMatchSummary ? (
+                    <div
+                      role="status"
+                      data-testid="vendor-rfp-match-summary"
+                      style={{
+                        background: 'rgba(16, 185, 129, 0.16)',
+                        border: '1.5px solid #10b981',
+                        borderRadius: '14px',
+                        padding: '14px 16px',
+                        color: '#f8fafc',
+                        fontSize: '13.5px',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {typeof vendorRfpMatchSummary === 'string'
+                        ? vendorRfpMatchSummary
+                        : vendorRfpMatchSummary.summary ||
+                          vendorRfpMatchSummary.message ||
+                          `Casino Party Vendor & Certified Dealer RFP Dispatched (${Number(
+                            vendorRfpMatchSummary.matchedVendorsCount ??
+                              vendorRfpMatchSummary.matchedVendors ??
+                              0
+                          )} Local Vendors, ${Number(
+                            vendorRfpMatchSummary.matchedDealersCount ??
+                              vendorRfpMatchSummary.matchedDealers ??
+                              0
+                          )} Certified Dealers Matched)!`}
+                    </div>
+                  ) : null}
+
                   {charityEventUrl && (
                     <div
                       style={{
@@ -1950,6 +2084,83 @@ export default function StartCharityPokerPage() {
                           Enable Pre-Event Online Donor Warm-Up Practice Table On Public RSVP Page
                         </span>
                       </label>
+
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          minHeight: '48px',
+                          padding: '8px 12px',
+                          borderRadius: '12px',
+                          background: '#081121',
+                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                          color: '#f8fafc',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={requestVendorRfp}
+                          onChange={(e) => setRequestVendorRfp(e.target.checked)}
+                          style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0, fontSize: '16px' }}
+                        />
+                        <span>
+                          Need Certified Poker Tables &amp; Professional Dealers for This Gala? Match With Local Casino Party Vendors
+                        </span>
+                      </label>
+
+                      {requestVendorRfp ? (
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+                            gap: '10px',
+                          }}
+                        >
+                          <input
+                            type="number"
+                            min="1"
+                            max="200"
+                            value={rfpTablesRequested}
+                            onChange={(e) => setRfpTablesRequested(e.target.value)}
+                            placeholder={`Tables Needed (${plan.tablesNeeded})`}
+                            aria-label="Step 2 Poker Tables Requested"
+                            style={{
+                              width: '100%',
+                              minHeight: '44px',
+                              borderRadius: '10px',
+                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 12px',
+                              fontSize: '16px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min="1"
+                            max="200"
+                            value={rfpDealersRequested}
+                            onChange={(e) => setRfpDealersRequested(e.target.value)}
+                            placeholder={`Dealers Needed (${plan.dealersRecommended})`}
+                            aria-label="Step 2 Professional Dealers Requested"
+                            style={{
+                              width: '100%',
+                              minHeight: '44px',
+                              borderRadius: '10px',
+                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              background: '#060d1a',
+                              color: '#f8fafc',
+                              padding: '0 12px',
+                              fontSize: '16px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        </div>
+                      ) : null}
 
                       <button
                         type="submit"

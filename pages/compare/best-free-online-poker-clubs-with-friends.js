@@ -23,6 +23,8 @@ import CarriedComparison from '../../src/components/seo/CarriedComparison';
 import { carriedComparisonFor } from '../../src/lib/seo/carriedComparison.mjs';
 import rivals from '../../src/content/compare/hubs/best-free-online-poker-clubs-with-friends.mjs';
 import CompetitorSources from '../../src/components/compare/CompetitorSources';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
+import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 
 const PAGE_PATH = '/compare/best-free-online-poker-clubs-with-friends';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -192,6 +194,14 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage({ carried = null
             <li><Link href="/compare/poker-arena-vs-clubgg" style={{ color: '#38bdf8' }}>Head-To-Head: Poker Arena Vs. ClubGG</Link></li>
           </ul>
         </section>
+
+        <CompareGrowthBridgeSection
+          vertical="online_players"
+          slug="best-free-online-poker-clubs-with-friends"
+          title="Private Online Poker Clubs Kit"
+          utmMedium="compare_bridge"
+          bridgeComponent={GrowthContextualSeoBridge}
+        />
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-free-online-poker-clubs-with-friends" redirectPath={PAGE_PATH} />
         <SmarterExitIntentOffer

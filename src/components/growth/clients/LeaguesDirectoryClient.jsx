@@ -36,6 +36,57 @@ export default function LeaguesDirectoryClient({
   const [verticalTab, setVerticalTab] = useState('all');
   const [selectedCircuit, setSelectedCircuit] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [demandCity, setDemandCity] = useState('');
+  const [demandState, setDemandState] = useState(initialStateFilter || '');
+  const [demandContact, setDemandContact] = useState('');
+  const [demandSubmitting, setDemandSubmitting] = useState(false);
+  const [demandError, setDemandError] = useState('');
+  const [demandResult, setDemandResult] = useState(null);
+
+  const handleSubmitCityDemand = async (e) => {
+    e.preventDefault();
+    const cleanCity = demandCity.trim();
+    const cleanState = (demandState || selectedState || '').trim().toUpperCase().slice(0, 2);
+    const cleanContact = demandContact.trim();
+    if (!cleanCity) {
+      setDemandError('Enter Your City To Request Local League Alerts.');
+      return;
+    }
+    setDemandSubmitting(true);
+    setDemandError('');
+    const isEmail = cleanContact.includes('@');
+    try {
+      const res = await fetch('/api/growth/venue-demand', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city: cleanCity,
+          state: cleanState || undefined,
+          contact: cleanContact || undefined,
+          email: isEmail ? cleanContact : undefined,
+          phone: !isEmail && cleanContact ? cleanContact : undefined,
+          vertical: 'bar_leagues',
+          source: 'leagues_directory',
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setDemandError(body?.error || 'Could Not Save Local Game Alert Request.');
+        return;
+      }
+      setDemandResult({
+        city: body.city || cleanCity,
+        state: body.state || cleanState,
+        playerRequestCount: Number(
+          body.playerRequestCount ?? body.player_request_count ?? 1
+        ),
+      });
+    } catch {
+      setDemandError('Network Error Submitting Local Game Alert Request.');
+    } finally {
+      setDemandSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -552,8 +603,8 @@ export default function LeaguesDirectoryClient({
                   Launch Campus Or Team League
                 </Link>
 
-                <Link
-                  href="/start/creator"
+                <a
+                  href="/hub/club-arena"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -565,13 +616,129 @@ export default function LeaguesDirectoryClient({
                     background: '#0c192e',
                     color: '#38bdf8',
                     textDecoration: 'none',
-                    fontWeight: 800,
+                    fontWeight: 900,
                     fontSize: '14px',
                   }}
                 >
-                  Launch Creator Viewer League
-                </Link>
+                  Play Online Free Tonight In Club Arena
+                </a>
               </div>
+
+              {/* #16: ZERO-RESULT CITY DEMAND CAPTURE */}
+              <form
+                onSubmit={handleSubmitCityDemand}
+                data-testid="zero-result-city-demand-form"
+                style={{
+                  background: '#0c192e',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  borderRadius: '14px',
+                  padding: '16px',
+                  display: 'grid',
+                  gap: '10px',
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ fontSize: '15px', fontWeight: 900, color: '#f8fafc' }}>
+                  {"Don't See Your City Yet? Get Local Game Alerts"}
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+                    gap: '8px',
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={demandCity}
+                    onChange={(e) => setDemandCity(e.target.value)}
+                    placeholder="Your City (e.g. Austin)"
+                    aria-label="Your City"
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <select
+                    value={demandState || selectedState}
+                    onChange={(e) => setDemandState(e.target.value)}
+                    aria-label="Your State"
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <option value="">State</option>
+                    {STATE_CHARITY_GUIDES.map((st) => (
+                      <option key={st.code} value={st.code}>
+                        {st.code}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={demandContact}
+                    onChange={(e) => setDemandContact(e.target.value)}
+                    placeholder="Email Or SMS Mobile"
+                    aria-label="Email Or SMS Mobile"
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={demandSubmitting}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: demandSubmitting ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {demandSubmitting ? 'Requesting...' : 'Get Local Game Alerts'}
+                  </button>
+                </div>
+                {demandError ? (
+                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                    {demandError}
+                  </div>
+                ) : null}
+                {demandResult ? (
+                  <div
+                    role="status"
+                    style={{ fontSize: '13.5px', fontWeight: 900, color: '#10b981' }}
+                  >
+                    {`${demandResult.playerRequestCount} local players waiting in ${demandResult.city}`}
+                  </div>
+                ) : null}
+              </form>
             </div>
           ) : (
             <div
@@ -833,6 +1000,145 @@ export default function LeaguesDirectoryClient({
             </Link>
           </div>
         </section>
+
+        {/* #16: COMPACT FOOTER CITY DEMAND ALERT CARD */}
+        {filteredLeagues.length > 0 ? (
+          <section
+            aria-label="Local City Poker League Demand Alerts"
+            data-testid="leagues-footer-city-demand-card"
+            style={{
+              marginTop: '20px',
+              background: '#081121',
+              border: '1px solid rgba(56, 189, 248, 0.36)',
+              borderRadius: '16px',
+              padding: '18px 20px',
+              display: 'grid',
+              gap: '12px',
+              minWidth: 0,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc' }}>
+                  {"Don't See Your City Yet? Get Local Game Alerts"}
+                </div>
+                <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '2px' }}>
+                  Request New Pub &amp; Campus Leagues In Your Area Or Play Free Online Tonight.
+                </div>
+              </div>
+              <a
+                href="/hub/club-arena"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '40px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  background: '#1d4ed8',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13px',
+                }}
+              >
+                Play Online Free Tonight In Club Arena
+              </a>
+            </div>
+            <form
+              onSubmit={handleSubmitCityDemand}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+                gap: '8px',
+              }}
+            >
+              <input
+                type="text"
+                value={demandCity}
+                onChange={(e) => setDemandCity(e.target.value)}
+                placeholder="City"
+                aria-label="Footer Demand City"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.28)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <select
+                value={demandState || selectedState}
+                onChange={(e) => setDemandState(e.target.value)}
+                aria-label="Footer Demand State"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.28)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <option value="">State</option>
+                {STATE_CHARITY_GUIDES.map((st) => (
+                  <option key={st.code} value={st.code}>
+                    {st.code}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={demandContact}
+                onChange={(e) => setDemandContact(e.target.value)}
+                placeholder="Email Or SMS Mobile"
+                aria-label="Footer Demand Contact"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.28)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={demandSubmitting}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: demandSubmitting ? 'wait' : 'pointer',
+                }}
+              >
+                {demandSubmitting ? 'Saving...' : 'Notify Me'}
+              </button>
+            </form>
+            {demandError ? (
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{demandError}</div>
+            ) : null}
+            {demandResult ? (
+              <div role="status" style={{ fontSize: '13px', fontWeight: 900, color: '#10b981' }}>
+                {`${demandResult.playerRequestCount} local players waiting in ${demandResult.city}`}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
     </div>
   );

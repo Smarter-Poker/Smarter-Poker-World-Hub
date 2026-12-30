@@ -591,6 +591,53 @@ export const FEATURED_EMBED_WIDGETS = [
   },
 ];
 
+export const GROWTH_ORGANIZER_WIDGETS = [
+  {
+    id: 'growth-home-game-clock',
+    title: 'Live Home Game & Pub Poker Blind Timer',
+    description:
+      'Zero-cookie interactive tournament blind clock and chip stack breakdown widget for home game blogs, pub poker venues, and club websites.',
+    embedPath: '/embed/home-game-clock',
+    embedUrl: 'https://smarter.poker/embed/home-game-clock',
+    landerUrl: 'https://smarter.poker/start/home-game',
+    height: 580,
+    creditAnchor: 'Smarter.Poker Free Home Game & Pub Poker Blind Timer',
+  },
+  {
+    id: 'growth-charity-calculator',
+    title: '501(c)(3) Charity Poker Net Raise Calculator',
+    description:
+      'Zero-cookie charity poker fundraiser net raise, table sponsorship, rebuy add-on revenue, and prize budget estimator for nonprofit galas.',
+    embedPath: '/embed/charity-calculator',
+    embedUrl: 'https://smarter.poker/embed/charity-calculator',
+    landerUrl: 'https://smarter.poker/start/charity-poker',
+    height: 600,
+    creditAnchor: 'Smarter.Poker 501(c)(3) Charity Poker Net Raise Calculator',
+  },
+  {
+    id: 'growth-league-standings',
+    title: 'Live Poker League Season Standings',
+    description:
+      'Real-time season points leaderboard, championship cutline badge, and QR check-in widget for bar leagues, campus clubs, and creator circuits.',
+    embedPath: '/embed/league-standings?code=BL-SEASON',
+    embedUrl: 'https://smarter.poker/embed/league-standings?code=BL-SEASON',
+    landerUrl: 'https://smarter.poker/leagues',
+    height: 560,
+    creditAnchor: 'Smarter.Poker Live Poker League Season Standings',
+  },
+  {
+    id: 'growth-local-poker-nights',
+    title: 'Upcoming Local Charity Galas & Bar Poker Calendar',
+    description:
+      'Filterable state-by-state calendar widget showcasing upcoming public charity poker fundraisers, bar poker nights, and regional league stops.',
+    embedPath: '/embed/local-poker-nights?state=TX',
+    embedUrl: 'https://smarter.poker/embed/local-poker-nights?state=TX',
+    landerUrl: 'https://smarter.poker/charity',
+    height: 620,
+    creditAnchor: 'Smarter.Poker Local Charity Galas & Bar Poker Calendar',
+  },
+];
+
 function escapeEmbedHtmlAttr(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -1678,6 +1725,98 @@ function WebmasterEmbedPortal() {
             >
               Preview Full Tool Page <ExternalLink size={14} />
             </Link>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="growth-organizer-widgets-heading"
+          data-testid="growth-organizer-embed-showcase"
+          className="sd-panel sd-tool-panel"
+        >
+          <div className="sd-tool-panel-head">
+            <div className={r1.headCopy}>
+              <p className={r1.eyebrow}>
+                Zero-Cookie Organizer, Charity &amp; League Embeds
+              </p>
+              <h2 id="growth-organizer-widgets-heading" className="sd-section-title">
+                Home Game Clock, Charity Net Raise, League Standings &amp; Local Calendar Widgets
+              </h2>
+            </div>
+          </div>
+          <p className="sd-tool-readout">
+            Embed Live Blind Timers, Nonprofit Charity Fundraiser Calculators, Bar League Season Standings, And Local Poker Event Calendars On Any Venue, Nonprofit, Or League Website With One Responsive Iframe.
+          </p>
+          <div className={r1.widgetList}>
+            {GROWTH_ORGANIZER_WIDGETS.map((gWidget) => {
+              const partnerJoin = gWidget.embedUrl.includes('?') ? '&' : '?';
+              const gEmbedSrc = cleanPartner
+                ? `${gWidget.embedUrl}${partnerJoin}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed`
+                : gWidget.embedUrl;
+              const gIframeSnippet = `<iframe src="${gEmbedSrc}" width="100%" height="${gWidget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${escapeEmbedHtmlAttr(gWidget.title)}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${gWidget.landerUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${escapeEmbedHtmlAttr(gWidget.creditAnchor)}</a></p>`;
+              const isGCopied = copiedId === gWidget.id;
+              return (
+                <article key={gWidget.id} className={r1.item}>
+                  <div className={r1.itemHead}>
+                    <h3 className={r1.itemTitle}>{gWidget.title}</h3>
+                    <div className={r1.itemActions}>
+                      <button
+                        type="button"
+                        aria-pressed={previewWidgetId === gWidget.id}
+                        onClick={() => setPreviewWidgetId(previewWidgetId === gWidget.id ? null : gWidget.id)}
+                        className="sd-button"
+                      >
+                        {previewWidgetId === gWidget.id ? 'Hide Inline Preview' : 'Test Inline Preview'}
+                      </button>
+                      <Link
+                        href={gWidget.embedPath}
+                        target="_blank"
+                        rel="noopener"
+                        className={'sd-button ' + r1.iconButton}
+                      >
+                        Open Widget <ExternalLink size={14} />
+                      </Link>
+                    </div>
+                  </div>
+                  <p className={r1.itemText}>{gWidget.description}</p>
+                  {previewWidgetId === gWidget.id && (
+                    <div className={r1.preview}>
+                      <iframe
+                        src={gWidget.embedPath}
+                        width="100%"
+                        height={gWidget.height}
+                        className={r1.previewFrame}
+                        loading="lazy"
+                        title={`Live Preview: ${gWidget.title}`}
+                      />
+                    </div>
+                  )}
+                  <div className={r1.codeBlock}>
+                    <textarea
+                      readOnly
+                      value={gIframeSnippet}
+                      aria-label={`HTML Embed Code For ${gWidget.title}`}
+                      className={r1.code}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => copySnippet(gWidget.id, gIframeSnippet)}
+                      className={'sd-button sd-primary ' + r1.iconButton}
+                      data-state={isGCopied ? 'done' : undefined}
+                    >
+                      {isGCopied ? (
+                        <>
+                          <Check size={14} /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} /> Copy Embed Code
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 

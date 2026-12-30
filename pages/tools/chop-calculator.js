@@ -21,6 +21,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import { buildInternalBridgeHref } from '../../src/components/growth/GrowthContextualSeoBridge';
 import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
@@ -526,6 +527,33 @@ export default function ChopCalculatorPage({
               secondaryLabel="Sign In"
               secondaryHref="/auth/login?redirect=/tools/chop-calculator"
             />
+
+            <section
+              className="sd-panel sd-tool-related"
+              aria-label="Home Game And Bar League Live TD Kit"
+              data-vertical="home_games"
+            >
+              <h2 className="sd-section-title">
+                Run Your Next Final Table With A Live Smart-TV Blind Clock &amp; QR Table-Tent
+              </h2>
+              <p className="sd-tool-readout">
+                Project Synchronized Blinds, Antes, And Final-Table Payouts On Any Smart TV And Track Recurring League Points Automatically At Zero Cost.
+              </p>
+              <div className="sd-tool-links">
+                <Link
+                  href={buildInternalBridgeHref('/start/home-game', 'chop-calculator')}
+                  className="sd-button sd-primary"
+                >
+                  Launch Home Game TV Clock &amp; QR Kit
+                </Link>
+                <Link
+                  href={buildInternalBridgeHref('/start/bar-league', 'chop-calculator')}
+                  className="sd-button"
+                >
+                  Launch Bar &amp; Pub Poker League Suite
+                </Link>
+              </div>
+            </section>
 
             <FaqSection faqs={CHOP_CALCULATOR_FAQS} />
 

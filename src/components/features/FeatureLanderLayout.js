@@ -703,6 +703,15 @@ export default function FeatureLanderLayout({
               Free To Play Platform Operated By Smarter Software Inc. Zero Financial Deposit Required.
             </p>
             <div style={styles.footerLinks}>
+              <Link href="/start/hub?utm_source=world_hub_nav&utm_medium=global_footer" style={styles.footerLink}>
+                Host A Poker Night (Free Clock &amp; Gala Kit)
+              </Link>
+              <Link href="/charity" style={styles.footerLink}>
+                Charity Poker
+              </Link>
+              <Link href="/leagues" style={styles.footerLink}>
+                Poker Leagues
+              </Link>
               <Link href="/terms" style={styles.footerLink}>
                 Terms Of Service
               </Link>

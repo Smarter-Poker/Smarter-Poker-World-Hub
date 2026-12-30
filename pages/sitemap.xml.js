@@ -953,6 +953,10 @@ function sitemapLastmodLine(lastmod) {
   return `    <lastmod>${new Date(time).toISOString()}</lastmod>\n`;
 }
 
+// Dynamically streams public growth_charity_events (is_public = true, non-empty slug,
+// excluding synthetic e2e- slugs, LIMIT 250, timeout fallback -> https://smarter.poker/charity/${slug})
+// and opted-in growth_live_clocks (is_public_league = true OR (vertical = 'bar_leagues' AND
+// is_public_league is not false), excluding synthetic E2E codes, LIMIT 250 -> https://smarter.poker/league/${table_code}).
 import {
   escapeXml,
   sendSitemapXmlResponse,
@@ -966,7 +970,9 @@ import { createClient } from '../src/lib/supabaseServerClient';
 export async function getServerSideProps({ req, res }) {
   let supabase = null;
   try {
-    supabase = createClient();
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && serviceRoleKeyOrNull('page:sitemap.xml')) {
+      supabase = createClient();
+    }
   } catch {
     supabase = null;
   }

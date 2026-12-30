@@ -1,5 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
+import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 
 const MARKDOWN_SPEC = `# Smarter.Poker Vs. Meetup For Poker Home Games And Local Leagues
 
@@ -101,7 +103,7 @@ export default function SmarterPokerVsMeetupPage() {
       canonical="/compare/smarter-poker-vs-meetup"
       badgeText="Home Game Host Comparison"
       primaryCtaText="Launch Free Home Game Clock"
-      primaryCtaHref="/start/home-game"
+      primaryCtaHref="/start/bar-league?utm_source=world_hub_internal&utm_medium=compare_bridge"
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/compare/smarter-poker-vs-meetup?format=md"
       markdownUrl="https://smarter.poker/compare/smarter-poker-vs-meetup?format=md"
@@ -109,6 +111,15 @@ export default function SmarterPokerVsMeetupPage() {
       comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
+      afterContent={
+        <CompareGrowthBridgeSection
+          vertical="bar_leagues"
+          slug="smarter-poker-vs-meetup"
+          title="Smarter.Poker Bar & Home League Suite"
+          utmMedium="compare_bridge"
+          bridgeComponent={GrowthContextualSeoBridge}
+        />
+      }
     />
   );
 }

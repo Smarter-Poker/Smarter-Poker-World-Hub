@@ -59,6 +59,9 @@ export const ALLOWED_PLATFORMS = Object.freeze([
   'reddit',
   'stackexchange',
   'hackernews',
+  'google_news',
+  'bing_news',
+  'twoplustwo',
   'meetup',
   'eventbrite',
   'app_store',
@@ -86,6 +89,8 @@ export const ALLOWED_SOCIAL_SOURCE_KINDS = Object.freeze([
   'review',
   'qa_question',
   'venue_b2b',
+  'news_event',
+  'forum_thread',
   'inbound_comment',
   'inbound_keyword',
   'rss_feed',
@@ -754,8 +759,31 @@ export function verifyVerbatimQuotes(rawText, { problem = [], wish = [], objecti
 export const AGILE_PLANNING_POKER_NOISE_RE =
   /\b(planning\s+poker|scrum|jira|sprint\s+planning|story\s+points)\b/i;
 
+export const NON_POKER_HARVEST_NOISE_RE =
+  /\b(planning\s+poker|scrum|jira|sprint\s+planning|agile\s+sprint|\bsprint\b|story\s+points|strip\s+poker|beyonce|beyonc\u00e9|cowboy\s+carter|grammy|grammys|billboard\s+hot\s+100|music\s+video|video\s+poker\s+machines?|slot\s+machines?|illegal\s+gambling\s+(?:machines?|devices?|den|ring|raid|arrest)|eight[\s-]?liners?|8[\s-]?liners?|gaming\s+machines?\s+seized|police\s+(?:blotter|raid|seize[ds]?))\b/i;
+
 export function isAgilePlanningPokerNoise(rawText = '') {
   return AGILE_PLANNING_POKER_NOISE_RE.test(String(rawText || ''));
+}
+
+export function isNonPokerHarvestNoise(rawText = '') {
+  const text = String(rawText || '');
+  if (!text.trim()) return true;
+  if (AGILE_PLANNING_POKER_NOISE_RE.test(text)) return true;
+  if (NON_POKER_HARVEST_NOISE_RE.test(text)) return true;
+  if (
+    /\btexas\s+hold\s*'?em\b/i.test(text) &&
+    /\b(song|single|album|lyrics|choreography|country\s+chart|spotify|radio\s+hit)\b/i.test(text)
+  ) {
+    return true;
+  }
+  if (
+    /\bvideo\s+poker\b/i.test(text) &&
+    /\b(arrest(?:ed|s)?|robbery|burglary|sheriff|felony|charged|suspect|parlor\s+raid)\b/i.test(text)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 const COMPETITOR_RE = /\b(pokeratlas|bravo\s*poker|meetup|pokerrrr\s*2?|clubgg|pokerbros|pppoker|pokernow|eventbrite)\b/i;
@@ -2345,7 +2373,7 @@ const DB_ALLOWED_ROLES = new Set([
   'player',
 ]);
 
-const DB_ALLOWED_PLATFORMS = new Set([
+export const DB_ALLOWED_PLATFORMS = new Set([
   'facebook',
   'instagram',
   'tiktok',
@@ -2353,6 +2381,9 @@ const DB_ALLOWED_PLATFORMS = new Set([
   'reddit',
   'stackexchange',
   'hackernews',
+  'google_news',
+  'bing_news',
+  'twoplustwo',
   'meetup',
   'eventbrite',
   'app_store',
@@ -2372,6 +2403,8 @@ export const DB_ALLOWED_SOURCE_KINDS = new Set([
   'review',
   'qa_question',
   'venue_b2b',
+  'news_event',
+  'forum_thread',
   'inbound_comment',
   'inbound_keyword',
   'rss_feed',
@@ -2546,6 +2579,9 @@ export function projectCapturedLeadRow(row) {
       ? Math.max(1, Math.min(500, Math.round(Number(tc.qualifyingSpots))))
       : 9,
     championship_date: tc.championshipDate ?? null,
+    step1_recovery_sent_at: row.step1_recovery_sent_at ?? tc.step1RecoverySentAt ?? null,
+    vendor_rfp_requested: Boolean(row.vendor_rfp_requested || tc.requestVendorRfp),
+    vendor_rfp_matched_at: row.vendor_rfp_matched_at ?? tc.vendorRfpMatchedAt ?? null,
     merged_into_lead_id: tc.mergedIntoLeadId ?? null,
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
@@ -3130,5 +3166,964 @@ export function projectSocialLeadRow(row) {
             : 'new'),
     triage_snoozed_until: meta.triageSnoozedUntil || null,
     admin_notes: meta.note || '',
+  };
+}
+
+// ============================================================================
+// Phase 9: Competitor Standings Migration Parser & Multi-Vertical Harvesters
+// ============================================================================
+
+function splitDelimitedStandingsLine(line, delimiter) {
+  if (delimiter === '\t') return line.split('\t').map((c) => c.trim());
+  if (delimiter === '|') {
+    const rawCells = line.split('|').map((c) => c.trim());
+    if (line.startsWith('|') && rawCells[0] === '') rawCells.shift();
+    if (line.endsWith('|') && rawCells[rawCells.length - 1] === '') rawCells.pop();
+    return rawCells;
+  }
+  const sep = delimiter === ';' ? ';' : ',';
+  const cells = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (ch === sep && !inQuotes) {
+      cells.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function detectStandingsDelimiter(line) {
+  if (line.includes('\t')) return '\t';
+  if (line.includes('|')) return '|';
+  let commasOutsideQuotes = 0;
+  let semisOutsideQuotes = 0;
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && ch === ',') commasOutsideQuotes += 1;
+    else if (!inQuotes && ch === ';') semisOutsideQuotes += 1;
+  }
+  if (semisOutsideQuotes > 0 && semisOutsideQuotes >= commasOutsideQuotes) return ';';
+  return ',';
+}
+
+function sanitizeImportedPlayerName(rawName) {
+  const cleaned = String(rawName ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .replace(/^[=+\-@]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  if (cleaned.length < 2 || !/[A-Za-z]/.test(cleaned)) return null;
+  return cleaned;
+}
+
+function normalizeStandingsPlayerKey(displayName) {
+  return String(displayName || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._ -]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function parseStandingsIntegerCell(rawCell, { required = false, max = 10_000_000 } = {}) {
+  if (rawCell === undefined || rawCell === null) {
+    return required ? null : 0;
+  }
+  const str = String(rawCell)
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .replace(/,/g, '')
+    .replace(/\s*(?:pts?|points?|kos?|wins?|games?)\s*$/i, '')
+    .trim();
+  if (!str) return required ? null : 0;
+  const num = Number(str);
+  if (!Number.isFinite(num)) return required ? null : 0;
+  return Math.max(0, Math.min(max, Math.round(num)));
+}
+
+const STANDINGS_HEADER_PATTERNS = Object.freeze({
+  rank: /^(?:rank|pos|position|place|standing|#)$/i,
+  name: /^(?:name|player|player[ _-]?name|display[ _-]?name|member|handle|competitor)$/i,
+  points: /^(?:points|pts|score|season[ _-]?points|total[ _-]?points|total[ _-]?pts)$/i,
+  games: /^(?:games|played|events|games[ _-]?played|events[ _-]?played|sessions|nights|gp)$/i,
+  wins: /^(?:wins|1st|first|wins[ _-]?count|victories|1sts)$/i,
+  podiums: /^(?:podiums|cashes|top[ _-]?3|top3|final[ _-]?tables|itm|podiums[ _-]?count)$/i,
+  bounties: /^(?:bounties|ko|kos|knockouts|bounties[ _-]?won|bounty)$/i,
+});
+
+function detectStandingsHeaderMapping(cells) {
+  if (!Array.isArray(cells) || cells.length < 2) return null;
+  const map = {};
+  let matchedCount = 0;
+  cells.forEach((rawCell, idx) => {
+    const token = String(rawCell || '')
+      .replace(/^["'\s]+|["'\s]+$/g, '')
+      .trim();
+    if (!token) return;
+    for (const [field, re] of Object.entries(STANDINGS_HEADER_PATTERNS)) {
+      if (map[field] === undefined && re.test(token)) {
+        map[field] = idx;
+        matchedCount += 1;
+        break;
+      }
+    }
+  });
+  if (map.name !== undefined && (map.points !== undefined || matchedCount >= 2)) {
+    return map;
+  }
+  return null;
+}
+
+export function parseCompetitorStandingsImport(rawInput, options = {}) {
+  const maxRows = Math.max(1, Math.min(250, Math.round(Number(options?.maxRows) || 250)));
+  const rejectedLines = [];
+  const byPlayerKey = new Map();
+
+  const upsertParsedRow = (candidate) => {
+    const existing = byPlayerKey.get(candidate.player_key);
+    if (!existing) {
+      if (byPlayerKey.size >= maxRows) return false;
+      byPlayerKey.set(candidate.player_key, candidate);
+      return true;
+    }
+    const mergedPoints = Math.max(existing.season_points, candidate.season_points);
+    const mergedGames = Math.max(existing.games_played, candidate.games_played);
+    const mergedWins = Math.max(existing.wins_count, candidate.wins_count);
+    const mergedPodiums = Math.max(existing.podiums_count, candidate.podiums_count);
+    const mergedBounties = Math.max(existing.bounties_won, candidate.bounties_won);
+    byPlayerKey.set(candidate.player_key, {
+      player_key: existing.player_key,
+      playerKey: existing.player_key,
+      display_name: existing.display_name,
+      displayName: existing.display_name,
+      season_points: mergedPoints,
+      seasonPoints: mergedPoints,
+      games_played: mergedGames,
+      gamesPlayed: mergedGames,
+      wins_count: mergedWins,
+      winsCount: mergedWins,
+      podiums_count: mergedPodiums,
+      podiumsCount: mergedPodiums,
+      bounties_won: mergedBounties,
+      bountiesWon: mergedBounties,
+    });
+    return true;
+  };
+
+  if (Array.isArray(rawInput)) {
+    rawInput.forEach((item, idx) => {
+      if (byPlayerKey.size >= maxRows) return;
+      if (!item || typeof item !== 'object') {
+        rejectedLines.push({ lineNumber: idx + 1, raw: String(item ?? ''), reason: 'invalid_row' });
+        return;
+      }
+      const rawName =
+        item.display_name ?? item.displayName ?? item.name ?? item.player ?? item.member ?? '';
+      const displayName = sanitizeImportedPlayerName(rawName);
+      const playerKey = normalizeStandingsPlayerKey(item.player_key ?? item.playerKey ?? displayName);
+      const points = parseStandingsIntegerCell(
+        item.season_points ?? item.seasonPoints ?? item.points ?? item.pts ?? item.score,
+        { required: true }
+      );
+      if (!displayName || !playerKey || points === null) {
+        rejectedLines.push({
+          lineNumber: idx + 1,
+          raw: JSON.stringify(item).slice(0, 160),
+          reason: 'missing_name_or_points',
+        });
+        return;
+      }
+      const games = parseStandingsIntegerCell(
+        item.games_played ?? item.gamesPlayed ?? item.games ?? item.played ?? item.events,
+        { max: 100_000 }
+      );
+      const wins = parseStandingsIntegerCell(
+        item.wins_count ?? item.winsCount ?? item.wins ?? item['1st'],
+        { max: 100_000 }
+      );
+      const podiums = parseStandingsIntegerCell(
+        item.podiums_count ?? item.podiumsCount ?? item.podiums ?? item.cashes ?? item.top3,
+        { max: 100_000 }
+      );
+      const bounties = parseStandingsIntegerCell(
+        item.bounties_won ?? item.bountiesWon ?? item.bounties ?? item.ko,
+        { max: 100_000 }
+      );
+      upsertParsedRow({
+        player_key: playerKey,
+        playerKey,
+        display_name: displayName,
+        displayName,
+        season_points: points,
+        seasonPoints: points,
+        games_played: games,
+        gamesPlayed: games,
+        wins_count: wins,
+        winsCount: wins,
+        podiums_count: podiums,
+        podiumsCount: podiums,
+        bounties_won: bounties,
+        bountiesWon: bounties,
+      });
+    });
+
+    const rows = [...byPlayerKey.values()];
+    return {
+      ok: rows.length > 0,
+      importedCount: rows.length,
+      rejectedCount: rejectedLines.length,
+      rejectedLines,
+      rows,
+    };
+  }
+
+  const text = String(rawInput ?? '');
+  const rawLines = text.split(/\r?\n/);
+  let headerMap = null;
+  let checkedFirstNonEmpty = false;
+  let preferredDelimiter = null;
+
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const trimmed = rawLines[i].trim();
+    if (!trimmed) continue;
+    // Skip markdown separator lines like | --- | --- |
+    if (/^\|?[\s:-]+\|[\s|:-]+$/.test(trimmed)) continue;
+
+    const delimiter = preferredDelimiter || detectStandingsDelimiter(trimmed);
+    const cells = splitDelimitedStandingsLine(trimmed, delimiter);
+
+    if (!checkedFirstNonEmpty) {
+      checkedFirstNonEmpty = true;
+      preferredDelimiter = delimiter;
+      const maybeHeader = detectStandingsHeaderMapping(cells);
+      if (maybeHeader) {
+        headerMap = maybeHeader;
+        continue;
+      }
+    }
+
+    if (byPlayerKey.size >= maxRows) break;
+
+    if (cells.length < 2) {
+      rejectedLines.push({
+        lineNumber: i + 1,
+        raw: trimmed.slice(0, 160),
+        reason: 'insufficient_columns',
+      });
+      continue;
+    }
+
+    let rawNameCell;
+    let rawPointsCell;
+    let rawGamesCell;
+    let rawWinsCell;
+    let rawPodiumsCell;
+    let rawBountiesCell;
+
+    if (headerMap) {
+      rawNameCell = headerMap.name !== undefined ? cells[headerMap.name] : undefined;
+      rawPointsCell = headerMap.points !== undefined ? cells[headerMap.points] : cells[1];
+      rawGamesCell = headerMap.games !== undefined ? cells[headerMap.games] : undefined;
+      rawWinsCell = headerMap.wins !== undefined ? cells[headerMap.wins] : undefined;
+      rawPodiumsCell = headerMap.podiums !== undefined ? cells[headerMap.podiums] : undefined;
+      rawBountiesCell = headerMap.bounties !== undefined ? cells[headerMap.bounties] : undefined;
+    } else {
+      const firstIsLeadingRank =
+        cells.length >= 3 &&
+        /^#?\d{1,4}\.?$/.test(String(cells[0] || '').trim()) &&
+        /[A-Za-z]{2,}/.test(String(cells[1] || '')) &&
+        parseStandingsIntegerCell(cells[2], { required: true }) !== null;
+      const offset = firstIsLeadingRank ? 1 : 0;
+      rawNameCell = cells[offset];
+      rawPointsCell = cells[offset + 1];
+      rawGamesCell = cells[offset + 2];
+      rawWinsCell = cells[offset + 3];
+      rawPodiumsCell = cells[offset + 4];
+      rawBountiesCell = cells[offset + 5];
+    }
+
+    const displayName = sanitizeImportedPlayerName(rawNameCell);
+    const playerKey = normalizeStandingsPlayerKey(displayName);
+    const points = parseStandingsIntegerCell(rawPointsCell, { required: true });
+
+    if (!displayName || !playerKey || points === null) {
+      rejectedLines.push({
+        lineNumber: i + 1,
+        raw: trimmed.slice(0, 160),
+        reason: !displayName || !playerKey ? 'invalid_player_name' : 'invalid_points',
+      });
+      continue;
+    }
+
+    const games = parseStandingsIntegerCell(rawGamesCell, { max: 100_000 });
+    const wins = parseStandingsIntegerCell(rawWinsCell, { max: 100_000 });
+    const podiums = parseStandingsIntegerCell(rawPodiumsCell, { max: 100_000 });
+    const bounties = parseStandingsIntegerCell(rawBountiesCell, { max: 100_000 });
+
+    upsertParsedRow({
+      player_key: playerKey,
+      playerKey,
+      display_name: displayName,
+      displayName,
+      season_points: points,
+      seasonPoints: points,
+      games_played: games,
+      gamesPlayed: games,
+      wins_count: wins,
+      winsCount: wins,
+      podiums_count: podiums,
+      podiumsCount: podiums,
+      bounties_won: bounties,
+      bountiesWon: bounties,
+    });
+  }
+
+  const rows = [...byPlayerKey.values()];
+  return {
+    ok: rows.length > 0,
+    importedCount: rows.length,
+    rejectedCount: rejectedLines.length,
+    rejectedLines,
+    rows,
+  };
+}
+
+export const NEWS_ORGANIZER_HARVEST_QUERIES = Object.freeze([
+  {
+    defaultVertical: 'charities',
+    query: '"charity poker tournament" OR "poker fundraiser"',
+  },
+  {
+    defaultVertical: 'bar_leagues',
+    query: '"bar poker league" OR "pub poker night"',
+  },
+  {
+    defaultVertical: 'college_corporate',
+    query: '"college poker club" OR "corporate poker night"',
+  },
+  {
+    defaultVertical: 'casino_vendors',
+    query: '"casino night fundraiser" OR "poker table rental"',
+  },
+  {
+    defaultVertical: 'creators',
+    query: '"poker streamer" OR "poker vlog" OR "twitch poker"',
+  },
+]);
+
+export const CREATOR_YOUTUBE_HARVEST_CHANNELS = Object.freeze([
+  {
+    channelId: 'yt_poker_vlog_discovery',
+    feedUrl:
+      'https://news.google.com/rss/search?q=%22poker+vlog%22+OR+%22youtube+poker%22+OR+%22poker+vlogger%22&hl=en-US&gl=US&ceid=US:en',
+    handle: 'PokerVlogCreators',
+    displayName: 'YouTube Poker Vlog Creators',
+  },
+  {
+    channelId: 'yt_poker_stream_discovery',
+    feedUrl:
+      'https://news.google.com/rss/search?q=%22poker+streamer%22+OR+%22twitch+poker%22+OR+%22poker+livestream%22&hl=en-US&gl=US&ceid=US:en',
+    handle: 'PokerLiveStreamers',
+    displayName: 'Live Poker Streamers',
+  },
+  {
+    channelId: 'rec_poker_creators',
+    feedUrl: 'https://rec.poker/feed/',
+    handle: 'RecPokerCommunity',
+    displayName: 'Rec.Poker Creator & Home Game Community',
+  },
+  {
+    channelId: 'thinking_poker_creators',
+    feedUrl: 'https://www.thinkingpoker.net/feed/',
+    handle: 'ThinkingPokerPodcast',
+    displayName: 'Thinking Poker Creator Podcast',
+  },
+  {
+    channelId: 'vegas_advantage_poker',
+    feedUrl: 'https://vegasadvantage.com/feed/',
+    handle: 'VegasAdvantagePoker',
+    displayName: 'Vegas Advantage Live Poker Survey',
+  },
+]);
+
+const HARVEST_GENUINE_POKER_SIGNAL_RE =
+  /\b(poker|holdem|hold\s*'?em|plo|omaha|casino\s+night|blind\s*(?:clock|timer|structure)|card\s*room)\b/i;
+
+function decodeXmlEntitiesSimple(raw) {
+  return String(raw || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : ' ';
+    });
+}
+
+function stripXmlHtmlToText(raw) {
+  return decodeXmlEntitiesSimple(
+    String(raw || '')
+      .replace(/<\s*(?:br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, '. ')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/\s+/g, ' ')
+    .replace(/\.\s*\./g, '.')
+    .trim();
+}
+
+function parsePublicFeedXmlItems(rawXml, maxItems = 25) {
+  const xml = String(rawXml || '');
+  if (!xml.trim()) return [];
+  const blocks = [];
+  const itemRe = /<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match;
+  while ((match = itemRe.exec(xml)) !== null && blocks.length < maxItems) {
+    blocks.push(match[2]);
+  }
+  const extractTag = (block, tagNames) => {
+    for (const tag of tagNames) {
+      const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i');
+      const m = re.exec(block);
+      if (m && m[1]) return m[1].trim();
+    }
+    return '';
+  };
+  const extractAtomHref = (block) => {
+    const alt = /<link\b[^>]*\brel=["']alternate["'][^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(block);
+    if (alt && alt[1]) return alt[1].trim();
+    const any = /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(block);
+    return any ? any[1].trim() : '';
+  };
+
+  const items = [];
+  for (const block of blocks) {
+    const title = stripXmlHtmlToText(extractTag(block, ['title']));
+    const videoId = stripXmlHtmlToText(extractTag(block, ['yt:videoId']));
+    const rawLink = decodeXmlEntitiesSimple(
+      extractAtomHref(block) ||
+        extractTag(block, ['link', 'guid']) ||
+        (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '')
+    ).trim();
+    const description = stripXmlHtmlToText(
+      extractTag(block, ['media:description', 'description', 'summary', 'content:encoded', 'content'])
+    );
+    const authorBlock = extractTag(block, ['author']);
+    const authorName =
+      stripXmlHtmlToText(extractTag(authorBlock || block, ['name', 'dc:creator', 'source', 'News:Source'])) || '';
+    const authorUri = decodeXmlEntitiesSimple(extractTag(authorBlock, ['uri'])).trim();
+    const pubDate = stripXmlHtmlToText(extractTag(block, ['pubDate', 'published', 'updated']));
+    if (title || description) {
+      items.push({
+        title,
+        link: rawLink,
+        description,
+        author: authorName,
+        authorUri,
+        pubDate,
+        videoId,
+      });
+    }
+  }
+  return items;
+}
+
+function extractVerbatimHarvestQuote(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return null;
+  const sentences = clean
+    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+  const hit =
+    sentences.find((s) => HARVEST_GENUINE_POKER_SIGNAL_RE.test(s)) || sentences[0] || clean;
+  if (hit.length <= 140) return hit;
+  const cut = hit.slice(0, 140);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 36 ? cut.slice(0, sp) : cut).trim();
+}
+
+export function inferOrganizerHarvestVertical(rawText, defaultVertical = 'home_games') {
+  const text = String(rawText || '');
+  const verticalMatches = {
+    casino_vendors: /\b(casino\s+(?:night|party|event)s?|poker\s+table\s+rentals?|table\s+rentals?|casino\s+rentals?)\b/i.test(text),
+    college_corporate: /\b(college\s+poker|university\s+poker|campus\s+poker|student\s+poker|corporate\s+poker|team\s+building\s+poker|office\s+poker)\b/i.test(text),
+    bar_leagues: /\b(bar\s+poker|pub\s+poker|tavern\s+poker|bar\s+league|brewery\s+poker)\b/i.test(text),
+    charities: /\b(charity\s+poker|poker\s+fundraiser|fundraiser|nonprofit|501\(?c\)?3|vfw|rotary|elks|knights\s+of\s+columbus)\b/i.test(text),
+    creators: /\b(poker\s+vlog|youtube|twitch|streamer|viewer\s+(?:home\s+)?game|subscriber\s+freeroll)\b/i.test(text),
+    poker_clubs: /\b(pokeratlas|card\s+room|poker\s+room|social\s+poker\s+club|floor\s+manager)\b/i.test(text),
+  };
+
+  if (ALLOWED_VERTICALS.includes(defaultVertical) && verticalMatches[defaultVertical]) {
+    return defaultVertical;
+  }
+  for (const key of [
+    'casino_vendors',
+    'college_corporate',
+    'bar_leagues',
+    'charities',
+    'creators',
+    'poker_clubs',
+  ]) {
+    if (verticalMatches[key]) return key;
+  }
+  return ALLOWED_VERTICALS.includes(defaultVertical) ? defaultVertical : 'home_games';
+}
+
+async function fetchXmlFeedSafe(fetchImpl, url, timeoutMs = 4000) {
+  const started = Date.now();
+  if (typeof fetchImpl !== 'function') {
+    return {
+      ok: false,
+      httpStatus: null,
+      status: 'error',
+      error: 'fetch_unavailable',
+      text: '',
+      durationMs: 0,
+    };
+  }
+  try {
+    const signal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(timeoutMs)
+        : undefined;
+    const resp = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+        'User-Agent': 'SmarterPokerGrowthHarvester/3.0 (+https://smarter.poker)',
+      },
+      ...(signal ? { signal } : {}),
+    });
+    const durationMs = Date.now() - started;
+    if (!resp) {
+      return { ok: false, httpStatus: null, status: 'error', error: 'empty_response', text: '', durationMs };
+    }
+    const httpStatus = Number(resp.status) || (resp.ok ? 200 : 500);
+    if (!resp.ok) {
+      return {
+        ok: false,
+        httpStatus,
+        status: httpStatus === 403 ? 'blocked_403' : httpStatus === 404 ? 'not_found_404' : 'error',
+        error: `http_${httpStatus}`,
+        text: '',
+        durationMs,
+      };
+    }
+    const text = typeof resp.text === 'function' ? await resp.text() : '';
+    return { ok: true, httpStatus, status: 'ok', error: null, text: String(text || ''), durationMs };
+  } catch (err) {
+    return {
+      ok: false,
+      httpStatus: null,
+      status: 'error',
+      error: String(err?.message || 'fetch_failed').slice(0, 160),
+      text: '',
+      durationMs: Date.now() - started,
+    };
+  }
+}
+
+function buildHarvestedLeadRecord({
+  platform,
+  sourceKind,
+  vertical,
+  authorHandle,
+  authorUrl = null,
+  postUrl,
+  rawText,
+  quoteProblem,
+  whyFit,
+  searchQuery,
+  publishedAt = null,
+  referenceDate = new Date(),
+}) {
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const dbVertical = toDbGrowthVertical(vertical);
+  const dbPlatform = toDbSocialPlatform(platform);
+  const dbSourceKind = toDbSocialSourceKind(sourceKind);
+  const normalizedHandle = normalizeHandle(authorHandle);
+  const { whaleScore, leadTier, urgencyTier } = scoreSocialLead({
+    vertical: dbVertical,
+    rawText,
+    quoteProblem,
+    publishedAt,
+    referenceDate: refDate,
+  });
+  const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(
+    rawText,
+    null,
+    refDate
+  );
+  const refCode = generateRefCode();
+  const drafted = draftLeadMessages({
+    vertical: dbVertical,
+    language: 'en',
+    quoteProblem,
+    refCode,
+  });
+  const urgency = detectSocialLeadUrgency({
+    text: rawText,
+    publishedAt,
+    referenceDate: refDate,
+  });
+  const draftBase = {
+    ref_code: refCode,
+    vertical: dbVertical,
+    language: 'en',
+    platform: dbPlatform,
+    source_kind: dbSourceKind,
+    author_handle: String(authorHandle || 'poker_organizer').trim().slice(0, 120),
+    normalized_handle: normalizedHandle,
+    author_url: authorUrl ? sanitizeHttpUrl(authorUrl, 300) : null,
+    post_url: postUrl,
+    raw_text: rawText,
+    quote_problem: quoteProblem,
+    quote_wish: [],
+    quote_objection: [],
+    why_fit: whyFit,
+    whale_score: whaleScore,
+    lead_tier: leadTier,
+    urgency_tier: urgencyTier || urgency.urgencyTier,
+    event_month: eventMonth ?? null,
+    next_anniversary_remind_at: nextAnniversaryRemindAt ?? null,
+    search_query: searchQuery,
+    public_keyword_reply: drafted.publicKeywordReply,
+    outreach_message: drafted.outreachMessage,
+    prebuilt_asset_path: drafted.prebuiltAssetPath,
+  };
+  const approvalDraft = buildGovernanceSafeSocialDraft(draftBase);
+  const adminNotes = serializeSocialLeadMeta('', {
+    note: urgency.adminTag || '',
+    urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
+    approvalDraftText: approvalDraft,
+  });
+  return {
+    ...draftBase,
+    admin_notes: adminNotes,
+  };
+}
+
+export async function harvestPublicNewsOrganizerLeads({
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 4000,
+  referenceDate = new Date(),
+  queries = NEWS_ORGANIZER_HARVEST_QUERIES,
+} = {}) {
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const nowIso = refDate.toISOString();
+  const safeTimeout = Math.max(500, Math.min(10_000, Number(timeoutMs) || 4000));
+  const querySpecs = Array.isArray(queries) && queries.length > 0 ? queries : NEWS_ORGANIZER_HARVEST_QUERIES;
+
+  const providers = [
+    {
+      platform: 'google_news',
+      buildUrl: (q) =>
+        `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`,
+    },
+    {
+      platform: 'bing_news',
+      buildUrl: (q) =>
+        `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`,
+    },
+  ];
+
+  const telemetry = {
+    google_news: {
+      fetched: 0,
+      accepted: 0,
+      count: 0,
+      yield: 0,
+      httpStatus: null,
+      status: 'ok',
+      error: null,
+      durationMs: 0,
+      zeroYieldAnomaly: false,
+      lastSuccessAt: null,
+    },
+    bing_news: {
+      fetched: 0,
+      accepted: 0,
+      count: 0,
+      yield: 0,
+      httpStatus: null,
+      status: 'ok',
+      error: null,
+      durationMs: 0,
+      zeroYieldAnomaly: false,
+      lastSuccessAt: null,
+    },
+  };
+
+  const leads = [];
+  const seenKeys = new Set();
+
+  await Promise.all(
+    providers.map(async (provider) => {
+      const t0 = Date.now();
+      const results = await Promise.all(
+        querySpecs.map(async (spec) => {
+          const url = provider.buildUrl(spec.query);
+          const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
+          return { spec, meta };
+        })
+      );
+
+      let anyOk = false;
+      let any403 = false;
+      let firstError = null;
+      let lastHttpStatus = null;
+      const metric = telemetry[provider.platform];
+
+      for (const { spec, meta } of results) {
+        if (meta.httpStatus !== null) lastHttpStatus = meta.httpStatus;
+        if (meta.ok) anyOk = true;
+        else if (meta.status === 'blocked_403') any403 = true;
+        else if (meta.error && !firstError) firstError = meta.error;
+
+        const items = meta.ok && meta.text ? parsePublicFeedXmlItems(meta.text, 15) : [];
+        metric.fetched += items.length;
+
+        for (const item of items) {
+          const rawText = [item.title, item.description]
+            .filter(Boolean)
+            .join('. ')
+            .trim()
+            .slice(0, 4000);
+          if (
+            !rawText ||
+            isNonPokerHarvestNoise(rawText) ||
+            !HARVEST_GENUINE_POKER_SIGNAL_RE.test(rawText)
+          ) {
+            continue;
+          }
+          const postUrl = sanitizeHttpUrl(item.link, 500);
+          if (!postUrl) continue;
+
+          const span = extractVerbatimHarvestQuote(rawText);
+          if (!span) continue;
+          const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+          if (!quoteCheck.ok) continue;
+
+          const titleSourceMatch = /\s+-\s+([A-Za-z0-9 .&'/-]{2,50})$/.exec(item.title || '');
+          const publisherName =
+            item.author ||
+            (titleSourceMatch ? titleSourceMatch[1].trim() : '') ||
+            `${provider.platform}_${spec.defaultVertical}`;
+          const normalizedHandle = normalizeHandle(publisherName);
+          const dedupKey = `${provider.platform}|${normalizedHandle}|${postUrl}`;
+          if (seenKeys.has(dedupKey)) continue;
+          seenKeys.add(dedupKey);
+
+          const vertical = inferOrganizerHarvestVertical(rawText, spec.defaultVertical);
+          leads.push(
+            buildHarvestedLeadRecord({
+              platform: provider.platform,
+              sourceKind: 'news_event',
+              vertical,
+              authorHandle: publisherName,
+              authorUrl: item.authorUri || null,
+              postUrl,
+              rawText,
+              quoteProblem: quoteCheck.verified.problem,
+              whyFit: `${provider.platform === 'google_news' ? 'Google News' : 'Bing News'} organizer event signal for ${vertical}`,
+              searchQuery: `${provider.platform}:${spec.query}`.slice(0, 160),
+              publishedAt: item.pubDate || null,
+              referenceDate: refDate,
+            })
+          );
+          metric.accepted += 1;
+        }
+      }
+
+      metric.durationMs = Date.now() - t0;
+      metric.count = metric.accepted;
+      metric.yield = metric.accepted;
+      metric.httpStatus = lastHttpStatus;
+      metric.status = anyOk ? 'ok' : any403 ? 'blocked_403' : 'error';
+      metric.lastSuccessAt = anyOk ? nowIso : null;
+      metric.error = anyOk ? null : firstError || `${provider.platform}_unavailable`;
+      metric.zeroYieldAnomaly = metric.status !== 'ok' || metric.fetched === 0;
+    })
+  );
+
+  return {
+    ok: telemetry.google_news.status === 'ok' || telemetry.bing_news.status === 'ok',
+    leads,
+    candidates: leads,
+    telemetry,
+  };
+}
+
+export async function harvestPublicCreatorYoutubeLeads({
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 4000,
+  referenceDate = new Date(),
+  channels = CREATOR_YOUTUBE_HARVEST_CHANNELS,
+} = {}) {
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const nowIso = refDate.toISOString();
+  const safeTimeout = Math.max(500, Math.min(10_000, Number(timeoutMs) || 4000));
+  const channelList =
+    Array.isArray(channels) && channels.length > 0 ? channels : CREATOR_YOUTUBE_HARVEST_CHANNELS;
+
+  const t0 = Date.now();
+  const feedResults = await Promise.all(
+    channelList.map(async (channel) => {
+      const explicitFeedUrl = typeof channel?.feedUrl === 'string' ? channel.feedUrl.trim() : '';
+      const channelId = String(channel?.channelId || '').trim();
+      if (!explicitFeedUrl && !channelId) {
+        return {
+          channel,
+          meta: { ok: false, httpStatus: null, status: 'error', error: 'missing_channel_id', text: '', durationMs: 0 },
+        };
+      }
+      const url =
+        explicitFeedUrl ||
+        `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
+      const meta = await fetchXmlFeedSafe(fetchImpl, url, safeTimeout);
+      return { channel, meta };
+    })
+  );
+
+  const metric = {
+    fetched: 0,
+    accepted: 0,
+    count: 0,
+    yield: 0,
+    httpStatus: null,
+    status: 'ok',
+    error: null,
+    durationMs: 0,
+    zeroYieldAnomaly: false,
+    lastSuccessAt: null,
+    channelsChecked: channelList.length,
+    channelsOk: 0,
+  };
+
+  const channelStatuses = [];
+  const leads = [];
+  const seenKeys = new Set();
+  let anyOk = false;
+  let any403 = false;
+  let firstError = null;
+
+  for (const { channel, meta } of feedResults) {
+    channelStatuses.push({
+      channelId: channel?.channelId || null,
+      handle: channel?.handle || null,
+      ok: meta.ok,
+      httpStatus: meta.httpStatus,
+      status: meta.status,
+      error: meta.error,
+      durationMs: meta.durationMs,
+    });
+    if (meta.httpStatus !== null && (metric.httpStatus === null || meta.ok)) {
+      metric.httpStatus = meta.httpStatus;
+    }
+    if (meta.ok) {
+      anyOk = true;
+      metric.channelsOk += 1;
+    } else if (meta.status === 'blocked_403') {
+      any403 = true;
+    } else if (meta.error && !firstError) {
+      firstError = meta.error;
+    }
+
+    const items = meta.ok && meta.text ? parsePublicFeedXmlItems(meta.text, 6) : [];
+    metric.fetched += items.length;
+
+    for (const item of items) {
+      const rawText = [item.title, item.description]
+        .filter(Boolean)
+        .join('. ')
+        .trim()
+        .slice(0, 4000);
+      if (!rawText || isNonPokerHarvestNoise(rawText)) continue;
+      const postUrl = sanitizeHttpUrl(item.link, 500);
+      if (!postUrl) continue;
+
+      const span = extractVerbatimHarvestQuote(rawText);
+      if (!span) continue;
+      const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+      if (!quoteCheck.ok) continue;
+
+      const authorHandle = String(
+        channel?.handle || item.author || channel?.displayName || 'youtube_poker_creator'
+      )
+        .trim()
+        .slice(0, 120);
+      const normalizedHandle = normalizeHandle(authorHandle);
+      const dedupKey = `youtube|${normalizedHandle}|${postUrl}`;
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
+
+      const authorUrl =
+        sanitizeHttpUrl(
+          item.authorUri ||
+            (channel?.channelId
+              ? `https://www.youtube.com/channel/${encodeURIComponent(channel.channelId)}`
+              : ''),
+          300
+        ) || null;
+
+      leads.push(
+        buildHarvestedLeadRecord({
+          platform: 'youtube',
+          sourceKind: 'streamer_directory',
+          vertical: 'creators',
+          authorHandle,
+          authorUrl,
+          postUrl,
+          rawText,
+          quoteProblem: quoteCheck.verified.problem,
+          whyFit: `Public YouTube poker creator upload (${channel?.displayName || authorHandle}) eligible for viewer freeroll & stream blind clock partnership`,
+          searchQuery: `youtube_atom:${channel?.channelId || authorHandle}`.slice(0, 160),
+          publishedAt: item.pubDate || null,
+          referenceDate: refDate,
+        })
+      );
+      metric.accepted += 1;
+    }
+  }
+
+  metric.durationMs = Date.now() - t0;
+  metric.count = metric.accepted;
+  metric.yield = metric.accepted;
+  metric.status = anyOk ? 'ok' : any403 ? 'blocked_403' : 'error';
+  metric.lastSuccessAt = anyOk ? nowIso : null;
+  metric.error = anyOk ? null : firstError || 'youtube_feeds_unavailable';
+  metric.zeroYieldAnomaly = metric.status !== 'ok' || metric.fetched === 0;
+
+  return {
+    ok: anyOk,
+    leads,
+    candidates: leads,
+    channelStatuses,
+    telemetry: metric,
   };
 }

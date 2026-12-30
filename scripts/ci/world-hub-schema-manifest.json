@@ -6390,6 +6390,7 @@
         "sms_opt_in",
         "source_ref_code",
         "state",
+        "step1_recovery_sent_at",
         "step_completed",
         "table_code",
         "table_count",
@@ -6400,6 +6401,8 @@
         "utm_content",
         "utm_medium",
         "utm_source",
+        "vendor_rfp_matched_at",
+        "vendor_rfp_requested",
         "vertical",
         "whale_score"
       ]
@@ -6517,6 +6520,7 @@
         "host_lead_id",
         "is_paused",
         "is_public_league",
+        "last_recap_at",
         "league_city",
         "league_state",
         "level_started_at",
@@ -6528,6 +6532,7 @@
         "qualifying_spots",
         "rebuy_count",
         "remaining_seconds",
+        "rescue_announced_at",
         "seat_assignments",
         "sponsor_banners",
         "table_code",

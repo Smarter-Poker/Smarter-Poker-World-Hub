@@ -42,7 +42,7 @@ import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/pu
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 const TRACKED_NON_DIRECT_SURFACES = new Set(['qr_tent', 'tv_bug', 'obs_overlay', 'brag_card']);
 
@@ -343,9 +343,20 @@ function sanitizePublicLiveClock(clockRow, hostLead = null) {
   const clonedRow = { ...clockRow };
   delete clonedRow.host_pin_hash;
   delete clonedRow.assistant_pin_hash;
+  delete clonedRow.host_lead_id;
+
+  const rescueUrl = clonedRow.club_arena_rescue_url ?? null;
+  const rescueAnnouncedAt = clonedRow.rescue_announced_at ?? null;
+  const lastRecapAt = clonedRow.last_recap_at ?? null;
 
   return {
     ...clonedRow,
+    club_arena_rescue_url: rescueUrl,
+    clubArenaRescueUrl: rescueUrl,
+    rescue_announced_at: rescueAnnouncedAt,
+    rescueAnnouncedAt,
+    last_recap_at: lastRecapAt,
+    lastRecapAt,
     rebuy_count: publicMeta.rebuy_count,
     payout_structure: cleanPayouts,
     metadata: publicMeta,
@@ -360,6 +371,9 @@ function buildClockExtraFields(safeClock, sponsorSlots = []) {
     cashStakesLabel: safeClock?.cash_stakes_label || null,
     rebuyCount: safeClock?.rebuy_count ?? 0,
     bountyAmountDollars: safeClock?.bounty_amount_dollars ?? 0,
+    clubArenaRescueUrl: safeClock?.club_arena_rescue_url || null,
+    rescueAnnouncedAt: safeClock?.rescue_announced_at || null,
+    lastRecapAt: safeClock?.last_recap_at || null,
     seatAssignments: Array.isArray(safeClock?.seat_assignments) ? safeClock.seat_assignments : [],
     cashLedger: Array.isArray(safeClock?.cash_ledger) ? safeClock.cash_ledger : [],
     sponsorBanners: Array.isArray(safeClock?.sponsor_banners) ? safeClock.sponsor_banners : [],

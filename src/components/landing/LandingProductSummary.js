@@ -390,6 +390,18 @@ export default function LandingProductSummary() {
         <Link href="/poker-rooms/comps-and-tipping-guide" style={styles.inlineLink}>
           Casino Comps &amp; Tipping
         </Link>
+        {' '}
+        <Link href="/start/hub?utm_source=world_hub_nav&utm_medium=global_footer" style={styles.inlineLink}>
+          Host A Poker Night (Free Clock &amp; Gala Kit)
+        </Link>
+        {' '}
+        <Link href="/charity" style={styles.inlineLink}>
+          Charity Poker
+        </Link>
+        {' '}
+        <Link href="/leagues" style={styles.inlineLink}>
+          Poker Leagues
+        </Link>
       </p>
     </section>
   );

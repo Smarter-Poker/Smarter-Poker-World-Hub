@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 
 import SEOHead from '../src/components/seo/SEOHead';
+import GrowthContextualSeoBridge from '../src/components/growth/GrowthContextualSeoBridge';
+import CompareGrowthBridgeSection from '../src/components/compare/CompareGrowthBridgeSection';
 
 // Dynamic import to avoid SSR issues with Phaser
 const PokerGame = dynamic(
@@ -78,7 +80,7 @@ function PokerRoomDemoBody() {
  */
 export default function PokerRoomDemo() {
   return (
-    <>
+    <div style={{ background: '#060d1a', minHeight: '100vh' }}>
       <SEOHead
         title="Poker Room Demo"
         description="An Internal Demo Of The Poker Room Table Surface, Kept For Development Rather Than For Reading."
@@ -86,6 +88,15 @@ export default function PokerRoomDemo() {
         noindex
       />
       <PokerRoomDemoBody />
-    </>
+      <div style={{ maxWidth: 980, margin: '0 auto', padding: '16px 18px 48px' }}>
+        <CompareGrowthBridgeSection
+          vertical="poker_clubs"
+          slug="poker-room-demo"
+          title="Poker Room & Club Commander Floor Suite"
+          utmMedium="tool_bridge"
+          bridgeComponent={GrowthContextualSeoBridge}
+        />
+      </div>
+    </div>
   );
 }

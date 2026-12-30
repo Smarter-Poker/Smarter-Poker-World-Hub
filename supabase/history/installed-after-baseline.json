@@ -3643,6 +3643,12 @@
       "sha256": "72f893a2aa9a416e34cbe78faf54484b90788ccd72a852004005960b70b08d83",
       "installedVersion": "20261230014914",
       "installedName": "pnm_verified_room_closures_and_event_hours"
+    },
+    {
+      "path": "supabase/migrations/20261230052657_poker_growth_lead_engine_phase9.sql",
+      "sha256": "f0d270897fd25ea04d4c06ede31c35a20e0e64f018092e5f60d59f818df4d29b",
+      "installedVersion": "20261230052657",
+      "installedName": "poker_growth_lead_engine_phase9"
     }
   ]
 }

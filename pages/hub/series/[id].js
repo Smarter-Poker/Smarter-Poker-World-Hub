@@ -23,6 +23,7 @@ import {
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
+import SeriesOrganizerCrewBridge from '../../../src/components/poker-series/SeriesOrganizerCrewBridge';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
@@ -2229,6 +2230,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             </div>
           )}
         </PokerNearMePanelShell>
+        <div style={{ maxWidth: 900, margin: '0 auto' }}>
+          <SeriesOrganizerCrewBridge />
+        </div>
         <SeriesStopDossierPanel
           record={series || seoSeries}
           eventCount={events.length}

@@ -44,6 +44,7 @@ import {
   draftLeadMessages,
   generateRefCode,
   isAgilePlanningPokerNoise,
+  isNonPokerHarvestNoise,
   isSyntheticOrInternalLeadContact,
   matchCommentKeyword,
   normalizeGrowthLang,
@@ -63,6 +64,7 @@ import { OWNER_USER_ID } from '../../../src/lib/acquisition/ownerNewUserAlert.mj
 import {
   buildClosedLoopRoiLeaderboard,
   computeWhaleSlaEscalations,
+  loadUnifiedFirstPartyB2BPipeline,
   runHourlyPublicLeadHarvesterAndDigest,
   runMorningGrowthOutreachPlaybook,
   sendDirectGrowthLeadFollowup,
@@ -188,8 +190,9 @@ function enrichRowWithLocalMarketProof(row, marketIndex) {
 
 const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'growth-lead-harvester',
-  'growth-morning-playbook',
   'growth-event-reminders',
+  'growth-morning-playbook',
+  'growth-lead-ingest',
   'live-reminders',
 ]);
 
@@ -1080,6 +1083,27 @@ async function handler(req, res) {
         () => []
       );
 
+      const unifiedB2BPipelinePromise = loadUnifiedFirstPartyB2BPipeline(adm, {
+        limitPerTable: 25,
+      }).catch(() => ({
+        commanderLeads: [],
+        onboardingLeads: [],
+        dealerMarketplace: [],
+        equipmentRentals: [],
+        homeGroups: [],
+        activeVendorRfps: [],
+        vendorRfps: [],
+        counts: {
+          commanderLeads: 0,
+          onboardingLeads: 0,
+          dealerMarketplace: 0,
+          equipmentRentals: 0,
+          homeGroups: 0,
+          activeVendorRfps: 0,
+        },
+        totalCount: 0,
+      }));
+
       const marketIndexPromise = loadGroupedMarketVenuesIndex(adm);
 
       const [
@@ -1097,13 +1121,14 @@ async function handler(req, res) {
         commentDmReceiptsRes,
         cronHealthRes,
         b2bOpportunities,
+        unifiedB2BPipeline,
         marketVenuesIndex,
       ] = await Promise.all([
         q,
         adm
           .from('growth_captured_leads')
           .select(
-            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, utm_content, receipt_sent_at, triage_status, whale_score, tool_config, created_at'
+            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, step1_recovery_sent_at, vendor_rfp_requested, vendor_rfp_matched_at, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, utm_content, receipt_sent_at, triage_status, whale_score, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(250),
@@ -1123,6 +1148,7 @@ async function handler(req, res) {
         commentDmReceiptsPromise,
         cronHealthPromise,
         b2bOpportunitiesPromise,
+        unifiedB2BPipelinePromise,
         marketIndexPromise,
       ]);
 
@@ -1306,10 +1332,17 @@ async function handler(req, res) {
         hackernews: 0,
         rss_feed: 0,
         reddit: 0,
+        google_news: 0,
+        bing_news: 0,
+        youtube_creators: 0,
       };
       for (const l of leads) {
         if (!l?.created_at || l.created_at < since24hIso) continue;
-        if (l.source_kind === 'rss_feed') social24hBySource.rss_feed += 1;
+        if (l.platform === 'google_news') social24hBySource.google_news += 1;
+        else if (l.platform === 'bing_news') social24hBySource.bing_news += 1;
+        else if (l.platform === 'youtube' && l.source_kind === 'streamer_directory') {
+          social24hBySource.youtube_creators += 1;
+        } else if (l.source_kind === 'rss_feed') social24hBySource.rss_feed += 1;
         else if (l.platform === 'app_store') social24hBySource.app_store += 1;
         else if (l.platform === 'stackexchange') social24hBySource.stackexchange += 1;
         else if (l.platform === 'hackernews') social24hBySource.hackernews += 1;
@@ -1320,7 +1353,16 @@ async function handler(req, res) {
           ? harvesterMeta.sourceTelemetry
           : null;
       const enrichedSources = {};
-      for (const srcKey of ['app_store', 'stackexchange', 'hackernews', 'rss_feed', 'reddit']) {
+      for (const srcKey of [
+        'app_store',
+        'stackexchange',
+        'hackernews',
+        'rss_feed',
+        'reddit',
+        'google_news',
+        'bing_news',
+        'youtube_creators',
+      ]) {
         const prev = rawSourceMeta?.[srcKey] && typeof rawSourceMeta[srcKey] === 'object'
           ? rawSourceMeta[srcKey]
           : {};
@@ -1461,6 +1503,7 @@ async function handler(req, res) {
         venueDemand: demand,
         orphanedVenues,
         b2bOpportunities,
+        unifiedB2BPipeline,
         cronHealth,
         cronHealthByJob,
         harvesterTelemetry,
@@ -1746,6 +1789,112 @@ async function handler(req, res) {
         });
       }
 
+      if (body.action === 'mark_social_outreach_sent') {
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) {
+          return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        }
+        const leadId = String(body.leadId || body.id || '').trim();
+        if (!UUID_RE.test(leadId)) {
+          return res.status(400).json({ error: 'Valid Lead UUID Is Required.' });
+        }
+        const explicitTable =
+          body.leadTable === 'captured' || body.targetTable === 'growth_captured_leads'
+            ? 'captured'
+            : body.leadTable === 'social' || body.targetTable === 'growth_social_leads'
+              ? 'social'
+              : null;
+        const nowIso = new Date().toISOString();
+
+        if (explicitTable !== 'captured') {
+          const { data: socRows, error: socReadErr } = await adm
+            .from('growth_social_leads')
+            .select('id, status, admin_notes')
+            .eq('id', leadId)
+            .limit(1);
+          const socRow = !socReadErr && Array.isArray(socRows) ? socRows[0] : socRows;
+          if (socRow) {
+            const nextNotes = serializeSocialLeadMeta(socRow.admin_notes, {
+              triageStatus: 'contacted',
+              ...(typeof body.note === 'string' && body.note.trim()
+                ? { note: body.note.trim().slice(0, 1000) }
+                : {}),
+            });
+            const { data: updatedSocRows, error: updSocErr } = await adm
+              .from('growth_social_leads')
+              .update({
+                status: 'messaged',
+                messaged_at: nowIso,
+                admin_notes: nextNotes,
+                updated_at: nowIso,
+              })
+              .eq('id', leadId)
+              .select('*')
+              .limit(1);
+            const updatedSoc = Array.isArray(updatedSocRows) ? updatedSocRows[0] : updatedSocRows;
+            if (updSocErr || !updatedSoc) {
+              return res.status(500).json({ error: 'Failed To Mark Social Outreach As Sent.' });
+            }
+            return res.status(200).json({
+              ok: true,
+              action: 'mark_social_outreach_sent',
+              leadTable: 'social',
+              leadId,
+              status: 'messaged',
+              triageStatus: 'contacted',
+              messagedAt: nowIso,
+              lead: projectSocialLeadRow(updatedSoc),
+            });
+          }
+          if (explicitTable === 'social') {
+            return res.status(404).json({ error: 'Social Lead Not Found.' });
+          }
+        }
+
+        const { data: capRows, error: capReadErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, triage_status, tool_config')
+          .eq('id', leadId)
+          .limit(1);
+        const capRow = !capReadErr && Array.isArray(capRows) ? capRows[0] : capRows;
+        if (capReadErr || !capRow) {
+          return res.status(404).json({ error: 'Lead Not Found.' });
+        }
+        const existingTc =
+          capRow.tool_config && typeof capRow.tool_config === 'object' && !Array.isArray(capRow.tool_config)
+            ? capRow.tool_config
+            : {};
+        const nextTc = {
+          ...existingTc,
+          triageStatus: 'contacted',
+          outreachMarkedAt: nowIso,
+        };
+        const { data: updatedCapRows, error: updCapErr } = await adm
+          .from('growth_captured_leads')
+          .update({
+            triage_status: 'contacted',
+            tool_config: nextTc,
+            updated_at: nowIso,
+          })
+          .eq('id', leadId)
+          .select('*')
+          .limit(1);
+        const updatedCap = Array.isArray(updatedCapRows) ? updatedCapRows[0] : updatedCapRows;
+        if (updCapErr || !updatedCap) {
+          return res.status(500).json({ error: 'Failed To Mark Captured Lead Contacted.' });
+        }
+        return res.status(200).json({
+          ok: true,
+          action: 'mark_social_outreach_sent',
+          leadTable: 'captured',
+          leadId,
+          status: 'contacted',
+          triageStatus: 'contacted',
+          messagedAt: nowIso,
+          lead: projectCapturedLeadRow(updatedCap),
+        });
+      }
+
       if (body.action === 'triage_lead') {
         const leadTable =
           body.leadTable === 'social' || body.targetTable === 'growth_social_leads'
@@ -1978,8 +2127,8 @@ async function handler(req, res) {
           rejected.push({ index: idx, reason: 'Missing rawText, valid http(s) postUrl, or authorHandle' });
           continue;
         }
-        if (isAgilePlanningPokerNoise(rawText)) {
-          rejected.push({ index: idx, authorHandle, reason: 'Rejected Agile planning poker / Scrum estimation noise' });
+        if (isAgilePlanningPokerNoise(rawText) || isNonPokerHarvestNoise(rawText)) {
+          rejected.push({ index: idx, authorHandle, reason: 'Rejected non-poker noise (Agile planning poker, music lyrics, or slot blotter)' });
           continue;
         }
 
@@ -2135,8 +2284,106 @@ async function handler(req, res) {
       });
     }
 
-    // ── PATCH: Update Status, Notes, Or Add Do-Not-Contact Suppression ──
+    // ── PATCH: Update Status, Notes, Mark Outreach Sent, Or Add Do-Not-Contact Suppression ──
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+    if (body.action === 'mark_social_outreach_sent') {
+      const mfaGate = await ensureWriteSecondFactor(req, gate);
+      if (!mfaGate.ok) {
+        return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+      }
+      const patchLeadId = String(body.leadId || body.id || '').trim();
+      if (!UUID_RE.test(patchLeadId)) {
+        return res.status(400).json({ error: 'Valid Lead UUID Is Required.' });
+      }
+      const explicitTable =
+        body.leadTable === 'captured' || body.targetTable === 'growth_captured_leads'
+          ? 'captured'
+          : body.leadTable === 'social' || body.targetTable === 'growth_social_leads'
+            ? 'social'
+            : null;
+      const nowIso = new Date().toISOString();
+
+      if (explicitTable !== 'captured') {
+        const { data: socRows, error: socReadErr } = await adm
+          .from('growth_social_leads')
+          .select('id, status, admin_notes')
+          .eq('id', patchLeadId)
+          .limit(1);
+        const socRow = !socReadErr && Array.isArray(socRows) ? socRows[0] : socRows;
+        if (socRow) {
+          const nextNotes = serializeSocialLeadMeta(socRow.admin_notes, {
+            triageStatus: 'contacted',
+            ...(typeof body.note === 'string' && body.note.trim()
+              ? { note: body.note.trim().slice(0, 1000) }
+              : {}),
+          });
+          const { data: updatedSocRows, error: updSocErr } = await adm
+            .from('growth_social_leads')
+            .update({
+              status: 'messaged',
+              messaged_at: nowIso,
+              admin_notes: nextNotes,
+              updated_at: nowIso,
+            })
+            .eq('id', patchLeadId)
+            .select('*')
+            .limit(1);
+          const updatedSoc = Array.isArray(updatedSocRows) ? updatedSocRows[0] : updatedSocRows;
+          if (updSocErr || !updatedSoc) {
+            return res.status(500).json({ error: 'Failed To Mark Social Outreach As Sent.' });
+          }
+          return res.status(200).json({
+            ok: true,
+            action: 'mark_social_outreach_sent',
+            leadTable: 'social',
+            leadId: patchLeadId,
+            status: 'messaged',
+            triageStatus: 'contacted',
+            messagedAt: nowIso,
+            lead: projectSocialLeadRow(updatedSoc),
+          });
+        }
+        if (explicitTable === 'social') {
+          return res.status(404).json({ error: 'Social Lead Not Found.' });
+        }
+      }
+
+      const { data: capRows, error: capReadErr } = await adm
+        .from('growth_captured_leads')
+        .select('id, triage_status, tool_config')
+        .eq('id', patchLeadId)
+        .limit(1);
+      const capRow = !capReadErr && Array.isArray(capRows) ? capRows[0] : capRows;
+      if (capReadErr || !capRow) {
+        return res.status(404).json({ error: 'Lead Not Found.' });
+      }
+      const existingTc =
+        capRow.tool_config && typeof capRow.tool_config === 'object' && !Array.isArray(capRow.tool_config)
+          ? capRow.tool_config
+          : {};
+      const nextTc = { ...existingTc, triageStatus: 'contacted', outreachMarkedAt: nowIso };
+      const { data: updatedCapRows, error: updCapErr } = await adm
+        .from('growth_captured_leads')
+        .update({ triage_status: 'contacted', tool_config: nextTc, updated_at: nowIso })
+        .eq('id', patchLeadId)
+        .select('*')
+        .limit(1);
+      const updatedCap = Array.isArray(updatedCapRows) ? updatedCapRows[0] : updatedCapRows;
+      if (updCapErr || !updatedCap) {
+        return res.status(500).json({ error: 'Failed To Mark Captured Lead Contacted.' });
+      }
+      return res.status(200).json({
+        ok: true,
+        action: 'mark_social_outreach_sent',
+        leadTable: 'captured',
+        leadId: patchLeadId,
+        status: 'contacted',
+        triageStatus: 'contacted',
+        messagedAt: nowIso,
+        lead: projectCapturedLeadRow(updatedCap),
+      });
+    }
 
     if (body.action === 'suppress') {
       const sType = ['email', 'phone', 'handle'].includes(body.suppressionType)

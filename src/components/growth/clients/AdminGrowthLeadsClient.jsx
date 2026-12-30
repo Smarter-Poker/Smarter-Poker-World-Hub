@@ -387,6 +387,13 @@ const CANONICAL_CRON_JOBS = [
     title: 'Hourly Lead Harvester',
   },
   {
+    key: 'growth-event-reminders',
+    camelKey: 'growthEventReminders',
+    shortKey: 'eventReminders',
+    label: 'growth-event-reminders',
+    title: 'Event Lifecycle Reminders',
+  },
+  {
     key: 'growth-morning-playbook',
     camelKey: 'growthMorningPlaybook',
     shortKey: 'morningPlaybook',
@@ -394,11 +401,11 @@ const CANONICAL_CRON_JOBS = [
     title: 'Morning Playbook Digest',
   },
   {
-    key: 'growth-event-reminders',
-    camelKey: 'growthEventReminders',
-    shortKey: 'eventReminders',
-    label: 'growth-event-reminders',
-    title: 'Event Lifecycle Reminders',
+    key: 'growth-lead-ingest',
+    camelKey: 'growthLeadIngest',
+    shortKey: 'leadIngest',
+    label: 'growth-lead-ingest',
+    title: 'Inbound Lead Ingest',
   },
 ];
 
@@ -406,6 +413,9 @@ const CANONICAL_HARVESTER_SOURCES = [
   { key: 'app_store', label: 'App Store (app_store)' },
   { key: 'stackexchange', label: 'StackExchange (stackexchange)' },
   { key: 'hackernews', label: 'Hacker News (hackernews)' },
+  { key: 'google_news', label: 'Google News (google_news)' },
+  { key: 'bing_news', label: 'Bing News (bing_news)' },
+  { key: 'youtube_creators', label: 'YouTube Creators (youtube_creators)' },
   { key: 'rss_feed', label: 'Poker RSS (rss_feed)' },
   { key: 'reddit', label: 'Reddit Public (reddit)' },
 ];
@@ -446,13 +456,80 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
       entry && typeof entry === 'object' && typeof entry.status === 'string' && entry.status.trim()
         ? entry.status.trim()
         : statusInfo.label;
+    const rawCounters =
+      entry && typeof entry === 'object'
+        ? (entry.metadata && typeof entry.metadata === 'object' && entry.metadata) ||
+          (entry.counters && typeof entry.counters === 'object' && entry.counters) ||
+          (entry.deliveryCounters && typeof entry.deliveryCounters === 'object' && entry.deliveryCounters) ||
+          (entry.metrics && typeof entry.metrics === 'object' && entry.metrics) ||
+          entry
+        : null;
+    const counterBadges = [];
+    if (rawCounters && typeof rawCounters === 'object') {
+      const lifecycleEmailsTotal =
+        Number.isFinite(Number(rawCounters.rollcallEmailsSent)) ||
+        Number.isFinite(Number(rawCounters.recapEmailsSent))
+          ? Number(rawCounters.rollcallEmailsSent || 0) +
+            Number(rawCounters.recapEmailsSent || 0) +
+            Number(rawCounters.nurtureD2EmailsSent || 0) +
+            Number(rawCounters.nurtureD7EmailsSent || 0) +
+            Number(rawCounters.guestRecapEmailsSent || 0)
+          : undefined;
+      const candidatePairs = [
+        ['harvested', rawCounters.harvested ?? rawCounters.harvestedCount ?? rawCounters.upsertedCount],
+        [
+          'sent',
+          rawCounters.sent ??
+            rawCounters.delivered ??
+            rawCounters.remindersSent ??
+            rawCounters.emailsSent ??
+            lifecycleEmailsTotal,
+        ],
+        ['sms', rawCounters.smsSent ?? rawCounters.sms_sent ?? rawCounters.rollcallSmsSent],
+        ['ingested', rawCounters.ingested ?? rawCounters.ingestedCount ?? rawCounters.processed],
+        [
+          'recovered',
+          rawCounters.step1RecoveryNudgesSent ??
+            rawCounters.step1Recovered ??
+            rawCounters.recoveredCount,
+        ],
+        ['whales', rawCounters.topWhalesCount],
+        ['sla', rawCounters.slaOverdueCount],
+        ['b2b', rawCounters.unifiedB2BTotalCount],
+      ];
+      for (const [cKey, cVal] of candidatePairs) {
+        if (cVal !== undefined && cVal !== null && Number.isFinite(Number(cVal))) {
+          counterBadges.push(`${cKey}: ${Number(cVal)}`);
+        }
+      }
+    }
     return {
       ...spec,
       ready: statusInfo.ready,
       statusLabel: statusText.charAt(0).toUpperCase() + statusText.slice(1),
       lastRunAt: lastRunRaw,
+      counterSummary: counterBadges.slice(0, 3).join(' · '),
     };
   });
+}
+
+function appendManualOutreachUtms(rawDraft, lead) {
+  const baseText = String(rawDraft || '').trim();
+  if (!baseText) return '';
+  const platform = String(lead?.platform || 'web').trim().toLowerCase() || 'web';
+  const refCode = String(
+    lead?.ref_code || lead?.refCode || lead?.referral_code || ''
+  ).trim();
+  return baseText.replace(
+    /(https?:\/\/smarter\.poker\/start\/[^\s)]+|\/start\/[^\s)]+)/gi,
+    (matchedUrl) => {
+      if (/utm_medium=manual_outreach/i.test(matchedUrl)) return matchedUrl;
+      const sep = matchedUrl.includes('?') ? '&' : '?';
+      const hasRef = /[?&]ref=/i.test(matchedUrl);
+      const refSuffix = refCode && !hasRef ? `&ref=${encodeURIComponent(refCode)}` : '';
+      return `${matchedUrl}${sep}utm_source=${encodeURIComponent(platform)}&utm_medium=manual_outreach${refSuffix}`;
+    }
+  );
 }
 
 function normalizeHarvesterTelemetryRows(rawTelemetry) {
@@ -748,6 +825,7 @@ export default function AdminGrowthLeadsConsole() {
   const [harvesterTelemetry, setHarvesterTelemetry] = useState(null);
   const [slaEscalations, setSlaEscalations] = useState([]);
   const [b2bOpportunities, setB2bOpportunities] = useState(null);
+  const [unifiedB2BPipeline, setUnifiedB2BPipeline] = useState(null);
   const [attributionMatrix, setAttributionMatrix] = useState(null);
   const [cronDryRunPreview, setCronDryRunPreview] = useState(false);
   const [cronTriggerBusy, setCronTriggerBusy] = useState('');
@@ -954,6 +1032,7 @@ export default function AdminGrowthLeadsConsole() {
       setHarvesterTelemetry(json.harvesterTelemetry ?? null);
       setSlaEscalations(Array.isArray(json.slaEscalations) ? json.slaEscalations : []);
       setB2bOpportunities(json.b2bOpportunities ?? null);
+      setUnifiedB2BPipeline(json.unifiedB2BPipeline ?? json.unified_b2b_pipeline ?? null);
       setAttributionMatrix(
         json.attributionMatrix && typeof json.attributionMatrix === 'object'
           ? json.attributionMatrix
@@ -1220,6 +1299,61 @@ export default function AdminGrowthLeadsConsole() {
       setFeedback({ type: 'ok', text: `Lead Marked As ${nextStatus.toUpperCase()}.` });
     } catch (err) {
       setFeedback({ type: 'error', text: err?.message || 'Network Error Updating Lead.' });
+    } finally {
+      setBusyLeadIds((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      });
+    }
+  };
+
+  const handleOneClickSocialOutreach = async (lead, preferredDraft = '') => {
+    if (!lead?.id) return;
+    const leadId = lead.id;
+    const fallbackPath = lead.prebuilt_asset_path || '/start/hub';
+    const baseDraft =
+      preferredDraft ||
+      lead.approval_draft_text ||
+      lead.outreach_message ||
+      lead.public_keyword_reply ||
+      `Disclosure: I Work On The Smarter.Poker Team. Here Is A Zero-Cost Browser Blind Clock And Seat Waitlist Setup: https://smarter.poker${fallbackPath}`;
+    const taggedDraft = appendManualOutreachUtms(baseDraft, lead);
+    handleCopy(`oneclick-${leadId}`, taggedDraft, 'Disclosure Outreach Reply');
+
+    const postHref = safeExternalUrl(lead.post_url);
+    if (postHref && typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(postHref, '_blank', 'noopener,noreferrer');
+    }
+
+    setBusyLeadIds((prev) => ({ ...prev, [leadId]: true }));
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: leadId,
+          action: 'mark_social_outreach_sent',
+          status: 'messaged',
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setLeads((prev) =>
+          prev.map((item) =>
+            item.id === leadId
+              ? { ...item, status: 'messaged', ...(json.lead && typeof json.lead === 'object' ? json.lead : {}) }
+              : item
+          )
+        );
+        setFeedback({
+          type: 'ok',
+          text: `Copied Outreach Reply, Opened Thread, And Marked @${lead.author_handle} Contacted.`,
+        });
+      }
+    } catch {
+      /* non-fatal after clipboard copy & tab open */
     } finally {
       setBusyLeadIds((prev) => {
         const next = { ...prev };
@@ -2196,6 +2330,115 @@ export default function AdminGrowthLeadsConsole() {
     return [...venueItems, ...seriesItems];
   }, [b2bOpportunities]);
 
+  const resolvedUnifiedPipeline = useMemo(() => {
+    const raw = unifiedB2BPipeline && typeof unifiedB2BPipeline === 'object' ? unifiedB2BPipeline : {};
+    const countOf = (val, fallback = 0) => {
+      if (Array.isArray(val)) return val.length;
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+      if (val && typeof val === 'object') {
+        const n = Number(val.count ?? val.total ?? val.active ?? val.items?.length ?? 0);
+        if (Number.isFinite(n)) return n;
+      }
+      return fallback;
+    };
+    const rfpFallbackRows = capturedLeads.filter(
+      (r) =>
+        Boolean(r?.vendor_rfp_requested) ||
+        Boolean(r?.vendorRfpRequested) ||
+        Boolean(r?.tool_config?.requestVendorRfp)
+    );
+    const commanderFallback = capturedLeads.filter((r) => r?.vertical === 'poker_clubs').length;
+    const vendorFallback = capturedLeads.filter((r) => r?.vertical === 'casino_vendors').length;
+    const homeFallback = capturedLeads.filter((r) => r?.vertical === 'home_games').length;
+    const dealerFallback = capturedLeads.filter(
+      (r) => r?.role_type === 'dealer_ambassador' || Boolean(r?.dealer_referral_code)
+    ).length;
+
+    const buckets = [
+      {
+        key: 'commander',
+        label: 'Commander Leads',
+        count: countOf(raw.commanderLeads ?? raw.commander_leads ?? raw.commander, commanderFallback),
+        accent: '#38bdf8',
+      },
+      {
+        key: 'onboarding',
+        label: 'Onboarding Leads',
+        count: countOf(
+          raw.onboardingLeads ?? raw.onboarding_leads ?? raw.onboarding,
+          orphanedVenues.length
+        ),
+        accent: '#10b981',
+      },
+      {
+        key: 'dealers',
+        label: 'Dealer Marketplace',
+        count: countOf(
+          raw.dealerMarketplace ?? raw.dealer_marketplace ?? raw.dealers,
+          dealerFallback
+        ),
+        accent: '#38bdf8',
+      },
+      {
+        key: 'equipment',
+        label: 'Equipment Rentals',
+        count: countOf(
+          raw.equipmentRentals ?? raw.equipment_rentals ?? raw.casinoVendors,
+          vendorFallback
+        ),
+        accent: '#10b981',
+      },
+      {
+        key: 'home_groups',
+        label: 'Home Groups',
+        count: countOf(raw.homeGroups ?? raw.home_groups ?? raw.homeGames, homeFallback),
+        accent: '#f8fafc',
+      },
+      {
+        key: 'charity_rfps',
+        label: 'Active Charity Vendor RFPs',
+        count: countOf(
+          raw.charityVendorRfps ??
+            raw.activeCharityVendorRfps ??
+            raw.charity_vendor_rfps ??
+            raw.vendorRfps,
+          rfpFallbackRows.length
+        ),
+        accent: '#10b981',
+      },
+    ];
+
+    const rfpItemsRaw = Array.isArray(raw.charityVendorRfps)
+      ? raw.charityVendorRfps
+      : Array.isArray(raw.activeCharityVendorRfps)
+        ? raw.activeCharityVendorRfps
+        : Array.isArray(raw.vendorRfps)
+          ? raw.vendorRfps
+          : rfpFallbackRows;
+
+    const activeRfps = rfpItemsRaw.slice(0, 8).map((item, idx) => ({
+      id: item.id || `rfp-${idx}`,
+      org:
+        item.organizationName ||
+        item.organization_name ||
+        item.displayName ||
+        item.display_name ||
+        'Verified Nonprofit Gala',
+      location: [item.city, item.state].filter(Boolean).join(', ') || 'US',
+      tables:
+        Number(
+          item.tablesNeeded ??
+            item.table_count ??
+            item.tool_config?.rfpTablesCount ??
+            item.toolConfig?.rfpTablesCount ??
+            6
+        ) || 6,
+      matched: Boolean(item.vendor_rfp_matched_at || item.vendorRfpMatchedAt || item.matched),
+    }));
+
+    return { buckets, activeRfps };
+  }, [unifiedB2BPipeline, capturedLeads, orphanedVenues.length]);
+
   const resolvedAttributionMatrix = useMemo(() => {
     const am = attributionMatrix && typeof attributionMatrix === 'object' ? attributionMatrix : {};
     const apiReels = normalizeAttributionBucketRows(am.reels, 'reel');
@@ -2448,9 +2691,11 @@ export default function AdminGrowthLeadsConsole() {
             {cronHealthPills.map((job) => (
               <div
                 key={job.key}
+                data-testid={`cron-health-pill-${job.key}`}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   gap: 8,
                   background: '#06101e',
                   border: '1px solid #1e3a5f',
@@ -2467,6 +2712,11 @@ export default function AdminGrowthLeadsConsole() {
                 <span style={job.ready ? S.channelReadyPill : S.channelStandbyPill}>
                   {job.statusLabel}
                 </span>
+                {job.counterSummary ? (
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8' }}>
+                    {job.counterSummary}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
@@ -3010,6 +3260,62 @@ export default function AdminGrowthLeadsConsole() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* PHASE 9 (#13): UNIFIED FIRST-PARTY B2B & MARKETPLACE PIPELINE */}
+        <section
+          aria-label="Unified First-Party B2B And Marketplace Pipeline"
+          data-testid="unified-b2b-marketplace-pipeline"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>
+              Unified First-Party B2B &amp; Marketplace Pipeline
+            </span>
+            <span style={S.cohortSubHint}>
+              Commander, Venue Onboarding, Certified Dealers, Equipment Rentals, Home Groups &amp; Charity Vendor RFPs
+            </span>
+          </div>
+          <div style={S.cohortGrid}>
+            {resolvedUnifiedPipeline.buckets.map((b) => (
+              <div key={b.key} style={S.cohortCell}>
+                <div style={S.cohortLabel}>{b.label}</div>
+                <div style={{ ...S.cohortValue, color: b.accent }}>{String(b.count)}</div>
+              </div>
+            ))}
+          </div>
+          {resolvedUnifiedPipeline.activeRfps.length > 0 ? (
+            <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                Active Charity Gala Table &amp; Dealer RFPs
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
+                {resolvedUnifiedPipeline.activeRfps.map((rfp) => (
+                  <div
+                    key={rfp.id}
+                    style={{
+                      background: '#06101e',
+                      border: '1px solid rgba(16, 185, 129, 0.38)',
+                      padding: '8px 12px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 800, color: '#f8fafc' }}>{rfp.org}</div>
+                      <div style={{ color: '#94a3b8' }}>{`${rfp.location} · ${rfp.tables} Tables`}</div>
+                    </div>
+                    <span style={rfp.matched ? S.channelReadyPill : S.channelStandbyPill}>
+                      {rfp.matched ? 'Vendor Matched' : 'Matching'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </section>
 
         {/* PHASE 8: FIRST-PARTY B2B VENUE & UPCOMING SERIES OPPORTUNITIES (#9) */}
@@ -3610,6 +3916,23 @@ export default function AdminGrowthLeadsConsole() {
 
                       {/* Action Buttons */}
                       <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleOneClickSocialOutreach(
+                              lead,
+                              lead.approval_draft_text || dmVal || keywordReplyVal
+                            )
+                          }
+                          data-testid={`one-click-social-outreach-${lead.id}`}
+                          style={S.btnEmerald}
+                        >
+                          {copiedKey === `oneclick-${lead.id}`
+                            ? 'Copied + Thread Opened + Contacted!'
+                            : 'Copy Reply + Open Thread + Mark Contacted'}
+                        </button>
+
                         {postHref ? (
                           <a
                             href={postHref}
@@ -3770,6 +4093,19 @@ export default function AdminGrowthLeadsConsole() {
                       </div>
 
                       <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleOneClickSocialOutreach(lead, defaultDisclosureDraft)
+                          }
+                          data-testid={`approval-one-click-outreach-${lead.id}`}
+                          style={S.btnEmerald}
+                        >
+                          {copiedKey === `oneclick-${lead.id}`
+                            ? 'Copied + Thread Opened + Contacted!'
+                            : 'Copy Reply + Open Thread + Mark Contacted'}
+                        </button>
+
                         <button
                           type="button"
                           onClick={() =>
