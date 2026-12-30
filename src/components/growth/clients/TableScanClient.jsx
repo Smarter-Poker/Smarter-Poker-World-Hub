@@ -276,6 +276,16 @@ export default function TableScanCheckInPage({
   const [chopPayouts, setChopPayouts] = useState([500, 300, 200, 120, 80, 50]);
   const [chopSaveAmount, setChopSaveAmount] = useState(0);
 
+  // Guest-To-Sponsor Self-Intake Form State (#11)
+  const [guestSponsorOpen, setGuestSponsorOpen] = useState(false);
+  const [guestSponsorBrand, setGuestSponsorBrand] = useState('');
+  const [guestSponsorContact, setGuestSponsorContact] = useState('');
+  const [guestSponsorItem, setGuestSponsorItem] = useState('');
+  const [guestSponsorDollars, setGuestSponsorDollars] = useState('250');
+  const [guestSponsorBusy, setGuestSponsorBusy] = useState(false);
+  const [guestSponsorErr, setGuestSponsorErr] = useState('');
+  const [guestSponsorDone, setGuestSponsorDone] = useState(false);
+
   const rawCode =
     typeof router.query.code === 'string' && router.query.code.trim()
       ? router.query.code.trim().toUpperCase()
@@ -4111,6 +4121,207 @@ export default function TableScanCheckInPage({
               </div>
             </section>
           )}
+
+          {/* GUEST-TO-SPONSOR SELF-INTAKE & VIRAL HOST CLONING + AI HORSE WARMUP (#11, #12, #13) */}
+          <section
+            data-testid="table-scan-guest-sponsor-and-viral-cards"
+            style={{
+              display: 'grid',
+              gap: '14px',
+              marginBottom: '16px',
+            }}
+          >
+            {/* SPONSOR A TABLE OR DONATE A PRIZE */}
+            <div
+              style={{
+                background: '#111827',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                borderRadius: '18px',
+                padding: '18px',
+                display: 'grid',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                    Featured Floor &amp; TV Ticker Placement
+                  </div>
+                  <h3 style={{ margin: '2px 0 0', fontSize: '16.5px', fontWeight: 900, color: '#f8fafc' }}>
+                    Sponsor A Table Or Donate A Prize
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGuestSponsorOpen((v) => !v)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    background: guestSponsorOpen ? '#10b981' : '#081121',
+                    color: guestSponsorOpen ? '#060d1a' : '#34d399',
+                    fontWeight: 900,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {guestSponsorOpen ? 'Hide Sponsor Form' : 'Sponsor A Table Or Donate A Prize'}
+                </button>
+              </div>
+
+              {guestSponsorDone ? (
+                <div role="status" style={{ fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
+                  Sponsor Pledge Sent To Host Director Queue For 1-Tap TV Ticker Approval!
+                </div>
+              ) : guestSponsorOpen ? (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (guestSponsorBusy) return;
+                    const rawContact = guestSponsorContact.trim();
+                    if (!guestSponsorBrand.trim() || !rawContact) {
+                      setGuestSponsorErr('Enter Business Or Donor Name Plus Email Or Mobile Phone.');
+                      return;
+                    }
+                    setGuestSponsorBusy(true);
+                    setGuestSponsorErr('');
+                    const isEm = rawContact.includes('@');
+                    try {
+                      const res = await fetch('/api/growth/charity-event', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'submit_guest_sponsor_pledge',
+                          code: activeCode,
+                          tableCode: activeCode,
+                          displayName: displayName.trim() || guestSponsorBrand.trim(),
+                          companyName: guestSponsorBrand.trim(),
+                          businessName: guestSponsorBrand.trim(),
+                          prizeDescription: guestSponsorItem.trim() || 'Table Sponsorship / Donated Prize',
+                          pledgeDollars: Math.max(0, Number(guestSponsorDollars) || 250),
+                          email: isEm ? rawContact : '',
+                          phone: isEm ? '' : rawContact,
+                          smsOptIn: !isEm,
+                          honeypot,
+                          website_url: honeypot,
+                          elapsedMs: Date.now() - mountedAtRef.current,
+                        }),
+                      });
+                      const body = await res.json().catch(() => ({}));
+                      if (!res.ok || !body?.ok) {
+                        setGuestSponsorErr(body?.error || 'Could Not Submit Sponsor Pledge.');
+                      } else {
+                        setGuestSponsorDone(true);
+                      }
+                    } catch {
+                      setGuestSponsorErr('Network Error Submitting Guest Sponsor Pledge.');
+                    } finally {
+                      setGuestSponsorBusy(false);
+                    }
+                  }}
+                  style={{ display: 'grid', gap: '8px' }}
+                >
+                  <input
+                    type="text"
+                    required
+                    value={guestSponsorBrand}
+                    onChange={(e) => setGuestSponsorBrand(e.target.value)}
+                    placeholder="Business, Brand, Or Donor Name"
+                    aria-label="Business, Brand, Or Donor Name"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
+                    <input
+                      type="text"
+                      value={guestSponsorItem}
+                      onChange={(e) => setGuestSponsorItem(e.target.value)}
+                      placeholder="Table Sponsorship Or Donated Prize"
+                      aria-label="Table Sponsorship Or Donated Prize"
+                      style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={guestSponsorDollars}
+                      onChange={(e) => setGuestSponsorDollars(e.target.value)}
+                      placeholder="Value ($)"
+                      aria-label="Pledge Value Dollars"
+                      style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={guestSponsorContact}
+                    onChange={(e) => setGuestSponsorContact(e.target.value)}
+                    placeholder="Email Or Mobile Phone"
+                    aria-label="Sponsor Email Or Mobile Phone"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                  />
+                  {guestSponsorErr ? <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{guestSponsorErr}</div> : null}
+                  <button
+                    type="submit"
+                    disabled={guestSponsorBusy}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: guestSponsorBusy ? 'wait' : 'pointer' }}
+                  >
+                    {guestSponsorBusy ? 'Sending To Host...' : 'Send Sponsor Or Prize Pledge To Host'}
+                  </button>
+                </form>
+              ) : null}
+            </div>
+
+            {/* VIRAL CONVERSION CARDS: AI HORSES WARMUP & CLONE HOST CLOCK */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                gap: '10px',
+              }}
+            >
+              <a
+                href={`/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(table?.title || 'Tonight Warmup Club')}`}
+                style={{
+                  background: '#0c192e',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  textDecoration: 'none',
+                  color: '#f8fafc',
+                  display: 'grid',
+                  gap: '6px',
+                }}
+              >
+                <span style={{ fontSize: '11px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Club Arena Warmup Suite
+                </span>
+                <strong style={{ fontSize: '14.5px', fontWeight: 900 }}>
+                  {"Practice Tonight's Blinds Against AI Horses In Club Arena"}
+                </strong>
+              </a>
+
+              <Link
+                href={`/start/home-game?ref=${encodeURIComponent(activeCode)}&title=My%20Home%20Game`}
+                style={{
+                  background: '#081121',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  textDecoration: 'none',
+                  color: '#f8fafc',
+                  display: 'grid',
+                  gap: '6px',
+                }}
+              >
+                <span style={{ fontSize: '11px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  Zero-Cost Host Cloning
+                </span>
+                <strong style={{ fontSize: '14.5px', fontWeight: 900 }}>
+                  Run This Same Live Clock At Your Own Home Game
+                </strong>
+              </Link>
+            </div>
+          </section>
 
           {/* POST-BUSTOUT RAIL RECOVERY HOOK */}
           <section

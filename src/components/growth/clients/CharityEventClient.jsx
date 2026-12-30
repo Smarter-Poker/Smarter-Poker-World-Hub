@@ -50,6 +50,21 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [accountingExporting, setAccountingExporting] = useState(false);
   const [accountingExportMsg, setAccountingExportMsg] = useState('');
   const [accountingExportErr, setAccountingExportErr] = useState('');
+  const [claimModalOpen, setClaimModalOpen] = useState(false);
+  const [claimOrgName, setClaimOrgName] = useState('');
+  const [claimEmail, setClaimEmail] = useState('');
+  const [claimPhone, setClaimPhone] = useState('');
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimErr, setClaimErr] = useState('');
+  const [claimResult, setClaimResult] = useState(null);
+  const [guestSponsorName, setGuestSponsorName] = useState('');
+  const [guestSponsorBrand, setGuestSponsorBrand] = useState('');
+  const [guestSponsorContact, setGuestSponsorContact] = useState('');
+  const [guestSponsorItem, setGuestSponsorItem] = useState('');
+  const [guestSponsorDollars, setGuestSponsorDollars] = useState('250');
+  const [guestSponsorBusy, setGuestSponsorBusy] = useState(false);
+  const [guestSponsorErr, setGuestSponsorErr] = useState('');
+  const [guestSponsorDone, setGuestSponsorDone] = useState(false);
   const [liveClockMetrics, setLiveClockMetrics] = useState({
     qrScansTotal: 0,
     qrScansBySurface: {},
@@ -456,6 +471,108 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
     }
   };
 
+  const handleClaimUnclaimedListing = async (e) => {
+    e.preventDefault();
+    if (!activeSlug || claimBusy) return;
+    if (!claimEmail.trim() && !claimPhone.trim()) {
+      setClaimErr('Enter Your Organizer Work Email Or Mobile Number To Claim Controls.');
+      return;
+    }
+    setClaimBusy(true);
+    setClaimErr('');
+    try {
+      const res = await fetch('/api/growth/charity-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'claim_unclaimed_listing',
+          slug: activeSlug,
+          code: eventData?.table_code || undefined,
+          tableCode: eventData?.table_code || undefined,
+          displayName: claimOrgName.trim() || undefined,
+          organizationName: eventData?.organization_name || claimOrgName.trim() || undefined,
+          email: claimEmail.trim(),
+          phone: claimPhone.trim(),
+          smsOptIn: true,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setClaimErr(body?.error || 'Could Not Claim Listing. Verify Your Email Or Phone.');
+        return;
+      }
+      const resolvedCode = body.tableCode || eventData?.table_code || 'CH-EVENT';
+      if (typeof window !== 'undefined' && body.captureToken && resolvedCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${resolvedCode}`, body.captureToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      setClaimResult({ tableCode: resolvedCode });
+      setEventData((prev) => (prev ? { ...prev, listing_origin: 'organizer_claimed' } : prev));
+    } catch {
+      setClaimErr('Network Error Claiming Event Controls.');
+    } finally {
+      setClaimBusy(false);
+    }
+  };
+
+  const handleGuestSponsorPledge = async (e) => {
+    e.preventDefault();
+    if (!activeSlug || guestSponsorBusy) return;
+    const contactRaw = guestSponsorContact.trim();
+    if (!guestSponsorBrand.trim() || !contactRaw) {
+      setGuestSponsorErr('Enter Your Business Or Donor Name And Email Or Mobile Contact.');
+      return;
+    }
+    setGuestSponsorBusy(true);
+    setGuestSponsorErr('');
+    const isEm = contactRaw.includes('@');
+    try {
+      const res = await fetch('/api/growth/charity-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit_guest_sponsor_pledge',
+          slug: activeSlug,
+          code: eventData?.table_code || undefined,
+          tableCode: eventData?.table_code || undefined,
+          displayName: guestSponsorName.trim() || guestSponsorBrand.trim(),
+          companyName: guestSponsorBrand.trim(),
+          businessName: guestSponsorBrand.trim(),
+          prizeDescription: guestSponsorItem.trim() || 'Official Table Sponsorship / Prize Pledge',
+          pledgeDollars: Math.max(0, Number(guestSponsorDollars) || 250),
+          email: isEm ? contactRaw : '',
+          phone: isEm ? '' : contactRaw,
+          smsOptIn: !isEm,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setGuestSponsorErr(body?.error || 'Could Not Submit Sponsor Or Prize Pledge.');
+        return;
+      }
+      setGuestSponsorDone(true);
+    } catch {
+      setGuestSponsorErr('Network Error Submitting Guest Sponsor Pledge.');
+    } finally {
+      setGuestSponsorBusy(false);
+    }
+  };
+
+  const yearRoundWarmupClubUrl =
+    eventData?.online_warmup_club_url ||
+    `https://smarter.poker/hub/club-arena/?warmup=1&auto=1&table=${encodeURIComponent(
+      eventData?.table_code || 'CH-EVENT'
+    )}&title=${encodeURIComponent(eventData?.event_title || 'Charity Poker Warmup Club')}`;
+
   return (
     <>
       <style>{`
@@ -675,7 +792,146 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       {`Presented With ${eventData.cobrand_vendor_name}`}
                     </span>
                   )}
+
+                  {eventData.listing_origin === 'public_unclaimed' && (
+                    <span
+                      data-testid="unclaimed-public-event-badge"
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: '999px',
+                        background: 'rgba(56, 189, 248, 0.18)',
+                        border: '1.5px solid #38bdf8',
+                        color: '#f8fafc',
+                        fontSize: '12px',
+                        fontWeight: 900,
+                      }}
+                    >
+                      Unclaimed Public Event Listing
+                    </span>
+                  )}
                 </div>
+
+                {eventData.listing_origin === 'public_unclaimed' && (
+                  <div
+                    data-testid="claim-unclaimed-charity-banner"
+                    style={{
+                      marginBottom: '16px',
+                      background: '#0c192e',
+                      border: '1.5px solid #38bdf8',
+                      borderRadius: '16px',
+                      padding: '16px 18px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                          Unclaimed Public Event Listing
+                        </div>
+                        <div style={{ fontSize: '16.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                          Are You The Event Organizer? Claim Live TV Clock &amp; RSVP Controls
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setClaimModalOpen((v) => !v)}
+                        style={{
+                          minHeight: '44px',
+                          padding: '0 16px',
+                          borderRadius: '10px',
+                          border: 'none',
+                          background: '#10b981',
+                          color: '#060d1a',
+                          fontWeight: 900,
+                          fontSize: '13.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {claimModalOpen ? 'Close Organizer Claim' : 'Are You The Event Organizer? Claim Live TV Clock & RSVP Controls'}
+                      </button>
+                    </div>
+
+                    {claimModalOpen && (
+                      <form
+                        onSubmit={handleClaimUnclaimedListing}
+                        role="dialog"
+                        aria-label="Claim Live TV Clock And RSVP Controls"
+                        style={{
+                          background: '#070b14',
+                          border: '1px solid rgba(56, 189, 248, 0.38)',
+                          borderRadius: '12px',
+                          padding: '14px',
+                          display: 'grid',
+                          gap: '10px',
+                        }}
+                      >
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                          <input
+                            type="text"
+                            value={claimOrgName}
+                            onChange={(e) => setClaimOrgName(e.target.value)}
+                            placeholder="Organizer Full Name"
+                            aria-label="Organizer Full Name"
+                            style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#111827', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                          />
+                          <input
+                            type="email"
+                            value={claimEmail}
+                            onChange={(e) => setClaimEmail(e.target.value)}
+                            placeholder="Official Work Or Nonprofit Email"
+                            aria-label="Official Work Or Nonprofit Email"
+                            style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#111827', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                          />
+                          <input
+                            type="tel"
+                            value={claimPhone}
+                            onChange={(e) => setClaimPhone(e.target.value)}
+                            placeholder="Mobile Number For Host PIN"
+                            aria-label="Mobile Number For Host PIN"
+                            style={{ minHeight: '44px', borderRadius: '9px', border: '1px solid rgba(148,184,224,0.3)', background: '#111827', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                          />
+                          <button
+                            type="submit"
+                            disabled={claimBusy}
+                            style={{ minHeight: '44px', borderRadius: '9px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: claimBusy ? 'wait' : 'pointer' }}
+                          >
+                            {claimBusy ? 'Activating Host Controls...' : 'Unlock Host TV Clock & RSVPs'}
+                          </button>
+                        </div>
+                        {claimErr ? <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{claimErr}</div> : null}
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {claimResult && (
+                  <div
+                    role="status"
+                    style={{
+                      marginBottom: '16px',
+                      padding: '14px 16px',
+                      borderRadius: '14px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1.5px solid #10b981',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                    }}
+                  >
+                    <span style={{ fontSize: '14px', fontWeight: 900, color: '#f8fafc' }}>
+                      {`Organizer Controls Claimed! Live Table Code: ${claimResult.tableCode}`}
+                    </span>
+                    <Link
+                      href={`/tv/${encodeURIComponent(claimResult.tableCode)}`}
+                      style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
+                    >
+                      Open 4K TV Tournament Clock
+                    </Link>
+                  </div>
+                )}
 
                 <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4.8vw, 42px)', fontWeight: 900 }}>
                   {eventData.event_title}
@@ -839,6 +1095,29 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   >
                     {showSponsorReport ? 'Hide Sponsor Report' : 'Print Sponsor Impact Report'}
                   </button>
+
+                  <a
+                    href={`/api/og/event-flyer?code=${encodeURIComponent(eventData.table_code || 'CH-EVENT')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="download-charity-event-flyer-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Download Printable Event Flyer &amp; Story QR Card
+                  </a>
 
                   <button
                     type="button"
@@ -1760,8 +2039,159 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   )}
                 </section>
 
-                {/* RIGHT: QR CHECK-IN, ONLINE WARMUP SATELLITE, AND BLIND STRUCTURE */}
+                {/* RIGHT: QR CHECK-IN, ONLINE WARMUP SATELLITE, GUEST SPONSOR INTAKE, AND BLIND STRUCTURE */}
                 <div style={{ display: 'grid', gap: '18px' }}>
+                  {/* YEAR-ROUND ONLINE WARMUP CLUB CARD (#12) */}
+                  <section
+                    data-testid="charity-year-round-warmup-card"
+                    style={{
+                      background: '#0c192e',
+                      border: '1.5px solid rgba(56, 189, 248, 0.45)',
+                      borderRadius: '18px',
+                      padding: '20px',
+                      display: 'grid',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      Year-Round Supporter Poker Community
+                    </div>
+                    <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+                      Join Official Year-Round Online Warmup Club In Club Arena
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                      Practice Live Tournament Blinds Against Fellow Donors And AI Horses Before Event Night And Stay Connected All Year.
+                    </p>
+                    <a
+                      href={yearRoundWarmupClubUrl}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '46px',
+                        padding: '0 18px',
+                        borderRadius: '12px',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        textDecoration: 'none',
+                        fontWeight: 900,
+                        fontSize: '14px',
+                      }}
+                    >
+                      Join Official Year-Round Online Warmup Club In Club Arena
+                    </a>
+                  </section>
+
+                  {/* GUEST-TO-SPONSOR SELF-INTAKE FORM (#11) */}
+                  <section
+                    data-testid="charity-guest-sponsor-intake-card"
+                    style={{
+                      background: '#111827',
+                      border: '1px solid rgba(16, 185, 129, 0.42)',
+                      borderRadius: '18px',
+                      padding: '20px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                        Instant TV Ticker &amp; Table Tent Recognition
+                      </div>
+                      <h3 style={{ margin: '4px 0 4px', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+                        Sponsor A Table Or Donate A Prize
+                      </h3>
+                      <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                        Submit A Local Business Table Sponsorship Or Raffle Prize-In-Kind For 1-Tap Host Approval Onto The 4K Event TV Ticker.
+                      </p>
+                    </div>
+
+                    {guestSponsorDone ? (
+                      <div
+                        role="status"
+                        style={{
+                          padding: '14px',
+                          borderRadius: '12px',
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          border: '1px solid #10b981',
+                          fontSize: '13.5px',
+                          fontWeight: 800,
+                          color: '#34d399',
+                        }}
+                      >
+                        Sponsor &amp; Prize Pledge Submitted To The Event Director Queue For Live TV Ticker Approval!
+                      </div>
+                    ) : (
+                      <form onSubmit={handleGuestSponsorPledge} style={{ display: 'grid', gap: '10px' }}>
+                        <input
+                          type="text"
+                          required
+                          value={guestSponsorBrand}
+                          onChange={(e) => setGuestSponsorBrand(e.target.value)}
+                          placeholder="Company, Brand, Or Donor Name"
+                          aria-label="Company, Brand, Or Donor Name"
+                          style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                        />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                          <input
+                            type="text"
+                            value={guestSponsorName}
+                            onChange={(e) => setGuestSponsorName(e.target.value)}
+                            placeholder="Contact Person"
+                            aria-label="Sponsor Contact Person"
+                            style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={guestSponsorDollars}
+                            onChange={(e) => setGuestSponsorDollars(e.target.value)}
+                            placeholder="Value ($)"
+                            aria-label="Sponsorship Or Prize Value Dollars"
+                            style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={guestSponsorItem}
+                          onChange={(e) => setGuestSponsorItem(e.target.value)}
+                          placeholder="Table Sponsorship Or Donated Prize Details"
+                          aria-label="Table Sponsorship Or Donated Prize Details"
+                          style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={guestSponsorContact}
+                          onChange={(e) => setGuestSponsorContact(e.target.value)}
+                          placeholder="Work Email Or Mobile Phone"
+                          aria-label="Sponsor Work Email Or Mobile Phone"
+                          style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.3)', background: '#070b14', color: '#f8fafc', padding: '0 12px', fontSize: '16px' }}
+                        />
+                        {guestSponsorErr ? (
+                          <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                            {guestSponsorErr}
+                          </div>
+                        ) : null}
+                        <button
+                          type="submit"
+                          disabled={guestSponsorBusy}
+                          style={{
+                            minHeight: '46px',
+                            borderRadius: '11px',
+                            border: 'none',
+                            background: '#1d4ed8',
+                            color: '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: guestSponsorBusy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {guestSponsorBusy ? 'Submitting Sponsor Pledge...' : 'Submit Table Sponsor Or Prize Pledge'}
+                        </button>
+                      </form>
+                    )}
+                  </section>
                   {eventData.online_warmup_enabled && (
                     <section
                       style={{

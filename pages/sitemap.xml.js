@@ -382,6 +382,7 @@ const staticPages = [
   { path: '/features/interactive-video-coaching', priority: '0.9', changefreq: 'weekly' },
   { path: '/features/poker-near-me', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander', priority: '0.95', changefreq: 'weekly' },
+  { path: '/club-commander/demo', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/poker-near-me/claim-venue', priority: '0.7', changefreq: 'weekly' },
   { path: '/guides/how-to-run-a-poker-home-game-league', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-find-poker-rooms-near-you', priority: '0.9', changefreq: 'weekly' },

@@ -69,6 +69,11 @@ const AUTH_ALWAYS_ALLOW = [
   // international venues must reach these routes without a 307 to
   // /jurisdiction-blocked before vercel.json proxies them to Club Commander.
   '/commander/prefill',
+  '/commander/demo',
+  '/api/commander/demo',
+  '/club-commander/demo',
+  '/club-commander/demo.md',
+  '/partner/',
   '/commander/pass',
   '/commander/pass/',
   '/commander/desk-display',
