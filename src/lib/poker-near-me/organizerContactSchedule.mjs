@@ -2,29 +2,69 @@ import { contactOperation } from './organizerContactServer.mjs';
 
 // The daily Poker Near Me refresh owns this batch. It only records public
 // business contacts for staff review. It never sends or queues a message.
-const LIMIT = 48;
+//
+// Each listing has one fixed weekday slot derived from its permanent ID. A new
+// listing is reached within a week, and a website that refuses collection
+// waits for its next slot instead of holding up everyone behind it.
+const SLOTS = 7;
 const WIDTH = 6;
+const PAGE = 500;
+const DAY = 86400000;
+const FRESH_MS = 30 * DAY;
 // Stop opening new batches early enough for the route's 300 second ceiling.
 const BUDGET_MS = 120000;
+const TYPES = ['casino', 'poker_room', 'poker_club', 'charity'];
 
-export async function refreshDueContacts(db, { check = contactOperation, clock = Date.now } = {}) {
+const host = website => {
+  const url = String(website || '').trim().replace(/^http:/i, 'https:');
+  return URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, '') : null;
+};
+
+async function directory(db) {
+  const rows = [];
+  for (let start = 0; ; start += PAGE) {
+    const { data, error } = await db.from('poker_venues').select('id,website')
+      .eq('is_active', true).in('venue_type', TYPES).is('canonical_venue_id', null)
+      .is('retired_at', null).is('home_group_id', null).not('website', 'is', null)
+      .order('id').range(start, start + PAGE - 1);
+    if (error || !Array.isArray(data)) throw Error('Contact Schedule Unavailable');
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+
+export async function refreshDueContacts(db, { operate = contactOperation, clock = Date.now } = {}) {
   const started = clock();
-  const { data, error } = await db.rpc('organizer_contacts_due', { p_limit: LIMIT });
-  if (error || !Array.isArray(data)) throw Error('Contact Schedule Unavailable');
-  const counts = { checked: 0, unavailable: 0, skipped: 0, deferred: 0 };
-  for (let index = 0; index < data.length; index += WIDTH) {
+  const rows = (await directory(db)).map(row => ({ id: String(row.id), host: host(row.website) }))
+    .filter(row => row.host);
+  // A domain shared by several rooms cannot attribute a contact to one of them.
+  const sharing = new Map();
+  for (const row of rows) sharing.set(row.host, (sharing.get(row.host) || 0) + 1);
+  const slot = Math.floor(started / DAY) % SLOTS;
+  const due = rows.filter(row => sharing.get(row.host) === 1 && Number(row.id) % SLOTS === slot);
+
+  const call = async (method, id) => {
+    const { body } = await operate(db, 'pnm-integrity-refresh', method,
+      { kind: 'venue', id, action: method === 'POST' ? 'refresh' : undefined });
+    if (!body?.success) throw Error('Website Check Unavailable');
+    return body;
+  };
+  async function visit({ id }) {
+    // Suppressed, sandbox and opted-out listings are refused by the database.
+    const saved = await call('GET', id);
+    if (saved.blocked) return 'skipped';
+    if (started - Date.parse(saved.checkedAt) < FRESH_MS) return 'current';
+    return (await call('POST', id)).blocked ? 'skipped' : 'checked';
+  }
+
+  const counts = { checked: 0, current: 0, skipped: 0, unavailable: 0, deferred: 0 };
+  for (let index = 0; index < due.length; index += WIDTH) {
     if (clock() - started >= BUDGET_MS) {
-      counts.deferred = data.length - index;
+      counts.deferred = due.length - index;
       break;
     }
-    const results = await Promise.allSettled(data.slice(index, index + WIDTH).map(id =>
-      check(db, 'pnm-integrity-refresh', 'POST', { kind: 'venue', id, action: 'refresh' })));
-    for (const result of results) {
-      const body = result.status === 'fulfilled' ? result.value?.body : null;
-      if (!body?.success) counts.unavailable++;
-      else if (body.blocked) counts.skipped++;
-      else counts.checked++;
-    }
+    const results = await Promise.allSettled(due.slice(index, index + WIDTH).map(visit));
+    for (const result of results) counts[result.status === 'fulfilled' ? result.value : 'unavailable']++;
   }
   return counts;
 }

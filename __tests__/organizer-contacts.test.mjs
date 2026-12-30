@@ -156,7 +156,7 @@ test('staff refresh reads only the reserved site, never leaks the lease, fails c
   assert.deepEqual(log,['reserve','save','read','reserve','reserve']);
 });
 
-test('daily job continues contact collection, isolates refusing websites, stops on time and never sends', async () => {
+test('daily job reaches every unshared business weekly, isolates refusing websites, stops on time and never sends', async () => {
   const {readFileSync} = await import('node:fs');
   const {refreshDueContacts} = await import('../src/lib/poker-near-me/organizerContactSchedule.mjs');
   const read = file => readFileSync(new URL('../' + file, import.meta.url),'utf8');
@@ -164,24 +164,39 @@ test('daily job continues contact collection, isolates refusing websites, stops 
   assert.match(route,/if \(!validateCronAuth\(req\)\)[\s\S]*await refreshDueSources[\s\S]*await refreshDueContacts\(getSupabase\(\)\)/);
   assert.doesNotMatch(read('src/lib/poker-near-me/organizerContactSchedule.mjs') + read('src/lib/poker-near-me/organizerContactServer.mjs'),
     /sendTransactionalEmail|outreach|resend|twilio|\.insert\(/i);
-  const due = Array.from({length:14},(_,i)=>String(i+1));
-  const db = {rpc:async(name,args)=>{
-    assert.deepEqual([name,args],['organizer_contacts_due',{p_limit:48}]);
-    return {data:due};
+  const day = 86400000, start = 7000 * day;
+  const venues = Array.from({length:1100},(_,i)=>({id:i+1,website:'http://room' + (i+1) + '.example/poker'}));
+  Object.assign(venues[6],{website:'https://www.shared.example/one'});
+  Object.assign(venues[13],{website:'https://shared.example/two'});
+  venues[20].website = 'not a website';
+  const db = {from(table) {
+    assert.equal(table,'poker_venues');
+    const query = {range:async(a,b)=>({data:venues.slice(a,b+1)})};
+    for (const step of ['select','eq','in','is','not','order']) query[step] = () => query;
+    return query;
   }};
-  const seen = [];
-  const check = async(_,actor,method,input)=>{
+  const posted = [];
+  const operate = async(_,actor,method,input)=>{
     assert.ok(actor);
-    assert.deepEqual([method,input.kind,input.action],['POST','venue','refresh']);
-    seen.push(input.id);
-    if (input.id === '1') throw Error('socket');
-    if (input.id === '2') return {status:503,body:{success:false}};
-    return {status:200,body:{success:true,blocked:input.id === '3' ? 'Restricted' : null}};
+    assert.equal(input.kind,'venue');
+    const id = +input.id;
+    if (method === 'POST') {
+      assert.equal(input.action,'refresh');
+      posted.push(id);
+      if (id === 28) return {status:503,body:{success:false}};
+    }
+    if (id === 35) throw Error('socket');
+    return {status:200,body:{success:true,blocked:id === 42 ? 'Restricted' : null,
+      checkedAt:id === 49 ? new Date(start-2*day).toISOString() : id === 56 ? new Date(start-31*day).toISOString() : null}};
   };
-  assert.deepEqual(await refreshDueContacts(db,{check}),{checked:11,unavailable:2,skipped:1,deferred:0});
-  assert.deepEqual(seen,due);
-  let time = 0;
-  const slow = await refreshDueContacts(db,{check,clock:()=>{const now=time;time+=70000;return now;}});
-  assert.equal(slow.deferred,8);
-  await assert.rejects(refreshDueContacts({rpc:async()=>({error:{}})}),/Unavailable/);
+  const first = await refreshDueContacts(db,{operate,clock:()=>start});
+  assert.deepEqual(first,{checked:150,current:1,skipped:1,unavailable:2,deferred:0});
+  assert.ok(posted.includes(56) && ![7,14,21,35,42,49].some(id=>posted.includes(id)));
+  for (let i=1;i<7;i++) await refreshDueContacts(db,{operate,clock:()=>start+i*day});
+  assert.equal(new Set(posted).size,1100-6);
+  assert.equal(posted.length,1100-6);
+  let time = start;
+  const slow = await refreshDueContacts(db,{operate,clock:()=>{const now=time;time+=70000;return now;}});
+  assert.equal(slow.deferred,154-6);
+  await assert.rejects(refreshDueContacts({from:()=>{throw Error('Contact Schedule Unavailable')}}),/Unavailable/);
 });
