@@ -26,12 +26,14 @@ import {
 import {
   VIP_INTRO_CHECKOUT_LIMITS,
   VIP_INTRO_OFFER,
-  formatVipIntroCheckoutLimitMessage,
-  vipIntroCheckoutRetryAfterSeconds,
   vipIntroCouponMismatch,
   vipIntroCouponParams,
   vipIntroOfferAppliesToPlan,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
+import {
+  formatVipIntroCheckoutLimitMessage,
+  vipIntroCheckoutRetryAfterSeconds,
+} from '../../../src/lib/store/vipCheckoutRetry.mjs';
 import {
   consumeVipIntroCheckoutAllowance,
   resolveVipIntroOffer,

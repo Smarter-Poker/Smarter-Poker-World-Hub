@@ -4,12 +4,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   VIP_INTRO_CHECKOUT_LIMITS,
-  formatVipIntroCheckoutLimitMessage,
-  vipIntroCheckoutRetryAfterSeconds,
 } from '../src/lib/store/vipIntroOffer.mjs';
 import {
   VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  formatVipIntroCheckoutLimitMessage,
   shouldAutoRetryVipCheckout,
+  vipIntroCheckoutRetryAfterSeconds,
   waitForCheckoutRetry,
 } from '../src/lib/store/vipCheckoutRetry.mjs';
 
