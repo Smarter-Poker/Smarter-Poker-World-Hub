@@ -857,6 +857,70 @@
           0.7662938120347395
         ]
       ]
+    },
+    {
+      "file": "vip/club25_tide.webp",
+      "sha256": "ccaba5f810dbae3d75071c04fd56ffa70120c1fa3211c8dcf78adf1f922bc2e9",
+      "reason": "The sea foam glints and spaces between curling wave tips and pearl shoulders are transparent by design.",
+      "centroids": [
+        [0.210018, 0.416303],
+        [0.278067, 0.505751],
+        [0.132566, 0.646721],
+        [0.279217, 0.734806]
+      ]
+    },
+    {
+      "file": "table/vip_club25_tide@2x.webp",
+      "sha256": "2af12ed58681066f02178e248c4f0dff0e2324c4ee763c54cb9aa28b34cf278d",
+      "reason": "The sea foam glints and spaces between curling wave tips and pearl shoulders are transparent by design.",
+      "centroids": [
+        [0.28304, 0.633529],
+        [0.136655, 0.735775],
+        [0.281049, 0.799418]
+      ]
+    },
+    {
+      "file": "table/vip_club25_bison@2x.webp",
+      "sha256": "c7b683f63e59b98b576c6cceb8398e1f15ac2f9611eca3d63a50b1943418b468",
+      "reason": "Small antialiased reflections in the braided turquoise and brass necklace. The chest remains solid.",
+      "centroids": [
+        [0.449333, 0.765441]
+      ]
+    },
+    {
+      "file": "vip/club25_diver.webp",
+      "sha256": "ec120015364517551c56dbbe585de84246582346367410544e55f13eebf02b2d",
+      "reason": "The open loop of the air hose beside the brass collar and metal highlights are intentional.",
+      "centroids": [
+        [0.217074, 0.651574]
+      ]
+    },
+    {
+      "file": "table/vip_club25_diver@2x.webp",
+      "sha256": "71915df25409c2cb681ce613de59abe82d77b7efb5fa0cbbde63d5ef5f75b52f",
+      "reason": "The open loop of the air hose beside the brass collar and metal highlights are intentional.",
+      "centroids": [
+        [0.222129, 0.738246],
+        [0.479111, 0.902288]
+      ]
+    },
+    {
+      "file": "vip/club25_octopus.webp",
+      "sha256": "1aa64816394482ab29a6dfd5e0944e502ccf352a344adf156db8ed2f78a2c097",
+      "reason": "Open loops between the curling tentacles and jacket lapels show the felt through the silhouette.",
+      "centroids": [
+        [0.215474, 0.597439],
+        [0.757236, 0.658696]
+      ]
+    },
+    {
+      "file": "table/vip_club25_octopus@2x.webp",
+      "sha256": "709b3fa074d05bddfa064e87a2f5d0ae104f165b5b75f86688f04380a9620855",
+      "reason": "Open loops between the curling tentacles and jacket lapels show the felt through the silhouette.",
+      "centroids": [
+        [0.220842, 0.698573],
+        [0.751939, 0.745544]
+      ]
     }
   ]
 }

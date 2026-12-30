@@ -1,15 +1,15 @@
 /**
- * AVATAR LIBRARY — 75 Pre-Made User Avatars
+ * AVATAR LIBRARY — 122 Pre-Made User Avatars
  * ═══════════════════════════════════════════════════════════════════════════
  * Complete avatar library for user profile selection:
  * - 25 FREE avatars (accessible to all users)
- * - 50 VIP avatars (restricted to VIP members)
+ * - 97 VIP avatars (restricted to VIP members)
  * - 100% ORIGINAL characters - NO celebrity likenesses
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 // Version only image requests; catalog IDs and entitlement paths stay stable.
-export const AVATAR_ART_REVISION = '01583720e532bebe42bf';
+export const AVATAR_ART_REVISION = 'be281c583ea9fb09437f';
 
 // Avatar categories
 export const AVATAR_CATEGORIES = {
@@ -34,7 +34,7 @@ export const PERSONALITY_TYPES = {
 };
 
 // Complete avatar library (100% ORIGINAL CHARACTERS).
-// 97 avatars: 25 FREE, 72 VIP-locked (Dan 2026-08-27: "25 FREE REST GATED").
+// 122 avatars: 25 FREE, 97 VIP-locked (Dan 2026-08-27: "25 FREE REST GATED").
 export const AVATAR_LIBRARY = [
     // ═══════════════════════════════════════════════════════════════════════
     // FREE AVATARS (25) - Mix across all categories.
@@ -1050,6 +1050,283 @@ export const AVATAR_LIBRARY = [
         personality: 'mystery',
         image: '/avatars/vip/yakuza.webp',
         tags: ['vip', 'premium', 'yakuza']
+    },
+
+    // VIP member exclusives. Individual shop unlocks do not grant these.
+    {
+        id: 'vip_club25_mantis',
+        name: 'Verdant Foil',
+        description: 'An emerald fencer in tournament whites',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'shark',
+        image: '/avatars/vip/club25_mantis.webp',
+        tags: ['vip','mantis','animals']
+    },
+    {
+        id: 'vip_club25_pangolin',
+        name: 'Sable Scout',
+        description: 'Copper scales and a scarlet scarf',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'nit',
+        image: '/avatars/vip/club25_pangolin.webp',
+        tags: ['vip','pangolin','animals']
+    },
+    {
+        id: 'vip_club25_octopus',
+        name: 'Count Octavius',
+        description: 'Eight arms, one impeccable dinner jacket',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'mystery',
+        image: '/avatars/vip/club25_octopus.webp',
+        tags: ['vip','octopus','animals']
+    },
+    {
+        id: 'vip_club25_marshal',
+        name: 'Marshal Quill',
+        description: 'A secretary bird in teal dress uniform',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'intimidating',
+        image: '/avatars/vip/club25_marshal.webp',
+        tags: ['vip','marshal','animals']
+    },
+    {
+        id: 'vip_club25_axolotl',
+        name: 'Skipper Sprout',
+        description: 'A smiling axolotl in a blue flight suit',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'friendly',
+        image: '/avatars/vip/club25_axolotl.webp',
+        tags: ['vip','axolotl','animals']
+    },
+    {
+        id: 'vip_club25_bison',
+        name: 'Prairie Thunder',
+        description: 'A bison in handstitched leather and beads',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'intimidating',
+        image: '/avatars/vip/club25_bison.webp',
+        tags: ['vip','bison','animals']
+    },
+    {
+        id: 'vip_club25_butterfly',
+        name: 'Mariposa',
+        description: 'A violet butterfly in gold filigree',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'lag',
+        image: '/avatars/vip/club25_butterfly.webp',
+        tags: ['vip','butterfly','fantasy']
+    },
+    {
+        id: 'vip_club25_rhino',
+        name: 'Granite Jack',
+        description: 'An armored rhino in desert gear',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'shark',
+        image: '/avatars/vip/club25_rhino.webp',
+        tags: ['vip','rhino','animals']
+    },
+    {
+        id: 'vip_club25_flamingo',
+        name: 'Flamingo Noir',
+        description: 'A flamingo in a midnight tuxedo',
+        category: 'animals',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'wild',
+        image: '/avatars/vip/club25_flamingo.webp',
+        tags: ['vip','flamingo','animals']
+    },
+    {
+        id: 'vip_club25_porcelain',
+        name: 'Kintsugi',
+        description: 'Red porcelain traced with veins of gold',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'mystery',
+        image: '/avatars/vip/club25_porcelain.webp',
+        tags: ['vip','porcelain','fantasy']
+    },
+    {
+        id: 'vip_club25_astronomer',
+        name: 'Celeste',
+        description: 'A silver coiffure above a map of the stars',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'nit',
+        image: '/avatars/vip/club25_astronomer.webp',
+        tags: ['vip','astronomer','fantasy']
+    },
+    {
+        id: 'vip_club25_amethyst',
+        name: 'Amethyst Titan',
+        description: 'A living geode with eyes of violet fire',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'intimidating',
+        image: '/avatars/vip/club25_amethyst.webp',
+        tags: ['vip','amethyst','fantasy']
+    },
+    {
+        id: 'vip_club25_vintner',
+        name: 'Baron Briar',
+        description: 'A vineyard grows from a magnificent moustache',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'friendly',
+        image: '/avatars/vip/club25_vintner.webp',
+        tags: ['vip','vintner','fantasy']
+    },
+    {
+        id: 'vip_club25_tide',
+        name: 'Pearl Tide',
+        description: 'Breaking waves and a collar of pearls',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'lag',
+        image: '/avatars/vip/club25_tide.webp',
+        tags: ['vip','tide','fantasy']
+    },
+    {
+        id: 'vip_club25_diver',
+        name: 'Bathysphere',
+        description: 'A brass diving suit from the ocean floor',
+        category: 'archetypes',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'mystery',
+        image: '/avatars/vip/club25_diver.webp',
+        tags: ['vip','diver','archetypes']
+    },
+    {
+        id: 'vip_club25_morel',
+        name: 'Redcap',
+        description: 'A woodland elder under a spotted mushroom cap',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'wild',
+        image: '/avatars/vip/club25_morel.webp',
+        tags: ['vip','morel','fantasy']
+    },
+    {
+        id: 'vip_club25_jade',
+        name: 'Jade Deco',
+        description: 'An Art Deco sculpture in carved jade',
+        category: 'fantasy',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'nit',
+        image: '/avatars/vip/club25_jade.webp',
+        tags: ['vip','jade','fantasy']
+    },
+    {
+        id: 'vip_club25_harlequin',
+        name: 'Harlequin',
+        description: 'A masked trickster in crimson diamonds',
+        category: 'archetypes',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'wild',
+        image: '/avatars/vip/club25_harlequin.webp',
+        tags: ['vip','harlequin','archetypes']
+    },
+    {
+        id: 'vip_club25_smokejumper',
+        name: 'Smokejumper',
+        description: 'A wildfire specialist fresh from the fire line',
+        category: 'people',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'shark',
+        image: '/avatars/vip/club25_smokejumper.webp',
+        tags: ['vip','smokejumper','people']
+    },
+    {
+        id: 'vip_club25_sabre',
+        name: 'Sabre Champion',
+        description: 'A fencing champion in crisp white gear',
+        category: 'sports',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'nit',
+        image: '/avatars/vip/club25_sabre.webp',
+        tags: ['vip','sabre','sports']
+    },
+    {
+        id: 'vip_club25_aviator',
+        name: 'Cloud Chaser',
+        description: 'A freckled pilot in vintage flying goggles',
+        category: 'people',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'lag',
+        image: '/avatars/vip/club25_aviator.webp',
+        tags: ['vip','aviator','people']
+    },
+    {
+        id: 'vip_club25_chess',
+        name: 'Grandmaster',
+        description: 'A chess strategist in embroidered damask',
+        category: 'sports',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'intimidating',
+        image: '/avatars/vip/club25_chess.webp',
+        tags: ['vip','chess','sports']
+    },
+    {
+        id: 'vip_club25_goldsmith',
+        name: 'Goldsmith',
+        description: 'A master jeweller with a brass loupe',
+        category: 'people',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'nit',
+        image: '/avatars/vip/club25_goldsmith.webp',
+        tags: ['vip','goldsmith','people']
+    },
+    {
+        id: 'vip_club25_falconer',
+        name: 'The Falconer',
+        description: 'A sharp-eyed falconer in a feathered cloak',
+        category: 'people',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'mystery',
+        image: '/avatars/vip/club25_falconer.webp',
+        tags: ['vip','falconer','people']
+    },
+    {
+        id: 'vip_club25_logger',
+        name: 'Timber',
+        description: 'A laughing lumberjack in an orange watch cap',
+        category: 'people',
+        tier: 'VIP',
+        vipOnly: true,
+        personality: 'friendly',
+        image: '/avatars/vip/club25_logger.webp',
+        tags: ['vip','logger','people']
     },
 ];
 

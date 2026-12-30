@@ -111,7 +111,7 @@ test('custom avatars preserve their complete 455px subject and immutable bytes',
 
 test('the published artwork revision seals every delivered preset and custom variant', () => {
   const receipt = JSON.parse(fs.readFileSync(path.join(root, 'public/avatars/art-revision.json')));
-  assert.equal(receipt.assets.length, 321);
+  assert.equal(receipt.assets.length, 396);
   assert.equal(createHash('sha256').update(JSON.stringify(receipt.assets)).digest('hex').slice(0, 20), receipt.revision);
   for (const entry of receipt.assets) {
     assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'public', entry.file))).digest('hex'), entry.sha256, entry.file);
@@ -134,5 +134,58 @@ test('requested player avatars use transparent artwork at the existing custom-av
     const {data, info} = await sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true});
     for (const [x,y] of [[0,0],[511,0],[0,511],[511,511]]) assert.equal(data[(y*info.width+x)*4+3], 0);
     assert.ok(entry.file.includes(entry.sha256.slice(0,12)), 'immutable URL binds to supplied bytes');
+  }
+});
+
+test('Club 25 has 25 VIP-only portraits with real alpha and both table resolutions', async () => {
+  const { getAll, getFreeAvatars } = await import('../src/data/AVATAR_LIBRARY.js');
+  const portraits = getAll().filter((row) => row.id.startsWith('vip_club25_'));
+  assert.equal(portraits.length, 25);
+  assert.equal(getFreeAvatars().length, 25);
+  const images = new Set();
+  for (const row of portraits) {
+    assert.equal(row.tier, 'VIP');
+    assert.equal(row.vipOnly, true);
+    assert.equal(row.image, '/avatars/vip/' + row.id.slice(4) + '.webp');
+    for (const [file, width, height] of [
+      [row.image, 512, 512],
+      ['/avatars/table/' + row.id + '.webp', 125, 170],
+      ['/avatars/table/' + row.id + '@2x.webp', 250, 340],
+    ]) {
+      const bytes = fs.readFileSync(path.join(root, 'public', file));
+      images.add(createHash('sha256').update(bytes).digest('hex'));
+      const meta = await sharp(bytes).metadata();
+      assert.deepEqual([meta.width, meta.height, meta.hasAlpha], [width, height, true], file);
+      const bounds = await subjectBounds(bytes);
+      assert.ok(bounds.left > 0 && bounds.top > 0, file);
+      assert.ok(bounds.left + bounds.width < width && bounds.top + bounds.height < height, file);
+      assert.ok(bounds.height > height / 2, file);
+    }
+  }
+  assert.equal(images.size, 75);
+});
+
+test('legacy unlock rows cannot equip or unlock a Club 25 gallery tile', async () => {
+  const catalog = await import('../src/data/AVATAR_LIBRARY.js');
+  const locked = catalog.getAll().find((row) => row.vipOnly);
+  const legacy = catalog.getAll().find((row) => row.tier === 'VIP' && !row.vipOnly);
+  const rows = [locked, legacy].map((row) => ({ avatar_id: row.id }));
+  const source = fs.readFileSync(path.join(root, 'src/services/avatar-service.js'), 'utf8');
+  const supabase = {
+    from(table) {
+      assert.equal(table, 'avatar_unlocks');
+      return { select: () => ({ eq: () => ({ data: rows }) }) };
+    },
+  };
+  const service = new Function('supabase', 'loadCatalogue', [
+    source.slice(source.indexOf('export async function resolvePresetAvatar'), source.indexOf('export async function getUserAvatar')),
+    source.slice(source.indexOf('export async function isAvatarUnlocked'), source.indexOf('export async function unlockAvatar')),
+    'return { getAvailableAvatars, isAvatarUnlocked };',
+  ].join('\n').replaceAll('export async function', 'async function'))(supabase, async () => catalog);
+  for (const member of [false, true]) {
+    const tiles = await service.getAvailableAvatars('player', 'all', member);
+    assert.equal(tiles.find((tile) => tile.id === locked.id).isLocked, !member);
+    assert.equal(tiles.find((tile) => tile.id === legacy.id).isLocked, false);
+    assert.equal(await service.isAvatarUnlocked('player', locked.id, member), member);
   }
 });
