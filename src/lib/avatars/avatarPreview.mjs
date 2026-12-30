@@ -22,6 +22,32 @@ export async function hasPreviewSlot(db, userId, isVip) {
 // Every finished portrait is a square this many pixels wide.
 const TABLE_FRAME = 1024;
 
+// A CARD OR A PIECE OF THE ROOM IS A BACKGROUND (2026-12-30). A photo came back
+// as a framed playing card, and later with blocks of the room around the figure:
+// clear at the corners, so the open-space checks passed. Scenery ends in long
+// level or upright lines and a character does not. Share of the outline lying in
+// straight runs of 16 pixels or more: three bad pictures 0.55 to 0.77, 51 good
+// ones 0.27 at most. The cut-off chest at the bottom is not counted.
+async function hasSceneryEdges(png) {
+  const { data, info: { width: w, height: h } } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const solid = (x, y) => data[(y * w + x) * 4 + 3] > 60;
+  let top = h, bottom = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y)) { top = Math.min(top, y); bottom = y; break; }
+  let outline = 0, straight = 0;
+  const line = (length, crosses) => {
+    let run = 0;
+    for (let i = 0; i <= length; i++) {
+      if (i < length && crosses(i)) { run++; continue; }
+      outline += run;
+      if (run >= 16) straight += run;
+      run = 0;
+    }
+  };
+  for (let y = top; y < bottom - 12; y++) line(w, x => solid(x, y) !== solid(x, y + 1));
+  for (let x = 8; x < w - 9; x++) line(bottom - top + 1, i => solid(x, top + i) !== solid(x + 1, top + i));
+  return straight > outline * 0.4;
+}
+
 // Remove the white backdrop: everything joined to an edge, then backdrop the
 // character closes in (inside a horn, between an arm and the body). Global
 // white-keying used to cut holes through eyes, teeth and clothes, and edge-only
@@ -172,18 +198,6 @@ export async function cutout(input) {
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
-  // A CARD IS A BACKGROUND (2026-12-30). A photo came back as a framed playing
-  // card: clear outside, scenery inside, so every check above passed. A card is
-  // as wide at its top as anywhere. Measured near the top: two cards 0.98 and
-  // 1.00 of their full width, 49 characters 0.59 at most.
-  const rows = [];
-  for (let y = y0; y <= y1; y++) {
-    let filled = 0;
-    for (let x = x0; x <= x1; x++) if (data[(y * width + x) * 4 + 3] > 60) filled++;
-    if (rows.length || filled > width * 0.02) rows.push(filled);
-  }
-  const widest = Math.max(...rows);
-  if (Math.max(...rows.slice(0, Math.ceil(rows.length * 0.04) + 1)) >= widest * 0.8) return null;
   const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
   const subject = await sharp(data, drawn)
     .extract({ left: x0, top: y0, width: wide, height: tall }).png().toBuffer();
@@ -203,7 +217,7 @@ export async function cutout(input) {
       background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite([{ input: body, left: Math.floor((TABLE_FRAME - w) / 2), top: crown }])
       .png({ compressionLevel: 7 }).toBuffer();
-    if (passes(await measure(sharp(png)))) return png;
+    if (passes(await measure(sharp(png)))) return await hasSceneryEdges(png) ? null : png;
   }
   return null;
 }
