@@ -23,6 +23,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import useSWR from 'swr';
+import { detailSnapshot } from '../../../src/lib/poker-near-me/detailSnapshot.mjs';
+import useHasMounted from '../../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
@@ -1098,6 +1100,100 @@ function StarRating({ rating, size, interactive, onRate }) {
   );
 }
 
+// Each venue/source owns one replaceable snapshot. A route change hides the old
+// data during render, before cleanup runs. A late response (even after JSON
+// decoding) cannot resurrect a superseded snapshot or clear its loading state.
+function useVenueSnapshot(id, source) {
+  const [snapshot, setSnapshot] = useState(null);
+  const current = useRef(null);
+  const owner = useMemo(() => ({ id, source }), [id, source]);
+  const refresh = useCallback(async () => {
+    const request = current.current;
+    if (!id || request?.owner !== owner) return;
+    request.controller?.abort();
+    const controller = new AbortController();
+    request.controller = controller;
+    const { signal } = controller;
+    const key = encodeURIComponent(String(id));
+    const url = source === 'floor' ? '/api/public/venue/' + key
+      : source === 'waitlist' ? '/api/commander/waitlist/venue/' + key
+      : '/api/poker/promotions?page_type=venue&page_id=' + key + '&limit=5';
+    try {
+      const response = await fetch(url, { signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('Venue read unavailable');
+      const json = await response.json();
+      if (signal.aborted) return;
+      const data = json?.data;
+      const matches = value => value == null || String(value) === String(id);
+      const validRows = rows => Array.isArray(rows) && rows.every(row =>
+        row && typeof row === 'object' && matches(row.venue_id) &&
+        (source !== 'promotions' || matches(row.page_id)) &&
+        (source !== 'waitlist' || row.players == null || (Array.isArray(row.players) &&
+          row.players.every(player => player && (!player.player_name || typeof player.player_name === 'string')))));
+      const rows = source === 'floor' ? data?.live_games
+        : source === 'waitlist' ? data?.waitlists : json?.promotions;
+      if (!json?.success || !validRows(rows) || !matches(data?.venue_id) || !matches(data?.venue?.id) ||
+          (source === 'floor' && (data?.venue?.id == null || !matches(data.live_summary?.venue_id) ||
+            ['waitlists', 'high_hands', 'active_tournaments', 'upcoming_tournaments', 'promotions']
+              .some(field => data[field] != null && !validRows(data[field]))))) {
+        throw new Error('Invalid venue response');
+      }
+      setSnapshot({ owner, value: source === 'floor' ? data : rows, partial: json.promotions_unavailable === true });
+    } catch {
+      if (!signal.aborted) setSnapshot({ owner, failed: true });
+    }
+  }, [id, source, owner]);
+
+  useEffect(() => {
+    if (!id) return;
+    const request = { owner };
+    current.current = request;
+    if (source !== 'waitlist' || !document.hidden) refresh();
+    return () => {
+      current.current = null;
+      request.controller?.abort();
+    };
+  }, [id, owner, refresh, source]);
+
+  const result = snapshot?.owner === owner ? snapshot : null;
+  return { value: result?.value, failed: Boolean(result?.failed), partial: Boolean(result?.partial), loading: Boolean(id && !result), refresh };
+}
+
+function venuePromotions(publicRows, floorRows, commanderEnabled) {
+  // The public feed caches copies of regular Commander rows for five minutes.
+  // The current floor is authoritative, even when the last promotion was removed.
+  // High hands and jackpots have independent identities in the public feed.
+  const normalizePromoKey = (rawId) => String(rawId || '').replace(/^(?:cmd_promo_|commander-promo-)/, '');
+  const rows = [];
+  const keys = new Set();
+  const titles = new Set();
+  for (const p of floorRows || []) {
+    const key = normalizePromoKey(p.id);
+    if (!key || keys.has(key)) continue;
+    keys.add(key);
+    const title = p.name || p.title || 'Room Promotion';
+    titles.add(String(title).trim().toLowerCase());
+    const body = p.description || p.content || title;
+    rows.push({
+      ...p,
+      id: 'cmd_promo_' + key,
+      title,
+      content: body,
+      promotion_type: p.promotion_type || p.promo_type || 'special',
+      days_active: p.days_of_week || p.days_active || null,
+      created_at: p.updated_at || p.created_at || null,
+      source: 'club_commander',
+    });
+  }
+  for (const p of publicRows || []) {
+    const key = normalizePromoKey(p.id);
+    if (commanderEnabled && (p.source === 'club_commander' || key !== String(p.id)) &&
+        !/^(?:hh|jp)-/.test(key)) continue;
+    if (!keys.has(key) && !titles.has(String(p.title || '').trim().toLowerCase())) rows.push(p);
+  }
+  return rows;
+}
+
 export default function VenueDetailPage({ venueId = null, initialVenue = null, isGone = false }) {
   const router = useRouter();
   const distanceUnit = useDistanceUnit();
@@ -1133,10 +1229,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Live Games state
   const [liveGames, setLiveGames] = useState([]);
-  const [commanderFloor, setCommanderFloor] = useState(null);
-  const [commanderFloorLoading, setCommanderFloorLoading] = useState(false);
-  const [commanderWaitlistOpen, setCommanderWaitlistOpen] = useState(false);
-  const [commanderWaitlistGame, setCommanderWaitlistGame] = useState(null);
+  const [waitlistSelection, setWaitlistSelection] = useState(null);
   const [selectedFloorVibes, setSelectedFloorVibes] = useState([]);
   const [showReportGame, setShowReportGame] = useState(false);
   const [reportForm, setReportForm] = useState({
@@ -1230,9 +1323,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     mapInstanceRef.current?.invalidateSize?.({ pan: false });
   }, []);
 
-  // Promotions state
-  const [promotions, setPromotions] = useState([]);
-
   // Nearby venues state
   const [nearbyVenues, setNearbyVenues] = useState([]);
 
@@ -1243,10 +1333,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
   const [bravoLiveLoading, setBravoLiveLoading] = useState(false);
-
-  // Waitlist board state
-  const [waitlistData, setWaitlistData] = useState([]);
-  const [waitlistLoading, setWaitlistLoading] = useState(false);
 
   // Game Schedule state (per-day cash game listings)
   const [gameSchedule, setGameSchedule] = useState(null);
@@ -1286,7 +1372,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const swrFallback = initialVenue
     ? { venue: initialVenue, followerCount: 0, socialPageSlug: null }
     : undefined;
-  const { data: swrData, isLoading: loading, error } = useSWR(swrKey, async () => {
+  const hasMounted = useHasMounted();
+  const detailResponse = useSWR(swrKey, async () => {
     const venueRes = await fetch('/api/poker/venues?id=' + encodeURIComponent(String(routeId))).catch(() => ({ ok: false }));
     if (!venueRes.ok) throw new Error(`Request failed (${venueRes.status})`);
     const vj = await venueRes.json();
@@ -1315,6 +1402,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       socialPageSlug: sj.success && sj.data && sj.data.length > 0 && !sj.data[0].restricted ? (sj.data[0].slug || sj.data[0].id) : null
     };
   }, { fallbackData: swrFallback });
+  const { data: swrData, isLoading: loading, error } = detailSnapshot(hasMounted, detailResponse, swrFallback);
   const liveVenue = swrData?.venue || null;
   const [offlineFallback, setOfflineFallback] = useState(null);
   useEffect(function () {
@@ -1520,120 +1608,56 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     };
   }, [venue?.id, venue?.name, venue?.bravo_slug, venue?.pokeratlas_slug]);
 
-  // Fetch waitlist data for board display (Commander-enabled venues only; paused while tab is hidden)
-  useEffect(function () {
-    if (!id || !venue?.commander_enabled) return;
-    var controller = null;
-    var fetchWaitlist = async function () {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      if (controller) controller.abort();
-      controller = new AbortController();
-      try {
-        var wlRes = await fetch('/api/commander/waitlist/venue/' + id, { signal: controller.signal });
-        if (!wlRes.ok) return;
-        var wlJson = await wlRes.json();
-        if (wlJson.success && wlJson.data && wlJson.data.waitlists) {
-          setWaitlistData(wlJson.data.waitlists);
-        }
-      } catch (e) {
-        if (e?.name !== 'AbortError') console.warn('[App] Handled exception:', e?.message || e);
-      }
+  const onlineVenueId = isShowingOfflineCache || isNetworkOffline ? null : id;
+  const commanderId = venue?.commander_enabled ? onlineVenueId : null;
+  const floorRead = useVenueSnapshot(commanderId, 'floor');
+  const promoRead = useVenueSnapshot(onlineVenueId, 'promotions');
+  const waitlistRead = useVenueSnapshot(commanderId, 'waitlist');
+  const fetchCommanderFloor = floorRead.refresh;
+  const refreshWaitlist = waitlistRead.refresh;
+  const waitlistData = waitlistRead.value || [];
+  const commanderFloorLoading = floorRead.loading;
+  const roomPromotionsUnavailable = floorRead.failed || floorRead.value?.promotions_unavailable === true;
+  const publicPromotionsUnavailable = promoRead.failed || promoRead.partial;
+  const floorUnavailable = !commanderId || floorRead.failed || (!floorRead.loading && !floorRead.value?.live_summary);
+  useEffect(() => {
+    if (floorUnavailable) setWaitlistSelection(null);
+  }, [floorUnavailable]);
+  const commanderFloor = useMemo(() => {
+    const d = floorRead.value;
+    if (!d) return null;
+    return {
+      games: d.live_games,
+      waitlists: d.waitlists || [],
+      summary: d.live_summary || null,
+      high_hands: d.high_hands || [],
+      active_tournaments: d.active_tournaments || [],
+      upcoming_tournaments: d.upcoming_tournaments || [],
+      promotions: d.promotions || [],
+      club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
+      room_open: d.room_open === true,
+      source: 'commander',
+      venue_id: d.venue.id,
+      checkins_24h: d.checkins_24h || 0,
     };
-    fetchWaitlist();
-    var wlInterval = setInterval(function () {
+  }, [floorRead.value]);
+  const promotions = useMemo(() => venuePromotions(promoRead.value, commanderFloor?.promotions, venue?.commander_enabled),
+    [promoRead.value, commanderFloor, venue?.commander_enabled]);
+
+  useEffect(() => {
+    if (!id || !venue?.commander_enabled) return;
+    if (isShowingOfflineCache || isNetworkOffline) return;
+    const whenVisible = () => { if (!document.hidden) refreshWaitlist(); };
+    const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      fetchWaitlist();
+      refreshWaitlist();
     }, 30000);
-    var handleVisibility = function () {
-      if (typeof document !== 'undefined' && !document.hidden) fetchWaitlist();
+    document.addEventListener('visibilitychange', whenVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', whenVisible);
     };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibility);
-    }
-    return function () {
-      clearInterval(wlInterval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibility);
-      }
-      if (controller) controller.abort();
-    };
-  }, [id, venue?.commander_enabled]);
-
-  // Fetch unified Commander live floor for LiveClubFloorPanel when venue is Commander-enabled
-  const fetchCommanderFloor = useCallback(async () => {
-    if (!id || !venue?.commander_enabled) return;
-    setCommanderFloorLoading(true);
-    try {
-      const res = await fetch('/api/public/venue/' + encodeURIComponent(String(id)), { cache: 'no-store' });
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json.success && json.data) {
-        const d = json.data;
-        setCommanderFloor({
-          games: d.live_games || [],
-          waitlists: d.waitlists || [],
-          summary: d.live_summary || null,
-          high_hands: d.high_hands || [],
-          active_tournaments: d.active_tournaments || [],
-          upcoming_tournaments: d.upcoming_tournaments || [],
-          promotions: d.promotions || [],
-          club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
-          room_open: d.room_open === true,
-          source: 'commander',
-          venue_id: d.venue?.id || Number(id) || null,
-          checkins_24h: d.checkins_24h || 0,
-        });
-        if (Array.isArray(d.promotions) && d.promotions.length > 0) {
-          setPromotions((prev) => {
-            const normalizePromoKey = (rawId) => String(rawId || '').replace(/^(?:cmd_promo_|commander-promo-)/, '');
-            const existingIds = new Set();
-            const existingTitles = new Set();
-            for (const p of (prev || [])) {
-              if (p?.id != null) {
-                existingIds.add(String(p.id));
-                existingIds.add(normalizePromoKey(p.id));
-              }
-              if (p?.title) existingTitles.add(String(p.title).trim().toLowerCase());
-            }
-            const mapped = d.promotions
-              .map((p) => {
-                const title = p.name || p.title || 'Room Promotion';
-                const body = p.description || p.content || title;
-                return {
-                  id: `cmd_promo_${p.id}`,
-                  title,
-                  content: body,
-                  description: p.description || '',
-                  promotion_type: p.promotion_type || 'special',
-                  promo_type: p.promotion_type || 'special',
-                  prize_value: p.prize_value || null,
-                  days_active: p.days_of_week || p.days_active || null,
-                  start_time: p.start_time || null,
-                  end_time: p.end_time || null,
-                  created_at: p.updated_at || p.created_at || null,
-                  source: 'club_commander',
-                };
-              })
-              .filter((p) => (
-                !existingIds.has(String(p.id))
-                && !existingIds.has(normalizePromoKey(p.id))
-                && !existingTitles.has(String(p.title).trim().toLowerCase())
-              ));
-            return mapped.length > 0 ? [...mapped, ...(prev || [])] : prev;
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('[VenueDetail] Commander floor fetch failed:', e?.message || e);
-    } finally {
-      setCommanderFloorLoading(false);
-    }
-  }, [id, venue?.commander_enabled]);
-
-  useEffect(function () {
-    if (!id || !venue?.commander_enabled) return;
-    fetchCommanderFloor();
-  }, [id, venue?.commander_enabled, fetchCommanderFloor]);
+  }, [id, venue?.commander_enabled, isShowingOfflineCache, isNetworkOffline, refreshWaitlist]);
 
   // Fetch check-ins
   var fetchCheckins = async function () {
@@ -1826,19 +1850,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Today in the venue's own time zone, so a late-evening viewer two zones
   // away is not shown the next day's games as today's.
   var todayScheduleKey = weekdayKeyInZone(new Date(), resolveVenueTimeZone(venue));
-
-  // Fetch venue promotions
-  useEffect(function () {
-    if (!id) return;
-    fetch('/api/poker/promotions?page_type=venue&page_id=' + id + '&limit=5')
-      .then(function (r) { return r.json(); })
-      .then(function (json) {
-        if (json.success) {
-          setPromotions(json.promotions || []);
-        }
-      })
-      .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-  }, [id]);
 
   // Fetch nearby venues (once we have venue lat/lng)
   useEffect(function () {
@@ -2736,11 +2747,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           for. */}
       <SEOHead
         title={(() => {
-          const liveCount = Number(commanderFloor?.summary?.tables_running ?? venue?.live_summary?.tables_running ?? 0);
+          const liveCount = Number((venue?.commander_enabled ? commanderFloor?.summary : venue?.live_summary)?.tables_running ?? 0);
           return liveCount > 0 ? `${seo.title} (${liveCount} Tables Live)` : seo.title;
         })()}
         description={(() => {
-          const liveSum = commanderFloor?.summary || venue?.live_summary || null;
+          const liveSum = venue?.commander_enabled ? commanderFloor?.summary : venue?.live_summary;
           if (!liveSum || !liveSum.tables_running) return seo.description;
           const stakesPreview = (liveSum.games_summary || []).slice(0, 3).map((g) => g.label).join(', ');
           const livePrefix = `Live Now: ${liveSum.tables_running} Tables${stakesPreview ? ` (${stakesPreview})` : ''}. `;
@@ -4331,8 +4342,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {venue?.commander_enabled && waitlistData.length === 0 && (
               <section className="waitlist-board-section" data-testid="commander-open-waitlist-cta">
                 <div className="waitlist-join-link" style={{ marginTop: 0 }}>
+                  {waitlistRead.loading && <p role="status">Checking Waitlist…</p>}
+                  {(waitlistRead.failed || !commanderId) && <p role="status">Waitlist Availability Unknown</p>}
                   <a href={'/hub/commander/waitlist/' + id} className="waitlist-join-btn">
-                    Join Live Waitlist (No Wait)
+                    Join Live Waitlist
                   </a>
                   <p className="waitlist-powered-by">Live Seats Powered By Club Commander</p>
                 </div>
@@ -4825,26 +4838,34 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {venue?.commander_enabled && (
               <section id="commander-live-floor" style={{ marginBottom: 20 }}>
-                <LiveClubFloorPanel
-                  page={{
-                    id: venue.social_page_id || null,
-                    name: venue.name,
-                    slug: venue.social_page_slug || venue.slug || null,
-                    linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
-                    live_summary: commanderFloor?.summary || venue.live_summary || null,
-                  }}
-                  floorData={commanderFloor}
-                  loading={commanderFloorLoading}
-                  user={authUserForRole || null}
-                  onRefresh={fetchCommanderFloor}
-                  onOpenWaitlistModal={(game) => {
-                    setCommanderWaitlistGame(game || null);
-                    setCommanderWaitlistOpen(true);
-                  }}
-                />
+                {floorUnavailable ? (
+                  <div role="status">
+                    Live Floor Unavailable
+                    {commanderId && <button type="button" className="section-action-btn" onClick={fetchCommanderFloor}>Retry Live Floor</button>}
+                  </div>
+                ) : (
+                  <LiveClubFloorPanel
+                    key={'floor-' + id}
+                    page={{
+                      id: venue.social_page_id || null,
+                      name: venue.name,
+                      slug: venue.social_page_slug || venue.slug || null,
+                      linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
+                      live_summary: commanderFloor?.summary || null,
+                    }}
+                    floorData={commanderFloor}
+                    loading={commanderFloorLoading}
+                    user={authUserForRole || null}
+                    onRefresh={fetchCommanderFloor}
+                    onOpenWaitlistModal={(game) => {
+                      setWaitlistSelection({ owner: fetchCommanderFloor, game });
+                    }}
+                  />
+                )}
                 <ClubWaitlistModal
-                  isOpen={commanderWaitlistOpen}
-                  onClose={() => setCommanderWaitlistOpen(false)}
+                  key={'waitlist-' + id}
+                  isOpen={!floorUnavailable && waitlistSelection?.owner === fetchCommanderFloor}
+                  onClose={() => setWaitlistSelection(null)}
                   club={{
                     id: venue.social_page_id || venue.id,
                     name: venue.name,
@@ -4854,9 +4875,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     location_city: venue.city,
                     location_state: venue.state,
                     avatar_url: venue.profile_photo_url || venue.logo_url || null,
-                    live_summary: commanderFloor?.summary || venue.live_summary || null,
+                    live_summary: commanderFloor?.summary || null,
                   }}
-                  initialGame={commanderWaitlistGame}
+                  initialGame={waitlistSelection?.owner === fetchCommanderFloor ? waitlistSelection.game : null}
                   floorData={commanderFloor}
                   onUpdated={fetchCommanderFloor}
                 />
@@ -5028,6 +5049,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* PROMOTIONS SECTION                            */}
             {/* ============================================ */}
+            {(roomPromotionsUnavailable || publicPromotionsUnavailable) && (
+              <div role="status">
+                Some Promotions Are Unavailable
+                <button type="button" className="section-action-btn" onClick={() => {
+                  if (roomPromotionsUnavailable) fetchCommanderFloor();
+                  if (publicPromotionsUnavailable) promoRead.refresh();
+                }}>Retry Promotions</button>
+              </div>
+            )}
             {promotions.length > 0 && (
               <section className="promotions-section">
                 <div className="section-header-row">

@@ -65,6 +65,7 @@ import {
 import Link from 'next/link';
 import { useState, useEffect, Fragment, useRef, useCallback } from 'react';
 import useSWR from 'swr';
+import { detailSnapshot } from '../../../src/lib/poker-near-me/detailSnapshot.mjs';
 import { useRouter } from 'next/router';
 import { eventBus } from '../../../src/engine/EventBus';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -782,7 +783,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   // never block the critical series data from rendering (was Promise.all → all-or-nothing hang)
   const safeId = id ? encodeURIComponent(String(id)) : null;
   const swrKey = safeId ? `/api/poker/series?id=${safeId}` : null;
-  const { data: swrData, isLoading: loading, error, mutate } = useSWR(swrKey, async () => {
+  const detailResponse = useSWR(swrKey, async () => {
     const fetchWithTimeout = (url, options = {}, ms = 8000) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
@@ -849,6 +850,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       setTimeout(() => revalidate({ retryCount }), Math.min(1000 * 2 ** retryCount, 30000));
     },
   });
+  const { data: swrData, isLoading: loading, error, mutate } = detailSnapshot(hasMounted, detailResponse);
 
   const [offlineSeriesFallback, setOfflineSeriesFallback] = useState(null);
   useEffect(() => {

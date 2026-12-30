@@ -19,7 +19,7 @@
  */
 import { firstThatFits } from '../seo/titleFit.js';
 import { deriveEventEndDate, deriveOfferValidFrom } from '../seo/eventSchemaHelpers.mjs';
-import { venueEventLocation, venuePageUrl } from './eventSchema.mjs';
+import { eventChange, isHiddenListing, venueEventLocation, venuePageUrl } from './eventSchema.mjs';
 import {
   buildSeriesFaqJsonLd,
   buildSeriesSpeakableJsonLd,
@@ -149,7 +149,8 @@ export function originFrom(req) {
 
 /** Props must be JSON: every field is a string, a number, or null (never undefined). */
 export function toSeoSeries(raw) {
-  if (!raw || typeof raw !== 'object' || raw.id === undefined || raw.id === null) return null;
+  if (!raw || typeof raw !== 'object' || raw.id === undefined || raw.id === null || isHiddenListing(raw)) return null;
+  const change = eventChange(raw);
   const s = (x) => (typeof x === 'string' && x.trim() ? x.trim() : null);
   const publicText = (x) => {
     const value = s(x);
@@ -164,6 +165,7 @@ export function toSeoSeries(raw) {
   const unanimousEventText = (field) => {
     const values = new Map();
     for (const event of Array.isArray(raw.events) ? raw.events : []) {
+      if (isHiddenListing(event) || eventChange(event)) continue;
       const value = publicText(event?.[field]);
       if (value) values.set(value.toLocaleLowerCase('en-US'), value);
     }
@@ -196,6 +198,7 @@ export function toSeoSeries(raw) {
   const state = publicText(raw.state) || unanimousEventText('state');
   return {
     id: String(raw.id),
+    ...(change ? { eventStatus: change } : {}),
     name: s(raw.name),
     venueName,
     city,
@@ -226,7 +229,7 @@ export function toSeoSeries(raw) {
     // Schedule, Buy-Ins, Guarantees And Results ... Are Listed Below". The
     // events were in the API response the server was already awaiting and
     // this function was dropping them on the floor.
-    events: toSeoEvents(raw.events),
+    events: change ? [] : toSeoEvents(raw.events),
   };
 }
 
@@ -246,6 +249,7 @@ export function toSeoEvents(raw) {
     return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
   };
   return raw
+    .filter(event => !isHiddenListing(event) && !eventChange(event))
     .map((event) => ({
       name: s(event?.event_name) || s(event?.tournament_name),
       number: s(event?.event_number) || s(event?.series_event_number),
@@ -475,6 +479,8 @@ export function seriesTitle(v) {
 export const DESCRIPTION_MAX = 160;
 
 export function seriesDescription(v) {
+  const change = eventChange(v);
+  if (change) return `${v.name} Has Been ${change === 'EventCancelled' ? 'Cancelled' : 'Postponed'}.`;
   return buildSeriesMetaDescription(v, v?.events || [], { maxLength: 158 });
 }
 
@@ -524,6 +530,8 @@ export function seriesOgImage(v) {
  * guessed one is worse still.
  */
 export function seriesSchema(v) {
+  if (!v || isHiddenListing(v) || isHiddenListing(v.venueFacts)) return [];
+  const change = eventChange(v);
   const site = 'https://smarter.poker';
   const path = seriesPath(v);
   const url = `${site}${path}`;
@@ -598,7 +606,7 @@ export function seriesSchema(v) {
       url,
       startDate: v.startDate,
       endDate: deriveEventEndDate(v.startDate, v.endDate),
-      eventStatus: 'https://schema.org/EventScheduled',
+      eventStatus: 'https://schema.org/' + (change || 'EventScheduled'),
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       organizer,
       performer: {
@@ -625,7 +633,7 @@ export function seriesSchema(v) {
       event.sameAs = wikidataLinks;
     }
     event.image = v.logoUrl || seriesOgImage(v);
-    if (v.mainEventBuyin) {
+    if (!change && v.mainEventBuyin) {
       event.offers = {
         '@type': 'Offer',
         name: 'Main Event Buy In',
@@ -637,7 +645,9 @@ export function seriesSchema(v) {
       };
     }
     // EVERY EVENT WITH A DATE (capped at 25 via buildSeriesSubEventSchema for rich SERP JSON-LD).
-    const subEvents = buildSeriesSubEventSchema(v, v.events || [], { maxEvents: 25, siteUrl: site });
+    const published = !change && Array.isArray(v.events)
+      ? v.events.filter(item => !isHiddenListing(item) && !eventChange(item)) : [];
+    const subEvents = buildSeriesSubEventSchema(v, published, { maxEvents: 25, siteUrl: site });
     if (subEvents.length) event.subEvent = subEvents;
 
     nodes[0].about = { '@id': `${url}#series` };
@@ -648,7 +658,7 @@ export function seriesSchema(v) {
     ? `${v.startDate} to ${v.endDate}`
     : v.startDate || '';
 
-  const faqNode = buildSeriesFaqJsonLd(v, venue || place, range, url);
+  const faqNode = !change && buildSeriesFaqJsonLd(v, venue || place, range, url);
   if (faqNode) nodes.push(faqNode);
   nodes.push(buildSeriesSpeakableJsonLd(url));
 

@@ -56,6 +56,8 @@ function newerOf(a, b) {
  */
 export function buildPokerVenueSitemapUrls(venues = []) {
   const urls = [];
+  // Derived metro and game pages must use exactly the same eligible rooms.
+  const listed = [];
   const venueIds = new Set();
   const states = new Map();
   const cities = new Map();
@@ -66,7 +68,7 @@ export function buildPokerVenueSitemapUrls(venues = []) {
     const name = String(venue?.name ?? '').trim();
     const venueType = String(venue?.venue_type ?? '').trim().toLowerCase();
     if (!id || !name || EXCLUDED_VENUE_TYPES.has(venueType)) continue;
-    if (venue?.is_active === false || venue?.is_suppressed === true) continue;
+    if (venue?.is_active === false || venue?.is_suppressed === true || venue?.is_sandbox === true) continue;
     if (venue?.is_social_page === true || id.startsWith('sp-')) continue;
     // Never emit merged/aliased venue IDs that 301-redirect to canonical_venue_id.
     const canonicalVenueId = venue?.canonical_venue_id != null ? String(venue.canonical_venue_id).trim() : '';
@@ -75,6 +77,7 @@ export function buildPokerVenueSitemapUrls(venues = []) {
     const lastmod = venueLastmod(venue);
     if (!venueIds.has(id)) {
       venueIds.add(id);
+      listed.push(venue);
       urls.push({
         path: `/hub/venues/${encodeURIComponent(id)}`,
         priority: '0.7',
@@ -127,7 +130,7 @@ export function buildPokerVenueSitemapUrls(venues = []) {
   // Major metros with no city proper room still have a page when nearby
   // directory rooms exist. Chicago is the home market example.
   for (const metro of MAJOR_METRO_PAGES) {
-    const rooms = majorMetroRooms(metro, venues);
+    const rooms = majorMetroRooms(metro, listed);
     if (!rooms.length || !rooms.some(roomHasDetails)) continue;
     const cityKey = `${metro.stateCode.toLowerCase()}/${metro.slug}`;
     if (cities.has(cityKey)) continue;
@@ -140,9 +143,9 @@ export function buildPokerVenueSitemapUrls(venues = []) {
 
   // "<Game> Games In <State>" pages (intentPages.mjs): only the pairs with
   // enough rooms for the page to answer 200, by the rule the page applies.
-  for (const entry of gameIntentInventory(venues)) {
+  for (const entry of gameIntentInventory(listed)) {
     let lastmod = null;
-    for (const room of roomsForGame(venues, entry.state, intentGameBySlug(entry.game))) {
+    for (const room of roomsForGame(listed, entry.state, intentGameBySlug(entry.game))) {
       lastmod = newerOf(lastmod, venueLastmod(room));
     }
     urls.push({

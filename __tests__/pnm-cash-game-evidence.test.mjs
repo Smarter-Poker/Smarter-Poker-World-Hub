@@ -59,7 +59,7 @@ test('stale, future, unverified, invalid and catalog observations cannot claim s
 
 test('unknown queues and estimated or stale games never inherit room-wide live claims', () => {
   const unknown = {...nlh, players_waiting:null};
-  const entry = buildLiveCashGameEntry({games:[unknown, {...nlh,is_stale:true}], tables_running_total:4});
+  const entry = buildLiveCashGameEntry({games:[unknown, {...nlh,is_stale:true}], tables_running_total:4}, {}, now);
   assert.equal(entry.players_waiting, null);
   assert.equal(entry.tables_running, 2);
   assert.equal(view({}, entry).walkIn, false);
@@ -67,8 +67,8 @@ test('unknown queues and estimated or stale games never inherit room-wide live c
   assert.equal(cached.games[0].open_seats,null);
   assert.equal(cached.games[0].players_waiting,null);
   assert.notEqual(liveCashGameEntrySignature(entry),
-    liveCashGameEntrySignature(buildLiveCashGameEntry({games:[{...unknown,open_seats:0}, {...nlh,is_stale:true}]})));
-  assert.equal(buildLiveCashGameEntry({data_mode:'live',games:[{...nlh,is_simulated:true}]}).data_mode,'estimated');
+    liveCashGameEntrySignature(buildLiveCashGameEntry({games:[{...unknown,open_seats:0}, {...nlh,is_stale:true}]}, {}, now)));
+  assert.equal(buildLiveCashGameEntry({data_mode:'live',games:[{...nlh,is_simulated:true}]}, {}, now).data_mode,'estimated');
 });
 
 test('authoritative room IDs and state boundaries beat same-name guesses', () => {
@@ -76,7 +76,7 @@ test('authoritative room IDs and state boundaries beat same-name guesses', () =>
   assert.equal(findVenueDirectoryEntry({venue_id:5},index).id,5);
   assert.equal(findVenueDirectoryEntry({venue_id:6,venue_name:'River Club'},index),null);
   assert.equal(findVenueDirectoryEntry({state:'TX',venue_name:'River Club'},index),null);
-  const reverse = buildLiveCashGameIndex({venues:[{venue_id:5,venue_name:'River Club',state:'IL',games:[nlh]}]});
+  const reverse = buildLiveCashGameIndex({venues:[{venue_id:5,venue_name:'River Club',state:'IL',games:[nlh]}]}, now);
   assert.equal(findLiveCashGameEntry({id:6,name:'River Club'},reverse),null);
   assert.equal(findLiveCashGameEntry({id:5,name:'New Name'},reverse).tables_running,2);
 });
@@ -109,4 +109,44 @@ test('Commander requires known capacity and successful, uncapped reads to infer 
     assert.equal(view({},result.commanderVenues[0]).walkIn,false);
   }
   assert.deepEqual((await bridge(8,'commander_table_sessions')).commanderVenues, []);
+});
+
+test('cash adapters require current game-level provenance even with a fresh room total', () => {
+  const room = {live_count_known:true, tables_running_total:2, tables_running_observed:2,
+    data_mode:'live', last_activity_updated:fresh, last_updated:fresh};
+  assert.equal(buildLiveCashGameEntry(room, {}, now).tables_running, null);
+  for (const change of [
+    {source:undefined}, {source:'untrusted',observation_kind:'observed'}, {source:'bravo',data_quality:'unverified'},
+    {source:'bravo',data_quality:'expired'}, {source:'poker_atlas',observation_kind:'observed'},
+    {observation_kind:'unknown'}, {scraped_at:null}, {scraped_at:'bad'}, {scraped_at:new Date(now+1).toISOString()},
+    {scraped_at:new Date(now-10800001).toISOString()}, {is_stale:true}, {live_count_known:false},
+  ]) {
+    const entry = buildLiveCashGameEntry({...room,games:[{...nlh,...change}]}, {}, now);
+    assert.equal(entry.live_count_known, false, JSON.stringify(change));
+    assert.equal(entry.tables_running, null);
+    assert.equal(entry.tables_running_observed, 0);
+    assert.equal(entry.games[0].open_seats, null);
+    assert.equal(entry.games[0].players_waiting, null);
+    assert.equal(entry.games[0].tables_running, null);
+    assert.equal(view({},entry)._isLive,false);
+  }
+});
+
+test('mixed-age cached snapshots expire individual games without losing a fresh sibling', () => {
+  const old = new Date(now - 10800000).toISOString();
+  const entry = buildLiveCashGameEntry({games:[
+    {...nlh,source:'bravo',scraped_at:old}, {...nlh,tables_running:3,is_simulated:true},
+    {...nlh,source:'pokeratlas',tables_running:16},
+  ]}, {}, now);
+  assert.equal(entry.tables_running,5);
+  assert.equal(entry.data_mode,'mixed');
+  const cached = expireCachedLiveCashGameEntry(entry,now+1);
+  assert.equal(cached.tables_running,3);
+  assert.equal(cached.tables_running_observed,0);
+  assert.equal(cached.data_mode,'estimated');
+  assert.equal(cached.games[0].open_seats,null);
+  assert.equal(cached.games[1].open_seats,null);
+  assert.equal(cached.games[2].tables_running,null);
+  assert.equal(cached._seen_at,now);
+  assert.equal(expireCachedLiveCashGameEntry(cached,now+10800001).data_mode,'catalog');
 });

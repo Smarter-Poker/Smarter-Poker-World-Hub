@@ -38,6 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { detailSnapshot } from '../src/lib/poker-near-me/detailSnapshot.mjs';
 import { classifySignupChannel } from '../src/lib/acquisition/attributionSummary.mjs';
 
 const require = createRequire(import.meta.url);
@@ -160,6 +161,7 @@ test('OTC-T4 LAW 1: pages/hub/series/[id].js persists clicked event reminders in
         }),
       };
     }
+    if (name.endsWith('detailSnapshot.mjs')) return { detailSnapshot };
     if (name.endsWith('useHasMounted')) return { __esModule: true, default: () => true };
     if (name.endsWith('useVenueRealtime')) return { __esModule: true, default: () => {} };
     if (name.endsWith('EventBus')) return { eventBus: { on: () => {}, off: () => {}, emit: () => {} } };

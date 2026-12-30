@@ -6,6 +6,7 @@
  * never described as observations, while catalog rows keep an unknown count.
  */
 
+import { activityRowBasis } from './dataTruth.js';
 import {
   normalizeForMatch,
   normalizeVenueName,
@@ -20,65 +21,58 @@ function finiteCount(value) {
   return Number.isFinite(count) && count >= 0 ? count : 0;
 }
 
+const CASH_WINDOW_MS = 3 * 60 * 60 * 1000;
+
 function gameBasis(game) {
-  const explicit = String(game?.observation_kind || '').trim().toLowerCase();
-  if (['pokeratlas','catalog'].includes(String(game?.source || '').trim().toLowerCase())) return 'catalog';
-  if (explicit === 'catalog') return 'catalog';
-  if (['estimated', 'modeled', 'modelled', 'simulated'].includes(explicit)) return 'estimated';
-  if (game?.is_simulated || game?.data_quality === 'modeled_estimate') return 'estimated';
-  if (explicit === 'observed') return 'observed';
-  if (explicit) return 'unqualified';
-  return 'observed';
+  const source = String(game?.source || '').trim().toLowerCase();
+  const quality = String(game?.data_quality || '').trim().toLowerCase();
+  if (quality === 'expired' || quality.includes('unverified')) return 'unqualified';
+  if (['pokeratlas', 'poker_atlas', 'catalog'].includes(source) || quality.includes('catalog')) return 'catalog';
+  // Commander is bridged after the server's scraper provenance checks. Apply
+  // the same operator rules without changing the source exposed to the user.
+  return activityRowBasis(source === 'commander' ? { ...game, source: 'operator' } : game);
 }
 
-export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now()) {
-  const games = Array.isArray(venue?.games) ? venue.games : [];
-  const activityGames = games.filter((game) => (
-    ['observed', 'estimated'].includes(gameBasis(game))
-    && game?.live_count_known !== false
-    && game?.is_stale !== true && Number.isSafeInteger(game?.tables_running) && game.tables_running >= 0
-  ));
-  const catalogGames = games.filter((game) => gameBasis(game) === 'catalog');
-  const hasObservedEvidence = activityGames.some((game) => gameBasis(game) === 'observed');
-  const hasEstimatedEvidence = activityGames.some((game) => gameBasis(game) === 'estimated');
-  const liveCountKnown = venue?.live_count_known === false || venue?.is_stale === true || (games.length > 0 && !activityGames.length)
-    ? false
-    : venue?.live_count_known === true
-      ? true
-      : activityGames.length > 0;
-  const calculatedTables = activityGames.reduce((sum, game) => sum + finiteCount(game?.tables_running), 0);
-  const calculatedWaiting = activityGames.length > 0 && activityGames.every(game =>
+function qualifyGame(game, venue, seenAt, maxAgeMs) {
+  const basis = gameBasis(game);
+  // A new catalog refresh or a sibling's recent table count cannot renew
+  // this game's activity. Both the tables API and Commander stamp each row.
+  const stamp = typeof game.scraped_at === 'string' ? Date.parse(game.scraped_at) : NaN;
+  const age = seenAt - stamp;
+  const stale = game.is_stale === true || venue.is_stale === true ||
+    String(game.data_quality || '').trim().toLowerCase() === 'stale' ||
+    !(stamp > 0 && age >= 0 && age <= maxAgeMs);
+  const known = !stale && venue.live_count_known !== false && game.live_count_known !== false &&
+    venue.data_mode !== 'catalog' && Number.isSafeInteger(game.tables_running) && game.tables_running >= 0;
+  if (known && (basis === 'observed' || basis === 'estimated')) {
+    const estimated = basis === 'estimated' || venue.is_simulated === true || venue.data_mode === 'estimated';
+    if (!estimated && venue.data_mode !== 'none') return game;
+    if (estimated) return { ...game, observation_kind: 'estimated', is_simulated: true,
+      open_seats: null, players_seated: null };
+  }
+  return { ...game, live_count_known: false, tables_running: null, players_waiting: null,
+    open_seats: null, players_seated: null, estimated_wait_minutes: null,
+    is_stale: basis !== 'catalog' && stale };
+}
+
+export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now(), maxAgeMs = CASH_WINDOW_MS) {
+  const games = (Array.isArray(venue?.games) ? venue.games : [])
+    .filter(game => game && typeof game === 'object')
+    .map(game => qualifyGame(game, venue, seenAt, maxAgeMs));
+  const activityGames = games.filter(game => game.live_count_known !== false);
+  const catalogGames = games.filter(game => gameBasis(game) === 'catalog');
+  const observed = activityGames.filter(game => gameBasis(game) === 'observed');
+  const estimated = activityGames.filter(game => gameBasis(game) === 'estimated');
+  const liveCountKnown = activityGames.length > 0;
+  const calculatedWaiting = liveCountKnown && activityGames.every(game =>
     Number.isSafeInteger(game.players_waiting) && game.players_waiting >= 0)
     ? activityGames.reduce((sum, game) => sum + game.players_waiting, 0) : null;
-  const tablesRunning = liveCountKnown && !games.length
-    && venue?.tables_running_total !== null
-    && venue?.tables_running_total !== undefined
-    && Number.isFinite(Number(venue.tables_running_total))
-    ? finiteCount(venue.tables_running_total)
-    : liveCountKnown ? calculatedTables : null;
-  const observedTables = !games.length && Number.isFinite(Number(venue?.tables_running_observed))
-    ? finiteCount(venue.tables_running_observed)
-    : activityGames.reduce((sum, game) => sum + (
-      gameBasis(game) === 'observed' ? finiteCount(game?.tables_running) : 0
-    ), 0);
-  const simulatedTables = !games.length && Number.isFinite(Number(venue?.tables_running_simulated))
-    ? finiteCount(venue.tables_running_simulated)
-    : activityGames.reduce((sum, game) => sum + (
-      gameBasis(game) === 'estimated' ? finiteCount(game?.tables_running) : 0
-    ), 0);
-  const inferredDataMode = !liveCountKnown && catalogGames.length > 0
-    ? 'catalog'
-    : hasObservedEvidence
-      ? (hasEstimatedEvidence ? 'mixed' : 'live')
-      : (hasEstimatedEvidence || venue?.is_simulated ? 'estimated' : 'none');
-  const explicitDataMode = String(venue?.data_mode || '').trim().toLowerCase();
-  // Older live-tables deployments called a modeled zero-table venue "none"
-  // even though its per-game rows retained modeled provenance. Recover the
-  // stronger row-level evidence so cached responses render "Approx. 0" rather
-  // than silently presenting a model as unavailable.
-  const dataMode = games.length && (hasEstimatedEvidence || !liveCountKnown || explicitDataMode === 'none')
-    ? inferredDataMode
-    : (explicitDataMode || inferredDataMode);
+  const observedTables = observed.reduce((sum, game) => sum + game.tables_running, 0);
+  const simulatedTables = estimated.reduce((sum, game) => sum + game.tables_running, 0);
+  const tablesRunning = liveCountKnown ? observedTables + simulatedTables : null;
+  const dataMode = observed.length ? (estimated.length ? 'mixed' : 'live')
+    : estimated.length ? 'estimated' : catalogGames.length ? 'catalog' : 'none';
+  const latest = activityGames.reduce((stamp, game) => Math.max(stamp, Date.parse(game.scraped_at)), 0);
 
   return {
     tables_running: tablesRunning,
@@ -87,14 +81,14 @@ export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now()
     players_waiting: liveCountKnown ? calculatedWaiting : null,
     games,
     data_mode: dataMode,
-    is_simulated: venue?.is_simulated === true || dataMode === 'estimated',
-    is_stale: venue?.is_stale === true,
+    is_simulated: dataMode === 'estimated',
+    is_stale: venue?.is_stale === true || (!liveCountKnown && games.some(game => game.is_stale)),
     live_count_known: liveCountKnown,
     has_catalog_data: venue?.has_catalog_data === true || catalogGames.length > 0,
     catalog_game_count: catalogGames.length,
     age_minutes: Number.isFinite(Number(venue?.age_minutes)) ? Number(venue.age_minutes) : null,
     last_updated: venue?.last_updated || null,
-    last_activity_updated: venue?.last_activity_updated || null,
+    last_activity_updated: latest ? new Date(latest).toISOString() : null,
     bravo_slug: venue?.bravo_slug || null,
     venue_id: venue?.venue_id ?? null,
     state: venue?.state || null,
@@ -280,12 +274,16 @@ export function cashGameCountLabel(liveData) {
 export function expireCachedLiveCashGameEntry(
   entry,
   seenAt = Date.now(),
-  maxAgeMs = 3 * 60 * 60 * 1000,
+  maxAgeMs = CASH_WINDOW_MS,
 ) {
   if (!entry || entry.data_mode === 'catalog') return entry;
-  const stamp = Date.parse(String(entry.last_activity_updated || entry.last_updated || ''));
-  const age = seenAt - stamp;
-  if (Number.isFinite(stamp) && age >= 0 && age <= maxAgeMs) return entry;
+  const current = buildLiveCashGameEntry(entry, { data_mode: entry.feed_data_mode }, seenAt, maxAgeMs);
+  if (current.live_count_known) {
+    return { ...entry, ...current, _seen_at: entry._seen_at,
+      has_simulated_data: current.data_mode === 'mixed' || current.is_simulated,
+      tables_running_total: current.tables_running, totalTables: current.tables_running,
+      total_players_waiting: current.players_waiting, totalWait: current.players_waiting };
+  }
 
   const games = (Array.isArray(entry.games) ? entry.games : []).map((game) => {
     if (gameBasis(game) === 'catalog') return game;
