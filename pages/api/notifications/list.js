@@ -11,6 +11,7 @@ import {
     enforceNotificationTitleCase,
     formatNotificationDisplayText,
 } from '../../../src/lib/notifications/operationalCopy.mjs';
+import { withOwnerAlertHeadline } from '../../../src/lib/notifications/operationalCopy.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
@@ -124,7 +125,7 @@ export default async function handler(req, res) {
           (groupsRes?.data || []).forEach(g => { groupNameById[g.id] = g.name || null; });
 
           const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
-          const enrichedRows = rows.map((n) => {
+          const enrichedRows = rows.map(withOwnerAlertHeadline).map((n) => {
               const actorId = n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.friend_id || n.data?.liker_id || n.data?.commenter_id;
               const profile = actorId && UUID_RE.test(String(actorId)) ? profileById[actorId] : null;
               const personFromTitle = (() => {
