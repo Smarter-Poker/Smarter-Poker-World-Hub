@@ -53,7 +53,7 @@ export default function PokerNearMeRecentRail({ currentHref }) {
             className="pnm-recent-rail__item"
             role="listitem"
           >
-            <span>{place.kind === 'home_game' ? 'Home game' : place.kind === 'location' ? 'Location' : 'Venue'}</span>
+            <span>{place.kind === 'home_game' ? 'Home Game' : place.kind === 'location' ? 'Location' : 'Venue'}</span>
             <strong>{place.title}</strong>
             {place.subtitle && <small>{place.subtitle}</small>}
           </PokerNearMePanelShell>

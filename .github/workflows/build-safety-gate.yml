@@ -466,6 +466,7 @@ jobs:
           __tests__/every-home-game-test-runs-in-ci.law.test.mjs
           __tests__/collector-home-games.test.mjs
           __tests__/home-game-discovery-imports.test.mjs
+          __tests__/home-game-discovery-engine.test.mjs
           __tests__/pnm-discovery-search-alerts-planner.test.mjs
           __tests__/pnm-commander-social-triangle.law.test.mjs
           __tests__/pnm-phase32-directory-highhands-homegames.law.test.mjs
@@ -494,6 +495,7 @@ jobs:
           __tests__/home-game-feature-switches.law.test.mjs
           __tests__/home-game-saved-search-one-matcher.law.test.mjs
           __tests__/home-game-saved-search-match.test.mjs
+          __tests__/home-game-search-filters.test.mjs
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
           __tests__/home-game-room-camera-page.test.mjs
@@ -516,6 +518,7 @@ jobs:
           __tests__/home-game-staff-review.test.mjs
           __tests__/home-game-host-tools.test.mjs
           __tests__/home-game-reputation.test.mjs
+          __tests__/home-game-trust-for-players.test.mjs
           __tests__/home-game-verified-host.test.mjs
           __tests__/home-game-safety.test.mjs
           __tests__/home-game-seat-claim.test.mjs
@@ -531,10 +534,12 @@ jobs:
           __tests__/home-game-host-help.test.mjs
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
+          __tests__/home-game-local-interest.test.mjs
           __tests__/home-game-phase4-wiring-audit.law.test.mjs
           __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-phase6-polish.law.test.mjs
           __tests__/home-game-phase7-zero-unwired-exports.law.test.mjs
+          __tests__/home-game-host-night-truth.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
           __tests__/home-game-one-table.law.test.mjs

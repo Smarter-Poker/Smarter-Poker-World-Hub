@@ -16,6 +16,7 @@
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
+import { playersBlocked } from '../../../../../src/lib/home-games/playerBlocks.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -191,6 +192,10 @@ export default async function handler(req, res) {
                     success: false,
                     error: 'You Cannot Vouch For Your Own Home Game.',
                 });
+            }
+
+            if (await playersBlocked(supabase, user.id, [groupRow.owner_id])) {
+                return res.status(403).json({ success: false, error: 'You Cannot Vouch For This Home Game.' });
             }
 
             const { data: membership, error: memErr } = await supabase

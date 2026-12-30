@@ -225,6 +225,16 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | One lost answer ended a broadcast for everyone. | The page asks every 15 seconds whether it may go on, about a thousand times in four hours, and treated no answer as a refusal. The same after a reconnect, when the first request is the likeliest to be lost. | An answer that may still come is waited for up to 90 seconds, and asked for again while recovering. 401 (signed out), 403 and 409 still end it at once. | `home-game-room-camera-page.test.mjs`: 960 checks with one in four lost, then every refusal. |
 | A camera phone locked itself during the night. | The browser takes the screen lock back whenever the page is hidden; it was asked for once, when the broadcast began. | Asked for again each time the page returns. | The same file. |
 
+## Player Search (December 30, 2026)
+
+| Defect | Why It Broke | Fix | What Pins It |
+| --- | --- | --- | --- |
+| "Austin, TX" and "Texas" found nothing. | The whole text was looked for in one column at a time, on the page and in discovery, and a state is stored as its code. A radius around home then dropped games in a named place. | `parsePlace` (locationUtils.js) reads a typed place once for both; a named place ignores the home radius. | `home-game-search-filters.test.mjs` runs the page filter and the discovery filter over the same rows; the one-matcher law refuses a second parser. |
+| Results vanished on every keystroke. | Each key changed the search, each search set `loading`, and `loading` replaced the list. | The box and the applied search are separate, with a pause between; the list stays while a new search loads. | `poker-near-me-console-home-games.test.mjs`. |
+| "Tonight" could be saved as a date that had passed. | A search could only store dates. | A named night is stored by name (`tripWhen`) and resolved each time it is asked, on the clock of the state searched or the zone it was chosen in. | `home-game-search-filters.test.mjs`. |
+| Sign-in and reload lost the filters. | The address was written by hand for six keys and not at all for a trip; two sign-in links were a fixed path. | One codec (`searchFilters.mjs`) writes and reads the address, and sign-in returns to it. | Round trip and page tests in the same two files. |
+| The matchmaker ignored the page's filters, hid valid matches and showed 75% when it had no score. | Its game list did not know `nlh`; it copied the filters once, before the address was read; stakes were a text search of a sentence; the score had an invented default. | Fields follow the page until edited; stakes come from the directory's rows and only change the order; no percentage is shown. | The matchmaker component test in `home-game-search-filters.test.mjs`. |
+
 ## Club Commander
 
 Recorded in the Commander repository, `docs/changelog/2026-12-17-home-host-scope.md` and `2026-12-17-home-host-shortcuts.md`, pinned by `tests/unit/homeHostScope.law.test.js`: commercial pages in the host's command palette and Settings, unbounded group edits, and a Start Game control that stayed disabled after a failure.

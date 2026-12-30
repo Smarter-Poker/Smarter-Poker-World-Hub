@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { tabChunk } from './tabChunk';
 
 const HouseRulesEditor = tabChunk(() => import('../HouseRulesPanel'));
-import { AlertCircle, Megaphone, Users } from 'lucide-react';
+import { Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
@@ -10,7 +10,10 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-import { roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import DangerZone from './DangerZone';
+import { PaymentWordingWarning } from '../PaymentSafetyNotice';
+import { scheduleEmbedCode } from '../../../lib/home-games/scheduleEmbed.mjs';
+import { houseRulesPatch, houseRulesSaved, roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
@@ -28,6 +31,7 @@ export default function SettingsTab({
   const current=calendarView(incoming);
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
+  const [embedCopied, setEmbedCopied] = useState(false);
   async function handleDeleteGroup() {
     if (!ownerActions || deletingGroupRef.current) return;
     deletingGroupRef.current = true;
@@ -43,12 +47,9 @@ export default function SettingsTab({
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
         throw new Error(msg);
       }
-      if (data.success === true) {
-        busEmit.dataMutated('home-games');
-        router.push('/hub/commander/home-games');
-      } else {
-        setDeleteError(data.error?.message || 'Failed To Delete Group');
-      }
+      if (data.success !== true) throw new Error(data.error?.message || 'Failed To Delete Group');
+      busEmit.dataMutated('home-games');
+      router.push('/hub/commander/home-games');
     } catch (error) {
       console.warn('Delete group failed:', error);
       setDeleteError(error && error.message ? error.message : 'Failed To Delete Group');
@@ -106,6 +107,9 @@ export default function SettingsTab({
     setDraft(Object.keys(next.draft).length ? {id,user:currentUserId,base:current,values:next.draft,conflicts:unresolved} : null);
     setNotice(next.conflicts.length ? 'Check Overlapping Changes Before Saving. ' + next.conflicts.map(k=>fields[k]).join(', ') : 'Current Settings Loaded. Review Remaining Edits.');
   }
+  const patchGroup = (token, body) => fetch(`/api/commander/home-games/groups/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  });
   async function handleUpdateSettings() {
     if (!editable || lock.current || conflict || conflicts.length || !changed.length) return;
     if (current.id!==id || draft?.id!==id || !currentUserId || draft.user!==currentUserId) {
@@ -125,11 +129,7 @@ export default function SettingsTab({
     try {
       const token = getAccessToken();
       if (!token) { setNotice('Sign In Again To Save Your Changes.'); return; }
-      const res = await fetch(`/api/commander/home-games/groups/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...calendarPatch(base,changes), expected_updated_at: base.updated_at })
-      });
+      const res = await patchGroup(token, { ...calendarPatch(base,changes), expected_updated_at: base.updated_at });
       const data = await res.json();
       if (token!==getAccessToken()) {
         setNotice('Session Changed. Refresh Before Reviewing The Save.');
@@ -155,6 +155,17 @@ export default function SettingsTab({
       lock.current = false;
       setSaving(false);
     }
+  }
+  async function saveHouseRules(rules) {
+    const patch=houseRulesPatch(current,rules), token=getAccessToken();
+    if (!editable || draft || !patch || !token || lock.current) return false;
+    lock.current=true;
+    try {
+      const res=await patchGroup(token,patch), data=await res.json();
+      if (!res.ok || token!==getAccessToken() || !houseRulesSaved(data,current,rules)) throw new Error('Unconfirmed');
+      onGroupSaved(data.group);
+      return true;
+    } catch { void fetchData(); return false; } finally { lock.current=false; }
   }
   return (
     <div className={styles.editor + ' space-y-4'}>
@@ -198,6 +209,7 @@ export default function SettingsTab({
           <div>
             <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
             <textarea id="hg-setting-description" value={group?.description || ''} maxLength={2000} onChange={(e) => edit('description',e.target.value)} rows={3} className="w-full px-3 py-2 cmd-input resize-none" />
+            <PaymentWordingWarning texts={[group?.name, group?.description]} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -391,6 +403,9 @@ export default function SettingsTab({
                 </a>
                 <a className="cmd-btn cmd-btn-secondary px-4 py-2" target="_blank" rel="noopener noreferrer"
                   href={`/club-commander/home-game-qr-poster?group=${encodeURIComponent(pageSlug)}`}>Create QR Poster</a>
+                {scheduleEmbedCode(pageSlug) && <button type="button" className="cmd-btn cmd-btn-secondary px-4 py-2"
+                  onClick={()=>copyRoomValue(scheduleEmbedCode(pageSlug),setEmbedCopied,'Could Not Copy The Website Schedule Code.')}>
+                  {embedCopied ? 'Copied!' : 'Copy Website Schedule Code'}</button>}
                 {['Share On X','WhatsApp'].map((label,i)=><button key={label} type="button"
                   onClick={() => {
                     const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
@@ -398,7 +413,7 @@ export default function SettingsTab({
                   }} className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2">{label}</button>)}
               </div>
               <p className="text-xs text-[#9FB3C8] leading-relaxed">
-                Share Only The Public Listing. Send Arrival Details Privately.
+                Share Only The Public Listing. Send Arrival Details Privately. Paste The Website Schedule Code Into Your Own Site To Show Your Upcoming Games. It Stops Showing Them When You Pause Or Hide The Listing.
               </p>
             </div>
             <PublicCode promotionGroupId={group.id} url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
@@ -407,35 +422,11 @@ export default function SettingsTab({
       )}
       {editable && current && (
         <div className="cmd-panel p-6">
-          <HouseRulesEditor groupId={id} currentSettings={current.settings} disabled={saving} value={current.settings?.house_rules} onSaved={(settings) => { onGroupSaved({ ...current, settings }); toast.success('House Rules Saved'); }} />
+          {draft && <p className="text-sm">Save Or Discard Your Other Edits Before Changing House Rules.</p>}
+          <HouseRulesEditor disabled={saving || !!draft} value={current.settings?.house_rules} onSave={saveHouseRules} />
         </div>
       )}
-      {ownerActions && (
-      <div className="cmd-panel border border-[#EF4444]/30 p-6">
-        <h3 className="font-semibold text-[#EF4444] mb-4">Danger Zone</h3>
-        {onSetActive && (
-          <div className="mb-5 pb-5 border-b border-[#445E77]">
-            <p className="text-sm text-[#9FB3C8] mb-3">{current?.is_active === false ? 'This Group Is Archived And Hidden From Players. Reactivate It To Resume Hosting Games.' : 'Archiving Cancels Open Upcoming Games And Hides The Group While Preserving Past History And Members.'}</p>
-            <button type="button" onClick={() => requestAction({
-                eyebrow: 'Group Lifecycle', title: current?.is_active === false ? 'Reactivate This Group?' : 'Archive This Group?',
-                message: current?.is_active === false ? 'Approved Members Will See The Group Again. Schedule A New Game When You Are Ready.' : 'All Open Scheduled Games Will Be Cancelled And Members Notified. Historical Records Stay Saved For Reactivation.',
-                confirmLabel: current?.is_active === false ? 'Reactivate Group' : 'Archive Group',
-                destructive: current?.is_active !== false, action: () => onSetActive(current?.is_active === false),
-              })} className="px-4 min-h-[44px] bg-[#132240] text-[#86DAFF] border border-[#86DAFF]/40 font-medium rounded-lg hover:bg-[#1E3A5F]">
-              {current?.is_active === false ? 'Reactivate Group' : 'Archive Group'}
-            </button>
-          </div>
-        )}
-        <p className="text-sm text-[#9FB3C8] mb-4">Once You Delete A Group, There Is No Going Back. All Scheduled Games And Member Data Will Be Permanently Removed.</p>
-        <button onClick={() => requestAction({
-            eyebrow: 'Danger Zone', title: 'Delete This Group?',
-            message: 'All Scheduled Games And Member Data Will Be Permanently Removed. This Action Cannot Be Undone.',
-            confirmLabel: 'Delete Group', destructive: true, action: handleDeleteGroup,
-          })} className="px-4 py-2 bg-[#EF4444] text-white font-medium rounded-lg hover:bg-[#DC2626]">
-          Delete Group
-        </button>
-        {deleteError && <div className="mt-3 flex items-center gap-2 text-sm text-[#EF4444]"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>{deleteError}</span></div>}
-      </div>)}
+      {ownerActions && <DangerZone {...{id,current,deleteError,handleDeleteGroup,onSetActive,requestAction}}/>}
     </div>
   );
 }

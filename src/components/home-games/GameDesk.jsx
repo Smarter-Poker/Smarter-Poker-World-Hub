@@ -395,7 +395,7 @@ function Command({row,game,act,draft,groupId,seating,events,members,userId,stale
   </>;
 }
 
-export default function GameDesk({groupId,userId,initialGame,manage=false,board,events,members}){
+export default function GameDesk({groupId,userId,initialGame,manage=false,board,events,members,onScheduleDraft}){
   const [gameId,pick]=useState(typeof initialGame==='string'?initialGame:'');
   const [row,setRow]=useState(null);
   const [notice,tell]=useState('');
@@ -602,7 +602,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <Members row={row} act={act}/>
       {canManage&&!stale&&!away&&<Insights key={JSON.stringify([groupId,userId,gameId,row.owner])} row={row} groupId={groupId} gameId={gameId} readEvidence={readEvidence}/>}
       {!stale&&!away&&<GameNightPowerPack key={JSON.stringify([groupId,gameId,userId,canManage])} userId={userId} events={events} groupId={groupId} gameId={gameId} game={game} row={row} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
-      {canManage&&!stale&&!away&&<GameNightPhase3Tools key={JSON.stringify([groupId,userId,gameId])} row={row} board={board} events={events} userId={userId} groupId={groupId} gameId={gameId} game={game} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
+      {canManage&&!stale&&!away&&<GameNightPhase3Tools key={JSON.stringify([groupId,userId,gameId])} row={row} board={board} events={events} userId={userId} groupId={groupId} gameId={gameId} game={game} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce} onScheduleDraft={onScheduleDraft}/>}
       {canManage&&!stale&&!away&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members} readEvidence={readEvidence} reviewDraft={announce}/>}
     </fieldset>}
     {draft&&canManage&&!stale&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}

@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRouteContext, fakeSupabase, loadModule, response } from './helpers/api-route-vm.mjs';
 import * as followPrivacy from '../src/lib/home-games/socialFollowPrivacy.mjs';
+import * as playerBlocks from '../src/lib/home-games/playerBlocks.server.mjs';
 import * as inBatches from '../src/lib/inBatches.mjs';
 import * as pageReadAccess from '../src/lib/home-games/pageReadAccess.mjs';
 
@@ -53,6 +54,7 @@ async function loadRoute(path, { db, user = { id: USER }, requires = {}, extra =
         publicVenuePrivacy: { redactPublicVenue: (venue) => venue },
         pushNotifications: { sendPushNotification: async () => ({ ok: true }) },
         socialFollowPrivacy: { ...followPrivacy },
+        'playerBlocks.server': { ...playerBlocks },
         inBatches: { ...inBatches },
         ...extra,
     }, context);
@@ -184,6 +186,7 @@ function homeGameWorld({ memberStatus = null, active = true, followerStatus = nu
             notifications: [],
             profiles: [{ id: USER, display_name: 'Railbird' }],
         },
+        rpc: { fn_players_are_blocked: async () => ({ data: false, error: null }) },
     });
     db.auth.getUser = async () => ({ data: { user: { id: USER } }, error: null });
     return db;

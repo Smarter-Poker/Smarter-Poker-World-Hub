@@ -25,6 +25,7 @@ import {
   isGroupPubliclyVisible,
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
+import LookingForGame from '../../../../../src/components/home-games/LookingForGame';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import { isHomeGameStatePageIndexable } from '../../../../../src/lib/seo/homeGameIndexing.mjs';
@@ -708,9 +709,12 @@ export default function HomeGamesByState({
                       </Link>
                     </>
                   ) : (
-                    <p className="text-[#94A3B8]">
-                      Be The First To Host A Poker Home Game In {stateName}.
-                    </p>
+                    <>
+                      <p className="text-[#94A3B8] mb-6">
+                        Be The First To Host A Poker Home Game In {stateName}.
+                      </p>
+                      <LookingForGame state={stateSlugToCode(stateSlug)} />
+                    </>
                   )}
                 </div>
               )}

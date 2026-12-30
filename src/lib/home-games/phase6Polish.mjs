@@ -5,7 +5,6 @@
  *  - 15-Second Paste-Your-Existing-Invite parser (redacts street addresses & map links)
  *  - Pure zero-dependency JPEG APP1/EXIF GPS metadata stripper
  *  - Subscribable webcal:// calendar URL & /hg/<slug> short link builders
- *  - Source-to-Seat Attribution Funnel calculator
  *  - Day-14 Inactive Club Nudge detector
  */
 
@@ -75,23 +74,6 @@ export function buildShortTableTentUrl(slug = '') {
   const clean = String(slug || '').trim();
   if (!clean) return '';
   return `https://smarter.poker/hg/${encodeURIComponent(clean)}`;
-}
-
-export function computeAttributionFunnel({ views = 0, follows = 0, seats = 0, checkins = 0 } = {}) {
-  const v = Math.max(0, Number(views) || 0);
-  const f = Math.max(0, Number(follows) || 0);
-  const s = Math.max(0, Number(seats) || 0);
-  const c = Math.max(0, Number(checkins) || 0);
-  const pct = (num, den) => (den > 0 ? Math.min(100, Math.round((num / den) * 100)) : 0);
-  return {
-    views: v,
-    follows: f,
-    seats: s,
-    checkins: c,
-    viewToFollowPct: pct(f, v),
-    followToSeatPct: pct(s, f),
-    seatToCheckinPct: pct(c, s),
-  };
 }
 
 export function isClubInactiveNudgeDue(lastEventIso = '', nowMs = Date.now(), thresholdDays = 14) {

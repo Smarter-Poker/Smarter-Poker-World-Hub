@@ -22,6 +22,7 @@ import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame';
+import PaymentSafetyNotice from '../../../../src/components/home-games/PaymentSafetyNotice';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
@@ -399,6 +400,13 @@ export default function HomeGameDetailPage() {
   useEffect(() => {
     fetchGroup();
   }, [fetchGroup]);
+  // This page opens a seat from ?lineupEvent=. Links shared before 2026-12-30
+  // carried ?seatEvent=, which only the public page reads; send them on.
+  const oldSeatLink = typeof router.query.seatEvent === 'string' ? router.query.seatEvent : '';
+  useEffect(() => {
+    if (!id || !oldSeatLink || router.query.lineupEvent) return;
+    router.replace(`/hub/commander/home-games/${encodeURIComponent(id)}?lineupEvent=${encodeURIComponent(oldSeatLink)}#lineup`);
+  }, [id, oldSeatLink]);
   // Realtime listener - live updates for home-games/[id].js
   // v2 suffix forces WebSocket reconnect for sessions that opened before the
   // 2026-04-26 publication migration (realtime didn't include these tables).
@@ -971,6 +979,7 @@ export default function HomeGameDetailPage() {
               </div>
             </div>
 
+            {!isStaff && <div className="mb-3"><PaymentSafetyNotice /></div>}
             {/* pending members must not see a second Join button */}
             {!isMember && !isPendingMember && (
               <div className="mb-2"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>

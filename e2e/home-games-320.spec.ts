@@ -233,7 +233,7 @@ test('host calendar import clears prior selections and proposes only the chosen 
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
   await page.getByRole('button', { name: called('Import My Game') }).click();
-  const picker = page.getByLabel('Flyer Or Calendar File');
+  const picker = page.getByLabel('Flyer, Calendar Or List File');
   await picker.setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByText(/^Choose A JPG/)).toBeVisible();
   const source = ['BEGIN:VCALENDAR',
@@ -257,6 +257,25 @@ test('host calendar import clears prior selections and proposes only the chosen 
   expect(draft).toHaveLength(1);
   expect(draft[0]).not.toContain('XYZ314');
   expect(JSON.parse(draft[0]!).fields).toMatchObject({ game_type: 'plo', first_date: '2099-01-05', start_time: '19:15', timezone: 'America/Chicago', visibility: 'private' });
+});
+
+test('host list import proposes one game and Undo puts the earlier setup back', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
+  await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
+  await page.getByRole('button', { name: called('Import My Game') }).click();
+  await page.getByLabel('Flyer, Calendar Or List File').setInputFiles({ name: 'games.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Game,Stakes,Max Players\nPLO,$2/$4,8\n') });
+  await page.getByLabel('Choose One Game From The List').selectOption('0');
+  await page.getByRole('checkbox', { name: /Game.*PLO/ }).check();
+  await noSidewaysScroll(page, 'review list');
+  await page.getByRole('button', { name: called('Use Selected Settings') }).click();
+  const saved = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('home-game-setup:')).map(k => JSON.parse(localStorage.getItem(k)!).fields.game_type));
+  await expect.poll(saved).toEqual(['plo']);
+  const undo = page.getByRole('button', { name: called('Undo Import') });
+  await usable(undo, 'undo import');
+  await undo.click();
+  await expect(page.getByText(/^Import Undone/)).toBeVisible();
+  await expect.poll(saved).toEqual(['nlhe']);
 });
 
 test('the create page, every step', async ({ browser, baseURL }) => {

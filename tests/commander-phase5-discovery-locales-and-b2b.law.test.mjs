@@ -473,6 +473,8 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
   const matchmakerMod = evalModule(
     'src/components/commander/home-games/HomeGameMatchmakerCard.jsx',
     {
+      '../../../lib/home-games/travelSearch.mjs': await import('../src/lib/home-games/travelSearch.mjs'),
+      '../../../lib/home-games/searchFilters.mjs': await import('../src/lib/home-games/searchFilters.mjs'),
       '../../../lib/commander/usePlayerLocale': usePlayerLocaleMod,
       '../../../lib/authUtils': {
         getAccessToken: () => 'player-mm-jwt',

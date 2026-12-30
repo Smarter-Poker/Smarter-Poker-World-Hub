@@ -186,6 +186,7 @@ const React = require('react');
 const {act,create} = require('react-test-renderer');
 const h = React.createElement;
 const empty = ()=>null;
+const scheduleEmbed = require('../src/lib/home-games/scheduleEmbed.mjs');
 function load(name, imports, net, globals={}) {
   const source = readFileSync(new URL('../src/components/home-games/'+name+'.jsx',import.meta.url),'utf8');
   const js = ts.transpileModule(source,{compilerOptions:{jsx:2,target:9,module:1,esModuleInterop:true}}).outputText;
@@ -194,6 +195,7 @@ function load(name, imports, net, globals={}) {
     if (name==='react') return React;
     if (name.endsWith('.css')) return {};
     const key=Object.keys(imports).find(k=>name.endsWith(k));
+    if (!key && name==='./DangerZone') return load('manage/DangerZone', imports, net, globals);
     if (!key) throw Error('Unexpected module '+name);
     return imports[key];
   }});
@@ -206,7 +208,7 @@ async function mount(net,extra={},globals={}) {
   const Tab=load('manage/SettingsTab',{
     'lucide-react':{Users:empty,AlertCircle:empty,Megaphone:empty},
     'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:globals.accessToken || (()=> 'fixture')},
-    clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportRoster:empty,TransferGroup:empty},
+    clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportEverything:empty,ExportRoster:empty,TransferGroup:empty},PaymentSafetyNotice:{PaymentWordingWarning:empty},'scheduleEmbed.mjs':scheduleEmbed,
     'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview,tabChunk:{tabChunk:()=>empty}
   },net,globals).default;
   let view, refreshes=0;

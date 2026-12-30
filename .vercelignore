@@ -1259,3 +1259,38 @@ _legacy_sql/
 /scripts/verify-urls.js
 /scripts/verify_tournaments.js
 /scripts/video_native_studio_migration_rehearsal.sql
+
+# ── One-off root scratch files and local tooling (2026-12-30) ─
+# Main was 13 files under the 13,650 headroom, so any feature was refused.
+# Nothing in the app, build:vercel or its tests names one of these. The
+# playwright live configs are run by GitHub Actions from a full checkout.
+/_chk.cjs
+/check_logos.js
+/check_storage.js
+/claude-flow.config.json
+/docker-compose.yml
+/Dockerfile
+/get_trigger.js
+/hub-vanguard.code-workspace
+/patch.js
+/playwright.*-live.config.ts
+/playwright.preview.config.ts
+/read-error.js
+/server.py
+/smoke-test.js
+/test-feed.xml
+/test_api.js
+/test_db.js
+/test_pa.txt
+/test_social.js
+/uncategorized_venues.json
+/update_venues.js
+/upload_throwables.js
+/verify_profile.mjs
+/wallet-inspect.js
+
+# Workflows run on GitHub. Only those a build:vercel test reads are uploaded.
+/.github/workflows/*
+!/.github/workflows/academy-regression-gate.yml
+!/.github/workflows/build-safety-gate.yml
+!/.github/workflows/preview-signup-gate.yml

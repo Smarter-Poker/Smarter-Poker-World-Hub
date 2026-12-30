@@ -1,3 +1,4 @@
+import { coarsePoint } from '../src/lib/home-games/savedSearchMatch.mjs';
 import { idBatches } from '../src/lib/inBatches.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ async function homeGamePod(fetchPage) {
     useState(initial) { const slot = cursor++; if (!(slot in slots)) slots[slot] = initial; return [slots[slot], value => { slots[slot] = typeof value === 'function' ? value(slots[slot]) : value; }]; },
     useRef(initial) { const slot = cursor++; if (!(slot in slots)) slots[slot] = { current: initial }; return slots[slot]; },
     useEffect(fn) { const slot = cursor++; if (!(slot in slots)) { slots[slot] = true; cleanups.push(fn()); } },
-    useCallback: fn => fn, cachedFetch: fetchPage,
+    useCallback: fn => fn, cachedFetch: fetchPage, viewerHeaders: () => ({}), coarsePoint,
     adaptHomeGameToVenueShape: row => ({ ...row, venue_type: 'home_game' }),
     setFilters: update => { state.filters = update(state.filters); },
     setPodHomeGames: update => { state.games = typeof update === 'function' ? update(state.games) : update; },

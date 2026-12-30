@@ -2,6 +2,8 @@ import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
+import SuggestHomeGame from './SuggestHomeGame';
+import { importFreshness } from '../../lib/home-games/importFreshness.mjs';
 import { LobbyPodAction, LobbyPodField, LobbyPodPanel, PNM_US_STATE_CODES } from '../poker-near-me/lobby/LobbyPodConsole';
 
 const ENDPOINT = '/api/public/home-games/imported';
@@ -86,12 +88,15 @@ function localDate(value, includeTime) {
 function ListingCard({ row, detail = false }) {
   const starts = localDate(row.starts_at, true);
   const seen = localDate(row.last_seen_at, false);
+  const freshness = importFreshness(row.last_seen_at);
   return <article className="grid min-w-0 gap-1 border-b border-slate-600 py-3 text-sm text-slate-200 [overflow-wrap:anywhere]">
     <p className="font-bold text-sky-300">Unclaimed · {[row.city, row.state, row.country].filter(v => typeof v === 'string' && v).join(', ')}</p>
     <h2 className="text-lg font-bold text-white">{row.name}</h2>
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
-    {seen && <p className="text-slate-300">Ad Last Seen · {seen}</p>}
+    {freshness && <p className="text-slate-300" title={'Ad Last Seen ' + seen}>
+      {freshness.aging && <strong className="text-white">Needs Confirmation · </strong>}Ad {freshness.label}
+    </p>}
     {!detail && <Link href={listingPath(row.id)} prefetch={false}
       className="inline-flex min-h-[44px] items-center font-semibold text-sky-300 underline">
       View, Claim Or Report<span className="sr-only"> {row.name}</span>
@@ -235,6 +240,7 @@ function Directory({ defaultState }) {
       {invalid && <p role="alert">Enter Just The City Name. Leave Out ZIP Codes And Addresses.</p>}
       <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Unclaimed Games</LobbyPodAction></div>
     </form>
+    <SuggestHomeGame defaultState={defaultState} />
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
       <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Unclaimed Games Found'}

@@ -57,11 +57,13 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
+import { hostPrefill } from '../../../../src/lib/home-games/localInterest.mjs';
 import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
+import { PaymentWordingWarning } from '../../../../src/components/home-games/PaymentSafetyNotice';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -273,6 +275,16 @@ function SetupWizard({owner}) {
   });
 
   const blank=useRef(formData);
+  // "Host This Game" on a local interest card opens the wizard filled in with
+  // what players asked for. It becomes the blank form, so it is not a draft
+  // until the host changes something, and a saved draft still wins.
+  useEffect(()=>{
+    const asked=hostPrefill(window.location.search,STAKES_OPTIONS);
+    if (!asked) return;
+    const empty=blank.current;
+    blank.current={...empty,...asked};
+    setFormData(old=>old===empty?blank.current:{...old,...asked});
+  },[]);
   const previousDraft=useRef(null);
   const [saved,setSaved]=useState(null);
   const [ready,setReady]=useState(false);
@@ -1049,7 +1061,7 @@ function SetupWizard({owner}) {
                 </div>
 
                 {formData.tables_count === 1 && (
-                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} onApply={fields => {
+                  <HomeGameAdImport key={submissionTokenRef.current} stakesOptions={STAKES_OPTIONS} values={formData} onApply={fields => {
                     setFormData(previous => ({ ...previous, ...fields }));
                     setTermsAgreed(false);
                   }}/>
@@ -1094,6 +1106,7 @@ function SetupWizard({owner}) {
                   />
                 </div>
                 {listingProblem && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
+                <PaymentWordingWarning texts={[formData.name, formData.description]} />
               </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">

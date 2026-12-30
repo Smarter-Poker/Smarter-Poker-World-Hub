@@ -13,12 +13,11 @@ import {
   getTournamentCallouts,
   getWaitlistOfferState,
   isWithinQuietHours,
-  parseJarvisHostCommand,
   parseRosterImport,
-  parseSeasonImport,
   sanitizePublicHomeGameText,
   tHomeGame,
 } from '../src/lib/home-games/phase3Supercharge.mjs';
+import { readScheduleText } from '../src/lib/home-games/scheduleDraft.mjs';
 
 test('dual-timezone guard surfaces viewer local time only when it differs from room clock', () => {
   const same = formatDualTimezone('2026-12-29T01:00:00Z', 'America/Chicago', 'America/Chicago');
@@ -54,14 +53,10 @@ test('random seat draw assigns deterministic balanced tables and table-balance c
   assert.deepEqual(moves[0], { fromTable: 1, toTable: 2 });
 });
 
-test('60-second roster importer and mid-season leaderboard importer parse cleanly', () => {
+test('text-thread roster names parse cleanly', () => {
   const roster = parseRosterImport('Name,Note\nAlex,VIP regular\n- Jordan,PLO player\nAlex,duplicate');
   assert.equal(roster.length, 2);
   assert.equal(roster[0].vipRegular, true);
-
-  const standings = parseSeasonImport('Player,Points,Games\nJordan,90,4\nAlex,145,6');
-  assert.equal(standings[0].name, 'Alex');
-  assert.equal(standings[0].points, 145);
 });
 
 test('waitlist auto-offer countdown, quiet hours guard, and public text sanitizer enforce boundaries', () => {
@@ -80,15 +75,12 @@ test('waitlist auto-offer countdown, quiet hours guard, and public text sanitize
   assert.ok(!clean.includes('312-555-0199'));
 });
 
-test('JARVIS natural-language host command parser produces reviewable draft without auto-sending', () => {
-  const draft = parseJarvisHostCommand('Next Thursday 8:30pm $1/$2 PLO 8 seats, top regulars first');
-  assert.equal(draft.day, 'Thursday');
-  assert.equal(draft.startTime, '20:30');
-  assert.equal(draft.gameType, 'PLO');
-  assert.equal(draft.stakes, '$1/$2');
-  assert.equal(draft.maxPlayers, 8);
-  assert.equal(draft.earlyAccessForVipRegulars, true);
-  assert.equal(draft.requiresHostConfirmation, true);
+test('JARVIS schedule text becomes only the details the host stated', () => {
+  // 2026-12-30 is a Wednesday.
+  assert.deepEqual(readScheduleText('Next Thursday 8:30pm $1/$2 PLO 8 seats', '2026-12-30'), {
+    scheduled_date: '2026-12-31', scheduled_time: '20:30', game_type: 'plo', stakes: '$1/$2', max_players: 8,
+  });
+  assert.deepEqual(readScheduleText('PLO night', '2026-12-30'), { game_type: 'plo' }, 'no invented day, time, stakes or seats');
 });
 
 test('9:16 night recap SVG escapes XML & redacts addresses, Tonight Sheet formats cleanly, and EN/ES/PT locales exist', async () => {

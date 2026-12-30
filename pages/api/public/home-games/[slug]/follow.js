@@ -37,6 +37,7 @@ import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 import { sendPushNotification } from '../../../../../src/lib/commander/pushNotifications';
 import { homeGameFollowContext } from '../../../../../src/lib/home-games/socialFollowPrivacy.mjs';
+import { playersBlocked } from '../../../../../src/lib/home-games/playerBlocks.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -154,7 +155,9 @@ export default async function handler(req, res) {
             // gives. Without it this route was the way around that refusal:
             // it wrote an approved follow for anyone who was signed in.
             const homeContext = await homeGameFollowContext(supabase, page, user.id);
-            if (homeContext.homeGame && (!homeContext.active || homeContext.denied)) {
+            // A block between the player and the host reads as the same refusal.
+            if (homeContext.homeGame && (!homeContext.active || homeContext.denied
+                || await playersBlocked(supabase, user.id, [homeContext.ownerId]))) {
                 return res.status(403).json({ success: false, error: 'This Home Game Is Not Accepting Your Follow Request' });
             }
 

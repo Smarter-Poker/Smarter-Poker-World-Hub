@@ -39,7 +39,8 @@ test('Phase 7: every runtime export in phase5Upgrades.mjs has a live production 
 
 test('Phase 7: every export in phase6Polish.mjs has a live production caller', () => {
   const exports = extractExports(read('src/lib/home-games/phase6Polish.mjs'));
-  assert.ok(exports.length >= 6, 'expected at least 6 runtime exports in phase6Polish.mjs');
+  // Five since 2026-12-30: the funnel calculator left with the panel that fed it invented views.
+  assert.ok(exports.length >= 5, 'expected at least 5 runtime exports in phase6Polish.mjs');
   for (const name of exports) {
     assert.ok(new RegExp(`\\b${name}\\b`).test(LIVE_CORPUS), `phase6Polish.mjs export "${name}" has no live production caller`);
   }

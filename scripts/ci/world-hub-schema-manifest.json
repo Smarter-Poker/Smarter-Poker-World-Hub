@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1010,
-  "liveVerifiedTableCount": 1010,
+  "tableCount": 1011,
+  "liveVerifiedTableCount": 1011,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -3933,6 +3933,21 @@
         "vouch_count",
         "website_url",
         "zip_code"
+      ]
+    },
+    "commander_home_local_requests": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "created_at",
+        "game_type",
+        "id",
+        "notes",
+        "preferred_day",
+        "stakes",
+        "state",
+        "status",
+        "user_id"
       ]
     },
     "commander_home_members": {

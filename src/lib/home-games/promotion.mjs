@@ -51,6 +51,22 @@ export function campaignCaption(profile) {
     'Contact The Host Directly For The Address.', profile.url].filter(Boolean).join('\n');
 }
 
+// The same verified fields and nothing else, laid out for where hosts announce.
+export function campaignEmail(profile) {
+  return [`Subject: ${profile.name}${profile.when ? ' · ' + profile.when : ''}`, '', 'Hi Everyone,', '',
+    profile.when ? `${profile.name} Has A Game Coming Up.` : `${profile.name} Is On Smarter.Poker.`, '',
+    ...[profile.when && 'When: ' + profile.when, profile.format && 'Game: ' + profile.format, profile.area && 'Area: ' + profile.area].filter(Boolean), '',
+    'See Open Seats And Request Yours:', profile.url, '',
+    'Contact Me Directly For The Address. Please Do Not Send Money Ahead Of The Game.'].join('\n');
+}
+
+// Discord reads * _ ~ ` | > and leading # as formatting, so names keep their own characters.
+const discordText = value => value.replace(/[\\*_~`|>#]/g, '\\$&');
+export function campaignDiscord(profile) {
+  return [`**${discordText(profile.name)}**`, ...[profile.when, profile.format, profile.area].filter(Boolean).map(discordText),
+    'Contact The Host Directly For The Address.', `Request A Seat: <${profile.url}>`].join('\n');
+}
+
 export async function verifyCampaign(groupId, url, signal) {
   if (signal.aborted) return null;
   if (!groupId || publicPosterUrl(url) !== url || !url?.startsWith('https://smarter.poker/hub/home-games/')) return null;

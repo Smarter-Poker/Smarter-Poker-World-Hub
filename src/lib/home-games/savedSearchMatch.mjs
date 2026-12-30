@@ -12,6 +12,8 @@
 // returns. No address, exact coordinate or member identity passes through.
 import { gameStart } from './playerSchedule.mjs';
 import { matchesListingChoices } from './amenityFilters.mjs';
+import { parsePlace } from './locationUtils.js';
+import { TRIP_NIGHTS, tripNights } from './travelSearch.mjs';
 
 export const SAVED_SEARCH_LIMIT = 8;
 export const SAVED_SEARCH_NAME_MAX = 40;
@@ -28,6 +30,10 @@ export function validSavedValue(value) {
     && ['string', 'number'].includes(typeof value.filters.radius)
     && ['tripCity', 'tripFrom', 'tripTo', 'tripStakes'].every(k => value.filters.tripCity === undefined
       ? value.filters[k] === undefined : typeof value.filters[k] === 'string')
+    // A named night ("Tonight") is kept by name, never as the date it was saved on.
+    && (value.filters.tripWhen === undefined
+      || (value.filters.tripCity !== undefined && Object.hasOwn(TRIP_NIGHTS, value.filters.tripWhen)))
+    && (value.filters.tripZone === undefined || (typeof value.filters.tripZone === 'string' && value.filters.tripZone.length <= 64))
     && !!value.prefs && typeof value.prefs === 'object' && !Array.isArray(value.prefs)
     && Object.values(value.prefs).every(v => ['string', 'boolean'].includes(typeof v));
 }
@@ -45,7 +51,7 @@ export function sameSavedValue(a, b) {
   const night = v => Object.keys(v.prefs).filter(k => v.prefs[k]).sort().map(k => [k, v.prefs[k]]);
   return a.search === b.search && a.sortBy === b.sortBy && radius(a) === radius(b)
     && ['gameType', 'selectedState', 'format'].every(k => a.filters[k] === b.filters[k])
-    && ['tripCity', 'tripFrom', 'tripTo', 'tripStakes'].every(k => a.filters[k] === b.filters[k])
+    && ['tripCity', 'tripFrom', 'tripTo', 'tripStakes', 'tripWhen'].every(k => a.filters[k] === b.filters[k])
     && JSON.stringify(night(a)) === JSON.stringify(night(b));
 }
 
@@ -53,10 +59,19 @@ export function validSavedName(name) {
   return typeof name === 'string' && name.trim().length > 0 && name.trim().length <= SAVED_SEARCH_NAME_MAX;
 }
 
-/** A search with a radius needs to know roughly where the player is. */
+/**
+ * A search with a radius needs to know roughly where the player is. A trip or
+ * a typed place ("Austin, TX") says where to look, so it does not: until
+ * 2026-12-30 the radius around home then dropped every game in that place.
+ */
 export function searchUsesLocation(value) {
   const radius = value?.filters?.radius;
-  return !value?.filters?.tripCity && radius != null && radius !== '' && radius !== 'Any';
+  return !value?.filters?.tripCity && !parsePlace(value?.search) && radius != null && radius !== '' && radius !== 'Any';
+}
+
+/** The value to store: a radius the search does not use is not kept, so no location is asked for. */
+export function storedSearchValue(value) {
+  return searchUsesLocation(value) || !value?.filters ? value : { ...value, filters: { ...value.filters, radius: 'Any' } };
 }
 
 /**
@@ -88,7 +103,7 @@ export function alertBlocker(value, location) {
  * The discovery request for a saved value. A state or a search term searches
  * nationally unless a manual search area is required. Otherwise a radius with a known location searches around it.
  */
-export function discoveryParams(value, location, { keepRadius = false } = {}) {
+export function discoveryParams(value, location, { keepRadius = false, now = Date.now() } = {}) {
   const filters = value?.filters || {};
   const search = String(value?.search || '').trim();
   const params = { limit: String(DISCOVERY_PAGE_SIZE) };
@@ -97,8 +112,9 @@ export function discoveryParams(value, location, { keepRadius = false } = {}) {
   if (search) params.search = search;
   if (filters.tripCity != null) {
     params.city = filters.tripCity;
-    params.trip_from = filters.tripFrom;
-    params.trip_to = filters.tripTo;
+    const nights = tripNights(filters, now);
+    params.trip_from = nights.from;
+    params.trip_to = nights.to;
     params.trip_format = filters.format;
     params.trip_game = filters.gameType;
     params.trip_stakes = filters.tripStakes || '';
@@ -111,11 +127,27 @@ export function discoveryParams(value, location, { keepRadius = false } = {}) {
   return params;
 }
 
+const amount = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** The next game's own buy-in when it lists one, otherwise the group's usual one. */
+function buyinRange(g) {
+  const next = [amount(g.next_game_buyin_min), amount(g.next_game_buyin_max)];
+  const [min, max] = next.some(v => v != null) ? next : [amount(g.typical_buyin_min), amount(g.typical_buyin_max)];
+  return { buyin_min: min, buyin_max: max };
+}
+
+/** Whether a player can sit down for this much. An unlisted buy-in is never assumed to fit. */
+export function buyinFits(row, max) {
+  const least = row?.buyin_min ?? row?.buyin_max;
+  return least != null && least <= Number(max);
+}
+
 /** The listing fields every Home Games card and filter reads from a discovery group. */
 export function listingFields(g) {
   return {
     page_verified: g.page_verified,
     host_verified: g.host_verified === true,
+    host_reliability: g.host_reliability || null,
     amenities: g.amenities || [],
     confirmed: g.host_confirmed,
     welcoming: g.new_players_welcome,
@@ -137,6 +169,7 @@ export function listingFields(g) {
     next_game_title: g.next_game_title || null,
     next_game_seats_left: g.next_game_rsvp_closed ? null : g.next_game_seats_left ?? null,
     distance_mi: g.distance_miles ?? null,
+    ...buyinRange(g),
   };
 }
 
@@ -213,6 +246,8 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.entry === 'approval' && !row.requires_approval)
       || (prefs.open && !(row.next_game_seats_left > 0))
       || (prefs.now && !live) || (prefs.soon && !soon) || (prefs.verified && !row.page_verified)
+      || (prefs.hostVerified && row.host_verified !== true)
+      || (prefs.maxBuyin && !buyinFits(row, prefs.maxBuyin))
       || (prefs.recurring && !recurring) || (prefs.friends && !friends)) continue;
     const rank = (friends ? 16 : 0) + (live ? 8 : 0) + (soon ? 4 : 0)
       + (row.next_game_seats_left > 0 ? 2 : 0) + (row.page_verified ? 1 : 0);
@@ -239,18 +274,22 @@ export function haversineMiles(lat1, lng1, lat2, lng2) {
  * rows the night filters already kept. Rows gain `_distance` when a location is
  * known; a row whose distance is unknown is never dropped by the radius.
  */
-export function directoryFilter(rows, value, location) {
+export function directoryFilter(rows, value, location, now = Date.now()) {
   const filters = value?.filters || {};
   let filtered = rows;
   if (filters.tripCity != null) {
+    const { from, to } = tripNights(filters, now);
     filtered = filtered.filter(row => row.next_game_date &&
-      (!filters.tripFrom || (row.next_game_date >= filters.tripFrom && row.next_game_date <= filters.tripTo)) &&
+      (!from || (row.next_game_date >= from && row.next_game_date <= to)) &&
       (!filters.tripCity || String(row.city || '').toLowerCase() === filters.tripCity.toLowerCase()));
   }
-  const search = value?.search;
+  const search = String(value?.search || '').trim();
   if (search) {
-    const lower = String(search).toLowerCase();
+    const lower = search.toLowerCase();
+    const place = parsePlace(search);
+    const city = place?.city.toLowerCase();
     filtered = filtered.filter(v =>
+      (place && v.state === place.state && (v.city || '').toLowerCase().includes(city)) ||
       (v.name || '').toLowerCase().includes(lower) ||
       (v.city || '').toLowerCase().includes(lower) ||
       (v.state || '').toLowerCase().includes(lower));
@@ -311,7 +350,7 @@ export function matchFingerprints(rows) {
 export function savedSearchMatches(value, groups, { location = null, now = Date.now() } = {}) {
   const rows = uniqueGroups(groups).map(directoryRow);
   const prefs = { ...value.prefs, now: false, friends: false, sort: 'preserve' };
-  return directoryFilter(browseGames(rows, {}, prefs, now).map(game => game.row), value, location);
+  return directoryFilter(browseGames(rows, {}, prefs, now).map(game => game.row), value, location, now);
 }
 
 /**
