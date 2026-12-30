@@ -8,6 +8,7 @@
  */
 import React from 'react';
 import { ImageResponse } from '@vercel/og';
+import { buildQrMatrix } from '../../../src/lib/growth/qrSvg.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -124,6 +125,52 @@ export function buildPodiumCardModel(searchParams, dbHydration = null) {
   };
 
   const rawMode = cleanCardText(get('mode'), '', 24).toLowerCase();
+  if (rawMode === 'vip_pass') {
+    const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
+    const title = cleanCardText(
+      get('title') || dbHydration?.title,
+      'Smarter.Poker Verified League',
+      64
+    );
+    const player = cleanCardText(
+      get('player') || get('name') || dbHydration?.leagueFirst,
+      'Verified League Player',
+      44
+    );
+    const rank = cleanBoundedInt(get('rank'), 1, 1, 10000);
+    const points = cleanBoundedInt(get('points'), 0, 0, 1000000);
+    const season = cleanCardText(
+      get('season') || dbHydration?.seasonLabel,
+      '2027 Season 1',
+      32
+    );
+    const rawVerified = String(get('verified') ?? '1').trim().toLowerCase();
+    const isVerified = rawVerified !== '0' && rawVerified !== 'false';
+    const scanDisplayPath = `Smarter.Poker/table-scan/${code}`;
+    const scanTargetUrl = `https://smarter.poker/table-scan/${encodeURIComponent(code)}`;
+
+    return {
+      mode: 'vip_pass',
+      isVipPass: true,
+      isPlayerRank: false,
+      isLeague: false,
+      width: 1200,
+      height: 630,
+      code,
+      title,
+      player,
+      rank,
+      points,
+      season,
+      isVerified,
+      verifiedLabel: isVerified ? 'VERIFIED LEAGUE PLAYER' : 'LEAGUE PLAYER PASS',
+      rankHeadline: `RANK #${rank}`,
+      pointsHeadline: `${points} PTS`,
+      scanDisplayPath,
+      scanTargetUrl,
+    };
+  }
+
   if (rawMode === 'player_rank') {
     const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
     const title = cleanCardText(
@@ -253,6 +300,240 @@ export default async function handler(req) {
     const dbHydration =
       rawCode && !hasExplicitWinners ? await fetchPublicPodiumDataByCode(rawCode) : null;
     const model = buildPodiumCardModel(searchParams, dbHydration);
+
+    if (model.isVipPass) {
+      const badgeColor = model.isVerified ? '#10b981' : '#38bdf8';
+      let qrSvgEl = null;
+      try {
+        const matrix = buildQrMatrix(model.scanTargetUrl);
+        const modCount = matrix.length;
+        const quiet = 2;
+        const viewSize = modCount + quiet * 2;
+        const rects = [
+          React.createElement('rect', {
+            key: 'bg',
+            x: 0,
+            y: 0,
+            width: viewSize,
+            height: viewSize,
+            fill: '#f8fafc',
+          }),
+        ];
+        for (let r = 0; r < modCount; r += 1) {
+          for (let c = 0; c < modCount; c += 1) {
+            if (matrix[r][c]) {
+              rects.push(
+                React.createElement('rect', {
+                  key: `${r}-${c}`,
+                  x: c + quiet,
+                  y: r + quiet,
+                  width: 1,
+                  height: 1,
+                  fill: '#060d1a',
+                })
+              );
+            }
+          }
+        }
+        qrSvgEl = React.createElement(
+          'svg',
+          {
+            width: 224,
+            height: 224,
+            viewBox: `0 0 ${viewSize} ${viewSize}`,
+          },
+          ...rects
+        );
+      } catch {
+        qrSvgEl = box(
+          {
+            width: 224,
+            height: 224,
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: '#f8fafc',
+            color: '#060d1a',
+            fontSize: 22,
+            fontWeight: 900,
+          },
+          model.code
+        );
+      }
+
+      return new ImageResponse(
+        box(
+          {
+            width: '100%',
+            height: '100%',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            background: 'linear-gradient(155deg, #060d1a 0%, #0f172a 55%, #060d1a 100%)',
+            fontFamily: 'sans-serif',
+            padding: '42px 54px',
+            position: 'relative',
+            border: '3px solid #1d4ed8',
+          },
+          box({
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: 8,
+            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
+          }),
+          box(
+            {
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+            },
+            box(
+              { flexDirection: 'column' },
+              box(
+                {
+                  fontSize: 24,
+                  fontWeight: 900,
+                  color: '#38bdf8',
+                  letterSpacing: 2.5,
+                },
+                'SMARTER.POKER VIP PLAYER PASS'
+              ),
+              box(
+                {
+                  fontSize: 28,
+                  fontWeight: 800,
+                  color: '#f8fafc',
+                  marginTop: 6,
+                },
+                model.title
+              )
+            ),
+            box(
+              {
+                padding: '10px 18px',
+                borderRadius: 0,
+                background: '#0f172a',
+                border: `2px solid ${badgeColor}`,
+                color: badgeColor,
+                fontSize: 18,
+                fontWeight: 900,
+                letterSpacing: 1.5,
+                textTransform: 'uppercase',
+              },
+              model.verifiedLabel
+            )
+          ),
+          box(
+            {
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              padding: '28px 36px',
+              background: '#0f172a',
+              border: '2px solid #1e293b',
+              borderRadius: 0,
+            },
+            box(
+              { flexDirection: 'column', maxWidth: '64%' },
+              box(
+                {
+                  fontSize: 18,
+                  fontWeight: 800,
+                  color: '#94a3b8',
+                  letterSpacing: 1.8,
+                  textTransform: 'uppercase',
+                },
+                `${model.season} | PASS CODE ${model.code}`
+              ),
+              box(
+                {
+                  fontSize: model.player.length > 22 ? 44 : 54,
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                  marginTop: 10,
+                  lineHeight: 1.1,
+                },
+                model.player
+              ),
+              box(
+                {
+                  marginTop: 20,
+                  alignItems: 'center',
+                },
+                box(
+                  {
+                    padding: '10px 18px',
+                    background: '#060d1a',
+                    border: '2px solid #10b981',
+                    color: '#10b981',
+                    fontSize: 24,
+                    fontWeight: 900,
+                    marginRight: 16,
+                  },
+                  model.rankHeadline
+                ),
+                box(
+                  {
+                    padding: '10px 18px',
+                    background: '#060d1a',
+                    border: '2px solid #38bdf8',
+                    color: '#f8fafc',
+                    fontSize: 24,
+                    fontWeight: 900,
+                  },
+                  model.pointsHeadline
+                )
+              )
+            ),
+            box(
+              {
+                flexDirection: 'column',
+                alignItems: 'center',
+                padding: '14px',
+                background: '#060d1a',
+                border: '2px solid #38bdf8',
+                borderRadius: 0,
+              },
+              qrSvgEl,
+              box(
+                {
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#cbd5e1',
+                  marginTop: 8,
+                  letterSpacing: 1,
+                },
+                'SCAN TO JOIN TABLE'
+              )
+            )
+          ),
+          box(
+            {
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              paddingTop: 14,
+              borderTop: '2px solid #1e293b',
+            },
+            box(
+              { fontSize: 20, fontWeight: 800, color: '#f8fafc' },
+              model.scanDisplayPath
+            ),
+            box(
+              { fontSize: 18, fontWeight: 700, color: '#38bdf8' },
+              'Verified Season Standings & Live Pocket Blind Clock'
+            )
+          )
+        ),
+        {
+          width: 1200,
+          height: 630,
+          headers: {
+            'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+          },
+        }
+      );
+    }
 
     if (model.isPlayerRank) {
       const accentColor = model.inPlayoffPosition ? '#10b981' : '#38bdf8';

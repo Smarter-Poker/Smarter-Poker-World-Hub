@@ -1,5 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
+import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 
 const MARKDOWN_SPEC = `# Smarter.Poker Club Commander Vs. Legacy Poker Room Waitlist Software
 
@@ -99,7 +101,7 @@ export default function ClubCommanderVsPokerAtlasPage() {
       canonical="/compare/club-commander-vs-pokeratlas"
       badgeText="Poker Room Floor Software Comparison"
       primaryCtaText="Check Local Room Demand"
-      primaryCtaHref="/start/poker-club"
+      primaryCtaHref="/start/poker-club?utm_source=world_hub_internal&utm_medium=compare_bridge"
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/compare/club-commander-vs-pokeratlas?format=md"
       markdownUrl="https://smarter.poker/compare/club-commander-vs-pokeratlas?format=md"
@@ -107,6 +109,15 @@ export default function ClubCommanderVsPokerAtlasPage() {
       comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
+      afterContent={
+        <CompareGrowthBridgeSection
+          vertical="poker_clubs"
+          slug="club-commander-vs-pokeratlas"
+          title="Club Commander Poker Room Suite"
+          utmMedium="compare_bridge"
+          bridgeComponent={GrowthContextualSeoBridge}
+        />
+      }
     />
   );
 }

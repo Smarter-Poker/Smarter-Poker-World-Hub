@@ -187,7 +187,7 @@ export default function TableScanCheckInPage({
     Array.isArray(initialClock?.podium_winners) ? initialClock.podium_winners : []
   );
   const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState(
-    initialClock?.club_arena_rescue_url || ''
+    initialClock?.club_arena_rescue_url || initialClock?.clubArenaRescueUrl || ''
   );
 
   // Fast 1-Tap Check-In & RSVP Toggle State
@@ -1559,36 +1559,38 @@ export default function TableScanCheckInPage({
           {/* RAINOUT RESCUE ONLINE TABLE BANNER WHEN ACTIVE */}
           {clubArenaRescueUrl && (
             <section
+              data-testid="rainout-rescue-player-banner"
               style={{
-                background: 'rgba(0, 212, 255, 0.14)',
-                border: '2px solid #00d4ff',
+                background: '#0c192e',
+                border: '2px solid #10b981',
                 borderRadius: '16px',
                 padding: '16px',
                 marginBottom: '14px',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
-                HOST RAINOUT RESCUE TABLE ACTIVE
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                LIVE HOST RAINOUT RESCUE BROADCAST
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 900, margin: '4px 0 10px' }}>
-                Tonight Crew Moved To A Private Online Table (18+ Play Credits)
+              <div style={{ fontSize: '16px', fontWeight: 900, color: '#f8fafc', margin: '4px 0 10px' }}>
+                {"Tonight's Table Moved Online - Take Your Seat In Club Arena"}
               </div>
               <a
                 href={clubArenaRescueUrl}
+                data-testid="rainout-rescue-take-seat-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   minHeight: '46px',
                   borderRadius: '12px',
-                  background: '#00d4ff',
-                  color: '#070b14',
+                  background: '#10b981',
+                  color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
                   fontSize: '14.5px',
                 }}
               >
-                Join Private Online Table Now
+                Take Your Seat In Club Arena
               </a>
             </section>
           )}
@@ -1663,6 +1665,26 @@ export default function TableScanCheckInPage({
                 >
                   {copiedBragShare ? 'Copied Brag Card Link' : 'Share Winner Brag Card'}
                 </button>
+
+                <Link
+                  href={`/recap/${encodeURIComponent(activeCode)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(16, 185, 129, 0.5)',
+                    background: '#081121',
+                    color: '#10b981',
+                    textDecoration: 'none',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                  }}
+                >
+                  Open Session Recap
+                </Link>
 
                 <Link
                   href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
@@ -2317,6 +2339,28 @@ export default function TableScanCheckInPage({
                       </Link>
                     );
                   })()}
+
+                  <a
+                    href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(displayName.trim() || checkInDone?.displayName || 'VIP Player')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="table-scan-vip-pass-link"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.48)',
+                      background: '#081121',
+                      color: '#10b981',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '14px',
+                    }}
+                  >
+                    Download My VIP Table Pass
+                  </a>
 
                   <Link
                     href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}

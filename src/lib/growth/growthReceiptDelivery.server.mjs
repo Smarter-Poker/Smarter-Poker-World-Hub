@@ -118,11 +118,12 @@ export async function sendGrowthCaptureReceipt(
       let priorReceiptAt = existingLead?.receipt_sent_at || null;
       if (!priorReceiptAt && supabase && typeof supabase.from === 'function') {
         try {
-          const { data: leadRow, error: leadReadErr } = await supabase
+          const { data: leadRows, error: leadReadErr } = await supabase
             .from('growth_captured_leads')
             .select('id, receipt_sent_at')
             .eq('id', cleanLeadId)
-            .maybeSingle();
+            .limit(1);
+          const leadRow = Array.isArray(leadRows) ? leadRows[0] : leadRows;
           if (!leadReadErr && leadRow?.receipt_sent_at) {
             priorReceiptAt = leadRow.receipt_sent_at;
           }
@@ -269,15 +270,16 @@ export async function sendGrowthCaptureReceipt(
     }
 
     if ((emailSent || smsSent) && supabase && typeof supabase.from === 'function') {
+      const nowStampIso = new Date().toISOString();
       const { data: stamped, error: stampErr } = await supabase
         .from('growth_captured_leads')
         .update({
-          receipt_sent_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          receipt_sent_at: nowStampIso,
+          updated_at: nowStampIso,
         })
         .eq('id', cleanLeadId)
         .select('id')
-        .maybeSingle();
+        .limit(1);
       if (stampErr) {
         void stamped;
       }

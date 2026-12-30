@@ -131,11 +131,21 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
   assert.ok(embedsSrc.includes('syndication-apis-heading'), 'embeds.js renders Open Datasets & Syndication APIs section');
 
   const embedUrls = [...embedsSrc.matchAll(/embedUrl:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.equal(embedUrls.length, 54, 'all 54 widgets define embedUrl (the odds calculator has a PLO5 and a PLO6 one)');
-  for (const url of embedUrls) {
+  const calculatorEmbedUrls = embedUrls.filter((url) => url.startsWith('https://smarter.poker/tools/'));
+  const growthOrganizerEmbedUrls = embedUrls.filter((url) => url.startsWith('https://smarter.poker/embed/'));
+  assert.equal(calculatorEmbedUrls.length, 54, 'all 54 calculator widgets define /tools/*?embed=true embedUrl (the odds calculator has a PLO5 and a PLO6 one)');
+  assert.equal(growthOrganizerEmbedUrls.length, 4, 'all 4 zero-cookie growth organizer widgets define /embed/* embedUrl');
+  assert.equal(embedUrls.length, 58, 'all 58 widgets in /tools/embeds define canonical embedUrl');
+  for (const url of calculatorEmbedUrls) {
     assert.ok(
       url.startsWith('https://smarter.poker/tools/') && /\?embed=true(?:&game=plo[56])?$/.test(url),
       `Expected canonical /tools/*?embed=true URL, got ${url}`
+    );
+  }
+  for (const url of growthOrganizerEmbedUrls) {
+    assert.ok(
+      /^https:\/\/smarter\.poker\/embed\/(home-game-clock|charity-calculator|league-standings\?code=BL-SEASON|local-poker-nights\?state=TX)$/.test(url),
+      `Expected canonical /embed/* growth widget URL, got ${url}`
     );
   }
 
@@ -637,12 +647,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 88, '88 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 89, '89 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 88);
+  assert.equal(a2a.capabilities.mcpTools, 89);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -815,10 +825,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 88 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 89 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 88 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('88 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 89 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('89 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();

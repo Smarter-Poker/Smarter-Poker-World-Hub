@@ -68,7 +68,58 @@ export default function StartCampusLeaguePage() {
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [migratedImporterOpen, setMigratedImporterOpen] = useState(false);
+  const [rawStandingsText, setRawStandingsText] = useState('');
+  const [importHostPin, setImportHostPin] = useState('');
+  const [importingStandings, setImportingStandings] = useState(false);
+  const [importedStandingsResult, setImportedStandingsResult] = useState(null);
+  const [importStandingsError, setImportStandingsError] = useState('');
   const hydratedCodeRef = useRef('');
+
+  const handleImportMigratedStandings = async (e) => {
+    e.preventDefault();
+    const targetCode = tableCode || 'CC-CAMPUS';
+    if (!targetCode || !rawStandingsText.trim() || importingStandings) return;
+    setImportingStandings(true);
+    setImportStandingsError('');
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tableCode: targetCode,
+          code: targetCode,
+          action: 'import_migrated_standings',
+          rawStandingsText,
+          captureToken: captureToken || undefined,
+          hostPin: importHostPin.trim() || undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setImportStandingsError(
+          body?.error || 'Could Not Import Standings. Check Format (Name, Points Per Line).'
+        );
+        return;
+      }
+      const importedCount = Number(
+        body.importedCount ??
+          body.imported ??
+          body.playersImported ??
+          (Array.isArray(body.standings) ? body.standings.length : 0)
+      );
+      setImportedStandingsResult({
+        importedCount,
+        claimUrl:
+          body.claimUrl || `https://smarter.poker/league/${encodeURIComponent(targetCode)}`,
+        leaguePath: `/league/${encodeURIComponent(targetCode)}`,
+      });
+    } catch {
+      setImportStandingsError('Network Error Importing Competitor Standings.');
+    } finally {
+      setImportingStandings(false);
+    }
+  };
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -1224,6 +1275,130 @@ export default function StartCampusLeaguePage() {
                       {step2Loading ? 'Saving League Profile...' : 'Save Campus & Corporate League Profile'}
                     </button>
                   </form>
+
+                  {/* #12: 1-PASTE COMPETITOR STANDINGS IMPORTER */}
+                  <div
+                    data-testid="competitor-standings-importer"
+                    style={{
+                      background: '#081121',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      display: 'grid',
+                      gap: '10px',
+                      minWidth: 0,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setMigratedImporterOpen((v) => !v)}
+                      style={{
+                        width: '100%',
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.42)',
+                        background: '#0c192e',
+                        color: '#f8fafc',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Switching From Pokerrrr 2, Meetup, Or Excel? Paste Season Standings (60-Sec Import)
+                    </button>
+
+                    {migratedImporterOpen ? (
+                      <form onSubmit={handleImportMigratedStandings} style={{ display: 'grid', gap: '10px' }}>
+                        <textarea
+                          rows={4}
+                          value={rawStandingsText}
+                          onChange={(e) => setRawStandingsText(e.target.value)}
+                          placeholder={'1. Elena V - 360 pts, 3 wins\n2. Jordan T - 295 pts, 2 wins'}
+                          aria-label="Paste Competitor Season Standings"
+                          style={{
+                            width: '100%',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(148, 184, 224, 0.32)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '10px 12px',
+                            fontSize: '16px',
+                            boxSizing: 'border-box',
+                            fontFamily: 'inherit',
+                          }}
+                        />
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          value={importHostPin}
+                          onChange={(e) => setImportHostPin(e.target.value)}
+                          placeholder="Optional Host PIN (If Protected)"
+                          aria-label="Optional Host PIN"
+                          style={{
+                            width: '100%',
+                            minHeight: '42px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(148, 184, 224, 0.28)',
+                            background: '#060d1a',
+                            color: '#f8fafc',
+                            padding: '0 12px',
+                            fontSize: '16px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={importingStandings || !rawStandingsText.trim()}
+                          style={{
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: '#10b981',
+                            color: '#060d1a',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: importingStandings ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {importingStandings
+                            ? 'Importing Season Standings...'
+                            : 'Import Standings Into Leaderboard'}
+                        </button>
+                        {importStandingsError ? (
+                          <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                            {importStandingsError}
+                          </div>
+                        ) : null}
+                        {importedStandingsResult ? (
+                          <div
+                            role="status"
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: '10px',
+                              background: 'rgba(16, 185, 129, 0.16)',
+                              border: '1px solid #10b981',
+                              fontSize: '12.5px',
+                              color: '#f8fafc',
+                              display: 'grid',
+                              gap: '6px',
+                            }}
+                          >
+                            <div style={{ fontWeight: 900, color: '#10b981' }}>
+                              {`Imported ${importedStandingsResult.importedCount} Ranked Players Into Live Leaderboard!`}
+                            </div>
+                            <Link
+                              href={importedStandingsResult.leaguePath}
+                              style={{ color: '#38bdf8', fontWeight: 800, wordBreak: 'break-all' }}
+                            >
+                              {importedStandingsResult.claimUrl}
+                            </Link>
+                          </div>
+                        ) : null}
+                      </form>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </section>

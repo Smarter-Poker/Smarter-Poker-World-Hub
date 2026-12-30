@@ -21,7 +21,7 @@ test('MCP Server Protocol Engine initializes properly', async () => {
   assert.equal(res.result.serverInfo.name, MCP_SERVER_INFO.name);
   assert.equal(res.result.serverInfo.version, '2.2.0');
   assert.ok(typeof res.result.instructions === 'string' && res.result.instructions.includes('calculate_poker_odds'));
-  assert.equal(MCP_TOOLS.length, 88);
+  assert.equal(MCP_TOOLS.length, 89);
   for (const tool of MCP_TOOLS) {
     assert.ok(tool.annotations && typeof tool.annotations.title === 'string', `${tool.name} has annotations.title`);
     assert.equal(tool.annotations.readOnlyHint, true, `${tool.name} has readOnlyHint: true`);
@@ -675,4 +675,101 @@ test('MCP Server Phase 6 87th tool: discover_public_poker_leagues_and_circuits (
   assert.equal(creatorsData.leagues[0].tableCode, 'CR-MIA01');
   assert.equal(creatorsData.leagues[0].vertical, 'creators');
   assert.equal(creatorsData.leagues[0].state, 'FL');
+});
+
+test('MCP Server plan_poker_club_migration_and_local_demand parses rawStandingsSample, scores local demand, and builds migration links', async () => {
+  const mockMigrationSupabase = {
+    from(table) {
+      if (table === 'poker_venues') {
+        return {
+          select() {
+            return {
+              eq() {
+                return this;
+              },
+              ilike() {
+                return this;
+              },
+              limit() {
+                return Promise.resolve({
+                  data: [
+                    { id: 101, name: 'Austin Card House', slug: 'austin-card-house', city: 'Austin', state: 'TX', poker_tables: 24, is_claimed: false, commander_enabled: false },
+                    { id: 102, name: 'Texas Felt Social', slug: 'texas-felt-social', city: 'Austin', state: 'TX', poker_tables: 16, is_claimed: true, commander_enabled: true },
+                  ],
+                  error: null,
+                });
+              },
+            };
+          },
+        };
+      }
+      if (table === 'growth_venue_demand') {
+        return {
+          select() {
+            return {
+              in() {
+                return this;
+              },
+              eq() {
+                return this;
+              },
+              limit() {
+                return Promise.resolve({
+                  data: [
+                    { venue_key: 'venue:austin-card-house', city: 'Austin', state: 'TX', player_request_count: 19, claim_alert_ready: true },
+                    { venue_key: 'venue:texas-felt-social', city: 'Austin', state: 'TX', player_request_count: 8, claim_alert_ready: false },
+                  ],
+                  error: null,
+                });
+              },
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    },
+  };
+
+  const rpcRes = await handleMcpRpc(
+    {
+      jsonrpc: '2.0',
+      id: 8901,
+      method: 'tools/call',
+      params: {
+        name: 'plan_poker_club_migration_and_local_demand',
+        arguments: {
+          sourcePlatform: 'pokerrrr2',
+          vertical: 'bar_leagues',
+          city: 'Austin',
+          state: 'tx',
+          playerCount: 28,
+          rawStandingsSample: 'Alice, 1450, 8\nBob, 1180, 8\nCarlos, 920, 7\nDiana, 640, 6',
+        },
+      },
+    },
+    { supabase: mockMigrationSupabase }
+  );
+
+  assert.equal(rpcRes.result.isError, undefined);
+  const payload = JSON.parse(rpcRes.result.content[0].text);
+  assert.equal(payload.sourcePlatform, 'pokerrrr2');
+  assert.equal(payload.vertical, 'bar_leagues');
+  assert.equal(payload.city, 'Austin');
+  assert.equal(payload.state, 'TX');
+  assert.equal(payload.localDemand.source, 'live_supabase');
+  assert.equal(payload.localDemand.listedVenuesCount, 2);
+  assert.equal(payload.localDemand.unclaimedVenuesCount, 1);
+  assert.equal(payload.localDemand.verifiedDemandSignals, 27);
+  assert.equal(payload.localDemand.claimAlertReadyRooms, 1);
+  assert.equal(payload.standingsPreview.length, 4);
+  assert.equal(payload.standingsPreview[0].playerName, 'Alice');
+  assert.equal(payload.standingsPreview[0].points, 1450);
+  assert.equal(payload.championshipCutline.qualifyingSpots, 2);
+  assert.equal(payload.championshipCutline.cutlinePoints, 1180);
+  assert.match(payload.migrationLinks.startMigrationUrl, /https:\/\/smarter\.poker\/start\/bar-league\?/);
+  assert.match(payload.migrationLinks.startMigrationUrl, /city=Austin/);
+  assert.match(payload.migrationLinks.startMigrationUrl, /state=TX/);
+  assert.match(payload.migrationLinks.clubArenaRescueUrl, /rescue=1&auto=1&format=NLH&players=9&horses=1/);
+  assert.equal(payload.migrationLinks.leaguesDirectoryUrl, 'https://smarter.poker/leagues?state=TX');
+  assert.equal(payload.migrationLinks.localPokerNightsEmbedUrl, 'https://smarter.poker/embed/local-poker-nights?state=TX');
 });

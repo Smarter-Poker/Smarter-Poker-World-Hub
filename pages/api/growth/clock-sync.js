@@ -25,6 +25,7 @@ import {
   inferVerticalFromTableCode,
   normalizeCircuitCode,
   normalizeTableCode,
+  parseCompetitorStandingsImport,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
@@ -37,7 +38,11 @@ import {
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import {
   broadcastTableWebPush,
+  dispatchRolloverRollCallBlast,
+  getChicagoCalendarParts,
+  notifyTableRainoutRescuePlayers,
   sendInstantOwnerWhaleAlert,
+  verifyHostRolloverToken,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
 
@@ -47,7 +52,7 @@ const SEAT_ACTION_DEDUPE_WINDOW_MS = 60 * 1000;
 const FINALIZE_LEAGUE_DEDUPE_WINDOW_MS = 60 * 1000;
 const ALLOWED_SEAT_REQUEST_TYPES = new Set(['rebuy', 'addon', 'bounty_claim']);
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 function stripControlChars(raw, maxLen = 60) {
   if (typeof raw !== 'string') return '';
@@ -419,8 +424,21 @@ function formatClockForResponse(clockRow, hostRow = null) {
     has_host_pin: Boolean(meta.host_pin_hash),
     has_assistant_pin: Boolean(meta.assistant_pin_hash),
   };
+  const cloned = { ...clockRow };
+  delete cloned.host_pin_hash;
+  delete cloned.assistant_pin_hash;
+  delete cloned.host_lead_id;
+  const rescueUrl = cloned.club_arena_rescue_url ?? null;
+  const rescueAnnouncedAt = cloned.rescue_announced_at ?? null;
+  const lastRecapAt = cloned.last_recap_at ?? null;
   return {
-    ...clockRow,
+    ...cloned,
+    club_arena_rescue_url: rescueUrl,
+    clubArenaRescueUrl: rescueUrl,
+    rescue_announced_at: rescueAnnouncedAt,
+    rescueAnnouncedAt,
+    last_recap_at: lastRecapAt,
+    lastRecapAt,
     rebuy_count: publicMeta.rebuy_count,
     payout_structure: cleanPayouts,
     metadata: publicMeta,
@@ -481,6 +499,51 @@ function cleanInt(val, min, max) {
   const n = Number(val);
   if (!Number.isFinite(n)) return null;
   return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function validateAndNormalizeBroadcastRescueUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 360 || trimmed.startsWith('//') || /[\r\n\\]/.test(trimmed)) {
+    return null;
+  }
+  try {
+    if (trimmed.startsWith('/')) {
+      if (!trimmed.startsWith('/hub/club-arena') && !trimmed.startsWith('/start/play-online')) {
+        return null;
+      }
+      const normalizedRel = new URL(trimmed, 'https://smarter.poker');
+      if (normalizedRel.origin !== 'https://smarter.poker') return null;
+      return normalizedRel.toString().slice(0, 360);
+    }
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'smarter.poker' ||
+      parsed.origin !== 'https://smarter.poker' ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return null;
+    }
+    return parsed.toString().slice(0, 360);
+  } catch {
+    return null;
+  }
+}
+
+function advanceRolloverDateIso(existingIsoDate, cadence = 'weekly', nowDate = new Date()) {
+  const ctToday = getChicagoCalendarParts(nowDate).isoDate;
+  const cleanExisting =
+    typeof existingIsoDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(existingIsoDate.trim())
+      ? existingIsoDate.trim()
+      : null;
+  const anchorIso = cleanExisting && cleanExisting > ctToday ? cleanExisting : ctToday;
+  const [y, m, d] = anchorIso.split('-').map((n) => Number(n));
+  const cleanCadence = String(cadence || 'weekly').trim().toLowerCase();
+  const deltaDays = cleanCadence === 'biweekly' ? 14 : cleanCadence === 'monthly' ? 28 : 7;
+  const nextUtc = Date.UTC(y, m - 1, d + deltaDays);
+  return new Date(nextUtc).toISOString().slice(0, 10);
 }
 
 function sanitizeRescueUrl(raw) {
@@ -648,7 +711,7 @@ async function authorizeClockOperator(adm, body) {
     const { data: tokenHost, error: tokErr } = await adm
       .from('growth_captured_leads')
       .select(
-        'id, table_code, vertical, organization_name, display_name, max_seats, converted_user_id, created_at, tool_config'
+        'id, table_code, vertical, organization_name, display_name, max_seats, event_date, recurrence_rule, converted_user_id, created_at, tool_config'
       )
       .eq('capture_token_hash', tokenHash)
       .maybeSingle();
@@ -705,7 +768,7 @@ async function authorizeClockOperator(adm, body) {
     adm
       .from('growth_captured_leads')
       .select(
-        'id, table_code, vertical, organization_name, display_name, max_seats, converted_user_id, created_at, tool_config'
+        'id, table_code, vertical, organization_name, display_name, max_seats, event_date, recurrence_rule, converted_user_id, created_at, tool_config'
       )
       .eq('table_code', requestedCode)
       .maybeSingle(),
@@ -1578,6 +1641,393 @@ export default async function handler(req, res) {
       });
     }
 
+    // ── Host-Only Competitor Standings Migration Importer (`import_migrated_standings`) ──
+    if (action === 'import_migrated_standings') {
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      if (authRes.role !== 'host') {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
+
+      const { targetCode, meta } = authRes;
+      const rawInput =
+        typeof body.rawStandingsText === 'string' && body.rawStandingsText.trim()
+          ? body.rawStandingsText
+          : typeof body.standingsText === 'string' && body.standingsText.trim()
+            ? body.standingsText
+            : Array.isArray(body.rows)
+              ? body.rows
+              : '';
+      const parsed = parseCompetitorStandingsImport(rawInput, { maxRows: 250 });
+      if (!parsed.ok || parsed.rows.length === 0) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Provide Valid Competitor Standings Rows (Player Name And Season Points).',
+          rejectedLines: parsed.rejectedLines,
+        });
+      }
+
+      const seasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
+      const circuitCode =
+        meta.circuit_code || normalizeCircuitCode(body.circuitCode) || null;
+      const nowIso = new Date().toISOString();
+
+      const upsertPayloads = parsed.rows.map((r) => ({
+        league_code: targetCode,
+        season_label: seasonLabel,
+        player_key: r.player_key,
+        display_name: r.display_name,
+        season_points: Math.max(0, Math.round(Number(r.season_points) || 0)),
+        games_played: Math.max(0, Math.round(Number(r.games_played) || 0)),
+        wins_count: Math.max(0, Math.round(Number(r.wins_count) || 0)),
+        podiums_count: Math.max(0, Math.round(Number(r.podiums_count) || 0)),
+        bounties_won: Math.max(0, Math.round(Number(r.bounties_won) || 0)),
+        ...(circuitCode ? { circuit_code: circuitCode } : {}),
+        last_played_at: nowIso,
+        updated_at: nowIso,
+      }));
+
+      const { data: savedRows, error: upErr } = await adm
+        .from('growth_league_standings')
+        .upsert(upsertPayloads, { onConflict: 'league_code,season_label,player_key' })
+        .select(
+          'id, league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, claimed_at'
+        );
+
+      if (upErr || !Array.isArray(savedRows)) {
+        return res.status(500).json({ error: 'Failed To Import Migrated League Standings.' });
+      }
+
+      const annotated = computeLeaguePlayoffCutline(savedRows, meta.qualifying_spots || 9);
+      const claimLinks = parsed.rows.map((r) => ({
+        playerKey: r.player_key,
+        displayName: r.display_name,
+        seasonPoints: r.season_points,
+        claimUrl: `https://smarter.poker/league/${encodeURIComponent(targetCode)}?player=${encodeURIComponent(r.display_name)}`,
+      }));
+
+      return res.status(200).json({
+        ok: true,
+        tableCode: targetCode,
+        leagueCode: targetCode,
+        importedCount: savedRows.length,
+        rejectedCount: parsed.rejectedLines.length,
+        rejectedLines: parsed.rejectedLines,
+        seasonLabel,
+        circuitCode,
+        claimUrl: `https://smarter.poker/league/${encodeURIComponent(targetCode)}`,
+        claimLinks,
+        standings: annotated,
+      });
+    }
+
+    // ── Host-Only Live Rainout Rescue Broadcast (`announce_rainout_rescue`) ──
+    if (action === 'announce_rainout_rescue') {
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      if (authRes.role !== 'host') {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
+
+      const normalizedRescueUrl = validateAndNormalizeBroadcastRescueUrl(
+        body.clubArenaRescueUrl ?? body.rescueUrl
+      );
+      if (!normalizedRescueUrl) {
+        return res.status(400).json({
+          error:
+            'Invalid clubArenaRescueUrl. Provide A Valid https://smarter.poker/... Or /hub/club-arena... URL.',
+        });
+      }
+
+      const { targetCode, hostRow, existingClock } = authRes;
+      const nowIso = new Date().toISOString();
+      let savedRescueClock = null;
+
+      if (existingClock) {
+        // Strictly preserve existingClock.level_started_at so running timers are never rewound!
+        const { data: updRows, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            club_arena_rescue_url: normalizedRescueUrl,
+            rescue_announced_at: nowIso,
+            level_started_at: existingClock.level_started_at ?? null,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        const updClock = Array.isArray(updRows) ? updRows[0] : updRows;
+        if (updErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Broadcast Rainout Rescue URL.' });
+        }
+        savedRescueClock = updClock;
+      } else if (hostRow) {
+        const { data: insRows, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              host_lead_id: hostRow.id,
+              vertical: toDbGrowthVertical(
+                hostRow.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow.organization_name || 'Poker Night',
+              max_seats: hostRow.max_seats || 9,
+              is_paused: true,
+              level_started_at: null,
+              club_arena_rescue_url: normalizedRescueUrl,
+              rescue_announced_at: nowIso,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        const insClock = Array.isArray(insRows) ? insRows[0] : insRows;
+        if (insErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Rainout Rescue Clock.' });
+        }
+        savedRescueClock = insClock;
+      } else {
+        return res.status(404).json({ error: 'Live Clock Not Found.' });
+      }
+
+      const notifyStats = await notifyTableRainoutRescuePlayers(adm, {
+        tableCode: targetCode,
+        eventTitle: savedRescueClock.event_title || hostRow?.organization_name || 'Poker Night',
+        clubArenaRescueUrl: normalizedRescueUrl,
+        rescueAnnouncedAt: nowIso,
+      }).catch(() => ({ notifiedPlayersCount: 0, pushSentCount: 0, emailsSentCount: 0, smsSentCount: 0 }));
+
+      return res.status(200).json({
+        ok: true,
+        tableCode: targetCode,
+        clubArenaRescueUrl: normalizedRescueUrl,
+        rescueAnnouncedAt: nowIso,
+        notifiedPlayersCount: Number(notifyStats?.notifiedPlayersCount || 0),
+        pushSentCount: Number(notifyStats?.pushSentCount || 0),
+        emailsSentCount: Number(notifyStats?.emailsSentCount || 0),
+        smsSentCount: Number(notifyStats?.smsSentCount || 0),
+        clock: formatClockForResponse(savedRescueClock, hostRow),
+      });
+    }
+
+    // ── Next-Session 1-Tap Rollover & Opt-In Roll-Call Blast (`rollover_next_game_and_blast`) ──
+    if (action === 'rollover_next_game_and_blast') {
+      const rawRolloverToken =
+        typeof (body.rolloverToken ?? body.ht ?? body.hostRolloverToken) === 'string'
+          ? String(body.rolloverToken ?? body.ht ?? body.hostRolloverToken).trim()
+          : '';
+
+      let targetCode = null;
+      let hostRow = null;
+      let existingClock = null;
+      let cleanPayouts = [];
+      let meta = null;
+
+      if (rawRolloverToken) {
+        const claim = verifyHostRolloverToken(rawRolloverToken);
+        if (!claim) {
+          return res.status(403).json({ error: 'Invalid Or Expired Host Rollover Token.' });
+        }
+        const requestedCode = normalizeTableCode(body.code || body.tableCode);
+        if (requestedCode && claim.tableCode !== requestedCode) {
+          return res.status(403).json({ error: 'Host Rollover Token Does Not Match This Table Code.' });
+        }
+        targetCode = claim.tableCode;
+        const [clockLookup, hostLookup] = await Promise.all([
+          adm
+            .from('growth_live_clocks')
+            .select(PUBLIC_CLOCK_COLUMNS)
+            .eq('table_code', targetCode)
+            .limit(1),
+          adm
+            .from('growth_captured_leads')
+            .select(
+              'id, table_code, vertical, organization_name, display_name, max_seats, event_date, recurrence_rule, converted_user_id, created_at, tool_config'
+            )
+            .eq('table_code', targetCode)
+            .limit(1),
+        ]);
+        if (clockLookup.error) {
+          return res.status(500).json({ error: 'Failed To Load Live Clock State.' });
+        }
+        existingClock = Array.isArray(clockLookup.data) ? clockLookup.data[0] || null : clockLookup.data;
+        hostRow =
+          !hostLookup.error && Array.isArray(hostLookup.data)
+            ? hostLookup.data[0] || null
+            : !hostLookup.error
+              ? hostLookup.data
+              : null;
+        if (!existingClock && !hostRow) {
+          return res.status(404).json({ error: 'Live Table Not Found.' });
+        }
+        const unpacked = unpackClockPayoutAndMeta(existingClock, hostRow);
+        cleanPayouts = unpacked.cleanPayouts;
+        meta = unpacked.meta;
+      } else {
+        const authRes = await authorizeClockOperator(adm, body);
+        if (!authRes.ok) {
+          return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+        }
+        if (authRes.role !== 'host') {
+          return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+        }
+        targetCode = authRes.targetCode;
+        hostRow = authRes.hostRow;
+        existingClock = authRes.existingClock;
+        cleanPayouts = authRes.cleanPayouts;
+        meta = authRes.meta;
+      }
+
+      const rawCadence = String(
+        body.cadence || body.recurrenceRule || hostRow?.recurrence_rule || 'weekly'
+      )
+        .trim()
+        .toLowerCase();
+      const resolvedCadence = ['weekly', 'biweekly', 'monthly'].includes(rawCadence)
+        ? rawCadence
+        : 'weekly';
+      const nextEventDate = advanceRolloverDateIso(hostRow?.event_date, resolvedCadence);
+      const nextEventMonth = Number(nextEventDate.slice(5, 7));
+      const nowIso = new Date().toISOString();
+
+      if (hostRow?.id) {
+        const { data: updHost, error: updHostErr } = await adm
+          .from('growth_captured_leads')
+          .update({
+            event_date: nextEventDate,
+            event_month: nextEventMonth,
+            recurrence_rule: resolvedCadence,
+            rollcall_reminded_at: null,
+            recap_sent_at: null,
+            updated_at: nowIso,
+          })
+          .eq('id', hostRow.id)
+          .select('id')
+          .limit(1);
+        if (updHostErr) void updHost;
+      }
+
+      const prevSession = Math.max(1, Math.round(Number(meta.session_number) || 1));
+      const nextSession = prevSession + 1;
+      const archiveEntry = {
+        sessionNumber: prevSession,
+        archivedAt: nowIso,
+        totalEntrants: Math.max(0, Math.round(Number(existingClock?.total_entrants) || 0)),
+        rebuyCount: Math.max(0, Math.round(Number(meta.rebuy_count ?? existingClock?.rebuy_count) || 0)),
+        addonCount: Math.max(0, Math.round(Number(meta.addon_count) || 0)),
+      };
+      const nextHistory = normalizeSessionHistory([...(meta.session_history || []), archiveEntry]);
+      const existingBlinds =
+        Array.isArray(existingClock?.blind_structure) && existingClock.blind_structure.length > 0
+          ? existingClock.blind_structure
+          : Array.isArray(hostRow?.tool_config?.blindLevels)
+            ? sanitizeBlindLevels(hostRow.tool_config.blindLevels)
+            : [];
+      const firstLvlMins = Number(existingBlinds?.[0]?.minutes);
+      const resetRemainingSeconds =
+        Number.isFinite(firstLvlMins) && firstLvlMins >= 1 ? Math.round(firstLvlMins * 60) : 1200;
+
+      const rolledMeta = {
+        ...meta,
+        session_number: nextSession,
+        session_history: nextHistory,
+        rebuy_count: 0,
+        addon_count: 0,
+        bounty_claims_approved: 0,
+        player_bounties: {},
+        active_break: null,
+        seat_requests: [],
+      };
+      delete rolledMeta.last_finalized_at;
+      delete rolledMeta.last_finalized_hash;
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, rolledMeta);
+
+      let savedRolledClock = null;
+      if (existingClock) {
+        const { data: updRows, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            current_level: 1,
+            remaining_seconds: resetRemainingSeconds,
+            is_paused: true,
+            level_started_at: null,
+            rebuy_count: 0,
+            podium_winners: [],
+            club_arena_rescue_url: null,
+            rescue_announced_at: null,
+            payout_structure: packedPayouts,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        const updClock = Array.isArray(updRows) ? updRows[0] : updRows;
+        if (updErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Roll Over Next Game Session.' });
+        }
+        savedRolledClock = updClock;
+      } else {
+        const { data: insRows, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              ...(hostRow?.id ? { host_lead_id: hostRow.id } : {}),
+              vertical: toDbGrowthVertical(
+                hostRow?.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow?.organization_name || 'Poker Night',
+              max_seats: hostRow?.max_seats || 9,
+              current_level: 1,
+              remaining_seconds: resetRemainingSeconds,
+              is_paused: true,
+              level_started_at: null,
+              rebuy_count: 0,
+              blind_structure: existingBlinds,
+              payout_structure: packedPayouts,
+              podium_winners: [],
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        const insClock = Array.isArray(insRows) ? insRows[0] : insRows;
+        if (insErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Rolled Game Session.' });
+        }
+        savedRolledClock = insClock;
+      }
+
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, rolledMeta, nowIso);
+
+      const shouldBlast = body.blastRollCall !== false && body.sendBlast !== false;
+      const blastStats = await dispatchRolloverRollCallBlast(adm, {
+        tableCode: targetCode,
+        eventTitle: savedRolledClock?.event_title || hostRow?.organization_name || 'Upcoming Poker Night',
+        nextEventDate,
+        sendMessages: shouldBlast,
+      }).catch(() => ({ rollCallsQueued: 0, emailsSent: 0, smsSent: 0 }));
+
+      return res.status(200).json({
+        ok: true,
+        tableCode: targetCode,
+        cadence: resolvedCadence,
+        nextEventDate,
+        sessionNumber: nextSession,
+        rollCallsQueued: Number(blastStats?.rollCallsQueued || 0),
+        emailsSentCount: Number(blastStats?.emailsSent || 0),
+        smsSentCount: Number(blastStats?.smsSent || 0),
+        clock: formatClockForResponse(savedRolledClock, hostRow),
+      });
+    }
+
     // ── 1-Tap Weekly Session Rollover (`start_new_session_night` - STRICTLY Primary Host) ──
     if (action === 'start_new_session_night') {
       const authRes = await authorizeClockOperator(adm, body);
@@ -2140,6 +2590,7 @@ export default async function handler(req, res) {
       payout_structure: payoutStructure,
       podium_winners: podiumWinners,
       club_arena_rescue_url: clubArenaRescueUrl,
+      ...(wantFinalizeLeagueNight ? { last_recap_at: nowIso } : {}),
       game_mode: gameMode,
       bomb_pot_interval_minutes: bombPotIntervalMinutes,
       bomb_pot_remaining_seconds: bombPotRemainingSeconds,
@@ -2273,7 +2724,13 @@ export default async function handler(req, res) {
       ...(seatRebalance ? { seatRebalance } : {}),
       ...(bountyRecord ? { bountyRecord } : {}),
       ...(standings !== undefined ? { standings } : {}),
-      ...(wantFinalizeLeagueNight ? { deduplicatedFinalize: isDuplicateFinalize } : {}),
+      ...(wantFinalizeLeagueNight
+        ? {
+            deduplicatedFinalize: isDuplicateFinalize,
+            lastRecapAt: nowIso,
+            recapUrl: `https://smarter.poker/recap/${host.table_code}`,
+          }
+        : {}),
     });
   } catch (err) {
     try { reportApiError(err, req); } catch { /* noop */ }

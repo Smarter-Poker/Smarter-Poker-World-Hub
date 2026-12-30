@@ -481,6 +481,26 @@ export default function LeagueStandingsClient({
             Claim Season Player Account
           </Link>
 
+          <Link
+            href={`/recap/${encodeURIComponent(activeCode)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '12px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: '#081121',
+              color: '#38bdf8',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '13.5px',
+            }}
+          >
+            Session Recap &amp; Podium
+          </Link>
+
           <a
             href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(activeCode)}&recurrence=weekly`}
             style={{
@@ -957,29 +977,53 @@ export default function LeagueStandingsClient({
                           {row.gamesPlayed}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleSharePlayerRank(row);
-                            }}
-                            style={{
-                              minHeight: '34px',
-                              padding: '0 12px',
-                              borderRadius: '8px',
-                              border: '1px solid rgba(56, 189, 248, 0.45)',
-                              background:
-                                copiedRankRowKey === rowKey ? '#10b981' : '#1d4ed8',
-                              color:
-                                copiedRankRowKey === rowKey ? '#060d1a' : '#f8fafc',
-                              fontWeight: 800,
-                              fontSize: '12px',
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {copiedRankRowKey === rowKey ? 'Rank Card Copied' : 'Share Rank'}
-                          </button>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleSharePlayerRank(row);
+                              }}
+                              style={{
+                                minHeight: '34px',
+                                padding: '0 12px',
+                                borderRadius: '8px',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                background:
+                                  copiedRankRowKey === rowKey ? '#10b981' : '#1d4ed8',
+                                color:
+                                  copiedRankRowKey === rowKey ? '#060d1a' : '#f8fafc',
+                                fontWeight: 800,
+                                fontSize: '12px',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {copiedRankRowKey === rowKey ? 'Rank Card Copied' : 'Share Rank'}
+                            </button>
+                            <a
+                              href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(row.displayName)}&rank=${row.rank}&points=${row.seasonPoints}&verified=${row.isClaimed ? '1' : '0'}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                minHeight: '34px',
+                                padding: '0 10px',
+                                borderRadius: '8px',
+                                border: '1px solid rgba(16, 185, 129, 0.45)',
+                                background: '#081121',
+                                color: '#10b981',
+                                textDecoration: 'none',
+                                fontWeight: 800,
+                                fontSize: '12px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              VIP Pass
+                            </a>
+                          </div>
                         </td>
                       </tr>
 
@@ -1198,6 +1242,48 @@ export default function LeagueStandingsClient({
               >
                 Open Rank Card Image
               </a>
+
+              <a
+                href={`/api/og/podium-card?mode=vip_pass&code=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(selectedPlayer.displayName)}&rank=${selectedPlayer.rank}&points=${selectedPlayer.seasonPoints}&verified=${selectedPlayer.isClaimed ? '1' : '0'}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="download-verified-vip-pass-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                }}
+              >
+                Download Verified VIP Pass
+              </a>
+
+              <Link
+                href={`/recap/${encodeURIComponent(activeCode)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: '#081121',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                }}
+              >
+                View Latest Session Recap
+              </Link>
 
               <Link
                 href={`/auth/signup?table=${encodeURIComponent(activeCode)}&player=${encodeURIComponent(selectedPlayer.displayName)}`}

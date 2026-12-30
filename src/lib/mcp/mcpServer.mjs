@@ -174,7 +174,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 88 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 89 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -3160,6 +3160,70 @@ export const MCP_TOOLS = [
         tableCode: {
           type: 'string',
           description: 'Optional existing Smarter.Poker table code (for example HG-LIVE01 or BL-SEASON); generates a preview code when omitted.',
+        },
+      },
+    },
+  },
+  {
+    name: 'plan_poker_club_migration_and_local_demand',
+    description: 'Plan a zero-cost poker club, home game, bar league, charity gala, campus club, casino vendor, or creator community migration from Pokerrrr 2, ClubGG, PokerBros, PokerNow, Meetup, PokerAtlas, Excel, or another platform onto Smarter.Poker. Queries live poker_venues counts and growth_venue_demand local player signals for a city/state (with deterministic offline calculation fallback), parses optional CSV/TSV rawStandingsSample lines into a normalized season standings preview and championship cutline, and returns ready-to-open migration links (/start/<vertical>, Club Arena Rainout Rescue, /leagues, and /embed/local-poker-nights).',
+    annotations: {
+      title: 'Plan Poker Club Migration, Standings Import & Local Demand',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sourcePlatform: {
+          type: 'string',
+          enum: [
+            'pokerrrr2',
+            'clubgg',
+            'pokerbros',
+            'pokernow',
+            'meetup',
+            'pokeratlas',
+            'excel',
+            'other',
+          ],
+          description: 'Current platform or spreadsheet being migrated from (default "other").',
+          default: 'other',
+        },
+        vertical: {
+          type: 'string',
+          enum: [
+            'home_games',
+            'bar_leagues',
+            'poker_clubs',
+            'charities',
+            'campus_clubs',
+            'casino_vendors',
+            'creators',
+          ],
+          description: 'Target Smarter.Poker organizer vertical (default "home_games").',
+          default: 'home_games',
+        },
+        city: {
+          type: 'string',
+          description: 'Optional city name for local venue and reverse-demand signal lookup (for example "Austin").',
+        },
+        state: {
+          type: 'string',
+          description: 'Optional 2-letter US state code or state name (for example "TX", "FL", "CA").',
+        },
+        playerCount: {
+          type: 'number',
+          description: 'Expected active club or league player count (2-5000, default 18).',
+          minimum: 2,
+          maximum: 5000,
+          default: 18,
+        },
+        rawStandingsSample: {
+          type: 'string',
+          description: 'Optional CSV or TSV season standings rows (for example "Alice,140,5\\nBob,115,5") to normalize into a ranked leaderboard preview and championship cutline.',
         },
       },
     },
@@ -10206,6 +10270,368 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         urls,
         rollCallBlastText,
       };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'plan_poker_club_migration_and_local_demand': {
+      const rawPlatform = String(args?.sourcePlatform ?? args?.source_platform ?? 'other')
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_-]+/g, '');
+      const platformAliases = {
+        pokerrrr2: 'pokerrrr2',
+        pokerrrr: 'pokerrrr2',
+        clubgg: 'clubgg',
+        pokerbros: 'pokerbros',
+        pokernow: 'pokernow',
+        meetup: 'meetup',
+        pokeratlas: 'pokeratlas',
+        tablecaptain: 'pokeratlas',
+        bravo: 'pokeratlas',
+        excel: 'excel',
+        csv: 'excel',
+        tsv: 'excel',
+        googlesheets: 'excel',
+        spreadsheet: 'excel',
+        other: 'other',
+      };
+      const sourcePlatform = platformAliases[rawPlatform] || 'other';
+
+      const rawVertical = String(args?.vertical || 'home_games').trim().toLowerCase();
+      const verticalRouteMap = {
+        home_games: { key: 'home_games', configKey: 'home_games', startPath: '/start/home-game', label: 'Home Game Host Kit' },
+        home_game: { key: 'home_games', configKey: 'home_games', startPath: '/start/home-game', label: 'Home Game Host Kit' },
+        'home-game': { key: 'home_games', configKey: 'home_games', startPath: '/start/home-game', label: 'Home Game Host Kit' },
+        bar_leagues: { key: 'bar_leagues', configKey: 'bar_leagues', startPath: '/start/bar-league', label: 'Bar & Pub Poker League Suite' },
+        bar_league: { key: 'bar_leagues', configKey: 'bar_leagues', startPath: '/start/bar-league', label: 'Bar & Pub Poker League Suite' },
+        'bar-league': { key: 'bar_leagues', configKey: 'bar_leagues', startPath: '/start/bar-league', label: 'Bar & Pub Poker League Suite' },
+        poker_clubs: { key: 'poker_clubs', configKey: 'poker_clubs', startPath: '/start/poker-club', label: 'Poker Club & Cardroom Floor Suite' },
+        poker_club: { key: 'poker_clubs', configKey: 'poker_clubs', startPath: '/start/poker-club', label: 'Poker Club & Cardroom Floor Suite' },
+        'poker-club': { key: 'poker_clubs', configKey: 'poker_clubs', startPath: '/start/poker-club', label: 'Poker Club & Cardroom Floor Suite' },
+        charities: { key: 'charities', configKey: 'charities', startPath: '/start/charity-poker', label: 'Charity Poker Gala & Sponsor Suite' },
+        charity: { key: 'charities', configKey: 'charities', startPath: '/start/charity-poker', label: 'Charity Poker Gala & Sponsor Suite' },
+        'charity-poker': { key: 'charities', configKey: 'charities', startPath: '/start/charity-poker', label: 'Charity Poker Gala & Sponsor Suite' },
+        campus_clubs: { key: 'campus_clubs', configKey: 'college_corporate', startPath: '/start/campus-league', label: 'Campus & Corporate Poker Club Suite' },
+        campus_league: { key: 'campus_clubs', configKey: 'college_corporate', startPath: '/start/campus-league', label: 'Campus & Corporate Poker Club Suite' },
+        college_corporate: { key: 'campus_clubs', configKey: 'college_corporate', startPath: '/start/campus-league', label: 'Campus & Corporate Poker Club Suite' },
+        casino_vendors: { key: 'casino_vendors', configKey: 'casino_vendors', startPath: '/start/casino-vendor', label: 'Casino Event & Equipment Vendor Suite' },
+        casino_vendor: { key: 'casino_vendors', configKey: 'casino_vendors', startPath: '/start/casino-vendor', label: 'Casino Event & Equipment Vendor Suite' },
+        creators: { key: 'creators', configKey: 'creators', startPath: '/start/creator', label: 'Creator, Streamer & Dealer Ambassador Suite' },
+        creator: { key: 'creators', configKey: 'creators', startPath: '/start/creator', label: 'Creator, Streamer & Dealer Ambassador Suite' },
+      };
+      const verticalMeta = verticalRouteMap[rawVertical] || verticalRouteMap.home_games;
+
+      const cleanCity = String(args?.city || '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 80);
+      const rawState = String(args?.state || '').trim();
+      const stateGuide = rawState ? getStateCharityGuide(rawState) : null;
+      const twoLetterState = !stateGuide && rawState
+        ? rawState.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2)
+        : '';
+      const cleanState = stateGuide
+        ? stateGuide.code
+        : (twoLetterState.length === 2 ? twoLetterState : '');
+
+      const parsedPlayers = Number(args?.playerCount ?? args?.player_count);
+      const playerCount = Number.isFinite(parsedPlayers)
+        ? Math.max(2, Math.min(5000, Math.round(parsedPlayers)))
+        : 18;
+      const tablesNeeded = Math.max(1, Math.ceil(playerCount / 9));
+
+      // 1. Live poker_venues + growth_venue_demand lookup with deterministic offline fallback
+      let demandSource = 'deterministic_offline_fallback';
+      let liveVenuesCount = 0;
+      let unclaimedVenuesCount = 0;
+      let verifiedDemandSignals = 0;
+      let claimAlertReadyRooms = 0;
+      let matchedVenuesSample = [];
+
+      try {
+        let client = supabase && typeof supabase.from === 'function' ? supabase : null;
+        if (!client) {
+          const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+          const readKey =
+            serviceRoleKeyOrNull('src/lib/mcp/mcpServer') ||
+            String(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+          if (supabaseUrl && readKey) {
+            client = createSupabaseReadClient(supabaseUrl, readKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
+          }
+        }
+
+        if (client) {
+          let vQuery = client
+            .from('poker_venues')
+            .select('id, name, slug, city, state, venue_type, poker_tables, is_claimed, commander_enabled');
+          if (typeof vQuery.eq === 'function') vQuery = vQuery.eq('is_active', true);
+          if (cleanState && typeof vQuery.eq === 'function') vQuery = vQuery.eq('state', cleanState);
+          if (cleanCity && typeof vQuery.ilike === 'function') vQuery = vQuery.ilike('city', `%${cleanCity}%`);
+          if (typeof vQuery.limit === 'function') vQuery = vQuery.limit(100);
+
+          const vRes = await Promise.race([
+            Promise.resolve(vQuery).catch(() => ({ data: null, error: true })),
+            new Promise((resolve) => setTimeout(() => resolve({ data: null, error: true }), 2500)),
+          ]);
+
+          if (!vRes?.error && Array.isArray(vRes?.data)) {
+            demandSource = 'live_supabase';
+            const cityLower = cleanCity.toLowerCase();
+            const filteredVenues = vRes.data.filter((v) => {
+              if (!v || typeof v !== 'object') return false;
+              if (cleanState && String(v.state || '').toUpperCase() !== cleanState) return false;
+              if (cityLower && !String(v.city || '').toLowerCase().includes(cityLower)) return false;
+              return true;
+            });
+            liveVenuesCount = filteredVenues.length;
+            unclaimedVenuesCount = filteredVenues.filter((v) => !v.is_claimed && !v.commander_enabled).length;
+            matchedVenuesSample = filteredVenues.slice(0, 5).map((v) => ({
+              id: v.id ?? null,
+              name: v.name || 'Listed Poker Venue',
+              slug: v.slug || null,
+              city: v.city || cleanCity || null,
+              state: v.state || cleanState || null,
+              pokerTables: Number(v.poker_tables) > 0 ? Number(v.poker_tables) : null,
+              isClaimed: Boolean(v.is_claimed || v.commander_enabled),
+            }));
+
+            const venueKeys = filteredVenues
+              .map((v) => (v.slug ? `venue:${String(v.slug).toLowerCase()}` : ''))
+              .filter(Boolean)
+              .slice(0, 50);
+
+            let dQuery = client
+              .from('growth_venue_demand')
+              .select('venue_key, venue_name, venue_slug, city, state, player_request_count, claim_alert_ready');
+            if (venueKeys.length > 0 && typeof dQuery.in === 'function') {
+              // in-list: bounded to <= 50 venue keys (.slice(0, 50) above and inline)
+              dQuery = dQuery.in('venue_key', venueKeys.slice(0, 50));
+            } else if (cleanState && typeof dQuery.eq === 'function') {
+              dQuery = dQuery.eq('state', cleanState);
+            }
+            if (typeof dQuery.limit === 'function') dQuery = dQuery.limit(100);
+
+            const dRes = await Promise.race([
+              Promise.resolve(dQuery).catch(() => ({ data: null, error: true })),
+              new Promise((resolve) => setTimeout(() => resolve({ data: null, error: true }), 2000)),
+            ]);
+
+            if (!dRes?.error && Array.isArray(dRes?.data)) {
+              const venueKeySet = new Set(venueKeys);
+              for (const d of dRes.data) {
+                if (!d || typeof d !== 'object') continue;
+                const matchesKey = venueKeySet.size > 0 && venueKeySet.has(String(d.venue_key || ''));
+                const matchesGeo =
+                  (!cleanState || String(d.state || '').toUpperCase() === cleanState) &&
+                  (!cityLower || String(d.city || '').toLowerCase().includes(cityLower));
+                if (matchesKey || (venueKeySet.size === 0 && matchesGeo)) {
+                  const reqCount = Number(d.player_request_count || 0);
+                  if (Number.isFinite(reqCount) && reqCount > 0) verifiedDemandSignals += reqCount;
+                  if (d.claim_alert_ready) claimAlertReadyRooms += 1;
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        demandSource = 'deterministic_offline_fallback';
+      }
+
+      const HIGH_VOLUME_STATES = new Set(['TX', 'CA', 'FL', 'NV', 'PA', 'IL', 'MI', 'NJ', 'OH', 'OK', 'AZ', 'WA']);
+      if (demandSource !== 'live_supabase') {
+        const baseStateRooms = cleanState
+          ? (HIGH_VOLUME_STATES.has(cleanState) ? 24 : 8)
+          : 500;
+        liveVenuesCount = cleanCity ? Math.max(1, Math.round(baseStateRooms * 0.25)) : baseStateRooms;
+        unclaimedVenuesCount = Math.max(1, Math.round(liveVenuesCount * 0.65));
+      }
+      const baselineDemandFloor = Math.max(6, Math.round(playerCount * 1.5) + liveVenuesCount * 2);
+      const estimatedLocalDemandSignals = verifiedDemandSignals > 0 ? verifiedDemandSignals : baselineDemandFloor;
+
+      // 2. Parse optional rawStandingsSample CSV/TSV lines into normalized standings + championship cutline
+      const rawSample = String(args?.rawStandingsSample ?? args?.raw_standings_sample ?? '').trim();
+      const parsedStandingsRows = [];
+      if (rawSample) {
+        const lines = rawSample
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .slice(0, 250);
+
+        for (let idx = 0; idx < lines.length; idx += 1) {
+          const line = lines[idx];
+          const delim = line.includes('\t')
+            ? '\t'
+            : line.includes(',')
+              ? ','
+              : line.includes(';')
+                ? ';'
+                : line.includes('|')
+                  ? '|'
+                  : ',';
+          const cols = line.split(delim).map((c) => c.replace(/^["']|["']$/g, '').trim());
+          if (cols.length < 2) continue;
+
+          // Detect [Rank, Name, Points, Games?] vs [Name, Points, Games?]
+          let nameCol = cols[0];
+          let pointsCol = cols[1];
+          let gamesCol = cols[2] ?? '';
+          if (/^\d+\.?$/.test(cols[0]) && cols.length >= 3 && !/^\d+(\.\d+)?$/.test(cols[1])) {
+            nameCol = cols[1];
+            pointsCol = cols[2];
+            gamesCol = cols[3] ?? '';
+          }
+
+          const cleanPoints = Number(String(pointsCol || '').replace(/[^0-9.-]/g, ''));
+          if (
+            idx === 0 &&
+            (!Number.isFinite(cleanPoints) || /^(?:points|pts|score|total|chips)$/i.test(String(pointsCol || '')))
+          ) {
+            continue;
+          }
+          const playerName = String(nameCol || '').replace(/[\u2013\u2014]/g, '-').trim().slice(0, 64);
+          if (!playerName || !Number.isFinite(cleanPoints)) continue;
+
+          const parsedGames = Number(String(gamesCol || '').replace(/[^0-9]/g, ''));
+          const eventsPlayed = Number.isFinite(parsedGames) && parsedGames > 0 ? Math.round(parsedGames) : 1;
+          parsedStandingsRows.push({
+            playerName,
+            points: Math.round(cleanPoints * 100) / 100,
+            eventsPlayed,
+          });
+        }
+      }
+
+      parsedStandingsRows.sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.eventsPlayed - a.eventsPlayed ||
+          a.playerName.localeCompare(b.playerName)
+      );
+
+      const effectiveRosterCount = parsedStandingsRows.length > 0
+        ? Math.max(parsedStandingsRows.length, playerCount)
+        : playerCount;
+      const qualifyingSpots = parsedStandingsRows.length > 0
+        ? Math.max(1, Math.min(parsedStandingsRows.length, Math.min(18, Math.ceil(parsedStandingsRows.length * 0.4))))
+        : Math.max(3, Math.min(18, Math.ceil(effectiveRosterCount * 0.25)));
+
+      const standingsPreview = parsedStandingsRows.map((row, i) => ({
+        rank: i + 1,
+        playerName: row.playerName,
+        points: row.points,
+        eventsPlayed: row.eventsPlayed,
+        qualifiedForChampionship: i + 1 <= qualifyingSpots,
+        onBubble: i + 1 === qualifyingSpots + 1,
+      }));
+
+      const cutlineEntry = standingsPreview[qualifyingSpots - 1] || null;
+      const bubbleEntry = standingsPreview[qualifyingSpots] || null;
+      const championshipCutline = {
+        qualifyingSpots,
+        totalPlayersParsed: standingsPreview.length,
+        cutlinePoints: cutlineEntry ? cutlineEntry.points : null,
+        leaderName: standingsPreview[0]?.playerName || null,
+        leaderPoints: standingsPreview[0]?.points ?? null,
+        bubblePlayer: bubbleEntry ? bubbleEntry.playerName : null,
+        bubblePointsGap:
+          cutlineEntry && bubbleEntry
+            ? Math.max(0, Math.round((cutlineEntry.points - bubbleEntry.points) * 100) / 100)
+            : null,
+      };
+
+      // 3. Platform-specific migration steps & ready-to-open migration links
+      const platformMigrationNotes = {
+        pokerrrr2: {
+          sourceLabel: 'Pokerrrr 2',
+          keyUpgrade: 'Eliminate Per-Table Hosting Costs And Unlock Zero-Download Browser Play + Smart-TV Live Blind Clocks.',
+        },
+        clubgg: {
+          sourceLabel: 'ClubGG',
+          keyUpgrade: 'Pair Private Online Club Tables (18+ Play Credits) With Live In-Person QR Check-Ins And Printable Table-Tents.',
+        },
+        pokerbros: {
+          sourceLabel: 'PokerBros',
+          keyUpgrade: 'Run Instant Browser Private Club Tables Without App-Store Friction Plus Built-In Hand Replay And GTO Study Tools.',
+        },
+        pokernow: {
+          sourceLabel: 'PokerNow',
+          keyUpgrade: 'Upgrade Ephemeral Table Links To Persistent Club Rosters, Season Points Leaderboards, And Full-Screen TV Clocks.',
+        },
+        meetup: {
+          sourceLabel: 'Meetup',
+          keyUpgrade: 'Replace Paid Monthly Organizer Subscriptions With $0 Two-Way SMS Waitlists, TV Blind Timers, And QR Table-Tents.',
+        },
+        pokeratlas: {
+          sourceLabel: 'PokerAtlas / Legacy Floor Hardware',
+          keyUpgrade: 'Run Podium Waitlists And 4K TV Clocks On Standard iPads And Smart TVs Plus Capture Local Reverse-Demand Signals.',
+        },
+        excel: {
+          sourceLabel: 'Excel / Google Sheets Standings',
+          keyUpgrade: 'Import CSV/TSV Standings Directly Into A Live Public Season Leaderboard With Zero-Cookie Website Embeds.',
+        },
+        other: {
+          sourceLabel: 'Existing Group Chat Or Club Tool',
+          keyUpgrade: 'Unify Live TV Blind Clocks, Mobile QR Seat Check-In, Season Standings, And Online Rainout Backup Tables At $0.',
+        },
+      };
+      const platformGuide = platformMigrationNotes[sourcePlatform] || platformMigrationNotes.other;
+
+      const startParams = new URLSearchParams();
+      if (cleanCity) startParams.set('city', cleanCity);
+      if (cleanState) startParams.set('state', cleanState);
+      startParams.set('from', sourcePlatform);
+      startParams.set('players', String(playerCount));
+      const startMigrationUrl = `${base}${verticalMeta.startPath}?${startParams.toString()}`;
+
+      const arenaPlayers = Math.max(2, Math.min(9, playerCount));
+      const clubArenaRescueUrl = `${base}/hub/club-arena?rescue=1&auto=1&format=NLH&players=${arenaPlayers}&horses=1`;
+      const leaguesDirectoryUrl = cleanState
+        ? `${base}/leagues?state=${encodeURIComponent(cleanState)}`
+        : `${base}/leagues`;
+      const embedState = cleanState || 'TX';
+      const localPokerNightsEmbedUrl = `${base}/embed/local-poker-nights?state=${encodeURIComponent(embedState)}`;
+
+      const migrationLinks = {
+        startMigrationUrl,
+        clubArenaRescueUrl,
+        leaguesDirectoryUrl,
+        localPokerNightsEmbedUrl,
+      };
+
+      const payload = {
+        tool: 'Smarter.Poker Club Migration, Standings Import & Local Demand Planner',
+        sourcePlatform,
+        sourcePlatformLabel: platformGuide.sourceLabel,
+        keyUpgrade: platformGuide.keyUpgrade,
+        vertical: verticalMeta.key,
+        verticalLabel: verticalMeta.label,
+        city: cleanCity || null,
+        state: cleanState || null,
+        playerCount,
+        tablesNeeded,
+        localDemand: {
+          source: demandSource,
+          listedVenuesCount: liveVenuesCount,
+          unclaimedVenuesCount,
+          verifiedDemandSignals,
+          estimatedLocalDemandSignals,
+          claimAlertReadyRooms,
+          matchedVenuesSample,
+        },
+        standingsPreview,
+        championshipCutline,
+        migrationLinks,
+        startMigrationUrl,
+        clubArenaRescueUrl,
+        leaguesDirectoryUrl,
+        localPokerNightsEmbedUrl,
+      };
+
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
       };

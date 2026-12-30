@@ -1,0 +1,294 @@
+import React, { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+
+export default function UnclaimedVenueB2BClaimCard({
+  venueId = null,
+  venueName = '',
+  venueSlug = '',
+  city = '',
+  state = '',
+  pokerTables = 8,
+}) {
+  const mountedAtRef = useRef(Date.now());
+  const [contactInput, setContactInput] = useState('');
+  const [commanderDemoRequested, setCommanderDemoRequested] = useState(true);
+  const [honeypot, setHoneypot] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [claimResult, setClaimResult] = useState(null);
+
+  const cleanName = String(venueName || '').trim();
+  const cleanSlug = String(venueSlug || '').trim();
+  const cleanCity = String(city || '').trim();
+  const cleanState = String(state || '').trim().toUpperCase();
+  const resolvedTableCount = Number(pokerTables) > 0 ? Math.round(Number(pokerTables)) : 8;
+
+  const fullClubSetupHref = useMemo(
+    () =>
+      `/start/poker-club?venue=${encodeURIComponent(cleanSlug)}&city=${encodeURIComponent(
+        cleanCity
+      )}&state=${encodeURIComponent(cleanState)}&q=${encodeURIComponent(cleanName)}`,
+    [cleanSlug, cleanCity, cleanState, cleanName]
+  );
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const rawContact = contactInput.trim();
+    if (!rawContact) {
+      setErrorMsg('Enter A Work Email Address Or Mobile Phone Number To Claim.');
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg('');
+    const isEmail = rawContact.includes('@');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 1,
+          vertical: 'poker_clubs',
+          roleType: 'club_manager',
+          email: isEmail ? rawContact : '',
+          phone: isEmail ? '' : rawContact,
+          smsOptIn: !isEmail,
+          onlineOptIn: true,
+          organizationName: cleanName || 'Listed Poker Room',
+          venueName: cleanName || undefined,
+          venueSlug: cleanSlug || undefined,
+          city: cleanCity || undefined,
+          state: cleanState || undefined,
+          tableCount: resolvedTableCount,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+          utmSource: 'world_hub_venue_page',
+          utmMedium: 'unclaimed_venue_card',
+          utm_source: 'world_hub_venue_page',
+          utm_medium: 'unclaimed_venue_card',
+          landingPath:
+            typeof window !== 'undefined' ? window.location.pathname : '/poker-rooms',
+          toolConfig: {
+            matchedVenueId: venueId || null,
+            matchedVenueSlug: cleanSlug || null,
+            commanderDemoRequested: Boolean(commanderDemoRequested),
+          },
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setErrorMsg(body?.error || 'Could Not Submit Venue Claim Request. Please Check Contact.');
+        return;
+      }
+      setClaimResult({
+        tableCode: body.tableCode || '',
+        commanderDemoRequested: Boolean(commanderDemoRequested),
+      });
+    } catch {
+      setErrorMsg('Network Error Submitting Room Claim. Use Full Club Setup Kit Below.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Claim And Manage This Poker Room"
+      data-testid="unclaimed-venue-b2b-claim-card"
+      style={{
+        background: '#081121',
+        border: '1.5px solid rgba(56, 189, 248, 0.42)',
+        borderRadius: '14px',
+        padding: '20px',
+        marginBottom: '22px',
+        display: 'grid',
+        gap: '14px',
+        minWidth: 0,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '12px',
+        }}
+      >
+        <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+          <div
+            style={{
+              fontSize: '11.5px',
+              fontWeight: 900,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: '#10b981',
+              marginBottom: '4px',
+            }}
+          >
+            Official Venue Management &amp; Club Commander Suite
+          </div>
+          <h2 style={{ margin: '0 0 6px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
+            {`Own or Manage ${cleanName || 'This Poker Room'}?`}
+          </h2>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
+            Activate Your Free Live Waitlist, 4K TV Tournament Clock, Local Player Demand Alerts, And Optional 15-Minute Club Commander Demo For {[cleanCity, cleanState].filter(Boolean).join(', ') || 'Your Floor'}.
+          </p>
+        </div>
+
+        <Link
+          href={fullClubSetupHref}
+          prefetch={false}
+          data-testid="unclaimed-venue-full-setup-link"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '44px',
+            padding: '0 16px',
+            borderRadius: '10px',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
+            background: '#1d4ed8',
+            color: '#f8fafc',
+            textDecoration: 'none',
+            fontWeight: 900,
+            fontSize: '13.5px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Full Club Setup Kit
+        </Link>
+      </div>
+
+      {claimResult ? (
+        <div
+          role="status"
+          data-testid="unclaimed-venue-claim-success"
+          style={{
+            background: 'rgba(16, 185, 129, 0.16)',
+            border: '1px solid #10b981',
+            borderRadius: '12px',
+            padding: '14px 16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc' }}>
+            {`Room Claim Queued${claimResult.tableCode ? ` (Floor Code: ${claimResult.tableCode})` : ''}${
+              claimResult.commanderDemoRequested ? ' · 15-Min Club Commander Walkthrough Requested' : ''
+            }!`}
+          </div>
+          <Link
+            href={fullClubSetupHref}
+            prefetch={false}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '40px',
+              padding: '0 14px',
+              borderRadius: '8px',
+              background: '#10b981',
+              color: '#060d1a',
+              textDecoration: 'none',
+              fontWeight: 900,
+              fontSize: '13px',
+            }}
+          >
+            Open Club Floor Sandbox
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '10px', minWidth: 0 }}>
+          <input
+            type="text"
+            name="website_url"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            style={{ position: 'absolute', left: -9999, opacity: 0, width: 0, height: 0 }}
+          />
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+              gap: '10px',
+              alignItems: 'center',
+            }}
+          >
+            <input
+              type="text"
+              value={contactInput}
+              onChange={(e) => setContactInput(e.target.value)}
+              placeholder="Work Email Or Mobile Phone"
+              aria-label="Work Email Or Mobile Phone"
+              style={{
+                width: '100%',
+                minHeight: '46px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 184, 224, 0.32)',
+                background: '#060d1a',
+                color: '#f8fafc',
+                padding: '0 14px',
+                fontSize: '16px',
+                boxSizing: 'border-box',
+              }}
+            />
+
+            <button
+              type="submit"
+              disabled={submitting}
+              data-testid="unclaimed-venue-claim-submit"
+              style={{
+                minHeight: '46px',
+                padding: '0 18px',
+                borderRadius: '10px',
+                border: 'none',
+                background: '#10b981',
+                color: '#060d1a',
+                fontWeight: 900,
+                fontSize: '14px',
+                cursor: submitting ? 'wait' : 'pointer',
+              }}
+            >
+              {submitting ? 'Activating Room Claim...' : 'Claim Room & Unlock Live Tools'}
+            </button>
+          </div>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '13px',
+              fontWeight: 700,
+              color: '#cbd5e1',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={commanderDemoRequested}
+              onChange={(e) => setCommanderDemoRequested(e.target.checked)}
+              style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
+            />
+            <span>Request 15-Min Club Commander Walkthrough</span>
+          </label>
+
+          {errorMsg ? (
+            <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+              {errorMsg}
+            </div>
+          ) : null}
+        </form>
+      )}
+    </section>
+  );
+}

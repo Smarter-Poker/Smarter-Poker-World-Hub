@@ -24,6 +24,59 @@ export default function CharityDirectoryClient({
   );
   const [eventTypeFilter, setEventTypeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [demandCity, setDemandCity] = useState('');
+  const [demandState, setDemandState] = useState(() =>
+    String(initialStateFilter || '').trim().toUpperCase().slice(0, 2)
+  );
+  const [demandContact, setDemandContact] = useState('');
+  const [demandSubmitting, setDemandSubmitting] = useState(false);
+  const [demandError, setDemandError] = useState('');
+  const [demandResult, setDemandResult] = useState(null);
+
+  const handleSubmitCityDemand = async (e) => {
+    e.preventDefault();
+    const cleanCity = demandCity.trim();
+    const cleanState = (demandState || selectedState || '').trim().toUpperCase().slice(0, 2);
+    const cleanContact = demandContact.trim();
+    if (!cleanCity) {
+      setDemandError('Enter Your City To Request Local Charity & Bar Poker Alerts.');
+      return;
+    }
+    setDemandSubmitting(true);
+    setDemandError('');
+    const isEmail = cleanContact.includes('@');
+    try {
+      const res = await fetch('/api/growth/venue-demand', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city: cleanCity,
+          state: cleanState || undefined,
+          contact: cleanContact || undefined,
+          email: isEmail ? cleanContact : undefined,
+          phone: !isEmail && cleanContact ? cleanContact : undefined,
+          vertical: 'charities',
+          source: 'charity_directory',
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setDemandError(body?.error || 'Could Not Save Local Game Alert Request.');
+        return;
+      }
+      setDemandResult({
+        city: body.city || cleanCity,
+        state: body.state || cleanState,
+        playerRequestCount: Number(
+          body.playerRequestCount ?? body.player_request_count ?? 1
+        ),
+      });
+    } catch {
+      setDemandError('Network Error Submitting Local Game Alert Request.');
+    } finally {
+      setDemandSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -765,6 +818,152 @@ export default function CharityDirectoryClient({
             )}
           </section>
         ) : null}
+
+        {/* #16: ZERO-RESULT OR COMPACT CITY DEMAND CAPTURE CARD */}
+        <section
+          aria-label="Local City Charity And Bar Poker Demand Alerts"
+          data-testid={
+            filteredCharities.length + filteredBarLeagues.length === 0
+              ? 'charity-zero-result-city-demand-card'
+              : 'charity-footer-city-demand-card'
+          }
+          style={{
+            marginBottom: '24px',
+            background: '#081121',
+            border:
+              filteredCharities.length + filteredBarLeagues.length === 0
+                ? '2px solid #10b981'
+                : '1px solid rgba(56, 189, 248, 0.36)',
+            borderRadius: '18px',
+            padding: '20px',
+            display: 'grid',
+            gap: '12px',
+            minWidth: 0,
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <div>
+              <div style={{ fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
+                {"Don't See Your City Yet? Get Local Game Alerts"}
+              </div>
+              <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '3px' }}>
+                Get Notified When Verified Nonprofit Poker Galas Or Free Pub Leagues Launch In Your City.
+              </div>
+            </div>
+            <a
+              href="/hub/club-arena"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '42px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                background: '#1d4ed8',
+                color: '#f8fafc',
+                textDecoration: 'none',
+                fontWeight: 900,
+                fontSize: '13px',
+              }}
+            >
+              Play Online Free Tonight In Club Arena
+            </a>
+          </div>
+
+          <form
+            onSubmit={handleSubmitCityDemand}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+              gap: '8px',
+            }}
+          >
+            <input
+              type="text"
+              value={demandCity}
+              onChange={(e) => setDemandCity(e.target.value)}
+              placeholder="Your City (e.g. Dallas)"
+              aria-label="Your City"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 184, 224, 0.3)',
+                background: '#060d1a',
+                color: '#f8fafc',
+                padding: '0 12px',
+                fontSize: '16px',
+                boxSizing: 'border-box',
+              }}
+            />
+            <select
+              value={demandState || selectedState}
+              onChange={(e) => setDemandState(e.target.value)}
+              aria-label="Your State"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 184, 224, 0.3)',
+                background: '#060d1a',
+                color: '#f8fafc',
+                padding: '0 12px',
+                fontSize: '16px',
+                boxSizing: 'border-box',
+              }}
+            >
+              <option value="">State</option>
+              {STATE_CHARITY_GUIDES.map((g) => (
+                <option key={g.code} value={g.code}>
+                  {g.code}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={demandContact}
+              onChange={(e) => setDemandContact(e.target.value)}
+              placeholder="Email Or SMS Mobile"
+              aria-label="Email Or SMS Mobile"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 184, 224, 0.3)',
+                background: '#060d1a',
+                color: '#f8fafc',
+                padding: '0 12px',
+                fontSize: '16px',
+                boxSizing: 'border-box',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={demandSubmitting}
+              style={{
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                border: 'none',
+                background: '#10b981',
+                color: '#060d1a',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                cursor: demandSubmitting ? 'wait' : 'pointer',
+              }}
+            >
+              {demandSubmitting ? 'Requesting...' : 'Get Local Game Alerts'}
+            </button>
+          </form>
+
+          {demandError ? (
+            <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{demandError}</div>
+          ) : null}
+          {demandResult ? (
+            <div role="status" style={{ fontSize: '13.5px', fontWeight: 900, color: '#10b981' }}>
+              {`${demandResult.playerRequestCount} local players waiting in ${demandResult.city}`}
+            </div>
+          ) : null}
+        </section>
 
         {/* 50-STATE CHARITY LAW & STRUCTURE GUIDES */}
         <section

@@ -51,6 +51,7 @@ import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hu
 import { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SeriesOrganizerCrewBridge from '../../src/components/poker-series/SeriesOrganizerCrewBridge';
 
 const POKER_SERIES_FAQS = [
     {
@@ -1385,6 +1386,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 </ul>
                             </section>
                         )}
+
+                        <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
+                            <SeriesOrganizerCrewBridge />
+                        </div>
 
                         <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
                             <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>

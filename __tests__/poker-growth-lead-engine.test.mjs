@@ -685,8 +685,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84+ MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 88);
-  assert.equal(MCP_TOOLS.length, 88);
+  assert.equal(MCP_TOOLS_COUNT, 89);
+  assert.equal(MCP_TOOLS.length, 89);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1075,8 +1075,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
 
   // 1. 86th MCP tool live execution & embed iframe parity
-  assert.equal(MCP_TOOLS_COUNT, 88);
-  assert.equal(MCP_TOOLS.length, 88);
+  assert.equal(MCP_TOOLS_COUNT, 89);
+  assert.equal(MCP_TOOLS.length, 89);
   const leagueMcpRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 501,
@@ -1446,8 +1446,8 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
   assert.equal(installedHist.files.some((f) => f.installedVersion === '20261229170446'), true);
 
   // 2. 87th MCP Tool (discover_public_poker_leagues_and_circuits)
-  assert.equal(MCP_TOOLS_COUNT, 88);
-  assert.equal(MCP_TOOLS.length, 88);
+  assert.equal(MCP_TOOLS_COUNT, 89);
+  assert.equal(MCP_TOOLS.length, 89);
   const discRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 601,
@@ -2947,8 +2947,8 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
   assert.match(clockSyncSrc, /claimed_at/, 'clock-sync.js must select claimed_at so live refreshes preserve Verified Claimed Profile badges (#70)');
 
   // 9. 88th Zero-Auth MCP Tool (generate_recurring_game_night_kit) & Discovery Parity (#18)
-  assert.equal(MCP_TOOLS_COUNT, 88);
-  assert.equal(MCP_TOOLS.length, 88);
+  assert.equal(MCP_TOOLS_COUNT, 89);
+  assert.equal(MCP_TOOLS.length, 89);
   const kitRpc = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 801,
@@ -3006,5 +3006,188 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
   assert.ok(
     parity.includedCount > 0 && parity.includedCount < 13650,
     `Expected Vercel upload headroom < 13,650 / 14,000 files, got ${parity.includedCount}`
+  );
+});
+
+test('Phase 9 Master Build & Forensic Hardening (#73-#79): Multi-Vertical News/Creator Harvesters, Competitor Standings Importer, Bidirectional Rainout Rescue, +24h Step-1 Recovery, Charity Vendor RFP, City Demand RPC, /recap/[code], /embed/local-poker-nights, VIP Pass OG, 89th MCP Tool, and 4-Mode Cron Telemetry', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const { handleMcpRpc } = await import('../src/lib/mcp/mcpServer.mjs');
+  // 1. Phase 9 Postgres migration & schema lineage parity
+  const mig9Path = join(REPO_ROOT, 'supabase/migrations/20261230052657_poker_growth_lead_engine_phase9.sql');
+  assert.equal(existsSync(mig9Path), true);
+  const mig9Sql = readFileSync(mig9Path, 'utf8');
+  assert.match(mig9Sql, /google_news/);
+  assert.match(mig9Sql, /bing_news/);
+  assert.match(mig9Sql, /twoplustwo/);
+  assert.match(mig9Sql, /news_event/);
+  assert.match(mig9Sql, /forum_thread/);
+  assert.match(mig9Sql, /step1_recovery_sent_at/);
+  assert.match(mig9Sql, /vendor_rfp_requested/);
+  assert.match(mig9Sql, /rescue_announced_at/);
+  assert.match(mig9Sql, /last_recap_at/);
+  assert.match(mig9Sql, /CREATE FUNCTION public\.fn_growth_record_city_demand\(/);
+  assert.match(mig9Sql, /REVOKE ALL ON FUNCTION public\.fn_growth_record_city_demand\(text, text, text, text\) FROM PUBLIC, anon, authenticated;/);
+
+  const histRaw = readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8');
+  assert.match(histRaw, /20261230052657_poker_growth_lead_engine_phase9\.sql/);
+
+  // 2. Promoted platforms/source_kinds & non-poker false-positive filtering (#1, #2, #77, #79)
+  assert.equal(engine.toDbSocialPlatform('google_news'), 'google_news');
+  assert.equal(engine.toDbSocialPlatform('bing_news'), 'bing_news');
+  assert.equal(engine.toDbSocialPlatform('twoplustwo'), 'twoplustwo');
+  assert.equal(engine.toDbSocialSourceKind('news_event'), 'news_event');
+  assert.equal(engine.toDbSocialSourceKind('forum_thread'), 'forum_thread');
+
+  assert.equal(engine.isNonPokerHarvestNoise('Scrum Sprint Planning Poker Jira Story Points'), true);
+  assert.equal(engine.isNonPokerHarvestNoise("Beyonce Texas Hold 'Em Grammy Song Chart"), true);
+  assert.equal(engine.isNonPokerHarvestNoise('Strip poker party game'), true);
+  assert.equal(engine.isNonPokerHarvestNoise('Austin Rotary 501(c)(3) Charity Poker Tournament Gala'), false);
+  assert.equal(engine.isNonPokerHarvestNoise('Tuesday Free Bar Poker League & Pub Poker Night'), false);
+
+  // Ensure every default creator query/channel avoids unverified 503 YouTube channel_ids (#79)
+  assert.equal(
+    engine.NEWS_ORGANIZER_HARVEST_QUERIES.some((q) => q.defaultVertical === 'creators'),
+    true
+  );
+  for (const ch of engine.CREATOR_YOUTUBE_HARVEST_CHANNELS) {
+    assert.ok(typeof ch.feedUrl === 'string' && ch.feedUrl.startsWith('https://'), 'Default creator channel must use live-verified HTTPS feedUrl (#79)');
+  }
+
+  // Offline news & creator XML harvester verification across all 4 previously zero-yield verticals
+  const mockRssFetch = async (url) => {
+    const u = String(url);
+    const body = u.includes('charity')
+      ? `<?xml version="1.0"?><rss><channel><item><title>Dallas Rotary Charity Poker Tournament Fundraiser Announced</title><link>https://example.org/dallas-charity-gala</link><description>Annual 120-player nonprofit charity poker tournament fundraiser in Dallas TX.</description><source>Dallas News</source></item><item><title>Beyonce Texas Hold 'Em tops Grammy country song chart</title><link>https://example.org/beyonce-song</link><description>Album lyrics and Billboard chart update.</description></item></channel></rss>`
+      : u.includes('bar+poker') || u.includes('bar%20poker') || u.includes('pub+poker') || u.includes('pub%20poker')
+        ? `<?xml version="1.0"?><rss><channel><item><title>Columbus Tuesday Free Bar Poker League Season Kickoff</title><link>https://example.org/columbus-bar-league</link><description>Weekly pub poker night launching across 6 sports bars.</description></item></channel></rss>`
+        : u.includes('college')
+          ? `<?xml version="1.0"?><rss><channel><item><title>University Poker Club Hosts Fall Semester Championship</title><link>https://example.org/campus-poker</link><description>Student college poker club tournament series.</description></item></channel></rss>`
+          : u.includes('casino')
+            ? `<?xml version="1.0"?><rss><channel><item><title>Denver Casino Night Fundraiser &amp; Poker Table Rental Demand</title><link>https://example.org/denver-vendor</link><description>Corporate casino night fundraiser event poker table rental packages.</description></item></channel></rss>`
+            : `<?xml version="1.0"?><rss><channel><item><title>Live Poker Vlog &amp; Streamer Home Game Freeroll</title><link>https://example.org/poker-vlog-stream</link><description>Poker vlogger and twitch poker community freeroll night.</description></item></channel></rss>`;
+    return { ok: true, status: 200, text: async () => body };
+  };
+  const newsRes = await engine.harvestPublicNewsOrganizerLeads({ fetchImpl: mockRssFetch });
+  assert.equal(newsRes.ok, true);
+  const harvestedVerts = new Set(newsRes.leads.map((l) => l.vertical));
+  assert.equal(harvestedVerts.has('charities'), true);
+  assert.equal(harvestedVerts.has('bar_leagues'), true);
+  assert.equal(harvestedVerts.has('college_corporate'), true);
+  assert.equal(harvestedVerts.has('casino_vendors'), true);
+  assert.equal(harvestedVerts.has('creators'), true);
+  assert.equal(newsRes.leads.some((l) => /beyonce/i.test(l.raw_text)), false);
+
+  const creatorRes = await engine.harvestPublicCreatorYoutubeLeads({ fetchImpl: mockRssFetch });
+  assert.equal(creatorRes.ok, true);
+  assert.ok(creatorRes.leads.length >= 1);
+  assert.equal(creatorRes.leads[0].vertical, 'creators');
+
+  // 3. Competitor Standings Migration Importer (#12)
+  const parsedStandings = engine.parseCompetitorStandingsImport(
+    [
+      'Player,Points,Games,Wins,Podiums,Bounties',
+      'Alice Ace,420,8,3,5,7',
+      '=cmd|Bob King,315,7,1,4,2',
+      'Alice Ace,400,6,2,3,1',
+    ].join('\n')
+  );
+  assert.equal(parsedStandings.ok, true);
+  assert.equal(parsedStandings.importedCount, 2);
+  assert.equal(parsedStandings.rows[0].season_points, 420);
+  assert.equal(parsedStandings.rows[1].display_name.startsWith('='), false, 'Must neutralize spreadsheet formula injection');
+
+  // 4. Admin UI & Ingest Forensic Guards (#75, #76, #77, #78)
+  const adminUiSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  assert.match(adminUiSrc, /key:\s*'google_news'/, 'Admin UI must include google_news in CANONICAL_HARVESTER_SOURCES (#75)');
+  assert.match(adminUiSrc, /key:\s*'bing_news'/, 'Admin UI must include bing_news in CANONICAL_HARVESTER_SOURCES (#75)');
+  assert.match(adminUiSrc, /key:\s*'youtube_creators'/, 'Admin UI must include youtube_creators in CANONICAL_HARVESTER_SOURCES (#75)');
+  assert.match(adminUiSrc, /entry\.metadata/, 'normalizeCronHealthPills must unwrap entry.metadata (#76)');
+  assert.match(adminUiSrc, /step1RecoveryNudgesSent/, 'normalizeCronHealthPills must read step1RecoveryNudgesSent (#76)');
+  assert.match(adminUiSrc, /mark_social_outreach_sent/, '1-click outreach accelerator must call mark_social_outreach_sent (#6)');
+  assert.match(adminUiSrc, /unifiedB2BPipeline/, 'Admin UI must render Unified First-Party B2B & Marketplace Pipeline (#13)');
+
+  const liveRemSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
+  assert.match(liveRemSrc, /isNonPokerHarvestNoise\(rawText\)/, 'live-reminders growth-ingest must reject non-poker noise (#77)');
+  assert.match(liveRemSrc, /recordGrowthCronModeTelemetry\('growth-event-reminders'/);
+  assert.match(liveRemSrc, /recordGrowthCronModeTelemetry\('growth-morning-playbook'/);
+  assert.match(liveRemSrc, /recordGrowthCronModeTelemetry\('growth-lead-ingest'/);
+
+  const captureSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/capture.js'), 'utf8');
+  assert.match(captureSrc, /'rfpTablesCount'/, 'PROTECTED_STEP1_TOOL_KEYS must preserve rfpTablesCount across Step 2 (#78)');
+  assert.match(captureSrc, /'rfpDealersCount'/, 'PROTECTED_STEP1_TOOL_KEYS must preserve rfpDealersCount across Step 2 (#78)');
+  assert.match(captureSrc, /vendor_rfp_requested/);
+
+  // 5. Public Recap, Local Poker Nights Embed, OG VIP Pass, Organic Bridges & 89th MCP Tool (#4, #5, #8, #9, #10, #11, #16, #17, #18, #19, #20)
+  const recapPageSrc = readFileSync(join(REPO_ROOT, 'pages/recap/[code].js'), 'utf8');
+  assert.doesNotMatch(recapPageSrc, /\.maybeSingle\(\)/, 'pages/recap/[code].js must use .limit(1) array guard (#78)');
+  assert.match(recapPageSrc, /circuit_code\.eq\.\$\{initialCode\}/, 'pages/recap/[code].js must support regional circuit recap codes (#78)');
+
+  const localEmbedSrc = readFileSync(join(REPO_ROOT, 'pages/embed/local-poker-nights.js'), 'utf8');
+  assert.match(localEmbedSrc, /isSyntheticEventToken/, 'pages/embed/local-poker-nights.js must filter synthetic E2E probes (#78)');
+  assert.match(localEmbedSrc, /noindex, follow/);
+
+  const podiumOgSrc = readFileSync(join(REPO_ROOT, 'pages/api/og/podium-card.js'), 'utf8');
+  assert.match(podiumOgSrc, /vip_pass/);
+  assert.doesNotMatch(podiumOgSrc, /#(fbbf24|f59e0b|eab308|a855f7|ec4899)/i);
+
+  assert.equal(existsSync(join(REPO_ROOT, 'src/components/growth/UnclaimedVenueB2BClaimCard.jsx')), true);
+  assert.equal(existsSync(join(REPO_ROOT, 'src/components/compare/CompareGrowthBridgeSection.jsx')), true);
+  assert.equal(existsSync(join(REPO_ROOT, 'src/components/poker-series/SeriesOrganizerCrewBridge.jsx')), true);
+
+  const embedsGallerySrc = readFileSync(join(REPO_ROOT, 'pages/tools/embeds.js'), 'utf8');
+  assert.match(embedsGallerySrc, /\/embed\/local-poker-nights/);
+  assert.match(embedsGallerySrc, /\/embed\/league-standings/);
+
+  const mig89Rpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 901,
+    method: 'tools/call',
+    params: {
+      name: 'plan_poker_club_migration_and_local_demand',
+      arguments: {
+        sourcePlatform: 'pokerrrr2',
+        vertical: 'bar_leagues',
+        city: 'Austin',
+        state: 'TX',
+        playerCount: 24,
+        rawStandingsSample: 'Player,Points,Wins\nAlice Ace,310,3\nBob King,245,1',
+      },
+    },
+  });
+  const mig89Payload = JSON.parse(mig89Rpc.result.content[0].text);
+  assert.equal(mig89Payload.standingsPreview.length, 2);
+  assert.match(mig89Payload.migrationLinks.startMigrationUrl, /\/start\/bar-league/);
+  assert.match(mig89Payload.migrationLinks.clubArenaRescueUrl, /rescue=1/);
+  assert.match(mig89Payload.migrationLinks.localPokerNightsEmbedUrl, /\/embed\/local-poker-nights/);
+
+  // 6. Phase 9 Forensic CI & Build Hardening Guards (#80-#87)
+  const directTokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const directLifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  assert.equal(typeof directTokens.issueHostRolloverToken, 'function', 'pokerLeadTokens.server.mjs must directly export issueHostRolloverToken (#80)');
+  assert.equal(typeof directTokens.verifyHostRolloverToken, 'function', 'pokerLeadTokens.server.mjs must directly export verifyHostRolloverToken (#80)');
+  assert.equal(typeof directLifecycle.issueHostRolloverToken, 'function', 'growthEventLifecycle.server.mjs must re-export issueHostRolloverToken (#80)');
+  assert.equal(typeof directLifecycle.verifyHostRolloverToken, 'function', 'growthEventLifecycle.server.mjs must re-export verifyHostRolloverToken (#80)');
+  const rolloverTok = directTokens.issueHostRolloverToken({ tableCode: 'BL-ROLL99', leadId: 'lead-roll-99' });
+  const rolloverVerified = directTokens.verifyHostRolloverToken(rolloverTok);
+  assert.ok(rolloverVerified, 'verifyHostRolloverToken must return claim object for valid token');
+  assert.equal(rolloverVerified.purpose, 'host_rollover');
+  assert.equal(rolloverVerified.tableCode, 'BL-ROLL99');
+  assert.equal(rolloverVerified.leadId, 'lead-roll-99');
+  assert.equal(directTokens.verifyHostRolloverToken(`${rolloverTok}tampered`), null);
+
+  const recapClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/SessionRecapClient.jsx'), 'utf8');
+  assert.doesNotMatch(recapClientSrc, /100%\s*free/i, 'SessionRecapClient.jsx must not use unclassified 100% Free claim (#84)');
+
+  const venueDemandSrc = readFileSync(join(REPO_ROOT, 'pages/api/growth/venue-demand.js'), 'utf8');
+  assert.doesNotMatch(venueDemandSrc, /LIMITS\.write/, 'venue-demand.js must use single named VENUE_SEARCH countedCaller budget (#85)');
+  assert.match(venueDemandSrc, /countedCaller\(req,\s*VENUE_SEARCH/);
+
+  assert.doesNotMatch(recapPageSrc, /\bfaqs\s*:/, 'pages/recap/[code].js must not pass empty inline faqs literal without FaqSection (#86)');
+
+  const mcpServerSrc = readFileSync(join(REPO_ROOT, 'src/lib/mcp/mcpServer.mjs'), 'utf8');
+  assert.match(
+    mcpServerSrc,
+    /\.in\('venue_key',\s*venueKeys\.slice\(0,\s*50\)\)/,
+    'mcpServer.mjs plan_poker_club_migration_and_local_demand must slice venueKeys inline in .in() (#88)'
   );
 });

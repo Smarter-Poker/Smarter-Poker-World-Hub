@@ -28,7 +28,9 @@ import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
   detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
+  isNonPokerHarvestNoise,
   scoreSocialLead,
+  toDbSocialSourceKind,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 export const config = { maxDuration: 60 };
@@ -207,6 +209,38 @@ async function microTaskHandler(req, res) {
   }
 }
 
+async function recordGrowthCronModeTelemetry(
+  cronName,
+  { status = 'success', durationMs = 0, errorMessage = null, metadata = {} } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') return;
+  try {
+    const recordedAt = metadata?.recordedAt || new Date().toISOString();
+    const safeDurationMs = Math.max(0, Math.round(Number(durationMs) || 0));
+    const q = supabase.from('cron_health_log');
+    if (!q || typeof q.upsert !== 'function') return;
+    const ups = q.upsert(
+      {
+        cron_name: cronName,
+        last_run_at: recordedAt,
+        last_status: status === 'error' ? 'error' : 'success',
+        last_duration_ms: safeDurationMs,
+        error_message: errorMessage ? String(errorMessage).slice(0, 500) : null,
+        metadata: {
+          ...metadata,
+          recordedAt,
+          durationMs: safeDurationMs,
+        },
+      },
+      { onConflict: 'cron_name' }
+    );
+    const op = ups && typeof ups.select === 'function' ? ups.select('cron_name') : ups;
+    await Promise.resolve(op).catch(() => null);
+  } catch {
+    /* fail-open cron_health_log metadata writer */
+  }
+}
+
 async function growthEventRemindersHandler(req, res) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
@@ -219,9 +253,34 @@ async function growthEventRemindersHandler(req, res) {
     if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+  const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
     const summary = await runGrowthEventLifecycle(supabase, { dryRun });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    await recordGrowthCronModeTelemetry('growth-event-reminders', {
+      status: summary.ok ? 'success' : 'error',
+      durationMs,
+      errorMessage: summary.ok ? null : summary.error || 'lifecycle_failed',
+      metadata: {
+        mode: 'growth-events',
+        dryRun,
+        recordedAt,
+        durationMs,
+        heldQuietHours: Boolean(summary.heldQuietHours),
+        rollcallCandidates: Number(summary.rollcallCandidates || 0),
+        rollcallEmailsSent: Number(summary.rollcallEmailsSent || 0),
+        rollcallSmsSent: Number(summary.rollcallSmsSent || 0),
+        recapCandidates: Number(summary.recapCandidates || 0),
+        recapEmailsSent: Number(summary.recapEmailsSent || 0),
+        step1RecoveryCandidates: Number(summary.step1RecoveryCandidates || 0),
+        step1RecoveryNudgesSent: Number(summary.step1RecoveryNudgesSent || 0),
+        nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
+        nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
+        guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
+      },
+    });
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -241,9 +300,29 @@ async function growthHarvesterHandler(req, res) {
     if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+  const startedMs = Date.now();
   try {
     const dry = req.query?.dry === '1';
     const summary = await runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    await recordGrowthCronModeTelemetry('growth-lead-harvester', {
+      status: summary.ok ? 'success' : 'error',
+      durationMs,
+      errorMessage: summary.ok ? null : summary.error || 'harvester_failed',
+      metadata: {
+        mode: 'growth-harvester',
+        dryRun: dry,
+        recordedAt,
+        durationMs,
+        harvestedCount: Number(summary.harvestedCandidates || 0),
+        upsertedCount: Number(summary.insertedSocialCount || 0),
+        undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
+        undigestedCapturedCount: Number(summary.undigestedCapturedCount || 0),
+        digestSent: Boolean(summary.digestSent),
+        sourceTelemetry: summary.sourceTelemetry || null,
+      },
+    });
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-lead-harvester]', err?.message || err);
@@ -263,9 +342,31 @@ async function growthMorningPlaybookHandler(req, res) {
     if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+  const startedMs = Date.now();
   try {
     const dry = req.query?.dry === '1';
     const summary = await runMorningLeadOutreachPlaybook(supabase, { dry });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    await recordGrowthCronModeTelemetry('growth-morning-playbook', {
+      status: summary.ok ? 'success' : 'error',
+      durationMs,
+      errorMessage: summary.ok ? null : summary.error || 'morning_playbook_failed',
+      metadata: {
+        mode: 'growth-morning-playbook',
+        dryRun: dry,
+        recordedAt,
+        durationMs,
+        heldQuietHours: Boolean(summary.heldQuietHours),
+        playbookSent: Boolean(summary.playbookSent),
+        topWhalesCount: Number(summary.topWhalesCount || 0),
+        slaOverdueCount: Number(summary.slaOverdueCount || 0),
+        b2bOpportunitiesCount: Number(summary.b2bOpportunitiesCount || 0),
+        unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
+        socialDraftsCount: Number(summary.socialDraftsCount || 0),
+        charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
+      },
+    });
     return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
   } catch (err) {
     console.error('[growth-morning-playbook]', err?.message || err);
@@ -311,6 +412,9 @@ const INGEST_ALLOWED_PLATFORMS = Object.freeze([
   'x',
   'stackexchange',
   'hackernews',
+  'google_news',
+  'bing_news',
+  'twoplustwo',
   'web',
 ]);
 
@@ -330,6 +434,9 @@ const INGEST_DB_PLATFORMS = new Set([
   'x',
   'stackexchange',
   'hackernews',
+  'google_news',
+  'bing_news',
+  'twoplustwo',
   'web',
 ]);
 
@@ -454,6 +561,7 @@ async function growthIngestHandler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const ingestStartedMs = Date.now();
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     if (!Array.isArray(body.leads)) {
@@ -461,6 +569,20 @@ async function growthIngestHandler(req, res) {
     }
     const rawLeads = body.leads.slice(0, 100);
     if (rawLeads.length === 0) {
+      const emptyRecordedAt = new Date().toISOString();
+      const emptyDurationMs = Math.max(0, Date.now() - ingestStartedMs);
+      await recordGrowthCronModeTelemetry('growth-lead-ingest', {
+        status: 'success',
+        durationMs: emptyDurationMs,
+        metadata: {
+          mode: 'growth-ingest',
+          recordedAt: emptyRecordedAt,
+          durationMs: emptyDurationMs,
+          received: 0,
+          ingestedCount: 0,
+          rejectedCount: 0,
+        },
+      });
       return res.status(200).json({
         ok: true,
         success: true,
@@ -555,6 +677,14 @@ async function growthIngestHandler(req, res) {
           index: idx,
           authorHandle,
           reason: 'Missing raw_text, valid http(s) post_url, or author_handle',
+        });
+        continue;
+      }
+      if (isNonPokerHarvestNoise(rawText)) {
+        rejected.push({
+          index: idx,
+          authorHandle,
+          reason: 'Rejected non-poker noise (Agile planning poker, music lyrics, or slot blotter)',
         });
         continue;
       }
@@ -667,7 +797,7 @@ async function growthIngestHandler(req, res) {
         language,
         platform: dbPlatform,
         source_kind: ALLOWED_SOCIAL_SOURCE_KINDS.includes(rawSourceKind)
-          ? rawSourceKind
+          ? toDbSocialSourceKind(rawSourceKind)
           : 'post',
         author_handle: authorHandle,
         normalized_handle: normalizedHandle,
@@ -728,6 +858,21 @@ async function growthIngestHandler(req, res) {
         dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
       }));
     }
+
+    const ingestRecordedAt = new Date().toISOString();
+    const ingestDurationMs = Math.max(0, Date.now() - ingestStartedMs);
+    await recordGrowthCronModeTelemetry('growth-lead-ingest', {
+      status: 'success',
+      durationMs: ingestDurationMs,
+      metadata: {
+        mode: 'growth-ingest',
+        recordedAt: ingestRecordedAt,
+        durationMs: ingestDurationMs,
+        received: rawLeads.length,
+        ingestedCount: saved.length,
+        rejectedCount: rejected.length,
+      },
+    });
 
     return res.status(200).json({
       ok: true,

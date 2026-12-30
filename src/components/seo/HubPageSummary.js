@@ -1813,6 +1813,15 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         <Link href="/privacy" className="sd-hub-summary__legal">
           Privacy
         </Link>
+        <Link href="/start/hub?utm_source=world_hub_nav&utm_medium=global_footer" className="sd-hub-summary__legal">
+          Host A Poker Night (Free Clock &amp; Gala Kit)
+        </Link>
+        <Link href="/charity" className="sd-hub-summary__legal">
+          Charity Poker
+        </Link>
+        <Link href="/leagues" className="sd-hub-summary__legal">
+          Poker Leagues
+        </Link>
       </p>
     </section>
   );

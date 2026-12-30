@@ -25,6 +25,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import { buildInternalBridgeHref } from '../../src/components/growth/GrowthContextualSeoBridge';
 import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
@@ -491,6 +492,33 @@ export default function PayoutCalculatorPage({
           secondaryLabel="Sign In"
           secondaryHref="/auth/login?redirect=/tools/payout-calculator"
         />
+
+        <section
+          className="sd-panel sd-tool-related"
+          aria-label="Home Game And Bar League Live TD Kit"
+          data-vertical="home_games"
+        >
+          <h2 className="sd-section-title">
+            Run This Payout Sheet On A Live Smart-TV Blind Clock &amp; QR Table-Tent
+          </h2>
+          <p className="sd-tool-readout">
+            Turn Your Tournament Payout Structure Into A Full-Screen Living-Room Or Pub Poker TV Blind Timer With Zero-Download Mobile Player QR Check-In.
+          </p>
+          <div className="sd-tool-links">
+            <Link
+              href={buildInternalBridgeHref('/start/home-game', 'payout-calculator')}
+              className="sd-button sd-primary"
+            >
+              Launch Home Game TV Clock &amp; QR Kit
+            </Link>
+            <Link
+              href={buildInternalBridgeHref('/start/bar-league', 'payout-calculator')}
+              className="sd-button"
+            >
+              Launch Bar &amp; Pub Poker League Suite
+            </Link>
+          </div>
+        </section>
 
         <FaqSection faqs={PAYOUT_CALCULATOR_FAQS} />
 

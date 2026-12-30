@@ -141,6 +141,11 @@ const VenueOwnerClaimCard = dynamic(
   { ssr: false }
 );
 
+const UnclaimedVenueB2BClaimCard = dynamic(
+  () => import('../../../src/components/growth/UnclaimedVenueB2BClaimCard'),
+  { ssr: false }
+);
+
 const PrintScheduleButton = dynamic(
   () => import('../../../src/components/poker-near-me/PrintScheduleButton'),
   { ssr: false }
@@ -5178,6 +5183,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
+            {venue.venue_type !== 'home_game' && !venue?.is_claimed && !venue?.commander_enabled && venueContributionAccess?.is_claimed !== true && (
+              <UnclaimedVenueB2BClaimCard
+                venueId={venue.id}
+                venueName={venue.name}
+                venueSlug={venue.slug}
+                city={venue.city}
+                state={venue.state}
+                pokerTables={venue.poker_tables}
+              />
+            )}
             {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} />
             )}

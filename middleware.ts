@@ -119,6 +119,8 @@ const AUTH_ALWAYS_ALLOW = [
   '/leagues',
   '/leagues/',
   '/league/',
+  '/recap',
+  '/recap/',
   '/tv/',
   '/table-scan/',
   '/table-tent/',

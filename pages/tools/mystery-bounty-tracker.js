@@ -23,6 +23,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import { buildInternalBridgeHref } from '../../src/components/growth/GrowthContextualSeoBridge';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -434,6 +435,33 @@ export default function MysteryBountyTrackerPage({
               secondaryLabel="Sign In"
               secondaryHref="/auth/login?redirect=/tools/mystery-bounty-tracker"
             />
+
+            <section
+              className="sd-panel sd-tool-related"
+              aria-label="Home Game And Bar League Live TD Kit"
+              data-vertical="bar_leagues"
+            >
+              <h2 className="sd-section-title">
+                Run A Mystery Bounty Night With A Live Smart-TV Blind Clock &amp; QR Table-Tent
+              </h2>
+              <p className="sd-tool-readout">
+                Display Live Blind Levels And Remaining Players On Any Living-Room Or Bar TV And Seat Guests Instantly With Printable QR Table-Tents.
+              </p>
+              <div className="sd-tool-links">
+                <Link
+                  href={buildInternalBridgeHref('/start/home-game', 'mystery-bounty-tracker')}
+                  className="sd-button sd-primary"
+                >
+                  Launch Home Game TV Clock &amp; QR Kit
+                </Link>
+                <Link
+                  href={buildInternalBridgeHref('/start/bar-league', 'mystery-bounty-tracker')}
+                  className="sd-button"
+                >
+                  Launch Bar &amp; Pub Poker League Suite
+                </Link>
+              </div>
+            </section>
 
             <FaqSection faqs={MYSTERY_FAQS} />
 

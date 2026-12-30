@@ -13,6 +13,7 @@ import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterSchedule
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SeriesOrganizerCrewBridge from '../../../src/components/poker-series/SeriesOrganizerCrewBridge';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -196,6 +197,8 @@ export default function PokerSeries2027IndexPage() {
             </article>
           ))}
         </section>
+
+        <SeriesOrganizerCrewBridge />
 
         <SmarterScheduleEmbedBox
           embedUrl="https://smarter.poker/embed/series-2027"

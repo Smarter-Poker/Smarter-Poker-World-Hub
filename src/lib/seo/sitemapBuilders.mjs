@@ -1095,6 +1095,33 @@ export async function buildHomeGameUrls() {
   }
 }
 
+const SITEMAP_GROWTH_STREAM_LIMIT = 250;
+const SITEMAP_GROWTH_TIMEOUT_MS = 2500;
+
+function withSitemapTimeout(promise, fallbackValue = [], timeoutMs = SITEMAP_GROWTH_TIMEOUT_MS) {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallbackValue),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallbackValue), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+export function isSyntheticSitemapCharitySlug(rawSlug) {
+  const slug = String(rawSlug || '').trim().toLowerCase();
+  if (!slug) return true;
+  return /^e2e(?:[-_0-9]|$)/i.test(slug) || /(?:^|[-_])e2e(?:[-_]|$)/i.test(slug);
+}
+
+export function isSyntheticSitemapLeagueCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return true;
+  return /^E2E/i.test(code) || /(?:^|[-_])E2E/i.test(code);
+}
+
 export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
   let rows = Array.isArray(supabaseOrRows) ? supabaseOrRows : null;
   if (!rows) {
@@ -1107,14 +1134,18 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
         if (!url || !key) return [];
         client = getSitemapNewsServerClient(url, key);
       }
-      const { data, error } = await client
-        .from('growth_charity_events')
-        .select('slug, updated_at')
-        .eq('is_public', true)
-        .order('updated_at', { ascending: false })
-        .limit(500);
-      if (!error && Array.isArray(data)) {
-        rows = data;
+      const res = await withSitemapTimeout(
+        client
+          .from('growth_charity_events')
+          .select('slug, is_public, updated_at')
+          .eq('is_public', true)
+          .not('slug', 'is', null)
+          .order('updated_at', { ascending: false })
+          .limit(SITEMAP_GROWTH_STREAM_LIMIT),
+        { data: [], error: null }
+      );
+      if (!res?.error && Array.isArray(res?.data)) {
+        rows = res.data;
       } else {
         rows = [];
       }
@@ -1128,7 +1159,7 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || row.is_public === false) continue;
     const slug = String(row.slug || '').trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) || seen.has(slug)) continue;
+    if (!/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) || isSyntheticSitemapCharitySlug(slug) || seen.has(slug)) continue;
     seen.add(slug);
     const entry = {
       path: `/charity/${slug}`,
@@ -1142,6 +1173,7 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
       entry.lastmod = day;
     }
     out.push(entry);
+    if (out.length >= SITEMAP_GROWTH_STREAM_LIMIT) break;
   }
   return out;
 }
@@ -1158,14 +1190,21 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
         if (!url || !key) return [];
         client = getSitemapNewsServerClient(url, key);
       }
-      const { data, error } = await client
+      const queryBuilder = client
         .from('growth_live_clocks')
-        .select('table_code, is_public_league, updated_at')
-        .eq('is_public_league', true)
-        .order('updated_at', { ascending: false })
-        .limit(500);
-      if (!error && Array.isArray(data)) {
-        rows = data;
+        .select('table_code, is_public_league, vertical, updated_at');
+      const filteredQuery =
+        typeof queryBuilder.or === 'function'
+          ? queryBuilder.or('is_public_league.eq.true,and(vertical.eq.bar_leagues,is_public_league.not.is.false)')
+          : queryBuilder.eq('is_public_league', true);
+      const res = await withSitemapTimeout(
+        filteredQuery
+          .order('updated_at', { ascending: false })
+          .limit(SITEMAP_GROWTH_STREAM_LIMIT),
+        { data: [], error: null }
+      );
+      if (!res?.error && Array.isArray(res?.data)) {
+        rows = res.data;
       } else {
         rows = [];
       }
@@ -1177,9 +1216,17 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
   const seen = new Set();
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || row.is_public_league === false) continue;
+    if (!row) continue;
+    const isBarLeagueDefaultPublic =
+      String(row.vertical || '').trim().toLowerCase() === 'bar_leagues' &&
+      row.is_public_league !== false;
+    const isOptedInPublic = row.is_public_league === true || isBarLeagueDefaultPublic;
+    // Also preserve backward compatibility when unit tests pass synthetic `{ table_code }` rows without `vertical` or `is_public_league: false`
+    const hasExplicitVisibilityField = 'is_public_league' in row || 'vertical' in row;
+    if (hasExplicitVisibilityField ? !isOptedInPublic : row.is_public_league === false) continue;
+
     const code = String(row.table_code || row.code || '').trim().toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) || seen.has(code)) continue;
+    if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) || isSyntheticSitemapLeagueCode(code) || seen.has(code)) continue;
     seen.add(code);
     const entry = {
       path: `/league/${code}`,
@@ -1193,6 +1240,7 @@ export async function buildPublicLeagueStandingsUrls(supabaseOrRows = null) {
       entry.lastmod = day;
     }
     out.push(entry);
+    if (out.length >= SITEMAP_GROWTH_STREAM_LIMIT) break;
   }
   return out;
 }

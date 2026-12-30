@@ -103,6 +103,10 @@ export default function BigScreenTvSpectatorPage({
   const [suggestedBuyinDollars, setSuggestedBuyinDollars] = useState(100);
   const [tableSponsorDollars, setTableSponsorDollars] = useState(250);
   const [copiedRollCallBlast, setCopiedRollCallBlast] = useState(false);
+  const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState('');
+  const [rescueBroadcastNotice, setRescueBroadcastNotice] = useState('');
+  const [rescueBroadcasting, setRescueBroadcasting] = useState(false);
+  const [nightFinalized, setNightFinalized] = useState(false);
 
   const rawQueryCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'HG-LIVE01';
@@ -278,6 +282,11 @@ export default function BigScreenTvSpectatorPage({
     const winners = rawClock.podium_winners ?? rawClock.podiumWinners;
     if (Array.isArray(winners)) {
       setPodiumWinners(winners);
+      if (winners.length > 0) setNightFinalized(true);
+    }
+    const incomingRescueUrl = rawClock.club_arena_rescue_url ?? rawClock.clubArenaRescueUrl;
+    if (typeof incomingRescueUrl === 'string' && incomingRescueUrl.trim()) {
+      setClubArenaRescueUrl((prev) => prev || incomingRescueUrl.trim());
     }
 
     const incomingBreak =
@@ -699,6 +708,9 @@ export default function BigScreenTvSpectatorPage({
         if (actionName === 'set_assistant_pin') {
           setNewAssistantPin('');
         }
+        if (actionName === 'finalize_league_night') {
+          setNightFinalized(true);
+        }
         setDirectorStatus(successMsg);
         if (realtimeChannelRef.current && body.clock) {
           void Promise.resolve(
@@ -719,6 +731,73 @@ export default function BigScreenTvSpectatorPage({
       setDirectorStatus('Network Error Syncing Floor Action.');
     } finally {
       setDirectorBusyAction('');
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && activeCode) {
+      try {
+        const storedTok = window.localStorage.getItem(`sp_host_token_${activeCode}`);
+        if (storedTok) setLeadToken((prev) => prev || storedTok);
+        const searchParams = new URLSearchParams(window.location.search || '');
+        const fromSearch = (searchParams.get('rescueUrl') || '').trim();
+        if (fromSearch) {
+          setClubArenaRescueUrl(fromSearch);
+          setDirectorControlsOpen(true);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (router.isReady && typeof router.query.rescueUrl === 'string' && router.query.rescueUrl.trim()) {
+      setClubArenaRescueUrl(router.query.rescueUrl.trim());
+      setDirectorControlsOpen(true);
+    }
+  }, [activeCode, router.isReady, router.query.rescueUrl]);
+
+  const handleBroadcastRainoutRescue = async () => {
+    const cleanRescue = clubArenaRescueUrl.trim();
+    if (!activeCode || !cleanRescue || rescueBroadcasting) return;
+    setRescueBroadcasting(true);
+    setRescueBroadcastNotice('');
+    setDirectorStatus('');
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tableCode: activeCode,
+          code: activeCode,
+          action: 'announce_rainout_rescue',
+          clubArenaRescueUrl: cleanRescue,
+          captureToken: leadToken.trim() || undefined,
+          hostPin: hostPin.trim() || undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.ok) {
+        if (body.clock) applyClockPayload(body.clock);
+        setRescueBroadcastNotice('Online Rescue Table Broadcast Live To Seated Players!');
+        setDirectorStatus('Online Rescue Table Broadcast Live To Seated Players!');
+        if (realtimeChannelRef.current && body.clock) {
+          void Promise.resolve(
+            realtimeChannelRef.current.send({
+              type: 'broadcast',
+              event: 'clock_state',
+              payload: body.clock,
+            })
+          ).catch(() => {});
+        }
+      } else {
+        setDirectorStatus(
+          body?.error || 'Enter Host Token Or Primary Host PIN To Broadcast Online Rescue Table.'
+        );
+        setDirectorControlsOpen(true);
+      }
+    } catch {
+      setDirectorStatus('Network Error Broadcasting Online Rescue Table.');
+    } finally {
+      setRescueBroadcasting(false);
     }
   };
 
@@ -1982,20 +2061,18 @@ export default function BigScreenTvSpectatorPage({
                   <button
                     type="button"
                     disabled={Boolean(directorBusyAction)}
-                    onClick={() => {
-                      const cleanGoal = Math.max(0, Math.round(Number(targetRaiseInput) || 0));
-                      setTargetRaiseDollars(cleanGoal);
+                    onClick={() =>
                       void handleDirectorFloorAction(
                         'set_fundraising_goal',
                         {
-                          targetRaiseDollars: cleanGoal,
-                          target_raise_dollars: cleanGoal,
+                          targetRaiseDollars: Math.max(0, Math.round(Number(targetRaiseInput) || 0)),
+                          target_raise_dollars: Math.max(0, Math.round(Number(targetRaiseInput) || 0)),
                         },
-                        cleanGoal > 0
-                          ? `Gala Fundraising Goal Set To $${cleanGoal.toLocaleString()}.`
+                        Math.max(0, Math.round(Number(targetRaiseInput) || 0)) > 0
+                          ? `Gala Fundraising Goal Set To $${Math.max(0, Math.round(Number(targetRaiseInput) || 0)).toLocaleString()}.`
                           : 'Gala Fundraising Goal Cleared.'
-                      );
-                    }}
+                      )
+                    }
                     style={{
                       minHeight: '40px',
                       padding: '0 14px',
@@ -2010,6 +2087,112 @@ export default function BigScreenTvSpectatorPage({
                   >
                     Set Charity Goal
                   </button>
+
+                  <button
+                    type="button"
+                    disabled={Boolean(directorBusyAction)}
+                    onClick={() =>
+                      void handleDirectorFloorAction(
+                        'finalize_league_night',
+                        { recordLeaguePoints: true },
+                        'League Night Finalized & Season Recap Published!'
+                      )
+                    }
+                    style={{
+                      minHeight: '40px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Finalize League Night
+                  </button>
+
+                  {(nightFinalized || podiumWinners.length > 0) ? (
+                    <Link
+                      href={`/recap/${encodeURIComponent(activeCode)}`}
+                      data-testid="tv-share-session-recap-link"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        minHeight: '40px',
+                        padding: '0 14px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(16, 185, 129, 0.5)',
+                        background: '#081121',
+                        color: '#10b981',
+                        textDecoration: 'none',
+                        fontWeight: 900,
+                        fontSize: '12.5px',
+                      }}
+                    >
+                      Share Session Recap
+                    </Link>
+                  ) : null}
+                </div>
+
+                {/* #8: BIDIRECTIONAL RAINOUT RESCUE LIVE BROADCAST BAR */}
+                <div
+                  data-testid="tv-rainout-rescue-broadcast-bar"
+                  style={{
+                    width: '100%',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                    gap: '8px',
+                    alignItems: 'center',
+                    paddingTop: '10px',
+                    borderTop: '1px solid rgba(148, 184, 224, 0.16)',
+                  }}
+                >
+                  <input
+                    type="url"
+                    value={clubArenaRescueUrl}
+                    onChange={(e) => setClubArenaRescueUrl(e.target.value)}
+                    placeholder="https://smarter.poker/hub/club-arena?table=..."
+                    aria-label="Club Arena Online Rescue Table URL"
+                    style={{
+                      width: '100%',
+                      minHeight: '42px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.42)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!clubArenaRescueUrl.trim() || rescueBroadcasting}
+                    onClick={() => void handleBroadcastRainoutRescue()}
+                    data-testid="broadcast-rainout-rescue-btn"
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.48)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '13px',
+                      cursor: !clubArenaRescueUrl.trim() ? 'default' : 'pointer',
+                    }}
+                  >
+                    {rescueBroadcasting
+                      ? 'Broadcasting Rescue Table...'
+                      : 'Broadcast Online Rescue Table To Players'}
+                  </button>
+                  {rescueBroadcastNotice ? (
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                      {rescueBroadcastNotice}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -2244,6 +2427,23 @@ export default function BigScreenTvSpectatorPage({
                 {`#${w.place || idx + 1} ${w.name || 'Winner'}`}
               </span>
             ))}
+            <Link
+              href={`/recap/${encodeURIComponent(activeCode)}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '40px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                background: '#10b981',
+                color: '#060d1a',
+                textDecoration: 'none',
+                fontWeight: 900,
+                fontSize: '14px',
+              }}
+            >
+              Share Session Recap
+            </Link>
           </section>
         )}
 
