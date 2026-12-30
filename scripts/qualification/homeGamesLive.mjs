@@ -244,12 +244,19 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
     };
     try {
       await step('the saved search sweep checks the player\'s search', async () => {
+        const tripFrom = new Date(Date.now() + 86400000).toISOString().slice(0,10);
+        const tripTo = new Date(Date.now() + 4 * 86400000).toISOString().slice(0,10);
         const saved = await searches('hg_save_search', { p_name: QA_SEARCH, p_value: {
           search: '', sortBy: 'default', prefs: {},
-          filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'IL' },
+          filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'IL', tripCity: 'Chicago', tripFrom, tripTo, tripStakes: '' },
         }, p_seen: [] });
         searchId = saved?.searches?.find((s) => s.name === QA_SEARCH)?.id;
         assert.ok(searchId, 'the saved search did not come back');
+        const stored = (await searches('hg_my_saved_searches')).searches.find(row => row.id === searchId);
+        assert.equal(stored?.value?.filters?.tripCity, 'Chicago');
+        assert.equal(stored.value.filters.tripFrom, tripFrom);
+        assert.equal(stored.value.filters.tripTo, tripTo);
+        assert.ok(!stored.hasLocation, 'a destination search kept a home position');
         if (saved.alertsPaused) return { paused: true };
         await searches('hg_set_saved_search_alerts', { p_id: searchId, p_on: true });
         for (let i = 0; i < 36; i += 1) {

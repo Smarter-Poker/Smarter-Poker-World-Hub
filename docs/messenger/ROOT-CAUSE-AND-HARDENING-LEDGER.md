@@ -641,6 +641,27 @@ hide. The official preview comes from the latest private page for that
 recipient and clears when unavailable. messenger-reliability-incident-controls
 covers eligibility, denied and partial batches and scoped previews.
 
+## 2026-12-30 · A conversation disappeared while a reply was being written
+
+Three sends returned 404 after a duplicate account was retired. The private
+inbox omitted that recipient correctly. The page and dock treated a definitive
+refusal like a lost receipt, offered the same request again, and only restored
+local copies after a successful history read. An inaccessible thread could
+therefore strand the text. New threads and welcome-only threads could also
+skip the inbox account check. A separate issue affected long inboxes because
+the server searched for one authorized thread after the gateway capped rows.
+
+Check the inbox account restriction when starting or resolving an empty or
+welcome-only DM. Filter the private reader by conversation before the row
+limit for individual authorization. Keep refusals with the local operation
+across tabs and reloads. Keep transport failures retryable with the same ID.
+Unconfirmed Messages gives the original sender access to the saved text
+without opening the old conversation. No destination changes automatically.
+
+The send-operation, workspace and account-id route tests exercise these cases.
+The send browser fixture checks the refused reply after returning to the inbox,
+a lost response, one explicit retry and a realtime receipt before HTTP.
+
 ## 2026-12-30 Player eligibility in search
 
 People search queried every profile. Message search also accepted a caller's own

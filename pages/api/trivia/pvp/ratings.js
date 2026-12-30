@@ -348,9 +348,6 @@ export default async function handler(req, res) {
 
         const totalDur = Math.max(0, Date.now() - reqStartedAt);
         res.setHeader('Server-Timing', `total;dur=${totalDur}`);
-        if (!hasAuthContext && !viewerId) {
-            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
-        }
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

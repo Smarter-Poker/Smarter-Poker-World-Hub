@@ -762,6 +762,7 @@ ClubStatementCard.displayName = 'ClubStatementCard';
 function MessageStatusIcon({ isOwn, status, message, onRetry }) {
     if (!isOwn) return null;
     if (status === 'sending') return <span key="sending" style={{ opacity: 0.7, fontSize: 10 }}>○</span>;
+    if (status === 'failed' && message?.sendProblem) return null;
     if (status === 'failed') {
         return (
             <span

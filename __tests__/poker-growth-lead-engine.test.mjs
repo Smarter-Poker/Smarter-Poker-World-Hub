@@ -2533,7 +2533,9 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
       if (table === 'growth_social_leads') {
         return {
           upsert(rows) {
-            upsertedSocialRows.push(...(Array.isArray(rows) ? rows : [rows]));
+            for (const row of Array.isArray(rows) ? rows : [rows]) {
+              upsertedSocialRows.push({ ...row, id: 'lead-' + upsertedSocialRows.length });
+            }
             return {
               select: async () => ({ data: rows, error: null }),
             };
@@ -2549,8 +2551,17 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
             };
             return chain;
           },
-          update() {
-            return { in: () => ({ select: async () => ({ data: [], error: null }) }) };
+          update(changes) {
+            return { eq(column, id) {
+              assert.equal(column, 'id');
+              const lead = upsertedSocialRows.find(row => row.id === id);
+              assert.ok(lead, 'only an actual returned lead can be marked digested');
+              return { select: async fields => {
+                assert.equal(fields, 'id');
+                Object.assign(lead, changes);
+                return { data: [{ id }], error: null };
+              } };
+            } };
           },
         };
       }
@@ -2663,6 +2674,8 @@ test('Phase 8 Master Build & Forensic Hardening (#65-#71): Multi-Source Cloud Ha
     notifyFn: async () => ({ ok: true }),
   });
   assert.equal(harvestRes.ok, true);
+  assert.ok(harvestRes.emailedSocialCount > 0);
+  assert.equal(upsertedSocialRows.filter(row => row.hourly_digest_included_at).length, harvestRes.emailedSocialCount);
   assert.ok(upsertedSocialRows.some((r) => r.platform === 'stackexchange' && r.source_kind === 'qa_question'));
   assert.ok(upsertedSocialRows.some((r) => r.platform === 'hackernews'));
   assert.ok(!upsertedSocialRows.some((r) => r.author_handle === 'scrum_bot'), 'Agile planning poker noise must be rejected');
