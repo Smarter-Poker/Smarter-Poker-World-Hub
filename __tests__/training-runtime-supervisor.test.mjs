@@ -324,7 +324,9 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     /name: "CHECK 8: Auth-critical files exist"[\s\S]*?node --experimental-vm-modules --test/,
     'the aggregate safety guard must enable VM modules before importing Phase 6 transport tests',
   );
-  assert.match(safetyGate, /postgresql-17/);
+  // One script installs it (2026-12-30). This file also runs in the Vercel build, which has no
+  // scripts/ci, so what the script installs is checked by shared-dependency-cache.test.mjs.
+  assert.match(safetyGate, /install-postgres-17\.sh install/);
   const postgresInstallBlock = safetyGate.slice(
     safetyGate.indexOf('Install PostgreSQL 17 For Training Authority On Linux Runners'),
     safetyGate.indexOf('Resolve Exact PostgreSQL 17 Training Test Binaries'),

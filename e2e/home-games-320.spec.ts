@@ -135,7 +135,14 @@ test('the game desk', async ({ browser, baseURL }) => {
 
   // The host's seat controls with one player's row open: the buttons used all night.
   await lineup(page).getByText('Host Seat Controls', { exact: true }).click();
-  await lineup(page).locator('summary').filter({ hasText: 'Table 1 · Seat 2 · Ana Rivers' }).click();
+  // The page above can still be moving when the tap lands, and a missed tap leaves the
+  // row shut for good (2026-12-30). Tap until it is open, as a person does.
+  const ana = lineup(page).locator('summary').filter({ hasText: 'Table 1 · Seat 2 · Ana Rivers' });
+  const anaIsOpen = () => ana.evaluate((el) => (el.parentElement as HTMLDetailsElement).open);
+  await expect(async () => {
+    if (!(await anaIsOpen())) await ana.click();
+    expect(await anaIsOpen()).toBe(true);
+  }).toPass({ timeout: SETTLE });
   await noSidewaysScroll(page, 'the host seat controls');
   await buttons(lineup(page), ['Check In Player', 'Move Player', 'Release Seat', 'Open Table', 'Save Seat Rules', 'Open TV Mode'], 'the host seat controls');
 
