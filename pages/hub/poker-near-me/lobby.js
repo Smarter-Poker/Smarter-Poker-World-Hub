@@ -327,7 +327,10 @@ export default function PokerNearMeLobby() {
   const [gpsError, setGpsError] = useState(null);
   const [fetchError, setFetchError] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
-  const [searchHistory, setSearchHistory] = useState([]);
+  const [historyState, setHistoryState] = useState(null);
+  const searchHistory = userId && historyState?.owner === userId ? historyState.rows : [];
+  const historyRequest = useRef(0);
+  const searchAccount = useRef(userId);
   const [preferences, setPreferences] = useState({ geofenceAlerts: true, locationEnabled: true, showNewcomerFriendly: true });
   const [preferenceError, setPreferenceError] = useState('');
   const preferencesRef = useRef(preferences);
@@ -858,14 +861,26 @@ export default function PokerNearMeLobby() {
 
   // ─── Fetch search history ───
   const fetchSearchHistory = useCallback(async () => {
+    const request = ++historyRequest.current;
     if (!userId) return;
     try {
       const history = await getSearchHistory(userId, 10);
-      setSearchHistory(history || []);
+      if (request === historyRequest.current) setHistoryState({ owner: userId, rows: history || [] });
     } catch (err) {
       console.warn('Failed to fetch search history:', err);
     }
   }, [userId]);
+
+  useEffect(() => {
+    if (searchAccount.current !== userId) {
+      searchAccount.current = userId;
+      setSearchQuery('');
+      setShowGlobalSearch(false);
+      setHistoryState(null);
+    }
+    fetchSearchHistory();
+    return () => { historyRequest.current++; };
+  }, [userId, fetchSearchHistory]);
 
   // ─── Fetch user preferences ───
   const fetchPreferences = useCallback(async () => {
@@ -895,7 +910,6 @@ export default function PokerNearMeLobby() {
     fetchTours();
     fetchSeries();
     fetchFavorites();
-    fetchSearchHistory();
     fetchPreferences();
     setLastFetchTime(Date.now());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2362,7 +2376,7 @@ export default function PokerNearMeLobby() {
       }
 
       case 'social':
-        component = <SocialLayer userId={userId} venues={venues} userLocation={userLocation} />;
+        component = <SocialLayer userId={userId} requireOnline={requireOnline} venues={localRows(venues, userLocation, nearbyRadius)} userLocation={userLocation} />;
         break;
 
       case 'alerts':
@@ -3013,6 +3027,8 @@ export default function PokerNearMeLobby() {
            Full-screen Google-style search: city, state, venue, tour, series, tournament.
            Location = null. Fuzzy match across all content types. */}
       <GlobalSearchOverlay
+        key={userId || 'guest'}
+        accountId={userId}
         rooms={venues}
         center={userLocation}
         radius={nearbyRadius}

@@ -547,15 +547,16 @@ export default async function handler(req, res) {
               .eq('venue_id', id)
               .eq('is_active', true)
               .limit(5);
-            if (promosError) {
-              console.warn('[venue-detail] Promotions query error (pv path):', promosError.message);
-              return [];
+            if (promosError || !Array.isArray(promosData)) {
+              throw promosError || new Error('Invalid promotions response');
             }
-            return (promosData || []).map((p) => ({ ...p, promo_type: p.promotion_type }));
+            return promosData.map((p) => ({ ...p, promo_type: p.promotion_type }));
           } catch (cmdErr) {
-            console.warn('[venue-detail] Promotions query failed (pv path):', cmdErr.message);
+            console.warn('[venue-detail] Promotions query failed (pv path):', cmdErr?.message);
             reportApiError(cmdErr, req);
-            return [];
+            // Preserve the rest of the venue and never cache a partial read.
+            res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+            return null;
           }
         })(),
 
@@ -611,6 +612,7 @@ export default async function handler(req, res) {
           daily_schedule: dailyTournaments || [],
           daily_schedule_unavailable: dailyScheduleUnavailable,
           promotions: promotions || [],
+          promotions_unavailable: promotions === null,
           venue_news: venueNews || [],
           waitlist_stats: waitlistStats,
           links: {

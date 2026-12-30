@@ -23,6 +23,7 @@ const TwoFactorAuthModal = dynamic(() => import('../../src/components/settings/m
 const AuthenticatorAppModal = dynamic(() => import('../../src/components/settings/modals/AuthenticatorAppModal'), { ssr: false });
 const CustomAvatarBuilder = dynamic(() => import('../../src/components/avatars/CustomAvatarBuilder'), { ssr: false });
 import { useAvatar } from '../../src/contexts/AvatarContext';
+import { customPortraitStyle } from '../../src/lib/avatars/customPortraitStyle.mjs';
 import { getCustomAvatarGallery } from '../../src/services/avatar-service';
 
 // God-Mode Stack
@@ -173,6 +174,7 @@ export default function SettingsPage() {
     const [activeSection, setActiveSection] = useState('account');
     const [saved, setSaved] = useState(false);
     const [showAvatarBuilder, setShowAvatarBuilder] = useState(false);
+    const [avatarError, setAvatarError] = useState('');
     const [customAvatars, setCustomAvatars] = useState([]);
     const [loadingAvatars, setLoadingAvatars] = useState(true);
 
@@ -520,7 +522,7 @@ export default function SettingsPage() {
             getCustomAvatarGallery(user.id).then(avatars => {
                 setCustomAvatars(avatars || []);
                 setLoadingAvatars(false);
-            }).catch(() => setLoadingAvatars(false));
+            }).catch(error => { setAvatarError(error.message); setLoadingAvatars(false); });
 
             // Also fetch user profile for display name
             readOwnProfile(supabase, 'full_name, first_name, last_name, username, avatar_url, player_number', { expectId: user.id })
@@ -1127,7 +1129,7 @@ export default function SettingsPage() {
                                                         <img
                                                             src={displayAvatar}
                                                             alt="Your Avatar"
-                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                            style={{ width: '100%', height: '100%', objectFit: 'cover', ...customPortraitStyle(displayAvatar) }}
                                                         />
                                                     ) : (
                                                         <img
@@ -1176,9 +1178,10 @@ export default function SettingsPage() {
                                         Build Your Avatar
                                     </h3>
                                     <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginBottom: 16 }}>
-                                        Create A Unique AI-Generated Avatar To Use As Your Profile Picture Across Smarter.Poker
+                                        Create A Transparent Portrait For Your Poker Table
                                     </p>
 
+                                    {avatarError && <p role="alert">{avatarError}</p>}
                                     {/* 5 Avatar Boxes */}
                                     <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
                                         {[0, 1, 2, 3, 4].map((index) => {
@@ -1191,7 +1194,8 @@ export default function SettingsPage() {
                                                     key={index}
                                                     onClick={async () => {
                                                         if (avatarData && !isActive) {
-                                                            const result = await setActiveAvatar(avatarData.image_url, 'custom');
+                                                            const result = await setActiveAvatar(avatarData.image_url, 'custom', null, avatarData.prompt);
+                                                            setAvatarError(result.success ? '' : result.error);
                                                             if (result.success) {
                                                                 setSaved(true);
                                                                 setTimeout(() => setSaved(false), 2000);
@@ -1229,7 +1233,7 @@ export default function SettingsPage() {
                                                             <img
                                                                 src={avatarData.image_url}
                                                                 alt={`Avatar ${index + 1}`}
-                                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                                style={{ width: '100%', height: '100%', objectFit: 'cover', ...customPortraitStyle(avatarData.image_url) }}
                                                             />
                                                             {isActive && (
                                                                 <div style={{
@@ -2578,42 +2582,14 @@ export default function SettingsPage() {
 
             {/* Custom Avatar Builder Modal */}
             {showAvatarBuilder && (
-                <div
-                    onClick={(e) => { if (e.target === e.currentTarget) setShowAvatarBuilder(false); }}
-                    onKeyDown={(e) => { if (e.key === 'Escape') setShowAvatarBuilder(false); }}
-                    tabIndex={-1}
-                    style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'rgba(0, 0, 0, 0.95)',
-                    zIndex: 1000,
-                    overflow: 'auto',
-                    padding: '40px 20px'
-                }}>
-                    <style>{`body { overflow: hidden; }`}</style>
-                    <button
-                        onClick={() => setShowAvatarBuilder(false)}
-                        style={{
-                            position: 'fixed',
-                            top: '20px',
-                            right: '20px',
-                            background: 'rgba(255, 255, 255, 0.2)',
-                            border: 'none',
-                            borderRadius: '20px',
-                            padding: '12px 24px',
-                            color: '#fff',
-                            fontSize: '16px',
-                            cursor: 'pointer',
-                            zIndex: 1001
-                        }}
-                    >
-                        × Close
-                    </button>
-                    <CustomAvatarBuilder isVip={isVip} onClose={() => setShowAvatarBuilder(false)} />
-                </div>
+                <CustomAvatarBuilder
+                    onClose={() => setShowAvatarBuilder(false)}
+                    onGalleryChange={setCustomAvatars}
+                    onAvatarCreated={row => {
+                        setAvatarError('');
+                        setCustomAvatars(prev => [row, ...prev.filter(item => item.id !== row.id)]);
+                    }}
+                />
             )}
 
             {/* Connected Devices Modal */}

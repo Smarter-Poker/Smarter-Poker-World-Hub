@@ -10,6 +10,12 @@ import Link from 'next/link';
 import { claimReward } from '../../src/lib/claimReward';
 import { useRouter } from 'next/router';
 
+const AvatarSelectorModal = dynamic(() => import('../../src/components/avatars/AvatarSelectorModal'), {
+    ssr: false,
+    loading: ({ error, retry }) => error
+        ? <p role="alert">Could Not Load The Avatar Creator. <button type="button" onClick={retry}>Try Again</button></p>
+        : <p role="status">Opening The Avatar Creator…</p>,
+});
 const FavoriteHandPicker = dynamic(() => import('../../src/components/profile/FavoriteHandPicker'), { ssr: false });
 const CoverPhotoEditor = dynamic(() => import('../../src/components/profile/CoverPhotoEditor'), { ssr: false });
 const MediaLibrary = dynamic(() => import('../../src/components/social/MediaLibrary').then(mod => mod.MediaLibrary), { ssr: false });
@@ -161,6 +167,7 @@ export default function ProfilePage() {
     const [friends, setFriends] = useState([]);
 
     // Photo, Reels, and Lives galleries
+    const [avatarCreatorOpen, setAvatarCreatorOpen] = useState(false);
     const [photoGalleryOpen, setPhotoGalleryOpen] = useState(false);
     const [reelsGalleryOpen, setReelsGalleryOpen] = useState(false);
     const [livesGalleryOpen, setLivesGalleryOpen] = useState(false);
@@ -241,6 +248,10 @@ export default function ProfilePage() {
     // ── Ctrl+S keyboard shortcut to save ──
     useEffect(() => {
         const handleKeyDown = (e) => {
+            if (avatarCreatorOpen) {
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') e.preventDefault();
+                return;
+            }
             if ((e.ctrlKey || e.metaKey) && e.key === 's') {
                 e.preventDefault();
                 if (!saving && user) {
@@ -260,7 +271,7 @@ export default function ProfilePage() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [saving, user, photoGalleryOpen, reelsGalleryOpen, livesGalleryOpen, coverEditorOpen, libraryOpen]);
+    }, [saving, user, avatarCreatorOpen, photoGalleryOpen, reelsGalleryOpen, livesGalleryOpen, coverEditorOpen, libraryOpen]);
 
     // ── Dirty check helper — detects unsaved changes ──
     const isDirty = (() => {
@@ -758,7 +769,9 @@ export default function ProfilePage() {
                             View Public Profile
                         </button>
                         <button
-                            onClick={() => router.push('/hub/avatars')}
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={() => setAvatarCreatorOpen(true)}
                             style={{
                                 background: '#E74C3C',
                                 color: '#ffffff',
@@ -773,6 +786,9 @@ export default function ProfilePage() {
                         >
                             Build A Custom Avatar
                         </button>
+                        {avatarCreatorOpen && (
+                            <AvatarSelectorModal isOpen startCreating onClose={() => setAvatarCreatorOpen(false)} />
+                        )}
                     </div>
                     {/* Clarification: CA avatar and profile photo are separate */}
                     <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 8 }}>

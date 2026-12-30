@@ -1,0 +1,17 @@
+.creator { display:grid; gap:12px; min-width:0; text-align:left; color:var(--sd-white-ink); }
+.creator p { margin:0; color:var(--sd-silver); font-size:14px; line-height:1.4; }
+.creator [role=alert] { color:#ff9ea2; }
+.creator [role=status] { color:var(--sd-ice); }
+.creator :is(input, textarea) {
+  background:#040e1a; border:1px solid #658cb0; box-shadow:inset 0 3px 7px #0009;
+  color:var(--sd-white-ink); padding:12px; width:100%; min-width:0; box-sizing:border-box;
+  border-radius:9px; resize:vertical; font:inherit; font-size:16px;
+}
+.creator :is(input, textarea)::placeholder { color:var(--sd-silver-dim); }
+.creator button:disabled { opacity:.65; cursor:default; }
+.creator label { font-weight:700; }
+.actions, .ideas { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; }
+.ideas { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ideas button { font-size:14px; padding:6px 1px 9px; }
+.ideas img, .actions img { width:100%; height:clamp(56px,11dvh,104px); display:block; object-fit:contain; margin:0 auto 6px; }
+.preview { display:block; margin:auto; object-fit:contain; width:100%; height:clamp(100px,28dvh,276px); }

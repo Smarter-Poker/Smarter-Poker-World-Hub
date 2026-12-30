@@ -26,14 +26,22 @@ function timeAgo(dateStr) {
     return `${Math.floor(diff / 86400)}d ago`;
 }
 
-export default function SocialLayer({ userId, userLocation, venues = [], authToken, requireOnline }) {
+export default function SocialLayer(props) {
+    // Destroy the previous account's token, requests and open invite together.
+    return <AccountSocialLayer key={props.userId || 'signed-out'} {...props} />;
+}
+
+function AccountSocialLayer({ userId, userLocation, venues = [], authToken, requireOnline }) {
     // Raw recent friend check-ins; the per-venue grouping is derived at render
     // time (friendCheckins below) so a new venue list never costs a re-fetch.
     const [recentFriendCheckins, setRecentFriendCheckins] = useState([]);
     const [friendsList, setFriendsList] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [readError, setReadError] = useState('');
     const [inviteModal, setInviteModal] = useState(null);
-    const [inviteCopied, setInviteCopied] = useState(false);
+    const [copyStatus, setCopyStatus] = useState('');
+    const linkField = useRef(null);
+    const inviteRevision = useRef(0);
     const [refreshing, setRefreshing] = useState(false);
     const abortRef = useRef(null);
     // BUG FIX: fetchFriendCheckins used to reuse fetchFriends' controller, so a
@@ -106,21 +114,21 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             // GET /api/friends?action=list, which derives identity from the JWT (not a
             // query param) and answers { success, data: { friends: [...] } }.
             const res = await fetch('/api/friends?action=list', { headers, signal });
-            if (!res.ok) {
-                // 401 when signed out, or user has no friends — show empty state
-                setLoading(false);
-                return;
-            }
+            if (!res.ok) throw new Error('Friends unavailable');
             const data = await res.json();
-            if (!isMounted.current) return;
-            setFriendsList(data?.data?.friends || data?.friends || (Array.isArray(data?.data) ? data.data : []));
+            if (!isMounted.current || signal.aborted) return;
+            const rows = data?.data?.friends ?? data?.friends ?? data?.data;
+            if (data?.success === false || !Array.isArray(rows)) throw new Error('Invalid friends list');
+            setReadError('');
+            setFriendsList(rows);
             // BUG FIX: loading was only cleared on !res.ok or catch. A successful
             // response with zero friends left the spinner ("Finding friends...") up
             // forever, because the effect below skips fetchFriendCheckins — the only
             // other success-path setLoading(false) — when the list is empty.
             setLoading(false);
         } catch (err) {
-            if (!isMounted.current) return;
+            if (!isMounted.current || signal.aborted) return;
+            setReadError('friends');
             console.warn('Failed to fetch friends:', err);
             setLoading(false);
         }
@@ -178,10 +186,13 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                         signal: checkinsController.signal,
                     });
                     const data = res.ok ? await res.json() : null;
-                    users = (data && data.users) || {};
+                    if (!data?.success || !data.users || typeof data.users !== 'object' || Array.isArray(data.users)) {
+                        throw new Error('Check-ins unavailable');
+                    }
+                    users = data.users;
                 } catch (fetchErr) {
                     if (checkinsController.signal.aborted) return;
-                    users = {};
+                    throw fetchErr;
                 }
             }
             if (!isMounted.current || checkinsController.signal.aborted) return;
@@ -193,7 +204,8 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                 (entry?.checkins || []).forEach(c => {
                     // Enforce the 24h window client-side too.
                     const ts = c.created_at ? new Date(c.created_at).getTime() : NaN;
-                    if (isNaN(ts) || ts < cutoffMs) return;
+                    if (!Number.isFinite(ts) || ts <= cutoffMs || ts > Date.now()) return;
+                    if (c.user_id && String(c.user_id).toLowerCase() !== fid.toLowerCase()) return;
                     allCheckins.push({ ...c, friend });
                 });
             });
@@ -202,12 +214,14 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             allCheckins.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
             if (!isMounted.current || checkinsController.signal.aborted) return;
+            setReadError('');
             setRecentFriendCheckins(allCheckins);
-        } catch (err) {
-            if (!isMounted.current) return;
-            console.warn('Failed to fetch friend checkins:', err);
+        } catch {
+            if (!isMounted.current || checkinsController.signal.aborted) return;
+            setRecentFriendCheckins([]);
+            setReadError('checkins');
         } finally {
-            if (isMounted.current) {
+            if (isMounted.current && !checkinsController.signal.aborted) {
                 setLoading(false);
                 setRefreshing(false);
             }
@@ -215,14 +229,27 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId, friendKey, authHeaders]);
 
+    // Expire location evidence even when this screen stays open all day.
+    useEffect(() => {
+        if (!recentFriendCheckins.length) return;
+        const expiry = Date.parse(recentFriendCheckins[recentFriendCheckins.length - 1].created_at) + CHECKIN_WINDOW_MS;
+        const timer = setTimeout(() => {
+            const cutoff = Date.now() - CHECKIN_WINDOW_MS;
+            setRecentFriendCheckins(rows => rows.filter(c => Date.parse(c.created_at) > cutoff));
+        }, Math.max(1, expiry - Date.now() + 1));
+        return () => clearTimeout(timer);
+    }, [recentFriendCheckins]);
+
     // Aggregate by venue. Venue names come from the current list, so a venue
     // refresh relabels the groups without touching the network.
     const friendCheckins = useMemo(() => {
         const venueMap = {};
         recentFriendCheckins.forEach(c => {
             const vid = c.venue_id;
+            if (!/^[1-9][0-9]*$/.test(String(vid))) return;
             if (!venueMap[vid]) {
                 const venue = (venues || []).find(v => String(v.id) === String(vid));
+                if (!venue || venue.is_active === false || venue.is_suppressed || venue.is_sandbox) return;
                 venueMap[vid] = {
                     venue_id: vid,
                     venue_name: venue?.name || `Venue #${vid}`,
@@ -253,7 +280,11 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
     const inviteModalRef = useRef(null);
     // Mobile phase 3: back gesture closes the invite sheet; a drag that merely
     // ends on the scrim does not.
-    const closeInvite = useCallback(() => setInviteModal(null), []);
+    const closeInvite = useCallback(() => {
+        inviteRevision.current++;
+        setInviteModal(null);
+        setCopyStatus('');
+    }, []);
     useModalHistory(!!inviteModal, closeInvite);
     const inviteScrim = useScrimDismiss(closeInvite);
     const inviteOpenerRef = useRef(null);
@@ -267,7 +298,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
         const onKeyDown = (e) => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
-                setInviteModal(null);
+                closeInvite();
             }
         };
         document.addEventListener('keydown', onKeyDown);
@@ -281,7 +312,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                 try { opener.focus(); } catch { /* element gone */ }
             }
         };
-    }, [inviteModal]);
+    }, [inviteModal, closeInvite]);
 
     const handleManualRefresh = useCallback(() => {
         if (refreshing) return;
@@ -289,29 +320,41 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
         fetchFriendCheckins();
     }, [refreshing, fetchFriendCheckins]);
 
-    // Generate invite link
-    const generateInviteLink = (venueId) => {
-        const base = typeof window !== 'undefined' ? window.location.origin : '';
-        return `${base}/hub/venues/${venueId}?action=checkin&inviter=${userId}`;
+    // Share a public destination only. Never include the sender, friend or origin pin.
+    const generateInviteLink = venueId => window.location.origin + (
+        /^[1-9][0-9]*$/.test(String(venueId))
+            ? '/hub/venues/' + venueId + '?action=checkin'
+            : '/hub/poker-near-me/lobby'
+    );
+
+    const inviteFriends = async () => {
+        if (typeof requireOnline === 'function' && !requireOnline()) return;
+        const revision = ++inviteRevision.current;
+        if (typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title: 'Join me on Smarter.Poker', url: generateInviteLink(null) });
+                return;
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+            }
+        }
+        if (isMounted.current && revision === inviteRevision.current) {
+            setInviteModal({ venueId: null, venueName: 'Poker Near Me' });
+        }
     };
 
     const copyInviteLink = async (venueId) => {
         if (typeof requireOnline === 'function' && !requireOnline()) return;
+        const revision = ++inviteRevision.current;
         const link = generateInviteLink(venueId);
         try {
             await navigator.clipboard.writeText(link);
-            setInviteCopied(true);
-            setTimeout(() => setInviteCopied(false), 2000);
+            if (isMounted.current && revision === inviteRevision.current) setCopyStatus('Copied');
         } catch {
-            // Fallback
-            const ta = document.createElement('textarea');
-            ta.value = link;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            setInviteCopied(true);
-            setTimeout(() => setInviteCopied(false), 2000);
+            if (!isMounted.current || revision !== inviteRevision.current) return;
+            linkField.current?.focus();
+            linkField.current?.select();
+            setCopyStatus('Select the link and copy it manually.');
         }
     };
 
@@ -328,7 +371,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                 <PokerNearMeConsoleIcon name="home" className="pnm-console-tool__header-icon" />
                 <h2 id="pnm-social-layer-title">Friends At Venues</h2>
                 {totalFriendsActive > 0 && (
-                    <span className="sl-badge">{totalFriendsActive} Active</span>
+                    <span className="sl-badge">{totalFriendsActive} Recent</span>
                 )}
                 {userId && friendsList.length > 0 && (
                     <button
@@ -357,23 +400,31 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                 </div>
             )}
 
-            {userId && !loading && friendCheckins.length === 0 && (
+            {userId && !loading && readError && (
+                <div className="sl-empty" role="status">
+                    <p className="sl-empty-copy">{readError === 'friends' ? 'Friends unavailable.' : 'Check-ins unavailable.'}</p>
+                    <button type="button" className="sl-refresh-btn" disabled={refreshing}
+                        onClick={readError === 'friends' ? fetchFriends : handleManualRefresh}>Try Again</button>
+                </div>
+            )}
+
+            {userId && !loading && !readError && friendCheckins.length === 0 && (
                 <div className="sl-empty">
                     <div className="sl-empty-icon">
                         <PokerNearMeConsoleIcon name="home" className="pnm-console-tool__state-icon" />
                     </div>
-                    <p className="sl-empty-title">No Friends Checked In</p>
+                    <p className="sl-empty-title">No Nearby Check-Ins</p>
                     <p className="sl-empty-copy">
                         {friendsList.length === 0
                             ? 'Add friends to see when they visit poker rooms!'
-                            : `None of your ${friendsList.length} friends are checked in right now`}
+                            : `No check-ins from friends in the selected area in the last 24 hours`}
                     </p>
                     <div className="sl-empty-ctas">
                         <button type="button" className="sl-cta-btn sl-cta-checkin" onClick={() => { if (typeof window !== 'undefined') window.location.href = '/hub/poker-near-me/venues'; }}>
                             <PokerNearMeConsoleIcon name="location" />
                             Check In At A Venue
                         </button>
-                        <button type="button" className="sl-cta-btn sl-cta-invite" onClick={() => { if (typeof navigator !== 'undefined' && navigator.share) navigator.share({ title: 'Join me on Smarter.Poker', url: typeof window !== 'undefined' ? window.location.origin : '' }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e)); }}>
+                        <button type="button" className="sl-cta-btn sl-cta-invite" onClick={inviteFriends}>
                             <PokerNearMeConsoleIcon name="share" />
                             Invite Friends
                         </button>
@@ -420,7 +471,10 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                                             <button
                                                 type="button"
                                                 className="sl-invite-btn"
-                                                onClick={() => setInviteModal({ venueId: vc.venue_id, venueName: vc.venue_name, friendName: name })}
+                                                onClick={() => {
+                                                    inviteRevision.current++;
+                                                    setInviteModal({ venueId: vc.venue_id, venueName: vc.venue_name });
+                                                }}
                                             >
                                                 <PokerNearMeConsoleIcon name="share" />
                                                 Invite
@@ -449,7 +503,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="sl-modal-header">
-                            <h3>Invite To Table</h3>
+                            <h3>{inviteModal.venueId ? 'Invite To Table' : 'Invite Friends'}</h3>
                             <button type="button" className="sl-modal-close" aria-label="Close invite dialog" onClick={closeInvite}>
                                 <PokerNearMeConsoleIcon name="close" />
                                 <span>Close</span>
@@ -459,11 +513,12 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                             Share This Link To Invite Someone To Join You At <strong>{inviteModal.venueName}</strong>:
                         </p>
                         <div className="sl-invite-link-box">
-                            <input type="text" value={generateInviteLink(inviteModal.venueId)} readOnly className="sl-invite-link-input" />
+                            <input ref={linkField} aria-label="Invitation link" type="text" value={generateInviteLink(inviteModal.venueId)} readOnly className="sl-invite-link-input" />
                             <button type="button" className="sl-copy-btn" onClick={() => copyInviteLink(inviteModal.venueId)}>
-                                {inviteCopied ? '✓ Copied!' : 'Copy'}
+                                Copy
                             </button>
                         </div>
+                        <p role="status" className="sl-modal-text">{copyStatus}</p>
                     </PokerNearMePanelShell>
                 </div>
             )}

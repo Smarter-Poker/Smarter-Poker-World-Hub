@@ -204,6 +204,8 @@ try {
           cmdJackpotQ = cmdJackpotQ.eq('venue_id', numericPageId);
         }
         const [cmdRes, cmdCntRes, cmdHhRes, cmdJpRes] = await Promise.all([cmdQ, cmdCountQ, cmdHighHandQ, cmdJackpotQ]);
+        cmdPromoError = cmdHhRes?.error || cmdJpRes?.error || cmdCntRes?.error ||
+          ![cmdRes, cmdHhRes, cmdJpRes].every(result => Array.isArray(result?.data));
         if (cmdRes.error) {
           cmdPromoError = cmdRes.error;
           console.warn('Error fetching commander promotions:', cmdRes.error.message);
@@ -253,29 +255,27 @@ try {
           const distinctPromoVenueIds = Array.from(new Set(
             rawCmdPromos.map((p) => Number(p.venue_id)).filter((id) => Number.isFinite(id) && id > 0)
           ));
-          let listedPromoVenueIds = null;
+          const listedPromoVenueIds = new Set();
           if (distinctPromoVenueIds.length > 0) {
-            listedPromoVenueIds = new Set();
             for (let i = 0; i < distinctPromoVenueIds.length; i += 200) {
               const chunk = distinctPromoVenueIds.slice(i, i + 200);
               const { data: pvRows, error: pvErr } = await getSupabase()
                 .from('poker_venues')
-                .select('id, is_active, is_suppressed, canonical_venue_id')
+                .select('id, is_active, is_suppressed, canonical_venue_id, venue_type, source, data_quality, is_sandbox')
                 // in-list: bounded 200-element chunk of distinct Commander promo venue IDs
                 .in('id', chunk);
-              if (pvErr) {
-                console.warn('Error checking venue visibility for commander promotions:', pvErr.message);
-                listedPromoVenueIds = null;
+              if (pvErr || !Array.isArray(pvRows)) {
+                console.warn('Error checking venue visibility for commander promotions:', pvErr?.message);
+                cmdPromoError = true;
                 break;
               }
               for (const pv of pvRows || []) {
-                if (isListedRoom(pv)) listedPromoVenueIds.add(Number(pv.id));
+                if (isListedRoom(pv) && pv.is_sandbox !== true) listedPromoVenueIds.add(Number(pv.id));
               }
             }
           }
-          cmdPromoData = listedPromoVenueIds
-            ? rawCmdPromos.filter((p) => listedPromoVenueIds.has(Number(p.venue_id)))
-            : rawCmdPromos;
+          // Only rows with a verified public venue survive a failed lookup.
+          cmdPromoData = rawCmdPromos.filter((p) => listedPromoVenueIds.has(Number(p.venue_id)));
           const droppedCount = rawCmdPromos.length - cmdPromoData.length;
           const totalRawCmdCount = (cmdCntRes.count || (cmdRes.data || []).length) + highHandRows.length + jackpotRows.length;
           cmdPromoCount = Math.max(0, totalRawCmdCount - droppedCount);
@@ -339,13 +339,14 @@ try {
 
       // Public read-only: promotions change daily at most. Cache at the edge for
       // 5 minutes unless a secondary source query errored (never pin partial data).
-      const hasSecondaryError = Boolean(notifError || cmdPromoError);
+      const hasSecondaryError = Boolean(notifError || cmdPromoError || !Array.isArray(notifData));
       return sendJsonWithEtag(
         req,
         res,
         {
           success: true,
           promotions: pagedPromotions,
+          promotions_unavailable: hasSecondaryError,
           total: totalCount != null ? totalCount : promotions.length,
           offset: offsetNum,
           limit: limitNum,

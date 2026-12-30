@@ -6,7 +6,6 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import supabase from '../lib/supabase';
-import { getUserAvatar, setPresetAvatar, generateCustomAvatar } from '../services/avatar-service';
 import { getAuthUser } from '../lib/authUtils';
 import { listenBroadcast, broadcastSync } from '../lib/broadcastSync';
 import { useProfileRealtime } from '../hooks/useProfileRealtime';
@@ -14,6 +13,9 @@ import { writeVipProof, readVipProof, clearVipProof } from '../lib/gates/vipCach
 import { invalidateHeaderStats } from '../lib/headerStats';
 import { fetchJsonWithDeadline } from '../lib/server/fetchJsonWithDeadline';
 
+// Signed-out pages have no portrait to fetch. Keep the generator, storage
+// and gallery code out of the initial application bundle.
+const loadAvatarService = () => import('../services/avatar-service');
 const AvatarContext = createContext();
 
 export function useAvatar() {
@@ -602,6 +604,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
 
         setLoading(true);
         try {
+            const { getUserAvatar } = await loadAvatarService();
             const avatarData = await getUserAvatar(user.id);
             if (avatarData && !isLegacyLetterSvg(avatarData.imageUrl)) {
                 setAvatar(avatarData);
@@ -648,7 +651,13 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         if (!user) return { success: false, error: 'Not authenticated' };
 
         // Pass VIP status so the service can unlock the full library for VIP members
-        const result = await setPresetAvatar(user.id, avatarId, { isVip, scope });
+        let result;
+        try {
+            const { setPresetAvatar } = await loadAvatarService();
+            result = await setPresetAvatar(user.id, avatarId, { isVip, scope });
+        } catch {
+            return { success: false, error: 'Could not load avatar selection. Please try again.' };
+        }
 
         if (result.success) {
             await loadAvatar(); // Refresh avatar
@@ -658,7 +667,10 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             // that profiles.avatar_url changed
             if (result.imageUrl && typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('profile-updated', {
-                    detail: { avatar_url: result.imageUrl }
+                    detail: {
+                        ...(scope !== 'social' && { arena_avatar_url: result.imageUrl }),
+                        ...(scope !== 'arena' && { avatar_url: result.imageUrl }),
+                    }
                 }));
             }
         }
@@ -669,13 +681,8 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     async function createCustomAvatar(prompt, isVip = false, photoFile = null) {
         if (!user) return { success: false, error: 'Not authenticated' };
 
-        const result = await generateCustomAvatar(user.id, prompt, isVip, photoFile);
-
-        if (result.success) {
-            await loadAvatar(); // Refresh avatar
-        }
-
-        return result;
+        const { generateCustomAvatar } = await loadAvatarService();
+        return generateCustomAvatar(user.id, prompt, isVip, photoFile);
     }
 
     async function setActiveAvatar(imageUrl, type = 'custom', presetAvatarId = null, prompt = null, scope = 'arena') {
@@ -713,11 +720,15 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             if (scope === 'arena' || scope === 'both') updateData.arena_avatar_url = imageUrl;
 
             if (imageUrl && Object.keys(updateData).length > 0) {
-                const { error: profileError } = await supabase
+                const { data: profile, error: profileError } = await supabase
                     .from('profiles')
                     .update(updateData)
-                    .eq('id', user.id);
-                if (profileError) console.warn('Profile avatar sync failed (non-fatal):', profileError.message);
+                    .eq('id', user.id)
+                    .select('arena_avatar_url,avatar_url')
+                    .maybeSingle();
+                if (profileError || !profile || Object.entries(updateData).some(([field, value]) => profile[field] !== value)) {
+                    throw new Error('Could not confirm your avatar selection. Please check your profile.');
+                }
             }
 
             await loadAvatar(); // Refresh avatar
@@ -728,7 +739,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             // Notify same-tab listeners that profiles.avatar_url changed
             if (imageUrl && typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('profile-updated', {
-                    detail: { avatar_url: imageUrl }
+                    detail: updateData
                 }));
             }
 

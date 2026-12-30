@@ -162,6 +162,7 @@ test('modeled spelling variants remain count-bearing estimates', () => {
   const entry = buildLiveCashGameEntry({
     games: [{
       game: '1/3 NLH',
+      scraped_at: new Date().toISOString(),
       observation_kind: 'modeled',
       tables_running: 2,
       players_waiting: 1,
@@ -177,7 +178,9 @@ test('a zero-table observed game remains a known live zero in shared adapters', 
   const entry = buildLiveCashGameEntry({
     games: [{
       game: '1/3 NLH',
+      scraped_at: new Date().toISOString(),
       observation_kind: 'observed',
+      source: 'bravo',
       tables_running: 0,
       players_waiting: 0,
     }],
@@ -200,6 +203,7 @@ test('shared adapters do not revive a stale game beside a fresh game', () => {
       is_stale: true,
     }, {
       game: '1/3 NLH',
+      scraped_at: new Date().toISOString(),
       observation_kind: 'modeled',
       tables_running: 2,
       players_waiting: 1,

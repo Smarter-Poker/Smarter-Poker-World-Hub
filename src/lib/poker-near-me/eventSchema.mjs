@@ -317,6 +317,32 @@ export function pokerRoomFacts(venue) {
   return out;
 }
 
+// Feed rows use either a status field, a JSON array or a boolean flag map.
+// Some series feeds carry the operator's status only as a standalone title
+// marker. Never infer it from incidental text in a description or name.
+export function eventChange(row) {
+  const flags = row?.flags;
+  const statuses = [row?.status, row?.event_status, row?.eventStatus,
+    ...(Array.isArray(flags) ? flags : [])]
+    .filter(value => typeof value === 'string')
+    .map(value => value.trim().toLowerCase().replace(/^(?:https?:\/\/schema\.org\/)?event/, ''));
+  const name = String(row?.tournament_name ?? row?.event_name ?? row?.name ?? '').trim();
+  const marker = name.match(/^(?:\[|\()(cancelled|canceled|postponed)(?:\]|\))/i)
+    || name.match(/(?:\[|\()(cancelled|canceled|postponed)(?:\]|\))$/i)
+    || name.match(/(?:^|\s)[-–:]\s*(cancelled|canceled|postponed)$/i)
+    || name.match(/^(cancelled|canceled|postponed)\s*[-–:]/i);
+  if (marker) statuses.push(marker[1].toLowerCase());
+  const has = key => statuses.includes(key) || flags?.[key] === true ||
+    row?.[key] === true || row?.['is_' + key] === true;
+  if (has('cancelled') || has('canceled')) return 'EventCancelled';
+  if (has('postponed')) return 'EventPostponed';
+  return null;
+}
+
+export function isHiddenListing(record) {
+  return record?.is_sandbox === true || record?.is_suppressed === true || record?.is_active === false;
+}
+
 /**
  * One scheduled tournament as a schema.org event node.
  *
@@ -342,7 +368,8 @@ export function tournamentEventNode(row, {
   description = null,
   locationFallbackType = 'Place',
 } = {}) {
-  if (!row || typeof row !== 'object') return null;
+  if (!row || typeof row !== 'object' || isHiddenListing(row) || isHiddenListing(venue)) return null;
+  const change = eventChange(row);
   const name = cleanText(row.tournament_name ?? row.event_name ?? row.name);
   const room = {
     ...row,
@@ -360,7 +387,7 @@ export function tournamentEventNode(row, {
 
   const venueUrl = venueUrlOverride || venuePageUrl(venue?.id ?? row.venue_id) || pageUrl || SITE_ORIGIN;
   const location = venueEventLocation(room, { name: roomName, fallbackType: locationFallbackType });
-  const offers = buyInOffer(row.buy_in ?? row.buyin, { url: venueUrl, validFrom: deriveOfferValidFrom(startDate) });
+  const offers = change ? null : buyInOffer(row.buy_in ?? row.buyin, { url: venueUrl, validFrom: deriveOfferValidFrom(startDate) });
   const city = cleanText(room.city);
   const state = cleanText(room.state);
   const cityState = [city, state].filter(Boolean).join(', ');
@@ -372,7 +399,8 @@ export function tournamentEventNode(row, {
     '@type': type,
     ...(id ? { '@id': id } : {}),
     name,
-    description: typeof description === 'function'
+    description: change ? `${name} At ${roomName} Has Been ${change === 'EventCancelled' ? 'Cancelled' : 'Postponed'}.`
+      : typeof description === 'function'
       ? description({ name, roomName, cityState, buyInClause })
       : (description || `${name}${buyInClause} At ${roomName}${cityState ? ` In ${cityState}` : ''}.`),
     image: eventImage,
@@ -380,7 +408,7 @@ export function tournamentEventNode(row, {
     startDate,
     ...(endDate ? { endDate } : {}),
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    eventStatus: 'https://schema.org/EventScheduled',
+    eventStatus: 'https://schema.org/' + (change || 'EventScheduled'),
     ...(type === 'SportsEvent' ? { sport: 'Poker' } : {}),
     organizer: venueOrganizer(room, { name: roomName, url: venueUrl }),
     performer: { '@type': 'Organization', name: roomName, url: venueUrl },
