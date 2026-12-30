@@ -147,6 +147,7 @@ export function listingFields(g) {
   return {
     page_verified: g.page_verified,
     host_verified: g.host_verified === true,
+    host_reliability: g.host_reliability || null,
     amenities: g.amenities || [],
     confirmed: g.host_confirmed,
     welcoming: g.new_players_welcome,

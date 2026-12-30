@@ -474,7 +474,7 @@ export default function HomeGamesPage() {
                 // destination from the shared builder. VenueMap's popup reads
                 // it; without it the popup went to /hub/venues/<uuid> while
                 // the marker handler used slug/club_code.
-                const adapted = uniqueRows.map(g => ({ ...directoryRow(g), detailUrl: homeGameUrl(g), host_reliability: g.host_reliability }));
+                const adapted = uniqueRows.map(g => ({ ...directoryRow(g), detailUrl: homeGameUrl(g) }));
                 setVenues(adapted);
                 setLoadError('');
                 setLoading(false);

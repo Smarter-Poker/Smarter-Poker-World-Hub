@@ -107,6 +107,7 @@ function homeGamesLocationFixture(saved = {}, { query = null, answer = () => [] 
       if (specifier.endsWith('/HomeGameMatchmakerCard')) return { __esModule: true, default: props => React.createElement('fixture-matchmaker', props) };
       if (specifier.endsWith('/HomeGameCompare')) return { __esModule: true, COMPARE_LIMIT: 3, buyinLabel: () => '', default: props => React.createElement('fixture-compare', props) };
       if (specifier.endsWith('/searchFilters.mjs')) return searchFilters;
+      if (specifier.endsWith('/viewerHeaders.mjs')) return { viewerHeaders: () => ({}) };
       if (specifier.endsWith('/matchReasons.mjs')) return matchReasonsModule;
       if (specifier.endsWith('/pnmToday.mjs')) return { viewerTimeZone: () => 'America/Chicago' };
       if (specifier.endsWith('/savedSearchMatch.mjs')) return savedSearchMatch;

@@ -195,6 +195,7 @@ function load(name, imports, net, globals={}) {
     if (name==='react') return React;
     if (name.endsWith('.css')) return {};
     const key=Object.keys(imports).find(k=>name.endsWith(k));
+    if (!key && name==='./DangerZone') return load('manage/DangerZone', imports, net, globals);
     if (!key) throw Error('Unexpected module '+name);
     return imports[key];
   }});

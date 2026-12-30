@@ -373,7 +373,8 @@ test('the export holds every game with totals, and names nobody outside the rost
 
 test('half an export is a failure, and the button sits above Delete Group', async () => {
   await assert.rejects(exportGroup(world({ fail: ['commander_home_rsvps'] }).db, 'g1'));
-  const tab = read('src/components/home-games/manage/SettingsTab.jsx');
+  assert.match(read('src/components/home-games/manage/SettingsTab.jsx'), /<DangerZone /);
+  const tab = read('src/components/home-games/manage/DangerZone.jsx');
   const button = tab.indexOf('<ExportEverything groupId={id}');
   assert.ok(button > tab.indexOf('Danger Zone') && button < tab.indexOf("title: 'Delete This Group?'"));
 });
@@ -381,6 +382,7 @@ test('half an export is a failure, and the button sits above Delete Group', asyn
 test('the main Home Games directory says who is asking and shows real host history', () => {
   const page = readFileSync(new URL('../pages/hub/home-games.js', import.meta.url), 'utf8');
   assert.match(page, /home-games\/discover[\s\S]{0,200}headers: viewerHeaders\(\)/);
-  assert.match(page, /host_reliability: g\.host_reliability/);
+  const matcher = readFileSync(new URL('../src/lib/home-games/savedSearchMatch.mjs', import.meta.url), 'utf8');
+  assert.match(matcher, /host_reliability: g\.host_reliability/);
   assert.match(page, /<HostReliabilityChip reliability=\{venue\.host_reliability\} \/>/);
 });
