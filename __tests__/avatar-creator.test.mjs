@@ -17,7 +17,7 @@ function mountComponent(path, fixtures, request) {
   return out.default;
 }
 
-test('Arena opens the real builder, a failed generation is visible, a save can retry exactly once without losing the preview', async t => {
+test('The gallery opens an in-page popup, a failed generation is visible, a save can retry exactly once without losing the preview', async t => {
   const url = 'https://fixture.invalid/portrait.png';
   let generated = 0, saved = 0;
   const rows = Array.from({length:4}, (_,i)=>({id:String(i),image_url:'saved'+i}));
@@ -40,11 +40,12 @@ test('Arena opens the real builder, a failed generation is visible, a save can r
   });
   const Gallery = mountComponent('src/components/avatars/AvatarGallery.jsx',fixtures);
   let view;
-  await act(async()=>{view=create(React.createElement(Gallery,{fromArena:true}));});
+  await act(async()=>{view=create(React.createElement(Gallery,{openCreator:true}));});
   t.after(()=>act(()=>view.unmount()));
   const find = text=>view.root.findAllByType('button').find(el=>el.children.includes(text));
   assert.equal(view.root.findAllByType('img').filter(el=>/^Custom Avatar /.test(el.props.alt)).length,4,'a lapsed member keeps their saved portraits');
   assert.match(readFileSync('pages/hub/avatars.js','utf8'),/router.query.create === '1'/);
+  assert.equal(view.root.findAllByType('textarea').length,1);
   await act(async()=>view.root.findByType('textarea').props.onChange({target:{value:'a fox'}}));
   await act(async()=>{ find('Generate Avatar').props.onClick(); });
   assert.equal(view.root.findByProps({role:'alert'}).children[0],'No preview');
@@ -59,6 +60,12 @@ test('Arena opens the real builder, a failed generation is visible, a save can r
   await act(async()=>{save().props.onClick();});
   assert.equal(saved,2);
   assert.equal(generated,2);
-  assert.ok(find('Return To Arena'));
+  assert.equal(find('Return To Arena'),undefined);
   assert.ok(view.root.findAllByProps({role:'status'}).some(el=>el.children.includes('Your poker avatar is active.')));
+  await act(async()=>find('View Gallery').props.onClick());
+  assert.equal(view.root.findAllByType('textarea').length,0);
+  assert.equal(view.root.findAllByType('img').filter(el=>/^Custom Avatar /.test(el.props.alt)).length,5);
+  await act(async()=>find('Create Custom Avatar').props.onClick());
+  assert.equal(view.root.findAllByType('textarea').length,1);
+  assert.doesNotMatch(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx','utf8'),/window\.(?:open|close|location)|router\.(push|replace)/);
 });

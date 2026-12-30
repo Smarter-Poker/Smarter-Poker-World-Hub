@@ -40,7 +40,7 @@ export default function CustomAvatarBuilder(props) {
   );
 }
 
-function Creator({ onClose, onAvatarCreated, fromArena = false, onGalleryChange }) {
+function Creator({ onClose, onAvatarCreated, onGalleryChange }) {
   const { user, avatar, initializing, createCustomAvatar, refreshAvatar } = useAvatar();
   const gate = useFeatureGate('custom_avatar');
   const [gallery, setGallery] = useState(null);
@@ -170,10 +170,6 @@ function Creator({ onClose, onAvatarCreated, fromArena = false, onGalleryChange 
             </>}
             {saved ? <>
               <strong role="status">Your poker avatar is active.</strong>
-              {fromArena && <>
-                <button className="sd-button sd-primary" onClick={() => window.close()}>Return To Arena</button>
-                <p>If this tab stays open, switch back to your Arena tab.</p>
-              </>}
               <button className="sd-button" onClick={onClose}>View Gallery</button>
             </> : <>
               <button className="sd-button sd-primary" disabled={!!busy || imageState !== 'ready'} onClick={accept}>Save And Use In Arena</button>

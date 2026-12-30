@@ -303,7 +303,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
 };
 
 // --- MAIN GALLERY ---
-export default function AvatarGallery({ onSelect, fromArena = false }) {
+export default function AvatarGallery({ onSelect, openCreator = false }) {
   const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip } = useAvatar();
 
   const [customAvatars, setCustomAvatars] = useState([]);
@@ -319,8 +319,8 @@ export default function AvatarGallery({ onSelect, fromArena = false }) {
   const [retry, setRetry] = useState(0);
   const revision = useRef(0);
   useEffect(() => {
-    if (fromArena) setShowCustomBuilder(true);
-  }, [fromArena]);
+    if (openCreator) setShowCustomBuilder(true);
+  }, [openCreator]);
 
   useEffect(() => {
     const request = ++revision.current;
@@ -422,7 +422,6 @@ export default function AvatarGallery({ onSelect, fromArena = false }) {
       {showCustomBuilder && (
         <CustomAvatarBuilder
           onClose={() => setShowCustomBuilder(false)}
-          fromArena={fromArena}
           onGalleryChange={updateGallery}
           onAvatarCreated={row => updateGallery(prev => [row, ...prev.filter(item => item.id !== row.id)])}
         />

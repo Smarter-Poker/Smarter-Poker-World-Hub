@@ -92,7 +92,7 @@ export default function AvatarsPage() {
                     />
                     <div className="avatars-content">
                         {/* Avatar Gallery - Custom avatars at top for VIP, then preset avatars */}
-                        <AvatarGallery fromArena={router.isReady && router.query.create === '1'} />
+                        <AvatarGallery openCreator={router.isReady && router.query.create === '1'} />
                     </div>
                 </div>
             </div>
