@@ -20,32 +20,44 @@ import {
   ALLOWED_QR_SCAN_SURFACES,
   VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
+  buildClubArenaWarmupUrl,
   calculateLeaguePoints,
+  classifyB2BDomainAndScore,
   computeLeaguePlayoffCutline,
+  evaluateCaptureBotSignals,
+  generateTableCode,
   inferVerticalFromTableCode,
   isSyntheticGrowthRecord,
   normalizeCircuitCode,
+  normalizeGrowthLang,
   normalizeTableCode,
   parseCompetitorStandingsImport,
+  sanitizeCsvFormulaInjection,
+  sanitizeHttpUrl,
+  toDbGrowthRoleType,
   toDbGrowthVertical,
+  validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
   generateSeatRequestId,
   hashHostPin,
   hashProgressiveCaptureToken,
+  issueProgressiveCaptureToken,
   isValidAssistantPin,
   sha256HexDigest,
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
-import {
+import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
+
+const {
   broadcastTableWebPush,
   dispatchRolloverRollCallBlast,
   getChicagoCalendarParts,
   notifyTableRainoutRescuePlayers,
   sendInstantOwnerWhaleAlert,
   verifyHostRolloverToken,
-} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
+} = growthLifecycleMod;
 
 const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
@@ -53,7 +65,7 @@ const SEAT_ACTION_DEDUPE_WINDOW_MS = 60 * 1000;
 const FINALIZE_LEAGUE_DEDUPE_WINDOW_MS = 60 * 1000;
 const ALLOWED_SEAT_REQUEST_TYPES = new Set(['rebuy', 'addon', 'bounty_claim']);
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, rescue_announced_at, last_recap_at, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, listing_origin, source_url, online_warmup_club_url, updated_at';
 
 function stripControlChars(raw, maxLen = 60) {
   if (typeof raw !== 'string') return '';
@@ -270,6 +282,11 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     Math.round(Number(sourceMeta.session_number ?? sourceMeta.sessionNumber) || 1)
   );
   const sessionHistory = normalizeSessionHistory(sourceMeta.session_history ?? sourceMeta.sessionHistory);
+  const pendingSponsorPledges = Array.isArray(sourceMeta.pending_sponsor_pledges)
+    ? sourceMeta.pending_sponsor_pledges
+        .filter((p) => p && typeof p === 'object')
+        .slice(-30)
+    : [];
   const lastFinalizedAt =
     typeof sourceMeta.last_finalized_at === 'string' && sourceMeta.last_finalized_at
       ? sourceMeta.last_finalized_at
@@ -309,6 +326,7 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     active_break: activeBreak,
     session_number: sessionNumber,
     session_history: sessionHistory,
+    pending_sponsor_pledges: pendingSponsorPledges,
     ...(lastFinalizedAt ? { last_finalized_at: lastFinalizedAt } : {}),
     ...(lastFinalizedHash ? { last_finalized_hash: lastFinalizedHash } : {}),
     ...(hostPinHash ? { host_pin_hash: hostPinHash } : {}),
@@ -344,6 +362,7 @@ function packPayoutWithMeta(cleanPayouts, meta) {
 
   const hasMetaState =
     (Array.isArray(meta?.seat_requests) && meta.seat_requests.length > 0) ||
+    (Array.isArray(meta?.pending_sponsor_pledges) && meta.pending_sponsor_pledges.length > 0) ||
     Number(meta?.addon_count || 0) > 0 ||
     Number(meta?.bounty_claims_approved || 0) > 0 ||
     (meta?.player_bounties && Object.keys(meta.player_bounties).length > 0) ||
@@ -387,6 +406,9 @@ function packPayoutWithMeta(cleanPayouts, meta) {
       active_break: activeBreak,
       session_number: sessionNumber,
       session_history: sessionHistory,
+      ...(Array.isArray(meta.pending_sponsor_pledges) && meta.pending_sponsor_pledges.length > 0
+        ? { pending_sponsor_pledges: meta.pending_sponsor_pledges.slice(-30) }
+        : {}),
       ...(meta.last_finalized_at ? { last_finalized_at: meta.last_finalized_at } : {}),
       ...(meta.last_finalized_hash ? { last_finalized_hash: meta.last_finalized_hash } : {}),
       ...(meta.host_pin_hash ? { host_pin_hash: meta.host_pin_hash } : {}),
@@ -400,11 +422,31 @@ function buildSanitizedClockMetaForStorage(meta) {
   return copy;
 }
 
+function sanitizePublicPendingPledges(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p) => p && typeof p === 'object' && p.status !== 'rejected')
+    .slice(-30)
+    .map((p) => ({
+      id: String(p.id || '').slice(0, 64),
+      sponsorName: String(p.sponsorName || p.businessName || 'Sponsor').slice(0, 140),
+      businessName: String(p.businessName || p.sponsorName || 'Sponsor').slice(0, 140),
+      tierLabel: p.tierLabel ? String(p.tierLabel).slice(0, 80) : 'Table Sponsor',
+      pledgeDollars: Number(p.pledgeDollars || 0),
+      ...(p.websiteUrl ? { websiteUrl: sanitizeHttpUrl(p.websiteUrl, 240) } : {}),
+      status: p.status === 'approved' ? 'approved' : 'pending',
+      ...(p.submittedAt ? { submittedAt: p.submittedAt } : {}),
+      ...(p.approvedAt ? { approvedAt: p.approvedAt } : {}),
+    }));
+}
+
 function formatClockForResponse(clockRow, hostRow = null) {
   if (!clockRow || typeof clockRow !== 'object') return null;
   const { cleanPayouts, meta } = unpackClockPayoutAndMeta(clockRow, hostRow);
+  const publicPendingPledges = sanitizePublicPendingPledges(meta.pending_sponsor_pledges);
   const publicMeta = {
     seat_requests: meta.seat_requests,
+    pending_sponsor_pledges: publicPendingPledges,
     rebuy_count: Math.max(Number(clockRow.rebuy_count || 0), meta.rebuy_count),
     addon_count: meta.addon_count,
     bounty_claims_approved: meta.bounty_claims_approved,
@@ -433,10 +475,19 @@ function formatClockForResponse(clockRow, hostRow = null) {
   const rescueAnnouncedAt = cloned.rescue_announced_at ?? null;
   const lastRecapAt = cloned.last_recap_at ?? null;
   const cashStakes = cloned.cash_stakes_label ?? null;
+  const onlineWarmupClubUrl = cloned.online_warmup_club_url ?? null;
+  const listingOrigin = cloned.listing_origin || 'organizer_verified';
+  const sourceUrl = cloned.source_url ?? null;
   return {
     ...cloned,
     club_arena_rescue_url: rescueUrl,
     clubArenaRescueUrl: rescueUrl,
+    online_warmup_club_url: onlineWarmupClubUrl,
+    onlineWarmupClubUrl,
+    listing_origin: listingOrigin,
+    listingOrigin,
+    source_url: sourceUrl,
+    sourceUrl,
     rescue_announced_at: rescueAnnouncedAt,
     rescueAnnouncedAt,
     last_recap_at: lastRecapAt,
@@ -545,6 +596,45 @@ function validateAndNormalizeBroadcastRescueUrl(raw) {
   const checked = parseAllowedRescueUrl(raw);
   if (!checked) return null;
   return checked.parsed.toString().slice(0, 360);
+}
+
+function validateAndNormalizeWarmupClubUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 360 || trimmed.startsWith('//') || /[\r\n\\]/.test(trimmed)) {
+    return null;
+  }
+  try {
+    const parsed = trimmed.startsWith('/')
+      ? new URL(trimmed, 'https://smarter.poker')
+      : new URL(trimmed);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'smarter.poker' ||
+      parsed.origin !== 'https://smarter.poker' ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return null;
+    }
+    const p = parsed.pathname;
+    const isClubArena = p === '/hub/club-arena' || p.startsWith('/hub/club-arena/');
+    const isClubPath = p.startsWith('/clubs/') && p.length > '/clubs/'.length;
+    if (!isClubArena && !isClubPath) {
+      return null;
+    }
+    return parsed.toString().slice(0, 360);
+  } catch {
+    return null;
+  }
+}
+
+function cleanSafeSponsorText(val, max = 140) {
+  const s = cleanStr(val, max);
+  if (!s) return null;
+  return sanitizeCsvFormulaInjection(
+    s.replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim()
+  ).slice(0, max);
 }
 
 function advanceRolloverDateIso(existingIsoDate, cadence = 'weekly', nowDate = new Date()) {
@@ -993,6 +1083,9 @@ export default async function handler(req, res) {
             maxSeats: Number(row.max_seats || 9),
             gameMode: row.game_mode || 'tournament',
             qrScansTotal: Number(meta.qr_scans_total || 0),
+            listingOrigin: row.listing_origin || 'organizer_verified',
+            sourceUrl: row.source_url || null,
+            onlineWarmupClubUrl: row.online_warmup_club_url || null,
             updatedAt: row.updated_at || null,
           });
         }
@@ -1163,6 +1256,10 @@ export default async function handler(req, res) {
         qualifyingSpots,
         championshipDate,
         targetRaiseDollars: Number(extractedMeta.target_raise_dollars || 0),
+        onlineWarmupClubUrl: formattedClock?.online_warmup_club_url || null,
+        listingOrigin: formattedClock?.listing_origin || 'organizer_verified',
+        sourceUrl: formattedClock?.source_url || null,
+        pendingSponsorPledges: sanitizePublicPendingPledges(extractedMeta.pending_sponsor_pledges),
       };
 
       if (includeLeague) {
@@ -1254,6 +1351,747 @@ export default async function handler(req, res) {
     // POST: Seat-Phone Rebuy/Add-On/Bounty Requests OR Host Clock & Approval Queue Mutations
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const action = typeof body.action === 'string' ? body.action.trim() : '';
+
+    // ── Phase 11 #7: Claim Unclaimed Public League / Clock Listing (`claim_unclaimed_listing`) ──
+    if (action === 'claim_unclaimed_listing') {
+      const cleanCode = normalizeTableCode(body.tableCode || body.code);
+      if (!cleanCode) {
+        return res.status(400).json({ error: 'Valid Table Code Is Required.' });
+      }
+      const claimBot = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: body.elapsedMs,
+        email: body.email,
+      });
+      if (!claimBot.ok) {
+        return res.status(400).json({ error: claimBot.error, reason: claimBot.reason });
+      }
+      const claimContact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
+      if (!claimContact.ok) {
+        return res.status(400).json({ error: claimContact.error, suggestion: claimContact.suggestion });
+      }
+      let hashedPin = null;
+      if (body.hostPin !== undefined && body.hostPin !== null && String(body.hostPin).trim() !== '') {
+        hashedPin = hashHostPin(body.hostPin);
+        if (!hashedPin) {
+          return res.status(400).json({ error: 'Host PIN Must Be 4-32 Characters.' });
+        }
+      }
+
+      const supVals = [claimContact.email, claimContact.phoneE164].filter(Boolean);
+      if (supVals.length > 0) {
+        const { data: supRows, error: supErr } = await adm
+          .from('growth_suppressions')
+          .select('id')
+          // in-list: bounded max 2 normalized email/phone values on unclaimed league claim
+          .in('normalized_value', supVals.slice(0, 2))
+          .limit(1);
+        if (supErr) {
+          return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
+        }
+        if (Array.isArray(supRows) && supRows.length > 0) {
+          return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
+        }
+      }
+
+      const { data: clockRows, error: clockReadErr } = await adm
+        .from('growth_live_clocks')
+        .select(`${PUBLIC_CLOCK_COLUMNS}, host_lead_id`)
+        .eq('table_code', cleanCode)
+        .limit(1);
+      if (clockReadErr) {
+        return res.status(500).json({ error: 'Failed To Load League Listing.' });
+      }
+      const existingClock = Array.isArray(clockRows) ? clockRows[0] || null : clockRows || null;
+      if (!existingClock) {
+        return res.status(404).json({ error: 'League Listing Not Found.' });
+      }
+      if (
+        existingClock.listing_origin === 'organizer_verified' ||
+        (existingClock.host_lead_id && existingClock.listing_origin !== 'public_unclaimed')
+      ) {
+        return res.status(409).json({
+          error: 'This League Listing Has Already Been Claimed And Verified.',
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const dbVert = toDbGrowthVertical(
+        existingClock.vertical || inferVerticalFromTableCode(cleanCode, 'bar_leagues')
+      );
+      const dbRole = toDbGrowthRoleType('bar_league_director', dbVert);
+      const cleanName = cleanSafeSponsorText(body.displayName || body.contactName, 120);
+      const cleanOrg = cleanSafeSponsorText(body.organizationName, 140) || existingClock.event_title;
+      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(
+        claimContact.contactKey,
+        dbVert
+      );
+
+      const { data: exLeadRows } = await adm
+        .from('growth_captured_leads')
+        .select('id, table_code, tool_config')
+        .eq('vertical', dbVert)
+        .eq('contact_key', claimContact.contactKey)
+        .limit(1);
+      const exLead = Array.isArray(exLeadRows) ? exLeadRows[0] || null : null;
+      const prevTc =
+        exLead?.tool_config && typeof exLead.tool_config === 'object' && !Array.isArray(exLead.tool_config)
+          ? exLead.tool_config
+          : {};
+
+      const b2bScore = classifyB2BDomainAndScore({
+        email: claimContact.email,
+        vertical: dbVert,
+        roleType: dbRole,
+        organizationName: cleanOrg,
+        stepCompleted: 2,
+      });
+
+      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock);
+      const nextMeta = {
+        ...meta,
+        is_public_league: true,
+        ...(hashedPin ? { host_pin_hash: hashedPin } : {}),
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      const nextTc = {
+        ...prevTc,
+        isPublicLeague: true,
+        leagueCity: existingClock.league_city || prevTc.leagueCity || null,
+        leagueState: existingClock.league_state || prevTc.leagueState || null,
+        ...(hashedPin ? { hostPinHash: hashedPin } : {}),
+        clockMetadata: buildSanitizedClockMetaForStorage(nextMeta),
+        claimedUnclaimedListingCode: cleanCode,
+        claimedUnclaimedListingAt: nowIso,
+        emailDomain: b2bScore.emailDomain || prevTc.emailDomain || null,
+        b2bDomainTier: b2bScore.b2bDomainTier || prevTc.b2bDomainTier || 'freemail',
+        whaleScore: Math.max(Number(prevTc.whaleScore || 0), b2bScore.whaleScore),
+      };
+
+      const { data: savedHostRows, error: hostSaveErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(
+          {
+            capture_token_hash: tokenHash,
+            table_code: exLead?.table_code || cleanCode,
+            vertical: dbVert,
+            role_type: dbRole,
+            language: normalizeGrowthLang(body.language),
+            email: claimContact.email,
+            phone_e164: claimContact.phoneE164,
+            contact_key: claimContact.contactKey,
+            display_name: cleanName,
+            organization_name: cleanOrg,
+            city: existingClock.league_city || null,
+            state: existingClock.league_state || null,
+            whale_score: Math.max(0, Math.min(100, Math.round(Number(nextTc.whaleScore) || 86))),
+            triage_status: 'new',
+            step_completed: 2,
+            sms_opt_in: Boolean(body.smsOptIn),
+            tool_config: nextTc,
+            updated_at: nowIso,
+          },
+          { onConflict: 'vertical,contact_key' }
+        )
+        .select('id, table_code')
+        .limit(1);
+
+      const savedHost = !hostSaveErr && Array.isArray(savedHostRows) ? savedHostRows[0] || null : null;
+      if (!savedHost) {
+        return res.status(500).json({ error: 'Failed To Create Verified Organizer Session.' });
+      }
+
+      const { data: claimedClocks, error: claimClockErr } = await adm
+        .from('growth_live_clocks')
+        .update({
+          host_lead_id: savedHost.id,
+          listing_origin: 'organizer_verified',
+          ...(cleanOrg ? { event_title: cleanOrg } : {}),
+          payout_structure: packedPayouts,
+          updated_at: nowIso,
+        })
+        .eq('table_code', cleanCode)
+        .neq('listing_origin', 'organizer_verified')
+        .select(PUBLIC_CLOCK_COLUMNS)
+        .limit(1);
+
+      const claimedClock =
+        !claimClockErr && Array.isArray(claimedClocks) ? claimedClocks[0] || null : null;
+      if (!claimedClock) {
+        return res.status(409).json({
+          error: 'This League Listing Was Already Claimed.',
+        });
+      }
+
+      await Promise.resolve()
+        .then(() =>
+          adm
+            .from('growth_charity_events')
+            .update({
+              organizer_lead_id: savedHost.id,
+              listing_origin: 'organizer_verified',
+              claimed_at: nowIso,
+              updated_at: nowIso,
+            })
+            .eq('table_code', cleanCode)
+            .select('id')
+            .limit(1)
+        )
+        .catch(() => null);
+
+      if (typeof growthLifecycleMod.sendGrowthCaptureReceipt === 'function') {
+        await growthLifecycleMod
+          .sendGrowthCaptureReceipt(adm, {
+            req,
+            leadId: savedHost.id,
+            step: 2,
+            vertical: dbVert,
+            email: claimContact.email,
+            phoneE164: claimContact.phoneE164,
+            smsOptIn: Boolean(body.smsOptIn),
+            contactKey: claimContact.contactKey,
+            tableCode: cleanCode,
+            displayName: cleanName,
+            notifyOwnerClaim: true,
+            claimedListingTitle: claimedClock.event_title || cleanOrg,
+          })
+          .catch(() => null);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        claimed: true,
+        tableCode: cleanCode,
+        listingOrigin: 'organizer_verified',
+        claimedAt: nowIso,
+        leadId: savedHost.id,
+        captureToken,
+        clock: formatClockForResponse(claimedClock),
+      });
+    }
+
+    // ── Phase 11 #11: Guest-to-Sponsor Self-Intake (`submit_guest_sponsor_pledge`) ──
+    if (action === 'submit_guest_sponsor_pledge') {
+      const cleanCode = normalizeTableCode(body.tableCode || body.code);
+      if (!cleanCode) {
+        return res.status(400).json({ error: 'Valid Table Code Is Required.' });
+      }
+      const spBot = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: body.elapsedMs,
+        email: body.email,
+      });
+      if (!spBot.ok) {
+        return res.status(400).json({ error: spBot.error, reason: spBot.reason });
+      }
+      const sponsorName = cleanSafeSponsorText(
+        body.sponsorName || body.businessName || body.companyName,
+        140
+      );
+      if (!sponsorName || sponsorName.length < 2) {
+        return res.status(400).json({ error: 'Sponsor Or Business Name Is Required.' });
+      }
+      const spContact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
+      if (!spContact.ok) {
+        return res.status(400).json({ error: spContact.error, suggestion: spContact.suggestion });
+      }
+
+      const supVals = [spContact.email, spContact.phoneE164].filter(Boolean);
+      if (supVals.length > 0) {
+        const { data: supHit, error: supErr } = await adm
+          .from('growth_suppressions')
+          .select('id')
+          // in-list: bounded max 2 normalized email/phone values on clock sponsor intake
+          .in('normalized_value', supVals.slice(0, 2))
+          .limit(1);
+        if (supErr) {
+          return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
+        }
+        if (Array.isArray(supHit) && supHit.length > 0) {
+          return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
+        }
+      }
+
+      const [clockRes, hostRes, charRes] = await Promise.all([
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_live_clocks')
+              .select(PUBLIC_CLOCK_COLUMNS)
+              .eq('table_code', cleanCode)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_captured_leads')
+              .select('id, table_code, vertical, organization_name, max_seats, tool_config')
+              .eq('table_code', cleanCode)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+        Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_charity_events')
+              .select('id, slug, table_code, table_sponsor_dollars, sponsor_slots')
+              .eq('table_code', cleanCode)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null })),
+      ]);
+
+      const existingClock = Array.isArray(clockRes?.data) ? clockRes.data[0] || null : null;
+      const hostRow = Array.isArray(hostRes?.data) ? hostRes.data[0] || null : null;
+      const charRow = Array.isArray(charRes?.data) ? charRes.data[0] || null : null;
+
+      if (!existingClock && !hostRow && !charRow) {
+        return res.status(404).json({ error: 'Live Table Not Found For Sponsor Pledge.' });
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const pledgeId = `sp_${generateSeatRequestId(nowMs)}`;
+      const contactName = cleanSafeSponsorText(body.contactName || body.displayName, 120) || sponsorName;
+      const tierLabel = cleanSafeSponsorText(body.tierLabel, 80) || 'Table Sponsor';
+      const pledgeDollars =
+        cleanInt(body.pledgeDollars, 1, 1000000) ||
+        Math.max(50, Number(charRow?.table_sponsor_dollars || 250));
+      const websiteUrl = body.websiteUrl ? sanitizeHttpUrl(body.websiteUrl, 240) : null;
+      const dbVert = toDbGrowthVertical(
+        existingClock?.vertical ||
+          hostRow?.vertical ||
+          (charRow ? 'charities' : inferVerticalFromTableCode(cleanCode, 'home_games'))
+      );
+      const applicantKey = `table:${cleanCode}:sponsor_applicant:${spContact.contactKey}`;
+      const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(applicantKey, dbVert);
+
+      const { data: savedRows, error: saveErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(
+          {
+            capture_token_hash: tokenHash,
+            table_code: generateTableCode(dbVert),
+            vertical: dbVert,
+            role_type: 'sponsor',
+            language: normalizeGrowthLang(body.language),
+            email: spContact.email,
+            phone_e164: spContact.phoneE164,
+            contact_key: applicantKey,
+            display_name: contactName,
+            organization_name: sponsorName,
+            step_completed: 2,
+            parent_table_code: cleanCode,
+            seat_status: 'waitlist',
+            landing_path: `/table-scan/${cleanCode}`,
+            tool_config: {
+              ...(charRow?.slug ? { charitySlug: charRow.slug } : {}),
+              pledgeId,
+              pledgeType: 'guest_sponsor_applicant',
+              status: 'pending',
+              sponsorName,
+              businessName: sponsorName,
+              tierLabel,
+              pledgeAmountUsd: pledgeDollars,
+              websiteUrl,
+            },
+            updated_at: nowIso,
+          },
+          { onConflict: 'vertical,contact_key' }
+        )
+        .select('id')
+        .limit(1);
+
+      const savedLead = !saveErr && Array.isArray(savedRows) ? savedRows[0] || null : null;
+      if (!savedLead) {
+        return res.status(500).json({ error: 'Failed To Record Sponsor Pledge.' });
+      }
+
+      const pendingEntry = {
+        id: pledgeId,
+        sponsorName,
+        businessName: sponsorName,
+        tierLabel,
+        pledgeDollars,
+        ...(websiteUrl ? { websiteUrl } : {}),
+        status: 'pending',
+        submittedAt: nowIso,
+        leadId: savedLead.id,
+      };
+
+      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, hostRow);
+      const nextPending = [
+        ...(Array.isArray(meta.pending_sponsor_pledges)
+          ? meta.pending_sponsor_pledges.filter((p) => p && p.id !== pledgeId)
+          : []),
+        pendingEntry,
+      ].slice(-30);
+      const nextMeta = {
+        ...meta,
+        pending_sponsor_pledges: nextPending,
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      if (existingClock) {
+        await adm
+          .from('growth_live_clocks')
+          .update({
+            payout_structure: packedPayouts,
+            updated_at: nowIso,
+          })
+          .eq('table_code', cleanCode)
+          .select('table_code')
+          .limit(1);
+      } else {
+        await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: cleanCode,
+              ...(hostRow?.id ? { host_lead_id: hostRow.id } : {}),
+              vertical: dbVert,
+              event_title: hostRow?.organization_name || 'Poker Night',
+              max_seats: hostRow?.max_seats || 9,
+              payout_structure: packedPayouts,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select('table_code')
+          .limit(1);
+      }
+
+      if (charRow?.id) {
+        const prevSlots = Array.isArray(charRow.sponsor_slots)
+          ? charRow.sponsor_slots.filter((s) => s && typeof s === 'object')
+          : [];
+        await Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_charity_events')
+              .update({
+                sponsor_slots: [...prevSlots.filter((s) => s.id !== pledgeId), pendingEntry].slice(-30),
+                updated_at: nowIso,
+              })
+              .eq('id', charRow.id)
+              .select('id')
+              .limit(1)
+          )
+          .catch(() => null);
+      }
+
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, nextMeta, nowIso);
+
+      return res.status(200).json({
+        ok: true,
+        status: 'pending',
+        pledgeId,
+        tableCode: cleanCode,
+        captureToken,
+        pledge: sanitizePublicPendingPledges([pendingEntry])[0],
+        pendingSponsorPledges: sanitizePublicPendingPledges(nextPending),
+      });
+    }
+
+    // ── Phase 11 #11: Host-Only Sponsor Approval / Rejection (`approve_guest_sponsor_pledge` / `reject_guest_sponsor_pledge`) ──
+    if (
+      action === 'approve_guest_sponsor_pledge' ||
+      action === 'reject_guest_sponsor_pledge'
+    ) {
+      const pledgeId = stripControlChars(String(body.pledgeId || body.id || ''), 64);
+      if (!pledgeId) {
+        return res.status(400).json({ error: 'Valid pledgeId Is Required.' });
+      }
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      if (authRes.role !== 'host') {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
+
+      const { targetCode, hostRow, existingClock, cleanPayouts, meta } = authRes;
+      const pendingList = Array.isArray(meta.pending_sponsor_pledges)
+        ? meta.pending_sponsor_pledges
+        : [];
+      const targetIdx = pendingList.findIndex((p) => String(p?.id || '') === pledgeId);
+      if (targetIdx === -1) {
+        return res.status(404).json({ error: 'Pending Sponsor Pledge Not Found.' });
+      }
+
+      const targetPledge = pendingList[targetIdx];
+      const isApprove = action === 'approve_guest_sponsor_pledge';
+      const nextStatus = isApprove ? 'approved' : 'rejected';
+      const wasAlreadyApproved = targetPledge.status === 'approved';
+      const nowIso = new Date().toISOString();
+
+      const resolvedPledge = {
+        ...targetPledge,
+        status: nextStatus,
+        ...(isApprove ? { approvedAt: nowIso } : { rejectedAt: nowIso }),
+      };
+      const nextPending = pendingList.map((p, idx) => (idx === targetIdx ? resolvedPledge : p));
+      const nextMeta = {
+        ...meta,
+        pending_sponsor_pledges: nextPending,
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      let nextBanners = Array.isArray(existingClock?.sponsor_banners)
+        ? existingClock.sponsor_banners.filter((b) => b && typeof b === 'object')
+        : [];
+      if (isApprove) {
+        const bannerName = String(
+          resolvedPledge.sponsorName || resolvedPledge.businessName || 'Event Sponsor'
+        ).slice(0, 100);
+        if (
+          !nextBanners.some(
+            (b) => String(b.businessName || '').toLowerCase() === bannerName.toLowerCase()
+          )
+        ) {
+          nextBanners = [
+            ...nextBanners,
+            {
+              businessName: bannerName,
+              tableNumber: Number(resolvedPledge.tableNumber) || nextBanners.length + 1,
+              tagline: resolvedPledge.tierLabel
+                ? `${resolvedPledge.tierLabel} ($${Number(resolvedPledge.pledgeDollars || 0).toLocaleString('en-US')})`
+                : null,
+            },
+          ].slice(0, 30);
+        }
+      }
+
+      let savedSponsorClock = null;
+      if (existingClock) {
+        const { data: updRows, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            sponsor_banners: nextBanners,
+            payout_structure: packedPayouts,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        savedSponsorClock = !updErr && Array.isArray(updRows) ? updRows[0] || null : null;
+      } else {
+        const { data: insRows, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              ...(hostRow?.id ? { host_lead_id: hostRow.id } : {}),
+              vertical: toDbGrowthVertical(
+                hostRow?.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow?.organization_name || 'Poker Night',
+              sponsor_banners: nextBanners,
+              payout_structure: packedPayouts,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        savedSponsorClock = !insErr && Array.isArray(insRows) ? insRows[0] || null : null;
+      }
+
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, nextMeta, nowIso);
+
+      // Sync sponsor lead row + charity event sponsor_slots / sponsor_pledge_count
+      if (resolvedPledge.leadId) {
+        const spLeadRes = await Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_captured_leads')
+              .select('id, tool_config')
+              .eq('id', resolvedPledge.leadId)
+              .limit(1)
+          )
+          .catch(() => ({ data: [], error: null }));
+        const spLead =
+          !spLeadRes?.error && Array.isArray(spLeadRes?.data) ? spLeadRes.data[0] || null : null;
+        if (spLead) {
+          const prevTc =
+            spLead.tool_config && typeof spLead.tool_config === 'object' && !Array.isArray(spLead.tool_config)
+              ? spLead.tool_config
+              : {};
+          await Promise.resolve()
+            .then(() =>
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  seat_status: isApprove ? 'confirmed' : 'declined',
+                  tool_config: {
+                    ...prevTc,
+                    status: nextStatus,
+                    pledgeType: isApprove ? 'table_sponsor' : 'guest_sponsor_applicant',
+                  },
+                  updated_at: nowIso,
+                })
+                .eq('id', spLead.id)
+                .select('id')
+                .limit(1)
+            )
+            .catch(() => null);
+        }
+      }
+
+      const charLookup = await Promise.resolve()
+        .then(() =>
+          adm
+            .from('growth_charity_events')
+            .select('id, sponsor_pledge_count, sponsor_slots')
+            .eq('table_code', targetCode)
+            .limit(1)
+        )
+        .catch(() => ({ data: [], error: null }));
+      const charRow =
+        !charLookup?.error && Array.isArray(charLookup?.data) ? charLookup.data[0] || null : null;
+      if (charRow?.id) {
+        const prevSlots = Array.isArray(charRow.sponsor_slots)
+          ? charRow.sponsor_slots.filter((s) => s && typeof s === 'object')
+          : [];
+        const hasSlot = prevSlots.some((s) => String(s.id || '') === pledgeId);
+        const nextCharSlots = hasSlot
+          ? prevSlots.map((s) => (String(s.id || '') === pledgeId ? resolvedPledge : s))
+          : [...prevSlots, resolvedPledge].slice(-30);
+        const nextCount =
+          Math.max(0, Number(charRow.sponsor_pledge_count || 0)) +
+          (isApprove && !wasAlreadyApproved ? 1 : 0);
+        await Promise.resolve()
+          .then(() =>
+            adm
+              .from('growth_charity_events')
+              .update({
+                sponsor_slots: nextCharSlots,
+                sponsor_pledge_count: nextCount,
+                updated_at: nowIso,
+              })
+              .eq('id', charRow.id)
+              .select('id')
+              .limit(1)
+          )
+          .catch(() => null);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        status: nextStatus,
+        pledgeId,
+        tableCode: targetCode,
+        sponsorBanners: nextBanners,
+        pendingSponsorPledges: sanitizePublicPendingPledges(nextPending),
+        clock: formatClockForResponse(savedSponsorClock, hostRow),
+      });
+    }
+
+    // ── Phase 11 #12: Host-Only Year-Round Club Arena Online Warmup Club (`announce_online_warmup_club`) ──
+    if (action === 'announce_online_warmup_club') {
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      if (authRes.role !== 'host') {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
+
+      const { targetCode, hostRow, existingClock } = authRes;
+      const rawWarmupInput = body.onlineWarmupClubUrl ?? body.online_warmup_club_url;
+      let validatedWarmupUrl = null;
+
+      if (rawWarmupInput !== undefined && rawWarmupInput !== null && String(rawWarmupInput).trim() !== '') {
+        validatedWarmupUrl = validateAndNormalizeWarmupClubUrl(String(rawWarmupInput));
+        if (!validatedWarmupUrl) {
+          return res.status(400).json({
+            error:
+              'Invalid onlineWarmupClubUrl. Must Be An https://smarter.poker/hub/club-arena Or https://smarter.poker/clubs/... URL.',
+          });
+        }
+      } else if (body.autoGenerate === true) {
+        validatedWarmupUrl = buildClubArenaWarmupUrl({
+          tableCode: targetCode,
+          format: body.format || 'NLH',
+          maxSeats: existingClock?.max_seats || hostRow?.max_seats || 9,
+          includeHorses: body.includeHorses !== false,
+          eventTitle: existingClock?.event_title || hostRow?.organization_name || 'Online Warmup Club',
+        });
+      } else {
+        return res.status(400).json({
+          error:
+            'Provide A Valid https://smarter.poker/hub/club-arena Or /clubs/... onlineWarmupClubUrl.',
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      let savedWarmupClock = null;
+
+      if (existingClock) {
+        const { data: updRows, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            online_warmup_club_url: validatedWarmupUrl,
+            level_started_at: existingClock.level_started_at ?? null,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        savedWarmupClock = !updErr && Array.isArray(updRows) ? updRows[0] || null : null;
+        if (updErr || !savedWarmupClock) {
+          return res.status(500).json({ error: 'Failed To Save Online Warmup Club URL.' });
+        }
+      } else {
+        const { data: insRows, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              ...(hostRow?.id ? { host_lead_id: hostRow.id } : {}),
+              vertical: toDbGrowthVertical(
+                hostRow?.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow?.organization_name || 'Poker Night',
+              max_seats: hostRow?.max_seats || 9,
+              is_paused: true,
+              level_started_at: null,
+              online_warmup_club_url: validatedWarmupUrl,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .limit(1);
+        savedWarmupClock = !insErr && Array.isArray(insRows) ? insRows[0] || null : null;
+        if (insErr || !savedWarmupClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Online Warmup Club Clock.' });
+        }
+      }
+
+      await Promise.resolve()
+        .then(() =>
+          adm
+            .from('growth_charity_events')
+            .update({
+              online_warmup_enabled: true,
+              updated_at: nowIso,
+            })
+            .eq('table_code', targetCode)
+            .select('id')
+            .limit(1)
+        )
+        .catch(() => null);
+
+      return res.status(200).json({
+        ok: true,
+        tableCode: targetCode,
+        onlineWarmupClubUrl: validatedWarmupUrl,
+        clock: formatClockForResponse(savedWarmupClock, hostRow),
+      });
+    }
 
     // ── Public Player Action: Seat-Phone Rebuy / Add-On / Knockout Bounty Request ──
     if (action === 'request_seat_action') {
@@ -2770,6 +3608,11 @@ export default async function handler(req, res) {
       payout_structure: payoutStructure,
       podium_winners: podiumWinners,
       club_arena_rescue_url: clubArenaRescueUrl,
+      ...(existingClock?.online_warmup_club_url
+        ? { online_warmup_club_url: existingClock.online_warmup_club_url }
+        : {}),
+      ...(existingClock?.listing_origin ? { listing_origin: existingClock.listing_origin } : {}),
+      ...(existingClock?.source_url ? { source_url: existingClock.source_url } : {}),
       ...(wantFinalizeLeagueNight ? { last_recap_at: nowIso } : {}),
       game_mode: gameMode,
       bomb_pot_interval_minutes: bombPotIntervalMinutes,

@@ -294,6 +294,13 @@ export default function MixedGamePlacardsPage() {
 
   const isEmbed = isEmbedQuery(router.query?.embed);
 
+  const mixedHomeGameHandoffHref = useMemo(() => {
+    const seatsForRotation = orbitMode === '6' ? 6 : 8;
+    const defaultMixedBuyIn = 40;
+    const cleanRotationTitle = `${tracker.presetObj.label} (${tracker.handsPerSwitch}-Hand Orbit)`.replace(/[\u2013\u2014]/g, '-');
+    return `/start/home-game?players=${encodeURIComponent(String(seatsForRotation))}&buyIn=${encodeURIComponent(String(defaultMixedBuyIn))}&title=${encodeURIComponent(cleanRotationTitle)}`;
+  }, [orbitMode, tracker.presetObj.label, tracker.handsPerSwitch]);
+
   const directAnswer = (
     <p className="sd-tool-lead">
       <strong>Direct Answer:</strong> Official Mixed Game Rotations Like <strong>HORSE (5-Game)</strong> And <strong>8-Game Mix (T-H-O-R-S-E-N-P)</strong> Switch Variants Every <strong>6 Or 8 Dealt Hands</strong> (Or Every 20-Minute Level), Requiring Clear Table Placards That Display The Active Betting Limit (<strong>Fixed-Limit, Pot-Limit, Or No-Limit</strong>) And Any <strong>8-Or-Better Low Qualifier</strong>.
@@ -611,31 +618,33 @@ export default function MixedGamePlacardsPage() {
               aria-label="Home Game And Bar League Live TD Kit"
               data-vertical="home_games"
             >
-              <h2 className="sd-section-title">
-                Pair Printable Mixed-Game Placards With A Live Smart-TV Blind Clock
-              </h2>
-              <p className="sd-tool-readout">
-                Run Smooth HORSE And Dealer Choice Nights With A Full-Screen TV Blind Timer, Folded QR Table-Tents, And Automated League Standings.
-              </p>
-              <div className="sd-tool-links">
-                <Link
-                  href={buildInternalBridgeHref('/start/home-game', 'mixed-game-placards')}
-                  className="sd-button sd-primary"
-                >
-                  Launch Home Game TV Clock &amp; QR Kit
-                </Link>
-                <Link
-                  href={buildInternalBridgeHref('/start/charity-poker', 'mixed-game-placards')}
-                  className="sd-button"
-                >
-                  Plan Charity Poker Fundraiser
-                </Link>
-                <Link
-                  href={buildInternalBridgeHref('/start/bar-league', 'mixed-game-placards')}
-                  className="sd-button"
-                >
-                  Launch Bar &amp; Pub Poker League Suite
-                </Link>
+              <div className="sd-card">
+                <h2 className="sd-section-title">
+                  Pair Printable {tracker.presetObj.label} Placards With A Live Smart-TV Blind Clock
+                </h2>
+                <p className="sd-tool-readout">
+                  Run Smooth HORSE And Dealer Choice Nights With A Full-Screen TV Blind Timer, Folded QR Table-Tents, And Automated League Standings.
+                </p>
+                <div className="sd-tool-links">
+                  <Link
+                    href={mixedHomeGameHandoffHref}
+                    className="sd-button sd-primary"
+                  >
+                    Launch This Setup On A Live TV Clock &amp; Printable QR Tents
+                  </Link>
+                  <Link
+                    href={buildInternalBridgeHref('/start/charity-poker', 'mixed-game-placards')}
+                    className="sd-button"
+                  >
+                    Plan Charity Poker Fundraiser
+                  </Link>
+                  <Link
+                    href={buildInternalBridgeHref('/start/bar-league', 'mixed-game-placards')}
+                    className="sd-button"
+                  >
+                    Launch Bar &amp; Pub Poker League Suite
+                  </Link>
+                </div>
               </div>
             </section>
 

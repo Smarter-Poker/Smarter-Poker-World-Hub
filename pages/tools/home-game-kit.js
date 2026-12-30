@@ -215,6 +215,19 @@ export default function HomeGameKitPage({
   }, [pageDesc]);
 
   const isEmbed = isEmbedQuery(router.query?.embed);
+  const homeGameHandoffHref = useMemo(() => {
+    const presetBuyInMap = {
+      'cash-25-50': 50,
+      'cash-1-2': 200,
+      t10000: 40,
+      t25000: 60,
+    };
+    const estimatedBuyIn = presetBuyInMap[kitMetrics.activePreset.id] || (gameFormat === 'cash' ? 100 : 40);
+    const cleanPresetLabel = String(kitMetrics.activePreset.label || (gameFormat === 'cash' ? 'Cash Home Game' : 'Home Tournament')).replace(/[\u2013\u2014]/g, '-');
+    const handoffTitle = `${kitMetrics.safePlayers}-Player ${cleanPresetLabel}`;
+    return `/start/home-game?players=${encodeURIComponent(String(kitMetrics.safePlayers))}&buyIn=${encodeURIComponent(String(estimatedBuyIn))}&title=${encodeURIComponent(handoffTitle)}`;
+  }, [kitMetrics.safePlayers, kitMetrics.activePreset, gameFormat]);
+
   const directAnswer = (
     <p className="sd-tool-lead">
       <strong>Direct Answer:</strong> For An 8-Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.
@@ -579,6 +592,23 @@ export default function HomeGameKitPage({
         </section>
 
         {/* Cross-Links */}
+        {!isEmbed && (
+          <section className="sd-panel sd-tool-related" aria-label="Live Home Game TV Clock And QR Handoff">
+            <div className="sd-card">
+              <h2 className="sd-section-title">
+                Run This {kitMetrics.safePlayers}-Player {kitMetrics.activePreset.label} Setup Live
+              </h2>
+              <p className="sd-tool-readout">
+                Send Your {kitMetrics.safePlayers}-Seat {kitMetrics.safeSetSize}-Chip Allocation Straight Into A Full-Screen Smart TV Blind Clock, Mobile QR Check-In, And Printable 4-Up Table Tents.
+              </p>
+              <div className="sd-tool-links">
+                <Link href={homeGameHandoffHref} className="sd-button sd-primary">
+                  Launch This Setup On A Live TV Clock &amp; Printable QR Tents
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
         {!isEmbed && (
           <NextStepSessionChain
             heading="Continue Your Home Game Setup"

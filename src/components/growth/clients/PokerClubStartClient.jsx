@@ -98,7 +98,12 @@ export default function PokerClubStartClient() {
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [partnerCode, setPartnerCode] = useState('');
+  const [cobrandVendorName, setCobrandVendorName] = useState('');
+  const [previewBannerLabel, setPreviewBannerLabel] = useState('');
+  const [clonedBannerActive, setClonedBannerActive] = useState(false);
   const hydratedCodeRef = useRef('');
+  const clonedKeyRef = useRef('');
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -142,6 +147,47 @@ export default function PokerClubStartClient() {
       typeof router.query.q === 'string' && router.query.q.trim()
         ? router.query.q.trim()
         : '';
+    const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
+    const qTitle = typeof router.query.title === 'string' ? router.query.title.trim() : '';
+    if (qOrg || qTitle) {
+      setCustomClubName((prev) => prev || qOrg || qTitle);
+      setPreviewBannerLabel(qOrg || qTitle);
+    }
+    const qPartner = typeof router.query.partner === 'string' ? router.query.partner.trim().toUpperCase() : '';
+    const qCobrand = typeof router.query.cobrand === 'string' ? router.query.cobrand.trim() : '';
+    if (qPartner) setPartnerCode(qPartner);
+    if (qCobrand) setCobrandVendorName((prev) => prev || qCobrand);
+    const qTables = Number(router.query.tables);
+    const qPlayers = Number(router.query.players);
+    if (Number.isFinite(qTables) && qTables >= 1) {
+      setTableCount(Math.min(300, Math.round(qTables)));
+    } else if (Number.isFinite(qPlayers) && qPlayers >= 9) {
+      setTableCount(Math.min(300, Math.ceil(qPlayers / 9)));
+    }
+    if (typeof router.query.format === 'string' && router.query.format.trim()) {
+      setPreferredGame(router.query.format.trim());
+    }
+    const qClone = typeof router.query.clone === 'string' ? router.query.clone.trim().toUpperCase() : '';
+    const qCt = typeof router.query.ct === 'string' ? router.query.ct.trim() : '';
+    if (qClone && qCt && clonedKeyRef.current !== `${qClone}:${qCt}`) {
+      clonedKeyRef.current = `${qClone}:${qCt}`;
+      fetch(`/api/growth/capture?clone=${encodeURIComponent(qClone)}&ct=${encodeURIComponent(qCt)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          if (!body || body.ok === false) return;
+          const src = body.clone || body.lead || body.event || body;
+          if (src.organization_name || src.venue_name || src.organizationName) {
+            setCustomClubName(String(src.organization_name || src.venue_name || src.organizationName));
+          }
+          if (src.city) setCity(String(src.city));
+          if (src.state) setStateCode(String(src.state).trim().toUpperCase().slice(0, 2));
+          if (Number(src.table_count ?? src.tableCount) >= 1) {
+            setTableCount(Math.min(300, Number(src.table_count ?? src.tableCount)));
+          }
+          setClonedBannerActive(true);
+        })
+        .catch(() => {});
+    }
     const cleanCity =
       typeof router.query.city === 'string' && router.query.city.trim()
         ? router.query.city.trim()
@@ -217,6 +263,15 @@ export default function PokerClubStartClient() {
     router.query.state,
     router.query.code,
     router.query.rebook,
+    router.query.org,
+    router.query.title,
+    router.query.tables,
+    router.query.players,
+    router.query.format,
+    router.query.partner,
+    router.query.cobrand,
+    router.query.clone,
+    router.query.ct,
     fetchVenues,
   ]);
 
@@ -296,9 +351,16 @@ export default function PokerClubStartClient() {
   };
 
   const buildStep1Payload = () => {
-    const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
-    const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
-    const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
+    const ref =
+      (typeof router.query.ref === 'string' && router.query.ref) ||
+      partnerCode ||
+      undefined;
+    const dealerReferralCode =
+      (typeof router.query.dealer === 'string' && router.query.dealer) ||
+      (partnerCode.startsWith('DEALER-') ? partnerCode : '');
+    const creatorReferralCode =
+      (typeof router.query.creator === 'string' && router.query.creator) ||
+      (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
     const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
     const utms = resolveGrowthAttributionUtms({
       query: router.query,
@@ -315,6 +377,8 @@ export default function PokerClubStartClient() {
       ref,
       dealerReferralCode,
       creatorReferralCode: creatorReferralCode || undefined,
+      cobrandVendorName: cobrandVendorName.trim() || undefined,
+      partnerCode: partnerCode || undefined,
       honeypot,
       website_url: honeypot,
       elapsedMs: Date.now() - mountedAtRef.current,
@@ -663,6 +727,63 @@ export default function PokerClubStartClient() {
         </header>
 
         <section style={{ padding: '26px 0 18px' }}>
+          {clonedBannerActive ? (
+            <div
+              role="status"
+              data-testid="pre-anniversary-clone-banner"
+              style={{
+                marginBottom: '14px',
+                padding: '14px 18px',
+                borderRadius: '14px',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1.5px solid #10b981',
+                color: '#f8fafc',
+                fontSize: '14.5px',
+                fontWeight: 900,
+              }}
+            >
+              Last Season Event Settings Cloned - Confirm New Date To Launch
+            </div>
+          ) : null}
+
+          {previewBannerLabel && !claimUnlocked ? (
+            <div
+              role="status"
+              data-testid="personalized-live-preview-banner"
+              style={{
+                marginBottom: '14px',
+                padding: '14px 18px',
+                borderRadius: '14px',
+                background: '#0c192e',
+                border: '1.5px solid #38bdf8',
+                color: '#f8fafc',
+                fontSize: '14.5px',
+                fontWeight: 900,
+              }}
+            >
+              {`Personalized Live Preview Ready For ${previewBannerLabel}`}
+            </div>
+          ) : null}
+
+          {cobrandVendorName ? (
+            <div style={{ marginBottom: '10px' }}>
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  fontSize: '12px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Powered By ${cobrandVendorName} x Smarter.Poker`}
+              </span>
+            </div>
+          ) : null}
+
           <div
             style={{
               display: 'inline-block',
@@ -700,6 +821,75 @@ export default function PokerClubStartClient() {
             )}
           </p>
         </section>
+
+        {/* CLUB JAQK 24/7 LIVE SAMPLE FLOOR SHOWCASE BANNER */}
+        <div
+          data-testid="poker-club-live-jaqk-banner"
+          style={{
+            background: '#081526',
+            border: '1.5px solid rgba(56, 189, 248, 0.45)',
+            borderRadius: '16px',
+            padding: '16px 20px',
+            marginBottom: '16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ maxWidth: '640px' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              24/7 Live Production Showcase · Venue #1996
+            </div>
+            <div style={{ fontSize: '17.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+              Launch 24/7 Live Club JAQK Sample Floor
+            </div>
+            <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '3px' }}>
+              Inspect 22 Active Floor Tables, Ticking Tournament Clocks, Dealer Box Tablets, And Cashier Ledgers Right Now.
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <a
+              href="/commander/demo"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                background: '#10b981',
+                color: '#060d1a',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                textDecoration: 'none',
+              }}
+            >
+              Launch 24/7 Live Club JAQK Sample Floor
+            </a>
+            <Link
+              href="/club-commander/demo"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: '#0c192e',
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              Sample Credentials &amp; Surfaces
+            </Link>
+          </div>
+        </div>
 
         {/* REVERSE DEMAND SUMMARY BANNER */}
         <div

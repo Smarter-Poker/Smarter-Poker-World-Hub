@@ -22,7 +22,6 @@ const CHARITY_DIRECTORY_FAQS = [
     answer: 'Every State Filter Links Directly To Our 50-State + DC Charity Poker Organizer Guide With Official State Agency URLs And Cash Split Vs Donated Prize-In-Kind Checklists.',
   },
 ];
-
 const PAGE_DESC =
   'Browse Public Charity Poker Fundraisers, Nonprofit Casino Galas, And Free Bar Poker Leagues Across All 50 States With Official State Charitable Gaming Guides And Table Sponsorships.';
 
@@ -33,9 +32,7 @@ const CharityDirectoryClient = dynamic(
     loading: () => (
       <main style={{ minHeight: '60vh', background: '#060d1a', color: '#f8fafc', padding: '32px 16px' }}>
         <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
-          <h1 style={{ fontSize: '30px', fontWeight: 900, margin: 0 }}>
-            Public Charity Poker Fundraisers And Free Bar Poker Leagues
-          </h1>
+          <h1 style={{ fontSize: '30px', fontWeight: 900, margin: 0 }}>Public Charity Poker Fundraisers And Free Bar Poker Leagues</h1>
         </div>
       </main>
     ),
@@ -43,60 +40,36 @@ const CharityDirectoryClient = dynamic(
 );
 
 export async function getServerSideProps({ req, res, query }) {
-  const wantsMd =
-    query?.format === 'md' ||
-    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+  const wantsMd = query?.format === 'md' || String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
   const lang = pokerLeadEngine.normalizeGrowthLang(query?.lang);
-  const stateFilter =
-    typeof query?.state === 'string' ? query.state.trim().toUpperCase().slice(0, 2) : '';
-
+  const stateFilter = typeof query?.state === 'string' ? query.state.trim().toUpperCase().slice(0, 2) : '';
   let initialCharityEvents = [];
   let initialBarLeagues = [];
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-  const hasServerKey = Boolean(
-    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
+  const hasServerKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   if (supabaseUrl && hasServerKey) {
     try {
       const adm = createClient(supabaseUrl);
-      const [charityRes, barRes] = await Promise.all([
-        adm
-          .from('growth_charity_events')
-          .select(
-            'id, slug, table_code, organization_name, event_title, city, state, event_date, event_month, expected_players, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public, created_at'
-          )
-          .eq('is_public', true)
-          .order('event_date', { ascending: true, nullsFirst: false })
-          .limit(60),
-        adm
-          .from('growth_live_clocks')
-          .select(
-            'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, circuit_code, league_city, league_state, payout_structure, updated_at'
-          )
-          .eq('vertical', 'bar_leagues')
-          .order('updated_at', { ascending: false })
-          .limit(40),
+      const baseCharityCols = 'id, slug, table_code, organization_name, event_title, city, state, event_date, event_month, expected_players, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public, created_at';
+      const queryCharities = (cols) => adm.from('growth_charity_events').select(cols).eq('is_public', true).order('event_date', { ascending: true, nullsFirst: false }).limit(60);
+      let [charityRes, barRes] = await Promise.all([
+        queryCharities(`${baseCharityCols}, listing_origin`),
+        adm.from('growth_live_clocks').select('table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, circuit_code, league_city, league_state, payout_structure, updated_at').eq('vertical', 'bar_leagues').order('updated_at', { ascending: false }).limit(40),
       ]);
+      if (charityRes.error) charityRes = await queryCharities(baseCharityCols);
 
-      initialCharityEvents = (
-        !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : []
-      ).filter((ev) => ev && !isSyntheticGrowthRow(ev));
+      initialCharityEvents = (!charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : []).filter((ev) => ev && !isSyntheticGrowthRow(ev));
       const rawBars = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];
       initialBarLeagues = rawBars
         .filter((row) => {
           if (!row || row.is_public_league === false || isSyntheticGrowthRow(row)) return false;
-          const meta = Array.isArray(row.payout_structure)
-            ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
-            : null;
-          if (meta && (meta.is_public_league === false || meta.isPublicLeague === false)) return false;
-          return true;
+          const meta = Array.isArray(row.payout_structure) ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) : null;
+          return !(meta && (meta.is_public_league === false || meta.isPublicLeague === false));
         })
         .map((row) => {
-          const meta = Array.isArray(row.payout_structure)
-            ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
-            : null;
+          const meta = Array.isArray(row.payout_structure) ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) : null;
           return {
             table_code: row.table_code,
             vertical: row.vertical,
@@ -105,11 +78,9 @@ export async function getServerSideProps({ req, res, query }) {
             max_seats: row.max_seats,
             game_mode: row.game_mode,
             is_public_league: row.is_public_league !== false,
+            listing_origin: row.listing_origin || meta?.listing_origin || null,
             league_city: row.league_city || meta?.league_city || meta?.leagueCity || null,
-            league_state:
-              String(row.league_state || meta?.league_state || meta?.leagueState || '')
-                .trim()
-                .toUpperCase() || null,
+            league_state: String(row.league_state || meta?.league_state || meta?.leagueState || '').trim().toUpperCase() || null,
             updated_at: row.updated_at,
           };
         });
@@ -119,18 +90,10 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   if (wantsMd && res) {
-    const filteredEvents = stateFilter
-      ? initialCharityEvents.filter((ev) => String(ev?.state || '').toUpperCase() === stateFilter)
-      : initialCharityEvents;
-    const md =
-      typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
-        ? pokerLeadEngine.renderGrowthPageMarkdown({
-            pageKey: 'charity_directory',
-            lang,
-            events: filteredEvents,
-            stateFilter,
-          })
-        : `# Public Charity Poker Fundraisers & Bar Leagues | Smarter.Poker\n\nCanonical URL: ${CANONICAL_URL}\n\n${PAGE_DESC}\n`;
+    const filteredEvents = stateFilter ? initialCharityEvents.filter((ev) => String(ev?.state || '').toUpperCase() === stateFilter) : initialCharityEvents;
+    const md = typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
+      ? pokerLeadEngine.renderGrowthPageMarkdown({ pageKey: 'charity_directory', lang, events: filteredEvents, stateFilter })
+      : `# Public Charity Poker Fundraisers & Bar Leagues | Smarter.Poker\n\nCanonical URL: ${CANONICAL_URL}\n\n${PAGE_DESC}\n`;
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.setHeader('X-Robots-Tag', 'noindex, follow');
@@ -142,16 +105,12 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   try {
-      if (res) { setPublicSeoHtmlCache(res, { req }); res.setHeader('Vary', 'Accept'); }
+    if (res) { setPublicSeoHtmlCache(res, { req }); res.setHeader('Vary', 'Accept'); }
   } catch { /* ignore in unit tests */ }
   return { props: { initialCharityEvents, initialBarLeagues, initialStateFilter: stateFilter } };
 }
 
-export default function CharityDirectoryPage({
-  initialCharityEvents = [],
-  initialBarLeagues = [],
-  initialStateFilter = '',
-}) {
+export default function CharityDirectoryPage({ initialCharityEvents = [], initialBarLeagues = [], initialStateFilter = '' }) {
   const jsonLd = useMemo(() => {
     const collectionNode = {
       '@type': 'CollectionPage',
@@ -168,52 +127,26 @@ export default function CharityDirectoryPage({
         name: ev.event_title || ev.organization_name || 'Charity Poker Gala',
         url: `https://smarter.poker/charity/${encodeURIComponent(ev.slug)}`,
       }));
-    if (itemElements.length > 0) {
-      collectionNode.mainEntity = {
-        '@type': 'ItemList',
-        itemListElement: itemElements,
-      };
-    }
+    if (itemElements.length > 0) collectionNode.mainEntity = { '@type': 'ItemList', itemListElement: itemElements };
     const faqNode = {
       '@type': 'FAQPage',
       '@id': 'https://smarter.poker/charity#faq',
-      mainEntity: CHARITY_DIRECTORY_FAQS.map((f) => ({
-        '@type': 'Question',
-        name: f.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: f.answer,
-        },
-      })),
+      mainEntity: CHARITY_DIRECTORY_FAQS.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
     };
-    return {
-      '@context': 'https://schema.org',
-      '@graph': [collectionNode, faqNode],
-    };
+    return { '@context': 'https://schema.org', '@graph': [collectionNode, faqNode] };
   }, [initialCharityEvents]);
 
   return (
     <div style={{ background: '#060d1a', color: '#f8fafc', minHeight: '100vh' }}>
       <Head>
         <title>Charity Poker And Bar Leagues | Smarter.Poker</title>
-        <meta
-          key="description"
-          name="description"
-          content="Browse Public Charity Poker Fundraisers, Nonprofit Casino Galas, And Free Bar Poker Leagues Across All 50 States With Official State Charitable Gaming Guides And Table Sponsorships."
-        />
+        <meta key="description" name="description" content={PAGE_DESC} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link key="canonical" rel="canonical" href={CANONICAL_URL} />
         <link rel="alternate" type="text/markdown" href={`${CANONICAL_URL}?format=md`} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </Head>
-      <CharityDirectoryClient
-        initialCharityEvents={initialCharityEvents}
-        initialBarLeagues={initialBarLeagues}
-        initialStateFilter={initialStateFilter}
-      />
+      <CharityDirectoryClient initialCharityEvents={initialCharityEvents} initialBarLeagues={initialBarLeagues} initialStateFilter={initialStateFilter} />
       <div style={{ maxWidth: '1140px', margin: '0 auto', padding: '0 16px 64px' }}>
         <NextStepSessionChain
           heading="Plan & Run Your Next Charity Poker Event"

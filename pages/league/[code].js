@@ -44,13 +44,17 @@ export async function getServerSideProps({ req, res, params, query }) {
   const lang = pokerLeadEngine.normalizeGrowthLang(query?.lang);
   const wantsMd = query?.format === 'md' || String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
-  let initialLeagueTitle = initialCode.startsWith('CIRCUIT-')
-    ? `${initialCode} Regional Circuit Standings`
-    : 'Poker Season Points & Standings';
+  let initialLeagueTitle = initialCode.startsWith('CIRCUIT-') ? `${initialCode} Regional Circuit Standings` : 'Poker Season Points & Standings';
   let initialSeasonLabel = '2027 Season 1';
   let initialCircuitCode = initialCode.startsWith('CIRCUIT-') ? initialCode : '';
   let initialQualifyingSpots = 9;
   let initialStandings = [];
+  let initialCity = '';
+  let initialState = '';
+  let initialStartDate = '';
+  let initialOrganizerName = '';
+  let initialListingOrigin = '';
+  let initialOnlineWarmupClubUrl = '';
   let isSyntheticLeague = isSyntheticProbeToken(initialCode);
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -66,10 +70,14 @@ export async function getServerSideProps({ req, res, params, query }) {
         const scoped = byCircuit ? q.or(`league_code.eq.${initialCode},circuit_code.eq.${initialCode}`) : q.eq('league_code', initialCode);
         return scoped.order('season_points', { ascending: false }).order('wins_count', { ascending: false }).limit(40);
       };
+      const clockCols = 'table_code, event_title, vertical, cobrand_vendor_name, payout_structure, circuit_code, qualifying_spots, league_city, league_state, championship_date, updated_at';
       let [clockRes, standingsRes] = await Promise.all([
-        adm.from('growth_live_clocks').select('table_code, event_title, vertical, cobrand_vendor_name, payout_structure, circuit_code, qualifying_spots').or(`table_code.eq.${initialCode},circuit_code.eq.${initialCode}`).limit(1),
+        adm.from('growth_live_clocks').select(`${clockCols}, listing_origin, online_warmup_club_url`).or(`table_code.eq.${initialCode},circuit_code.eq.${initialCode}`).limit(1),
         queryStandings(`${baseCols}, claimed_at`, true),
       ]);
+      if (clockRes.error) {
+        clockRes = await adm.from('growth_live_clocks').select(clockCols).or(`table_code.eq.${initialCode},circuit_code.eq.${initialCode}`).limit(1);
+      }
       if (standingsRes.error) standingsRes = await queryStandings(baseCols, true);
       if (standingsRes.error) standingsRes = await queryStandings(legacyBaseCols, false);
       const clockRow = !clockRes.error && Array.isArray(clockRes.data) ? clockRes.data[0] : null;
@@ -77,20 +85,18 @@ export async function getServerSideProps({ req, res, params, query }) {
         if (isSyntheticGrowthRow(clockRow)) {
           isSyntheticLeague = true;
         } else {
-          if (clockRow.event_title && !initialCode.startsWith('CIRCUIT-')) {
-            initialLeagueTitle = String(clockRow.event_title);
-          }
-          const meta = Array.isArray(clockRow.payout_structure)
-            ? clockRow.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) || {}
-            : {};
+          if (clockRow.event_title && !initialCode.startsWith('CIRCUIT-')) initialLeagueTitle = String(clockRow.event_title);
+          const meta = Array.isArray(clockRow.payout_structure) ? clockRow.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true) || {} : {};
           const rawCirc = clockRow.circuit_code || meta.circuit_code;
-          if (typeof rawCirc === 'string' && rawCirc.trim()) {
-            initialCircuitCode = rawCirc.trim().toUpperCase();
-          }
+          if (typeof rawCirc === 'string' && rawCirc.trim()) initialCircuitCode = rawCirc.trim().toUpperCase();
           const rawSpots = Number(clockRow.qualifying_spots ?? meta.qualifying_spots);
-          if (Number.isFinite(rawSpots) && rawSpots > 0) {
-            initialQualifyingSpots = Math.round(rawSpots);
-          }
+          if (Number.isFinite(rawSpots) && rawSpots > 0) initialQualifyingSpots = Math.round(rawSpots);
+          initialCity = String(clockRow.league_city || meta.league_city || '').trim();
+          initialState = String(clockRow.league_state || meta.league_state || '').trim().toUpperCase();
+          initialStartDate = String(clockRow.championship_date || meta.championship_date || clockRow.updated_at || '').slice(0, 10);
+          initialOrganizerName = String(clockRow.cobrand_vendor_name || initialLeagueTitle).trim();
+          initialListingOrigin = String(clockRow.listing_origin || meta.listing_origin || '').trim();
+          initialOnlineWarmupClubUrl = String(clockRow.online_warmup_club_url || meta.online_warmup_club_url || '').trim();
         }
       }
       if (!standingsRes.error && Array.isArray(standingsRes.data)) {
@@ -116,10 +122,9 @@ export async function getServerSideProps({ req, res, params, query }) {
   }
 
   if (wantsMd && res) {
-    const md =
-      typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
-        ? pokerLeadEngine.renderGrowthPageMarkdown({ pageKey: 'league_standings', lang, leagueCode: initialCode, leagueTitle: initialLeagueTitle, standings: initialStandings })
-        : `# ${initialLeagueTitle} (${initialCode}) | Smarter.Poker\n\nCanonical URL: ${canonicalUrl}\n\n${PAGE_DESC}\n`;
+    const md = typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
+      ? pokerLeadEngine.renderGrowthPageMarkdown({ pageKey: 'league_standings', lang, leagueCode: initialCode, leagueTitle: initialLeagueTitle, standings: initialStandings })
+      : `# ${initialLeagueTitle} (${initialCode}) | Smarter.Poker\n\nCanonical URL: ${canonicalUrl}\n\n${PAGE_DESC}\n`;
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.setHeader('X-Robots-Tag', 'noindex, follow');
@@ -137,16 +142,11 @@ export async function getServerSideProps({ req, res, params, query }) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
   }
-  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings } };
+  return { props: { initialCode, initialLeagueTitle, initialSeasonLabel, initialCircuitCode, initialQualifyingSpots, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, initialListingOrigin, initialOnlineWarmupClubUrl } };
 }
 
 export default function LeagueSeasonLeaderboardPage({
-  initialCode = 'BL-SEASON',
-  initialLeagueTitle = 'Poker Season Points & Standings',
-  initialSeasonLabel = '2027 Season 1',
-  initialCircuitCode = '',
-  initialQualifyingSpots = 9,
-  initialStandings = [],
+  initialCode = 'BL-SEASON', initialLeagueTitle = 'Poker Season Points & Standings', initialSeasonLabel = '2027 Season 1', initialCircuitCode = '', initialQualifyingSpots = 9, initialStandings = [], initialCity = '', initialState = '', initialStartDate = '', initialOrganizerName = '', initialListingOrigin = '', initialOnlineWarmupClubUrl = '',
 }) {
   const canonicalUrl = `https://smarter.poker/league/${encodeURIComponent(initialCode)}`;
   const ogTitle = `${initialLeagueTitle} (${initialCode}) | Smarter.Poker Standings`;
@@ -163,18 +163,18 @@ export default function LeagueSeasonLeaderboardPage({
 
   const jsonLd = useMemo(() => {
     const base = pokerLeadEngine.buildGrowthToolJsonLd({ name: `${initialLeagueTitle} | Smarter.Poker League Standings`, description: PAGE_DESC, canonicalPath: `/league/${initialCode}`, faqs: LEAGUE_FAQS });
-    const itemList = {
-      '@type': 'ItemList',
-      name: `${initialLeagueTitle} (${initialSeasonLabel})`,
-      numberOfItems: initialStandings.length,
-      itemListElement: initialStandings.map((row, idx) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        name: `${row.playerName || row.display_name || `Player ${idx + 1}`} (${row.seasonPoints ?? row.season_points ?? 0} Pts)`,
-      })),
+    const eventNode = {
+      '@type': 'Event', name: initialLeagueTitle, startDate: /^\d{4}-\d{2}-\d{2}$/.test(initialStartDate) ? initialStartDate : '2027-01-15',
+      eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', url: canonicalUrl,
+      location: { '@type': 'Place', name: [initialCity, initialState].filter(Boolean).join(', ') || 'United States', address: { '@type': 'PostalAddress', addressLocality: initialCity || 'Local Venue', addressRegion: initialState || 'US', addressCountry: 'US' } },
+      organizer: { '@type': 'Organization', name: initialOrganizerName || initialLeagueTitle },
     };
-    return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), itemList] };
-  }, [initialCode, initialLeagueTitle, initialSeasonLabel, initialStandings]);
+    const itemList = {
+      '@type': 'ItemList', name: `${initialLeagueTitle} (${initialSeasonLabel})`, numberOfItems: initialStandings.length,
+      itemListElement: initialStandings.map((row, idx) => ({ '@type': 'ListItem', position: idx + 1, name: `${row.playerName || row.display_name || `Player ${idx + 1}`} (${row.seasonPoints ?? row.season_points ?? 0} Pts)` })),
+    };
+    return { '@context': 'https://schema.org', '@graph': [...(base['@graph'] || []), eventNode, itemList] };
+  }, [initialCode, initialLeagueTitle, initialSeasonLabel, initialStandings, initialCity, initialState, initialStartDate, initialOrganizerName, canonicalUrl]);
 
   return (
     <div style={{ minHeight: '100vh', background: '#060d1a', color: '#f8fafc', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", padding: '20px 16px 72px' }}>
@@ -195,7 +195,11 @@ export default function LeagueSeasonLeaderboardPage({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </Head>
       <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
-        <LeagueStandingsClient initialCode={initialCode} initialLeagueTitle={initialLeagueTitle} initialSeasonLabel={initialSeasonLabel} initialCircuitCode={initialCircuitCode} initialQualifyingSpots={initialQualifyingSpots} initialStandings={initialStandings} />
+        <LeagueStandingsClient
+          initialCode={initialCode} initialLeagueTitle={initialLeagueTitle} initialSeasonLabel={initialSeasonLabel}
+          initialCircuitCode={initialCircuitCode} initialQualifyingSpots={initialQualifyingSpots} initialStandings={initialStandings}
+          initialListingOrigin={initialListingOrigin} initialOnlineWarmupClubUrl={initialOnlineWarmupClubUrl}
+        />
         <FaqSection faqs={LEAGUE_FAQS} />
       </div>
     </div>
