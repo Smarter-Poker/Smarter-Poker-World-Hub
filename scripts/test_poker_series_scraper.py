@@ -2516,7 +2516,7 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
 class ReviewSourceTests(unittest.TestCase):
     def test_exact_reviewed_source_is_bound_to_current_catalog(self):
         from pnm_review_sources import reviewed_keys, REVIEWED_ROOMS
-        self.assertEqual(len(REVIEWED_ROOMS), 78)
+        self.assertEqual(len(REVIEWED_ROOMS), 88)
         vid, name, city, state, alias, town, url = REVIEWED_ROOMS[0]
         room = dict(id=vid, name=name, city=city, state=state)
         key = (url, *map(scraper._review_key, (alias, town, state)))
@@ -2537,6 +2537,18 @@ class ReviewSourceTests(unittest.TestCase):
         for row in REJECTED_ROOMS:
             self.assertRegex(row[5], r"^https://")
             self.assertGreater(len(row[6]), 20)
+        # A decision may name any source page in full; both kinds are held.
+        held = {k[0] for k in reviewed_keys([], scraper._review_key, reviewed)}
+        self.assertIn("https://chipguide.themogh.org/cg_chip2.php?id=CASFB", held)
+        self.assertEqual(len(held), len(REJECTED_ROOMS))
+        self.assertTrue(all(url.count("https://") == 1 for url in held))
+
+    def test_a_travelling_host_is_one_operator_in_every_town(self):
+        from pnm_review_sources import reviewed_keys
+        host = dict(id=3479, name="CCG Poker", city="Willowbrook", state="IL")
+        key = ("https://www.pokeratlas.com/poker-room/ccg-poker-darien",
+               *map(scraper._review_key, ("Chicago Charitable Games", "Darien", "IL")))
+        self.assertIn(key, reviewed_keys([host], scraper._review_key))
 
     def test_two_cardrooms_at_one_address_or_operator_are_never_merged(self):
         from pnm_review_sources import REVIEWED_ROOMS
