@@ -478,6 +478,28 @@ export default async function handler(req, res) {
     const normalizedValue =
       rawType === 'phone' ? (normalizePhoneE164(rawVal) || rawVal) : rawVal.toLowerCase();
 
+    // Scanner-proof GET guard (#1a): corporate mail gateways (Mimecast/SafeLinks/Proofpoint)
+    // automatically GET-prefetch footer unsubscribe links within seconds of delivery.
+    // Require an explicit form POST (or RFC 8058 List-Unsubscribe-Post) or `?confirm=1`
+    // before mutating growth_suppressions or growth_auto_outreach_queue.
+    if (req.method === 'GET' && !wantsJson && String(req.query?.confirm || '') !== '1') {
+      const confirmFormHtml = `<form method="POST" action="/api/growth/unsubscribe" style="margin:0 0 16px;">
+  <input type="hidden" name="t" value="${escapeHtml(rawToken)}" />
+  <button type="submit" style="display:inline-block;padding:11px 20px;background:#dc2626;border:1px solid #f87171;color:#f8fafc;font-size:14px;font-weight:800;cursor:pointer;">Confirm One-Click Unsubscribe</button>
+</form>`;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(
+        renderHtmlPage({
+          title: 'Confirm Unsubscribe | Smarter.Poker',
+          heading: 'Confirm Email Preferences',
+          message:
+            'Click Confirm One-Click Unsubscribe below to add your contact to our Do-Not-Contact suppression list and stop future organizer outreach.',
+          ok: true,
+          confirmFormHtml,
+        })
+      );
+    }
+
     const adm = getServiceSupabase();
     if (!adm) {
       return respondError(req, res, {

@@ -202,6 +202,277 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'live-reminders',
 ]);
 
+const PHASE13_AUTO_OUTREACH_SELECT =
+  'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, human_click_count, scanner_prefetch_count, demo_launched_at, demo_surfaces_explored, replied_at, last_error, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata, created_at, updated_at';
+
+const PHASE12_AUTO_OUTREACH_SELECT =
+  'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, replied_at, last_error, metadata, created_at, updated_at';
+
+async function resolveOwnerProtectedEmails(adm) {
+  const emails = new Set();
+  const envEmail = String(process.env.OWNER_ALERT_EMAIL || '').trim().toLowerCase();
+  if (envEmail && envEmail.includes('@')) emails.add(envEmail);
+
+  if (adm && typeof adm.from === 'function') {
+    try {
+      const { data: prof, error: profErr } = await adm
+        .from('profiles')
+        .select('id, email')
+        .eq('id', OWNER_USER_ID)
+        .maybeSingle();
+      if (!profErr && prof && typeof prof.email === 'string' && prof.email.trim()) {
+        emails.add(prof.email.trim().toLowerCase());
+      }
+    } catch {
+      /* fail-soft owner profile lookup */
+    }
+  }
+
+  if (typeof adm?.auth?.admin?.getUserById === 'function') {
+    try {
+      const authRes = await adm.auth.admin.getUserById(OWNER_USER_ID);
+      const authUser = authRes?.data?.user || authRes?.user || null;
+      if (typeof authUser?.email === 'string' && authUser.email.trim()) {
+        emails.add(authUser.email.trim().toLowerCase());
+      }
+    } catch {
+      /* fail-soft auth admin lookup */
+    }
+  }
+
+  return emails;
+}
+
+async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' } = {}) {
+  const enabled = process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1';
+  const emptyStats = {
+    enabled,
+    totalUnclaimedVenuesWithWebsite: 0,
+    totalUnclaimedVenuesMissingWebsite: 0,
+    venuesCrawledCount: 0,
+    venuesEmailsBackfilledCount: 0,
+    venuesWithEmailCount: 0,
+    seriesCrawledCount: 0,
+    queuedCount: 0,
+    touch1SentCount: 0,
+    touch2SentCount: 0,
+    humanClickedRowsCount: 0,
+    totalHumanClicks: 0,
+    totalScannerPrefetches: 0,
+    demoLaunchedCount: 0,
+    repliedCount: 0,
+    bouncedCount: 0,
+    unsubscribedCount: 0,
+    fallbackRotatedCount: 0,
+  };
+
+  if (!adm || typeof adm.from !== 'function') {
+    return { stats: emptyStats, items: [] };
+  }
+
+  const buildQueueQuery = (cols) => {
+    let q = adm.from('growth_auto_outreach_queue').select(cols);
+    if (verticalFilter && ALLOWED_VERTICALS.includes(verticalFilter)) {
+      q = q.eq('vertical', verticalFilter);
+    }
+    return q.order('updated_at', { ascending: false }).limit(120);
+  };
+
+  const loadQueueRows = async () => {
+    try {
+      const res13 = await buildQueueQuery(PHASE13_AUTO_OUTREACH_SELECT);
+      if (!res13?.error && Array.isArray(res13?.data)) {
+        return res13;
+      }
+    } catch {
+      /* fallback to Phase 12 base columns */
+    }
+    try {
+      const res12 = await buildQueueQuery(PHASE12_AUTO_OUTREACH_SELECT);
+      if (!res12?.error && Array.isArray(res12?.data)) {
+        return res12;
+      }
+    } catch {
+      /* fail-open queue read */
+    }
+    return { data: [], error: null };
+  };
+
+  try {
+    const [
+      autoQueueRes,
+      unclaimedWithWebRes,
+      unclaimedMissingWebRes,
+      venuesCrawledRes,
+      venuesEmailsBackfilledRes,
+      venuesEmailRes,
+      seriesCrawledRes,
+    ] = await Promise.all([
+      loadQueueRows(),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_venues')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_active', true)
+            .eq('commander_enabled', false)
+            .eq('is_claimed', false)
+            .not('website', 'is', null)
+            .neq('id', 1996)
+        )
+        .catch(() => ({ count: 0 })),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_venues')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_active', true)
+            .eq('commander_enabled', false)
+            .eq('is_claimed', false)
+            .is('website', null)
+            .neq('id', 1996)
+        )
+        .catch(() => ({ count: 0 })),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_venues')
+            .select('id', { count: 'exact', head: true })
+            .not('last_outreach_crawled_at', 'is', null)
+        )
+        .catch(() => ({ count: 0 })),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_venues')
+            .select('id', { count: 'exact', head: true })
+            .like('outreach_email_source', 'auto_crawler:%')
+        )
+        .catch(() => ({ count: 0 })),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_venues')
+            .select('id', { count: 'exact', head: true })
+            .not('email', 'is', null)
+        )
+        .catch(() => ({ count: 0 })),
+      Promise.resolve()
+        .then(() =>
+          adm
+            .from('poker_series')
+            .select('id', { count: 'exact', head: true })
+            .not('last_outreach_crawled_at', 'is', null)
+        )
+        .catch(() => ({ count: 0 })),
+    ]);
+
+    const rawList = Array.isArray(autoQueueRes?.data) ? autoQueueRes.data : [];
+    let queuedCount = 0;
+    let touch1SentCount = 0;
+    let touch2SentCount = 0;
+    let humanClickedRowsCount = 0;
+    let totalHumanClicks = 0;
+    let totalScannerPrefetches = 0;
+    let demoLaunchedCount = 0;
+    let repliedCount = 0;
+    let bouncedCount = 0;
+    let unsubscribedCount = 0;
+    let fallbackRotatedCount = 0;
+
+    const items = rawList.map((r) => {
+      const hasExplicitHumanClicks =
+        r?.human_click_count !== undefined && r?.human_click_count !== null;
+      const humanClickCount = hasExplicitHumanClicks
+        ? Math.max(0, Number(r.human_click_count) || 0)
+        : Math.max(0, Number(r?.click_count) || 0);
+      const scannerPrefetchCount = Math.max(0, Number(r?.scanner_prefetch_count) || 0);
+      const alternateEmails = Array.isArray(r?.alternate_emails)
+        ? r.alternate_emails.filter((e) => typeof e === 'string' && e.trim())
+        : [];
+      const demoSurfacesExplored = Array.isArray(r?.demo_surfaces_explored)
+        ? r.demo_surfaces_explored.filter((s) => typeof s === 'string' && s.trim())
+        : [];
+      const emailStr = typeof r?.prospect_email === 'string' ? r.prospect_email.trim() : '';
+      const recipientDomain =
+        r?.recipient_domain ||
+        (emailStr.includes('@') ? emailStr.split('@')[1].toLowerCase() : null);
+      const fallbackAttempted = Boolean(r?.fallback_attempted);
+      const status = String(r?.outreach_status || 'queued');
+      const touchCount = Math.max(0, Number(r?.touch_count) || 0);
+
+      if (status === 'queued') queuedCount += 1;
+      if (
+        touchCount >= 1 ||
+        Boolean(r?.touch1_sent_at) ||
+        ['touch1_sent', 'touch2_sent', 'clicked', 'replied', 'claimed', 'converted'].includes(status)
+      ) {
+        touch1SentCount += 1;
+      }
+      if (touchCount >= 2 || Boolean(r?.touch2_sent_at) || status === 'touch2_sent') {
+        touch2SentCount += 1;
+      }
+      if (
+        humanClickCount > 0 ||
+        (!hasExplicitHumanClicks && (Boolean(r?.first_clicked_at) || status === 'clicked'))
+      ) {
+        humanClickedRowsCount += 1;
+      }
+      totalHumanClicks += humanClickCount;
+      totalScannerPrefetches += scannerPrefetchCount;
+      if (Boolean(r?.demo_launched_at) || demoSurfacesExplored.length > 0) {
+        demoLaunchedCount += 1;
+      }
+      if (Boolean(r?.replied_at) || status === 'replied') {
+        repliedCount += 1;
+      }
+      if (status === 'bounced') bouncedCount += 1;
+      if (status === 'unsubscribed') unsubscribedCount += 1;
+      if (fallbackAttempted) fallbackRotatedCount += 1;
+
+      return {
+        ...r,
+        outreach_status: status,
+        touch_count: touchCount,
+        human_click_count: humanClickCount,
+        scanner_prefetch_count: scannerPrefetchCount,
+        demo_surfaces_explored: demoSurfacesExplored,
+        alternate_emails: alternateEmails,
+        fallback_attempted: fallbackAttempted,
+        mx_verified_at: r?.mx_verified_at || null,
+        demo_launched_at: r?.demo_launched_at || null,
+        recipient_domain: recipientDomain,
+      };
+    });
+
+    return {
+      stats: {
+        enabled,
+        totalUnclaimedVenuesWithWebsite: Math.max(0, Number(unclaimedWithWebRes?.count || 0)),
+        totalUnclaimedVenuesMissingWebsite: Math.max(0, Number(unclaimedMissingWebRes?.count || 0)),
+        venuesCrawledCount: Math.max(0, Number(venuesCrawledRes?.count || 0)),
+        venuesEmailsBackfilledCount: Math.max(0, Number(venuesEmailsBackfilledRes?.count || 0)),
+        venuesWithEmailCount: Math.max(0, Number(venuesEmailRes?.count || 0)),
+        seriesCrawledCount: Math.max(0, Number(seriesCrawledRes?.count || 0)),
+        queuedCount,
+        touch1SentCount,
+        touch2SentCount,
+        humanClickedRowsCount,
+        totalHumanClicks,
+        totalScannerPrefetches,
+        demoLaunchedCount,
+        repliedCount,
+        bouncedCount,
+        unsubscribedCount,
+        fallbackRotatedCount,
+      },
+      items,
+    };
+  } catch {
+    return { stats: emptyStats, items: [] };
+  }
+}
+
 function buildAttributionMatrix(capturedRows = []) {
   const reelsMap = new Map();
   for (const spec of REEL_KEYWORD_MATRIX_SPECS) {
@@ -1617,59 +1888,22 @@ async function handler(req, res) {
         byPlatform: cohortAttributionByPlatform,
       };
 
-      // Phase 12: Load Autonomous Scraper & Zero-Human-Intervention Auto-Outreach Telemetry
-      let autonomousPipeline = {
-        enabled: process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1',
-        totalQueuedOrSent: 0,
-        queuedCount: 0,
-        touch1SentCount: 0,
-        touch2SentCount: 0,
-        clickedCount: 0,
-        repliedCount: 0,
-        venuesCrawledCount: 0,
-        venuesWithEmailCount: 0,
-        recentItems: [],
+      // Phase 12 & Phase 13: Load Autonomous Scraper & Zero-Human-Intervention Auto-Outreach Telemetry
+      const autoOutreachPipeline = await loadAutonomousOutreachPipelineSummary(adm, {
+        verticalFilter: filterLogicalVert || '',
+      });
+      const autonomousPipeline = {
+        enabled: autoOutreachPipeline.stats.enabled,
+        totalQueuedOrSent: autoOutreachPipeline.items.length,
+        queuedCount: autoOutreachPipeline.stats.queuedCount,
+        touch1SentCount: autoOutreachPipeline.stats.touch1SentCount,
+        touch2SentCount: autoOutreachPipeline.stats.touch2SentCount,
+        clickedCount: autoOutreachPipeline.stats.humanClickedRowsCount,
+        repliedCount: autoOutreachPipeline.stats.repliedCount,
+        venuesCrawledCount: autoOutreachPipeline.stats.venuesCrawledCount,
+        venuesWithEmailCount: autoOutreachPipeline.stats.venuesWithEmailCount,
+        recentItems: autoOutreachPipeline.items.slice(0, 25),
       };
-      try {
-        const [autoQueueRes, venuesCrawledRes, venuesEmailRes] = await Promise.all([
-          Promise.resolve(
-            adm
-              .from('growth_auto_outreach_queue')
-              .select(
-                'id, prospect_email, organization_name, vertical, source_type, website_url, city, state, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, first_clicked_at, click_count, replied_at, created_at, updated_at'
-              )
-              .order('updated_at', { ascending: false })
-              .limit(120)
-          ).catch(() => ({ data: [] })),
-          Promise.resolve(
-            adm
-              .from('poker_venues')
-              .select('id', { count: 'exact', head: true })
-              .not('last_outreach_crawled_at', 'is', null)
-          ).catch(() => ({ count: 0 })),
-          Promise.resolve(
-            adm
-              .from('poker_venues')
-              .select('id', { count: 'exact', head: true })
-              .not('email', 'is', null)
-          ).catch(() => ({ count: 0 })),
-        ]);
-        const qList = Array.isArray(autoQueueRes?.data) ? autoQueueRes.data : [];
-        autonomousPipeline = {
-          enabled: process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1',
-          totalQueuedOrSent: qList.length,
-          queuedCount: qList.filter((r) => r.outreach_status === 'queued').length,
-          touch1SentCount: qList.filter((r) => r.touch_count >= 1).length,
-          touch2SentCount: qList.filter((r) => r.touch_count >= 2).length,
-          clickedCount: qList.filter((r) => Boolean(r.first_clicked_at) || r.outreach_status === 'clicked').length,
-          repliedCount: qList.filter((r) => Boolean(r.replied_at) || r.outreach_status === 'replied').length,
-          venuesCrawledCount: Number(venuesCrawledRes?.count || 0),
-          venuesWithEmailCount: Number(venuesEmailRes?.count || 0),
-          recentItems: qList.slice(0, 25),
-        };
-      } catch {
-        /* fail-open autonomous telemetry */
-      }
 
       return res.status(200).json({
         ok: true,
@@ -1681,6 +1915,7 @@ async function handler(req, res) {
         b2bOpportunities,
         unifiedB2BPipeline,
         autonomousPipeline,
+        autoOutreachPipeline,
         cronHealth,
         cronHealthByJob,
         harvesterTelemetry,
@@ -1861,6 +2096,170 @@ async function handler(req, res) {
           dryRun,
           scrape,
           outreach,
+        });
+      }
+
+      if (body.action === 'update_auto_outreach_item') {
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) {
+          return res
+            .status(mfaGate.status || 403)
+            .json(mfaGate.body || { error: 'Second Factor Required.' });
+        }
+        const queueId = String(body.queueId || body.id || '').trim();
+        if (!UUID_RE.test(queueId)) {
+          return res.status(400).json({ error: 'Valid queueId UUID Is Required.' });
+        }
+        const subAction = String(body.subAction || '').trim().toLowerCase();
+        const allowedSubActions = new Set([
+          'pause',
+          'requeue',
+          'rotate_alternate',
+          'suppress',
+        ]);
+        if (!allowedSubActions.has(subAction)) {
+          return res.status(400).json({
+            error: 'Valid subAction (pause, requeue, rotate_alternate, suppress) Is Required.',
+          });
+        }
+
+        let qRow = null;
+        try {
+          const { data: qRows, error: qErr } = await adm
+            .from('growth_auto_outreach_queue')
+            .select(
+              'id, prospect_email, alternate_emails, fallback_attempted, captured_lead_id, outreach_status, touch_count, recipient_domain'
+            )
+            .eq('id', queueId)
+            .limit(1);
+          if (!qErr) {
+            qRow = Array.isArray(qRows) ? qRows[0] || null : qRows || null;
+          }
+        } catch {
+          /* fallback below */
+        }
+        if (!qRow) {
+          const { data: qFallback, error: qFbErr } = await adm
+            .from('growth_auto_outreach_queue')
+            .select('id, prospect_email, captured_lead_id, outreach_status, touch_count')
+            .eq('id', queueId)
+            .limit(1);
+          if (qFbErr) {
+            return res
+              .status(500)
+              .json({ error: 'Failed To Load Autonomous Outreach Queue Item.' });
+          }
+          qRow = Array.isArray(qFallback) ? qFallback[0] || null : qFallback || null;
+        }
+        if (!qRow) {
+          return res.status(404).json({ error: 'Autonomous Outreach Queue Item Not Found.' });
+        }
+
+        const nowIso = new Date().toISOString();
+        let patch = { updated_at: nowIso };
+        let ownerProtected = false;
+
+        if (subAction === 'pause') {
+          patch = {
+            outreach_status: 'skipped',
+            next_touch_after: null,
+            last_error: 'operator_paused',
+            updated_at: nowIso,
+          };
+        } else if (subAction === 'requeue') {
+          patch = {
+            outreach_status: 'queued',
+            touch_count: 0,
+            next_touch_after: null,
+            last_error: null,
+            updated_at: nowIso,
+          };
+        } else if (subAction === 'rotate_alternate') {
+          const currentEmail = String(qRow.prospect_email || '').trim().toLowerCase();
+          const rawAlts = Array.isArray(qRow.alternate_emails) ? qRow.alternate_emails : [];
+          const cleanedAlts = rawAlts
+            .map((e) => String(e || '').trim().toLowerCase())
+            .filter((e) => e && e.includes('@') && e !== currentEmail);
+          if (cleanedAlts.length === 0) {
+            return res.status(400).json({
+              error: 'No Alternate Inbox Available For This Prospect.',
+            });
+          }
+          const nextEmail = cleanedAlts[0];
+          const remainingAlts = cleanedAlts.slice(1);
+          const nextDomain = nextEmail.split('@')[1] || null;
+          patch = {
+            prospect_email: nextEmail,
+            alternate_emails: remainingAlts,
+            recipient_domain: nextDomain,
+            fallback_attempted: true,
+            outreach_status: 'queued',
+            touch_count: 0,
+            next_touch_after: null,
+            last_error: null,
+            updated_at: nowIso,
+          };
+        } else if (subAction === 'suppress') {
+          const normEmail = String(qRow.prospect_email || '').trim().toLowerCase();
+          const ownerEmails = await resolveOwnerProtectedEmails(adm);
+          if (normEmail && ownerEmails.has(normEmail)) {
+            ownerProtected = true;
+          }
+          if (!ownerProtected && qRow.captured_lead_id) {
+            try {
+              const { data: capRow, error: capErr } = await adm
+                .from('growth_captured_leads')
+                .select('id, converted_user_id')
+                .eq('id', qRow.captured_lead_id)
+                .maybeSingle();
+              if (!capErr && String(capRow?.converted_user_id || '') === OWNER_USER_ID) {
+                ownerProtected = true;
+              }
+            } catch {
+              /* fail-soft captured lead owner check */
+            }
+          }
+          if (normEmail && normEmail.includes('@') && !ownerProtected) {
+            const { data: sData, error: sErr } = await adm
+              .from('growth_suppressions')
+              .upsert(
+                {
+                  suppression_type: 'email',
+                  normalized_value: normEmail,
+                  reason: 'admin_crm_suppress',
+                },
+                { onConflict: 'suppression_type,normalized_value' }
+              )
+              .select('id');
+            if (sErr) void sData;
+          }
+          patch = {
+            outreach_status: 'unsubscribed',
+            next_touch_after: null,
+            updated_at: nowIso,
+          };
+        }
+
+        const { data: updatedRows, error: updErr } = await adm
+          .from('growth_auto_outreach_queue')
+          .update(patch)
+          .eq('id', queueId)
+          .select('*')
+          .limit(1);
+        const updatedItem = Array.isArray(updatedRows) ? updatedRows[0] : updatedRows;
+        if (updErr || !updatedItem) {
+          return res
+            .status(500)
+            .json({ error: 'Failed To Update Autonomous Outreach Queue Item.' });
+        }
+
+        return res.status(200).json({
+          ok: true,
+          action: 'update_auto_outreach_item',
+          queueId,
+          subAction,
+          ...(subAction === 'suppress' ? { ownerProtected, suppressed: !ownerProtected } : {}),
+          item: updatedItem,
         });
       }
 

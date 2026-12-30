@@ -4130,3 +4130,542 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
   }
 });
 
+test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubscribe/Clicks, DNS MX + Null-MX, PR-Agency/Placeholder Filters, Role-Inbox Ranking + Bounce Fallback, Missing-Website Resolver, poker_series + ProPublica + Creator Pipelines, 1-Domain/24h Founder Pacer, Auto-Heal, Inbound Reply Classifier, Demo Attribution, Admin Autonomous Outreach Tab & Directory Player Flywheel', async () => {
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const receipt = await import('../src/lib/growth/growthReceiptDelivery.server.mjs');
+
+  // 1. Placeholder & External PR/Ad Agency Domain Filter (#2)
+  assert.equal(
+    scraper.isEligibleScrapedOutreachEmail('info@website.com', { pageHost: 'bulletscardclub.com', sourceMethod: 'mailto' }),
+    false,
+    'Template placeholder info@website.com must be rejected'
+  );
+  assert.equal(
+    scraper.isEligibleScrapedOutreachEmail('jgoldman@golin.com', { pageHost: 'hardrockcasinocincinnati.com', sourceMethod: 'mailto' }),
+    false,
+    'External PR agency golin.com on a casino site must be rejected'
+  );
+  assert.equal(
+    scraper.isEligibleScrapedOutreachEmail('winstar@ldww.co', { pageHost: 'winstar.com', sourceMethod: 'mailto' }),
+    false,
+    'External PR agency ldww.co on a casino site must be rejected'
+  );
+
+  // 2. Pre-Send DNS MX + RFC 7505 Null-MX + NXDOMAIN Verifier (#2)
+  const validMx = await scraper.verifyEmailDomainMxRecords('poker@lonestarcardroom.com', {
+    dnsResolver: {
+      resolveMx: async () => [{ exchange: 'mx1.lonestarcardroom.com', priority: 10 }],
+      resolve4: async () => ['198.51.100.10'],
+    },
+  });
+  assert.equal(validMx.valid, true);
+  assert.equal(validMx.reason, 'mx_verified');
+
+  const nullMx = await scraper.verifyEmailDomainMxRecords('info@parkedcardroom.com', {
+    dnsResolver: {
+      resolveMx: async () => [{ exchange: '.', priority: 0 }],
+      resolve4: async () => ['198.51.100.11'],
+    },
+  });
+  assert.equal(nullMx.valid, false);
+  assert.equal(nullMx.reason, 'null_mx');
+
+  const nxDomain = await scraper.verifyEmailDomainMxRecords('info@deadcardroom404.com', {
+    dnsResolver: {
+      resolveMx: async () => {
+        const err = new Error('queryMx ENOTFOUND deadcardroom404.com');
+        err.code = 'ENOTFOUND';
+        throw err;
+      },
+      resolve4: async () => [],
+    },
+  });
+  assert.equal(nxDomain.valid, false);
+  assert.equal(nxDomain.reason, 'nxdomain');
+
+  // 3. Role-Inbox Ranking (poker@ / info@ > marketing@) + Multi-Channel Extraction (#6, #16)
+  const multiHtml = `
+    <html><body>
+      <a href="mailto:marketing@northernquest.com">Marketing</a>
+      <a href="mailto:info@northernquest.com">General Desk</a>
+      <a href="mailto:poker@northernquest.com">Poker Room</a>
+      <a href="https://www.facebook.com/NorthernQuestPoker">Facebook</a>
+      <a href="https://www.instagram.com/northernquestpoker/">Instagram</a>
+      <form action="/contact-submit"><input name="msg" /></form>
+      <a href="tel:+15092427000">(509) 242-7000</a>
+    </body></html>
+  `;
+  const extracted = scraper.extractContactsFromOrgHtml(multiHtml, 'https://northernquest.com/contact');
+  assert.equal(extracted.primaryEmail, 'poker@northernquest.com', 'poker@ must outrank info@ and marketing@');
+  assert.equal(extracted.emails[1], 'info@northernquest.com', 'info@ must outrank marketing@');
+  assert.equal(extracted.emails[2], 'marketing@northernquest.com');
+  assert.match(String(extracted.facebookUrl || ''), /facebook\.com\/NorthernQuestPoker/);
+  assert.match(String(extracted.instagramUrl || ''), /instagram\.com\/northernquestpoker/);
+  assert.match(String(extracted.contactFormUrl || ''), /northernquest\.com\/contact/);
+  assert.equal(extracted.phoneE164, '+15092427000');
+
+  // 4. Scanner-Proof GET Unsubscribe Confirmation vs Instant RFC 8058 POST (#1a)
+  const { createRouteContext, loadModule } = await import('./helpers/api-route-vm.mjs');
+  const p13Tables = {
+    growth_suppressions: [],
+    growth_auto_outreach_queue: [
+      {
+        id: 'aaaaaaaa-bbbb-4ccc-8ddd-111111111111',
+        dedupe_key: 'email:info@hon-dah.com',
+        tracking_token: 'ao_1111222233334444555566667777',
+        prospect_email: 'info@hon-dah.com',
+        prospect_name: 'Hon-Dah Casino',
+        organization_name: 'Hon-Dah Casino',
+        vertical: 'poker_clubs',
+        source_type: 'poker_venue_website',
+        venue_id: 1855,
+        city: 'Pinetop',
+        state: 'AZ',
+        prebuilt_asset_url: 'https://smarter.poker/start/poker-club?demo=jaqk&org=Hon-Dah+Casino',
+        demo_url: 'https://smarter.poker/commander/demo',
+        outreach_status: 'touch1_sent',
+        touch_count: 1,
+        touch1_sent_at: new Date(Date.now() - 5000).toISOString(), // 5s ago!
+        click_count: 0,
+        human_click_count: 0,
+        scanner_prefetch_count: 0,
+        demo_launched_at: null,
+        demo_surfaces_explored: [],
+        alternate_emails: ['poker@hon-dah.com'],
+        fallback_attempted: false,
+        recipient_domain: 'hon-dah.com',
+        metadata: { venueSlug: 'hon-dah-casino', pokerTables: 8 },
+        updated_at: new Date(Date.now() - 5000).toISOString(),
+      },
+    ],
+    growth_captured_leads: [
+      {
+        id: 'cccccccc-dddd-4eee-8fff-222222222222',
+        table_code: 'PC-HONDA1',
+        vertical: 'poker_clubs',
+        email: 'info@hon-dah.com',
+        contact_key: 'email:info@hon-dah.com',
+        display_name: 'Hon-Dah Casino',
+        organization_name: 'Hon-Dah Casino',
+        triage_status: 'contacted',
+        bounce_count: 0,
+        tool_config: {},
+      },
+    ],
+    profiles: [],
+    notifications: [],
+    poker_venues: [
+      {
+        id: 5001,
+        name: 'shuffle512austinCardHouse',
+        slug: 'shuffle-512-austin',
+        city: 'Austin',
+        state: 'TX',
+        website: null,
+        email: null,
+        venue_type: 'poker_club',
+        is_active: true,
+        commander_enabled: false,
+        is_claimed: false,
+        is_suppressed: false,
+        website_discovery_attempted_at: null,
+      },
+    ],
+    poker_series: [
+      {
+        id: 701,
+        series_uid: 'lonestar-winter-2027',
+        series_name: 'Lone Star Winter Poker Classic',
+        tour: 'Independent',
+        venue_name: 'Lone Star Social Club',
+        venue_id: 4101,
+        city: 'Houston',
+        state: 'TX',
+        start_date: '2027-01-15',
+        end_date: '2027-01-25',
+        website: 'https://lonestarwinterclassic.com',
+        source_url: null,
+        is_suppressed: false,
+        last_outreach_crawled_at: null,
+        contact_email: null,
+      },
+    ],
+  };
+
+  function makeP13Sb() {
+    const chain = (tableName) => {
+      const filters = [];
+      let pendingIns = null;
+      let pendingUpd = null;
+      let pendingDel = false;
+      let headCount = false;
+      const run = () => {
+        const tbl = p13Tables[tableName] || [];
+        if (pendingIns) {
+          const arr = Array.isArray(pendingIns.rows) ? pendingIns.rows : [pendingIns.rows];
+          const out = [];
+          for (const item of arr) {
+            if (pendingIns.conflict) {
+              const keys = pendingIns.conflict.split(',').map((k) => k.trim());
+              const found = tbl.find((r) => keys.every((k) => r[k] === item[k]));
+              if (found) {
+                if (!pendingIns.ignoreDuplicates) Object.assign(found, item);
+                out.push(found);
+                continue;
+              }
+            }
+            const created = { id: item.id || `id_${tbl.length + 1}`, ...item };
+            tbl.push(created);
+            out.push(created);
+          }
+          return { data: out, error: null, count: out.length };
+        }
+        const matched = tbl.filter((r) => filters.every((f) => f(r)));
+        if (pendingDel) {
+          for (const m of matched) {
+            const idx = tbl.indexOf(m);
+            if (idx >= 0) tbl.splice(idx, 1);
+          }
+          return { data: matched, error: null, count: matched.length };
+        }
+        if (pendingUpd) {
+          for (const m of matched) Object.assign(m, pendingUpd);
+          return { data: matched, error: null, count: matched.length };
+        }
+        return { data: headCount ? null : matched, error: null, count: matched.length };
+      };
+      const api = {
+        select(_cols, opts) {
+          if (opts?.head) headCount = true;
+          return api;
+        },
+        insert(rows) {
+          pendingIns = { rows };
+          return api;
+        },
+        upsert(rows, opts = {}) {
+          pendingIns = { rows, conflict: opts.onConflict, ignoreDuplicates: opts.ignoreDuplicates };
+          return api;
+        },
+        update(patch) {
+          pendingUpd = patch;
+          return api;
+        },
+        delete() {
+          pendingDel = true;
+          return api;
+        },
+        eq(col, val) {
+          filters.push((r) => r[col] === val);
+          return api;
+        },
+        neq(col, val) {
+          filters.push((r) => r[col] !== val);
+          return api;
+        },
+        ilike(col, pat) {
+          const clean = String(pat || '').replace(/%/g, '').replace(/\\(.)/g, '$1').toLowerCase();
+          filters.push((r) => String(r[col] || '').toLowerCase().includes(clean));
+          return api;
+        },
+        is(col, val) {
+          filters.push((r) => (val === null ? r[col] == null : r[col] === val));
+          return api;
+        },
+        not(col, op, val) {
+          if (op === 'is' && val === null) filters.push((r) => r[col] != null);
+          return api;
+        },
+        in(col, vals) {
+          filters.push((r) => Array.isArray(vals) && vals.includes(r[col]));
+          return api;
+        },
+        gte(col, val) {
+          filters.push((r) => r[col] != null && String(r[col]) >= String(val));
+          return api;
+        },
+        lte(col, val) {
+          filters.push((r) => r[col] != null && String(r[col]) <= String(val));
+          return api;
+        },
+        gt(col, val) {
+          filters.push((r) => Number(r[col] || 0) > Number(val));
+          return api;
+        },
+        order() {
+          return api;
+        },
+        limit() {
+          return api;
+        },
+        maybeSingle() {
+          const res = run();
+          return Promise.resolve({ data: Array.isArray(res.data) ? res.data[0] || null : res.data, error: null });
+        },
+        then(resolve, reject) {
+          return Promise.resolve(run()).then(resolve, reject);
+        },
+      };
+      return api;
+    };
+    return { from: (t) => chain(t) };
+  }
+
+  const p13Sb = makeP13Sb();
+  const unsubToken = tokens.issueGrowthUnsubscribeToken('email:info@hon-dah.com');
+  const unsubMod = await loadModule(
+    'pages/api/growth/unsubscribe.js',
+    {
+      apiSupabase: { getServiceSupabase: () => p13Sb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+    },
+    createRouteContext()
+  );
+  const unsubRoute = unsubMod.namespace.default;
+
+  // Scanner GET /api/growth/unsubscribe?t=... renders HTML form WITHOUT unsubscribing!
+  let getUnsubBody = '';
+  let getUnsubStatus = 0;
+  await unsubRoute(
+    { method: 'GET', headers: { accept: 'text/html' }, query: { t: unsubToken } },
+    {
+      setHeader() {},
+      status(c) {
+        getUnsubStatus = c;
+        return this;
+      },
+      send(b) {
+        getUnsubBody = String(b || '');
+        return this;
+      },
+      json(b) {
+        getUnsubBody = JSON.stringify(b);
+        return this;
+      },
+    }
+  );
+  assert.equal(getUnsubStatus, 200);
+  assert.match(getUnsubBody, /<form[^>]+method="POST"/i, 'Scanner GET must render POST confirmation form');
+  assert.equal(p13Tables.growth_suppressions.length, 0, 'Scanner GET must NOT write growth_suppressions');
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].outreach_status, 'touch1_sent');
+
+  // 5. Mail-Scanner Pre-Fetch vs Verified Human Click + Demo Engagement Beacon (#1b, #5a)
+  const captureMod = await loadModule(
+    'pages/api/growth/capture.js',
+    {
+      apiSupabase: { getServiceSupabase: () => p13Sb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      'growthReceiptDelivery.server': receipt,
+      'growthEventLifecycle.server': lifecycle,
+      indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+    },
+    createRouteContext()
+  );
+  const captureRoute = captureMod.namespace.default;
+
+  // Proofpoint scanner hit increments scanner_prefetch_count ONLY
+  await captureRoute(
+    {
+      method: 'GET',
+      headers: { 'user-agent': 'Mozilla/5.0 Proofpoint URLDefense/3.0', 'x-forwarded-for': '198.51.100.40' },
+      query: { outreach: 'ao_1111222233334444555566667777', dest: '/commander/demo' },
+    },
+    { setHeader() {}, writeHead() {}, end() {}, status() { return this; }, json() { return this; } }
+  );
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].scanner_prefetch_count, 1);
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].human_click_count, 0);
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].outreach_status, 'touch1_sent');
+
+  // Real human browser click (with Accept-Language & after scanner window) promotes to 'clicked' + sets cookie
+  p13Tables.growth_auto_outreach_queue[0].touch1_sent_at = '2026-12-30T18:00:00.000Z';
+  const setCookies = [];
+  await captureRoute(
+    {
+      method: 'GET',
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15',
+        'accept-language': 'en-US,en;q=0.9',
+        'x-forwarded-for': '198.51.100.41',
+      },
+      query: { outreach: 'ao_1111222233334444555566667777', dest: '/commander/demo' },
+    },
+    {
+      setHeader(k, v) {
+        if (String(k).toLowerCase() === 'set-cookie') setCookies.push(String(v));
+      },
+      writeHead() {},
+      end() {},
+      status() { return this; },
+      json() { return this; },
+    }
+  );
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].human_click_count, 1);
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].outreach_status, 'clicked');
+  assert.equal(setCookies.some((c) => c.includes('sp_jaqk_outreach=ao_1111222233334444555566667777')), true);
+
+  // Prospect Demo Engagement Beacon (`record_demo_engagement`)
+  let demoResPayload = null;
+  await captureRoute(
+    {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.51.100.41' },
+      body: {
+        action: 'record_demo_engagement',
+        outreachToken: 'ao_1111222233334444555566667777',
+        surface: 'tournaments',
+      },
+    },
+    {
+      setHeader() {},
+      status() { return this; },
+      json(b) { demoResPayload = b; return this; },
+    }
+  );
+  assert.equal(demoResPayload?.ok, true);
+  assert.equal(demoResPayload?.isFirstDemoLaunch, true);
+  assert.deepEqual([...(demoResPayload?.surfacesExplored || [])], ['tournaments']);
+  assert.equal(demoResPayload?.prefill?.organizationName, 'Hon-Dah Casino');
+  assert.equal(Boolean(p13Tables.growth_auto_outreach_queue[0].demo_launched_at), true);
+
+  // 6. Auto-Heal False Scanner Unsubscribes (#15) & 6-Segment Founder Email Copy (#14)
+  p13Tables.growth_auto_outreach_queue.push({
+    id: 'ffffffff-1111-4222-8333-444444444444',
+    dedupe_key: 'email:info@falseunsubclub.com',
+    tracking_token: 'ao_9999888877776666555544443333',
+    prospect_email: 'info@falseunsubclub.com',
+    prospect_name: 'False Unsub Club',
+    organization_name: 'False Unsub Club',
+    vertical: 'poker_clubs',
+    source_type: 'poker_venue_website',
+    outreach_status: 'unsubscribed',
+    touch_count: 1,
+    touch1_sent_at: '2026-12-30T20:42:16.000Z',
+    first_clicked_at: '2026-12-30T20:42:34.000Z',
+    updated_at: '2026-12-30T20:42:35.000Z', // 19s after send!
+    click_count: 2,
+    human_click_count: 0,
+    scanner_prefetch_count: 0,
+  });
+  p13Tables.growth_suppressions.push({
+    id: 'sup_false_1',
+    suppression_type: 'email',
+    normalized_value: 'info@falseunsubclub.com',
+    reason: 'user_one_click_unsubscribe',
+  });
+  const healRes = await lifecycle.healScannerTriggeredFalseUnsubscribes(p13Sb);
+  assert.equal(healRes.healedCount >= 1 || healRes >= 1, true);
+  const healedRow = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
+  assert.equal(healedRow.outreach_status, 'touch1_sent');
+  assert.equal(p13Tables.growth_suppressions.length, 0);
+
+  const seriesMail = lifecycle.buildAutonomousProspectOutreachEmail(
+    {
+      tracking_token: 'ao_1234567890abcdef1234567890ab',
+      prospect_email: 'td@lonestarwinterclassic.com',
+      organization_name: 'Lone Star Winter Poker Classic',
+      vertical: 'poker_clubs',
+      source_type: 'poker_series_website',
+      metadata: { venueType: 'series', seriesName: 'Lone Star Winter Poker Classic' },
+    },
+    { touchNumber: 1, unsubUrl: 'https://smarter.poker/api/growth/unsubscribe?t=test' }
+  );
+  assert.match(seriesMail.html, /outreach%3Dao_1234567890abcdef1234567890ab|outreach=ao_1234567890abcdef1234567890ab/);
+  assert.match(seriesMail.html, /One-Click Unsubscribe/);
+
+  // 7. Missing-Website Venue Resolver (#3) & Upcoming Poker Series Crawler (#9)
+  const fakeDiscoveryFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('bing.com/search') && u.includes('shuffle512austinCardHouse')) {
+      return new Response(
+        '<rss><channel><item><title>shuffle512austinCardHouse Austin TX Poker Club</title><link>https://shuffle512austin.com/poker</link></item></channel></rss>',
+        { status: 200, headers: { 'content-type': 'application/rss+xml' } }
+      );
+    }
+    if (u.startsWith('https://shuffle512austin.com')) {
+      return new Response('<html><title>shuffle512austinCardHouse Austin TX</title><body>Poker Club</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    if (u.startsWith('https://lonestarwinterclassic.com')) {
+      return new Response('<html><body><a href="mailto:td@lonestarwinterclassic.com">Email TD</a></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  const resolvedWebsites = await scraper.resolveMissingPokerVenueWebsites(p13Sb, {
+    fetchImpl: fakeDiscoveryFetch,
+  });
+  assert.equal(resolvedWebsites.resolvedCount, 1);
+  assert.match(String(p13Tables.poker_venues[0].website || ''), /^https:\/\/shuffle512austin\.com/);
+
+  const seriesCrawl = await scraper.crawlUpcomingPokerSeriesForOutreach(p13Sb, {
+    fetchImpl: fakeDiscoveryFetch,
+    dnsResolver: {
+      resolveMx: async () => [{ exchange: 'mx.lonestarwinterclassic.com', priority: 10 }],
+      resolve4: async () => ['198.51.100.25'],
+    },
+  });
+  assert.equal(seriesCrawl.emailsExtracted, 1);
+  assert.equal(seriesCrawl.queuedCount, 1);
+  assert.equal(p13Tables.poker_series[0].contact_email, 'td@lonestarwinterclassic.com');
+
+  // 8. Inbound Reply Classifier & 1-Step Alternate-Inbox Bounce Rotation (#13, #16b) & UI Contracts (#7, #10, #17b)
+  const resendMod = await loadModule(
+    'pages/api/webhooks/resend.js',
+    {
+      exactEmailPattern: { exactEmailPattern: (e) => String(e || '') },
+      supabaseServerClient: { createClient: () => p13Sb },
+      svixSignature: { verifySvixSignature: () => true },
+      webhookReplay: { claimWebhookEventId: async () => ({ duplicate: false }) },
+      campaignTelemetry: {
+        applyCampaignTelemetryEvent: () => ({ errorSummary: '', opens: 0, clicks: 0 }),
+        parseCampaignTelemetrySummary: () => ({}),
+        parseCampaignSectionClicks: () => ({}),
+      },
+      utmAttribution: { classifyClickedEmailSection: () => 'cta' },
+      'growthEventLifecycle.server': lifecycle,
+      pokerLeadEngine: engine,
+    },
+    createRouteContext()
+  );
+  assert.equal(resendMod.namespace.classifyInboundGrowthReplyIntent('Re: Smarter.Poker', 'Please unsubscribe and remove me'), 'unsubscribe');
+  assert.equal(resendMod.namespace.classifyInboundGrowthReplyIntent('Re: Club JAQK', 'Please do not unsubscribe us - can we schedule a demo Tuesday?'), 'interested_or_question');
+
+  // Bounce rotates Hon-Dah primary email info@hon-dah.com -> alternate poker@hon-dah.com ONCE
+  await resendMod.namespace.incrementGrowthBounceAndQuarantine(
+    p13Sb,
+    'info@hon-dah.com',
+    { type: 'email.bounced' },
+    new Date().toISOString()
+  );
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].prospect_email, 'poker@hon-dah.com');
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].fallback_attempted, true);
+  assert.equal(p13Tables.growth_auto_outreach_queue[0].outreach_status, 'queued');
+
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const adminUiSrc = readFileSync(join(process.cwd(), 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  assert.match(adminUiSrc, /'auto_outreach'/, 'AdminGrowthLeadsClient must expose auto_outreach tab (#7)');
+  assert.match(adminUiSrc, /Autonomous Outreach Pipeline/, 'AdminGrowthLeadsClient must render Autonomous Outreach Pipeline label (#7)');
+  const charityDirSrc = readFileSync(join(process.cwd(), 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
+  const leaguesDirSrc = readFileSync(join(process.cwd(), 'src/components/growth/clients/LeaguesDirectoryClient.jsx'), 'utf8');
+  assert.match(charityDirSrc, /directory-player-capture-bar/, 'CharityDirectoryClient must include player capture flywheel (#17b)');
+  assert.match(leaguesDirSrc, /directory-player-capture-bar/, 'LeaguesDirectoryClient must include player capture flywheel (#17b)');
+  const pokerClubStartSrc = readFileSync(join(process.cwd(), 'src/components/growth/clients/PokerClubStartClient.jsx'), 'utf8');
+  assert.match(pokerClubStartSrc, /Pre-Configured From Your Club JAQK Live Sample Session/, 'PokerClubStartClient must prefill from Club JAQK demo session (#10)');
+});
+
+

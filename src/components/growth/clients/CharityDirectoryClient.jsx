@@ -33,6 +33,85 @@ export default function CharityDirectoryClient({
   const [demandError, setDemandError] = useState('');
   const [demandResult, setDemandResult] = useState(null);
 
+  const [flywheelEmail, setFlywheelEmail] = useState('');
+  const [flywheelLocation, setFlywheelLocation] = useState(() =>
+    String(initialStateFilter || '').trim().toUpperCase().slice(0, 2)
+  );
+  const [flywheelLocationTouched, setFlywheelLocationTouched] = useState(false);
+  const [flywheelSubmitting, setFlywheelSubmitting] = useState(false);
+  const [flywheelError, setFlywheelError] = useState('');
+  const [flywheelCaptured, setFlywheelCaptured] = useState(false);
+
+  const handleSubmitPlayerFlywheel = async (e) => {
+    e.preventDefault();
+    const cleanEmail = flywheelEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setFlywheelError('Enter A Valid Email Address To Get Local Game Alerts & Warmup Tables.');
+      return;
+    }
+    const rawLoc = flywheelLocation.trim();
+    let parsedCity;
+    let parsedState = selectedState ? selectedState.trim().toUpperCase().slice(0, 2) : undefined;
+    if (rawLoc) {
+      const upperLoc = rawLoc.toUpperCase();
+      const exactCode = STATE_CHARITY_GUIDES.find((g) => g.code === upperLoc);
+      const exactName = STATE_CHARITY_GUIDES.find(
+        (g) => g.name.toLowerCase() === rawLoc.toLowerCase()
+      );
+      if (exactCode) {
+        parsedState = exactCode.code;
+      } else if (exactName) {
+        parsedState = exactName.code;
+      } else if (rawLoc.includes(',')) {
+        const [cPart, sPart] = rawLoc.split(',');
+        if (cPart && cPart.trim()) parsedCity = cPart.trim();
+        const stCand = (sPart || '').trim().toUpperCase().slice(0, 2);
+        if (stCand) parsedState = stCand;
+      } else {
+        const trailingSt = /^(.+?)\s+([A-Za-z]{2})$/.exec(rawLoc);
+        if (
+          trailingSt &&
+          STATE_CHARITY_GUIDES.some((g) => g.code === trailingSt[2].toUpperCase())
+        ) {
+          parsedCity = trailingSt[1].trim();
+          parsedState = trailingSt[2].toUpperCase();
+        } else {
+          parsedCity = rawLoc;
+        }
+      }
+    }
+
+    setFlywheelSubmitting(true);
+    setFlywheelError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vertical: 'online_players',
+          roleType: 'online_player',
+          email: cleanEmail,
+          state: parsedState || undefined,
+          city: parsedCity || undefined,
+          onlineOptIn: true,
+          utmSource: 'public_directory_flywheel',
+          utmMedium: 'directory_banner',
+          utmCampaign: 'charity_or_leagues_directory',
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setFlywheelError(body?.error || 'Could Not Save Local Game Alert Subscription.');
+        return;
+      }
+      setFlywheelCaptured(true);
+    } catch {
+      setFlywheelError('Network Error Saving Local Game Alert Subscription.');
+    } finally {
+      setFlywheelSubmitting(false);
+    }
+  };
+
   const handleSubmitCityDemand = async (e) => {
     e.preventDefault();
     const cleanCity = demandCity.trim();
@@ -85,7 +164,10 @@ export default function CharityDirectoryClient({
 
   useEffect(() => {
     setDemandState(selectedState);
-  }, [selectedState]);
+    if (!flywheelLocationTouched) {
+      setFlywheelLocation(selectedState || '');
+    }
+  }, [selectedState, flywheelLocationTouched]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -386,6 +468,165 @@ export default function CharityDirectoryClient({
               fontSize: '16px',
             }}
           />
+        </section>
+
+        {/* #17b: 1-TAP LOCAL PLAYER & ONLINE WARMUP CAPTURE FLYWHEEL BAR */}
+        <section
+          aria-label="Local Poker Alerts And Online Warmup Club Capture"
+          data-testid="directory-player-capture-bar"
+          style={{
+            background: 'linear-gradient(135deg, #0c192e 0%, #081121 100%)',
+            border: '1px solid rgba(16, 185, 129, 0.45)',
+            borderRadius: '16px',
+            padding: '16px 18px',
+            marginBottom: '22px',
+            display: 'grid',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  color: '#10b981',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Local Gala Alerts &amp; Year-Round Online Warmup Club
+              </div>
+              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                Get Notified When Charity Galas &amp; Pub Nights Open Near You + Practice Between Live Nights
+              </div>
+            </div>
+          </div>
+
+          {flywheelCaptured ? (
+            <div
+              role="status"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                background: '#060d1a',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+              }}
+            >
+              <span style={{ fontSize: '14px', fontWeight: 800, color: '#34d399' }}>
+                Local Poker Alerts Activated! Jump Into Practice &amp; Warmup Tables Anytime.
+              </span>
+              <a
+                href="/hub/club-arena/?warmup=1"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 18px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                }}
+              >
+                Open Year-Round Online Warmup Club
+              </a>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSubmitPlayerFlywheel}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                gap: '10px',
+                alignItems: 'center',
+              }}
+            >
+              <input
+                type="email"
+                required
+                value={flywheelEmail}
+                onChange={(e) => setFlywheelEmail(e.target.value)}
+                placeholder="Enter Your Email Address"
+                aria-label="Email Address"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.32)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+
+              <input
+                type="text"
+                value={flywheelLocation}
+                onChange={(e) => {
+                  setFlywheelLocationTouched(true);
+                  setFlywheelLocation(e.target.value);
+                }}
+                placeholder="City Or State (Optional)"
+                aria-label="City Or State"
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.32)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+
+              <button
+                type="submit"
+                disabled={flywheelSubmitting}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: flywheelSubmitting ? 'wait' : 'pointer',
+                }}
+              >
+                {flywheelSubmitting
+                  ? 'Activating Alerts...'
+                  : 'Get Local Game Alerts & Play Warmup Tables'}
+              </button>
+            </form>
+          )}
+
+          {flywheelError ? (
+            <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+              {flywheelError}
+            </div>
+          ) : null}
         </section>
 
         {/* SELECTED STATE COMPLIANCE BANNER */}
