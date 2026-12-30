@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { recordVipCancellation } from '../src/lib/store/vipLifecycleNotices.mjs';
+import {
+  VIP_CANCEL_MIN_ACTIVE_DAYS,
+  evaluateVipCancelEligibility,
+} from '../src/lib/store/vipPurchaseGuards.mjs';
 
 const ROUTE_PATH = new URL('../pages/api/store/cancel-vip.js', import.meta.url);
 const routeSource = await readFile(ROUTE_PATH, 'utf8');
@@ -238,6 +242,8 @@ async function loadHarness({
     },
     '../../../src/lib/store/vipPurchaseGuards.mjs': {
       BLOCKING_RECURRING_VIP_STATUSES: BLOCKING_STATUSES,
+      VIP_CANCEL_MIN_ACTIVE_DAYS,
+      evaluateVipCancelEligibility,
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => supabase },
     stripe: { default: Stripe },
@@ -624,4 +630,28 @@ test('a confirmed cancellation leaves one private, dated inbox receipt across re
   assert.equal(notice.link, '/hub/vip-membership/manage');
   assert.match(notice.message, /Will Not Be Charged For Another Renewal.*Until January 11, 2027/);
   assert.doesNotMatch(JSON.stringify(notice), /sub_exact|cus_exact/);
+});
+
+test('owner policy: cancellation is refused with 409 during first 10 days of activation and allowed after day 10', async () => {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const threeDaysAgo = nowSec - (3 * 86400);
+  const elevenDaysAgo = nowSec - (11 * 86400);
+
+  const tooEarly = await loadHarness({
+    live: stripeSubscription('monthly', { start_date: threeDaysAgo, created: threeDaysAgo }),
+  });
+  const blocked = await tooEarly.request('cancel-too-early-1');
+  assert.equal(blocked.statusCode, 409);
+  assert.equal(blocked.body.code, 'VIP_CANCEL_MIN_ACTIVE_PERIOD');
+  assert.equal(blocked.body.minActiveDays, 10);
+  assert.ok(blocked.body.daysRemaining >= 6 && blocked.body.daysRemaining <= 8);
+  assert.equal(tooEarly.calls.updates.length, 0);
+
+  const eligible = await loadHarness({
+    live: stripeSubscription('monthly', { start_date: elevenDaysAgo, created: elevenDaysAgo }),
+  });
+  const allowed = await eligible.request('cancel-after-10d-1');
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(allowed.body.success, true);
+  assert.equal(eligible.calls.updates.length, 1);
 });

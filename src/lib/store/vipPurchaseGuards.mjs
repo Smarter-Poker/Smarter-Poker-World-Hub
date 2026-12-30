@@ -7,6 +7,63 @@ export const BLOCKING_RECURRING_VIP_STATUSES = Object.freeze([
   'paused',
 ]);
 
+/**
+ * Owner policy (Dan, 2026-12-29): a VIP subscription may only be canceled
+ * after it has been active for the first 10 days; anytime after day 10 it can
+ * be canceled freely. Shared by cancel-vip.js, vip-membership-status.js, and
+ * manage.js so UI and server enforce one authoritative clock.
+ */
+export const VIP_CANCEL_MIN_ACTIVE_DAYS = 10;
+export const VIP_CANCEL_MIN_ACTIVE_MS = VIP_CANCEL_MIN_ACTIVE_DAYS * 24 * 60 * 60 * 1000;
+
+export function parseVipActivationMs(activatedAt) {
+  if (activatedAt == null || activatedAt === '') return null;
+  if (activatedAt instanceof Date) {
+    const ms = activatedAt.getTime();
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
+  }
+  if (typeof activatedAt === 'number' && Number.isFinite(activatedAt) && activatedAt > 0) {
+    // Stripe timestamps are unix seconds (< 1e12); JS timestamps are ms (>= 1e12).
+    return activatedAt < 1e12 ? activatedAt * 1000 : activatedAt;
+  }
+  if (typeof activatedAt === 'string') {
+    const trimmed = activatedAt.trim();
+    if (!trimmed) return null;
+    if (/^\d+$/.test(trimmed)) {
+      const n = Number(trimmed);
+      return Number.isFinite(n) && n > 0 ? (n < 1e12 ? n * 1000 : n) : null;
+    }
+    const ms = Date.parse(trimmed);
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
+  }
+  return null;
+}
+
+export function evaluateVipCancelEligibility({ activatedAt, nowMs = Date.now() } = {}) {
+  const activatedMs = parseVipActivationMs(activatedAt);
+  if (activatedMs === null) {
+    return {
+      eligible: true,
+      activatedAt: null,
+      cancelableAt: null,
+      daysRemaining: 0,
+      minActiveDays: VIP_CANCEL_MIN_ACTIVE_DAYS,
+    };
+  }
+  const cancelableAtMs = activatedMs + VIP_CANCEL_MIN_ACTIVE_MS;
+  const eligible = nowMs >= cancelableAtMs;
+  const daysRemaining = eligible
+    ? 0
+    : Math.max(1, Math.ceil((cancelableAtMs - nowMs) / (24 * 60 * 60 * 1000)));
+  return {
+    eligible,
+    activatedAt: new Date(activatedMs).toISOString(),
+    cancelableAt: new Date(cancelableAtMs).toISOString(),
+    daysRemaining,
+    minActiveDays: VIP_CANCEL_MIN_ACTIVE_DAYS,
+  };
+}
+
 const BLOCKING_STATUS_SET = new Set(BLOCKING_RECURRING_VIP_STATUSES);
 const RECURRING_VIP_TIER_SET = new Set(['monthly', 'yearly']);
 
