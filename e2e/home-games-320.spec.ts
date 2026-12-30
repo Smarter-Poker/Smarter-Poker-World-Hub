@@ -229,6 +229,36 @@ test('the host can review one pasted game and apply selected settings without sa
   expect(JSON.parse(draft[0]!).fields).toMatchObject({ max_players: 8, game_type: 'nlhe', recurring: false, visibility: 'private' });
 });
 
+test('host calendar import clears prior selections and proposes only the chosen event', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
+  await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
+  await page.getByRole('button', { name: called('Import My Game') }).click();
+  const picker = page.getByLabel('Flyer Or Calendar File');
+  await picker.setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
+  await expect(page.getByText(/^Choose A JPG/)).toBeVisible();
+  const source = ['BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'SUMMARY:NLH $1/$2', 'LOCATION:XYZ314', 'DTSTART:20990101T213000Z', 'END:VEVENT',
+    'BEGIN:VEVENT', 'SUMMARY:PLO $2/$4', 'DTSTART;TZID=America/Chicago:20990105T191500', 'DESCRIPTION:Contact XYZ314', 'END:VEVENT',
+    'END:VCALENDAR'].join('\r\n');
+  await picker.setInputFiles({ name: 'events.ics', mimeType: 'text/calendar', buffer: Buffer.from(source) });
+  const select = page.getByLabel('Choose One Calendar Event');
+  await select.selectOption('0');
+  await page.getByRole('checkbox', { name: /Game.*NLH/ }).check();
+  await select.selectOption('1');
+  const apply = page.getByRole('button', { name: called('Use Selected Settings') });
+  await expect(apply).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Game.*PLO/ }).check();
+  await page.getByRole('checkbox', { name: /First Game And Room Zone/ }).check();
+  await noSidewaysScroll(page, 'review calendar');
+  await usable(apply, 'apply calendar');
+  await apply.click();
+  await expect(page.getByText(/^Applied To Setup/)).toBeVisible();
+  const draft = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('home-game-setup:')).map(k => localStorage.getItem(k)));
+  expect(draft).toHaveLength(1);
+  expect(draft[0]).not.toContain('XYZ314');
+  expect(JSON.parse(draft[0]!).fields).toMatchObject({ game_type: 'plo', first_date: '2099-01-05', start_time: '19:15', timezone: 'America/Chicago', visibility: 'private' });
+});
+
 test('the create page, every step', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   // Typed once: what a host types must never need typing again.

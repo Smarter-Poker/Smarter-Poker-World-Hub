@@ -33,10 +33,10 @@ test('public discovery requires publication, enabled source and freshness and st
   assert.deepEqual(calls.slice(2,6),[['eq','status','published'],['eq','pnm_game_sources.enabled',true],['gt','expires_at','1970-01-01T00:00:00.000Z'],['eq','id',id]]);
 });
 test('discovery migration safety and live table boundaries',()=>{
-  for(const file of ['20261230175335_pnm_game_request_routing','20261230175814_pnm_game_discovery']){
+  for(const file of ['20261230175335_pnm_game_request_routing','20261230175814_pnm_game_discovery','20261230180500_pnm_game_history_metrics','20261230180334_pnm_game_metro_search']){
     const sql=readFileSync(new URL('../supabase/migrations/'+file+'.sql',import.meta.url),'utf8');
     assert.deepEqual(problems(sql),[]);
     assert.deepEqual(lintMigration(sql),[]);
-    if(file.endsWith('discovery')) assert.deepEqual(liveNames(sql).named,[]);
+    if(!file.endsWith('routing')) assert.deepEqual(liveNames(sql).named,[]);
   }
 });

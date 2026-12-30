@@ -3,6 +3,10 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sourceInput, isId, refreshSource } from '../../../src/lib/home-games/importServer.mjs';
 
+import { searchMetro, searchStatus } from '../../../src/lib/home-games/metroSearchServer.mjs';
+
+export const config = { maxDuration: 60 };
+
 async function read(query) {
   const { data, error } = await query;
   if (error) throw error;
@@ -23,7 +27,7 @@ async function handler(req, res) {
       const page = Number(req.query.page || 0);
       if (!Number.isSafeInteger(page) || page < 0 || page > 10000) return fail(400, 'Invalid Page');
       const start = page * 30;
-      const [sources, listings, requests] = await Promise.all([
+      const [sources, listings, requests, metrics] = await Promise.all([
         read(
           db
             .from('pnm_game_sources')
@@ -49,13 +53,22 @@ async function handler(req, res) {
             .order('created_at')
             .range(start, start + 29)
         ),
+        read(db.rpc('pnm_game_metrics')),
       ]);
-      return res.status(200).json({ success: true, sources, listings, requests });
+      return res.status(200).json({ success: true, sources, listings, requests, metrics });
     }
     if (req.method !== 'POST') return fail(405, 'Method Not Allowed');
     const actor = req.adminSecondFactor?.userId;
     if (!isId(actor)) return fail(403, 'Admin Required');
     const { action, id, group } = req.body || {};
+    if (action === 'searchStatus') {
+      return res.status(200).json({ success: true, ...(await searchStatus(db)) });
+    }
+    if (action === 'searchMetro') {
+      const search = await searchMetro(db, actor, req.body);
+      if (search.error) return fail(search.code, search.error);
+      return res.status(200).json({ success: true, search });
+    }
     if (action === 'add') {
       const row = sourceInput(req.body, actor);
       if (!row) return fail(400, 'Check Source Permission, Area And Time Zone');

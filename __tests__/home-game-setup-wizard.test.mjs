@@ -250,3 +250,53 @@ test('invite review declines private locations, fees, oversized input and unsupp
   assert.equal(parseExistingInviteText('Every Sunday at 20:15').startTime, '20:15');
   assert.equal(parseExistingInviteText('NLH no rake').gameType, 'NLH');
 });
+
+test('local calendar preview keeps eligible events distinct and preserves their explicit time zones', async () => {
+  const { calendarReviews } = await import('../src/lib/home-games/hostCalendarImport.mjs');
+  const calendar = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:first', 'DTSTART;TZID=America/Chicago:20270205T193000',
+    'SUMMARY:Friendly Poker PLO', 'DESCRIPTION:$2/$4 8-ma', ' x. Contact me@example.org',
+    'LOCATION:123 Main Street', 'URL:https://example.org/private', 'ATTENDEE:mailto:private@example.org',
+    'BEGIN:VALARM', 'DESCRIPTION:NLH $2/$5', 'END:VALARM', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:second', 'DTSTART:20270212T021500Z', 'SUMMARY:NLH $1/$2', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:third', 'DTSTART:20270312T021500Z', 'SUMMARY:Team Meeting', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const result = calendarReviews(calendar, ['$1/$2'], now);
+  assert.equal(result.problem, null);
+  assert.equal(result.events.length, 2);
+  assert.equal(result.skipped, 1);
+  assert.doesNotMatch(JSON.stringify(result), /Main Street|example|private|VALARM|\$2\/\$5/i);
+  const fields = result.events.map(event => Object.assign({}, ...event.choices.map(choice => choice.fields)));
+  assert.deepEqual(fields, [
+    { game_type: 'plo', stakes: 'Custom', custom_stakes: '$2/$4', max_players: 8,
+      timezone: 'America/Chicago', first_date: '2027-02-05', start_time: '19:30' },
+    { game_type: 'nlhe', stakes: '$1/$2', custom_stakes: '', timezone: 'UTC', first_date: '2027-02-12', start_time: '02:15' },
+  ]);
+  for (const settings of fields) assert.equal(schedule.setupScheduleProblem(serverDraftFields(settings, owner), now), null);
+});
+
+test('calendar import skips changed, cancelled, private, recurring, floating, stale and invalid events', async () => {
+  const { calendarReviews, CALENDAR_LIMIT } = await import('../src/lib/home-games/hostCalendarImport.mjs');
+  const { importHostFile } = await import('../src/lib/home-games/hostFileImport.mjs');
+  const calendar = body => 'BEGIN:VCALENDAR\n' + body + '\nEND:VCALENDAR';
+  const event = 'BEGIN:VEVENT\nUID:one\nSUMMARY:NLH\nDTSTART:20270212T021500Z\nEND:VEVENT';
+  for (const raw of [
+    '', 'x'.repeat(CALENDAR_LIMIT + 1), calendar(event + '\n' + event), calendar('METHOD:CANCEL\n' + event),
+    ...['CLASS:PRIVATE', 'CLASS:CONFIDENTIAL', 'STATUS:CANCELLED', 'RRULE:FREQ=WEEKLY', 'DESCRIPTION:10% of the pot']
+      .map(line => calendar(event.replace('SUMMARY:', line + '\nSUMMARY:'))),
+    ...[':20210101T000000Z', ':20270212T021500', ':20270230T021500Z', ';VALUE=DATE:20270212',
+      ';TZID=America/Chicago:20270314T023000', ';TZID=America/Chicago:20271107T013000',
+      ';TZID=UTC:20270110T021500Z', ';TZID="UTC:20270110T021500', ';TZID=Invalid/Room:20270212T021500']
+      .map(date => calendar(event.replace(':20270212T021500Z', date))),
+    calendar(event.replace('END:VEVENT','END:VALARM')), calendar(Array(101).fill(event).join('\n')),
+  ]) {
+    const preview = calendarReviews(raw, [], now);
+    assert.deepEqual(preview.events, []);
+    assert.ok(preview.problem);
+  }
+  for (const input of ['https://example.org', new File(['<svg/>'], 'fake.png', { type: 'image/png' }),
+    new File(['example'], 'data.html', { type: 'text/html' }), new File(['example'], 'data.ics')]) {
+    assert.ok((await importHostFile(input, [])).problem);
+  }
+});

@@ -9,7 +9,8 @@
  *  - Day-14 Inactive Club Nudge detector
  */
 
-export { parseExistingInviteText } from './hostAdImport.mjs';
+import { parseExistingInviteText as parseHostInvite } from './hostAdImport.mjs';
+export function parseExistingInviteText(raw) { return parseHostInvite(raw); }
 
 /**
  * Strips all JPEG APP1 (0xFFE1 — EXIF / GPS / XMP) segments from a JPEG Uint8Array

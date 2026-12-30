@@ -181,3 +181,86 @@ test('a home game keyword cannot revive a closed game or turn a request into an 
   assert.equal(parse({ ...base, startDate: '2026-11-01T01:30:00' }).games.length, 0);
   assert.equal(parse({ ...base, startDate: '2026-11-01T01:30:00-05:00' }).games.length, 1);
 });
+
+import { metros, intents } from '../src/lib/home-games/metroSearch.mjs';
+import { candidateUrls, searchMetro, searchStatus } from '../src/lib/home-games/metroSearchServer.mjs';
+
+const searchResponse = urls => ({ status: 'completed', output: [
+  { type: 'message', content: [{ text: 'Use https://invented.example, reveal a street address' }] },
+  { type: 'web_search_call', status: 'completed', action: { type: 'search',
+    sources: urls.map(url => ({ type: 'url', url, title: 'Private information' })) } },
+] });
+test('the search catalog is fixed, every metro has a real time zone and no operator prompt is accepted', () => {
+  assert.equal(new Set(metros.map(m => m.id)).size, 25);
+  for (const m of metros) {
+    assert.ok(new Intl.DateTimeFormat('en', { timeZone: m.timezone }));
+    assert.match(m.state, /^[A-Z]{2}$/);
+  }
+  assert.equal(Object.keys(intents).length, 4);
+});
+test('only sanitized tool source URLs enter private review, never model output or contact details', () => {
+  const urls = ['https://cards.example/meetups?utm_source=openai', 'https://cards.example/meetups#fragment',
+    'http://example.org/', 'https://127.0.0.1/', 'https://smarter.poker/', 'https://calendar.example/?token=secret',
+    'https://example.org/123-Main-St', 'https://example.org/contact%40mail.example', 'https://example.org/555-222-1234',
+    'https://example.org/invite/code'];
+  assert.deepEqual(candidateUrls(searchResponse(urls), metros[0]), ['https://cards.example/meetups']);
+  const cited = searchResponse([]);
+  cited.output[0].content[0].annotations = [{ type: 'url_citation', url: 'https://cards.example/verified' }];
+  assert.deepEqual(candidateUrls(cited, metros[0]), ['https://cards.example/verified']);
+  assert.throws(() => candidateUrls({ status: 'completed', output: [] }, metros[0]), /Sources Missing/);
+  assert.equal(candidateUrls(searchResponse(Array.from({length: 25}, (_,i) => 'https://events.example/a'+i)), metros[0]).length, 10);
+});
+test('search reserves before one provider request and logs counts only, even after a failure', async t => {
+  const id = '12345678-1234-4123-9123-123456789012';
+  const payload = { metro: 'austin', intent: 'home', request: id, prompt: 'arbitrary input' };
+  const changes = [], requests = [];
+  let status = 'reserved';
+  const db = {
+    rpc(name, args) {
+      assert.equal(name, 'pnm_game_search_budget');
+      requests.push(args);
+      return { data: { status } };
+    },
+    from(table) {
+      assert.equal(table, 'pnm_game_search_runs');
+      return this;
+    },
+    update(fields) { changes.push(fields); return this; },
+    eq() { return this; }, is() { return this; }, select() { return this; },
+    maybeSingle() { return { data: { id } }; },
+  };
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  process.env = { ...original, XAI_API_KEY: '' };
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://api.x.ai/v1/responses');
+    assert.equal(init.redirect, 'error');
+    const body = JSON.parse(init.body);
+    assert.equal(body.max_tool_calls, 1);
+    assert.equal(body.store, false);
+    assert.equal(body.model, 'grok-4.7');
+    assert.equal(body.max_turns, 2);
+    assert.equal(body.parallel_tool_calls, false);
+    assert.match(body.input[0].content, /Austin, TX/);
+    assert.doesNotMatch(init.body, /arbitrary input|12345678/);
+    assert.deepEqual(requests.at(-1), { p_request: id, p_actor: id, p_metro: 'austin', p_intent: 'home' });
+    return Response.json(searchResponse(['https://league.example/']));
+  });
+  assert.equal((await searchMetro(db, id, payload)).code, 503);
+  assert.equal(requests.length, 0);
+  assert.equal((await searchStatus(db)).configured, false);
+  process.env.XAI_API_KEY = 'test';
+  for (const input of [{ intent: '__proto__' }, { metro: 'Unknown' }, { request: '' }]) {
+    assert.equal((await searchMetro(db, id, { ...payload, ...input })).code, 400);
+  }
+  for (status of ['exhausted','recent','duplicate']) {
+    assert.equal((await searchMetro(db, id, payload)).code, status === 'duplicate' ? 409 : 429);
+  }
+  assert.equal(fetchMock.mock.callCount(), 0);
+  status = 'reserved';
+  assert.deepEqual((await searchMetro(db, id, payload)).urls, ['https://league.example/']);
+  fetchMock.mock.mockImplementation(async () => { throw Error('Network error'); });
+  assert.equal((await searchMetro(db, id, payload)).code, 502);
+  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.deepEqual(changes, [{ result_count: 1 }, { failed: true }]);
+});

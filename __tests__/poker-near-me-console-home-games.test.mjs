@@ -87,7 +87,11 @@ function homeGamesLocationFixture(saved = {}) {
       if (specifier === 'react') return React;
       if (specifier === 'next/router') return { useRouter: () => ({ push() {}, back() {} }) };
       if (specifier === 'next/dynamic') return () => props => React.createElement('fixture-map', props);
-      if (specifier.endsWith('/NightDirectory')) return { useNightDirectory: () => ({matches:[],controls:null}) };
+      if (specifier.endsWith('/NightDirectory')) return { useNightDirectory: () => {
+        const [prefs,setPrefs] = React.useState({});
+        return { matches: [], controls: null, prefs, setPrefs };
+      } };
+      if (specifier.endsWith('/HomeGameTravel')) return { __esModule: true, default: props => React.createElement('fixture-travel', props) };
       if (specifier.endsWith('/savedSearchMatch.mjs')) return savedSearchMatch;
       if (specifier.endsWith('/AvatarContext')) return { useAvatar: () => ({ user: null }) };
       if (specifier.endsWith('/authUtils')) return { getAccessToken: () => null };
@@ -113,6 +117,7 @@ function homeGamesLocationFixture(saved = {}) {
     async mount() { await act(async () => { tree = renderer.create(React.createElement(module.exports.default)); }); },
     async unmount() { await act(async () => tree?.unmount()); },
     click(label) { return act(async () => tree.root.findAllByType('button').find(node => node.props['aria-label'] === label || node.findAllByType('span').some(span => span.children.includes(label))).props.onClick()); },
+    travel() { return tree.root.findByType('fixture-travel').props; },
     location() { return tree.root.findByType('fixture-map').props.userLocation; },
     label() { return tree.root.findAll(node => node.type === 'strong').map(node => node.children.join('')).at(-1); },
     modal() { return tree.root.findByType('fixture-location-modal').props; },
@@ -874,7 +879,7 @@ test('copy a player reads starts every word with a capital', () => {
   // strings is either, so they shipped in sentence case.
   const cases = [
     [PUBLIC_INDEX, 'mapEyebrow="Community Game Map"'],
-    [PUBLIC_INDEX, 'mapTitle="Home Games Near You"'],
+    [PUBLIC_INDEX, "mapTitle={filters.tripCity ? 'Home Games On Your Trip' : 'Home Games Near You'}"],
     [PUBLIC_INDEX, 'Privacy Safe Locations'],
     [HOST_DASHBOARD, 'eyebrow="Host Operations"'],
     [HOST_DASHBOARD, 'status="Host Access Verified"'],
@@ -1575,4 +1580,36 @@ test('reporting an already withdrawn advertisement rechecks visibility and remov
     assert.match(view.text(), /No Longer Available/);
     assert.doesNotMatch(view.text(), /Thursday Game|Report Submitted/);
   } finally { await view.close(); }
+});
+
+
+test('actual Home Games trip apply, edit and exit use a destination without losing the home location', async () => {
+  const saved = { 'sp-user-gps': JSON.stringify({ lat: 30.267, lng: -97.743, time: Date.now(), label: 'Austin, TX' }) };
+  const fixture = homeGamesLocationFixture(saved);
+  const query = () => new URL(fixture.discovery.at(-1).url, 'https://smarter.poker').searchParams;
+  const trip = { tripCity: 'Boston', selectedState: 'MA', tripFrom: '2027-03-12', tripTo: '2027-03-14',
+    tripStakes: '2/5', gameType: 'plo', format: 'cash', radius: 'Any' };
+  try {
+    await fixture.mount();
+    const home = fixture.location();
+    assert.ok(home);
+    await fixture.act(async () => fixture.travel().onApply(trip, { open: true }));
+    assert.equal(fixture.location(), null);
+    assert.equal(query().get('city'), 'Boston');
+    assert.equal(query().get('trip_game'), 'plo');
+    assert.equal(query().get('trip_stakes'), '2/5');
+    assert.equal(query().has('lat'), false);
+    assert.equal(fixture.travel().prefs.open, true);
+    await fixture.act(async () => fixture.travel().onApply({ ...trip, tripTo: '2027-03-19' }, {}));
+    assert.equal(query().get('trip_to'), '2027-03-19');
+    await fixture.act(async () => fixture.travel().onClear());
+    assert.equal(query().has('trip_to'), false);
+    assert.deepEqual(fixture.location(), home);
+    assert.equal(fixture.storage.get('sp-user-gps'), saved['sp-user-gps']);
+    assert.equal(fixture.gps.length, 0);
+    await fixture.act(async () => fixture.travel().onApply({ ...trip, tripCity: '', selectedState: 'all', tripFrom: '', tripTo: '' }, {}));
+    assert.deepEqual(fixture.location(), home);
+    assert.equal(query().get('trip_game'), 'plo');
+    assert.equal(query().get('trip_from'), '');
+  } finally { await fixture.unmount(); }
 });

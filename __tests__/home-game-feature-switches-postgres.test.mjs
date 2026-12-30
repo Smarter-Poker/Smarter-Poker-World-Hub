@@ -145,8 +145,25 @@ test('imported games protect privacy and ownership through refresh, review and c
     query(original.slice(original.indexOf('CREATE FUNCTION public.fn_tell_staff_about_report()'), original.indexOf('END $fn$;',original.indexOf('CREATE FUNCTION public.fn_tell_staff_about_report()'))+10));
     query(source('20261230175335_pnm_game_request_routing.sql'));
     query(source('20261230175814_pnm_game_discovery.sql'));
+    query(source('20261230180500_pnm_game_history_metrics.sql'));
+    query(source('20261230180334_pnm_game_metro_search.sql'));
+    const status = "SELECT public.pnm_game_search_budget(NULL,NULL,NULL,NULL)";
+    for (const role of ['anon','authenticated']) {
+      assert.match(fails('SET ROLE '+role+'; '+status), /permission denied/);
+    }
+    const reserve = (request, metro) => "SET ROLE service_role; SELECT public.pnm_game_search_budget(" +
+      request + ",gen_random_uuid(),'" + metro + "','home')->>'status'";
+    assert.equal(query(reserve("'" + admin + "'", 'austin')), 'reserved');
+    assert.equal(query(reserve("'" + admin + "'", 'dallas')), 'duplicate');
+    assert.equal(query(reserve('gen_random_uuid()', 'austin')), 'recent');
+    assert.deepEqual(JSON.parse(query(status)).coverage, {});
+    query("SET ROLE service_role; UPDATE public.pnm_game_search_runs SET result_count=0 WHERE id='" + admin + "'");
+    assert.ok(JSON.parse(query(status)).coverage.austin);
+    query("INSERT INTO public.pnm_game_search_runs SELECT gen_random_uuid(),gen_random_uuid(),'test','league',now(),NULL,true FROM generate_series(1,24)");
+    assert.equal(query(reserve('gen_random_uuid()', 'houston')), 'exhausted');
+    assert.equal(JSON.parse(query(status)).today, 25);
     for(const role of ['anon','authenticated']){
-      for(const table of ['pnm_game_requests','pnm_game_imports','pnm_game_sources']){
+      for(const table of ['pnm_game_requests','pnm_game_imports','pnm_game_sources','pnm_game_search_runs','pnm_game_history']){
         assert.match(fails('SET ROLE '+role+'; SELECT * FROM public.'+table), /permission denied/);
       }
     }
@@ -181,6 +198,8 @@ insert into public.commander_home_groups values(g,a);
 perform public.pnm_game_resolve(req,a,'claim',g);
 perform public.pnm_game_ingest(s,batch,0,clock_timestamp());
 if (select status from public.pnm_game_imports where id=lid)<>'claimed' then raise exception 'claim lost'; end if;
+if (select count(*) from public.pnm_game_history where listing_id=lid)<>5 then raise exception 'missing or duplicated history'; end if;
+if (public.pnm_game_metrics()#>>'{totals,claimed}')::int<>1 then raise exception 'missing claim'; end if;
 END $$;
 ROLLBACK;
 `);

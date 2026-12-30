@@ -1,7 +1,14 @@
-import React, { useState } from 'react';
+import GameDiscoveryMetrics from './GameDiscoveryMetrics';
+import React, { useState, useRef } from 'react';
 import { adminFetch } from '../../lib/admin/adminClientFetch';
 
+import { metros, intents } from '../../lib/home-games/metroSearch.mjs';
+
 export default function GameDiscovery() {
+  const [search, setSearch] = useState(null);
+  const [usage, setUsage] = useState(null);
+  const [candidate, setCandidate] = useState(null);
+  const registry = useRef(null);
   const [data, setData] = useState(null);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -14,6 +21,7 @@ export default function GameDiscovery() {
     setPreview(null);
     async function send(payload) {
       const { response } = await adminFetch('/api/admin/game-discovery?page=' + next, {
+        timeoutMs: payload?.action === 'searchMetro' ? 55000 : 20000,
         redirectPath: '/admin/venue-reports#discovery',
         ...(payload
           ? {
@@ -30,18 +38,36 @@ export default function GameDiscovery() {
       return json;
     }
     try {
+      if (body?.action === 'searchStatus') {
+        setUsage(await send(body));
+        return;
+      }
+      if (body?.action === 'searchMetro') {
+        setSearch(null);
+        try {
+          setSearch((await send(body)).search);
+        } finally {
+          setUsage(await send({ action: 'searchStatus' }));
+        }
+        return;
+      }
       if (body) {
         const result = await send(body);
         if (result.preview) {
           setPreview(result.preview);
           return;
         }
+        if (body.action === 'add') {
+          registry.current?.reset();
+          setCandidate(null);
+          setSearch(null);
+        }
         setNote(result.count == null ? 'Saved' : result.count + ' Listings Processed');
       }
       setData(await send());
       setPage(next);
     } catch (error) {
-      setData(null);
+      if (!['searchStatus', 'searchMetro'].includes(body?.action)) setData(null);
       setNote(error.message);
     } finally {
       setBusy(false);
@@ -73,6 +99,85 @@ export default function GameDiscovery() {
         Refresh Discovery
       </button>
       <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run({
+            ...Object.fromEntries(new FormData(event.currentTarget)),
+            action: 'searchMetro',
+            request: crypto.randomUUID(),
+          });
+        }}
+      >
+        <fieldset disabled={busy}>
+          <legend>Find Public Sources</legend>
+          <p>Private Review Only. Search Results Do Not Authorize Collection Or Publication.</p>
+          <button type="button" onClick={() => run({ action: 'searchStatus' })}>
+            {usage ? 'Refresh Search Usage' : 'Check Search Availability'}
+          </button>
+          {usage && (
+            <>
+              <p>
+                {usage.budget.today}/{usage.budget.dayLimit} Today · {usage.budget.monthly}/
+                {usage.budget.monthLimit} This Month (UTC) ·{' '}
+                {Object.keys(usage.budget.coverage).length}/{metros.length} Metros Searched This Month
+              </p>
+              <label>
+                Search Area
+                <select name="metro" required>
+                  {metros.map((place) => (
+                    <option key={place.id} value={place.id}>
+                      {place.city}, {place.state}
+                      {usage.budget.coverage[place.id] ? ' · ' + usage.budget.coverage[place.id].slice(0,10) : ' · Unsearched'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Search Type
+                <select name="intent" required>
+                  {Object.entries(intents).map(([id, label]) => (
+                    <option key={id} value={id}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              {usage.configured ? (
+                <button disabled={usage.budget.today >= usage.budget.dayLimit || usage.budget.monthly >= usage.budget.monthLimit}>
+                  Search Web (1 Request)
+                </button>
+              ) : <p>Search Provider Not Configured</p>}
+            </>
+          )}
+          {search && (() => {
+            const place = metros.find((item) => item.id === search.metro);
+            return (
+              <div>
+                <h3>{place.city}, {place.state} · {intents[search.intent]}</h3>
+                {search.urls.length === 0 && <p>No Eligible Source Links Returned</p>}
+                {search.urls.map((url) => (
+                  <article key={url}>
+                    <a href={url} rel="noopener noreferrer nofollow" target="_blank">{url}</a>{' '}
+                    <button type="button" onClick={() => {
+                      registry.current?.reset();
+                      setCandidate({ ...place, url, format: 'html' });
+                      setNote('Review Area, Format And Permission Before Registering');
+                      registry.current?.scrollIntoView({ block: 'start' });
+                    }}>
+                      Review For Registration
+                    </button>
+                  </article>
+                ))}
+              </div>
+            );
+          })()}
+        </fieldset>
+      </form>
+      <form
+        ref={registry}
+        onChange={(event) => {
+          const form = event.currentTarget;
+          if (event.target.type !== 'checkbox') form.querySelector('input[type="checkbox"]').checked = false;
+          if (event.target.name === 'url') form.elements.permission.value = '';
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           run(
@@ -85,7 +190,7 @@ export default function GameDiscovery() {
           );
         }}
       >
-        <fieldset disabled={busy}>
+        <fieldset key={candidate?.url || 'manual'} disabled={busy}>
           <legend>Register A Permitted Feed</legend>
           {['url', 'city', 'state', 'country', 'timezone', 'permission'].map((k) => (
             <label key={k}>
@@ -102,7 +207,7 @@ export default function GameDiscovery() {
               <input
                 name={k}
                 type={k === 'url' ? 'url' : 'text'}
-                defaultValue={k === 'country' ? 'US' : ''}
+                defaultValue={candidate?.[k] ?? (k === 'country' ? 'US' : '')}
                 placeholder={k === 'timezone' ? 'America/Chicago' : ''}
                 required
                 minLength={k === 'permission' ? 10 : 1}
@@ -112,7 +217,7 @@ export default function GameDiscovery() {
           ))}
           <label>
             Format
-            <select name="format">
+            <select name="format" defaultValue={candidate?.format || 'json'}>
               <option value="json">JSON</option>
               <option value="html">HTML</option>
               <option value="text">Text</option>
@@ -126,6 +231,7 @@ export default function GameDiscovery() {
       </form>
       {data && (
         <>
+          <GameDiscoveryMetrics metrics={data.metrics} />
           <h3>Claims And Reports ({data.requests.length})</h3>
           {data.requests.map((r) => (
             <article key={r.id}>
@@ -283,6 +389,14 @@ export default function GameDiscovery() {
         button {
           cursor: pointer;
           background: #144a87;
+        }
+        a {
+          color: #9bdcff;
+          text-decoration: underline;
+        }
+        input, select {
+          min-width: 0;
+          box-sizing: border-box;
         }
         button:disabled {
           opacity: 0.6;

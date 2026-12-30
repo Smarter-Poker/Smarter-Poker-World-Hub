@@ -1,3 +1,4 @@
+import { validTrip, tripOccurrence } from './travelSearch.mjs';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 import { offeredGames, gameMatches } from './venueSchedule.mjs';
 import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMiles } from './geoPrivacy.js';
@@ -43,6 +44,16 @@ function haversineMiles(lat1, lng1, lat2, lng2) {
 
 export async function discoverHomeGames(db, params = {}) {
   const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
+  // The trip window is applied before selecting a group's next occurrence.
+  // Filtering the ordinary directory after paging misses later trips.
+  const trip = Object.keys(params).some(key => key.startsWith('trip_')) ? {
+    tripCity: params.city, selectedState: params.state ?? 'all', tripFrom: params.trip_from,
+    tripTo: params.trip_to, tripStakes: params.trip_stakes ?? '',
+    gameType: params.trip_game ?? 'all', format: params.trip_format ?? 'all',
+  } : null;
+  if (trip && (!validTrip(trip) || (trip.tripCity && (params.lat != null || params.lng != null || params.radius_miles != null)))) {
+    return respond(400, { success: false, error: 'Check Travel Dates And Destination' });
+  }
   const state = safeQ(params.state);
   const city = safeQ(params.city);
   const game_type = safeQ(params.game_type);
@@ -346,7 +357,12 @@ export async function discoverHomeGames(db, params = {}) {
   // after UTC minus twelve hours, so last night's unclosed game hid the real
   // next one and a game already under way was offered with open seats.
   const nextByGroupId = {};
+  const tripGroups = trip && new Map(groupList.map(group => [group.id, group]));
   const nextGames = await addPublicHomeGameSeatCounts(supabase, [...(await readNextHomeGames(supabase, groupList, {
+    ...(trip && {
+      firstDay: trip.tripFrom, lastDay: trip.tripTo,
+      accepts: row => tripGroups.has(row.group_id) && tripOccurrence(row, tripGroups.get(row.group_id), trip),
+    }),
     select: 'title, rsvps_closed, rsvp_closes_at, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players',
   })).values()]);
   for (const game of nextGames) nextByGroupId[game.group_id] = game;
@@ -469,6 +485,7 @@ export async function discoverHomeGames(db, params = {}) {
     out = out.filter((g) => matchesListingFilters(g.amenities, listingFilter));
   }
 
+  if (trip) out = out.filter(g => g.next_game_id && (!trip.tripCity || g.city.toLowerCase() === trip.tripCity.toLowerCase()));
   if (game_type) out = out.filter(g => gameMatches(g.games_offered, game_type));
   // Strip the internal field before returning so clients can't recover
   // sub-mile precision. Must run AFTER filter/sort.
