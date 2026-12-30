@@ -349,3 +349,32 @@ test('readback of a committed edit after a lost response does not write a second
   assert.equal(await syncShelf(owner, fetch), 'synced');
   assert.deepEqual(readShelf(owner), remote.shelf);
 });
+
+test('lesson fallback respects the saved language and retries the failed import once per tap', async t => {
+  browser(t);
+  window.localStorage.setItem('sp_training_language_v1', 'pt');
+  const ts = require('typescript');
+  const fileName = 'src/components/training/lobby/TrainingLessonDialog.jsx';
+  const code = ts.transpileModule(readFileSync(fileName, 'utf8'), {
+    fileName, compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, allowJs: true },
+  }).outputText;
+  const language = await import('../src/lib/training/lessonLanguage.mjs');
+  let loading;
+  const module = {};
+  new Function('require', 'exports', code)(name => name.startsWith('react') ? require(name)
+    : name === 'next/dynamic' ? { default: (_, options) => { loading = options.loading; } }
+    : name.endsWith('lessonLanguage.mjs') ? language : { default: {} }, module);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  let view;
+  act(() => { view = create(React.createElement(loading)); });
+  t.after(() => act(() => view.unmount()));
+  assert.equal(view.root.findByType('h2').children[0], 'Carregando aula…');
+  const retry = t.mock.fn();
+  act(() => view.update(React.createElement(loading, { error: Error('offline'), retry })));
+  assert.equal(view.root.findByType('h2').children[0], 'Aula indisponível');
+  const buttons = view.root.findAllByType('button');
+  assert.deepEqual(buttons.map(b => b.children[0]), ['Tentar de novo', 'Fechar']);
+  buttons[0].props.onClick();
+  assert.equal(retry.mock.callCount(), 1);
+});

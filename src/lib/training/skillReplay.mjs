@@ -53,7 +53,8 @@ export function skillReplay(miss, request, sessionId) {
       const grade = await post('record-question', submission);
       if (!Object.entries(identity).every(([key, value]) => grade[key] === value)
         || typeof grade.evidence?.isCorrect !== 'boolean' || !grade.feedback) invalid();
-      result = { correct: grade.evidence.isCorrect, explanation: grade.feedback.explanation };
+      result = { correct: grade.evidence.isCorrect, explanation: grade.feedback.explanation,
+        ptReview: typeof grade.feedback.ptReview === 'string' ? grade.feedback.ptReview : null };
     }
     if (!complete) {
       const saved = await post('save-progress', { attemptId });

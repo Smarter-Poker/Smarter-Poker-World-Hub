@@ -374,6 +374,13 @@ test('practice replay requires an offered choice and exact EV evidence, even on 
   const replay = practiceDecision(hand, 'f');
   assert.equal(replay.isCorrect, true);
   assert.equal(replay.evLoss, 0.25);
+  // Highest frequency need not have the largest measured EV.
+  const compare = actionEVs => practiceDecision({ ...hand, evData: { actionEVsMeasured: true, actionEVs } }, 'c').evLoss;
+  assert.equal(compare({ c: 2, f: 2.25 }), 0.25);
+  assert.equal(compare({ C: -2, F: -1.75 }), 0.25);
+  assert.equal(compare({ c: 2 }), null);
+  assert.equal(compare({ c: 2, f: null }), null);
+  assert.equal(compare({ c: 2, f: 3, unknown: 8 }), null);
   assert.equal(practiceDecision(hand, 'invalid'), null);
   assert.equal(practiceDecision({ ...hand, frequencies: { c: 0.95 } }, 'f'), null);
   assert.equal(practiceDecision({ ...hand, correctAnswer: undefined }, 'c'), null);

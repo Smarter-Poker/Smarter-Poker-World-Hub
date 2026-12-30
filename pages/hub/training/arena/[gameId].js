@@ -8,6 +8,8 @@
  * Route: /hub/training/arena/[gameId]?level=X&session=Y
  */
 
+import { watchLanguage } from '../../../../src/lib/training/lessonLanguage.mjs';
+import { trainingPortugueseTitle } from '../../../../src/lib/training/trainingPortugueseTitles.mjs';
 import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -36,12 +38,46 @@ function sanitizeHubReturnTo(value) {
     return trimmed;
 }
 import {
+    FORMAT_METADATA,
+    VARIANT_METADATA,
     resolveArenaPresetForGame,
     saveResumableTrainingSession,
     decodeSharedDrillPack,
     decodeCoopStudyRoom,
     decodeClubCoachAssignment,
 } from '../../../../src/lib/training/trainingPresets.mjs';
+
+// Keep translated presentation separate from session identity and signed configuration.
+const PortugueseArena = React.createContext(false);
+
+function portugueseLaunchError({ error, field }) {
+    if (!error) return 'Jogo de treino não encontrado.';
+    if (error === 'Invalid Hand Reference.') return 'Referência de mão inválida.';
+    if (error.startsWith('This Flop Exercise')) return 'Este exercício usa ranges fixos no flop. Remova o perfil de exploração.';
+    if (error.endsWith('positions must be different.')) return 'Escolha posições diferentes para você e o adversário.';
+    const name = {
+        'game type': 'tipo de jogo', 'hero position': 'sua posição', 'villain position': 'posição do adversário',
+        'action scenario': 'cenário de ação', 'stack depth': 'tamanho do stack', street: 'rodada de apostas',
+        'hand class': 'tipo de mão', 'board texture': 'textura da mesa', 'spot type': 'situação', 'hand count': 'número de mãos',
+    }[field];
+    if (!name) return 'Configuração de treino inválida.';
+    if (error.endsWith('must be one value.')) return `Escolha um único valor para o campo “${name}”.`;
+    if (error.endsWith('must be an exact integer.')) return `Use um número inteiro no campo “${name}”.`;
+    return `Valor não aceito no campo “${name}”.`;
+}
+
+function studyLabel(pack, pt) {
+    if (!pt) return <>{pack.title} ({pack.summary})</>;
+    const generated = `${FORMAT_METADATA[pack.format]?.label} · ${VARIANT_METADATA[pack.variant]?.label}`;
+    const useTitle = ![generated, `${generated} Co-Op Study Room`, 'Shared GTO Drill Pack'].includes(pack.title);
+    const format = { cash: 'Cash', mtt: 'Torneio', spins: 'Spins', hu: 'Heads-up', '9max': '9 jogadores' }[pack.format];
+    const structure = { no_limit: 'NL', fixed_limit: 'FL', pot_limit: 'PL' }[pack.bettingStructure];
+    const variant = pack.variant === 'nlh' ? "Hold'em" : typeof pack.variant === 'string' && pack.variant.toUpperCase();
+    const difficulty = { beginner: 'Iniciante', expert: 'Avançado' }[pack.preset?.difficulty] || 'Padrão';
+    const timer = { blitz: '7 s', quick: '15 s', standard: '25 s' }[pack.preset?.timer] || 'Sem tempo limite';
+    return [useTitle && pack.title, format, variant, structure, pack.stackDepthBb && `${pack.stackDepthBb} BB`,
+        pack.preset && difficulty, pack.preset && timer].filter(Boolean).join(' · ') || 'Treino GTO';
+}
 
 const GodModeArena = dynamic(() => import('../../../../src/components/training/GodModeArena'), {
     ssr: false,
@@ -62,7 +98,7 @@ const GodModeArena = dynamic(() => import('../../../../src/components/training/G
                     animation: 'spin 0.8s linear infinite',
                     margin: '0 auto 14px',
                 }} />
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>Loading Arena...</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}><PortugueseArena.Consumer>{pt => pt ? 'Carregando a mesa…' : 'Loading Arena...'}</PortugueseArena.Consumer></div>
             </div>
             <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
@@ -89,6 +125,7 @@ class ArenaErrorBoundary extends React.Component {
     render() {
         if (this.state.hasError) {
             const err = this.state.error;
+            const { pt } = this.props;
             const showDevDiagnostics = process.env.NODE_ENV !== 'production';
             return (
                 <div className="smarterdesign" style={{
@@ -99,7 +136,7 @@ class ArenaErrorBoundary extends React.Component {
                 }}>
                     <div className="sd-panel" style={{ maxWidth: 600, width: '100%', textAlign: 'center', padding: 24 }}>
                         <div style={{ fontSize: 40, marginBottom: 12, color: '#86daff' }}>▲</div>
-                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>Arena Session Interrupted</h2>
+                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>{pt ? 'Sessão interrompida' : 'Arena Session Interrupted'}</h2>
                         <div style={{
                             background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
                             padding: 14, textAlign: 'left', fontSize: 13,
@@ -109,6 +146,7 @@ class ArenaErrorBoundary extends React.Component {
                             <div style={{ color: '#fca5a5', fontWeight: 700, marginBottom: showDevDiagnostics ? 8 : 0 }}>
                                 {showDevDiagnostics
                                     ? (err?.message || 'Unexpected rendering error')
+                                    : pt ? 'Ocorreu um erro. Tente recuperar a mesa ou recarregar a página.'
                                     : 'The training table encountered an unexpected error. Reset the table or reload to resume.'}
                             </div>
                             {showDevDiagnostics && (
@@ -130,14 +168,14 @@ class ArenaErrorBoundary extends React.Component {
                                 className="sd-button sd-primary"
                                 onClick={this.handleResetBoundary}
                             >
-                                Try Recovering Table
+                                {pt ? 'Recuperar mesa' : 'Try Recovering Table'}
                             </button>
                             <button
                                 type="button"
                                 className="sd-button"
                                 onClick={() => window.location.reload()}
                             >
-                                Reload Arena
+                                {pt ? 'Recarregar página' : 'Reload Arena'}
                             </button>
                         </div>
                     </div>
@@ -150,6 +188,9 @@ class ArenaErrorBoundary extends React.Component {
 
 export default function TrainingArenaPage() {
     const router = useRouter();
+    const [language, setLanguage] = useState('en');
+    useEffect(() => typeof window === 'undefined' ? undefined : watchLanguage(setLanguage), []);
+    const pt = language === 'pt';
     const { gameId } = router.query;
     const game = typeof gameId === 'string' && isCanonicalTrainingGameId(gameId)
         ? getGameById(gameId)
@@ -162,9 +203,9 @@ export default function TrainingArenaPage() {
         if (hidden) void router.replace('/hub/training');
     }, [hidden, router]);
 
-    if (hidden) return <a href="/hub/training">Return To Training</a>;
+    if (hidden) return <a href="/hub/training">{pt ? 'Voltar aos treinos' : 'Return To Training'}</a>;
 
-    return <TrainingArenaSession router={router} game={game} />;
+    return <TrainingArenaSession router={router} game={game} pt={pt} />;
 }
 
 function matchesHandReference(reference, handId, gameId, sessionId) {
@@ -177,7 +218,7 @@ function matchesHandReference(reference, handId, gameId, sessionId) {
         && Array.isArray(reference.boardCards));
 }
 
-function TrainingArenaSession({ router, game }) {
+function TrainingArenaSession({ router, game, pt }) {
     const { gameId, level: queryLevel, session: querySession, sessionId: querySessionId } = router.query;
     const sessionId = querySession || querySessionId;
     useTrainingBus('training-arena', { gameId });
@@ -395,6 +436,7 @@ function TrainingArenaSession({ router, game }) {
         } catch (error) {
             return {
                 config: null,
+                field: error?.field,
                 error: error?.message || 'This Focused Training Configuration Is Invalid.',
             };
         }
@@ -643,14 +685,14 @@ function TrainingArenaSession({ router, game }) {
         return (
             <main className="sp-training-state">
                 <section className="sd-panel" role="alert">
-                    <h1 className="sd-section-title">Training Launch Unavailable</h1>
-                    <p>{customLaunch.error || 'This Training Game Could Not Be Found.'}</p>
+                    <h1 className="sd-section-title">{pt ? 'Não foi possível iniciar o treino' : 'Training Launch Unavailable'}</h1>
+                    <p>{pt ? portugueseLaunchError(customLaunch) : customLaunch.error || 'This Training Game Could Not Be Found.'}</p>
                     <button
                         type="button"
                         className="sd-button sd-primary"
                         onClick={() => router.replace('/hub/training')}
                     >
-                        Return To Training
+                        {pt ? 'Voltar aos treinos' : 'Return To Training'}
                     </button>
                 </section>
             </main>
@@ -661,7 +703,7 @@ function TrainingArenaSession({ router, game }) {
         return (
             <main className="sp-training-state">
                 <div className="sd-panel" role="status">
-                    <p className="sd-section-title">Preparing Your Training Session…</p>
+                    <p className="sd-section-title">{pt ? 'Preparando o treino…' : 'Preparing Your Training Session…'}</p>
                 </div>
             </main>
         );
@@ -707,11 +749,12 @@ function TrainingArenaSession({ router, game }) {
                 ? '/hub/training/hand-history-upload'
                 : '/hub/training/live-hud-sync'
     );
+    const assistantLabel = pt ? '← Voltar ao assistente pessoal' : '← Return To Personal Assistant';
     const syncedHandReturnLabel = (querySource === 'personal-assistant-live-spot' || isPersonalAssistantOrigin)
-        ? '← Return To Personal Assistant'
+        ? assistantLabel
         : querySource === 'hand-history-upload'
-            ? '← Return To Hand History Review'
-            : '← Return To Live Hand Sync';
+            ? (pt ? '← Voltar à revisão de mãos' : '← Return To Hand History Review')
+            : (pt ? '← Voltar à sincronização ao vivo' : '← Return To Live Hand Sync');
     const reference = matchesHandReference(serverSyncedHand, syncedHandId, gameId, resolvedSessionId)
         ? serverSyncedHand
         : null;
@@ -719,8 +762,8 @@ function TrainingArenaSession({ router, game }) {
     return (
         <>
             <Head>
-                <title>{gameName} - Level {level} | Smarter.Poker GTO Training</title>
-                <meta name="description" content={`Play ${gameName} Level ${level} in the Smarter.Poker GTO Training Arena with instant solver EV feedback and leak diagnostics.`} />
+                <title>{pt ? `${trainingPortugueseTitle(gameId) || gameName} - Nível ${level} | Treinos Smarter.Poker` : `${gameName} - Level ${level} | Smarter.Poker GTO Training`}</title>
+                <meta name="description" content={pt ? `Pratique ${trainingPortugueseTitle(gameId) || gameName} no nível ${level} da Smarter.Poker.` : `Play ${gameName} Level ${level} in the Smarter.Poker GTO Training Arena with instant solver EV feedback and leak diagnostics.`} />
                 <link rel="canonical" href={`https://smarter.poker/hub/training/arena/${encodeURIComponent(String(gameId || ''))}`} />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             </Head>
@@ -732,6 +775,7 @@ function TrainingArenaSession({ router, game }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         gap: 10,
                         padding: '8px 16px',
                         background: 'linear-gradient(180deg, #091727 0%, #030b14 100%)',
@@ -745,7 +789,7 @@ function TrainingArenaSession({ router, game }) {
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span>
-                            ◆ Focused Personal Assistant Leak Drill Active
+                            {pt ? 'Treino de erros do assistente pessoal' : '◆ Focused Personal Assistant Leak Drill Active'}
                         </span>
                         {leakReviewSync.status !== 'idle' && (
                             <span
@@ -777,7 +821,12 @@ function TrainingArenaSession({ router, game }) {
                                             : '#bae6fd',
                                 }}
                             >
-                                <span>{leakReviewSync.message}</span>
+                                <span>{pt ? ({
+                                    saving: 'Salvando progresso…',
+                                    saved: 'Progresso sincronizado',
+                                    rta_blocked: 'Progresso pausado durante o jogo ou o intervalo de segurança',
+                                    error: 'Falha ao sincronizar o progresso',
+                                })[leakReviewSync.status] : leakReviewSync.message}</span>
                                 {leakReviewSync.status === 'error' && leakReviewSync.lastResults && (
                                     <button
                                         type="button"
@@ -797,7 +846,7 @@ function TrainingArenaSession({ router, game }) {
                                             cursor: 'pointer',
                                         }}
                                     >
-                                        Retry Save
+                                        {pt ? 'Tentar salvar de novo' : 'Retry Save'}
                                     </button>
                                 )}
                             </span>
@@ -821,7 +870,7 @@ function TrainingArenaSession({ router, game }) {
                             alignItems: 'center',
                         }}
                     >
-                        ← Return To Personal Assistant
+                        {assistantLabel}
                     </button>
                 </div>
             )}
@@ -848,12 +897,12 @@ function TrainingArenaSession({ router, game }) {
                     <span role="status">
                         {reference ? (
                             <>
-                                <strong>Ungraded Hand</strong> · {reference.heroCards.join(' ')}
-                                {reference.boardCards.length > 0 && ` · Board ${reference.boardCards.join(' ')}`}
+                                <strong>{pt ? 'Mão sem pontuação' : 'Ungraded Hand'}</strong> · {reference.heroCards.join(' ')}
+                                {reference.boardCards.length > 0 && ` · ${pt ? 'Mesa' : 'Board'} ${reference.boardCards.join(' ')}`}
                                 <br />
-                                Only The 10 Separate Questions Count.
+                                {pt ? 'Só as 10 perguntas separadas valem pontos.' : 'Only The 10 Separate Questions Count.'}
                             </>
-                        ) : 'Hand Reference Unavailable Until Verified.'}
+                        ) : pt ? 'Mão indisponível até a verificação.' : 'Hand Reference Unavailable Until Verified.'}
                     </span>
                     <a
                         href={syncedHandReturnHref}
@@ -878,6 +927,7 @@ function TrainingArenaSession({ router, game }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         gap: 10,
                         padding: '8px 16px',
                         background: 'linear-gradient(180deg, #091727 0%, #030b14 100%)',
@@ -890,7 +940,7 @@ function TrainingArenaSession({ router, game }) {
                     }}
                 >
                     <span>
-                        ◆ Shared Study Group Drill Pack Active · {sharedDrillPack.title} ({sharedDrillPack.summary})
+                        {pt ? 'Série compartilhada' : '◆ Shared Study Group Drill Pack Active'} · {studyLabel(sharedDrillPack, pt)}
                     </span>
                     <a
                         href="/hub/training/drill-builder"
@@ -901,7 +951,7 @@ function TrainingArenaSession({ router, game }) {
                             fontSize: 12,
                         }}
                     >
-                        Customize Pack In Drill Builder →
+                        {pt ? 'Personalizar série →' : 'Customize Pack In Drill Builder →'}
                     </a>
                 </div>
             )}
@@ -915,6 +965,7 @@ function TrainingArenaSession({ router, game }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         gap: 10,
                         padding: '8px 16px',
                         background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
@@ -927,7 +978,7 @@ function TrainingArenaSession({ router, game }) {
                     }}
                 >
                     <span>
-                        ★ Real-Time CO-Op Study Room Active · Host: {coopStudyRoom.coachName} · {coopStudyRoom.title} ({coopStudyRoom.summary})
+                        {pt ? 'Sala de estudo ao vivo ·' : '★ Real-Time CO-Op Study Room Active · Host:'} {pt && coopStudyRoom.coachName === 'Club Study Host' ? 'Anfitrião do clube' : coopStudyRoom.coachName} · {studyLabel(coopStudyRoom, pt)}
                     </span>
                     <a
                         href="/hub/training/coach-mode"
@@ -938,7 +989,7 @@ function TrainingArenaSession({ router, game }) {
                             fontSize: 12,
                         }}
                     >
-                        Return To Coach Broadcast →
+                        {pt ? 'Voltar à transmissão →' : 'Return To Coach Broadcast →'}
                     </a>
                 </div>
             )}
@@ -951,6 +1002,7 @@ function TrainingArenaSession({ router, game }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         gap: 10,
                         padding: '8px 16px',
                         background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
@@ -963,7 +1015,8 @@ function TrainingArenaSession({ router, game }) {
                     }}
                 >
                     <span>
-                        ◆ Club Coach Weekly Assignment · {clubCoachAssignment.clubName} ({clubCoachAssignment.coachName}) · Target: {clubCoachAssignment.targetAccuracyPct}% Accuracy
+                        {pt ? 'Tarefa semanal' : '◆ Club Coach Weekly Assignment'} · {clubCoachAssignment.clubName} ({pt && clubCoachAssignment.coachName === 'Head Club Coach' ? 'Treinador do clube' : clubCoachAssignment.coachName})
+                        {' · '}{pt ? 'Meta:' : 'Target:'} {clubCoachAssignment.targetAccuracyPct}% {pt ? 'de acertos' : 'Accuracy'}
                     </span>
                     <a
                         href="/hub/training/leaderboard"
@@ -974,7 +1027,7 @@ function TrainingArenaSession({ router, game }) {
                             fontSize: 12,
                         }}
                     >
-                        View Club Leaderboard →
+                        {pt ? 'Ver classificação do clube →' : 'View Club Leaderboard →'}
                     </a>
                 </div>
             )}
@@ -986,6 +1039,7 @@ function TrainingArenaSession({ router, game }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
+                        overflowWrap: 'anywhere',
                         gap: 10,
                         padding: '8px 16px',
                         background: 'linear-gradient(90deg, rgba(14, 165, 233, 0.22), rgba(30, 58, 138, 0.35))',
@@ -998,7 +1052,7 @@ function TrainingArenaSession({ router, game }) {
                     }}
                 >
                     <span>
-                        ◆ Signed Asynchronous Duel Active · Identical Canonical Scenario Sequence & Server Grading
+                        {pt ? 'Duelo assíncrono · Mesmas situações na mesma ordem. O servidor calcula os pontos.' : '◆ Signed Asynchronous Duel Active · Identical Canonical Scenario Sequence & Server Grading'}
                     </span>
                     <a
                         href={`/hub/training/pvp-lobby?duelToken=${encodeURIComponent(duelToken)}`}
@@ -1009,28 +1063,30 @@ function TrainingArenaSession({ router, game }) {
                             fontSize: 12,
                         }}
                     >
-                        View Verified Two-Player Scoreboard →
+                        {pt ? 'Ver placar verificado →' : 'View Verified Two-Player Scoreboard →'}
                     </a>
                 </div>
             )}
-            <ArenaErrorBoundary>
-                <GodModeArena
-                    key={syncedHandId || undefined}
-                    userId={userId}
-                    gameId={gameId}
-                    gameName={gameName}
-                    level={level}
-                    sessionId={resolvedSessionId}
-                    initialConfig={initialConfig}
-                    presetOnly={startsWithPreset}
-                    exploitArchetype={queryExploitArchetype}
-                    matchCode={queryMatchCode}
-                    ritualMode={queryRitualMode}
-                    replayHandId={queryReplayHandId}
-                    onComplete={handleComplete}
-                    onExit={handleExit}
-                    exitLabel={isFromPersonalAssistant ? '← Return To Personal Assistant' : undefined}
-                />
+            <ArenaErrorBoundary pt={pt}>
+                <PortugueseArena.Provider value={pt}>
+                    <GodModeArena
+                        key={syncedHandId || undefined}
+                        userId={userId}
+                        gameId={gameId}
+                        gameName={gameName}
+                        level={level}
+                        sessionId={resolvedSessionId}
+                        initialConfig={initialConfig}
+                        presetOnly={startsWithPreset}
+                        exploitArchetype={queryExploitArchetype}
+                        matchCode={queryMatchCode}
+                        ritualMode={queryRitualMode}
+                        replayHandId={queryReplayHandId}
+                        onComplete={handleComplete}
+                        onExit={handleExit}
+                        exitLabel={isFromPersonalAssistant ? assistantLabel : undefined}
+                    />
+                </PortugueseArena.Provider>
             </ArenaErrorBoundary>
             {fetchError && <ErrorBanner message={fetchError} onRetry={() => setFetchError(null)} />}
             <ConnectionToast />

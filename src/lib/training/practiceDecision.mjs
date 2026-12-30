@@ -1,6 +1,25 @@
 import { measuredActionFrequencies } from './decisionCoaching.mjs';
 import { gradeRngAdherence, recordedRngFeedback } from './rngDecisionContract.mjs';
 import { gradeSolverDecision } from './solverDecisionEvidence.js';
+import { roundMeasuredEvLoss } from './cacheTruthContract.mjs';
+
+// Match the sealed policy's EV comparison. Frequency determines acceptance,
+// but a less frequent action can have the highest measured return.
+function measuredLoss({ options, evData }, selected) {
+  if (evData?.actionEVsMeasured !== true && evData?.quality !== 'SOLVER_EXACT_ACTION_EV') return null;
+  const map = evData.actionEVs ?? evData.action_evs ?? evData.evByAction;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+  const entries = Object.entries(map);
+  if (entries.length !== options.length) return null;
+  const values = new Map();
+  for (const [id, value] of entries) {
+    if ((typeof value !== 'number' && !(typeof value === 'string' && value.trim())) || !Number.isFinite(Number(value))) return null;
+    values.set(id.toUpperCase(), Number(value));
+  }
+  const ids = new Set(options.map(option => option?.id?.toUpperCase?.()));
+  if (ids.size !== entries.length || [...ids].some(id => !values.has(id))) return null;
+  return roundMeasuredEvLoss(Math.max(...values.values()), values.get(selected.toUpperCase()));
+}
 
 // Only a previously revealed question may be practiced. This projection never
 // changes the saved answer, a score, or the original receipt.
@@ -21,7 +40,6 @@ export function practiceDecision(question, selectedAnswer) {
   const grade = gradeSolverDecision({
     correctAnswer: question.correctAnswer,
     gtoFrequencies: mix,
-    evData: mix ? question.evData : null,
   }, selectedAnswer);
   const verdict = basis?.mode === 'rng-adherence'
     ? gradeRngAdherence(selectedAnswer, { id: basis.assignedAction })
@@ -29,7 +47,7 @@ export function practiceDecision(question, selectedAnswer) {
   return {
     classification: verdict.classification,
     isCorrect: verdict.isCorrect,
-    evLoss: grade.evLossMeasured ? grade.evLoss : null,
+    evLoss: mix ? measuredLoss(question, selectedAnswer) : null,
     frequencies: mix,
     frequencyGrade: basis ? { ...basis, isCorrect: verdict.isCorrect } : undefined,
   };

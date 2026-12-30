@@ -4,6 +4,8 @@ import { authedFetch } from '../../../lib/authUtils';
 import { skillLabel, skillTrends } from '../../../lib/training/skillReview.mjs';
 import { skillReplay } from '../../../lib/training/skillReplay.mjs';
 import { reviewedHandPresentation } from '../../../lib/training/reviewedHandPresentation.mjs';
+import { portugueseCatalog, portugueseOption, portugueseExplanation } from '../../../lib/training/catalogPortuguese.mjs';
+import { flopPromptPt, flopOptionPt, flopExplanationPt } from '../../../lib/training/flopPortuguese.mjs';
 import styles from './TrainingSkillReview.module.css';
 
 function foundation(game, focus) {
@@ -39,7 +41,13 @@ function Replay({ miss, es, pt }) {
     }
   }
   const hand = question && reviewedHandPresentation(question);
-  const context = question?.scenario?.description || question?.scenario?.context;
+  const catalog = pt && question && portugueseCatalog(miss.gameId, question);
+  const flop = pt && question && flopPromptPt(miss.gameId, question);
+  const prompt = catalog?.prompt || flop?.join?.(' ');
+  const localized = catalog || flop;
+  const context = localized ? catalog?.context : question?.scenario?.description || question?.scenario?.context;
+  const review = result && (catalog ? result.ptReview || portugueseExplanation(result.explanation)
+    : flop ? flopExplanationPt(result.explanation) : null);
   return (
     <div>
       {question && <>
@@ -47,18 +55,26 @@ function Replay({ miss, es, pt }) {
           <br />{hand.villainPosition} · {hand.villainRemaining} BB
           <br />{hand.board.join(' ')} · {pt ? 'Pote' : es ? 'Bote' : 'Pot'} {hand.livePot} BB
           {hand.toCall != null && <> · {pt ? 'Pagar' : es ? 'Igualar' : 'Call'} {hand.toCall} BB</>}</p>}
-        {typeof context === 'string' && context !== question.question && <p lang="en">{context}</p>}
-        <p lang="en"><strong>{question.question}</strong></p>
+        {typeof context === 'string' && context !== question.question && <p lang={localized ? 'pt' : 'en'}>{context}</p>}
+        <p lang={localized ? 'pt' : 'en'}><strong>{prompt || question.question}</strong></p>
+        {localized && <details><summary>Original Em Inglês</summary><div lang="en">
+          {question.scenario?.description && <p>{question.scenario.description}</p>}
+          <p>{question.question}</p>
+          {question.options.map(option => <p key={option.id}>{option.text}</p>)}
+          {result && <p>{result.explanation}</p>}
+        </div></details>}
       </>}
       {busy && <p role="status">{pt ? 'Verificando…' : es ? 'Verificando…' : 'Verifying…'}</p>}
       {result ? <div role="status">
         <strong>{result.correct ? pt ? 'Correto' : es ? 'Correcto' : 'Correct' : pt ? 'Incorreto' : es ? 'Incorrecto' : 'Incorrect'}</strong>
-        {typeof result.explanation === 'string' && <p lang="en">{result.explanation}</p>}
+        {typeof result.explanation === 'string' && <p lang={review && review !== result.explanation ? 'pt' : 'en'}>{review || result.explanation}</p>}
       </div> : error ? <>
         <p role="alert">{pt ? 'Não foi possível verificar a prática.' : es ? 'No se pudo verificar la práctica.' : 'Practice could not be verified.'}</p>
         <button type="button" className="sd-button" disabled={busy} onClick={() => run(error.choice)}>{pt ? 'Tentar novamente' : es ? 'Reintentar' : 'Retry'}</button>
-      </> : question ? question.options.map(o => (
-        <button key={o.id} type="button" lang="en" className="sd-button" disabled={busy} onClick={() => run(o.id)}>{o.text}</button>
+      </> : question ? question.options.map((o, i) => (
+        <button key={o.id} type="button" lang={localized ? 'pt' : 'en'} className="sd-button" disabled={busy} onClick={() => run(o.id)}>
+          {flop ? flopOptionPt(o.text) : catalog ? question.ptText?.labels?.[i] || portugueseOption(o.text) : o.text}
+        </button>
       )) : <button className="sd-button" type="button" disabled={busy} onClick={() => run()}>
         {pt ? 'Repetir sem prêmios' : es ? 'Repetir sin premios' : 'Replay without rewards'}
       </button>}

@@ -549,34 +549,41 @@ test('catalog returns and historical recommendation links still reach their cont
   assert.equal(resolveTrainingFinderTab({}, '#stats-h'), 'progress');
 });
 
-test('arena deep links redirect hidden titles before login or session creation', t => {
+function loadArenaPage({ router, getAuthUser, dynamic, hidden }) {
   const filename = fileURLToPath(new URL('../pages/hub/training/arena/[gameId].js', import.meta.url));
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     fileName: filename,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, allowJs: true },
   });
-  const navigate = t.mock.fn(async () => true);
-  const getAuthUser = t.mock.fn(() => null);
-  const router = { replace: navigate, isReady: true, pathname: '/hub/training/arena/[gameId]' };
   const module = { exports: {} };
   const imports = id => {
     if (id === 'react') return { ...React, default: React };
     if (id === 'react/jsx-runtime') return require(id);
     if (id === 'next/router') return { useRouter: () => router };
-    if (id === 'next/dynamic') return { default: () => () => assert.fail('unsigned arena mounted') };
+    if (id === 'next/dynamic') return { default: dynamic };
     if (id.endsWith('/useTrainingBus')) return { default: () => {} };
     if (id.endsWith('/authUtils') || id.endsWith('/authUtils.js')) return { getAuthUser };
     if (id.endsWith('/scrollLock')) return { clearBodyScrollLockIfUnheld() {} };
     if (id.endsWith('/TRAINING_LIBRARY')) return { getGameById: id => TRAINING_LIBRARY.find(game => game.id === id) };
     if (id.endsWith('/pioV31GameIds.mjs')) return require('../src/lib/training/pioV31GameIds.mjs');
-    if (id.endsWith('/trainingLobbyFilter.mjs')) return { ...lobbyFilters, canStartTrainingGame: game => game.id !== withdrawn && lobbyFilters.canStartTrainingGame(game) };
+    if (id.endsWith('/trainingLobbyFilter.mjs')) return { ...lobbyFilters, canStartTrainingGame: game => game.id !== hidden?.() && lobbyFilters.canStartTrainingGame(game) };
+    if (id.endsWith('/lessonLanguage.mjs')) return require('../src/lib/training/lessonLanguage.mjs');
+    if (id.endsWith('/trainingPortugueseTitles.mjs')) return require('../src/lib/training/trainingPortugueseTitles.mjs');
     if (id.endsWith('/trainingPresets.mjs')) return trainingPresets;
     if (id.endsWith('/customTrainingLaunchContract.mjs')) return require('../src/lib/training/customTrainingLaunchContract.mjs');
     if (id === 'next/head' || /\/(ConnectionToast|ErrorBanner)$/.test(id)) return { default: () => null };
     assert.fail('unexpected Arena dependency ' + id);
   };
   new Function('require', 'module', 'exports', outputText)(imports, module, module.exports);
+  return module.exports.default;
+}
+
+test('arena deep links redirect hidden titles before login or session creation', t => {
+  const navigate = t.mock.fn(async () => true);
+  const getAuthUser = t.mock.fn(() => null);
+  const router = { replace: navigate, isReady: true, pathname: '/hub/training/arena/[gameId]' };
   let withdrawn;
+  const Page = loadArenaPage({ router, getAuthUser, hidden: () => withdrawn, dynamic: () => () => assert.fail('unsigned arena mounted') });
   for (const [index, game] of [...TRAINING_LIBRARY, TRAINING_LIBRARY[0]].entries()) {
     if (index === TRAINING_LIBRARY.length) withdrawn = game.id;
     const { id: gameId } = game;
@@ -585,7 +592,7 @@ test('arena deep links redirect hidden titles before login or session creation',
     getAuthUser.mock.resetCalls();
     navigate.mock.resetCalls();
     let tree;
-    act(() => { tree = create(React.createElement(module.exports.default)); });
+    act(() => { tree = create(React.createElement(Page)); });
     try {
       if (game.id !== withdrawn && lobbyFilters.canStartTrainingGame(game)) {
         assert.equal(getAuthUser.mock.callCount(), 1);
@@ -601,6 +608,74 @@ test('arena deep links redirect hidden titles before login or session creation',
       act(() => tree.unmount());
     }
   }
+});
+
+test('arena language changes preserve signed links, session, and assignment targets through recovery', t => {
+  const old = globalThis.window;
+  globalThis.window = Object.assign(new EventTarget(), { localStorage: { getItem: () => 'pt' } });
+  const { selectLanguage } = require('../src/lib/training/lessonLanguage.mjs');
+  const router = { isReady: false, query: {}, replace: t.mock.fn() };
+  const user = t.mock.fn(() => ({ id: 'practice' }));
+  const Page = loadArenaPage({ router, getAuthUser: user, dynamic: (_, { loading }) => props =>
+    React.createElement('arena', props, React.createElement(loading)) });
+  let tree;
+  t.after(() => {
+    if (tree) act(() => tree.unmount());
+    if (old === undefined) delete globalThis.window;
+    else globalThis.window = old;
+  });
+  act(() => { tree = create(React.createElement(Page)); });
+  const visible = (node = tree.root) => typeof node === 'string' ? node : node.children.map(visible).join('');
+  assert.match(visible(), /Preparando o treino/);
+  const launch = query => {
+    router.isReady = true;
+    router.query = { gameId: 'cash-002', session: 'same-attempt', ...query };
+    router.asPath = '/hub/training/arena/cash-002?' + new URLSearchParams(router.query);
+    act(() => tree.update(React.createElement(Page)));
+  };
+  launch({ custom: '1', position: 'BB', villainPosition: 'BB' });
+  assert.match(visible(), /Escolha posições diferentes/);
+  launch({ custom: '1', stackDepth: '3.5' });
+  assert.match(visible(), /número inteiro.*tamanho do stack/);
+  launch({ syncedHandId: ' ' });
+  assert.match(visible(), /Referência de mão inválida/);
+  assert.equal(tree.root.findAllByType('arena').length, 0);
+  launch({ coopRoom: trainingPresets.encodeCoopStudyRoom({ coachName: 'Lia' }) });
+  assert.match(visible(), /Sala de estudo ao vivo · Lia/);
+  assert.doesNotMatch(visible(), /Co-Op Study Room|Standard Coaching|Clock/);
+  launch({ pack: trainingPresets.encodeSharedDrillPack({ title: 'River 1' }) });
+  assert.match(visible(), /Série compartilhada · River 1/);
+  launch({ syncedHandId: 'hand', source: 'hand-history-upload' });
+  assert.match(visible(), /Mão indisponível/);
+  act(() => { window.dispatchEvent(new CustomEvent('sp-training-synced-hand', { detail: {
+    participantVerified: true, gameId: 'cash-002', handId: 'hand', sessionId: 'same-attempt',
+    heroCards: ['As', 'Js'], boardCards: ['Ts', 'Qs', 'Ks'],
+  } })); });
+  assert.match(visible(), /Mão sem pontuação · As Js · Mesa Ts Qs Ks/);
+  assert.equal(tree.root.findByType('a').props.href, '/hub/training/hand-history-upload');
+  const assignment = trainingPresets.encodeClubCoachAssignment({ clubName: 'Rios', coachName: 'Lia', targetAccuracyPct: 87 });
+  launch({ assignment });
+  assert.match(visible(), /Tarefa semanal · Rios .Lia. · Meta: 87% de acertos/);
+  const arena = () => tree.root.findByType('arena').props;
+  assert.equal(arena().initialConfig.clubTargetAccuracyPct, 87);
+  launch({ duelToken: 'a+/b', duelRole: 'opponent' });
+  assert.match(visible(), /Duelo assíncrono/);
+  assert.match(visible(), /Carregando a mesa/);
+  assert.equal(tree.root.findByType('a').props.href, '/hub/training/pvp-lobby?duelToken=a%2B%2Fb');
+  const original = arena().initialConfig;
+  assert.equal(original.duelToken, 'a+/b');
+  act(() => { selectLanguage('en'); });
+  assert.match(visible(), /Signed Asynchronous Duel Active/);
+  assert.equal(arena().initialConfig, original);
+  act(() => { selectLanguage('pt'); });
+  const boundary = tree.root.find(node => node.type?.name === 'ArenaErrorBoundary');
+  act(() => boundary.instance.setState({ hasError: true, error: new Error('fixture') }));
+  assert.match(visible(), /Sessão interrompida/);
+  act(() => button(tree, 'Recuperar mesa').props.onClick());
+  assert.equal(arena().sessionId, 'same-attempt');
+  assert.equal(arena().initialConfig, original);
+  assert.equal(user.mock.callCount(), 1);
+  assert.equal(router.replace.mock.callCount(), 0);
 });
 
 test('each math preview uses its reviewed preset and rejects incompatible variant filters', t => {
