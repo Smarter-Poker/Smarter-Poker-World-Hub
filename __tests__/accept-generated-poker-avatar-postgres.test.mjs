@@ -49,7 +49,8 @@ test('accept is service-only, transactional, idempotent, scoped to player and se
     grant select,insert,update on all tables in schema public to service_role;
   `);
   await pool.query(readFileSync('supabase/migrations/20261230183230_accept_generated_poker_avatar.sql','utf8'));
-  await pool.query(readFileSync('supabase/migrations/20261230183231_require_server_avatar_acceptance.sql','utf8'));
+  await pool.query(readFileSync('supabase/migrations/20261230183231_private_avatar_gallery.sql','utf8'));
+  await pool.query(readFileSync('supabase/migrations/20261230183232_require_server_avatar_acceptance.sql','utf8'));
   await pool.query("insert into profiles values ($1,'social','original')",[user]);
   for (const id of ids) await pool.query(`insert into storage.objects values ($1,'custom-avatars',null,'{"mimetype":"image/png"}')`,['generated/'+user+'_'+id.replaceAll('-', '')+'.png']);
   const accept = async (id, vip = true, role='service_role') => {

@@ -10,20 +10,17 @@ BEGIN
   END IF;
 END $$;
 
--- Only an owner needs their prompts, including deleted entries. Direct updates
--- cannot substitute a preview or silently re-use a deleted one. Keep the
--- existing soft-delete UI and the service_role management policy.
-ALTER POLICY "Public read access" ON public.custom_avatar_gallery TO authenticated USING ((SELECT auth.uid()) = user_id);
-ALTER POLICY "Public read access" ON public.custom_avatar_gallery RENAME TO "Read own avatar gallery";
-REVOKE UPDATE, DELETE ON public.custom_avatar_gallery FROM PUBLIC, anon, authenticated;
-GRANT UPDATE (is_deleted) ON public.custom_avatar_gallery TO authenticated;
-ALTER POLICY "Users can update their own custom gallery" ON public.custom_avatar_gallery
-  TO authenticated USING ((SELECT auth.uid()) = user_id AND NOT is_deleted
-    AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = custom_avatar_gallery.user_id
-      AND custom_avatar_gallery.image_url IN (p.arena_avatar_url,p.avatar_url))
-    AND NOT EXISTS (SELECT 1 FROM public.user_avatars a WHERE a.user_id = custom_avatar_gallery.user_id
-      AND a.is_active AND a.custom_image_url = custom_avatar_gallery.image_url))
-  WITH CHECK ((SELECT auth.uid()) = user_id AND is_deleted);
+-- Caller-scoped read for soft-delete authorization. Keep profile queries
+-- independent from the gallery-only policy DDL.
+CREATE FUNCTION public.own_portrait_in_use(p_url text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, extensions AS $$
+  SELECT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid()
+    AND p_url IN (p.arena_avatar_url,p.avatar_url))
+    OR EXISTS (SELECT 1 FROM public.user_avatars a WHERE a.user_id = auth.uid()
+    AND a.is_active AND a.custom_image_url = p_url);
+$$;
+REVOKE ALL ON FUNCTION public.own_portrait_in_use(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.own_portrait_in_use(text) TO authenticated, service_role;
 
 -- The server verifies the JWT and custom_avatar access. No browser grants.
 CREATE FUNCTION public.accept_generated_poker_avatar(p_user_id uuid, p_preview_id uuid, p_prompt text, p_is_vip boolean)
@@ -75,12 +72,10 @@ GRANT EXECUTE ON FUNCTION public.accept_generated_poker_avatar(uuid,uuid,text,bo
 DO $$
 DECLARE fn regprocedure := 'public.accept_generated_poker_avatar(uuid,uuid,text,boolean)'::regprocedure;
 BEGIN
-  IF has_column_privilege('authenticated','public.custom_avatar_gallery','image_url','update')
-    OR NOT has_column_privilege('authenticated','public.custom_avatar_gallery','is_deleted','update')
-    OR has_function_privilege('anon',fn,'execute') OR has_function_privilege('authenticated',fn,'execute')
+  IF has_function_privilege('anon',fn,'execute') OR has_function_privilege('authenticated',fn,'execute')
     OR NOT has_function_privilege('service_role',fn,'execute') THEN RAISE EXCEPTION 'invalid avatar grants'; END IF;
 END $$;
 COMMIT;
 -- Rollback after removing the caller (retain prompt privacy):
--- GRANT UPDATE ON public.custom_avatar_gallery TO authenticated;
+-- DROP FUNCTION public.own_portrait_in_use(text);
 -- DROP FUNCTION public.accept_generated_poker_avatar(uuid,uuid,text,boolean);
