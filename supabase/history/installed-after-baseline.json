@@ -3661,6 +3661,18 @@
       "sha256": "92448763ea04abb085fe96b041c5d7ad04bb32c199407b0f0ce3d6d087f2cf67",
       "installedVersion": "20261230180401",
       "installedName": "pnm_game_discovery"
+    },
+    {
+      "path": "supabase/migrations/20261230180334_pnm_game_metro_search.sql",
+      "sha256": "45aa99df7293ceaf35ce0f2962f9d090712c2743b2e005713fe784bacbf7c806",
+      "installedVersion": "20261230181123",
+      "installedName": "pnm_game_metro_search"
+    },
+    {
+      "path": "supabase/migrations/20261230180500_pnm_game_history_metrics.sql",
+      "sha256": "9fbc9ead66b24ca01d2d6c27cc691a49d6236ffa8e4425c8786d148e112a0d78",
+      "installedVersion": "20261230181125",
+      "installedName": "pnm_game_history_metrics"
     }
   ]
 }
