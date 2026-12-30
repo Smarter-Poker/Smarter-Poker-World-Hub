@@ -1733,11 +1733,11 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             try {
                 const { data: lagRows } = await sb
                     .from('financial_alerts')
-                    .select('metadata')
-                    .eq('alert_type', 'fn_ca_post_commit_lag_watch')
+                    .select('context')
+                    .eq('source', 'fn_ca_post_commit_lag_watch')
                     .order('created_at', { ascending: false })
                     .limit(1);
-                const snap = lagRows?.[0]?.metadata?.db_activity_snapshot;
+                const snap = lagRows?.[0]?.context?.db_activity_snapshot;
                 if (Array.isArray(snap) && snap.length > 0) {
                     for (const f of lagFixEntries) {
                         f.db_activity_snapshot = snap;
