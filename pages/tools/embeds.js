@@ -1429,6 +1429,10 @@ function WebmasterEmbedPortal() {
     .replace(/^-+|-+$/g, '')
     .slice(0, 64);
 
+  const formatReactEmbedSnippet = ({ src, height, title, landerHref, creditAnchor }) => {
+    return `<div className="smarter-poker-widget">\n  <iframe src="${src}" width="100%" height={${height}} style={{ border: 0, borderRadius: 0, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${title}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${landerHref}" target="_blank" rel="noopener noreferrer">${creditAnchor}</a></p>\n</div>`;
+  };
+
   const getEmbedCode = (widget) => {
     const utmEmbed = cleanPartner ? `&utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed` : '';
     const utmLander = cleanPartner ? `${widget.landerUrl.includes('?') ? '&' : '?'}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed` : '';
@@ -1440,7 +1444,13 @@ function WebmasterEmbedPortal() {
       return `<div data-smarter-poker-widget="${widget.id}"${partnerAttr}></div>\n<script async src="https://smarter.poker/embed-sdk.js"></script>`;
     }
     if (embedFormat === 'react') {
-      return `<div className="smarter-poker-widget">\n  <iframe src="${fullEmbedUrl}" width="100%" height={${widget.height}} style={{ border: 0, borderRadius: 0, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${widget.title}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener noreferrer">${widget.creditAnchor}</a></p>\n</div>`;
+      return formatReactEmbedSnippet({
+        src: fullEmbedUrl,
+        height: widget.height,
+        title: widget.title,
+        landerHref: fullLanderUrl,
+        creditAnchor: widget.creditAnchor,
+      });
     }
     if (embedFormat === 'oembed') {
       return `https://smarter.poker/api/seo/oembed?url=${encodeURIComponent(widget.landerUrl)}&format=json${cleanPartner ? `&partner=${encodeURIComponent(cleanPartner)}` : ''}`;
@@ -1471,7 +1481,13 @@ function WebmasterEmbedPortal() {
       return `<div data-smarter-poker-widget="${gWidget.id}"${codeAttr}${stateAttr}${partnerAttr}></div>\n<script async src="https://smarter.poker/embed-sdk.js"></script>`;
     }
     if (embedFormat === 'react') {
-      return `<div className="smarter-poker-widget">\n  <iframe src="${gEmbedSrc}" width="100%" height={${gWidget.height}} style={{ border: 0, borderRadius: 0, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${escapeEmbedHtmlAttr(gWidget.title)}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${gLanderHref}" target="_blank" rel="noopener noreferrer">${gWidget.creditAnchor}</a></p>\n</div>`;
+      return formatReactEmbedSnippet({
+        src: gEmbedSrc,
+        height: gWidget.height,
+        title: escapeEmbedHtmlAttr(gWidget.title),
+        landerHref: gLanderHref,
+        creditAnchor: gWidget.creditAnchor,
+      });
     }
     if (embedFormat === 'oembed') {
       return `https://smarter.poker/api/seo/oembed?url=${encodeURIComponent(gWidget.embedUrl)}&format=json${cleanPartner ? `&partner=${encodeURIComponent(cleanPartner)}` : ''}`;

@@ -105,10 +105,16 @@ import {
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
-import { normalizeTableCode } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const GROWTH_SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
+const GROWTH_TABLE_CODE_RE = /^[A-Z0-9]{2,10}(?:-[A-Z0-9]{2,16})+$/;
+
+function normalizeGrowthTableCode(raw) {
+    const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (!clean || clean.length < 4 || clean.length > 28) return '';
+    return GROWTH_TABLE_CODE_RE.test(clean) ? clean : '';
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -660,7 +666,7 @@ export default async function handler(req, res) {
                           ];
                           let tableCode = null;
                           for (const cand of tableCandidates) {
-                              const norm = normalizeTableCode(cand);
+                              const norm = normalizeGrowthTableCode(cand);
                               if (norm) {
                                   tableCode = norm;
                                   break;

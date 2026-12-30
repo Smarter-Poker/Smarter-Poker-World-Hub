@@ -3340,4 +3340,24 @@ test('Phase 10 End-to-End Forensic Root-Cause Hardening Suite (#99-#124): Entity
   assert.match(embedSdkSrc, /'growth-local-poker-nights'/, 'public/embed-sdk.js must register all 4 growth widgets (#124)');
   const nextCfgSrc = readFileSync(join(REPO_ROOT, 'next.config.js'), 'utf8');
   assert.match(nextCfgSrc, /recap/, 'next.config.js must include /recap Markdown rewrites (#122)');
+
+  // 9. Isolated VM Sandbox & Closed Import Map Guards (#126-#127)
+  const callbackAuthSrc = readFileSync(join(REPO_ROOT, 'pages/auth/callback.js'), 'utf8');
+  assert.match(
+    callbackAuthSrc,
+    /typeof readStoredGrowthPartnerCode === 'function'\s*\?\s*readStoredGrowthPartnerCode\(\)\s*:\s*null/,
+    'pages/auth/callback.js section 6.5 must guard readStoredGrowthPartnerCode for isolated vm.runInNewContext slices (#126)'
+  );
+  const verifyOtpSrc = readFileSync(join(REPO_ROOT, 'pages/api/sms/verify-otp.js'), 'utf8');
+  assert.doesNotMatch(
+    verifyOtpSrc,
+    /from\s+['"][^'"]*pokerLeadEngine\.mjs['"]/,
+    'pages/api/sms/verify-otp.js must not add unmapped external imports that break api-route-vm loadSmsStack (#127)'
+  );
+  const embedsPageSrc = readFileSync(join(REPO_ROOT, 'pages/tools/embeds.js'), 'utf8');
+  assert.equal(
+    (embedsPageSrc.match(/style=\{\{/g) || []).length,
+    2,
+    'pages/tools/embeds.js must keep exactly one shared React snippet template (2 style={{ tokens) for SmarterDesign R1 law (#128)'
+  );
 });

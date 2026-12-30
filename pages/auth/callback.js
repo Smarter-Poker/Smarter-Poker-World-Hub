@@ -711,7 +711,10 @@ export default function AuthCallback() {
                     typeof capturePendingGrowthFromQuery === 'function'
                         ? capturePendingGrowthFromQuery(router.query)
                         : {};
-                const callbackDealerCode = readStoredGrowthPartnerCode();
+                const callbackDealerCode =
+                    typeof readStoredGrowthPartnerCode === 'function'
+                        ? readStoredGrowthPartnerCode()
+                        : null;
                 const callbackGrowthReturnHref =
                     callbackGrowthCtx?.tableCode && typeof buildGrowthTableReturnHref === 'function'
                         ? buildGrowthTableReturnHref(callbackGrowthCtx.tableCode, callbackGrowthCtx.playerName)
