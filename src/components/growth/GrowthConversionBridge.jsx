@@ -9,7 +9,27 @@
  */
 
 import { useEffect } from 'react';
+import { useRouter } from 'next/router';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
+import {
+  GROWTH_PENDING_PLAYER_KEY,
+  GROWTH_PENDING_REF_KEY,
+  GROWTH_PENDING_TABLE_KEY,
+  buildGrowthTableReturnHref,
+  capturePendingGrowthFromQuery,
+  persistPendingGrowthContext,
+  readPendingGrowthContext,
+} from '../../lib/auth/pendingSignupCodes.mjs';
+
+export {
+  GROWTH_PENDING_PLAYER_KEY,
+  GROWTH_PENDING_REF_KEY,
+  GROWTH_PENDING_TABLE_KEY,
+  buildGrowthTableReturnHref,
+  capturePendingGrowthFromQuery,
+  persistPendingGrowthContext,
+  readPendingGrowthContext,
+};
 
 const DEALER_STORAGE_KEY = 'sp_growth_dealer_code';
 const CONVERSION_GUARD_PREFIX = 'sp_growth_conversion_linked_v1';
@@ -105,9 +125,13 @@ function resolveSessionBearerToken() {
 }
 
 export default function GrowthConversionBridge() {
+  const router = useRouter();
+  const routeKey = router?.asPath || '';
+
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
 
+    const growthCtx = capturePendingGrowthFromQuery(router?.query || window.location.search);
     const dealerCode = readStoredDealerCode();
     const token = resolveSessionBearerToken();
     if (!token) return undefined;
@@ -119,7 +143,7 @@ export default function GrowthConversionBridge() {
     } catch {
       /* keep default scope */
     }
-    const guardKey = `${CONVERSION_GUARD_PREFIX}:${userScope}:${dealerCode || 'direct'}`;
+    const guardKey = `${CONVERSION_GUARD_PREFIX}:${userScope}:${dealerCode || 'direct'}:${growthCtx.tableCode || '-'}:${growthCtx.sourceRefCode || '-'}:${growthCtx.playerName || '-'}`;
 
     try {
       if (window.sessionStorage.getItem(guardKey) === '1') {
@@ -155,6 +179,9 @@ export default function GrowthConversionBridge() {
                 : {}),
             }
           : {}),
+        ...(growthCtx.tableCode ? { tableCode: growthCtx.tableCode } : {}),
+        ...(growthCtx.sourceRefCode ? { sourceRefCode: growthCtx.sourceRefCode } : {}),
+        ...(growthCtx.playerName ? { playerName: growthCtx.playerName } : {}),
       }),
       ...(controller ? { signal: controller.signal } : {}),
     }).catch(() => {
@@ -170,7 +197,7 @@ export default function GrowthConversionBridge() {
         }
       }
     };
-  }, []);
+  }, [routeKey]);
 
   return null;
 }

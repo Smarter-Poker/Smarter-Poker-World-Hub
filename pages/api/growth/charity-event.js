@@ -21,12 +21,258 @@ import {
   evaluateCaptureBotSignals,
   generateTableCode,
   normalizeGrowthLang,
+  normalizeTableCode,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
-import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import {
+  hashHostPin,
+  hashProgressiveCaptureToken,
+  issueProgressiveCaptureToken,
+  verifyHostPin,
+} from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{3,80}$/;
+const SPONSORS_CSV_HEADER =
+  'Recorded_At,Record_Type,Display_Name,Organization_Or_Company,Email,Phone_E164,Seat_Or_Pledge_Status,Estimated_Amount_USD,Table_Code,Event_Slug';
+
+function sanitizeSponsorCsvCell(raw) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw);
+  if (/^[=+\-@\t\r]/.test(str) || /^\s+[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
+  str = str.replace(/\r\n|\r|\n/g, ' ');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function constantTimeHexEquals(hexA, hexB) {
+  if (typeof hexA !== 'string' || typeof hexB !== 'string') return false;
+  if (!/^[a-f0-9]{64}$/i.test(hexA) || !/^[a-f0-9]{64}$/i.test(hexB)) return false;
+  const a = hexA.toLowerCase();
+  const b = hexB.toLowerCase();
+  let diff = 0;
+  for (let i = 0; i < 64; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function readFirstScalar(val) {
+  if (val === null || val === undefined) return '';
+  if (Array.isArray(val)) return String(val[0] ?? '').trim();
+  if (typeof val === 'object') return '';
+  return String(val).trim();
+}
+
+async function handleExportSponsorsCsv(adm, req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawSlug = readFirstScalar(body.slug || req.query?.slug).toLowerCase();
+  const rawCode = normalizeTableCode(
+    readFirstScalar(body.tableCode || body.code || req.query?.tableCode || req.query?.code)
+  );
+
+  if (!SLUG_RE.test(rawSlug) && !rawCode) {
+    return res.status(400).json({ error: 'Provide A Valid Charity Event Slug Or Table Code.' });
+  }
+
+  let evQuery = adm
+    .from('growth_charity_events')
+    .select(
+      'id, slug, table_code, organizer_lead_id, organization_name, event_title, suggested_buyin_dollars, table_sponsor_dollars, prize_mode, is_public'
+    );
+  if (SLUG_RE.test(rawSlug)) {
+    evQuery = evQuery.eq('slug', rawSlug);
+  } else {
+    evQuery = evQuery.eq('table_code', rawCode);
+  }
+
+  const { data: evRows, error: evErr } = await evQuery.limit(1);
+  if (evErr) {
+    return res.status(500).json({ error: 'Failed To Load Charity Event.' });
+  }
+  const ev = Array.isArray(evRows) ? evRows[0] || null : evRows || null;
+  if (!ev || !ev.table_code) {
+    return res.status(404).json({ error: 'Charity Event Not Found.' });
+  }
+
+  const rawCaptureToken = readFirstScalar(
+    req.headers?.['x-capture-token'] ||
+      req.headers?.['x-growth-capture-token'] ||
+      body.captureToken ||
+      req.query?.captureToken
+  );
+  const rawHostPin = readFirstScalar(
+    req.headers?.['x-host-pin'] || body.hostPin || req.query?.hostPin
+  );
+
+  if (!rawCaptureToken && !rawHostPin) {
+    return res.status(403).json({
+      error: 'Host Authorization Required To Export Sponsor & Pledge Accounting CSV.',
+    });
+  }
+
+  const [orgByIdRes, orgByCodeRes, clockRes] = await Promise.all([
+    ev.organizer_lead_id
+      ? Promise.resolve(
+          adm
+            .from('growth_captured_leads')
+            .select('id, table_code, capture_token_hash, tool_config')
+            .eq('id', ev.organizer_lead_id)
+            .limit(1)
+        ).catch(() => ({ data: [], error: null }))
+      : Promise.resolve({ data: [], error: null }),
+    Promise.resolve(
+      adm
+        .from('growth_captured_leads')
+        .select('id, table_code, capture_token_hash, tool_config')
+        .eq('table_code', ev.table_code)
+        .limit(1)
+    ).catch(() => ({ data: [], error: null })),
+    Promise.resolve(
+      adm
+        .from('growth_live_clocks')
+        .select('table_code, payout_structure')
+        .eq('table_code', ev.table_code)
+        .limit(1)
+    ).catch(() => ({ data: [], error: null })),
+  ]);
+
+  const orgLeadById = Array.isArray(orgByIdRes?.data) ? orgByIdRes.data[0] || null : null;
+  const orgLeadByCode = Array.isArray(orgByCodeRes?.data) ? orgByCodeRes.data[0] || null : null;
+  const organizerLeads = [orgLeadById, orgLeadByCode].filter(Boolean);
+  const clockRow = Array.isArray(clockRes?.data) ? clockRes.data[0] || null : null;
+
+  let authorized = false;
+
+  if (rawCaptureToken) {
+    const candidateHash = hashProgressiveCaptureToken(rawCaptureToken);
+    if (candidateHash) {
+      for (const lead of organizerLeads) {
+        if (constantTimeHexEquals(candidateHash, lead.capture_token_hash)) {
+          authorized = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!authorized && rawHostPin) {
+    const storedPinHashes = [];
+    for (const lead of organizerLeads) {
+      const tc =
+        lead.tool_config && typeof lead.tool_config === 'object' && !Array.isArray(lead.tool_config)
+          ? lead.tool_config
+          : {};
+      if (typeof tc.hostPinHash === 'string' && tc.hostPinHash) {
+        storedPinHashes.push(tc.hostPinHash);
+      }
+      if (typeof tc.hostPin === 'string' && tc.hostPin) {
+        const legacyDerived = hashHostPin(tc.hostPin);
+        if (legacyDerived) storedPinHashes.push(legacyDerived);
+      }
+      if (typeof tc.clockMetadata?.host_pin_hash === 'string' && tc.clockMetadata.host_pin_hash) {
+        storedPinHashes.push(tc.clockMetadata.host_pin_hash);
+      }
+    }
+    if (Array.isArray(clockRow?.payout_structure)) {
+      const clockMeta = clockRow.payout_structure.find(
+        (item) => item && typeof item === 'object' && item.__clockMeta === true
+      );
+      if (typeof clockMeta?.host_pin_hash === 'string' && clockMeta.host_pin_hash) {
+        storedPinHashes.push(clockMeta.host_pin_hash);
+      }
+    }
+    for (const pinHash of storedPinHashes) {
+      if (verifyHostPin(rawHostPin, pinHash)) {
+        authorized = true;
+        break;
+      }
+    }
+  }
+
+  if (!authorized) {
+    return res.status(403).json({
+      error: 'Host Authorization Failed. Provide Valid Host Capture Token Or Host PIN.',
+    });
+  }
+
+  const { data: childRows, error: childErr } = await adm
+    .from('growth_captured_leads')
+    .select(
+      'id, created_at, role_type, display_name, organization_name, email, phone_e164, seat_status, assigned_table_number, table_code, tool_config'
+    )
+    .eq('parent_table_code', ev.table_code)
+    .order('created_at', { ascending: true })
+    .limit(2000);
+
+  if (childErr) {
+    return res.status(500).json({ error: 'Failed To Export Charity Sponsors & Pledges.' });
+  }
+
+  const csvLines = [SPONSORS_CSV_HEADER];
+  const sponsorTierUsd = Number(ev.table_sponsor_dollars) > 0 ? Number(ev.table_sponsor_dollars) : 250;
+  const donorBuyinUsd =
+    ev.prize_mode === 'prize_in_kind'
+      ? Number(ev.suggested_buyin_dollars || 0)
+      : Number(ev.suggested_buyin_dollars) > 0
+        ? Number(ev.suggested_buyin_dollars)
+        : 100;
+
+  for (const row of Array.isArray(childRows) ? childRows : []) {
+    if (!row || typeof row !== 'object') continue;
+    const tc =
+      row.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+        ? row.tool_config
+        : {};
+    const isSponsorRow = row.role_type === 'sponsor' || tc.pledgeType === 'table_sponsor';
+    const recordType = isSponsorRow ? 'table_sponsor' : 'donor_rsvp';
+    const orgOrCompany = tc.businessName || row.organization_name || '';
+    const tableNum = row.assigned_table_number || tc.tableNumber || null;
+    const statusLabel = isSponsorRow
+      ? tableNum
+        ? `pledged_table_${tableNum}`
+        : 'pledged'
+      : row.seat_status || 'confirmed';
+    const estimatedUsd = isSponsorRow
+      ? Number(tc.pledgeAmountUsd ?? sponsorTierUsd)
+      : row.seat_status === 'declined'
+        ? 0
+        : Number(tc.pledgeAmountUsd ?? donorBuyinUsd);
+
+    const cells = [
+      row.created_at || '',
+      recordType,
+      row.display_name || '',
+      orgOrCompany,
+      row.email || '',
+      row.phone_e164 || '',
+      statusLabel,
+      Number.isFinite(estimatedUsd) ? estimatedUsd : 0,
+      row.table_code || ev.table_code || '',
+      ev.slug || '',
+    ].map(sanitizeSponsorCsvCell);
+
+    csvLines.push(cells.join(','));
+  }
+
+  const safeFileSlug = String(ev.slug || ev.table_code || 'event')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'event';
+
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="charity-sponsors-${safeFileSlug}.csv"`
+  );
+  return res.status(200).send(`${csvLines.join('\r\n')}\r\n`);
+}
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -57,6 +303,10 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
+      if (String(req.query?.export || '').trim().toLowerCase() === 'sponsors_csv') {
+        return await handleExportSponsorsCsv(adm, req, res);
+      }
+
       const slug = String(req.query.slug || '').trim().toLowerCase();
       if (!SLUG_RE.test(slug)) {
         return res.status(400).json({ error: 'Invalid Charity Event Slug.' });
@@ -87,8 +337,12 @@ export default async function handler(req, res) {
       });
     }
 
-    // POST: Donor Player RSVP or Table-Sponsor Pledge
+    // POST: Host CSV Export, Donor Player RSVP, or Table-Sponsor Pledge
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (body.action === 'export_sponsors_csv') {
+      return await handleExportSponsorsCsv(adm, req, res);
+    }
+
     const slug = String(body.slug || '').trim().toLowerCase();
     if (!SLUG_RE.test(slug)) {
       return res.status(400).json({ error: 'Invalid Charity Event Slug.' });

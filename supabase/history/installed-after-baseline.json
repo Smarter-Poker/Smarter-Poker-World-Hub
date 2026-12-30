@@ -3631,6 +3631,12 @@
       "sha256": "d8a474168f37a19fad6a520e6160aa9b65782b96d579dd30ef14768d8fd1e8b2",
       "installedVersion": "20261229223156",
       "installedName": "pnm_rialto_operator_mark"
+    },
+    {
+      "path": "supabase/migrations/20261230014607_poker_growth_lead_engine_phase8.sql",
+      "sha256": "fb76a5179e2a237d56ee7d296ac72c4f2b2ce897039b78c813900690030301c1",
+      "installedVersion": "20261230014607",
+      "installedName": "poker_growth_lead_engine_phase8"
     }
   ]
 }

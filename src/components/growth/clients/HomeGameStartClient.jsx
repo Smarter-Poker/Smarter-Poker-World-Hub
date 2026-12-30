@@ -125,6 +125,9 @@ export default function StartHomeGamePage() {
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
   const [bragShareCopied, setBragShareCopied] = useState(false);
+  const [liveRosterFirstNames, setLiveRosterFirstNames] = useState([]);
+  const [liveWaitlistCount, setLiveWaitlistCount] = useState(0);
+  const [copiedRollCallBlast, setCopiedRollCallBlast] = useState(false);
   const hydratedCodeRef = useRef('');
 
   // Rainout Rescue & Podium 9:16 Brag Card Modal State
@@ -260,6 +263,22 @@ export default function StartHomeGamePage() {
             }
             if (Number.isFinite(Number(body.seatsTaken)) && Number(body.seatsTaken) >= 0) {
               setSeatsTaken(Number(body.seatsTaken));
+            }
+            if (Number.isFinite(Number(body.waitlistCount)) && Number(body.waitlistCount) >= 0) {
+              setLiveWaitlistCount(Number(body.waitlistCount));
+            }
+            const rawSeats = Array.isArray(body.liveClock?.seat_assignments)
+              ? body.liveClock.seat_assignments
+              : Array.isArray(body.table?.seatAssignments)
+                ? body.table.seatAssignments
+                : [];
+            if (rawSeats.length > 0) {
+              setLiveRosterFirstNames(
+                rawSeats
+                  .map((s) => String(s?.displayName || '').trim().split(/\s+/)[0])
+                  .filter(Boolean)
+                  .slice(0, 8)
+              );
             }
             if (body.table?.city) setCity((prev) => prev || body.table.city);
             if (body.table?.state) {
@@ -564,6 +583,71 @@ export default function StartHomeGamePage() {
       }),
     [tableCode, eventTitle, seatsTaken, maxSeats]
   );
+
+  useEffect(() => {
+    if (!clockUnlocked || !tableCode) return undefined;
+    let cancelled = false;
+    fetch(`/api/growth/clock-sync?code=${encodeURIComponent(tableCode)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (cancelled || !body?.ok) return;
+        if (Number.isFinite(Number(body.seatsTaken)) && Number(body.seatsTaken) >= 0) {
+          setSeatsTaken(Number(body.seatsTaken));
+        }
+        const seats = Array.isArray(body.clock?.seat_assignments)
+          ? body.clock.seat_assignments
+          : Array.isArray(body.clock?.seatAssignments)
+            ? body.clock.seatAssignments
+            : [];
+        if (seats.length > 0) {
+          setLiveRosterFirstNames(
+            seats
+              .map((s) => String(s?.displayName || '').trim().split(/\s+/)[0])
+              .filter(Boolean)
+              .slice(0, 8)
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [clockUnlocked, tableCode]);
+
+  const rollCallBlast = useMemo(() => {
+    const codeForLink = tableCode || 'HG-LIVE01';
+    const confirmedCount = Math.max(0, Number(seatsTaken || 0));
+    const safeMax = Math.max(2, Number(maxSeats || 9));
+    const seatsRemaining = Math.max(0, safeMax - confirmedCount);
+    const rsvpUrl = `https://smarter.poker/table-scan/${encodeURIComponent(codeForLink)}?rsvp=confirmed`;
+    const namesStr = liveRosterFirstNames.length > 0 ? ` (${liveRosterFirstNames.join(', ')})` : '';
+    const openStr =
+      seatsRemaining > 0
+        ? `${seatsRemaining} Open Seats Remaining`
+        : `Table Full - Waitlist Open (${liveWaitlistCount} Waiting)`;
+    const waitlistStr =
+      seatsRemaining > 0 && liveWaitlistCount > 0 ? ` | Waitlist: ${liveWaitlistCount}` : '';
+    const text = `Tonight's Live Roster Roll-Call: ${eventTitle} (${codeForLink})\nConfirmed: ${confirmedCount}/${safeMax}${namesStr} | ${openStr}${waitlistStr}\n1-Tap Seat Confirmation: ${rsvpUrl}`;
+    return {
+      confirmedCount,
+      seatsRemaining,
+      rsvpUrl,
+      text,
+      whatsappUrl: `https://wa.me/?text=${encodeURIComponent(text)}`,
+    };
+  }, [tableCode, seatsTaken, maxSeats, liveRosterFirstNames, liveWaitlistCount, eventTitle]);
+
+  const handleCopyRollCallBlast = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(rollCallBlast.text);
+        setCopiedRollCallBlast(true);
+        window.setTimeout(() => setCopiedRollCallBlast(false), 2600);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   const rescueUrl = useMemo(
     () =>
@@ -1694,8 +1778,117 @@ export default function StartHomeGamePage() {
                   >
                     {discordCopied ? 'Discord Card Copied!' : 'Copy Discord Card'}
                   </button>
+
+                  {tableCode ? (
+                    <a
+                      href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(tableCode)}&recurrence=weekly`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '44px',
+                        padding: '0 16px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        background: '#081121',
+                        color: '#10b981',
+                        textDecoration: 'none',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                      }}
+                    >
+                      {'Add Game Night To Calendar (.ics)'}
+                    </a>
+                  ) : null}
                 </div>
               </div>
+
+              {/* TONIGHT'S LIVE ROSTER ROLL-CALL BLAST COMPOSER */}
+              {tableCode ? (
+                <div
+                  data-testid="live-rollcall-blast-card"
+                  style={{
+                    marginTop: '16px',
+                    background: '#081121',
+                    border: '1px solid rgba(56, 189, 248, 0.38)',
+                    borderRadius: '16px',
+                    padding: '16px 18px',
+                    display: 'grid',
+                    gap: '10px',
+                    minWidth: 0,
+                    maxWidth: '100%',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#38bdf8' }}>
+                      {"Tonight's Live Roster Roll-Call Blast"}
+                    </div>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981' }}>
+                      {`${rollCallBlast.confirmedCount} Confirmed · ${rollCallBlast.seatsRemaining} Open${
+                        liveWaitlistCount > 0 ? ` · ${liveWaitlistCount} Waitlist` : ''
+                      }`}
+                    </span>
+                  </div>
+
+                  <pre
+                    style={{
+                      margin: 0,
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: '#060d1a',
+                      border: '1px solid rgba(148, 184, 224, 0.22)',
+                      color: '#cbd5e1',
+                      fontSize: '12.5px',
+                      lineHeight: 1.45,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {rollCallBlast.text}
+                  </pre>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyRollCallBlast()}
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 16px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: '#1d4ed8',
+                        color: '#f8fafc',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedRollCallBlast ? 'Roll-Call Blast Copied!' : 'Copy Live Roll-Call Blast'}
+                    </button>
+
+                    <a
+                      href={rollCallBlast.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '44px',
+                        padding: '0 16px',
+                        borderRadius: '10px',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        textDecoration: 'none',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                      }}
+                    >
+                      Send To WhatsApp Group
+                    </a>
+                  </div>
+                </div>
+              ) : null}
 
               {/* SHORT-HANDED RAINOUT RESCUE PANEL */}
               <div

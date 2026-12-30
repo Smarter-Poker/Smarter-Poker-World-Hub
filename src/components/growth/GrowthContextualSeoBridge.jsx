@@ -79,6 +79,24 @@ const ONLINE_PLAYER_TOOL_SLUGS = new Set([
   'warmup-cooldown-routine',
 ]);
 
+export function buildInternalBridgeHref(rawHref, surfaceSlug = 'calculator') {
+  const cleanSurface = String(surfaceSlug || 'calculator')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64) || 'calculator';
+  const raw = String(rawHref || '/start/hub').trim();
+  const qIdx = raw.indexOf('?');
+  const pathname = qIdx === -1 ? raw : raw.slice(0, qIdx);
+  const existingSearch = qIdx === -1 ? '' : raw.slice(qIdx + 1);
+  const params = new URLSearchParams(existingSearch);
+  params.set('utm_source', 'world_hub_internal');
+  params.set('utm_medium', 'tool_bridge');
+  params.set('utm_campaign', cleanSurface);
+  return `${pathname}?${params.toString()}`;
+}
+
 export function resolveContextualToolBridgeMeta(slug, title) {
   const cleanSlug = String(slug || '').trim().toLowerCase();
   const cleanTitle = String(title || 'Poker Calculator').trim();
@@ -193,9 +211,11 @@ export default function GrowthContextualSeoBridge({
     if (kind === 'state') {
       const encodedCode = encodeURIComponent(safeStateCode);
       const encodedSlug = encodeURIComponent(safeStateSlug);
+      const surfaceSlug = `state_${safeStateSlug || safeStateCode.toLowerCase() || 'guide'}`;
       return {
         vertical: 'charities',
         roleType: 'charity_organizer',
+        surfaceSlug,
         utmSource: 'seo_state_guide',
         utmContent: safeStateSlug || safeStateCode.toLowerCase() || 'state_guide',
         fallbackPath: safeStateSlug ? `/poker-rooms/states/${safeStateSlug}` : '/poker-rooms/states',
@@ -206,19 +226,19 @@ export default function GrowthContextualSeoBridge({
         submitLabel: `Unlock ${safeStateCode || 'Live'} Organizer Kit`,
         secondaryLinks: [
           {
-            href: `/guides/charity-poker-by-state/${encodedSlug}`,
+            href: buildInternalBridgeHref(`/guides/charity-poker-by-state/${encodedSlug}`, surfaceSlug),
             label: `${safeStateName} Charity Poker Rules Guide`,
           },
           {
-            href: `/charity?state=${encodedCode}`,
+            href: buildInternalBridgeHref(`/charity?state=${encodedCode}`, surfaceSlug),
             label: `Browse ${safeStateName} Public Charity & Bar Events`,
           },
           {
-            href: `/start/charity-poker?state=${encodedCode}&utm_source=seo_state_guide`,
+            href: buildInternalBridgeHref(`/start/charity-poker?state=${encodedCode}`, surfaceSlug),
             label: `Plan A ${safeStateName} Charity Poker Night`,
           },
           {
-            href: `/start/poker-club?state=${encodedCode}&utm_source=seo_state_guide`,
+            href: buildInternalBridgeHref(`/start/poker-club?state=${encodedCode}`, surfaceSlug),
             label: `Claim Or Launch A ${safeStateName} Poker Club`,
           },
         ],
@@ -227,9 +247,11 @@ export default function GrowthContextualSeoBridge({
 
     if (kind === 'rule') {
       const encodedRule = encodeURIComponent(safeRuleSlug || 'floor-rule');
+      const surfaceSlug = `rule_${safeRuleSlug || 'floor_rule'}`;
       return {
         vertical: 'home_games',
         roleType: 'host',
+        surfaceSlug,
         utmSource: 'seo_tda_rule',
         utmContent: safeRuleSlug || 'tda_rule',
         fallbackPath: safeRuleSlug ? `/rules/${safeRuleSlug}` : '/rules',
@@ -240,15 +262,15 @@ export default function GrowthContextualSeoBridge({
         submitLabel: 'Get Table-Tent & TV Clock',
         secondaryLinks: [
           {
-            href: `/start/home-game?utm_source=seo_tda_rule&utm_content=${encodedRule}`,
+            href: buildInternalBridgeHref(`/start/home-game?utm_content=${encodedRule}`, surfaceSlug),
             label: 'Launch Home Game TV Clock & QR Kit',
           },
           {
-            href: `/start/bar-league?utm_source=seo_tda_rule&utm_content=${encodedRule}`,
+            href: buildInternalBridgeHref(`/start/bar-league?utm_content=${encodedRule}`, surfaceSlug),
             label: 'Run A Pub Or Bar Poker League',
           },
           {
-            href: '/templates/charity-poker-blind-structure',
+            href: buildInternalBridgeHref('/templates/charity-poker-blind-structure', surfaceSlug),
             label: 'Printable 3.5-Hour Blind Structure Sheet',
           },
         ],
@@ -256,11 +278,13 @@ export default function GrowthContextualSeoBridge({
     }
 
     const toolMeta = resolveContextualToolBridgeMeta(slug, title);
+    const surfaceSlug = String(slug || 'calculator').trim().toLowerCase() || 'calculator';
     return {
       vertical: toolMeta.vertical,
       roleType: toolMeta.roleType,
+      surfaceSlug,
       utmSource: 'seo_tool_bridge',
-      utmContent: String(slug || 'calculator').trim().toLowerCase(),
+      utmContent: surfaceSlug,
       fallbackPath: slug ? `/tools/${slug}` : '/tools',
       eyebrow: toolMeta.eyebrow,
       headline: toolMeta.headline,
@@ -268,9 +292,9 @@ export default function GrowthContextualSeoBridge({
       formLabel: 'Email Or Text Me This Exact Preset + Live TV Clock & QR Table-Tent',
       submitLabel: 'Send My Preset & TV Clock',
       secondaryLinks: [
-        { href: '/start/home-game', label: 'Home Game TV Clock & Chip Kit' },
-        { href: '/start/charity-poker', label: 'Charity Fundraiser & Sponsor Planner' },
-        { href: '/start/bar-league', label: 'Bar & Pub Poker League Suite' },
+        { href: buildInternalBridgeHref('/start/home-game', surfaceSlug), label: 'Home Game TV Clock & Chip Kit' },
+        { href: buildInternalBridgeHref('/start/charity-poker', surfaceSlug), label: 'Charity Fundraiser & Sponsor Planner' },
+        { href: buildInternalBridgeHref('/start/bar-league', surfaceSlug), label: 'Bar & Pub Poker League Suite' },
       ],
     };
   }, [kind, slug, title, safeStateCode, safeStateName, safeStateSlug, safeRuleSlug, safeRuleTitle]);
@@ -420,19 +444,19 @@ export default function GrowthContextualSeoBridge({
           </p>
           <div className={styles.unlockedActions}>
             <Link
-              href={`/tv/${encodeURIComponent(capturedCode)}`}
+              href={buildInternalBridgeHref(`/tv/${encodeURIComponent(capturedCode)}`, bridgeConfig.surfaceSlug)}
               className={styles.unlockedPrimaryLink}
             >
               Open Live TV Blind Clock
             </Link>
             <Link
-              href={`/table-tent/${encodeURIComponent(capturedCode)}`}
+              href={buildInternalBridgeHref(`/table-tent/${encodeURIComponent(capturedCode)}`, bridgeConfig.surfaceSlug)}
               className={styles.unlockedSecondaryLink}
             >
               Print QR Table-Tent Sheet
             </Link>
             <Link
-              href={`/table-scan/${encodeURIComponent(capturedCode)}`}
+              href={buildInternalBridgeHref(`/table-scan/${encodeURIComponent(capturedCode)}`, bridgeConfig.surfaceSlug)}
               className={styles.unlockedSecondaryLink}
             >
               Open Player QR Seat Check-In

@@ -58,8 +58,8 @@ test('Phase 94: calculateHomeGameBountyPayouts splits main and bounty pools in e
 });
 
 test('Phase 94: 84 MCP tools parity including calculate_home_game_bounty_payouts RPC & FR/DE agent links', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 87);
-  assert.equal(MCP_TOOLS.length, 87);
+  assert.equal(MCP_TOOLS_COUNT, 88);
+  assert.equal(MCP_TOOLS.length, 88);
   assert.ok(MCP_TOOLS.some((t) => t.name === 'calculate_home_game_bounty_payouts'));
 
   const rpc = await handleMcpRpc({

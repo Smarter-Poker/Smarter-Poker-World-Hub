@@ -12,13 +12,18 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  VERTICAL_CONFIG,
   buildPoweredByOrganizerUrl,
   buildTableVipVcard,
+  inferVerticalFromTableCode,
+  normalizeTableCode,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{2,80}$/;
 const TABLE_CODE_VCARD_RE = /^[A-Z0-9-]{4,24}$/i;
 const SITE_ORIGIN = 'https://smarter.poker';
+const ALLOWED_RECURRENCES = new Set(['weekly', 'biweekly', 'monthly']);
+const ICS_BYDAY_CODES = Object.freeze(['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']);
 
 function scalarParam(val) {
   if (val == null) return '';
@@ -68,6 +73,113 @@ function addUtcDays({ year, month, day }, days) {
   };
 }
 
+function normalizeRecurrenceRule(raw) {
+  const clean = String(raw || '').trim().toLowerCase();
+  return ALLOWED_RECURRENCES.has(clean) ? clean : null;
+}
+
+function buildIcsRruleLine(recurrence, startParsed) {
+  const norm = normalizeRecurrenceRule(recurrence);
+  if (!norm) return '';
+  if (norm === 'weekly') {
+    const dow = new Date(
+      Date.UTC(startParsed.year, startParsed.month - 1, startParsed.day)
+    ).getUTCDay();
+    const byDay = ICS_BYDAY_CODES[dow] || 'FR';
+    return `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`;
+  }
+  if (norm === 'biweekly') {
+    return 'RRULE:FREQ=WEEKLY;INTERVAL=2';
+  }
+  if (norm === 'monthly') {
+    return 'RRULE:FREQ=MONTHLY';
+  }
+  return '';
+}
+
+const SEAT_CHECKIN_VALARM_LINES = Object.freeze([
+  'BEGIN:VALARM',
+  'TRIGGER:-PT60M',
+  'ACTION:DISPLAY',
+  'DESCRIPTION:Poker Game Night Seat Check-In Reminder',
+  'END:VALARM',
+]);
+
+export function buildGameNightCalendarIcs(record = {}) {
+  const tableCode =
+    normalizeTableCode(record.table_code || record.tableCode || record.code) || 'HG-LIVE01';
+  const vertical = inferVerticalFromTableCode(tableCode, record.vertical || 'home_games');
+  const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
+  const rawOrg =
+    record.organization_name || record.organizationName || record.org || '';
+  const hostOrOrg = String(
+    rawOrg || record.display_name || record.displayName || cfg.label || 'Smarter.Poker Host'
+  )
+    .trim()
+    .slice(0, 140);
+  const title = String(
+    record.event_title ||
+      record.eventTitle ||
+      record.title ||
+      (rawOrg ? `${hostOrOrg} Poker Night` : `${cfg.label} (${tableCode})`)
+  )
+    .trim()
+    .slice(0, 160);
+  const locationRaw = [record.city, record.state].filter(Boolean).join(', ');
+
+  const fallbackDateObj = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const fallbackIso = fallbackDateObj.toISOString().slice(0, 10);
+  const startParsed =
+    parseIsoDate(record.event_date || record.eventDate || record.date) ||
+    parseIsoDate(fallbackIso);
+  const endParsed = addUtcDays(startParsed, 1);
+
+  const scanUrl = `${SITE_ORIGIN}/table-scan/${encodeURIComponent(tableCode)}`;
+  const tvUrl = `${SITE_ORIGIN}/tv/${encodeURIComponent(tableCode)}`;
+  const poweredByUrl = buildPoweredByOrganizerUrl({
+    surface: 'ics',
+    vertical,
+    code: tableCode,
+  });
+  const rruleLine = buildIcsRruleLine(record.recurrence_rule || record.recurrence, startParsed);
+  const stamp = `${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
+
+  const descriptionLines = [
+    `${title} (Table ${tableCode})`,
+    `Organizer: ${hostOrOrg}`,
+    locationRaw ? `Location: ${locationRaw}` : '',
+    `Seat Check-In & Mobile Pocket Blind Clock: ${scanUrl}`,
+    `Live 4K TV Blind Clock: ${tvUrl}`,
+    `Powered By Smarter.Poker: ${poweredByUrl}`,
+  ].filter(Boolean);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Smarter Software//Smarter.Poker//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeIcsValue(title)}`,
+    'BEGIN:VEVENT',
+    `UID:table-${tableCode.toLowerCase()}@smarter.poker`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${formatIcsDate(startParsed)}`,
+    `DTEND;VALUE=DATE:${formatIcsDate(endParsed)}`,
+    rruleLine,
+    `SUMMARY:${escapeIcsValue(title)}`,
+    `DESCRIPTION:${escapeIcsValue(descriptionLines.join('\n'))}`,
+    locationRaw ? `LOCATION:${escapeIcsValue(locationRaw)}` : '',
+    `URL:${scanUrl}`,
+    'STATUS:CONFIRMED',
+    'TRANSP:OPAQUE',
+    ...SEAT_CHECKIN_VALARM_LINES,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean);
+
+  return `${lines.join('\r\n')}\r\n`;
+}
+
 export function buildCharityEventIcs(event = {}) {
   const slug = SLUG_RE.test(String(event.slug || '').toLowerCase())
     ? String(event.slug).toLowerCase()
@@ -105,6 +217,8 @@ export function buildCharityEventIcs(event = {}) {
     `Powered By Smarter.Poker - Run Your Own Free Fundraiser: ${poweredByUrl}`,
   ].filter(Boolean);
 
+  const rruleLine = buildIcsRruleLine(event.recurrence_rule || event.recurrence, startParsed);
+
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -117,12 +231,14 @@ export function buildCharityEventIcs(event = {}) {
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${formatIcsDate(startParsed)}`,
     `DTEND;VALUE=DATE:${formatIcsDate(endParsed)}`,
+    rruleLine,
     `SUMMARY:${escapeIcsValue(title)}`,
     `DESCRIPTION:${escapeIcsValue(descriptionLines.join('\n'))}`,
     locationRaw ? `LOCATION:${escapeIcsValue(locationRaw)}` : '',
     `URL:${eventUrl}`,
     'STATUS:CONFIRMED',
     'TRANSP:OPAQUE',
+    ...SEAT_CHECKIN_VALARM_LINES,
     'END:VEVENT',
     'END:VCALENDAR',
   ].filter(Boolean);
@@ -140,25 +256,54 @@ export default async function handler(req, res) {
   try {
     const rawFormat = scalarParam(req.query?.format).toLowerCase();
     const rawSlug = scalarParam(req.query?.slug).toLowerCase();
+    const rawCodeInput = scalarParam(req.query?.code || req.query?.tableCode).toUpperCase();
+    const normalizedQueryCode = normalizeTableCode(rawCodeInput);
+    const queryRecurrence = normalizeRecurrenceRule(scalarParam(req.query?.recurrence));
 
     if (rawFormat === 'vcf') {
-      const rawCode = scalarParam(req.query?.code || req.query?.tableCode).toUpperCase();
+      const rawCode = rawCodeInput;
       let vcfCode = TABLE_CODE_VCARD_RE.test(rawCode) ? rawCode : '';
       let vcfTitle = scalarParam(req.query?.title || req.query?.org);
 
-      if (rawSlug && SLUG_RE.test(rawSlug)) {
+      if ((rawSlug && SLUG_RE.test(rawSlug)) || vcfCode) {
         try {
           const adm = getServiceSupabase();
           if (adm) {
-            const { data, error } = await adm
-              .from('growth_charity_events')
-              .select('table_code, event_title, organization_name')
-              .eq('slug', rawSlug)
-              .eq('is_public', true)
-              .maybeSingle();
-            if (!error && data) {
-              if (!vcfCode && data.table_code) vcfCode = String(data.table_code).trim().toUpperCase();
-              if (!vcfTitle) vcfTitle = data.event_title || data.organization_name || '';
+            if (rawSlug && SLUG_RE.test(rawSlug)) {
+              const { data, error } = await adm
+                .from('growth_charity_events')
+                .select('table_code, event_title, organization_name')
+                .eq('slug', rawSlug)
+                .eq('is_public', true)
+                .maybeSingle();
+              if (!error && data) {
+                if (!vcfCode && data.table_code) vcfCode = String(data.table_code).trim().toUpperCase();
+                if (!vcfTitle) vcfTitle = data.event_title || data.organization_name || '';
+              }
+            }
+            if (vcfCode && !vcfTitle) {
+              const [leadVcfRes, clockVcfRes] = await Promise.all([
+                Promise.resolve(
+                  adm
+                    .from('growth_captured_leads')
+                    .select('organization_name')
+                    .eq('table_code', vcfCode)
+                    .limit(1)
+                ).catch(() => ({ data: [] })),
+                Promise.resolve(
+                  adm
+                    .from('growth_live_clocks')
+                    .select('event_title')
+                    .eq('table_code', vcfCode)
+                    .limit(1)
+                ).catch(() => ({ data: [] })),
+              ]);
+              const clockRow = Array.isArray(clockVcfRes?.data) ? clockVcfRes.data[0] : null;
+              const leadRow = Array.isArray(leadVcfRes?.data) ? leadVcfRes.data[0] : null;
+              vcfTitle =
+                clockRow?.event_title ||
+                leadRow?.organization_name ||
+                '';
             }
           }
         } catch {
@@ -197,6 +342,122 @@ export default async function handler(req, res) {
       scalarParam(req.query?.preview) === '1'
     );
 
+    // Universal ?code=<TABLE_CODE> recurring / one-off game-night .ics across all 8 verticals
+    if (rawCodeInput && !rawSlug) {
+      if (!normalizedQueryCode) {
+        return res.status(400).json({ error: 'Invalid Table Code.' });
+      }
+
+      let charityByCode = null;
+      let leadByCode = null;
+      let clockByCode = null;
+      let dbChecked = false;
+
+      try {
+        const adm = getServiceSupabase();
+        if (adm) {
+          dbChecked = true;
+          const [chRes, leadRes, clockRes] = await Promise.all([
+            Promise.resolve(
+              adm
+                .from('growth_charity_events')
+                .select(
+                  'slug, table_code, organization_name, event_title, city, state, event_date, suggested_buyin_dollars, table_sponsor_dollars, duration_hours, prize_mode, is_public'
+                )
+                .eq('table_code', normalizedQueryCode)
+                .eq('is_public', true)
+                .limit(1)
+            ).catch(() => ({ data: [], error: null })),
+            Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .select(
+                  'table_code, vertical, organization_name, event_date, recurrence_rule, tool_config'
+                )
+                .eq('table_code', normalizedQueryCode)
+                .limit(1)
+            ).catch(() => ({ data: [], error: null })),
+            Promise.resolve(
+              adm
+                .from('growth_live_clocks')
+                .select(
+                  'table_code, vertical, event_title, league_city, league_state, championship_date'
+                )
+                .eq('table_code', normalizedQueryCode)
+                .limit(1)
+            ).catch(() => ({ data: [], error: null })),
+          ]);
+
+          charityByCode = Array.isArray(chRes?.data) ? chRes.data[0] || null : chRes?.data || null;
+          leadByCode = Array.isArray(leadRes?.data) ? leadRes.data[0] || null : leadRes?.data || null;
+          clockByCode = Array.isArray(clockRes?.data) ? clockRes.data[0] || null : clockRes?.data || null;
+        }
+      } catch {
+        dbChecked = false;
+      }
+
+      if (dbChecked && !charityByCode && !leadByCode && !clockByCode && !hasPreviewParams) {
+        return res.status(404).json({ error: 'Table Calendar Event Not Found.' });
+      }
+
+      const leadTc =
+        leadByCode?.tool_config &&
+        typeof leadByCode.tool_config === 'object' &&
+        !Array.isArray(leadByCode.tool_config)
+          ? leadByCode.tool_config
+          : {};
+      const resolvedRecurrence =
+        queryRecurrence ||
+        normalizeRecurrenceRule(leadByCode?.recurrence_rule) ||
+        normalizeRecurrenceRule(leadTc.recurrenceRule);
+      const inferredVert = inferVerticalFromTableCode(
+        normalizedQueryCode,
+        leadTc.verticalSubtype === 'creators'
+          ? 'creators'
+          : leadByCode?.vertical || clockByCode?.vertical || 'home_games'
+      );
+
+      const gameNightPayload = buildGameNightCalendarIcs({
+        table_code: normalizedQueryCode,
+        vertical: inferredVert,
+        event_title:
+          scalarParam(req.query?.title) ||
+          clockByCode?.event_title ||
+          charityByCode?.event_title ||
+          null,
+        organization_name:
+          scalarParam(req.query?.org) ||
+          charityByCode?.organization_name ||
+          leadByCode?.organization_name ||
+          null,
+        city:
+          scalarParam(req.query?.city) ||
+          charityByCode?.city ||
+          clockByCode?.league_city ||
+          null,
+        state:
+          scalarParam(req.query?.state) ||
+          charityByCode?.state ||
+          clockByCode?.league_state ||
+          null,
+        event_date:
+          scalarParam(req.query?.date) ||
+          charityByCode?.event_date ||
+          leadByCode?.event_date ||
+          clockByCode?.championship_date ||
+          null,
+        recurrence_rule: resolvedRecurrence,
+      });
+
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="smarter-poker-${normalizedQueryCode.toLowerCase()}.ics"`
+      );
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+      return res.status(200).send(gameNightPayload);
+    }
+
     if (!rawSlug && !hasPreviewParams) {
       return res.status(400).json({ error: 'Provide A Valid Charity Event Slug.' });
     }
@@ -229,7 +490,7 @@ export default async function handler(req, res) {
     }
 
     const effectiveSlug = dbEvent?.slug || rawSlug || 'charity-poker-night';
-    const eventRecord = dbEvent || {
+    const baseEventRecord = dbEvent || {
       slug: effectiveSlug,
       organization_name: scalarParam(req.query?.org) || 'Charity Poker Fundraiser',
       event_title: scalarParam(req.query?.title) || 'Annual Charity Poker Night',
@@ -240,6 +501,9 @@ export default async function handler(req, res) {
       table_sponsor_dollars: Number(scalarParam(req.query?.sponsor)) || 250,
       prize_mode: scalarParam(req.query?.prizeMode) === 'prize_in_kind' ? 'prize_in_kind' : 'cash_split',
     };
+    const eventRecord = queryRecurrence
+      ? { ...baseEventRecord, recurrence_rule: queryRecurrence }
+      : baseEventRecord;
 
     const icsPayload = buildCharityEventIcs(eventRecord);
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');

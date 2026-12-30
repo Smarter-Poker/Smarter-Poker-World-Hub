@@ -22,12 +22,14 @@ import {
   generateCreatorCode,
   generateDealerCode,
   normalizePhoneE164,
+  normalizeTableCode,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CARD_COLUMNS =
   'id, dealer_code, user_id, display_name, home_city, home_state, referred_hosts_count, referred_players_count, referred_clubs_count, created_at';
 const PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
 const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,12}$/i;
+const SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 
 function formatAmbassadorCardResponse(card, fallbackKind = 'dealer') {
   if (!card) {
@@ -209,13 +211,57 @@ export default async function handler(req, res) {
 
       const rawPartner = String(body.creatorCode || body.dealerCode || '').trim().toUpperCase();
       const partnerCode = PARTNER_CODE_RE.test(rawPartner) ? rawPartner : null;
+      const tableCode = normalizeTableCode(body.tableCode || body.table || '');
+      const rawSourceRef = String(body.sourceRefCode || body.refCode || '').trim();
+      const sourceRefCode = SOURCE_REF_CODE_RE.test(rawSourceRef) ? rawSourceRef : null;
+      const rawPlayerName = body.playerName ?? body.player;
+      const playerName =
+        typeof rawPlayerName === 'string' && rawPlayerName.trim()
+          ? rawPlayerName.trim().replace(/\s+/g, ' ').slice(0, 80)
+          : null;
 
-      const { data: linkRes, error: linkErr } = await adm.rpc('fn_growth_link_user_conversion', {
-        p_user_id: user.id,
-        p_email: authEmail,
-        p_phone_e164: authPhone,
-        p_dealer_code: partnerCode,
-      });
+      let linkRes = null;
+      let linkErr = null;
+
+      if (tableCode || sourceRefCode || playerName) {
+        const extCall = await adm.rpc('fn_growth_link_table_or_social_conversion', {
+          p_user_id: user.id,
+          p_email: authEmail,
+          p_phone_e164: authPhone,
+          p_dealer_code: partnerCode,
+          p_table_code: tableCode,
+          p_source_ref_code: sourceRefCode,
+          p_player_name: playerName,
+        });
+        linkRes = extCall?.data || null;
+        linkErr = extCall?.error || null;
+
+        const isMissingExtRpc =
+          (linkErr &&
+            (String(linkErr.code || '') === 'PGRST202' ||
+              /not[\s_-]*found|could not find the function/i.test(String(linkErr.message || '')))) ||
+          (!linkErr && !linkRes);
+
+        if (isMissingExtRpc) {
+          const fallbackCall = await adm.rpc('fn_growth_link_user_conversion', {
+            p_user_id: user.id,
+            p_email: authEmail,
+            p_phone_e164: authPhone,
+            p_dealer_code: partnerCode,
+          });
+          linkRes = fallbackCall?.data || null;
+          linkErr = fallbackCall?.error || null;
+        }
+      } else {
+        const stdCall = await adm.rpc('fn_growth_link_user_conversion', {
+          p_user_id: user.id,
+          p_email: authEmail,
+          p_phone_e164: authPhone,
+          p_dealer_code: partnerCode,
+        });
+        linkRes = stdCall?.data || null;
+        linkErr = stdCall?.error || null;
+      }
 
       if (linkErr || !linkRes) {
         return res.status(500).json({ error: 'Could Not Link Lead Conversion.' });
@@ -225,6 +271,7 @@ export default async function handler(req, res) {
         ok: true,
         matchedLeads: Number(linkRes.matched_leads || 0),
         matchedSocial: Number(linkRes.matched_social || 0),
+        claimedStandings: Number(linkRes.claimed_standings || 0),
       });
     }
 

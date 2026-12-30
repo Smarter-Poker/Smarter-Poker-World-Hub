@@ -26,10 +26,14 @@ import {
     isExpiringMetaAvatarUrl,
     mirrorOAuthAvatar,
 } from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
-import { normalizePhoneE164 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+    normalizePhoneE164,
+    normalizeTableCode,
+} from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const DEALER_REFERRAL_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const PARTNER_REFERRAL_CODE_RE = DEALER_REFERRAL_RE;
+const SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
 
 function extractDealerReferralCode(body, authUser) {
     const candidates = [
@@ -59,23 +63,135 @@ function extractDealerReferralCode(body, authUser) {
     return null;
 }
 
-async function linkGrowthLeadConversionBestEffort(supabase, { userId, email, phone, dealerCode }) {
-    if (!supabase || typeof supabase.rpc !== 'function' || !userId) return;
+function extractGrowthConversionParams(body, authUser) {
+    const tableCandidates = [
+        body?.tableCode,
+        body?.table,
+        body?.table_code,
+        body?.metadata?.tableCode,
+        body?.metadata?.table_code,
+        authUser?.user_metadata?.table_code,
+    ];
+    let tableCode = null;
+    for (const c of tableCandidates) {
+        const norm = normalizeTableCode(c);
+        if (norm) {
+            tableCode = norm;
+            break;
+        }
+    }
+
+    const refCandidates = [
+        body?.sourceRefCode,
+        body?.refCode,
+        body?.source_ref_code,
+        body?.metadata?.sourceRefCode,
+        body?.metadata?.source_ref_code,
+        authUser?.user_metadata?.source_ref_code,
+    ];
+    let sourceRefCode = null;
+    for (const c of refCandidates) {
+        const raw = String(c || '').trim();
+        if (SOURCE_REF_CODE_RE.test(raw)) {
+            sourceRefCode = raw;
+            break;
+        }
+    }
+
+    const nameCandidates = [
+        body?.playerName,
+        body?.player,
+        body?.player_name,
+        body?.metadata?.playerName,
+        body?.metadata?.player_name,
+    ];
+    let playerName = null;
+    for (const c of nameCandidates) {
+        if (typeof c === 'string' && c.trim()) {
+            playerName = c.trim().replace(/\s+/g, ' ').slice(0, 80);
+            break;
+        }
+    }
+
+    return { tableCode, sourceRefCode, playerName };
+}
+
+async function linkGrowthLeadConversionBestEffort(
+    supabase,
+    { userId, email, phone, dealerCode, tableCode = null, sourceRefCode = null, playerName = null }
+) {
+    if (!supabase || typeof supabase.rpc !== 'function' || !userId) {
+        return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
+    }
     const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
     const cleanPhone = typeof phone === 'string' && phone.trim() ? normalizePhoneE164(phone) : null;
     const cleanPartner = typeof dealerCode === 'string' && PARTNER_REFERRAL_CODE_RE.test(dealerCode.trim())
         ? dealerCode.trim().toUpperCase()
         : null;
-    if (!cleanEmail && !cleanPhone && !cleanPartner) return;
+    const cleanTableCode = normalizeTableCode(tableCode);
+    const cleanRefCode =
+        typeof sourceRefCode === 'string' && SOURCE_REF_CODE_RE.test(sourceRefCode.trim())
+            ? sourceRefCode.trim()
+            : null;
+    const cleanPlayerName =
+        typeof playerName === 'string' && playerName.trim()
+            ? playerName.trim().replace(/\s+/g, ' ').slice(0, 80)
+            : null;
+
+    if (
+        !cleanEmail &&
+        !cleanPhone &&
+        !cleanPartner &&
+        !cleanTableCode &&
+        !cleanRefCode &&
+        !cleanPlayerName
+    ) {
+        return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
+    }
+
     try {
-        await supabase.rpc('fn_growth_link_user_conversion', {
+        if (cleanTableCode || cleanRefCode || cleanPlayerName) {
+            const { data: extRes, error: extErr } = await supabase.rpc(
+                'fn_growth_link_table_or_social_conversion',
+                {
+                    p_user_id: userId,
+                    p_email: cleanEmail,
+                    p_phone_e164: cleanPhone,
+                    p_dealer_code: cleanPartner,
+                    p_table_code: cleanTableCode,
+                    p_source_ref_code: cleanRefCode,
+                    p_player_name: cleanPlayerName,
+                }
+            );
+            const isMissingExtRpc =
+                (extErr &&
+                    (String(extErr.code || '') === 'PGRST202' ||
+                        /not[\s_-]*found|could not find the function/i.test(String(extErr.message || '')))) ||
+                (!extErr && !extRes);
+
+            if (!isMissingExtRpc) {
+                return {
+                    matchedLeads: Number(extRes?.matched_leads || 0),
+                    matchedSocial: Number(extRes?.matched_social || 0),
+                    claimedStandings: Number(extRes?.claimed_standings || 0),
+                };
+            }
+        }
+
+        const { data: stdRes } = await supabase.rpc('fn_growth_link_user_conversion', {
             p_user_id: userId,
             p_email: cleanEmail,
             p_phone_e164: cleanPhone,
             p_dealer_code: cleanPartner,
         });
+        return {
+            matchedLeads: Number(stdRes?.matched_leads || 0),
+            matchedSocial: Number(stdRes?.matched_social || 0),
+            claimedStandings: Number(stdRes?.claimed_standings || 0),
+        };
     } catch {
         /* non-fatal best-effort growth conversion attribution */
+        return { matchedLeads: 0, matchedSocial: 0, claimedStandings: 0 };
     }
 }
 
@@ -409,16 +525,25 @@ export default async function handler(req, res) {
               const phoneVerifiedNow = existingProfile.phone_verified === true;
 
               const partnerCodeForExisting = extractDealerReferralCode(body, authUser);
+              const convParamsExisting = extractGrowthConversionParams(body, authUser);
+              const hasExplicitGrowthLink = Boolean(
+                  partnerCodeForExisting
+                  || convParamsExisting.tableCode
+                  || convParamsExisting.sourceRefCode
+                  || convParamsExisting.playerName
+              );
               const existingResolvedPhone = authUser?.phone || existingProfile?.phone || null;
+              let existingConversionRes = null;
               if (
-                  (isBrandNew || !presenceFresh || Boolean(partnerCodeForExisting))
-                  && (submittedEmail || existingResolvedPhone || partnerCodeForExisting)
+                  (isBrandNew || !presenceFresh || hasExplicitGrowthLink)
+                  && (submittedEmail || existingResolvedPhone || hasExplicitGrowthLink)
               ) {
-                  await linkGrowthLeadConversionBestEffort(getSupabase(), {
+                  existingConversionRes = await linkGrowthLeadConversionBestEffort(getSupabase(), {
                       userId: user_id,
                       email: submittedEmail || existingProfile?.email || null,
                       phone: existingResolvedPhone,
                       dealerCode: partnerCodeForExisting,
+                      ...convParamsExisting,
                   });
               }
 
@@ -427,6 +552,11 @@ export default async function handler(req, res) {
                   profile: existingProfile,
                   created: false,
                   isBrandNew,
+                  ...(existingConversionRes ? {
+                      matchedLeads: existingConversionRes.matchedLeads,
+                      matchedSocial: existingConversionRes.matchedSocial,
+                      claimedStandings: existingConversionRes.claimedStandings,
+                  } : {}),
                   welcomePackage: phoneVerifiedNow
                       ? { granted: true }
                       : { granted: false, withheldReason: 'phone_not_verified', claimAt: '/hub/verify-phone' },
@@ -784,17 +914,21 @@ export default async function handler(req, res) {
                   }
               }
 
-              await linkGrowthLeadConversionBestEffort(getSupabase(), {
+              const minimalConv = await linkGrowthLeadConversionBestEffort(getSupabase(), {
                   userId: user_id,
                   email: submittedEmail || authUser?.email || null,
                   phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
                   dealerCode: extractDealerReferralCode(body, authUser),
+                  ...extractGrowthConversionParams(body, authUser),
               });
 
               return res.json({
                   status: 'CREATED_MINIMAL',
                   profile: minimalProfile,
                   created: true,
+                  matchedLeads: minimalConv.matchedLeads,
+                  matchedSocial: minimalConv.matchedSocial,
+                  claimedStandings: minimalConv.claimedStandings,
                   warning: 'Created with minimal fields due to constraint issues'
               });
           }
@@ -846,17 +980,21 @@ export default async function handler(req, res) {
               }
           }
 
-          await linkGrowthLeadConversionBestEffort(getSupabase(), {
+          const createdConv = await linkGrowthLeadConversionBestEffort(getSupabase(), {
               userId: user_id,
               email: submittedEmail || authUser?.email || null,
               phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
               dealerCode: extractDealerReferralCode(body, authUser),
+              ...extractGrowthConversionParams(body, authUser),
           });
 
           return res.json({
               status: 'CREATED',
               profile: newProfile,
               created: true,
+              matchedLeads: createdConv.matchedLeads,
+              matchedSocial: createdConv.matchedSocial,
+              claimedStandings: createdConv.claimedStandings,
               welcomePackage: {
                   granted: !isDisposable && phoneVerified,
                   diamonds: 0, // VIP SIGNUP PROMO (2026-12-14): the 500 Diamonds come with the paid $1 VIP signup

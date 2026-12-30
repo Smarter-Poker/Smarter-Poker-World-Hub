@@ -6480,6 +6480,8 @@
       "columns": [
         "bounties_won",
         "circuit_code",
+        "claimed_at",
+        "claimed_user_id",
         "created_at",
         "display_name",
         "games_played",

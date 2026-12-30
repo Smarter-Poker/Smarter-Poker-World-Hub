@@ -9,7 +9,7 @@
  * `growth_dealer_ambassadors`).
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { OWNER_USER_ID } from '../acquisition/ownerNewUserAlert.mjs';
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
@@ -17,6 +17,7 @@ import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { isPushConfigured, sendWebPush } from '../push/web-push.js';
 import {
+  AGILE_PLANNING_POKER_NOISE_RE,
   VERTICAL_CONFIG,
   buildGovernanceSafeSocialDraft,
   buildPoweredByOrganizerUrl,
@@ -24,6 +25,7 @@ import {
   detectSocialLeadUrgency,
   draftLeadMessages,
   generateRefCode,
+  isAgilePlanningPokerNoise,
   isSyntheticOrInternalLeadContact,
   normalizeHandle,
   normalizePhoneE164,
@@ -34,6 +36,7 @@ import {
   serializeSocialLeadMeta,
   toDbGrowthVertical,
   toDbSocialPlatform,
+  toDbSocialSourceKind,
   verifyVerbatimQuotes,
 } from './pokerLeadEngine.mjs';
 import {
@@ -628,11 +631,92 @@ const APP_STORE_HARVEST_FEEDS = Object.freeze([
   { appId: '487922291', appName: 'Eventbrite', defaultVertical: 'charities', requireExplicitPokerTerm: true },
 ]);
 
+const PUBLIC_POKER_RSS_FEEDS = Object.freeze([
+  { feedName: 'PokerNews', url: 'https://www.pokernews.com/rss.php', defaultVertical: 'poker_clubs' },
+  { feedName: 'CardPlayer', url: 'https://www.cardplayer.com/poker-news.rss', defaultVertical: 'poker_clubs' },
+]);
+
 const HARVEST_RELEVANCE_RE =
-  /\b(poker|holdem|hold'em|plo|event|clock|timer|club|rsvp|waitlist|tournament|fundraiser|charity|bar\s*league|home\s*game)\b/i;
+  /\b(poker|holdem|hold'em|plo|omaha|event|clock|timer|club|rsvp|waitlist|tournament|fundraiser|charity|bar\s*league|home\s*game|bankroll|odds|equity)\b/i;
 
 const EXPLICIT_POKER_TERM_RE =
   /\b(poker|holdem|hold'em|plo|omaha|texas\s*hold|card\s*room|card\s*game|casino\s*night|blind\s*(?:clock|timer|level))\b/i;
+
+const HN_GENUINE_POKER_INTENT_RE =
+  /\b(home\s*game|poker\s+night|tournament\s*(?:clock|timer|blind|director|structure|series)|blind\s*(?:timer|clock|level|structure)|poker\s*(?:club|room|league|charity|fundraiser|table|chips|odds|equity|tracker|bankroll|hand|holdem|hold'em|omaha|plo|tournament|app|timer|clock)|texas\s*hold(?:'?em)?|charity\s+poker|bar\s+poker|card\s+room|pokeratlas|pokernow|clubgg|pokerbros|pppoker)\b/i;
+
+const RSS_OPERATOR_RELEVANCE_RE =
+  /\b(home\s*game|charity\s*poker|fundraiser|nonprofit|poker\s*(?:club|room|league|series|festival|tour|open|classic|championship)|card\s*room|bar\s*(?:poker|league)|waitlist|tournament\s*(?:series|schedule|director|clock|festival)|regional\s+series)\b/i;
+
+function decodeBasicHtmlEntities(raw) {
+  return String(raw || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : ' ';
+    });
+}
+
+function stripHtmlToPlainText(rawHtml) {
+  return decodeBasicHtmlEntities(
+    String(rawHtml || '')
+      .replace(/<\s*(?:br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, '. ')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/\s+/g, ' ')
+    .replace(/\.\s*\./g, '.')
+    .trim();
+}
+
+function parseRssOrAtomItems(rawXml) {
+  const xml = String(rawXml || '');
+  if (!xml.trim()) return [];
+  const blocks = [];
+  const itemRe = /<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match;
+  while ((match = itemRe.exec(xml)) !== null && blocks.length < 35) {
+    blocks.push(match[2]);
+  }
+  const extractTag = (block, tagNames) => {
+    for (const tag of tagNames) {
+      const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i');
+      const m = re.exec(block);
+      if (m && m[1]) return m[1].trim();
+    }
+    return '';
+  };
+  const extractAtomHref = (block) => {
+    const m = /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(block);
+    return m ? m[1].trim() : '';
+  };
+
+  const parsed = [];
+  for (const block of blocks) {
+    const title = stripHtmlToPlainText(extractTag(block, ['title']));
+    const rawLink = decodeBasicHtmlEntities(
+      extractTag(block, ['link', 'guid', 'id']) || extractAtomHref(block)
+    ).trim();
+    const description = stripHtmlToPlainText(
+      extractTag(block, ['description', 'summary', 'content:encoded', 'content'])
+    );
+    const author = stripHtmlToPlainText(
+      extractTag(block, ['dc:creator', 'author', 'name'])
+    );
+    const pubDate = stripHtmlToPlainText(
+      extractTag(block, ['pubDate', 'published', 'updated'])
+    );
+    if (title || description) {
+      parsed.push({ title, link: rawLink, description, author, pubDate });
+    }
+  }
+  return parsed;
+}
 
 function extractFirstRelevantVerbatimSpan(rawText) {
   const clean = String(rawText || '').trim();
@@ -652,24 +736,123 @@ function inferHarvestVertical(rawText, fallback = 'home_games') {
   const text = String(rawText || '');
   if (/\b(charity|fundraiser|nonprofit|501c3|vfw|rotary|elks)\b/i.test(text)) return 'charities';
   if (/\b(bar\s*poker|pub\s*poker|bar\s*league|tavern)\b/i.test(text)) return 'bar_leagues';
-  if (/\b(pokeratlas|waitlist|card\s*room|poker\s*room|floor\s*manager)\b/i.test(text)) return 'poker_clubs';
+  if (/\b(pokeratlas|waitlist|card\s*room|poker\s*room|floor\s*manager|tournament\s*series)\b/i.test(text)) return 'poker_clubs';
   if (/\b(twitch|youtube|streamer|poker\s*vlog|viewer\s*game)\b/i.test(text)) return 'creators';
+  if (/\b(poker\s*odds|equity|tracker|plo|online\s*poker|clubgg|pokerbros)\b/i.test(text) && fallback === 'online_players') {
+    return 'online_players';
+  }
   return fallback;
 }
 
-async function fetchJsonBounded(fetchImpl, url, timeoutMs = 4500) {
-  if (typeof fetchImpl !== 'function') return null;
+async function fetchJsonWithMeta(fetchImpl, url, { timeoutMs = 4000, headers = {} } = {}) {
+  const t0 = Date.now();
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, httpStatus: null, status: 'error', error: 'fetch_unavailable', json: null, durationMs: 0 };
+  }
   try {
     const resp = await fetchImpl(url, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'SmarterPokerGrowthHarvester/1.0 (+https://smarter.poker)',
+        'User-Agent': 'SmarterPokerGrowthHarvester/2.0 (+https://smarter.poker)',
+        ...headers,
       },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!resp || !resp.ok) return null;
-    return await resp.json();
+    const durationMs = Date.now() - t0;
+    if (!resp) {
+      return { ok: false, httpStatus: null, status: 'error', error: 'empty_response', json: null, durationMs };
+    }
+    const httpStatus = Number(resp.status) || (resp.ok ? 200 : 500);
+    if (!resp.ok) {
+      return {
+        ok: false,
+        httpStatus,
+        status: httpStatus === 403 ? 'blocked_403' : 'error',
+        error: `http_${httpStatus}`,
+        json: null,
+        durationMs,
+      };
+    }
+    const json = typeof resp.json === 'function' ? await resp.json() : null;
+    return { ok: true, httpStatus, status: 'ok', error: null, json, durationMs };
+  } catch (err) {
+    return {
+      ok: false,
+      httpStatus: null,
+      status: 'error',
+      error: String(err?.message || 'fetch_failed').slice(0, 160),
+      json: null,
+      durationMs: Date.now() - t0,
+    };
+  }
+}
+
+async function fetchTextWithMeta(fetchImpl, url, { timeoutMs = 4000, headers = {} } = {}) {
+  const t0 = Date.now();
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, httpStatus: null, status: 'error', error: 'fetch_unavailable', text: '', durationMs: 0 };
+  }
+  try {
+    const resp = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+        'User-Agent': 'SmarterPokerGrowthHarvester/2.0 (+https://smarter.poker)',
+        ...headers,
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const durationMs = Date.now() - t0;
+    if (!resp) {
+      return { ok: false, httpStatus: null, status: 'error', error: 'empty_response', text: '', durationMs };
+    }
+    const httpStatus = Number(resp.status) || (resp.ok ? 200 : 500);
+    if (!resp.ok) {
+      return {
+        ok: false,
+        httpStatus,
+        status: httpStatus === 403 ? 'blocked_403' : 'error',
+        error: `http_${httpStatus}`,
+        text: '',
+        durationMs,
+      };
+    }
+    const text = typeof resp.text === 'function' ? await resp.text() : '';
+    return { ok: true, httpStatus, status: 'ok', error: null, text: String(text || ''), durationMs };
+  } catch (err) {
+    return {
+      ok: false,
+      httpStatus: null,
+      status: 'error',
+      error: String(err?.message || 'fetch_failed').slice(0, 160),
+      text: '',
+      durationMs: Date.now() - t0,
+    };
+  }
+}
+
+async function exchangeRedditClientCredentialsToken(fetchImpl, timeoutMs = 4000) {
+  const clientId = String(process.env.REDDIT_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.REDDIT_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret || typeof fetchImpl !== 'function') return null;
+  try {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+    const resp = await fetchImpl('https://www.reddit.com/api/v1/access_token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'SmarterPokerGrowthHarvester/2.0 (+https://smarter.poker)',
+      },
+      body: 'grant_type=client_credentials',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp || !resp.ok || typeof resp.json !== 'function') return null;
+    const json = await resp.json();
+    return typeof json?.access_token === 'string' && json.access_token.trim()
+      ? json.access_token.trim()
+      : null;
   } catch {
     return null;
   }
@@ -678,6 +861,7 @@ async function fetchJsonBounded(fetchImpl, url, timeoutMs = 4500) {
 function buildSocialDbInsertRow(logicalDraft) {
   const dbVertical = toDbGrowthVertical(logicalDraft.vertical);
   const dbPlatform = toDbSocialPlatform(logicalDraft.platform);
+  const dbSourceKind = toDbSocialSourceKind(logicalDraft.source_kind);
   const approvalDraft = buildGovernanceSafeSocialDraft(logicalDraft);
   const urgency = detectSocialLeadUrgency({
     text: logicalDraft.raw_text || '',
@@ -701,7 +885,7 @@ function buildSocialDbInsertRow(logicalDraft) {
     vertical: dbVertical,
     language: logicalDraft.language || 'en',
     platform: dbPlatform,
-    source_kind: logicalDraft.source_kind,
+    source_kind: dbSourceKind,
     author_handle: logicalDraft.author_handle,
     normalized_handle: logicalDraft.normalized_handle,
     author_url: logicalDraft.author_url,
@@ -718,16 +902,72 @@ function buildSocialDbInsertRow(logicalDraft) {
     next_anniversary_remind_at: logicalDraft.next_anniversary_remind_at ?? null,
     search_query: logicalDraft.search_query,
     public_keyword_reply: logicalDraft.public_keyword_reply,
-    outreach_message: logicalDraft.outreach_message,
+    outreach_message: draftedOrFallback(logicalDraft.outreach_message),
     prebuilt_asset_path: logicalDraft.prebuilt_asset_path,
     admin_notes: adminNotes,
   };
+}
+
+function draftedOrFallback(val) {
+  return typeof val === 'string' ? val : '';
+}
+
+function createEmptySourceMetric() {
+  return {
+    fetched: 0,
+    accepted: 0,
+    count: 0,
+    yield: 0,
+    httpStatus: null,
+    status: 'ok',
+    error: null,
+    durationMs: 0,
+    zeroYieldAnomaly: false,
+    lastSuccessAt: null,
+  };
+}
+
+async function persistHarvesterCronTelemetry(
+  supabase,
+  { sourceTelemetry, harvestedCount, upsertedCount, durationMs, recordedAt }
+) {
+  if (!supabase || typeof supabase.from !== 'function') return;
+  try {
+    const zeroYieldCanary = ['app_store', 'stackexchange', 'hackernews', 'rss_feed'].every(
+      (k) => Number(sourceTelemetry?.[k]?.fetched || 0) === 0
+    );
+    const q = supabase.from('cron_health_log');
+    if (!q || typeof q.upsert !== 'function') return;
+    await Promise.resolve(
+      q.upsert(
+        {
+          cron_name: 'growth-lead-harvester',
+          last_run_at: recordedAt,
+          last_status: 'success',
+          last_duration_ms: Math.max(0, Math.round(Number(durationMs) || 0)),
+          error_message: null,
+          metadata: {
+            sourceTelemetry,
+            harvestedCount,
+            upsertedCount,
+            zeroYieldCanary,
+            recordedAt,
+          },
+        },
+        { onConflict: 'cron_name' }
+      )
+    ).catch(() => null);
+  } catch {
+    /* fail-open telemetry write */
+  }
 }
 
 export async function runHourlyPublicLeadHarvesterAndDigest(
   supabase,
   {
     dry = false,
+    dryRun = false,
+    force = false,
     referenceDate = new Date(),
     fetchImpl = globalThis.fetch,
     notifyFn = null,
@@ -737,28 +977,60 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     return { ok: false, error: 'Database Service Unavailable' };
   }
 
+  const isDry = Boolean(dry || dryRun);
+  const runStartedMs = Date.now();
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   const nowIso = refDate.toISOString();
   const candidates = [];
   const seenKey = new Set();
 
+  const sourceTelemetry = {
+    app_store: createEmptySourceMetric(),
+    stackexchange: createEmptySourceMetric(),
+    hackernews: createEmptySourceMetric(),
+    rss_feed: createEmptySourceMetric(),
+    reddit: createEmptySourceMetric(),
+  };
+
+  // 1) Reddit OAuth + graceful public JSON / RSS fallback (4s bounded timeout)
+  const redditStartMs = Date.now();
+  const redditOauthToken = await exchangeRedditClientCredentialsToken(fetchImpl, 4000);
+  const redditHeaders = redditOauthToken ? { Authorization: `Bearer ${redditOauthToken}` } : {};
+
   const redditPayloads = await Promise.all(
     REDDIT_HARVEST_FEEDS.map(async (feed) => {
-      const url = `https://www.reddit.com/r/${encodeURIComponent(feed.subreddit)}/search.json?q=${encodeURIComponent(feed.query)}&restrict_sr=1&sort=new&t=week&limit=8`;
-      const json = await fetchJsonBounded(fetchImpl, url, 4500);
-      return { feed, json };
+      const baseHost = redditOauthToken ? 'https://oauth.reddit.com' : 'https://www.reddit.com';
+      const searchPath = redditOauthToken ? 'search' : 'search.json';
+      const url = `${baseHost}/r/${encodeURIComponent(feed.subreddit)}/${searchPath}?q=${encodeURIComponent(feed.query)}&restrict_sr=1&sort=new&t=week&limit=8`;
+      const meta = await fetchJsonWithMeta(fetchImpl, url, {
+        timeoutMs: 4000,
+        headers: redditHeaders,
+      });
+      return { feed, meta };
     })
   );
 
-  for (const { feed, json } of redditPayloads) {
-    const children = Array.isArray(json?.data?.children) ? json.data.children : [];
+  let redditAnyOk = false;
+  let redditAny403 = false;
+  let redditFirstError = null;
+  let redditLastStatus = null;
+
+  for (const { feed, meta } of redditPayloads) {
+    if (meta.httpStatus !== null) redditLastStatus = meta.httpStatus;
+    if (meta.ok) redditAnyOk = true;
+    else if (meta.status === 'blocked_403') redditAny403 = true;
+    else if (meta.error && !redditFirstError) redditFirstError = meta.error;
+
+    const children = Array.isArray(meta.json?.data?.children) ? meta.json.data.children : [];
+    sourceTelemetry.reddit.fetched += children.length;
+
     for (const child of children) {
       const post = child?.data;
       if (!post || typeof post !== 'object') continue;
       const author = String(post.author || '').trim();
       if (!author || author === '[deleted]' || author.toLowerCase() === 'automoderator') continue;
       const rawText = [post.title, post.selftext].filter(Boolean).join(' ').trim().slice(0, 4000);
-      if (!rawText || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+      if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
       const cleanPostId = String(post.id || '').trim();
       const permalink =
         typeof post.permalink === 'string' && post.permalink.startsWith('/')
@@ -827,20 +1099,151 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
           prebuilt_asset_path: drafted.prebuilt_asset_path || drafted.prebuiltAssetPath,
         })
       );
+      sourceTelemetry.reddit.accepted += 1;
     }
   }
 
-  const appStorePayloads = await Promise.all(
-    APP_STORE_HARVEST_FEEDS.map(async (feed) => {
-      const url = `https://itunes.apple.com/us/rss/customerreviews/id=${encodeURIComponent(feed.appId)}/sortBy=mostRecent/json`;
-      const json = await fetchJsonBounded(fetchImpl, url, 4500);
-      return { feed, json };
-    })
-  );
+  // Graceful Reddit RSS fallback when unauthenticated JSON was blocked
+  if (!redditAnyOk && !redditOauthToken) {
+    const rssFallback = await fetchTextWithMeta(fetchImpl, 'https://www.reddit.com/r/poker/new/.rss', {
+      timeoutMs: 4000,
+    });
+    if (rssFallback.ok && rssFallback.text) {
+      const rssEntries = parseRssOrAtomItems(rssFallback.text);
+      if (rssEntries.length > 0) {
+        redditAnyOk = true;
+        redditLastStatus = rssFallback.httpStatus || 200;
+        sourceTelemetry.reddit.fetched += rssEntries.length;
+        for (const item of rssEntries) {
+          const rawText = [item.title, item.description].filter(Boolean).join('. ').trim().slice(0, 4000);
+          if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+          const postUrl = sanitizeHttpUrl(item.link, 500);
+          if (!postUrl) continue;
+          const span = extractFirstRelevantVerbatimSpan(rawText);
+          if (!span) continue;
+          const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+          if (!quoteCheck.ok) continue;
+          const author = String(item.author || 'reddit_poker_host').replace(/^\/?u\//i, '').trim().slice(0, 120) || 'reddit_poker_host';
+          const normalizedHandle = normalizeHandle(author);
+          const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
+          if (seenKey.has(dedupKey)) continue;
+          seenKey.add(dedupKey);
 
-  for (const { feed, json } of appStorePayloads) {
-    const rawEntries = json?.feed?.entry;
+          const vertical = inferHarvestVertical(rawText, 'home_games');
+          const { whaleScore, leadTier } = scoreSocialLead({
+            vertical,
+            rawText,
+            quoteProblem: quoteCheck.verified.problem,
+            publishedAt: item.pubDate || null,
+            referenceDate: refDate,
+          });
+          const refCode = generateRefCode();
+          const drafted = draftLeadMessages({
+            vertical,
+            language: 'en',
+            quoteProblem: quoteCheck.verified.problem,
+            refCode,
+          });
+          candidates.push(
+            buildSocialDbInsertRow({
+              ref_code: refCode,
+              vertical,
+              language: 'en',
+              platform: 'reddit',
+              source_kind: 'post',
+              author_handle: author,
+              normalized_handle: normalizedHandle,
+              author_url: null,
+              post_url: postUrl,
+              raw_text: rawText,
+              published_at: item.pubDate || null,
+              reference_date: refDate,
+              quote_problem: quoteCheck.verified.problem,
+              quote_wish: [],
+              quote_objection: [],
+              why_fit: 'Hourly Reddit r/poker RSS match',
+              whale_score: whaleScore,
+              lead_tier: leadTier,
+              search_query: 'reddit_rss:r/poker',
+              public_keyword_reply: drafted.publicKeywordReply,
+              outreach_message: drafted.outreachMessage,
+              prebuilt_asset_path: drafted.prebuiltAssetPath,
+            })
+          );
+          sourceTelemetry.reddit.accepted += 1;
+        }
+      }
+    }
+  }
+
+  sourceTelemetry.reddit.durationMs = Date.now() - redditStartMs;
+  sourceTelemetry.reddit.count = sourceTelemetry.reddit.accepted;
+  sourceTelemetry.reddit.yield = sourceTelemetry.reddit.accepted;
+  sourceTelemetry.reddit.httpStatus = redditLastStatus;
+  sourceTelemetry.reddit.status = redditAnyOk ? 'ok' : redditAny403 ? 'blocked_403' : 'error';
+  sourceTelemetry.reddit.lastSuccessAt = redditAnyOk ? nowIso : null;
+  sourceTelemetry.reddit.error = redditAnyOk
+    ? null
+    : redditAny403
+      ? 'reddit_datacenter_403'
+      : redditFirstError || 'reddit_unavailable';
+  sourceTelemetry.reddit.zeroYieldAnomaly =
+    sourceTelemetry.reddit.status !== 'ok' || sourceTelemetry.reddit.fetched === 0;
+
+  // 2) Parallel Cloud-Safe Harvesters: App Store + Poker.StackExchange + Hacker News Algolia + Public Poker RSS
+  const [appStoreSection, stackExchangeSection, hackerNewsSection, rssSection] = await Promise.all([
+    // 2A: App Store Customer Reviews
+    (async () => {
+      const t0 = Date.now();
+      const payloads = await Promise.all(
+        APP_STORE_HARVEST_FEEDS.map(async (feed) => {
+          const url = `https://itunes.apple.com/us/rss/customerreviews/id=${encodeURIComponent(feed.appId)}/sortBy=mostRecent/json`;
+          const meta = await fetchJsonWithMeta(fetchImpl, url, { timeoutMs: 4000 });
+          return { feed, meta };
+        })
+      );
+      return { payloads, durationMs: Date.now() - t0 };
+    })(),
+    // 2B: Poker.StackExchange API
+    fetchJsonWithMeta(
+      fetchImpl,
+      'https://api.stackexchange.com/2.3/questions?order=desc&sort=creation&site=poker&pagesize=25&filter=withbody',
+      { timeoutMs: 4000 }
+    ),
+    // 2C: Hacker News Algolia API
+    fetchJsonWithMeta(
+      fetchImpl,
+      'https://hn.algolia.com/api/v1/search_by_date?query=poker&tags=(story,ask_hn)&hitsPerPage=30',
+      { timeoutMs: 4000 }
+    ),
+    // 2D: Curated Public Poker RSS/Atom Feeds
+    (async () => {
+      const t0 = Date.now();
+      const payloads = await Promise.all(
+        PUBLIC_POKER_RSS_FEEDS.map(async (feed) => {
+          const meta = await fetchTextWithMeta(fetchImpl, feed.url, { timeoutMs: 4000 });
+          return { feed, meta };
+        })
+      );
+      return { payloads, durationMs: Date.now() - t0 };
+    })(),
+  ]);
+
+  // Process 2A: App Store
+  let appAnyOk = false;
+  let appAny403 = false;
+  let appFirstErr = null;
+  let appHttpStatus = null;
+  for (const { feed, meta } of appStoreSection.payloads) {
+    if (meta.httpStatus !== null) appHttpStatus = meta.httpStatus;
+    if (meta.ok) appAnyOk = true;
+    else if (meta.status === 'blocked_403') appAny403 = true;
+    else if (meta.error && !appFirstErr) appFirstErr = meta.error;
+
+    const rawEntries = meta.json?.feed?.entry;
     const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
+    sourceTelemetry.app_store.fetched += entries.length;
+
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object') continue;
       const rating = Number(entry?.['im:rating']?.label);
@@ -848,7 +1251,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       const title = String(entry?.title?.label || '').trim();
       const content = String(entry?.content?.label || '').trim();
       const rawText = [title, content].filter(Boolean).join('. ').trim().slice(0, 4000);
-      if (!rawText || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+      if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
       if (feed.requireExplicitPokerTerm && !EXPLICIT_POKER_TERM_RE.test(rawText)) continue;
 
       const author = String(entry?.author?.name?.label || `${feed.appName}_reviewer`).trim().slice(0, 120);
@@ -910,8 +1313,301 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
           prebuilt_asset_path: drafted.prebuiltAssetPath,
         })
       );
+      sourceTelemetry.app_store.accepted += 1;
     }
   }
+  sourceTelemetry.app_store.durationMs = appStoreSection.durationMs;
+  sourceTelemetry.app_store.count = sourceTelemetry.app_store.accepted;
+  sourceTelemetry.app_store.yield = sourceTelemetry.app_store.accepted;
+  sourceTelemetry.app_store.httpStatus = appHttpStatus;
+  sourceTelemetry.app_store.status = appAnyOk ? 'ok' : appAny403 ? 'blocked_403' : 'error';
+  sourceTelemetry.app_store.lastSuccessAt = appAnyOk ? nowIso : null;
+  sourceTelemetry.app_store.error = appAnyOk ? null : appFirstErr;
+  sourceTelemetry.app_store.zeroYieldAnomaly =
+    sourceTelemetry.app_store.status !== 'ok' || sourceTelemetry.app_store.fetched === 0;
+
+  // Process 2B: Poker.StackExchange (`platform: 'stackexchange'`, `source_kind: 'qa_question'`)
+  const seItems = Array.isArray(stackExchangeSection.json?.items)
+    ? stackExchangeSection.json.items
+    : [];
+  sourceTelemetry.stackexchange.fetched = seItems.length;
+  sourceTelemetry.stackexchange.httpStatus = stackExchangeSection.httpStatus;
+  sourceTelemetry.stackexchange.status = stackExchangeSection.status;
+  sourceTelemetry.stackexchange.error = stackExchangeSection.error;
+  sourceTelemetry.stackexchange.durationMs = stackExchangeSection.durationMs;
+
+  for (const item of seItems) {
+    if (!item || typeof item !== 'object') continue;
+    const questionId = Number(item.question_id);
+    if (!Number.isFinite(questionId) || questionId <= 0) continue;
+    const cleanTitle = stripHtmlToPlainText(item.title || '');
+    const cleanBody = stripHtmlToPlainText(item.body || '');
+    const rawText = [cleanTitle, cleanBody].filter(Boolean).join('. ').trim().slice(0, 4000);
+    if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+
+    const postUrl = sanitizeHttpUrl(`https://poker.stackexchange.com/questions/${questionId}`, 500);
+    if (!postUrl) continue;
+
+    const span = extractFirstRelevantVerbatimSpan(rawText);
+    if (!span) continue;
+    const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+    if (!quoteCheck.ok) continue;
+
+    const author = String(item?.owner?.display_name || `poker_se_${questionId}`).trim().slice(0, 120);
+    const normalizedHandle = normalizeHandle(author);
+    const dedupKey = `stackexchange|${normalizedHandle}|${postUrl}`;
+    if (seenKey.has(dedupKey)) continue;
+    seenKey.add(dedupKey);
+
+    const vertical = inferHarvestVertical(rawText, 'home_games');
+    const sePublishedAt = Number.isFinite(Number(item.creation_date))
+      ? new Date(Number(item.creation_date) * 1000)
+      : null;
+    const { whaleScore, leadTier } = scoreSocialLead({
+      vertical,
+      rawText,
+      quoteProblem: quoteCheck.verified.problem,
+      publishedAt: sePublishedAt,
+      referenceDate: refDate,
+    });
+    const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
+    const refCode = generateRefCode();
+    const drafted = draftLeadMessages({
+      vertical,
+      language: 'en',
+      quoteProblem: quoteCheck.verified.problem,
+      refCode,
+    });
+
+    candidates.push(
+      buildSocialDbInsertRow({
+        ref_code: refCode,
+        vertical,
+        language: 'en',
+        platform: 'stackexchange',
+        source_kind: 'qa_question',
+        author_handle: author,
+        normalized_handle: normalizedHandle,
+        author_url: item?.owner?.link ? sanitizeHttpUrl(item.owner.link, 300) : null,
+        post_url: postUrl,
+        raw_text: rawText,
+        published_at: sePublishedAt,
+        reference_date: refDate,
+        quote_problem: quoteCheck.verified.problem,
+        quote_wish: [],
+        quote_objection: [],
+        why_fit: 'Poker.StackExchange live question matching poker host/player workflow',
+        whale_score: whaleScore,
+        lead_tier: leadTier,
+        event_month: eventMonth,
+        next_anniversary_remind_at: nextAnniversaryRemindAt,
+        search_query: 'stackexchange:site=poker',
+        public_keyword_reply: drafted.publicKeywordReply,
+        outreach_message: drafted.outreachMessage,
+        prebuilt_asset_path: drafted.prebuiltAssetPath,
+      })
+    );
+    sourceTelemetry.stackexchange.accepted += 1;
+  }
+  sourceTelemetry.stackexchange.count = sourceTelemetry.stackexchange.accepted;
+  sourceTelemetry.stackexchange.yield = sourceTelemetry.stackexchange.accepted;
+  sourceTelemetry.stackexchange.lastSuccessAt =
+    sourceTelemetry.stackexchange.status === 'ok' ? nowIso : null;
+  sourceTelemetry.stackexchange.zeroYieldAnomaly =
+    sourceTelemetry.stackexchange.status !== 'ok' || sourceTelemetry.stackexchange.fetched === 0;
+
+  // Process 2C: Hacker News Algolia (`platform: 'hackernews'`, `source_kind: 'post'`)
+  const hnHits = Array.isArray(hackerNewsSection.json?.hits) ? hackerNewsSection.json.hits : [];
+  sourceTelemetry.hackernews.fetched = hnHits.length;
+  sourceTelemetry.hackernews.httpStatus = hackerNewsSection.httpStatus;
+  sourceTelemetry.hackernews.status = hackerNewsSection.status;
+  sourceTelemetry.hackernews.error = hackerNewsSection.error;
+  sourceTelemetry.hackernews.durationMs = hackerNewsSection.durationMs;
+
+  for (const hit of hnHits) {
+    if (!hit || typeof hit !== 'object') continue;
+    const objectId = String(hit.objectID || '').trim();
+    if (!objectId || !/^[a-zA-Z0-9_-]+$/.test(objectId)) continue;
+    const cleanTitle = stripHtmlToPlainText(hit.title || '');
+    const cleanStory = stripHtmlToPlainText(hit.story_text || hit.comment_text || '');
+    const rawText = [cleanTitle, cleanStory].filter(Boolean).join('. ').trim().slice(0, 4000);
+    const combinedSignal = `${rawText} ${String(hit.url || '')}`;
+
+    // Strictly reject Agile "planning poker" / Scrum / Jira / Sprint Planning / Story Points noise
+    if (
+      !rawText ||
+      AGILE_PLANNING_POKER_NOISE_RE.test(combinedSignal) ||
+      !HN_GENUINE_POKER_INTENT_RE.test(rawText)
+    ) {
+      continue;
+    }
+
+    const postUrl = sanitizeHttpUrl(`https://news.ycombinator.com/item?id=${encodeURIComponent(objectId)}`, 500);
+    if (!postUrl) continue;
+
+    const span = extractFirstRelevantVerbatimSpan(rawText);
+    if (!span) continue;
+    const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+    if (!quoteCheck.ok) continue;
+
+    const author = String(hit.author || `hn_${objectId}`).trim().slice(0, 120);
+    const normalizedHandle = normalizeHandle(author);
+    const dedupKey = `hackernews|${normalizedHandle}|${postUrl}`;
+    if (seenKey.has(dedupKey)) continue;
+    seenKey.add(dedupKey);
+
+    const vertical = inferHarvestVertical(rawText, 'online_players');
+    const hnPublishedAt =
+      hit.created_at ||
+      (Number.isFinite(Number(hit.created_at_i)) ? new Date(Number(hit.created_at_i) * 1000) : null);
+    const { whaleScore, leadTier } = scoreSocialLead({
+      vertical,
+      rawText,
+      quoteProblem: quoteCheck.verified.problem,
+      publishedAt: hnPublishedAt,
+      referenceDate: refDate,
+    });
+    const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
+    const refCode = generateRefCode();
+    const drafted = draftLeadMessages({
+      vertical,
+      language: 'en',
+      quoteProblem: quoteCheck.verified.problem,
+      refCode,
+    });
+
+    candidates.push(
+      buildSocialDbInsertRow({
+        ref_code: refCode,
+        vertical,
+        language: 'en',
+        platform: 'hackernews',
+        source_kind: 'post',
+        author_handle: author,
+        normalized_handle: normalizedHandle,
+        author_url: sanitizeHttpUrl(`https://news.ycombinator.com/user?id=${encodeURIComponent(author)}`, 300),
+        post_url: postUrl,
+        raw_text: rawText,
+        published_at: hnPublishedAt,
+        reference_date: refDate,
+        quote_problem: quoteCheck.verified.problem,
+        quote_wish: [],
+        quote_objection: [],
+        why_fit: 'Hacker News poker thread matching genuine poker organizer/player intent',
+        whale_score: whaleScore,
+        lead_tier: leadTier,
+        event_month: eventMonth,
+        next_anniversary_remind_at: nextAnniversaryRemindAt,
+        search_query: 'hackernews:poker',
+        public_keyword_reply: drafted.publicKeywordReply,
+        outreach_message: drafted.outreachMessage,
+        prebuilt_asset_path: drafted.prebuiltAssetPath,
+      })
+    );
+    sourceTelemetry.hackernews.accepted += 1;
+  }
+  sourceTelemetry.hackernews.count = sourceTelemetry.hackernews.accepted;
+  sourceTelemetry.hackernews.yield = sourceTelemetry.hackernews.accepted;
+  sourceTelemetry.hackernews.lastSuccessAt =
+    sourceTelemetry.hackernews.status === 'ok' ? nowIso : null;
+  sourceTelemetry.hackernews.zeroYieldAnomaly =
+    sourceTelemetry.hackernews.status !== 'ok' || sourceTelemetry.hackernews.fetched === 0;
+
+  // Process 2D: Public Poker RSS/Atom Feeds (`platform: 'web'`, `source_kind: 'rss_feed'`)
+  let rssAnyOk = false;
+  let rssAny403 = false;
+  let rssFirstErr = null;
+  let rssHttpStatus = null;
+
+  for (const { feed, meta } of rssSection.payloads) {
+    if (meta.httpStatus !== null) rssHttpStatus = meta.httpStatus;
+    if (meta.ok) rssAnyOk = true;
+    else if (meta.status === 'blocked_403') rssAny403 = true;
+    else if (meta.error && !rssFirstErr) rssFirstErr = meta.error;
+
+    const rssItems = meta.ok && meta.text ? parseRssOrAtomItems(meta.text) : [];
+    sourceTelemetry.rss_feed.fetched += rssItems.length;
+
+    for (const item of rssItems) {
+      const rawText = [item.title, item.description].filter(Boolean).join('. ').trim().slice(0, 4000);
+      if (
+        !rawText ||
+        isAgilePlanningPokerNoise(rawText) ||
+        !RSS_OPERATOR_RELEVANCE_RE.test(rawText)
+      ) {
+        continue;
+      }
+      const postUrl = sanitizeHttpUrl(item.link, 500);
+      if (!postUrl) continue;
+
+      const span = extractFirstRelevantVerbatimSpan(rawText);
+      if (!span) continue;
+      const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+      if (!quoteCheck.ok) continue;
+
+      const author = String(item.author || `${feed.feedName}_desk`).trim().slice(0, 120);
+      const normalizedHandle = normalizeHandle(author);
+      const dedupKey = `web|${normalizedHandle}|${postUrl}`;
+      if (seenKey.has(dedupKey)) continue;
+      seenKey.add(dedupKey);
+
+      const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      const { whaleScore, leadTier } = scoreSocialLead({
+        vertical,
+        rawText,
+        quoteProblem: quoteCheck.verified.problem,
+        publishedAt: item.pubDate || null,
+        referenceDate: refDate,
+      });
+      const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
+      const refCode = generateRefCode();
+      const drafted = draftLeadMessages({
+        vertical,
+        language: 'en',
+        quoteProblem: quoteCheck.verified.problem,
+        refCode,
+      });
+
+      candidates.push(
+        buildSocialDbInsertRow({
+          ref_code: refCode,
+          vertical,
+          language: 'en',
+          platform: 'web',
+          source_kind: 'rss_feed',
+          author_handle: author,
+          normalized_handle: normalizedHandle,
+          author_url: null,
+          post_url: postUrl,
+          raw_text: rawText,
+          published_at: item.pubDate || null,
+          reference_date: refDate,
+          quote_problem: quoteCheck.verified.problem,
+          quote_wish: [],
+          quote_objection: [],
+          why_fit: `${feed.feedName} RSS feed match for poker room, club, charity, or series intent`,
+          whale_score: whaleScore,
+          lead_tier: leadTier,
+          event_month: eventMonth,
+          next_anniversary_remind_at: nextAnniversaryRemindAt,
+          search_query: `rss_feed:${feed.feedName}`,
+          public_keyword_reply: drafted.publicKeywordReply,
+          outreach_message: drafted.outreachMessage,
+          prebuilt_asset_path: drafted.prebuiltAssetPath,
+        })
+      );
+      sourceTelemetry.rss_feed.accepted += 1;
+    }
+  }
+  sourceTelemetry.rss_feed.durationMs = rssSection.durationMs;
+  sourceTelemetry.rss_feed.count = sourceTelemetry.rss_feed.accepted;
+  sourceTelemetry.rss_feed.yield = sourceTelemetry.rss_feed.accepted;
+  sourceTelemetry.rss_feed.httpStatus = rssHttpStatus;
+  sourceTelemetry.rss_feed.status = rssAnyOk ? 'ok' : rssAny403 ? 'blocked_403' : 'error';
+  sourceTelemetry.rss_feed.lastSuccessAt = rssAnyOk ? nowIso : null;
+  sourceTelemetry.rss_feed.error = rssAnyOk ? null : rssFirstErr;
+  sourceTelemetry.rss_feed.zeroYieldAnomaly =
+    sourceTelemetry.rss_feed.status !== 'ok' || sourceTelemetry.rss_feed.fetched === 0;
 
   let highDemandRooms = [];
   try {
@@ -979,7 +1675,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
   );
 
   let insertedSocialCount = 0;
-  if (!dry && freshLeads.length > 0) {
+  if (!isDry && freshLeads.length > 0) {
     const toInsert = freshLeads.map((l) => ({ ...l, updated_at: nowIso }));
     const { data: insRows, error: insErr } = await supabase
       .from('growth_social_leads')
@@ -987,7 +1683,50 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       .select('id');
     if (!insErr && Array.isArray(insRows)) {
       insertedSocialCount = insRows.length;
+    } else if (
+      insErr &&
+      (String(insErr.code || '') === '23514' ||
+        /growth_social_leads_(?:platform|source_kind)_check|violates check constraint/i.test(
+          String(insErr.message || '')
+        ))
+    ) {
+      // Constraint-safe fallback before Phase 8 DDL migration lands: never drop leads!
+      const fallbackByKey = new Map();
+      for (const row of toInsert) {
+        const needsPlatFallback = row.platform === 'stackexchange' || row.platform === 'hackernews';
+        const needsKindFallback = row.source_kind === 'qa_question' || row.source_kind === 'venue_b2b';
+        const safePlatform = needsPlatFallback ? 'web' : row.platform;
+        const safeKind = needsKindFallback ? 'post' : row.source_kind;
+        const safeNotes = needsPlatFallback
+          ? serializeSocialLeadMeta(row.admin_notes, { originalPlatform: row.platform })
+          : row.admin_notes;
+        fallbackByKey.set(`${safePlatform}|${row.normalized_handle}|${row.post_url}`, {
+          ...row,
+          platform: safePlatform,
+          source_kind: safeKind,
+          admin_notes: safeNotes,
+        });
+      }
+      const { data: retryRows, error: retryErr } = await supabase
+        .from('growth_social_leads')
+        .upsert([...fallbackByKey.values()], {
+          onConflict: 'platform,normalized_handle,post_url',
+        })
+        .select('id');
+      if (!retryErr && Array.isArray(retryRows)) {
+        insertedSocialCount = retryRows.length;
+      }
     }
+  }
+
+  if (!isDry) {
+    await persistHarvesterCronTelemetry(supabase, {
+      sourceTelemetry,
+      harvestedCount: cappedCandidates.length,
+      upsertedCount: insertedSocialCount,
+      durationMs: Date.now() - runStartedMs,
+      recordedAt: new Date().toISOString(),
+    });
   }
 
   const since48hIso = new Date(refDate.getTime() - 48 * 60 * 60 * 1000).toISOString();
@@ -1048,7 +1787,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     .sort((a, b) => Number(b.projected.whale_score || 0) - Number(a.projected.whale_score || 0))
     .slice(0, 30);
 
-  const dryReplyableFreshCount = dry
+  const dryReplyableFreshCount = isDry
     ? freshLeads.filter((l) => l.platform !== 'app_store' && !isSocialLeadFilteredFromOwnerAlert(l)).length
     : 0;
   const totalUndigested = undigestedSocial.length + undigestedCaptured.length + dryReplyableFreshCount;
@@ -1056,40 +1795,46 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
   if (totalUndigested === 0) {
     return {
       ok: true,
-      dry,
+      dry: isDry,
+      dryRun: isDry,
       harvestedCandidates: cappedCandidates.length,
       insertedSocialCount,
       undigestedSocialCount: 0,
       undigestedCapturedCount: 0,
       highDemandRoomsCount: highDemandRooms.length,
+      sourceTelemetry,
       digestSent: false,
       reason: 'zero_new_leads',
     };
   }
 
-  if (dry) {
+  if (isDry) {
     return {
       ok: true,
       dry: true,
+      dryRun: true,
       harvestedCandidates: cappedCandidates.length,
       freshCandidates: freshLeads.length,
       undigestedSocialCount: undigestedSocial.length,
       undigestedCapturedCount: undigestedCaptured.length,
       highDemandRoomsCount: highDemandRooms.length,
+      sourceTelemetry,
       digestSent: false,
       reason: 'dry_run',
     };
   }
 
-  if (!inSendHours(null, refDate)) {
+  if (!force && !inSendHours(null, refDate)) {
     return {
       ok: true,
       dry: false,
+      dryRun: false,
       harvestedCandidates: cappedCandidates.length,
       insertedSocialCount,
       undigestedSocialCount: undigestedSocial.length,
       undigestedCapturedCount: undigestedCaptured.length,
       highDemandRoomsCount: highDemandRooms.length,
+      sourceTelemetry,
       digestSent: false,
       reason: 'held_quiet_hours',
     };
@@ -1255,6 +2000,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
   return {
     ok: true,
     dry: false,
+    dryRun: false,
     harvestedCandidates: cappedCandidates.length,
     insertedSocialCount,
     undigestedSocialCount: undigestedSocial.length,
@@ -1262,9 +2008,607 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     emailedSocialCount: canMarkDigested ? emailedSocial.length : 0,
     emailedCapturedCount: canMarkDigested ? emailedCaptured.length : 0,
     highDemandRoomsCount: highDemandRooms.length,
+    sourceTelemetry,
     digestSent: Boolean(emailSent || notifyRes?.ok),
     emailSent,
     bellOk: Boolean(notifyRes?.ok),
+  };
+}
+
+function buildVerifiedPokerClubClaimPath({ slug, city, state, name }) {
+  const params = new URLSearchParams();
+  const cleanSlug = typeof slug === 'string' ? slug.trim() : '';
+  if (cleanSlug && !/^room-0$/i.test(cleanSlug)) {
+    params.set('venue', cleanSlug);
+  }
+  const cleanCity = typeof city === 'string' ? city.trim() : '';
+  const cleanState = typeof state === 'string' ? state.trim().toUpperCase() : '';
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  if (cleanCity) params.set('city', cleanCity);
+  if (cleanState) params.set('state', cleanState);
+  if (cleanName) params.set('q', cleanName);
+  const qs = params.toString();
+  return qs ? `/start/poker-club?${qs}` : '/start/poker-club';
+}
+
+export async function synthesizeFirstPartyB2BOpportunities(
+  sb,
+  {
+    limit = 15,
+    referenceDate = new Date(),
+  } = {}
+) {
+  const safeLimit = Math.max(1, Math.min(100, Math.round(Number(limit) || 15)));
+  if (!sb || typeof sb.from !== 'function') return [];
+
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const ctNow = getChicagoCalendarParts(refDate);
+  const todayIso = ctNow.isoDate;
+  const plus30DaysIso = addCalendarDaysIso(todayIso, 30);
+  const plus90DaysIso = addCalendarDaysIso(todayIso, 90);
+
+  const [venuesRes, demandRes, seriesRes] = await Promise.all([
+    Promise.resolve()
+      .then(() =>
+        sb
+          .from('poker_venues')
+          .select(
+            'id, name, slug, city, state, poker_tables, venue_type, is_claimed, commander_enabled, is_active, is_suppressed'
+          )
+          .eq('is_active', true)
+          .limit(300)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        sb
+          .from('growth_venue_demand')
+          .select('venue_slug, venue_name, city, state, player_request_count, last_requested_at')
+          .order('player_request_count', { ascending: false })
+          .limit(50)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        sb
+          .from('poker_series')
+          .select(
+            'id, series_name, tour, venue_name, city, state, start_date, end_date, event_count, main_event_buyin, total_guaranteed, is_suppressed'
+          )
+          .gte('start_date', todayIso)
+          .lte('start_date', plus90DaysIso)
+          .limit(40)
+      )
+      .catch(() => ({ data: [], error: null })),
+  ]);
+
+  const venueRows = !venuesRes?.error && Array.isArray(venuesRes?.data) ? venuesRes.data : [];
+  const demandRows = !demandRes?.error && Array.isArray(demandRes?.data) ? demandRes.data : [];
+  const seriesRows = !seriesRes?.error && Array.isArray(seriesRes?.data) ? seriesRes.data : [];
+
+  const demandBySlug = new Map();
+  const demandByNameLoc = new Map();
+  for (const d of demandRows) {
+    if (!d || typeof d !== 'object') continue;
+    const reqCount = Number(d.player_request_count || 0);
+    const cleanSlug = typeof d.venue_slug === 'string' && d.venue_slug.trim() && !/^room-0$/i.test(d.venue_slug.trim())
+      ? d.venue_slug.trim().toLowerCase()
+      : '';
+    if (cleanSlug) {
+      const prev = demandBySlug.get(cleanSlug);
+      if (!prev || reqCount > Number(prev.player_request_count || 0)) {
+        demandBySlug.set(cleanSlug, d);
+      }
+    }
+    const nameLocKey = `${String(d.venue_name || '').trim().toLowerCase()}|${String(d.city || '').trim().toLowerCase()}|${String(d.state || '').trim().toUpperCase()}`;
+    if (nameLocKey !== '||') {
+      const prevLoc = demandByNameLoc.get(nameLocKey);
+      if (!prevLoc || reqCount > Number(prevLoc.player_request_count || 0)) {
+        demandByNameLoc.set(nameLocKey, d);
+      }
+    }
+  }
+
+  const venueByName = new Map();
+  const venueOpportunities = [];
+
+  for (const v of venueRows) {
+    if (!v || typeof v !== 'object') continue;
+    const vNameLower = String(v.name || '').trim().toLowerCase();
+    if (vNameLower) venueByName.set(vNameLower, v);
+    if (v.is_claimed === true || v.commander_enabled === true || v.is_suppressed === true) {
+      continue;
+    }
+
+    const rawSlug = typeof v.slug === 'string' && v.slug.trim() && !/^room-0$/i.test(v.slug.trim())
+      ? v.slug.trim()
+      : null;
+    const nameLocKey = `${vNameLower}|${String(v.city || '').trim().toLowerCase()}|${String(v.state || '').trim().toUpperCase()}`;
+    const demandMatch =
+      (rawSlug && demandBySlug.get(rawSlug.toLowerCase())) ||
+      demandByNameLoc.get(nameLocKey) ||
+      null;
+
+    const playerRequestCount = Math.max(0, Number(demandMatch?.player_request_count || 0));
+    const pokerTables = Math.max(0, Number(v.poker_tables || 0));
+    const rankScore = playerRequestCount * 14 + pokerTables * 3;
+    const opportunityScore = Math.min(99, Math.max(62, Math.round(66 + Math.min(33, rankScore * 0.6))));
+    const venueName = sanitizeDashes(String(v.name || 'Poker Room').trim());
+    const city = typeof v.city === 'string' && v.city.trim() ? v.city.trim() : null;
+    const state = typeof v.state === 'string' && v.state.trim() ? v.state.trim().toUpperCase() : null;
+    const locLabel = [city, state].filter(Boolean).join(', ') || 'your market';
+    const claimUrl = buildVerifiedPokerClubClaimPath({
+      slug: rawSlug,
+      city,
+      state,
+      name: venueName,
+    });
+    const fullClaimUrl = `${SITE_ORIGIN}${claimUrl}`;
+    const demandClause =
+      playerRequestCount > 0
+        ? `${playerRequestCount} local player${playerRequestCount === 1 ? '' : 's'} on Smarter.Poker requested live waitlist and tournament clock updates for ${venueName}`
+        : `${venueName}${pokerTables > 0 ? ` (${pokerTables} poker tables)` : ''} is already listed in the Smarter.Poker live directory for ${locLabel}`;
+    const outreachPitch = sanitizeDashes(
+      `Hi ${venueName} Floor Team - ${demandClause}. You can claim your verified room profile, publish live waitlist/clock status to local players, and test our iPad/4K TV Club Commander console at no cost here: ${fullClaimUrl}`
+    );
+
+    venueOpportunities.push({
+      id: `venue:${v.id}`,
+      opportunityType: 'unclaimed_venue',
+      kind: 'venue',
+      vertical: 'poker_clubs',
+      source_kind: 'venue_b2b',
+      venueId: v.id,
+      seriesId: null,
+      name: venueName,
+      venueName,
+      venue_name: venueName,
+      seriesName: null,
+      series_name: null,
+      tour: null,
+      slug: rawSlug,
+      venue_slug: rawSlug,
+      city,
+      state,
+      pokerTables,
+      poker_tables: pokerTables,
+      venueType: v.venue_type || null,
+      playerRequestCount,
+      player_request_count: playerRequestCount,
+      demandCount: playerRequestCount,
+      lastRequestedAt: demandMatch?.last_requested_at || null,
+      startDate: null,
+      start_date: null,
+      endDate: null,
+      eventCount: null,
+      mainEventBuyin: null,
+      totalGuaranteed: null,
+      rankScore,
+      opportunityScore,
+      whaleScore: opportunityScore,
+      claimPath: claimUrl,
+      claimUrl,
+      fullClaimUrl,
+      b2bPitch: outreachPitch,
+      outreachPitch,
+      pitchCopy: outreachPitch,
+    });
+  }
+
+  venueOpportunities.sort(
+    (a, b) =>
+      b.playerRequestCount - a.playerRequestCount ||
+      b.pokerTables - a.pokerTables ||
+      b.rankScore - a.rankScore
+  );
+
+  const seriesOpportunities = [];
+  for (const s of seriesRows) {
+    if (!s || typeof s !== 'object' || s.is_suppressed === true) continue;
+    const seriesName = sanitizeDashes(String(s.series_name || '').trim());
+    if (!seriesName) continue;
+    const venueName = sanitizeDashes(String(s.venue_name || '').trim()) || null;
+    const matchedVenue = venueName ? venueByName.get(venueName.toLowerCase()) || null : null;
+    const cleanSlug =
+      matchedVenue &&
+      typeof matchedVenue.slug === 'string' &&
+      matchedVenue.slug.trim() &&
+      !/^room-0$/i.test(matchedVenue.slug.trim())
+        ? matchedVenue.slug.trim()
+        : null;
+    const city = (typeof s.city === 'string' && s.city.trim()) || matchedVenue?.city || null;
+    const state =
+      (typeof s.state === 'string' && s.state.trim().toUpperCase()) ||
+      (matchedVenue?.state ? String(matchedVenue.state).trim().toUpperCase() : null);
+    const inPrime30To90Window =
+      typeof s.start_date === 'string' &&
+      s.start_date >= plus30DaysIso &&
+      s.start_date <= plus90DaysIso;
+    const eventCount = Math.max(0, Number(s.event_count || 0));
+    const totalGuaranteed = Math.max(0, Number(s.total_guaranteed || 0));
+    const mainEventBuyin = Math.max(0, Number(s.main_event_buyin || 0));
+    const opportunityScore = Math.min(
+      98,
+      Math.round(
+        76 +
+          (inPrime30To90Window ? 10 : 4) +
+          (eventCount >= 10 ? 5 : eventCount >= 3 ? 3 : 0) +
+          (totalGuaranteed >= 100000 ? 6 : totalGuaranteed > 0 ? 3 : 0)
+      )
+    );
+    const claimUrl = buildVerifiedPokerClubClaimPath({
+      slug: cleanSlug,
+      city,
+      state,
+      name: venueName || seriesName,
+    });
+    const fullClaimUrl = `${SITE_ORIGIN}${claimUrl}`;
+    const seriesWindowText = s.start_date ? ` kicking off ${s.start_date}` : '';
+    const gtdText =
+      totalGuaranteed > 0 ? ` ($${totalGuaranteed.toLocaleString()} total guaranteed)` : '';
+    const outreachPitch = sanitizeDashes(
+      `Hi ${venueName || seriesName} Tournament Team - With ${seriesName}${seriesWindowText}${gtdText} coming up, you can activate your verified Smarter.Poker room & series hub with live 4K TV blind clocks, mobile player seat check-ins, and series schedule alerts here: ${fullClaimUrl}`
+    );
+
+    seriesOpportunities.push({
+      id: `series:${s.id}`,
+      opportunityType: 'series',
+      kind: 'series',
+      vertical: 'poker_clubs',
+      source_kind: 'venue_b2b',
+      venueId: matchedVenue?.id || null,
+      seriesId: s.id,
+      name: seriesName,
+      venueName,
+      venue_name: venueName,
+      seriesName,
+      series_name: seriesName,
+      tour: s.tour || null,
+      slug: cleanSlug,
+      venue_slug: cleanSlug,
+      city,
+      state,
+      pokerTables: Number(matchedVenue?.poker_tables || 0),
+      venueType: matchedVenue?.venue_type || null,
+      playerRequestCount: 0,
+      player_request_count: 0,
+      demandCount: 0,
+      lastRequestedAt: null,
+      startDate: s.start_date || null,
+      start_date: s.start_date || null,
+      endDate: s.end_date || null,
+      eventCount: eventCount || null,
+      mainEventBuyin: mainEventBuyin || null,
+      totalGuaranteed: totalGuaranteed || null,
+      inPrime30To90Window,
+      rankScore: opportunityScore,
+      opportunityScore,
+      whaleScore: opportunityScore,
+      claimPath: claimUrl,
+      claimUrl,
+      fullClaimUrl,
+      b2bPitch: outreachPitch,
+      outreachPitch,
+      pitchCopy: outreachPitch,
+    });
+  }
+
+  seriesOpportunities.sort(
+    (a, b) =>
+      Number(b.inPrime30To90Window) - Number(a.inPrime30To90Window) ||
+      b.opportunityScore - a.opportunityScore ||
+      String(a.startDate || '').localeCompare(String(b.startDate || ''))
+  );
+
+  // Combine top unclaimed venues and top 30-90d tournament series up to `safeLimit`
+  const maxSeriesSlice = Math.min(Math.ceil(safeLimit / 3), seriesOpportunities.length);
+  const maxVenueSlice = Math.max(0, safeLimit - maxSeriesSlice);
+  const combined = [
+    ...venueOpportunities.slice(0, maxVenueSlice),
+    ...seriesOpportunities.slice(0, maxSeriesSlice),
+  ];
+  if (combined.length < safeLimit) {
+    const usedIds = new Set(combined.map((item) => item.id));
+    for (const extra of [...venueOpportunities, ...seriesOpportunities]) {
+      if (combined.length >= safeLimit) break;
+      if (!usedIds.has(extra.id)) {
+        usedIds.add(extra.id);
+        combined.push(extra);
+      }
+    }
+  }
+  return combined.slice(0, safeLimit);
+}
+
+export function computeWhaleSlaEscalations(
+  capturedRows = [],
+  { nowMs = Date.now(), ownerUserId = OWNER_USER_ID } = {}
+) {
+  const escalations = [];
+  const slaThresholdMs = 24 * 3600 * 1000;
+
+  for (const rawRow of Array.isArray(capturedRows) ? capturedRows : []) {
+    if (!rawRow || typeof rawRow !== 'object' || !rawRow.id) continue;
+    const tc =
+      rawRow.tool_config && typeof rawRow.tool_config === 'object' && !Array.isArray(rawRow.tool_config)
+        ? rawRow.tool_config
+        : {};
+    if (rawRow.merged_into_lead_id || tc.mergedIntoLeadId) continue;
+    if (tc.isSyntheticProbe === true || rawRow.is_synthetic_probe === true) continue;
+    if (
+      isSyntheticOrInternalLeadContact({
+        email: rawRow.email,
+        displayName: rawRow.display_name,
+        organizationName: rawRow.organization_name,
+        userId: rawRow.converted_user_id,
+        ownerUserId,
+      })
+    ) {
+      continue;
+    }
+
+    const projected = rawRow.b2b_domain_tier ? rawRow : projectCapturedLeadRow(rawRow);
+    const triageStatus = String(projected.triage_status || 'new').trim().toLowerCase() || 'new';
+    if (triageStatus !== 'new') continue;
+
+    const whaleScore = Number(rawRow.whale_score ?? tc.whaleScore ?? projected.whale_score ?? 0);
+    const hasDemoRequest = Boolean(tc.demoRequestedAt || projected.demo_requested_at);
+    if (!(whaleScore >= 70 || hasDemoRequest)) continue;
+
+    const createdMs = Date.parse(String(rawRow.created_at || ''));
+    if (!Number.isFinite(createdMs)) continue;
+    const elapsedMs = nowMs - createdMs;
+    if (elapsedMs <= slaThresholdMs) continue;
+
+    const hoursWaiting = Math.round((elapsedMs / 3600000) * 10) / 10;
+    escalations.push({
+      ...projected,
+      whale_score: whaleScore,
+      hoursWaiting,
+    });
+  }
+
+  escalations.sort(
+    (a, b) =>
+      Number(b.whale_score || 0) - Number(a.whale_score || 0) ||
+      String(a.created_at || '').localeCompare(String(b.created_at || ''))
+  );
+  return escalations;
+}
+
+export async function sendDirectGrowthLeadFollowup(
+  supabase,
+  {
+    leadId,
+    channel,
+    message,
+    subject = null,
+    adminUserId = null,
+    fetchImpl = globalThis.fetch,
+    now = new Date(),
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, status: 503, error: 'Database Service Unavailable.' };
+  }
+  const cleanLeadId = String(leadId || '').trim();
+  const cleanChannel = String(channel || '').trim().toLowerCase();
+  if (cleanChannel !== 'sms' && cleanChannel !== 'email') {
+    return { ok: false, status: 400, error: 'Channel Must Be Either "sms" Or "email".' };
+  }
+  const cleanMessage = sanitizeDashes(String(message || '').trim());
+  if (!cleanMessage) {
+    return { ok: false, status: 400, error: 'Follow-Up Message Body Is Required.' };
+  }
+  if (cleanMessage.length > 1200) {
+    return { ok: false, status: 400, error: 'Follow-Up Message Must Not Exceed 1,200 Characters.' };
+  }
+
+  const { data: leadRows, error: readErr } = await supabase
+    .from('growth_captured_leads')
+    .select(
+      'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, contact_key, triage_status, tool_config'
+    )
+    .eq('id', cleanLeadId)
+    .limit(1);
+
+  const leadRow = !readErr && Array.isArray(leadRows) ? leadRows[0] || null : null;
+  if (readErr || !leadRow) {
+    return { ok: false, status: 404, error: 'Captured Lead Not Found.' };
+  }
+
+  const cleanEmail =
+    typeof leadRow.email === 'string' && leadRow.email.trim().includes('@')
+      ? leadRow.email.trim().toLowerCase()
+      : null;
+  const cleanPhone = leadRow.phone_e164 ? normalizePhoneE164(leadRow.phone_e164) : null;
+
+  if (cleanChannel === 'sms' && !cleanPhone) {
+    return { ok: false, status: 400, error: 'This Lead Has No Valid Mobile Phone Number.' };
+  }
+  if (cleanChannel === 'email' && !cleanEmail) {
+    return { ok: false, status: 400, error: 'This Lead Has No Valid Email Address.' };
+  }
+
+  const existingTc =
+    leadRow.tool_config && typeof leadRow.tool_config === 'object' && !Array.isArray(leadRow.tool_config)
+      ? leadRow.tool_config
+      : {};
+  const isRowSuppressed =
+    leadRow.triage_status === 'suppressed' || existingTc.triageStatus === 'suppressed';
+  const targetEmailCheck = cleanChannel === 'email' ? cleanEmail : null;
+  const targetPhoneCheck = cleanChannel === 'sms' ? cleanPhone : null;
+
+  if (
+    isRowSuppressed ||
+    (await isContactSuppressed(supabase, targetEmailCheck, targetPhoneCheck))
+  ) {
+    return {
+      ok: false,
+      status: 409,
+      suppressed: true,
+      error: 'Recipient Is Suppressed On The Do-Not-Contact List.',
+    };
+  }
+
+  const refDate = now instanceof Date ? now : new Date(now);
+  const nowIso = refDate.toISOString();
+  const followupId = `fu_${refDate.getTime().toString(36)}_${randomBytes(3).toString('hex')}`;
+  const cleanSubject =
+    cleanChannel === 'email'
+      ? sanitizeDashes(
+          String(
+            subject ||
+              `Your Smarter.Poker ${
+                (VERTICAL_CONFIG[leadRow.vertical] || VERTICAL_CONFIG.home_games).label
+              } Setup${leadRow.table_code ? ` (${leadRow.table_code})` : ''}`
+          )
+            .trim()
+            .slice(0, 180)
+        )
+      : null;
+
+  if (cleanChannel === 'sms') {
+    const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+    const twilioToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+    const twilioFrom = String(
+      process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER || ''
+    ).trim();
+
+    if (!twilioSid || !twilioToken || !twilioFrom || typeof fetchImpl !== 'function') {
+      return { ok: false, status: 503, error: 'Twilio SMS Transport Is Not Configured.' };
+    }
+
+    const guard = await guardSmsSend(supabase, {
+      phone: cleanPhone,
+      purpose: 'growth-direct-followup',
+      callerKey: `admin-followup:${leadRow.id}`,
+    });
+    if (guard && guard.ok === false) {
+      return {
+        ok: false,
+        status: 429,
+        error: guard.reason || 'SMS Safety Rate Guard Held Delivery.',
+      };
+    }
+
+    const smsBody = /\bstop\b/i.test(cleanMessage)
+      ? cleanMessage
+      : `${cleanMessage} - Reply STOP to opt out`;
+    const form = new URLSearchParams({
+      To: cleanPhone,
+      From: twilioFrom,
+      Body: smsBody,
+    });
+    const basicAuth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+    const smsResp = await fetchImpl(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(twilioSid)}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form.toString(),
+        signal: AbortSignal.timeout(8000),
+      }
+    ).catch(() => null);
+
+    if (!smsResp || !smsResp.ok) {
+      return { ok: false, status: 502, error: 'Twilio SMS Delivery Failed.' };
+    }
+  } else {
+    const resolvedKey =
+      (typeof leadRow.contact_key === 'string' && leadRow.contact_key.trim()) ||
+      `email:${cleanEmail}`;
+    const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey);
+    const paragraphsHtml = cleanMessage
+      .split(/\r?\n+/)
+      .filter(Boolean)
+      .map(
+        (line) =>
+          `<p style="font-size:15px;line-height:1.6;color:#e2e8f0;margin:0 0 14px;">${escapeHtml(line)}</p>`
+      )
+      .join('');
+
+    const html = [
+      '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1e3a5f;">',
+      '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">SMARTER.POKER ORGANIZER CONCIERGE</div>',
+      `<div style="margin:16px 0 20px;">${paragraphsHtml}</div>`,
+      '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+      `You are receiving this direct organizer follow-up regarding your Smarter.Poker inquiry${
+        leadRow.table_code ? ` (Table ${escapeHtml(leadRow.table_code)})` : ''
+      }. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      '</p>',
+      '</div>',
+    ].join('');
+
+    const text = [
+      cleanMessage,
+      '',
+      `One-Click Unsubscribe: ${unsubscribeUrl}`,
+      FOOTER_POSTAL_LINE,
+    ].join('\n');
+
+    const mailRes = await sendTransactionalEmail({
+      to: cleanEmail,
+      subject: cleanSubject,
+      html,
+      text,
+      idempotencyKey: `growth-direct-followup-${leadRow.id}-${followupId}`,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      fetchImpl,
+    });
+    if (!mailRes?.ok) {
+      return { ok: false, status: 502, error: 'Transactional Email Delivery Failed.' };
+    }
+  }
+
+  const prevFollowups = Array.isArray(existingTc.outboundFollowups)
+    ? existingTc.outboundFollowups.filter((f) => f && typeof f === 'object')
+    : [];
+  const followup = {
+    id: followupId,
+    channel: cleanChannel,
+    subject: cleanSubject,
+    body: cleanMessage,
+    sentAt: nowIso,
+    sentBy: adminUserId || 'admin',
+  };
+  const currentTriage =
+    String(leadRow.triage_status || existingTc.triageStatus || 'new').trim().toLowerCase() || 'new';
+  const nextTriageStatus = currentTriage === 'new' ? 'contacted' : currentTriage;
+  const nextTc = {
+    ...existingTc,
+    triageStatus: nextTriageStatus,
+    outboundFollowups: [...prevFollowups, followup].slice(-25),
+  };
+
+  const { data: updatedRows, error: updErr } = await supabase
+    .from('growth_captured_leads')
+    .update({
+      tool_config: nextTc,
+      triage_status: nextTriageStatus,
+      updated_at: nowIso,
+    })
+    .eq('id', leadRow.id)
+    .select('*')
+    .limit(1);
+
+  const updatedRow =
+    !updErr && Array.isArray(updatedRows) && updatedRows[0]
+      ? updatedRows[0]
+      : { ...leadRow, tool_config: nextTc, triage_status: nextTriageStatus, updated_at: nowIso };
+
+  return {
+    ok: true,
+    status: 200,
+    followup,
+    triageStatus: nextTriageStatus,
+    lead: projectCapturedLeadRow(updatedRow),
   };
 }
 
@@ -1342,6 +2686,8 @@ export async function runMorningLeadOutreachPlaybook(
   supabase,
   {
     dry = false,
+    dryRun = false,
+    force = false,
     referenceDate = new Date(),
     fetchImpl = globalThis.fetch,
     notifyFn = null,
@@ -1351,11 +2697,14 @@ export async function runMorningLeadOutreachPlaybook(
     return { ok: false, error: 'Database Service Unavailable' };
   }
 
+  const isDry = Boolean(dry || dryRun);
+  const playbookStartedMs = Date.now();
   const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
-  if (!dry && !isWithinMorningPlaybookWindowCt(refDate)) {
+  if (!isDry && !force && !isWithinMorningPlaybookWindowCt(refDate)) {
     return {
       ok: true,
       dry: false,
+      dryRun: false,
       heldQuietHours: true,
       playbookSent: false,
       reason: 'held_quiet_hours',
@@ -1381,19 +2730,21 @@ export async function runMorningLeadOutreachPlaybook(
     soc24Res,
     dmFail24Res,
     creatorsTotalRes,
+    harvesterHealthRes,
+    b2bOpportunities,
   ] = await Promise.all([
     Promise.resolve()
       .then(() =>
         supabase
           .from('growth_captured_leads')
           .select(
-            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, converted_user_id, dealer_referral_code, triage_status, whale_score, tool_config'
+            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, converted_user_id, dealer_referral_code, triage_status, whale_score, tool_config, created_at'
           )
           .is('parent_table_code', null)
           // in-list: bounded 2 actionable whale triage statuses
           .in('triage_status', ['new', 'vip_starred'])
           .order('whale_score', { ascending: false })
-          .limit(60)
+          .limit(80)
       )
       .catch(() => ({ data: [], error: null })),
     Promise.resolve()
@@ -1428,7 +2779,7 @@ export async function runMorningLeadOutreachPlaybook(
         supabase
           .from('growth_captured_leads')
           .select(
-            'vertical, step_completed, parent_table_code, converted_user_id, utm_source, source_ref_code, dealer_referral_code, tool_config'
+            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, step_completed, parent_table_code, converted_user_id, utm_source, source_ref_code, dealer_referral_code, triage_status, whale_score, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(500)
@@ -1480,6 +2831,18 @@ export async function runMorningLeadOutreachPlaybook(
           .like('dealer_code', 'CREATOR-%')
       )
       .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('cron_health_log')
+          .select('cron_name, last_run_at, last_status, last_duration_ms, error_message, metadata')
+          .eq('cron_name', 'growth-lead-harvester')
+          .limit(1)
+      )
+      .catch(() => ({ data: [], error: null })),
+    synthesizeFirstPartyB2BOpportunities(supabase, { limit: 8, referenceDate: refDate }).catch(
+      () => []
+    ),
   ]);
 
   const topWhales = (!whalesRes?.error && Array.isArray(whalesRes?.data) ? whalesRes.data : [])
@@ -1521,9 +2884,32 @@ export async function runMorningLeadOutreachPlaybook(
 
   const charityRenewals = (!renewalsRes?.error && Array.isArray(renewalsRes?.data) ? renewalsRes.data : [])
     .filter((c) => !isSocialLeadFilteredFromOwnerAlert(c));
-  const roiLeaderboard = buildClosedLoopRoiLeaderboard(
-    !roiRowsRes?.error && Array.isArray(roiRowsRes?.data) ? roiRowsRes.data : []
-  ).slice(0, 10);
+  const rawRoiRows = !roiRowsRes?.error && Array.isArray(roiRowsRes?.data) ? roiRowsRes.data : [];
+  const roiLeaderboard = buildClosedLoopRoiLeaderboard(rawRoiRows).slice(0, 10);
+
+  // Dedupe whale + roi captured rows for >24h Whale SLA Escalation detection
+  const slaPoolById = new Map();
+  for (const r of [
+    ...(!whalesRes?.error && Array.isArray(whalesRes?.data) ? whalesRes.data : []),
+    ...rawRoiRows,
+  ]) {
+    if (r?.id && !slaPoolById.has(r.id)) slaPoolById.set(r.id, r);
+  }
+  const slaEscalations = computeWhaleSlaEscalations([...slaPoolById.values()], {
+    nowMs,
+    ownerUserId: OWNER_USER_ID,
+  });
+  const topSlaEscalations = slaEscalations.slice(0, 5);
+
+  const harvesterHealthRow =
+    !harvesterHealthRes?.error && Array.isArray(harvesterHealthRes?.data)
+      ? harvesterHealthRes.data[0] || null
+      : null;
+  const harvesterSourceTelemetry =
+    harvesterHealthRow?.metadata?.sourceTelemetry &&
+    typeof harvesterHealthRow.metadata.sourceTelemetry === 'object'
+      ? harvesterHealthRow.metadata.sourceTelemetry
+      : null;
 
   const capturedLast24h = Number(cap24Res?.count || 0);
   const receiptsDeliveredLast24h = Number(rec24Res?.count || 0);
@@ -1545,14 +2931,21 @@ export async function runMorningLeadOutreachPlaybook(
     dmFailuresLast24h,
     creatorPartnersCount: creatorPartnersTotal,
     creatorPartnersTotal,
+    slaOverdueCount: slaEscalations.length,
   };
 
-  if (dry) {
+  if (isDry) {
     return {
       ok: true,
       dry: true,
+      dryRun: true,
       playbookSent: false,
       topWhalesCount: topWhales.length,
+      slaOverdueCount: slaEscalations.length,
+      slaEscalations: topSlaEscalations,
+      b2bOpportunitiesCount: b2bOpportunities.length,
+      b2bOpportunities,
+      harvesterSourceTelemetry,
       socialDraftsCount: socialDrafts.length,
       urgentTonightCount,
       charityRenewalsCount: charityRenewals.length,
@@ -1569,13 +2962,16 @@ export async function runMorningLeadOutreachPlaybook(
     {
       userId: OWNER_USER_ID,
       type: 'system',
-      title: `Morning Lead Playbook: ${topWhales.length} Priority Organizers`,
-      body: `24h Captures: ${pipelineHealth.capturedLast24h} | Harvested: ${pipelineHealth.socialHarvestedLast24h} | Drafts Ready: ${socialDrafts.length} | Charity Renewals: ${charityRenewals.length}.`,
+      title: `Morning Lead Playbook: ${topWhales.length} Priority Organizers${
+        slaEscalations.length > 0 ? ` (${slaEscalations.length} >24h SLA Overdue)` : ''
+      }`,
+      body: `SLA Overdue: ${slaEscalations.length} | 24h Captures: ${pipelineHealth.capturedLast24h} | Harvested: ${pipelineHealth.socialHarvestedLast24h} | B2B Targets: ${b2bOpportunities.length}.`,
       url: playbookCrmPath,
       tag: `growth-morning-playbook-${todayIso}`,
       data: {
         source: 'growth-morning-playbook',
         topWhalesCount: topWhales.length,
+        slaOverdueCount: slaEscalations.length,
         capturedLast24h: pipelineHealth.capturedLast24h,
       },
     },
@@ -1588,6 +2984,47 @@ export async function runMorningLeadOutreachPlaybook(
     ownerContact.email &&
     !(await isContactSuppressed(supabase, ownerContact.email, null))
   ) {
+    const slaHtml = topSlaEscalations.length
+      ? [
+          '<div style="background:#1f0a12;border:1px solid #f43f5e;padding:12px 14px;margin-bottom:16px;">',
+          `<div style="font-size:13px;font-weight:900;color:#fda4af;margin-bottom:8px;">OVERDUE &gt;24H WHALE SLA ESCALATIONS (${slaEscalations.length} Total Uncontacted)</div>`,
+          ...topSlaEscalations.map((s) => {
+            const leadCrmUrl = buildPublicUrl(
+              `/admin/growth-leads?tab=captured&lead=${encodeURIComponent(String(s.id))}`
+            );
+            const label = sanitizeDashes(
+              s.organization_name || s.display_name || s.table_code || 'Organizer'
+            );
+            return `<div style="font-size:12px;color:#ffe4e6;padding:4px 0;border-bottom:1px solid #4c0519;"><strong>${escapeHtml(label)}</strong> (Score ${Number(s.whale_score || 70)} | Waiting ${s.hoursWaiting}h) <a href="${escapeHtml(leadCrmUrl)}" style="color:#38bdf8;font-weight:700;margin-left:8px;">Respond Now</a></div>`;
+          }),
+          '</div>',
+        ].join('')
+      : '';
+
+    const harvesterSummaryHtml = harvesterSourceTelemetry
+      ? [
+          '<div style="background:#081121;border:1px solid #1e293b;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#cbd5e1;">',
+          '<div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">Harvester Source Health Summary</div>',
+          Object.entries(harvesterSourceTelemetry)
+            .map(
+              ([srcKey, m]) =>
+                `<span style="display:inline-block;margin-right:12px;"><strong>${escapeHtml(srcKey)}</strong>: ${escapeHtml(String(m?.status || 'ok'))} (${Number(m?.accepted || 0)}/${Number(m?.fetched || 0)})</span>`
+            )
+            .join(''),
+          '</div>',
+        ].join('')
+      : '<div style="background:#081121;border:1px solid #1e293b;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#94a3b8;"><strong>Harvester Source Health Summary:</strong> Awaiting first telemetry snapshot.</div>';
+
+    const b2bHtml = b2bOpportunities.length
+      ? b2bOpportunities
+          .slice(0, 6)
+          .map(
+            (b) =>
+              `<div style="background:#081121;border:1px solid #1e293b;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#cbd5e1;"><div style="font-weight:800;color:#f8fafc;">[${escapeHtml(b.kind === 'series' ? '30-90d Series' : 'Unclaimed Room')}] ${escapeHtml(b.name)} (${escapeHtml([b.city, b.state].filter(Boolean).join(', ') || 'US')})</div><div style="margin:4px 0;">${escapeHtml(b.outreachPitch)}</div><a href="${escapeHtml(b.fullClaimUrl)}" style="color:#34d399;font-weight:700;">Open Pre-Filled Claim Link</a></div>`
+          )
+          .join('')
+      : '<div style="font-size:12px;color:#94a3b8;">No First-Party B2B Venue Or Series Opportunities Found.</div>';
+
     const whalesHtml = topWhales.length
       ? topWhales
           .map((w, idx) => {
@@ -1672,10 +3109,13 @@ export async function runMorningLeadOutreachPlaybook(
       '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:26px 22px;max-width:650px;margin:0 auto;border:1px solid #1d4ed8;">',
       '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">DAILY MORNING GROWTH OUTREACH PLAYBOOK</div>',
       `<h1 style="font-size:21px;margin:10px 0 14px;color:#f8fafc;">Top Whale Organizers, Disclosure Drafts &amp; ROI Health</h1>`,
-      '<div style="background:#081121;border:1px solid #1e3a5f;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#cbd5e1;">',
+      slaHtml,
+      '<div style="background:#081121;border:1px solid #1e3a5f;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#cbd5e1;">',
       `<strong>24h Pipeline Watchdog:</strong> ${pipelineHealth.capturedLast24h} Captures | ${pipelineHealth.receiptsDeliveredLast24h} Receipts Sent | ${pipelineHealth.socialHarvestedLast24h} Public Threads Harvested | ${pipelineHealth.dmFailuresLast24h} DM Failures | ${pipelineHealth.creatorPartnersTotal} Creator Partners | ${pipelineHealth.suppressionsTotal} Suppressions`,
       '</div>',
+      harvesterSummaryHtml,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Top-10 Uncontacted Whale Organizers</h2>${whalesHtml}`,
+      `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">First-Party B2B Venue &amp; Series Opportunities</h2>${b2bHtml}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Governance-Safe Public Outreach Drafts</h2>${draftsHtml}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">60-Day Charity Pre-Season Renewal Queue</h2>${renewalsHtml}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Closed-Loop Source To Account ROI Leaderboard</h2>${roiHtml}`,
@@ -1686,9 +3126,22 @@ export async function runMorningLeadOutreachPlaybook(
       '</div>',
     ].join('');
 
+    const harvesterTextLine = harvesterSourceTelemetry
+      ? `Harvester Source Health: ${Object.entries(harvesterSourceTelemetry)
+          .map(([k, m]) => `${k}=${m?.status || 'ok'}(${Number(m?.accepted || 0)}/${Number(m?.fetched || 0)})`)
+          .join(' | ')}`
+      : 'Harvester Source Health: Awaiting telemetry snapshot';
+
     const text = [
       `SMARTER.POKER MORNING LEAD PLAYBOOK (${todayIso})`,
+      `Overdue >24h Whale SLA Escalations: ${slaEscalations.length}`,
+      ...topSlaEscalations.map((s) =>
+        sanitizeDashes(
+          `  * [SLA ${s.hoursWaiting}h] ${s.organization_name || s.display_name || s.table_code} (Score ${s.whale_score || 70})`
+        )
+      ),
       `24h Watchdog: ${pipelineHealth.capturedLast24h} Captures | ${pipelineHealth.receiptsDeliveredLast24h} Receipts | ${pipelineHealth.socialHarvestedLast24h} Harvested | ${pipelineHealth.dmFailuresLast24h} DM Failures`,
+      harvesterTextLine,
       '',
       'TOP UNCONTACTED WHALE ORGANIZERS:',
       ...(topWhales.length
@@ -1697,6 +3150,13 @@ export async function runMorningLeadOutreachPlaybook(
               `${idx + 1}. ${w.organization_name || w.display_name || w.table_code} (${w.vertical}, Score ${w.whale_score || 70})`
             )
           )
+        : ['None pending']),
+      '',
+      'FIRST-PARTY B2B VENUE & SERIES OPPORTUNITIES:',
+      ...(b2bOpportunities.length
+        ? b2bOpportunities
+            .slice(0, 6)
+            .map((b, idx) => `${idx + 1}. ${b.name} -> ${b.fullClaimUrl}`)
         : ['None pending']),
       '',
       `Anniversary Renewal Queue: ${anniversaryCrmUrl}`,
@@ -1709,7 +3169,7 @@ export async function runMorningLeadOutreachPlaybook(
       subject,
       html,
       text,
-      idempotencyKey: `growth-morning-playbook-${todayIso}`,
+      idempotencyKey: `growth-morning-playbook-${todayIso}${force ? `-${nowMs}` : ''}`,
       fetchImpl,
     });
     emailSent = Boolean(mailRes?.ok);
@@ -1734,13 +3194,45 @@ export async function runMorningLeadOutreachPlaybook(
     }
   }
 
+  try {
+    const q = supabase.from('cron_health_log');
+    if (q && typeof q.upsert === 'function') {
+      await Promise.resolve(
+        q.upsert(
+          {
+            cron_name: 'growth-morning-playbook',
+            last_run_at: new Date().toISOString(),
+            last_status: 'success',
+            last_duration_ms: Math.max(0, Date.now() - playbookStartedMs),
+            error_message: null,
+            metadata: {
+              topWhalesCount: topWhales.length,
+              slaOverdueCount: slaEscalations.length,
+              b2bOpportunitiesCount: b2bOpportunities.length,
+              socialDraftsCount: socialDrafts.length,
+            },
+          },
+          { onConflict: 'cron_name' }
+        )
+      ).catch(() => null);
+    }
+  } catch {
+    /* fail-open telemetry write */
+  }
+
   return {
     ok: true,
     dry: false,
+    dryRun: false,
     playbookSent: Boolean(emailSent || notifyRes?.ok),
     emailSent,
     bellOk: Boolean(notifyRes?.ok),
     topWhalesCount: topWhales.length,
+    slaOverdueCount: slaEscalations.length,
+    slaEscalations: topSlaEscalations,
+    b2bOpportunitiesCount: b2bOpportunities.length,
+    b2bOpportunities,
+    harvesterSourceTelemetry,
     socialDraftsCount: socialDrafts.length,
     urgentTonightCount,
     charityRenewalsCount: charityRenewals.length,
@@ -1748,6 +3240,8 @@ export async function runMorningLeadOutreachPlaybook(
     pipelineHealth,
   };
 }
+
+export const runMorningGrowthOutreachPlaybook = runMorningLeadOutreachPlaybook;
 
 export async function broadcastTableWebPush(supabase, tableCode, payload = {}) {
   const cleanCode = String(tableCode || '').trim().toUpperCase();

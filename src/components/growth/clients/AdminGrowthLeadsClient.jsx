@@ -378,11 +378,301 @@ function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
   };
 }
 
+const CANONICAL_CRON_JOBS = [
+  {
+    key: 'growth-lead-harvester',
+    camelKey: 'growthLeadHarvester',
+    shortKey: 'harvester',
+    label: 'growth-lead-harvester',
+    title: 'Hourly Lead Harvester',
+  },
+  {
+    key: 'growth-morning-playbook',
+    camelKey: 'growthMorningPlaybook',
+    shortKey: 'morningPlaybook',
+    label: 'growth-morning-playbook',
+    title: 'Morning Playbook Digest',
+  },
+  {
+    key: 'growth-event-reminders',
+    camelKey: 'growthEventReminders',
+    shortKey: 'eventReminders',
+    label: 'growth-event-reminders',
+    title: 'Event Lifecycle Reminders',
+  },
+];
+
+const CANONICAL_HARVESTER_SOURCES = [
+  { key: 'app_store', label: 'App Store (app_store)' },
+  { key: 'stackexchange', label: 'StackExchange (stackexchange)' },
+  { key: 'hackernews', label: 'Hacker News (hackernews)' },
+  { key: 'rss_feed', label: 'Poker RSS (rss_feed)' },
+  { key: 'reddit', label: 'Reddit Public (reddit)' },
+];
+
+function normalizeCronHealthPills(rawCronHealth, isLoading) {
+  const byKey = new Map();
+  if (Array.isArray(rawCronHealth)) {
+    for (const item of rawCronHealth) {
+      if (!item || typeof item !== 'object') continue;
+      const k = String(item.jobName || item.job_name || item.key || item.name || item.id || '').trim();
+      if (k) byKey.set(k, item);
+    }
+  } else if (rawCronHealth && typeof rawCronHealth === 'object') {
+    if (Array.isArray(rawCronHealth.jobs)) {
+      for (const item of rawCronHealth.jobs) {
+        if (!item || typeof item !== 'object') continue;
+        const k = String(item.jobName || item.job_name || item.key || item.name || item.id || '').trim();
+        if (k) byKey.set(k, item);
+      }
+    }
+    for (const [k, v] of Object.entries(rawCronHealth)) {
+      if (k !== 'jobs') byKey.set(k, v);
+    }
+  }
+
+  return CANONICAL_CRON_JOBS.map((spec) => {
+    const entry =
+      byKey.get(spec.key) ??
+      byKey.get(spec.camelKey) ??
+      byKey.get(spec.shortKey) ??
+      null;
+    const statusInfo = resolveChannelStatus(entry, isLoading);
+    const lastRunRaw =
+      entry && typeof entry === 'object'
+        ? entry.lastRunAt || entry.last_run_at || entry.finishedAt || entry.finished_at || null
+        : null;
+    const statusText =
+      entry && typeof entry === 'object' && typeof entry.status === 'string' && entry.status.trim()
+        ? entry.status.trim()
+        : statusInfo.label;
+    return {
+      ...spec,
+      ready: statusInfo.ready,
+      statusLabel: statusText.charAt(0).toUpperCase() + statusText.slice(1),
+      lastRunAt: lastRunRaw,
+    };
+  });
+}
+
+function normalizeHarvesterTelemetryRows(rawTelemetry) {
+  const bySource = new Map();
+  const topZeroCanary = Boolean(
+    rawTelemetry && typeof rawTelemetry === 'object' && rawTelemetry.zeroYieldCanary
+  );
+  if (Array.isArray(rawTelemetry)) {
+    for (const item of rawTelemetry) {
+      if (!item || typeof item !== 'object') continue;
+      const k = String(item.source || item.key || item.id || '').trim().toLowerCase();
+      if (k) bySource.set(k, item);
+    }
+  } else if (rawTelemetry && typeof rawTelemetry === 'object') {
+    const container =
+      (rawTelemetry.sourceTelemetry &&
+      typeof rawTelemetry.sourceTelemetry === 'object' &&
+      !Array.isArray(rawTelemetry.sourceTelemetry)
+        ? rawTelemetry.sourceTelemetry
+        : null) ||
+      (rawTelemetry.sources && typeof rawTelemetry.sources === 'object' && !Array.isArray(rawTelemetry.sources)
+        ? rawTelemetry.sources
+        : null) ||
+      (rawTelemetry.bySource && typeof rawTelemetry.bySource === 'object'
+        ? rawTelemetry.bySource
+        : null) ||
+      rawTelemetry;
+    if (Array.isArray(rawTelemetry.sourceTelemetry)) {
+      for (const item of rawTelemetry.sourceTelemetry) {
+        if (!item || typeof item !== 'object') continue;
+        const k = String(item.source || item.key || item.id || '').trim().toLowerCase();
+        if (k) bySource.set(k, item);
+      }
+    } else if (Array.isArray(rawTelemetry.sources)) {
+      for (const item of rawTelemetry.sources) {
+        if (!item || typeof item !== 'object') continue;
+        const k = String(item.source || item.key || item.id || '').trim().toLowerCase();
+        if (k) bySource.set(k, item);
+      }
+    } else {
+      for (const [k, v] of Object.entries(container)) {
+        bySource.set(String(k).trim().toLowerCase(), v);
+      }
+    }
+  }
+
+  return CANONICAL_HARVESTER_SOURCES.map((spec) => {
+    const entry = bySource.get(spec.key);
+    if (typeof entry === 'number') {
+      return {
+        ...spec,
+        yieldCount: entry,
+        zeroYieldAnomaly: topZeroCanary && entry === 0,
+        lastSuccessAt: null,
+      };
+    }
+    const obj = entry && typeof entry === 'object' ? entry : {};
+    const yieldCount =
+      Number(
+        obj.harvestedCount ??
+          obj.upsertedCount ??
+          obj.yield24h ??
+          obj.count24h ??
+          obj.harvested24h ??
+          obj.yield7d ??
+          obj.count ??
+          obj.yield ??
+          obj.leadsCount ??
+          obj.total ??
+          0
+      ) || 0;
+    const zeroYieldAnomaly = Boolean(
+      obj.zeroYieldAnomaly ??
+        obj.zero_yield_anomaly ??
+        obj.zeroYieldCanary ??
+        (topZeroCanary && yieldCount === 0)
+    );
+    const lastSuccessAt =
+      obj.lastSuccessAt || obj.last_success_at || obj.lastHarvestedAt || obj.last_harvested_at || null;
+    return {
+      ...spec,
+      yieldCount,
+      zeroYieldAnomaly,
+      lastSuccessAt,
+    };
+  });
+}
+
+function normalizeAttributionBucketRows(rawList, fallbackPrefix = 'row') {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const key = String(
+        item.reelId ||
+          item.id ||
+          item.campaign ||
+          item.utmCampaign ||
+          item.utm_campaign ||
+          item.partnerCode ||
+          item.partner_code ||
+          item.creatorCode ||
+          item.dealerCode ||
+          item.key ||
+          item.source ||
+          `${fallbackPrefix}-${idx}`
+      );
+      const label = String(
+        item.label ||
+          item.title ||
+          item.campaign ||
+          item.utmCampaign ||
+          item.utm_campaign ||
+          item.partnerName ||
+          item.displayName ||
+          item.partnerCode ||
+          item.key ||
+          key
+      );
+      const captures =
+        Number(
+          item.captures ?? item.step1Captures ?? item.step1 ?? item.totalCaptures ?? 0
+        ) || 0;
+      const step2Unlocked =
+        Number(
+          item.step2Unlocked ??
+            item.step2Unlocks ??
+            item.step2Enriched ??
+            item.step2 ??
+            item.step_2_unlocked ??
+            0
+        ) || 0;
+      const registeredAccounts =
+        Number(
+          item.registeredAccounts ??
+            item.convertedAccounts ??
+            item.convertedUsers ??
+            item.accountConversions ??
+            item.registered_accounts ??
+            item.conversions ??
+            0
+        ) || 0;
+      const rawPct =
+        item.conversionRatePct ??
+        item.conversionRate ??
+        item.convRatePct ??
+        item.conversion_rate_pct;
+      const conversionRatePct =
+        rawPct !== undefined && rawPct !== null && Number.isFinite(Number(rawPct))
+          ? Number(rawPct).toFixed(1)
+          : captures > 0
+            ? ((registeredAccounts / captures) * 100).toFixed(1)
+            : '0.0';
+      return {
+        key,
+        keyword: item.keyword ? String(item.keyword).toUpperCase() : '',
+        label,
+        captures,
+        step2Unlocked,
+        registeredAccounts,
+        conversionRatePct,
+      };
+    });
+}
+
+function buildLeadConversationTimeline(row) {
+  const tc = row?.tool_config && typeof row.tool_config === 'object' ? row.tool_config : {};
+  const rawInbound = Array.isArray(tc.inboundSmsReplies)
+    ? tc.inboundSmsReplies
+    : Array.isArray(row?.inboundSmsReplies)
+      ? row.inboundSmsReplies
+      : [];
+  const rawOutbound = Array.isArray(tc.outboundFollowups)
+    ? tc.outboundFollowups
+    : Array.isArray(row?.outboundFollowups)
+      ? row.outboundFollowups
+      : [];
+
+  const entries = [];
+  rawInbound.forEach((msg, idx) => {
+    if (!msg || typeof msg !== 'object') return;
+    const ts =
+      msg.receivedAt || msg.received_at || msg.timestamp || msg.createdAt || msg.created_at || msg.at || '';
+    const parsedMs = ts ? Date.parse(ts) : NaN;
+    entries.push({
+      id: msg.id || msg.messageSid || `in-${idx}`,
+      direction: 'inbound',
+      channel: String(msg.channel || 'sms').toUpperCase(),
+      subject: '',
+      text: String(msg.body || msg.message || msg.text || '').trim(),
+      timestamp: ts,
+      sortMs: Number.isFinite(parsedMs) ? parsedMs : idx,
+    });
+  });
+
+  rawOutbound.forEach((msg, idx) => {
+    if (!msg || typeof msg !== 'object') return;
+    const ts =
+      msg.sentAt || msg.sent_at || msg.timestamp || msg.createdAt || msg.created_at || msg.at || '';
+    const parsedMs = ts ? Date.parse(ts) : NaN;
+    entries.push({
+      id: msg.id || msg.providerId || `out-${idx}`,
+      direction: 'outbound',
+      channel: String(msg.channel || 'sms').toUpperCase(),
+      subject: String(msg.subject || '').trim(),
+      text: String(msg.message || msg.body || msg.text || '').trim(),
+      timestamp: ts,
+      sortMs: Number.isFinite(parsedMs) ? parsedMs : 1000 + idx,
+    });
+  });
+
+  entries.sort((a, b) => a.sortMs - b.sortMs);
+  return entries.filter((e) => Boolean(e.text));
+}
+
 function resolveChannelStatus(entry, isLoading) {
   if (entry === true) return { ready: true, label: 'Ready' };
   if (typeof entry === 'string') {
     const norm = entry.trim().toLowerCase();
-    if (['ready', 'active', 'ok', 'configured', 'healthy', 'live', 'enabled'].includes(norm)) {
+    if (['ready', 'active', 'ok', 'success', 'completed', 'configured', 'healthy', 'live', 'enabled'].includes(norm)) {
       return { ready: true, label: 'Ready' };
     }
     return { ready: false, label: 'Standby' };
@@ -393,8 +683,8 @@ function resolveChannelStatus(entry, isLoading) {
       entry.configured === true ||
       entry.active === true ||
       entry.ok === true ||
-      ['ready', 'active', 'ok', 'configured', 'healthy', 'live', 'enabled'].includes(
-        String(entry.status || '').trim().toLowerCase()
+      ['ready', 'active', 'ok', 'success', 'completed', 'configured', 'healthy', 'live', 'enabled'].includes(
+        String(entry.status || entry.lastStatus || '').trim().toLowerCase()
       );
     return {
       ready: ok,
@@ -454,6 +744,17 @@ export default function AdminGrowthLeadsConsole() {
   const [webhookHealth, setWebhookHealth] = useState(null);
   const [webhookDiagnostics, setWebhookDiagnostics] = useState(null);
   const [pipelineHealth, setPipelineHealth] = useState(null);
+  const [cronHealth, setCronHealth] = useState(null);
+  const [harvesterTelemetry, setHarvesterTelemetry] = useState(null);
+  const [slaEscalations, setSlaEscalations] = useState([]);
+  const [b2bOpportunities, setB2bOpportunities] = useState(null);
+  const [attributionMatrix, setAttributionMatrix] = useState(null);
+  const [cronDryRunPreview, setCronDryRunPreview] = useState(false);
+  const [cronTriggerBusy, setCronTriggerBusy] = useState('');
+  const [cronTriggerResult, setCronTriggerResult] = useState(null);
+  const [openFollowupLeadId, setOpenFollowupLeadId] = useState('');
+  const [followupDraftsByLead, setFollowupDraftsByLead] = useState({});
+  const [followupSendingId, setFollowupSendingId] = useState('');
   const [roiLeaderboard, setRoiLeaderboard] = useState([]);
   const [reelKeywordVelocity, setReelKeywordVelocity] = useState([]);
   const [socialBioLinks, setSocialBioLinks] = useState([]);
@@ -649,6 +950,15 @@ export default function AdminGrowthLeadsConsole() {
             : {}
       );
       setPipelineHealth(json.pipelineHealth && typeof json.pipelineHealth === 'object' ? json.pipelineHealth : null);
+      setCronHealth(json.cronHealth ?? null);
+      setHarvesterTelemetry(json.harvesterTelemetry ?? null);
+      setSlaEscalations(Array.isArray(json.slaEscalations) ? json.slaEscalations : []);
+      setB2bOpportunities(json.b2bOpportunities ?? null);
+      setAttributionMatrix(
+        json.attributionMatrix && typeof json.attributionMatrix === 'object'
+          ? json.attributionMatrix
+          : null
+      );
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
       setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
@@ -1108,6 +1418,214 @@ export default function AdminGrowthLeadsConsole() {
     } finally {
       setDryRunBusy(false);
     }
+  };
+
+  const handleTriggerCronAction = async (actionKey, actionLabel) => {
+    if (cronTriggerBusy) return;
+    setCronTriggerBusy(actionKey);
+    setCronTriggerResult(null);
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: actionKey,
+          dryRun: cronDryRunPreview,
+          dry: cronDryRunPreview,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `${actionLabel} Failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setCronTriggerResult({
+        actionKey,
+        actionLabel,
+        dryRun: cronDryRunPreview,
+        summary:
+          json.summary ||
+          json.message ||
+          (actionKey === 'trigger_hourly_harvester'
+            ? `Harvester Completed (${Number(json.ingestedCount ?? json.harvestedCount ?? json.newLeads ?? 0)} New Leads).`
+            : `Morning Playbook Executed (${cronDryRunPreview ? 'Dry-Run Preview' : 'Live Delivery'}).`),
+      });
+      setFeedback({
+        type: 'ok',
+        text: `${actionLabel} Completed${cronDryRunPreview ? ' (Dry-Run Preview)' : ''}.`,
+      });
+      if (!cronDryRunPreview) {
+        await loadDashboard();
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || `Network Error Running ${actionLabel}.`,
+      });
+    } finally {
+      setCronTriggerBusy('');
+    }
+  };
+
+  const getOrInitFollowupDraft = useCallback((row) => {
+    const existing = followupDraftsByLead[row.id];
+    if (existing) return existing;
+    const rawPhone = String(row.phone_e164 || row.phone || '').trim();
+    const rawEmail = String(row.email || '').trim();
+    const hostLabel = row.organization_name || row.display_name || 'Poker Organizer';
+    const codeStr = String(row.table_code || row.parent_table_code || 'HG-LIVE01').trim();
+    return {
+      channel: rawPhone ? 'sms' : rawEmail ? 'email' : 'sms',
+      subject: `Your Smarter.Poker Live TV Clock (${codeStr}) For ${hostLabel}`,
+      message: `Hi ${hostLabel}, checking in on your Smarter.Poker table ${codeStr} (https://smarter.poker/tv/${encodeURIComponent(
+        codeStr
+      )}). Reply here if you need custom table-tent QR cards or game-night setup help!`,
+    };
+  }, [followupDraftsByLead]);
+
+  const updateFollowupDraft = (leadId, patch, rowFallback) => {
+    setFollowupDraftsByLead((prev) => {
+      const base = prev[leadId] || (rowFallback ? getOrInitFollowupDraft(rowFallback) : { channel: 'sms', subject: '', message: '' });
+      return {
+        ...prev,
+        [leadId]: { ...base, ...patch },
+      };
+    });
+  };
+
+  const handleSendDirectFollowup = async (e, row) => {
+    if (e) e.preventDefault();
+    if (!row?.id || followupSendingId) return;
+    const draft = getOrInitFollowupDraft(row);
+    const cleanChannel = draft.channel === 'email' ? 'email' : 'sms';
+    const cleanSubject = String(draft.subject || '').trim();
+    const cleanMessage = String(draft.message || '').trim();
+    if (!cleanMessage) {
+      setFeedback({ type: 'error', text: 'Enter A Follow-Up Message Before Sending.' });
+      return;
+    }
+
+    setFollowupSendingId(row.id);
+    setFeedback(null);
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+    try {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_direct_followup',
+          leadId: row.id,
+          channel: cleanChannel,
+          subject: cleanSubject,
+          message: cleanMessage,
+        }),
+      });
+      if (redirected || !res) return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Send Outbound Follow-Up.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Send Direct Follow-Up (HTTP ${res.status}).`,
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const appendedOutbound = json.followup || {
+        id: `out_${Date.now()}`,
+        channel: cleanChannel,
+        subject: cleanSubject,
+        message: cleanMessage,
+        sentAt: nowIso,
+      };
+      setCapturedLeads((prev) =>
+        prev.map((item) => {
+          if (item.id !== row.id) return item;
+          if (json.lead) return { ...item, ...json.lead };
+          const prevTc = item.tool_config && typeof item.tool_config === 'object' ? item.tool_config : {};
+          const prevOut = Array.isArray(prevTc.outboundFollowups) ? prevTc.outboundFollowups : [];
+          return {
+            ...item,
+            triage_status: 'contacted',
+            triageStatus: 'contacted',
+            tool_config: {
+              ...prevTc,
+              outboundFollowups: [...prevOut, appendedOutbound],
+            },
+          };
+        })
+      );
+      setSlaEscalations((prev) =>
+        prev.filter((esc) => String(esc?.id || esc?.leadId) !== String(row.id))
+      );
+      setFeedback({
+        type: 'ok',
+        text: `Direct ${cleanChannel.toUpperCase()} Follow-Up Sent & Recorded In Conversation Timeline.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Sending Direct Follow-Up.',
+      });
+    } finally {
+      setFollowupSendingId('');
+    }
+  };
+
+  const handleJumpToSlaLead = (esc) => {
+    const targetId = String(esc?.id || esc?.leadId || '').trim();
+    if (!targetId) return;
+    const isSocial =
+      esc?.leadTable === 'social' ||
+      (!capturedLeads.some((c) => String(c.id) === targetId) &&
+        leads.some((l) => String(l.id) === targetId));
+    setSearchQuery('');
+    setVertical('');
+    setStatusFilter('');
+    explicitTabRef.current = true;
+    setActiveView(isSocial ? 'outreach' : 'captured');
+    setHighlightedLeadId(targetId);
+    if (!isSocial) {
+      setOpenFollowupLeadId(targetId);
+    }
+    window.setTimeout(() => {
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById(`lead-card-${targetId}`);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    }, 80);
   };
 
   const handleTriageCapturedLead = async (leadRow, triageKey) => {
@@ -1572,6 +2090,138 @@ export default function AdminGrowthLeadsConsole() {
     ];
   }, [cohortTelemetry]);
 
+  const cronHealthPills = useMemo(
+    () => normalizeCronHealthPills(cronHealth, loading && cronHealth === null),
+    [cronHealth, loading]
+  );
+
+  const harvesterSourceRows = useMemo(
+    () => normalizeHarvesterTelemetryRows(harvesterTelemetry),
+    [harvesterTelemetry]
+  );
+
+  const normalizedB2bOpportunities = useMemo(() => {
+    const raw = b2bOpportunities;
+    const isSeriesEntry = (x) =>
+      x?.kind === 'upcoming_series' ||
+      x?.kind === 'series' ||
+      x?.opportunityType === 'upcoming_series' ||
+      x?.opportunityType === 'series';
+    const venuesRaw = Array.isArray(raw)
+      ? raw.filter((x) => !isSeriesEntry(x))
+      : Array.isArray(raw?.venues)
+        ? raw.venues
+        : Array.isArray(raw?.unclaimedVenues)
+          ? raw.unclaimedVenues
+          : Array.isArray(raw?.pokerVenues)
+            ? raw.pokerVenues
+            : [];
+    const seriesRaw = Array.isArray(raw)
+      ? raw.filter((x) => isSeriesEntry(x))
+      : Array.isArray(raw?.upcomingSeries)
+        ? raw.upcomingSeries
+        : Array.isArray(raw?.series)
+          ? raw.series
+          : Array.isArray(raw?.pokerSeries)
+            ? raw.pokerSeries
+            : [];
+
+    const toFullClaimUrl = (item, slug, cityVal) => {
+      const candidate = String(
+        item.fullClaimUrl || item.claimUrl || item.claim_url || item.claimPath || ''
+      ).trim();
+      if (candidate.startsWith('http://') || candidate.startsWith('https://')) return candidate;
+      if (candidate.startsWith('/')) return `https://smarter.poker${candidate}`;
+      return slug
+        ? `https://smarter.poker/start/poker-club?venue=${encodeURIComponent(slug)}${
+            cityVal ? `&city=${encodeURIComponent(cityVal)}` : ''
+          }`
+        : `https://smarter.poker/start/poker-club?city=${encodeURIComponent(cityVal || '')}`;
+    };
+
+    const venueItems = venuesRaw.map((v, idx) => {
+      const name = String(v.venueName || v.venue_name || v.name || v.title || `Poker Venue #${idx + 1}`);
+      const slug = String(v.venue_slug || v.slug || '').trim();
+      const cityState = [v.city, v.state].filter(Boolean).join(', ');
+      const demandCount =
+        Number(
+          v.playerRequestCount ?? v.player_request_count ?? v.demandCount ?? v.demand_count ?? 0
+        ) || 0;
+      const claimUrl = toFullClaimUrl(v, slug, v.city);
+      const b2bPitch =
+        v.outreachPitch ||
+        v.pitchCopy ||
+        v.b2bPitch ||
+        v.b2b_pitch ||
+        v.pitch ||
+        `Hi ${name} Team, local players in ${cityState || 'your market'} requested live waitlist & tournament clock coverage for your room on Smarter.Poker (${demandCount} local demand signals). Claim your pre-filled club profile at no cost here: ${claimUrl}`;
+      return {
+        key: `b2b-venue-${slug || v.id || idx}`,
+        badge: 'Unclaimed Poker Venue',
+        name,
+        location: cityState || '-',
+        signalLabel: `${demandCount} Player Demand Signals`,
+        claimUrl,
+        b2bPitch,
+      };
+    });
+
+    const seriesItems = seriesRaw.map((s, idx) => {
+      const name = String(s.seriesName || s.series_name || s.name || s.title || `Upcoming Series #${idx + 1}`);
+      const venueLabel = String(s.venueName || s.venue_name || s.venue || '').trim();
+      const slug = String(s.venue_slug || s.slug || '').trim();
+      const cityState = [s.city, s.state].filter(Boolean).join(', ');
+      const startDate = String(s.startDate || s.start_date || '').slice(0, 10);
+      const claimUrl = toFullClaimUrl(s, slug, s.city);
+      const b2bPitch =
+        s.outreachPitch ||
+        s.pitchCopy ||
+        s.b2bPitch ||
+        s.b2b_pitch ||
+        s.pitch ||
+        `Hi ${venueLabel || name} Tournament Team, we have ${name}${
+          startDate ? ` (${startDate})` : ''
+        } featured on Smarter.Poker. Activate live 4K Smart-TV blind clocks, mobile seat alerts, and series schedules at no cost: ${claimUrl}`;
+      return {
+        key: `b2b-series-${s.id || slug || idx}`,
+        badge: 'Upcoming 30-90d Series',
+        name: venueLabel ? `${name} (${venueLabel})` : name,
+        location: cityState || '-',
+        signalLabel: startDate ? `Starts ${startDate}` : 'Upcoming Window (30-90 Days)',
+        claimUrl,
+        b2bPitch,
+      };
+    });
+
+    return [...venueItems, ...seriesItems];
+  }, [b2bOpportunities]);
+
+  const resolvedAttributionMatrix = useMemo(() => {
+    const am = attributionMatrix && typeof attributionMatrix === 'object' ? attributionMatrix : {};
+    const apiReels = normalizeAttributionBucketRows(am.reels, 'reel');
+    const reels =
+      apiReels.length > 0
+        ? apiReels
+        : resolvedReelVelocityRows.map((r) => ({
+            key: r.reelId,
+            keyword: r.keyword,
+            label: `${r.reelId.toUpperCase()} - ${r.label}`,
+            captures: r.captures,
+            step2Unlocked: r.step2Unlocks,
+            registeredAccounts: r.accountConversions,
+            conversionRatePct: r.convRatePct,
+          }));
+    const utmCampaigns = normalizeAttributionBucketRows(
+      am.utmCampaigns || am.utm_campaigns,
+      'utm'
+    );
+    const partners = normalizeAttributionBucketRows(
+      am.partners || am.partnerReferrals || am.creatorPartners,
+      'partner'
+    );
+    return { reels, utmCampaigns, partners };
+  }, [attributionMatrix, resolvedReelVelocityRows]);
+
   return (
     <div style={S.page}>
 
@@ -1716,6 +2366,272 @@ export default function AdminGrowthLeadsConsole() {
             ))}
           </div>
         </section>
+
+        {/* PHASE 8: LIVE CRON & HARVESTER TELEMETRY BAR + 1-CLICK HARVESTER & PLAYBOOK TRIGGERS (#6 & #20) */}
+        <section
+          aria-label="Live Cron And Harvester Telemetry Bar"
+          data-testid="cron-harvester-telemetry-bar"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <div>
+              <span style={S.cohortEyebrow}>Live Cron &amp; Harvester Telemetry Command Bar</span>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                Per-Source Public Intent Yield Matrix, Zero-Yield Anomaly Detection &amp; Manual Trigger Controls
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: '#cbd5e1',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={cronDryRunPreview}
+                  onChange={(e) => setCronDryRunPreview(e.target.checked)}
+                  style={{ width: 16, height: 16, accentColor: '#10b981', fontSize: 16 }}
+                />
+                <span>Dry-Run Preview</span>
+              </label>
+
+              <button
+                type="button"
+                disabled={Boolean(cronTriggerBusy)}
+                onClick={() =>
+                  void handleTriggerCronAction('trigger_hourly_harvester', 'Run Harvester Now')
+                }
+                data-testid="trigger-hourly-harvester-btn"
+                style={S.btnPrimary}
+              >
+                {cronTriggerBusy === 'trigger_hourly_harvester'
+                  ? 'Running Harvester...'
+                  : 'Run Harvester Now'}
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(cronTriggerBusy)}
+                onClick={() =>
+                  void handleTriggerCronAction(
+                    'trigger_morning_playbook',
+                    'Send Morning Playbook Now'
+                  )
+                }
+                data-testid="trigger-morning-playbook-btn"
+                style={S.btnEmerald}
+              >
+                {cronTriggerBusy === 'trigger_morning_playbook'
+                  ? 'Sending Playbook...'
+                  : 'Send Morning Playbook Now'}
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 10,
+              paddingBottom: 12,
+              marginBottom: 12,
+              borderBottom: '1px solid #1e3a5f',
+            }}
+          >
+            {cronHealthPills.map((job) => (
+              <div
+                key={job.key}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  background: '#06101e',
+                  border: '1px solid #1e3a5f',
+                  padding: '6px 10px',
+                }}
+              >
+                <span
+                  style={{
+                    ...S.webhookDot,
+                    backgroundColor: job.ready ? '#10b981' : '#38bdf8',
+                  }}
+                />
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>{job.label}</span>
+                <span style={job.ready ? S.channelReadyPill : S.channelStandbyPill}>
+                  {job.statusLabel}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+              gap: 10,
+            }}
+          >
+            {harvesterSourceRows.map((src) => (
+              <div
+                key={src.key}
+                style={{
+                  background: '#06101e',
+                  border: src.zeroYieldAnomaly ? '1.5px solid #ef4444' : '1px solid #1e3a5f',
+                  padding: '10px 12px',
+                  display: 'grid',
+                  gap: 4,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#cbd5e1' }}>{src.label}</span>
+                  {src.zeroYieldAnomaly ? (
+                    <span
+                      data-testid={`zero-yield-anomaly-${src.key}`}
+                      style={{
+                        background: 'rgba(239, 68, 68, 0.2)',
+                        border: '1px solid #ef4444',
+                        color: '#fecaca',
+                        padding: '1px 6px',
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                      }}
+                    >
+                      Zero-Yield Anomaly
+                    </span>
+                  ) : null}
+                </div>
+                <div style={{ fontSize: 19, fontWeight: 800, color: src.zeroYieldAnomaly ? '#fca5a5' : '#38bdf8' }}>
+                  {`${src.yieldCount} Leads`}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {cronTriggerResult ? (
+            <div
+              role="status"
+              style={{
+                marginTop: 12,
+                background: '#06101e',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                padding: '9px 12px',
+                fontSize: 12.5,
+                color: '#d1fae5',
+                fontWeight: 700,
+              }}
+            >
+              {`${cronTriggerResult.actionLabel}${cronTriggerResult.dryRun ? ' [Dry-Run]' : ''}: ${cronTriggerResult.summary}`}
+            </div>
+          ) : null}
+        </section>
+
+        {/* PHASE 8: PINNED > 24H UNCONTACTED WHALE & DEMO SLA ESCALATION QUEUE (#19) */}
+        {Array.isArray(slaEscalations) && slaEscalations.length > 0 ? (
+          <section
+            aria-label="Overdue Whale And Demo Follow-Up Queue"
+            data-testid="sla-escalation-queue-card"
+            style={{
+              background: 'rgba(185, 28, 28, 0.14)',
+              border: '2px solid #ef4444',
+              padding: '16px 18px',
+              marginBottom: 18,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 900, color: '#fca5a5', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                  SLA Escalation Alert · High-Intent Response Window
+                </div>
+                <h2 style={{ ...S.h2, margin: '2px 0 0', color: '#f8fafc' }}>
+                  {`Overdue Whale & Demo Follow-Up Queue (Over 24 Hours) (${slaEscalations.length})`}
+                </h2>
+              </div>
+              <span
+                style={{
+                  background: '#1d4ed8',
+                  border: '1px solid #38bdf8',
+                  color: '#f8fafc',
+                  padding: '4px 10px',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                }}
+              >
+                Immediate Founder Action Required
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gap: 8 }}>
+              {slaEscalations.map((esc, idx) => {
+                const leadId = String(esc.id || esc.leadId || `sla-${idx}`);
+                const hoursWaiting = Math.round(Number(esc.hoursWaiting ?? esc.hours_waiting ?? 24));
+                const whaleVal = Number(esc.whale_score ?? esc.whaleScore ?? 85);
+                const orgLabel =
+                  esc.organization_name ||
+                  esc.organizationName ||
+                  esc.display_name ||
+                  esc.displayName ||
+                  (esc.author_handle ? `@${esc.author_handle}` : 'High-Intent Organizer');
+                const contactLabel =
+                  esc.email ||
+                  esc.phone_e164 ||
+                  esc.phone ||
+                  esc.contact ||
+                  (esc.table_code ? `Table ${esc.table_code}` : 'Captured Lead');
+
+                return (
+                  <div
+                    key={leadId}
+                    style={{
+                      background: '#06101e',
+                      border: '1px solid rgba(239, 68, 68, 0.5)',
+                      padding: '10px 14px',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span
+                        style={{
+                          background: 'rgba(239, 68, 68, 0.22)',
+                          border: '1px solid #ef4444',
+                          color: '#fecaca',
+                          padding: '2px 8px',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                        }}
+                      >
+                        {`${hoursWaiting}h Waiting`}
+                      </span>
+                      <span style={S.channelReadyPill}>{`Whale ${whaleVal}/100`}</span>
+                      <strong style={{ color: '#f8fafc', fontSize: 13.5 }}>{orgLabel}</strong>
+                      <span style={{ color: '#38bdf8', fontSize: 12.5, fontWeight: 700 }}>{contactLabel}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToSlaLead(esc)}
+                      style={S.btnPrimary}
+                    >
+                      Jump &amp; Open Follow-Up Composer
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {/* 1-Screen Meta Comment-to-DM Webhook Setup & Dry-Run Tester Card */}
         {webhookSetupOpen ? (
@@ -2009,6 +2925,163 @@ export default function AdminGrowthLeadsConsole() {
             </table>
           </div>
         </section>
+
+        {/* PHASE 8: REEL (REEL_01..REEL_08), UTM & PARTNER ACCOUNT-CONVERSION MATRIX (#16) */}
+        <section
+          aria-label="Reel, UTM And Partner Account-Conversion Matrix"
+          data-testid="attribution-conversion-matrix"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>
+              {'Reel (REEL_01 To REEL_08), UTM & Partner Account-Conversion Matrix'}
+            </span>
+            <span style={S.cohortSubHint}>
+              Closed-Loop Captures -&gt; Step 2 Unlocked -&gt; Registered Accounts -&gt; Conversion Rate %
+            </span>
+          </div>
+
+          <div style={S.tableWrap}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.th}>Attribution Channel / Slot</th>
+                  <th style={S.th}>Captures</th>
+                  <th style={S.th}>Step 2 Unlocked</th>
+                  <th style={S.th}>Registered Accounts</th>
+                  <th style={S.th}>Conversion Rate %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolvedAttributionMatrix.reels.map((row) => (
+                  <tr key={`mat-reel-${row.key}`}>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>
+                      <span style={{ color: '#38bdf8', marginRight: 8 }}>[Reel]</span>
+                      {row.label}
+                      {row.keyword ? (
+                        <span
+                          style={{
+                            marginLeft: 8,
+                            display: 'inline-block',
+                            padding: '1px 7px',
+                            background: '#1d4ed8',
+                            border: '1px solid #38bdf8',
+                            color: '#f8fafc',
+                            fontSize: 11,
+                            fontWeight: 900,
+                          }}
+                        >
+                          {row.keyword}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={S.td}>{`${row.conversionRatePct}%`}</td>
+                  </tr>
+                ))}
+
+                {resolvedAttributionMatrix.utmCampaigns.map((row) => (
+                  <tr key={`mat-utm-${row.key}`}>
+                    <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
+                      <span style={{ color: '#10b981', marginRight: 8 }}>[UTM]</span>
+                      {row.label}
+                    </td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={S.td}>{`${row.conversionRatePct}%`}</td>
+                  </tr>
+                ))}
+
+                {resolvedAttributionMatrix.partners.map((row) => (
+                  <tr key={`mat-partner-${row.key}`}>
+                    <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
+                      <span style={{ color: '#38bdf8', marginRight: 8 }}>[Partner]</span>
+                      {row.label}
+                    </td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>{row.step2Unlocked}</td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>{row.registeredAccounts}</td>
+                    <td style={S.td}>{`${row.conversionRatePct}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* PHASE 8: FIRST-PARTY B2B VENUE & UPCOMING SERIES OPPORTUNITIES (#9) */}
+        {normalizedB2bOpportunities.length > 0 ? (
+          <section
+            aria-label="First-Party B2B Venue And Upcoming Series Opportunities"
+            data-testid="b2b-opportunities-panel"
+            style={S.cohortStrip}
+          >
+            <div style={S.cohortHeaderRow}>
+              <span style={S.cohortEyebrow}>
+                First-Party B2B Venue &amp; Upcoming 30-90 Day Series Opportunities
+              </span>
+              <span style={S.cohortSubHint}>
+                Unclaimed Poker Venues With Player Demand &amp; Upcoming Series Outreach Targets
+              </span>
+            </div>
+            <div style={S.tableWrap}>
+              <table style={S.table}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>Opportunity Type</th>
+                    <th style={S.th}>Venue / Series</th>
+                    <th style={S.th}>City / State</th>
+                    <th style={S.th}>Demand / Window</th>
+                    <th style={S.th}>1-Tap B2B Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {normalizedB2bOpportunities.map((opp) => (
+                    <tr key={opp.key}>
+                      <td style={S.td}>
+                        <span style={S.verticalBadge}>{opp.badge}</span>
+                      </td>
+                      <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{opp.name}</td>
+                      <td style={S.td}>{opp.location}</td>
+                      <td style={{ ...S.td, fontWeight: 700, color: '#38bdf8' }}>{opp.signalLabel}</td>
+                      <td style={S.td}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                `${opp.key}-claim`,
+                                opp.claimUrl,
+                                'Pre-Filled Club Claim Link'
+                              )
+                            }
+                            style={S.btnActionPrimary}
+                          >
+                            {copiedKey === `${opp.key}-claim`
+                              ? 'Copied Claim Link'
+                              : 'Copy Pre-Filled Club Claim Link'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(`${opp.key}-pitch`, opp.b2bPitch, 'B2B Outreach Pitch')
+                            }
+                            style={S.btnAction}
+                          >
+                            {copiedKey === `${opp.key}-pitch` ? 'Copied B2B Pitch' : 'Copy B2B Pitch'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
 
         {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
         <section
@@ -2827,156 +3900,358 @@ export default function AdminGrowthLeadsConsole() {
                       const followUpCopyKey = `fup-${row.id}`;
                       const isHighlighted =
                         Boolean(highlightedLeadId) && String(row.id) === String(highlightedLeadId);
+                      const conversationTimeline = buildLeadConversationTimeline(row);
+                      const isComposerOpen = openFollowupLeadId === row.id;
+                      const activeDraft = getOrInitFollowupDraft(row);
+                      const isSendingFollowup = followupSendingId === row.id;
 
                       return (
-                        <tr
-                          key={row.id}
-                          id={`lead-card-${row.id}`}
-                          style={
-                            isHighlighted
-                              ? {
-                                  background: 'rgba(0, 212, 255, 0.1)',
-                                  outline: '2px solid #00d4ff',
-                                }
-                              : undefined
-                          }
-                        >
-                          <td style={S.td}>
-                            {isHighlighted ? (
-                              <div style={{ marginBottom: 4 }}>
-                                <span style={S.langPill}>Deep-Linked Lead</span>
-                              </div>
-                            ) : null}
-                            <div style={{ fontWeight: 700, color: '#f8fafc' }}>
-                              {formatVerticalLabel(row.vertical)}
-                            </div>
-                            <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
-                              {row.role_type || 'host'}
-                            </div>
-                          </td>
-
-                          <td style={S.td}>
-                            <div style={{ fontWeight: 700, color: '#f8fafc' }}>
-                              {row.organization_name || row.display_name || '-'}
-                            </div>
-                            <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
-                              {[row.city, row.state].filter(Boolean).join(', ') || '-'}
-                            </div>
-                            {matchedVenue ? (
-                              <span style={{ ...S.venueBadge, display: 'inline-block', marginTop: 4 }}>
-                                {`Venue: ${matchedVenue}`}
-                              </span>
-                            ) : null}
-                          </td>
-
-                          <td style={S.td}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                              <span style={S.tierBadge}>{`Domain: ${domainTier}`}</span>
-                              <span style={S.channelReadyPill}>{`Whale ${whaleVal}/100`}</span>
-                            </div>
-                          </td>
-
-                          <td style={S.td}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                              {hotReturnAt ? (
-                                <span style={S.channelReadyPill}>Hot Return Active</span>
-                              ) : (
-                                <span style={S.tierBadge}>Standard Session</span>
-                              )}
-                              {demoRequested ? (
-                                <span style={S.annivBadge}>15m Demo Requested</span>
+                        <React.Fragment key={row.id}>
+                          <tr
+                            id={`lead-card-${row.id}`}
+                            style={
+                              isHighlighted
+                                ? {
+                                    background: 'rgba(0, 212, 255, 0.1)',
+                                    outline: '2px solid #00d4ff',
+                                  }
+                                : undefined
+                            }
+                          >
+                            <td style={S.td}>
+                              {isHighlighted ? (
+                                <div style={{ marginBottom: 4 }}>
+                                  <span style={S.langPill}>Deep-Linked Lead</span>
+                                </div>
                               ) : null}
-                            </div>
-                          </td>
+                              <div style={{ fontWeight: 700, color: '#f8fafc' }}>
+                                {formatVerticalLabel(row.vertical)}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                                {row.role_type || 'host'}
+                              </div>
+                            </td>
 
-                          <td style={S.td}>
-                            <div>
-                              {row.table_code ? (
+                            <td style={S.td}>
+                              <div style={{ fontWeight: 700, color: '#f8fafc' }}>
+                                {row.organization_name || row.display_name || '-'}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                                {[row.city, row.state].filter(Boolean).join(', ') || '-'}
+                              </div>
+                              {matchedVenue ? (
+                                <span style={{ ...S.venueBadge, display: 'inline-block', marginTop: 4 }}>
+                                  {`Venue: ${matchedVenue}`}
+                                </span>
+                              ) : null}
+                            </td>
+
+                            <td style={S.td}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                <span style={S.tierBadge}>{`Domain: ${domainTier}`}</span>
+                                <span style={S.channelReadyPill}>{`Whale ${whaleVal}/100`}</span>
+                              </div>
+                            </td>
+
+                            <td style={S.td}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {hotReturnAt ? (
+                                  <span style={S.channelReadyPill}>Hot Return Active</span>
+                                ) : (
+                                  <span style={S.tierBadge}>Standard Session</span>
+                                )}
+                                {demoRequested ? (
+                                  <span style={S.annivBadge}>15m Demo Requested</span>
+                                ) : null}
+                                {conversationTimeline.length > 0 ? (
+                                  <span style={S.langPill}>
+                                    {`${conversationTimeline.length} Thread Msg${
+                                      conversationTimeline.length === 1 ? '' : 's'
+                                    }`}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+
+                            <td style={S.td}>
+                              <div>
+                                {row.table_code ? (
+                                  <Link
+                                    href={`/table-tent/${encodeURIComponent(row.table_code)}`}
+                                    style={S.navLink}
+                                  >
+                                    {row.table_code}
+                                  </Link>
+                                ) : (
+                                  '-'
+                                )}
+                              </div>
+                              {row.parent_table_code ? (
                                 <Link
-                                  href={`/table-tent/${encodeURIComponent(row.table_code)}`}
-                                  style={S.navLink}
+                                  href={`/table-tent/${encodeURIComponent(row.parent_table_code)}`}
+                                  style={{ ...S.qrSourceBadge, marginTop: 4 }}
                                 >
-                                  {row.table_code}
+                                  {`QR: ${row.parent_table_code}`}
                                 </Link>
-                              ) : (
-                                '-'
-                              )}
-                            </div>
-                            {row.parent_table_code ? (
-                              <Link
-                                href={`/table-tent/${encodeURIComponent(row.parent_table_code)}`}
-                                style={{ ...S.qrSourceBadge, marginTop: 4 }}
-                              >
-                                {`QR: ${row.parent_table_code}`}
-                              </Link>
-                            ) : null}
-                          </td>
+                              ) : null}
+                            </td>
 
-                          <td style={S.td}>
-                            {`Step ${row.step_completed ?? 1} · ${row.invite_count ?? 0} Inv`}
-                          </td>
+                            <td style={S.td}>
+                              {`Step ${row.step_completed ?? 1} · ${row.invite_count ?? 0} Inv`}
+                            </td>
 
-                          <td style={S.td}>
-                            <div style={{ display: 'grid', gap: 6 }}>
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                {mailtoHref ? (
-                                  <a
-                                    href={mailtoHref}
-                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                            <td style={S.td}>
+                              <div style={{ display: 'grid', gap: 6 }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenFollowupLeadId((prev) => (prev === row.id ? '' : row.id))
+                                    }
+                                    style={{
+                                      ...(isComposerOpen ? S.btnPrimaryActive : S.btnActionPrimary),
+                                      padding: '4px 8px',
+                                      fontSize: 11,
+                                    }}
                                   >
-                                    Email Host
-                                  </a>
-                                ) : null}
-                                {smsHref ? (
-                                  <a
-                                    href={smsHref}
-                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
-                                  >
-                                    SMS Host
-                                  </a>
-                                ) : null}
-                                {waHref ? (
-                                  <a
-                                    href={waHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
-                                  >
-                                    WhatsApp
-                                  </a>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopy(followUpCopyKey, followUpNote, 'Founder Follow-Up Note')}
-                                  style={{ ...S.btnActionPrimary, padding: '4px 8px', fontSize: 11 }}
-                                >
-                                  {copiedKey === followUpCopyKey ? 'Copied' : 'Copy Follow-Up'}
-                                </button>
-                              </div>
-
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                {TRIAGE_PILLS.map((pill) => {
-                                  const isSel = activeTriage === pill.key;
-                                  return (
-                                    <button
-                                      key={pill.key}
-                                      type="button"
-                                      disabled={rowBusy}
-                                      onClick={() => handleTriageCapturedLead(row, pill.key)}
-                                      style={
-                                        isSel
-                                          ? { ...S.pillActive, padding: '4px 8px', fontSize: 11 }
-                                          : { ...S.pill, padding: '4px 8px', fontSize: 11 }
-                                      }
+                                    {isComposerOpen
+                                      ? 'Close Direct Composer'
+                                      : 'Send Direct Follow-Up (SMS / Email)'}
+                                  </button>
+                                  {mailtoHref ? (
+                                    <a
+                                      href={mailtoHref}
+                                      style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
                                     >
-                                      {pill.label}
-                                    </button>
-                                  );
-                                })}
+                                      Email Host
+                                    </a>
+                                  ) : null}
+                                  {smsHref ? (
+                                    <a
+                                      href={smsHref}
+                                      style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                                    >
+                                      SMS Host
+                                    </a>
+                                  ) : null}
+                                  {waHref ? (
+                                    <a
+                                      href={waHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                                    >
+                                      WhatsApp
+                                    </a>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(followUpCopyKey, followUpNote, 'Founder Follow-Up Note')}
+                                    style={{ ...S.btnAction, padding: '4px 8px', fontSize: 11 }}
+                                  >
+                                    {copiedKey === followUpCopyKey ? 'Copied' : 'Copy Follow-Up'}
+                                  </button>
+                                </div>
+
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                  {TRIAGE_PILLS.map((pill) => {
+                                    const isSel = activeTriage === pill.key;
+                                    return (
+                                      <button
+                                        key={pill.key}
+                                        type="button"
+                                        disabled={rowBusy}
+                                        onClick={() => handleTriageCapturedLead(row, pill.key)}
+                                        style={
+                                          isSel
+                                            ? { ...S.pillActive, padding: '4px 8px', fontSize: 11 }
+                                            : { ...S.pill, padding: '4px 8px', fontSize: 11 }
+                                        }
+                                      >
+                                        {pill.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                        </tr>
+                            </td>
+                          </tr>
+
+                          {(conversationTimeline.length > 0 || isComposerOpen) ? (
+                            <tr>
+                              <td
+                                colSpan={7}
+                                style={{
+                                  padding: '12px 14px',
+                                  background: '#06101e',
+                                  borderBottom: '1px solid #264063',
+                                }}
+                              >
+                                <div style={{ display: 'grid', gap: 12 }}>
+                                  {/* CONVERSATION TIMELINE */}
+                                  <div data-testid={`conversation-timeline-${row.id}`}>
+                                    <div
+                                      style={{
+                                        fontSize: 11.5,
+                                        fontWeight: 800,
+                                        color: '#38bdf8',
+                                        textTransform: 'uppercase',
+                                        marginBottom: 8,
+                                      }}
+                                    >
+                                      {`Conversation Timeline (${conversationTimeline.length})`}
+                                    </div>
+                                    {conversationTimeline.length === 0 ? (
+                                      <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                                        No Inbound SMS Replies Or Outbound Follow-Ups Logged Yet For This Contact.
+                                      </div>
+                                    ) : (
+                                      <div style={{ display: 'grid', gap: 6 }}>
+                                        {conversationTimeline.map((entry) => (
+                                          <div
+                                            key={entry.id}
+                                            style={{
+                                              background:
+                                                entry.direction === 'inbound'
+                                                  ? 'rgba(16, 185, 129, 0.12)'
+                                                  : '#0b192c',
+                                              border:
+                                                entry.direction === 'inbound'
+                                                  ? '1px solid rgba(16, 185, 129, 0.4)'
+                                                  : '1px solid #1e3a5f',
+                                              padding: '8px 10px',
+                                              display: 'grid',
+                                              gap: 3,
+                                            }}
+                                          >
+                                            <div
+                                              style={{
+                                                display: 'flex',
+                                                justifyContent: 'space-between',
+                                                flexWrap: 'wrap',
+                                                gap: 8,
+                                                fontSize: 11,
+                                                fontWeight: 800,
+                                              }}
+                                            >
+                                              <span
+                                                style={{
+                                                  color:
+                                                    entry.direction === 'inbound' ? '#34d399' : '#38bdf8',
+                                                }}
+                                              >
+                                                {entry.direction === 'inbound'
+                                                  ? `Inbound ${entry.channel} Reply`
+                                                  : `Outbound ${entry.channel} Follow-Up`}
+                                              </span>
+                                              {entry.timestamp ? (
+                                                <span style={{ color: '#94a3b8' }}>{entry.timestamp}</span>
+                                              ) : null}
+                                            </div>
+                                            {entry.subject ? (
+                                              <div style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>
+                                                {`Subject: ${entry.subject}`}
+                                              </div>
+                                            ) : null}
+                                            <div style={{ fontSize: 12.5, color: '#e2e8f0', lineHeight: 1.45 }}>
+                                              {entry.text}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* INLINE SEND DIRECT FOLLOW-UP (SMS / EMAIL) COMPOSER */}
+                                  {isComposerOpen ? (
+                                    <form
+                                      onSubmit={(e) => void handleSendDirectFollowup(e, row)}
+                                      data-testid={`direct-followup-composer-${row.id}`}
+                                      style={{
+                                        background: '#0b192c',
+                                        border: '1px solid #38bdf8',
+                                        padding: 12,
+                                        display: 'grid',
+                                        gap: 8,
+                                        minWidth: 0,
+                                        maxWidth: '100%',
+                                      }}
+                                    >
+                                      <div style={{ fontSize: 12, fontWeight: 800, color: '#f8fafc' }}>
+                                        Send Direct Follow-Up (SMS / Email) - 2FA Authenticated
+                                      </div>
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                        <select
+                                          value={activeDraft.channel}
+                                          onChange={(e) =>
+                                            updateFollowupDraft(row.id, { channel: e.target.value }, row)
+                                          }
+                                          aria-label="Follow-Up Delivery Channel"
+                                          style={{ ...S.select, fontSize: '16px' }}
+                                        >
+                                          <option value="sms">
+                                            {`SMS Channel (${rawPhone || 'Phone Required'})`}
+                                          </option>
+                                          <option value="email">
+                                            {`Email Channel (${rawEmail || 'Email Required'})`}
+                                          </option>
+                                        </select>
+
+                                        {activeDraft.channel === 'email' ? (
+                                          <input
+                                            type="text"
+                                            value={activeDraft.subject}
+                                            onChange={(e) =>
+                                              updateFollowupDraft(row.id, { subject: e.target.value }, row)
+                                            }
+                                            placeholder="Follow-Up Email Subject"
+                                            aria-label="Follow-Up Email Subject"
+                                            style={{
+                                              ...S.searchInput,
+                                              fontSize: '16px',
+                                              minWidth: 0,
+                                              maxWidth: '100%',
+                                            }}
+                                          />
+                                        ) : null}
+                                      </div>
+
+                                      <textarea
+                                        rows={3}
+                                        value={activeDraft.message}
+                                        onChange={(e) =>
+                                          updateFollowupDraft(row.id, { message: e.target.value }, row)
+                                        }
+                                        placeholder="Write Direct Personalized Follow-Up Message"
+                                        aria-label="Direct Follow-Up Message"
+                                        style={{ ...S.draftTextarea, fontSize: '16px' }}
+                                      />
+
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                        <button
+                                          type="submit"
+                                          disabled={isSendingFollowup}
+                                          style={S.btnPrimary}
+                                        >
+                                          {isSendingFollowup
+                                            ? 'Sending Follow-Up...'
+                                            : `Send Direct ${activeDraft.channel.toUpperCase()} Follow-Up`}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setOpenFollowupLeadId('')}
+                                          style={S.btnGhost}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </form>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </React.Fragment>
                       );
                     })
                   )}

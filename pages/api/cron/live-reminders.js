@@ -309,6 +309,8 @@ const INGEST_ALLOWED_PLATFORMS = Object.freeze([
   'google_play',
   'linkedin',
   'x',
+  'stackexchange',
+  'hackernews',
   'web',
 ]);
 
@@ -326,6 +328,8 @@ const INGEST_DB_PLATFORMS = new Set([
   'google_play',
   'linkedin',
   'x',
+  'stackexchange',
+  'hackernews',
   'web',
 ]);
 

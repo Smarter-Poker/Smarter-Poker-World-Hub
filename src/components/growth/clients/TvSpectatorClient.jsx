@@ -97,6 +97,12 @@ export default function BigScreenTvSpectatorPage({
   const [qrScansTotal, setQrScansTotal] = useState(0);
   const [qrScansBySurface, setQrScansBySurface] = useState({});
   const [showSponsorReport, setShowSponsorReport] = useState(false);
+  const [waitlistCount, setWaitlistCount] = useState(0);
+  const [targetRaiseDollars, setTargetRaiseDollars] = useState(0);
+  const [targetRaiseInput, setTargetRaiseInput] = useState('');
+  const [suggestedBuyinDollars, setSuggestedBuyinDollars] = useState(100);
+  const [tableSponsorDollars, setTableSponsorDollars] = useState(250);
+  const [copiedRollCallBlast, setCopiedRollCallBlast] = useState(false);
 
   const rawQueryCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'HG-LIVE01';
@@ -323,6 +329,41 @@ export default function BigScreenTvSpectatorPage({
     if (incomingScansBySurface && typeof incomingScansBySurface === 'object' && !Array.isArray(incomingScansBySurface)) {
       setQrScansBySurface(incomingScansBySurface);
     }
+
+    const incomingTargetRaise = Number(
+      rawClock.target_raise_dollars ??
+        rawClock.targetRaiseDollars ??
+        rawClock.metadata?.target_raise_dollars ??
+        rawClock.metadata?.targetRaiseDollars ??
+        embeddedClockMeta?.target_raise_dollars ??
+        embeddedClockMeta?.targetRaiseDollars
+    );
+    if (Number.isFinite(incomingTargetRaise) && incomingTargetRaise >= 0) {
+      setTargetRaiseDollars(incomingTargetRaise);
+      if (incomingTargetRaise > 0) {
+        setTargetRaiseInput((prev) => prev || String(incomingTargetRaise));
+      }
+    }
+
+    const incomingBuyin = Number(
+      rawClock.suggested_buyin_dollars ??
+        rawClock.suggestedBuyinDollars ??
+        rawClock.metadata?.suggested_buyin_dollars ??
+        embeddedClockMeta?.suggested_buyin_dollars
+    );
+    if (Number.isFinite(incomingBuyin) && incomingBuyin > 0) {
+      setSuggestedBuyinDollars(incomingBuyin);
+    }
+
+    const incomingSponsorTier = Number(
+      rawClock.table_sponsor_dollars ??
+        rawClock.tableSponsorDollars ??
+        rawClock.metadata?.table_sponsor_dollars ??
+        embeddedClockMeta?.table_sponsor_dollars
+    );
+    if (Number.isFinite(incomingSponsorTier) && incomingSponsorTier >= 0) {
+      setTableSponsorDollars(incomingSponsorTier);
+    }
   }, []);
 
   const fetchInitialSnapshot = useCallback(
@@ -352,6 +393,21 @@ export default function BigScreenTvSpectatorPage({
               setTotalEntrants((prev) => Math.max(prev, confirmed));
               setPlayersRemaining((prev) => (prev === 9 && confirmed !== 9 ? confirmed : prev));
             }
+          }
+          const incomingWaitlist = Number(scanBody.waitlistCount ?? tbl.waitlistPlayers ?? 0);
+          if (Number.isFinite(incomingWaitlist) && incomingWaitlist >= 0) {
+            setWaitlistCount(incomingWaitlist);
+          }
+          const incomingGoalFromTbl = Number(tbl.targetRaiseDollars ?? tbl.target_raise_dollars ?? 0);
+          if (Number.isFinite(incomingGoalFromTbl) && incomingGoalFromTbl > 0) {
+            setTargetRaiseDollars((prev) => (prev > 0 ? prev : incomingGoalFromTbl));
+            setTargetRaiseInput((prev) => prev || String(incomingGoalFromTbl));
+          }
+          if (Number(tbl.suggestedBuyinDollars ?? tbl.suggested_buyin_dollars) > 0) {
+            setSuggestedBuyinDollars(Number(tbl.suggestedBuyinDollars ?? tbl.suggested_buyin_dollars));
+          }
+          if (Number(tbl.tableSponsorDollars ?? tbl.table_sponsor_dollars) > 0) {
+            setTableSponsorDollars(Number(tbl.tableSponsorDollars ?? tbl.table_sponsor_dollars));
           }
           const slots = Array.isArray(tbl.sponsorSlots) ? tbl.sponsorSlots : [];
           if (slots.length > 0) {
@@ -880,6 +936,56 @@ export default function BigScreenTvSpectatorPage({
     const sumSurf = Object.values(bySurf).reduce((acc, v) => acc + (Number(v) || 0), 0);
     return Math.max(Number(qrScansTotal) || 0, sumSurf);
   }, [qrScansTotal, qrScansBySurface]);
+
+  const showCharityGoalBar = vertical === 'charities' || Number(targetRaiseDollars) > 0;
+  const tvCharityProgress = useMemo(() => {
+    const effectiveGoal = Math.max(100, Number(targetRaiseDollars) > 0 ? Number(targetRaiseDollars) : 5000);
+    const activeDonors = Math.max(Number(seatsTaken || 0), Number(totalEntrants || 0));
+    const estimatedRaised =
+      activeDonors * Number(suggestedBuyinDollars || 100) +
+      Number(rebuysCount || 0) * Math.round(Number(suggestedBuyinDollars || 100) * 0.5) +
+      Number(sponsorBanners.length || 0) * Number(tableSponsorDollars || 250);
+    const pct = Math.min(100, Math.max(0, Math.round((estimatedRaised / effectiveGoal) * 100)));
+    return { effectiveGoal, activeDonors, estimatedRaised, pct };
+  }, [targetRaiseDollars, seatsTaken, totalEntrants, suggestedBuyinDollars, rebuysCount, sponsorBanners.length, tableSponsorDollars]);
+
+  const rollCallBlast = useMemo(() => {
+    const confirmedNames = seatAssignments
+      .map((s) => String(s?.displayName || '').trim().split(/\s+/)[0])
+      .filter(Boolean)
+      .slice(0, 8);
+    const confirmedCount = Math.max(Number(seatsTaken || 0), seatAssignments.length);
+    const safeMaxSeats = Math.max(2, Number(maxSeats || 27));
+    const seatsRemaining = Math.max(0, safeMaxSeats - confirmedCount);
+    const rsvpUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?rsvp=confirmed`;
+    const namesPart = confirmedNames.length > 0 ? ` (${confirmedNames.join(', ')})` : '';
+    const openPart =
+      seatsRemaining > 0
+        ? `${seatsRemaining} Open Seats Remaining`
+        : `Table Full - Waitlist Open (${waitlistCount} Waiting)`;
+    const waitlistPart =
+      seatsRemaining > 0 && waitlistCount > 0 ? ` | Waitlist: ${waitlistCount}` : '';
+    const text = `Tonight's Live Roster Roll-Call: ${eventTitle} (${activeCode})\nConfirmed: ${confirmedCount}/${safeMaxSeats}${namesPart} | ${openPart}${waitlistPart}\n1-Tap Seat Confirmation: ${rsvpUrl}`;
+    return {
+      confirmedCount,
+      seatsRemaining,
+      rsvpUrl,
+      text,
+      whatsappUrl: `https://wa.me/?text=${encodeURIComponent(text)}`,
+    };
+  }, [seatAssignments, seatsTaken, maxSeats, activeCode, waitlistCount, eventTitle]);
+
+  const handleCopyRollCallBlast = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(rollCallBlast.text);
+        setCopiedRollCallBlast(true);
+        window.setTimeout(() => setCopiedRollCallBlast(false), 2600);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   if (isObsOverlay) {
     if (isObsBanner) {
@@ -1852,6 +1958,58 @@ export default function BigScreenTvSpectatorPage({
                   >
                     Save Assistant PIN
                   </button>
+
+                  <input
+                    type="number"
+                    min="0"
+                    max="5000000"
+                    value={targetRaiseInput}
+                    onChange={(e) => setTargetRaiseInput(e.target.value)}
+                    placeholder="Charity Goal ($)"
+                    aria-label="Charity Fundraising Goal Dollars"
+                    style={{
+                      minHeight: '40px',
+                      width: '165px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(directorBusyAction)}
+                    onClick={() => {
+                      const cleanGoal = Math.max(0, Math.round(Number(targetRaiseInput) || 0));
+                      setTargetRaiseDollars(cleanGoal);
+                      void handleDirectorFloorAction(
+                        'set_fundraising_goal',
+                        {
+                          targetRaiseDollars: cleanGoal,
+                          target_raise_dollars: cleanGoal,
+                        },
+                        cleanGoal > 0
+                          ? `Gala Fundraising Goal Set To $${cleanGoal.toLocaleString()}.`
+                          : 'Gala Fundraising Goal Cleared.'
+                      );
+                    }}
+                    style={{
+                      minHeight: '40px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Set Charity Goal
+                  </button>
                 </div>
               </div>
             ) : null}
@@ -1946,6 +2104,74 @@ export default function BigScreenTvSpectatorPage({
                 })}
               </div>
             )}
+          </section>
+        ) : null}
+
+        {/* CHARITY GALA LIVE FUNDRAISING GOAL BAR */}
+        {showCharityGoalBar ? (
+          <section
+            aria-label="Charity Fundraising Goal Bar"
+            data-testid="tv-charity-fundraising-bar"
+            className="tv-no-print"
+            style={{
+              background: '#081121',
+              border: '1.5px solid rgba(16, 185, 129, 0.45)',
+              borderRadius: '16px',
+              padding: '14px 22px',
+              display: 'grid',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: '999px',
+                    background: '#1d4ed8',
+                    border: '1px solid #38bdf8',
+                    color: '#f8fafc',
+                    fontSize: '11.5px',
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Charity Fundraising Goal
+                </span>
+                <span style={{ fontSize: 'clamp(17px, 1.9vw, 24px)', fontWeight: 900, color: '#f8fafc' }}>
+                  {`$${tvCharityProgress.estimatedRaised.toLocaleString()} Raised Of $${tvCharityProgress.effectiveGoal.toLocaleString()} Goal (${tvCharityProgress.pct}%)`}
+                </span>
+              </div>
+              <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#10b981' }}>
+                {`${tvCharityProgress.activeDonors} Donors · ${sponsorBanners.length} Sponsored Tables`}
+              </span>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-label="Gala Fundraising Goal Progress"
+              aria-valuenow={tvCharityProgress.pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              style={{
+                width: '100%',
+                height: '16px',
+                borderRadius: '999px',
+                background: '#060d1a',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  width: `${Math.max(tvCharityProgress.pct > 0 ? 4 : 0, tvCharityProgress.pct)}%`,
+                  height: '100%',
+                  borderRadius: '999px',
+                  background: 'linear-gradient(90deg, #1d4ed8 0%, #10b981 100%)',
+                  transition: 'width 0.35s ease',
+                }}
+              />
+            </div>
           </section>
         ) : null}
 
@@ -2191,6 +2417,68 @@ export default function BigScreenTvSpectatorPage({
                   ))}
                 </div>
               )}
+            </div>
+
+            <div
+              data-testid="tv-rollcall-blast-bar"
+              style={{
+                width: '100%',
+                background: '#081121',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                borderRadius: '14px',
+                padding: '10px 12px',
+                display: 'grid',
+                gap: '8px',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ fontSize: '11px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                {"Tonight's Live Roster Roll-Call Blast"}
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 700 }}>
+                {`${rollCallBlast.confirmedCount}/${maxSeats} Confirmed · ${rollCallBlast.seatsRemaining} Open${
+                  waitlistCount > 0 ? ` · ${waitlistCount} Waitlist` : ''
+                }`}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyRollCallBlast()}
+                  style={{
+                    minHeight: '38px',
+                    padding: '0 8px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
+                    fontWeight: 800,
+                    fontSize: '11.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedRollCallBlast ? 'Copied Roll-Call!' : 'Copy Live Roll-Call Blast'}
+                </button>
+                <a
+                  href={rollCallBlast.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '38px',
+                    padding: '0 8px',
+                    borderRadius: '8px',
+                    background: '#10b981',
+                    color: '#060d1a',
+                    textDecoration: 'none',
+                    fontWeight: 900,
+                    fontSize: '11.5px',
+                  }}
+                >
+                  Send To WhatsApp Group
+                </a>
+              </div>
             </div>
           </aside>
         </main>

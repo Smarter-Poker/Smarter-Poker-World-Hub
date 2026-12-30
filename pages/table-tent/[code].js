@@ -23,15 +23,21 @@ export async function getServerSideProps({ params, query }) {
   const rawCode = typeof params?.code === 'string' ? params.code.trim().toUpperCase() : 'HG-LIVE01';
   const initialCode = CODE_RE.test(rawCode) ? rawCode : 'HG-LIVE01';
   const initialLang = normalizeGrowthLang(query?.lang);
+  const initialLayout = query?.layout === '4up' ? '4up' : 'single';
   return {
     props: {
       initialCode,
       initialLang,
+      initialLayout,
     },
   };
 }
 
-export default function PrintableTableTentPage({ initialCode = 'HG-LIVE01', initialLang = 'en' }) {
+export default function PrintableTableTentPage({
+  initialCode = 'HG-LIVE01',
+  initialLang = 'en',
+  initialLayout = 'single',
+}) {
   return (
     <>
       <Head>
@@ -43,7 +49,11 @@ export default function PrintableTableTentPage({ initialCode = 'HG-LIVE01', init
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex, follow" />
       </Head>
-      <TableTentClient initialCode={initialCode} initialLang={initialLang} />
+      <TableTentClient
+        initialCode={initialCode}
+        initialLang={initialLang}
+        initialLayout={initialLayout}
+      />
     </>
   );
 }

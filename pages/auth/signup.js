@@ -30,6 +30,14 @@ import {
   isReferralInput,
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
+import {
+  buildGrowthTableReturnHref,
+  capturePendingGrowthFromQuery,
+  normalizePendingGrowthPlayer,
+  normalizePendingGrowthRef,
+  normalizePendingGrowthTable,
+  readPendingGrowthContext,
+} from '../../src/lib/auth/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
   writeRecentSignupHint,
@@ -608,6 +616,66 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
   const [matchedRouteBOffer, setMatchedRouteBOffer] = useState(null);
+  const [pendingGrowth, setPendingGrowth] = useState(() => ({
+    tableCode: typeof normalizePendingGrowthTable === 'function'
+      ? normalizePendingGrowthTable(router.query?.table ?? router.query?.tableCode)
+      : '',
+    playerName: typeof normalizePendingGrowthPlayer === 'function'
+      ? normalizePendingGrowthPlayer(router.query?.player ?? router.query?.playerName)
+      : '',
+    sourceRefCode: typeof normalizePendingGrowthRef === 'function'
+      ? normalizePendingGrowthRef(router.query?.ref ?? router.query?.sourceRefCode)
+      : '',
+  }));
+  useEffect(() => {
+    if (typeof capturePendingGrowthFromQuery !== 'function') return;
+    const captured = capturePendingGrowthFromQuery(router.query);
+    if (!captured) return;
+    setPendingGrowth((prev) => {
+      const nextTable = captured.tableCode || prev.tableCode;
+      const nextPlayer = captured.playerName || (nextTable === prev.tableCode ? prev.playerName : '');
+      const nextRef = captured.sourceRefCode || prev.sourceRefCode;
+      if (
+        prev.tableCode === nextTable &&
+        prev.playerName === nextPlayer &&
+        prev.sourceRefCode === nextRef
+      ) {
+        return prev;
+      }
+      return { tableCode: nextTable, playerName: nextPlayer, sourceRefCode: nextRef };
+    });
+  }, [router.isReady, router.query]);
+  const pendingGrowthTable = pendingGrowth.tableCode;
+  const pendingGrowthPlayer = pendingGrowth.playerName;
+  const pendingGrowthRef = pendingGrowth.sourceRefCode;
+  const pendingGrowthReturnHref = pendingGrowthTable
+    ? (typeof buildGrowthTableReturnHref === 'function'
+        ? buildGrowthTableReturnHref(pendingGrowthTable, pendingGrowthPlayer)
+        : `/table-scan/${encodeURIComponent(pendingGrowthTable)}`)
+    : '';
+  const forwardPendingGrowthConversion = (accessToken) => {
+    if (!accessToken || typeof fetch !== 'function') return Promise.resolve(null);
+    const stored = typeof readPendingGrowthContext === 'function' ? readPendingGrowthContext() : {};
+    const tableCode = pendingGrowthTable || stored?.tableCode || '';
+    const sourceRefCode = pendingGrowthRef || stored?.sourceRefCode || '';
+    const playerName = pendingGrowthPlayer || stored?.playerName || '';
+    if (!tableCode && !sourceRefCode && !playerName) return Promise.resolve(null);
+    return fetch('/api/growth/dealer-ambassador', {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        action: 'link_conversion',
+        ...(tableCode ? { tableCode } : {}),
+        ...(sourceRefCode ? { sourceRefCode } : {}),
+        ...(playerName ? { playerName } : {}),
+      }),
+    }).catch(() => null);
+  };
   // A referral retained from another visit still gets credited by referralEntry.
   // Only a fresh referral link takes over the Home Games signup and return.
   const signupReturn = router.query?.redirect || router.query?.next;
@@ -1135,6 +1203,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      void forwardPendingGrowthConversion(token);
       if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
       await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
       if (clubReferral) {
@@ -1144,6 +1213,18 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           clubName: clubDisplayName,
           hostName: hostDisplayName,
           notice: result.referralNotice || null,
+        });
+        setLoading(false);
+      } else if (pendingGrowthTable) {
+        setSocialCompletion({
+          notice:
+            result.referralNotice ||
+            (pendingGrowthPlayer
+              ? `Career Stats & Standings Claimed For ${pendingGrowthPlayer} On Table ${pendingGrowthTable}.`
+              : `Your Seat & Live Blind Alerts Are Ready For Table ${pendingGrowthTable}.`),
+          next: safeSocialDest,
+          growthTableCode: pendingGrowthTable,
+          growthReturnHref: pendingGrowthReturnHref,
         });
         setLoading(false);
       } else if (result.referralNotice) {
@@ -1841,6 +1922,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             ...(selectedReferral?.kind === 'arena' ? { arena_invite_code: selectedReferral.code.toLowerCase() } : {}),
             ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
             ...(querySeoSource ? { seo_source: querySeoSource } : {}),
+            ...(pendingGrowthTable ? { table_code: pendingGrowthTable } : {}),
+            ...(pendingGrowthRef ? { source_ref_code: pendingGrowthRef } : {}),
+            ...(pendingGrowthPlayer ? { player_name: pendingGrowthPlayer } : {}),
           },
           // Enable email confirmation - redirect to /auth/callback after verification
           emailRedirectTo: buildCallbackUrl(),
@@ -1986,8 +2070,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               typeof claimPendingCommanderInvite === 'function'
                 ? claimPendingCommanderInvite(session.access_token)
                 : Promise.resolve(null),
+              forwardPendingGrowthConversion(session.access_token),
             ])
-          : Promise.resolve([null, null, null]);
+          : Promise.resolve([null, null, null, null]);
         const [, redeemResults, clubNext] = await Promise.all([
           fetchPlayerNumber(),
           redeemCodes,
@@ -2031,6 +2116,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             clubName: clubDisplayName,
             hostName: hostDisplayName,
             notice: null,
+          });
+        } else if (pendingGrowthTable) {
+          setSocialCompletion({
+            notice: pendingGrowthPlayer
+              ? `Career Stats & Standings Claimed For ${pendingGrowthPlayer} On Table ${pendingGrowthTable}.`
+              : `Your Seat & Live Blind Alerts Are Ready For Table ${pendingGrowthTable}.`,
+            next: commanderClaimDest
+              ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
+              : firstScreenAfterSignup(next, clubNext),
+            growthTableCode: pendingGrowthTable,
+            growthReturnHref: pendingGrowthReturnHref,
           });
         } else {
           // The first screen after signing in is the welcome package offer
@@ -2112,6 +2208,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // ─────────────────────────────────────────────────────────────────────────
   const emitOtpSignupConversion = (verifyData) => {
     try {
+      if (verifyData?.session?.access_token) {
+        void forwardPendingGrowthConversion(verifyData.session.access_token);
+      }
       if (verifyData?.user?.id && typeof reportSignupConversion === 'function') {
         reportSignupConversion({
           userId: verifyData.user.id,
@@ -2141,6 +2240,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       notice: null,
     };
   };
+
+  const buildGrowthVerifyCompletion = (cmdDest, nextPath, clubPath) => ({
+    notice: pendingGrowthPlayer
+      ? `Career Stats & Standings Claimed For ${pendingGrowthPlayer} On Table ${pendingGrowthTable}.`
+      : `Your Seat & Live Blind Alerts Are Ready For Table ${pendingGrowthTable}.`,
+    next: cmdDest
+      ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(nextPath || CLUB_LOBBY_PATH)}`
+      : firstScreenAfterSignup(nextPath, clubPath),
+    growthTableCode: pendingGrowthTable,
+    growthReturnHref: pendingGrowthReturnHref,
+  });
 
   const handleVerifyCode = async (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -2183,9 +2293,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           console.log('Could not fetch player number:', err);
         }
       };
-      // The six-digit code never visits /auth/callback, which is the only
-      // place a pending promo or referral code used to be redeemed (2026-10-17).
-      // New-device record (2026-12-11): the code signs this browser in.
       if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
       const redeemCodes = data?.session?.access_token && data?.user?.id
         ? Promise.all([
@@ -2220,9 +2327,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       emitOtpSignupConversion(data);
       if (clubReferral) {
         setClubCompletion(buildClubVerifyCompletion(next));
+      } else if (pendingGrowthTable) {
+        setSocialCompletion(buildGrowthVerifyCompletion(commanderClaimDest, next, clubNext));
       } else {
-        // Offer the earned welcome package before entering Club Arena, invited
-        // or not. Verification and Skip For Now both continue to the club.
         window.location.replace(commanderClaimDest
           ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
           : firstScreenAfterSignup(next, clubNext, data?.user?.user_metadata));
@@ -2720,9 +2827,29 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           `}</style>
         </BridgeAuthShell>
       ) : socialCompletion ? (
-        <BridgeAuthShell title="Profile Complete">
+        <BridgeAuthShell title={socialCompletion.growthTableCode ? `Table ${socialCompletion.growthTableCode} Linked` : 'Profile Complete'}>
           <p className="bridge-feedback" role="status">{socialCompletion.notice}</p>
-          <a className="bridge-primary" href={socialCompletion.next}>Continue</a>
+          {socialCompletion.growthTableCode && socialCompletion.growthReturnHref ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <a
+                className="bridge-primary"
+                data-testid="growth-table-return-cta"
+                href={socialCompletion.growthReturnHref}
+                style={{ textAlign: 'center', textDecoration: 'none' }}
+              >
+                Return To Live Table {socialCompletion.growthTableCode}
+              </a>
+              <a
+                className="bridge-link"
+                href={socialCompletion.next}
+                style={{ textAlign: 'center', fontSize: 13.5 }}
+              >
+                Continue To Smarter.Poker Hub
+              </a>
+            </div>
+          ) : (
+            <a className="bridge-primary" href={socialCompletion.next}>Continue</a>
+          )}
         </BridgeAuthShell>
       ) : step === 'info' ? (
         <BridgeAuthShell
@@ -2737,6 +2864,40 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             <p className="bridge-feedback">Your {rawClubReferral.clubName || 'Club'} Referral Remains Linked. You Will Return To Home Games.</p>
           )}
           <RedditWelcomeBanner show={redditOffer} />
+          {!clubReferral && pendingGrowthTable && (
+            <div
+              data-testid="growth-table-signup-banner"
+              style={{
+                marginBottom: 14,
+                padding: '13px 15px',
+                borderRadius: 10,
+                background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96) 0%, rgba(16, 185, 129, 0.14) 52%, rgba(29, 78, 216, 0.2) 100%)',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                boxShadow: 'inset 0 1px 0 rgba(203, 213, 225, 0.14), 0 8px 20px rgba(2, 6, 23, 0.32)',
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#34d399', marginBottom: 4 }}>
+                Live Table &amp; Season Standings Pass
+              </div>
+              <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f8fafc', lineHeight: 1.35, marginBottom: 6 }}>
+                {pendingGrowthPlayer
+                  ? `Claim Career Stats & Standings For ${pendingGrowthPlayer} On Table ${pendingGrowthTable}`
+                  : `Save Your Seat, Live Blind Alerts & Standings For Table ${pendingGrowthTable}`}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 12, color: '#cbd5e1' }}>
+                  Finish Your Free Account Below To Link Your Seat Automatically.
+                </span>
+                <a
+                  href={pendingGrowthReturnHref}
+                  data-testid="growth-table-banner-return-link"
+                  style={{ fontSize: 12.5, fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}
+                >
+                  Return To Table {pendingGrowthTable}
+                </a>
+              </div>
+            </div>
+          )}
           {!clubReferral && !redditOffer && !socialStep && formStep === 1 && (() => {
             const rawSrc = String(Array.isArray(router.query?.src) ? router.query.src[0] : (router.query?.src || '')).toLowerCase();
             const rawUnlock = String(Array.isArray(router.query?.unlock) ? router.query.unlock[0] : (router.query?.unlock || '')).toLowerCase();
@@ -3390,6 +3551,47 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 <p className="bridge-feedback" role="status" data-testid="email-pending-club-context">
                   Finishing Your <strong>{clubDisplayName}</strong> Account (Invited By {hostDisplayName}).
                 </p>
+              )}
+              {!clubReferral && pendingGrowthTable && (
+                <div
+                  role="status"
+                  data-testid="email-pending-growth-table-context"
+                  style={{
+                    marginBottom: 14,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'linear-gradient(145deg, rgba(8, 17, 33, 0.96), rgba(16, 185, 129, 0.14), rgba(29, 78, 216, 0.2))',
+                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: '#f8fafc' }}>
+                    {pendingGrowthPlayer
+                      ? `Account Created For ${pendingGrowthPlayer} On Table ${pendingGrowthTable}. Enter Your Six-Digit Email Code Below Or Return To Your Live Table.`
+                      : `Account Created For Table ${pendingGrowthTable}. Enter Your Six-Digit Email Code Below Or Return To Your Live Table.`}
+                  </span>
+                  <a
+                    href={pendingGrowthReturnHref}
+                    data-testid="growth-table-return-cta"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '10px 14px',
+                      minHeight: 42,
+                      borderRadius: 8,
+                      background: 'linear-gradient(180deg, #1d4ed8, #1e40af)',
+                      border: '1px solid rgba(56, 189, 248, 0.55)',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Return To Live Table {pendingGrowthTable}
+                  </a>
+                </div>
               )}
               <p className="bridge-verification-address">
                 <Mail size={24} strokeWidth={1.6} aria-hidden="true" />

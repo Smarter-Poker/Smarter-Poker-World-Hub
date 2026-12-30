@@ -86,6 +86,10 @@ export default function StartBarLeaguePage() {
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
   const [resetRosterLoading, setResetRosterLoading] = useState(false);
   const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const [liveConfirmedCount, setLiveConfirmedCount] = useState(1);
+  const [liveWaitlistCount, setLiveWaitlistCount] = useState(0);
+  const [liveRosterFirstNames, setLiveRosterFirstNames] = useState([]);
+  const [copiedRollCallBlast, setCopiedRollCallBlast] = useState(false);
   const hydratedCodeRef = useRef('');
 
   const proposalQrSvg = useMemo(() => {
@@ -147,6 +151,23 @@ export default function StartBarLeaguePage() {
               setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
             }
             if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            if (Number.isFinite(Number(body.seatsTaken)) && Number(body.seatsTaken) >= 0) {
+              setLiveConfirmedCount(Number(body.seatsTaken));
+            }
+            if (Number.isFinite(Number(body.waitlistCount)) && Number(body.waitlistCount) >= 0) {
+              setLiveWaitlistCount(Number(body.waitlistCount));
+            }
+            const rawSeats = Array.isArray(body.liveClock?.seat_assignments)
+              ? body.liveClock.seat_assignments
+              : [];
+            if (rawSeats.length > 0) {
+              setLiveRosterFirstNames(
+                rawSeats
+                  .map((s) => String(s?.displayName || '').trim().split(/\s+/)[0])
+                  .filter(Boolean)
+                  .slice(0, 8)
+              );
+            }
             const blinds =
               Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
                 ? body.table.blindLevels
@@ -222,6 +243,72 @@ export default function StartBarLeaguePage() {
       }),
     [activeCode, leagueName, plan.avgPlayersPerNight]
   );
+
+  useEffect(() => {
+    if (!unlocked || !tableCode) return undefined;
+    let cancelled = false;
+    fetch(`/api/growth/clock-sync?code=${encodeURIComponent(tableCode)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (cancelled || !body?.ok) return;
+        if (Number.isFinite(Number(body.seatsTaken)) && Number(body.seatsTaken) >= 0) {
+          setLiveConfirmedCount(Number(body.seatsTaken));
+        }
+        const seats = Array.isArray(body.clock?.seat_assignments)
+          ? body.clock.seat_assignments
+          : Array.isArray(body.clock?.seatAssignments)
+            ? body.clock.seatAssignments
+            : [];
+        if (seats.length > 0) {
+          setLiveRosterFirstNames(
+            seats
+              .map((s) => String(s?.displayName || '').trim().split(/\s+/)[0])
+              .filter(Boolean)
+              .slice(0, 8)
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [unlocked, tableCode]);
+
+  const rollCallBlast = useMemo(() => {
+    const codeForLink = tableCode || activeCode;
+    const titleStr = leagueName.trim() || 'Tuesday Night Pub Poker League';
+    const safeMax = Math.max(2, Number(plan.avgPlayersPerNight || 28));
+    const confirmedCount = Math.max(0, Number(liveConfirmedCount || 0));
+    const seatsRemaining = Math.max(0, safeMax - confirmedCount);
+    const rsvpUrl = `https://smarter.poker/table-scan/${encodeURIComponent(codeForLink)}?rsvp=confirmed`;
+    const namesPart = liveRosterFirstNames.length > 0 ? ` (${liveRosterFirstNames.join(', ')})` : '';
+    const openPart =
+      seatsRemaining > 0
+        ? `${seatsRemaining} Open Seats Remaining`
+        : `League Full - Waitlist Active (${liveWaitlistCount} Waiting)`;
+    const waitlistPart =
+      seatsRemaining > 0 && liveWaitlistCount > 0 ? ` | Waitlist: ${liveWaitlistCount}` : '';
+    const text = `Tonight's Live Roster Roll-Call: ${titleStr} (${codeForLink})\nConfirmed: ${confirmedCount}/${safeMax}${namesPart} | ${openPart}${waitlistPart}\n1-Tap Seat Confirmation: ${rsvpUrl}`;
+    return {
+      confirmedCount,
+      seatsRemaining,
+      rsvpUrl,
+      text,
+      whatsappUrl: `https://wa.me/?text=${encodeURIComponent(text)}`,
+    };
+  }, [tableCode, activeCode, leagueName, plan.avgPlayersPerNight, liveConfirmedCount, liveRosterFirstNames, liveWaitlistCount]);
+
+  const handleCopyRollCallBlast = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(rollCallBlast.text);
+        setCopiedRollCallBlast(true);
+        window.setTimeout(() => setCopiedRollCallBlast(false), 2600);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -1300,7 +1387,109 @@ export default function StartBarLeaguePage() {
                       >
                         Share Via SMS
                       </a>
+
+                      {tableCode ? (
+                        <a
+                          href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(tableCode)}&recurrence=weekly`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            minHeight: '40px',
+                            padding: '0 14px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: '#081121',
+                            color: '#38bdf8',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '13px',
+                          }}
+                        >
+                          {'Add Game Night To Calendar (.ics)'}
+                        </a>
+                      ) : null}
                     </div>
+
+                    {tableCode ? (
+                      <div
+                        data-testid="live-rollcall-blast-card"
+                        style={{
+                          marginTop: '14px',
+                          background: '#081121',
+                          border: '1px solid rgba(56, 189, 248, 0.38)',
+                          borderRadius: '12px',
+                          padding: '12px 14px',
+                          display: 'grid',
+                          gap: '8px',
+                          minWidth: 0,
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8' }}>
+                            {"Tonight's Live Roster Roll-Call Blast"}
+                          </span>
+                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981' }}>
+                            {`${rollCallBlast.confirmedCount} Confirmed · ${rollCallBlast.seatsRemaining} Open`}
+                          </span>
+                        </div>
+                        <pre
+                          style={{
+                            margin: 0,
+                            padding: '8px 10px',
+                            borderRadius: '8px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(148, 184, 224, 0.2)',
+                            color: '#cbd5e1',
+                            fontSize: '12px',
+                            lineHeight: 1.45,
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {rollCallBlast.text}
+                        </pre>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyRollCallBlast()}
+                            style={{
+                              minHeight: '40px',
+                              padding: '0 14px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background: '#1d4ed8',
+                              color: '#f8fafc',
+                              fontWeight: 900,
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {copiedRollCallBlast ? 'Roll-Call Blast Copied!' : 'Copy Live Roll-Call Blast'}
+                          </button>
+                          <a
+                            href={rollCallBlast.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: '40px',
+                              padding: '0 14px',
+                              borderRadius: '8px',
+                              background: '#10b981',
+                              color: '#060d1a',
+                              textDecoration: 'none',
+                              fontWeight: 900,
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            Send To WhatsApp Group
+                          </a>
+                        </div>
+                      </div>
+                    ) : null}
 
                     {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
                       <div style={{ marginTop: '12px', display: 'grid', gap: '6px' }}>

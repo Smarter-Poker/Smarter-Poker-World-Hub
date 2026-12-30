@@ -2211,6 +2211,26 @@ export default function TableScanCheckInPage({
                   >
                     {'Save Table VIP Contact Card (.vcf)'}
                   </a>
+                  <a
+                    href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(activeCode)}&recurrence=weekly`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: '#081121',
+                      color: '#10b981',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      padding: '0 14px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {'Add Game Night To Calendar (.ics)'}
+                  </a>
                   <div
                     style={{
                       background: '#081121',
@@ -2426,6 +2446,26 @@ export default function TableScanCheckInPage({
                     }}
                   >
                     {'Save Table VIP Contact Card (.vcf)'}
+                  </a>
+                  <a
+                    href={`/api/calendar/charity-event.ics?code=${encodeURIComponent(activeCode)}&recurrence=weekly`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: '#081121',
+                      color: '#10b981',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      padding: '0 12px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {'Add Game Night To Calendar (.ics)'}
                   </a>
                   <div
                     style={{
@@ -3937,6 +3977,100 @@ export default function TableScanCheckInPage({
               </div>
             </section>
           )}
+
+          {/* POST-BUSTOUT RAIL RECOVERY HOOK */}
+          <section
+            aria-label="Post-Bustout Rail Recovery"
+            data-testid="rail-recovery-card"
+            style={{
+              background: '#081121',
+              border: '1.5px solid rgba(56, 189, 248, 0.45)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '16px',
+              display: 'grid',
+              gap: '12px',
+              minWidth: 0,
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                Rail Recovery &amp; Spot Review
+              </div>
+              <h3 style={{ margin: '4px 0 4px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
+                On Break Or Busted Out? Study Your Spot Or Play A Rescue Hand
+              </h3>
+              <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                Check Your Exact All-In Equity From That Last Cooler, Jump Into A No-Wait Online Practice Table With AI Horses, Or Find More Games Near You.
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gap: '8px' }}>
+              <Link
+                href={`/tools/odds-calculator?from_table=${encodeURIComponent(activeCode)}&utm_source=table_scan&utm_medium=rail_recovery`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: '#1d4ed8',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Run All-In Equity Calculator
+              </Link>
+
+              <a
+                href={`/hub/club-arena?rescue=1&table=${encodeURIComponent(activeCode)}&horses=1`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Launch Online Practice &amp; Rescue Club
+              </a>
+
+              <Link
+                href={`/start/play-online?from_table=${encodeURIComponent(activeCode)}&utm_source=table_scan&utm_medium=rail_recovery`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(148, 184, 224, 0.32)',
+                  background: '#060d1a',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Find More Local Games &amp; Clubs
+              </Link>
+            </div>
+          </section>
 
           {/* POST-GAME ECOSYSTEM FLYWHEEL BRIDGES */}
           <section
