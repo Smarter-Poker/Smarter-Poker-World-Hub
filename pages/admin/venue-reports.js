@@ -1,3 +1,4 @@
+import GameDiscovery from '../../src/components/admin/GameDiscovery';
 /**
  * /admin/venue-reports - Poker Near Me Operator Triage, Directory Hygiene & Search Gaps
  *
@@ -232,6 +233,7 @@ export default function AdminVenueReportsPage() {
         </button>
       </header>
 
+      <GameDiscovery />
       <nav style={S.tabRow} aria-label="Poker Near Me Admin Views">
         {[
           { id: 'reports', label: 'Venue Reports Triage' },

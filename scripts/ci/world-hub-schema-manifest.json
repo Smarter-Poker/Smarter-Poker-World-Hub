@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1004,
-  "liveVerifiedTableCount": 1004,
+  "tableCount": 1009,
+  "liveVerifiedTableCount": 1009,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -18086,6 +18086,87 @@
         "total_games_played",
         "updated_at",
         "user_id"
+      ]
+    },
+    "pnm_game_history": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "actor",
+        "changed_at",
+        "facts",
+        "id",
+        "listing_id",
+        "source_id"
+      ]
+    },
+    "pnm_game_imports": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "country",
+        "expires_at",
+        "fingerprint",
+        "first_seen_at",
+        "frequency",
+        "game_type",
+        "group_id",
+        "id",
+        "last_seen_at",
+        "name",
+        "reviewed_at",
+        "reviewed_by",
+        "source_id",
+        "stakes",
+        "starts_at",
+        "state",
+        "status"
+      ]
+    },
+    "pnm_game_requests": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "action",
+        "created_at",
+        "group_id",
+        "id",
+        "listing_id",
+        "outcome",
+        "reason",
+        "reporter_id",
+        "resolved_at",
+        "resolved_by"
+      ]
+    },
+    "pnm_game_search_runs": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "actor",
+        "failed",
+        "id",
+        "intent",
+        "metro",
+        "result_count",
+        "started_at"
+      ]
+    },
+    "pnm_game_sources": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "accepted",
+        "city",
+        "country",
+        "created_at",
+        "created_by",
+        "enabled",
+        "failed",
+        "format",
+        "id",
+        "last_run",
+        "permission",
+        "rejected",
+        "state",
+        "timezone",
+        "url"
       ]
     }
   }

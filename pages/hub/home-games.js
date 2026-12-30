@@ -6,6 +6,8 @@ import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
  *  Same layout as Poker Near Me but filtered to home games only.
  */
 
+import HomeGameTravel from '../../src/components/home-games/HomeGameTravel';
+import ImportedHomeGames from '../../src/components/home-games/ImportedHomeGames';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -77,7 +79,7 @@ const PAGE_SIZE = 12;
 // instead of the 16:9 dominant area. All data comes from
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
-function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
+function HomeGameCard({ planning, game, onCamera, venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
     const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
@@ -201,8 +203,9 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
                 <div className="hgd-card__next-game">
                     <PokerNearMeConsoleIcon name="calendar" />
                     <div>
-                        <span>Next Game{venue.next_game_format === 'tournament' ? ' · Tournament' : ''}</span>
+                        <span>{planning ? 'Next Match' : 'Next Game'}{venue.next_game_format === 'tournament' ? ' · Tournament' : ''}</span>
                         <strong>{nextGameDate}{nextTimeLine ? ` · ${nextTimeLine}` : ''}</strong>
+                        {planning && venue.next_game_zone ? <small>{venue.next_game_zone.replaceAll('_', ' ')}</small> : null}
                         {venue.next_game_title ? <small>{venue.next_game_title}</small> : null}
                         {venue.next_game_format === 'tournament' && (Number(venue.next_game_starting_stack) > 0 || venue.next_game_structure) ? (
                             <small>
@@ -272,7 +275,7 @@ export default function HomeGamesPage() {
     const [loadError, setLoadError] = useState('');
     const [loadRevision, setLoadRevision] = useState(0);
     const [searchQuery, setSearchQuery] = useState('');
-    const [userLocation, setUserLocation] = useState(null);
+    const [homeLocation, setUserLocation] = useState(null);
     const [gpsLoading, setGpsLoading] = useState(false);
     const [gpsLocationLabel, setGpsLocationLabel] = useState(null);
     const savedSearchPanel=useRef(null);
@@ -315,6 +318,12 @@ export default function HomeGamesPage() {
         format: 'all',
         selectedState: 'all',
     });
+    const planning = filters.tripCity != null;
+    const userLocation = filters.tripCity ? null : homeLocation;
+    const homeRadius = useRef('Any');
+    useEffect(() => {
+        if (!filters.tripCity) homeRadius.current = filters.radius;
+    }, [filters.tripCity, filters.radius]);
     const [urlHydrated, setUrlHydrated] = useState(false);
 
     // Hydrate shareable filter parameters from URL on initial readiness.
@@ -342,7 +351,7 @@ export default function HomeGamesPage() {
     // Sync active home-game filters into URL query string (shallow),
     // preserving unrelated query params (utm_*, ref, etc.).
     useEffect(() => {
-        if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
+        if (planning || !urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
         const OWNED_KEYS = ['state', 'game', 'format', 'radius', 'sort', 'q'];
         const currentQuery = router.query || {};
         const nextQuery = {};
@@ -359,7 +368,7 @@ export default function HomeGamesPage() {
         if (changed) {
             router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    }, [urlHydrated, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
+    }, [urlHydrated, planning, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
 
     // Revalidate after a network outage or a restored tab. A background
     // directory must not keep inviting players to a paused listing.
@@ -376,6 +385,8 @@ export default function HomeGamesPage() {
             window.removeEventListener('pageshow', restored);
         };
     }, []);
+    const tripGame = planning && filters.gameType;
+    const tripFormat = planning && filters.format;
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups
     // with their social_pages (auto-created by the unify migration).
@@ -453,7 +464,8 @@ export default function HomeGamesPage() {
         return () => ac.abort();
         // Re-query when the user's location or scope changes. Previously `[]`,
         // so the GPS fix acquired below never reached the API.
-    }, [userLocation, filters.selectedState, filters.radius, searchQuery, loadRevision]);
+    }, [userLocation, filters.selectedState, filters.radius, searchQuery, loadRevision,
+        filters.tripCity, filters.tripFrom, filters.tripTo, filters.tripStakes, tripGame, tripFormat]);
 
     // Restore a recent, previously accepted location without prompting. Fresh
     // geolocation requests are always initiated by the visible Enable GPS
@@ -480,7 +492,7 @@ export default function HomeGamesPage() {
                     if (point) {
                         setUserLocation(coarsePoint(point));
                         setGpsLocationLabel(point.source === 'zip' ? point.label : 'Dropped Pin');
-                        setFilters(prev => ({...prev,radius:point.radius}));
+                        setFilters(prev => prev.tripCity ? prev : ({...prev,radius:point.radius}));
                     }
                     return;
                 }
@@ -532,7 +544,7 @@ export default function HomeGamesPage() {
     };
 
     // The existing storage listener applies the privacy-preserving coarse point.
-    const origin = useOriginPicker(userLocation, () => {});
+    const origin = useOriginPicker(homeLocation, () => {});
     const requestGpsLocation = () => {
         if (manualOnly()) return origin.open();
         if (typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -696,10 +708,13 @@ export default function HomeGamesPage() {
         origin.rememberRadius(String(value));
         setFilters(current=>({...current,radius:value==='Any'?'Any':Number(value)}));
     };
-    const hasFilters = searchQuery.trim() || filters.selectedState!=='all' || filters.gameType!=='all' ||
+    const hasFilters = filters.tripCity != null || searchQuery.trim() || filters.selectedState!=='all' || filters.gameType!=='all' ||
         filters.format!=='all' || Object.values(night.prefs || {}).some(Boolean);
     function clearMatches() {
-        setFilters(current=>({...current,selectedState:'all',gameType:'all',format:'all'}));
+        setFilters(current=>({
+            radius: current.tripCity ? (manualOnly() && manualArea()?.radius || homeRadius.current) : current.radius,
+            selectedState:'all',gameType:'all',format:'all',
+        }));
         setSearchQuery('');
         night.setPrefs({});
         setDisplayCount(PAGE_SIZE);
@@ -789,7 +804,7 @@ export default function HomeGamesPage() {
                                 />
                             </form>                    </header>
 
-        {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+        {!filters.tripCity && origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
           {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
         </button>}
                     <div className="hgd-layout">
@@ -807,7 +822,7 @@ export default function HomeGamesPage() {
                                 </div>
                             </header>
 
-                            {!userLocation ? (
+                            {!filters.tripCity && !userLocation ? (
                                 <button
                                     type="button"
                                     className="hgd-painted-button hgd-painted-button--secondary hgd-gps-button"
@@ -857,7 +872,7 @@ export default function HomeGamesPage() {
                                         </select>
                                     </div>
                                     {!userLocation ? (
-                                        <small id="home-games-radius-hint">Choose An Area To Filter By Distance.</small>
+                                        <small id="home-games-radius-hint">{filters.tripCity ? 'Exit Trip To Use Distance.' : 'Choose An Area To Filter By Distance.'}</small>
                                     ) : null}
                                 </div>
 
@@ -914,6 +929,20 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            <HomeGameTravel
+                                key={JSON.stringify([filters, night.prefs.open, night.prefs.style])}
+                                filters={filters} prefs={night.prefs}
+                                onApply={(trip, prefs) => {
+                                    setFilters(trip.tripCity ? trip : { ...trip, radius: homeRadius.current });
+                                    setSortBy('next-game');
+                                    setSearchQuery('');
+                                    night.setPrefs(prefs);
+                                    setDisplayCount(PAGE_SIZE);
+                                }}
+                                onClear={clearMatches}
+                                onSave={userId ? showSearchAlerts : null}
+                            />
+                            <ImportedHomeGames defaultState={filters.selectedState} />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}
@@ -930,7 +959,8 @@ export default function HomeGamesPage() {
                                 location={userLocation}
                                 openId={typeof router?.query?.saved === 'string' ? router.query.saved : null}
                                 restore={saved => {
-                                    setFilters(manualOnly() && userLocation ? {...saved.filters,radius:filters.radius} : saved.filters);
+                                    setFilters(!saved.filters.tripCity && manualOnly() && homeLocation
+                                        ? {...saved.filters,radius:manualArea()?.radius || homeRadius.current} : saved.filters);
                                     setSearchQuery(saved.search);
                                     setSortBy(saved.sortBy);
                                     night.setPrefs(saved.prefs);
@@ -979,7 +1009,7 @@ export default function HomeGamesPage() {
                                                 homeGameDirectory
                                                 radiusMiles={userLocation && Number(filters.radius)>0 ? filters.radius : undefined}
                                                 mapEyebrow="Community Game Map"
-                                                mapTitle="Home Games Near You"
+                                                mapTitle={filters.tripCity ? 'Home Games On Your Trip' : 'Home Games Near You'}
                                                 mapDetail={`${sortedVenues.length} Privacy Safe Locations · Exact Addresses Stay Private`}
                                                 onVenueClick={(venue) => router.push(homeGameUrl(venue))}
                                             />
@@ -1045,6 +1075,7 @@ export default function HomeGamesPage() {
                                                 {displayed.map((venue, i) => (
                                                     <HomeGameCard
                                                         key={venue.id || i}
+                                                        planning={planning}
                                                         game={byGroup.get(venue.id)}
                                                         onCamera={url => router.push(url)}
                                                         venue={venue}
