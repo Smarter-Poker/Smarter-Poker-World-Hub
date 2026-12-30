@@ -100,6 +100,11 @@ REVIEWED_ROOMS = (
     (2823, 'Play Poker Chicago', 'Joliet', 'IL', 'Play Poker Chicago', 'Worth', 'https://www.pokeratlas.com/poker-room/play-poker-chicago-worth'),
     (3479, 'CCG Poker', 'Willowbrook', 'IL', 'Chicago Charitable Games', 'Darien', 'https://www.pokeratlas.com/poker-room/ccg-poker-darien'),
     (3480, 'Chicagoland Charity Poker', 'Schaumburg', 'IL', 'Chicagoland Charity Poker', 'Streamwood', 'https://www.pokeratlas.com/poker-room/chicagoland-poker-streamwood'),
+    (3724, 'The Tule Room at Running Creek Casino', 'Upper Lake', 'CA', 'Running Creek Casino', 'Upper Lake', 'https://pokeryeti.com/rooms/running-creek-casino-poker-room'),
+    (3725, 'Revo Casino Conway', 'Conway', 'NH', 'Revo Casino & Social House Conway', 'Conway', 'https://pokeryeti.com/rooms/revo-casino-conway'),
+    (3726, 'Revo Casino Keene', 'Keene', 'NH', 'Revo Casino & Social House Keene', 'Keene', 'https://pokeryeti.com/rooms/revo-casino-keene'),
+    (2803, 'Windy City Poker Championship', 'Crete', 'IL', 'Windy City Poker Championship', 'Homewood', 'https://pokeryeti.com/rooms/windy-city-poker-homewood'),
+    (3479, 'CCG Poker', 'Willowbrook', 'IL', 'Chicago Charitable Games (CCG Poker)', 'Warrenville', 'https://pokeryeti.com/rooms/chicago-charitable-games-warrenville'),
 )
 
 # Directory entries that must not become a listed room: the operator or its

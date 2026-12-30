@@ -628,6 +628,7 @@ async function resolveVenueViaApi(req, id) {
     if (!host) return { venue: null, notFound: false };
 
     const apiRes = await fetch(proto + '://' + host + '/api/poker/venues?id=' + encodeURIComponent(id));
+    if (apiRes.status === 410) return { venue: null, notFound: false, gone: true };
     if (apiRes.status === 404) return { venue: null, notFound: true };
     if (!apiRes.ok) return { venue: null, notFound: false };
 
@@ -801,6 +802,7 @@ export async function getServerSideProps({ params, query, req, res }) {
   if (!venue && !confirmedMissing && !confirmedGone) {
     const viaApi = await resolveVenueViaApi(req, id);
     if (viaApi.venue) venue = viaApi.venue;
+    else if (viaApi.gone) confirmedGone = true;
     else if (viaApi.notFound) confirmedMissing = true;
   }
 

@@ -43,6 +43,7 @@ import { isVenueWithinPokerMapBounds, parsePokerMapBounds } from '../../../src/l
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { fetchVenueDirectoryResilient, loadListedContactReference } from '../../../src/lib/poker-near-me/venueDirectoryServer';
 import { applyListedRoomFilter, applyPublicVenueFilter, isPublicVenueRecord, NON_ROOM_VENUE_TYPES } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { findRetiredRoom } from '../../../src/lib/poker-near-me/retiredRoom.mjs';
 import { PUBLIC_VENUE_SELECT, projectPublicVenueRow } from '../../../src/lib/poker-near-me/publicVenueFields.mjs';
 import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedContactGuard.mjs';
 import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
@@ -897,6 +898,22 @@ export default async function handler(req, res) {
                               .limit(1);
                           if (!dbSlugErr && Array.isArray(dbSlugRows) && dbSlugRows.length > 0) {
                               slugMatch = dbSlugRows[0];
+                          } else if (!dbSlugErr) {
+                              // This address may belong to a retired room. Say so, or
+                              // open the room it was folded into. Never guess: the
+                              // passes below sent the closed Legends Poker Room in
+                              // Houston to Legends Casino in Washington (2026-12-30).
+                              const retired = await findRetiredRoom(sb, cleanSlugTokens);
+                              if (retired?.keptAs) {
+                                  const { data: kept } = await applyPublicVenueFilter(
+                                      sb.from('poker_venues').select(SINGLE_SLUG_SELECT)
+                                  ).eq('id', retired.keptAs).limit(1);
+                                  slugMatch = kept?.[0] || null;
+                              }
+                              if (retired && !slugMatch) {
+                                  res.setHeader('Cache-Control', 'private, no-store');
+                                  return res.status(410).json({ success: false, error: { code: 'GONE', message: 'This room is no longer listed' } });
+                              }
                           }
                       }
                   } catch (slugDbErr) {
