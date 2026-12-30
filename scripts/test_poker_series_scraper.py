@@ -2516,13 +2516,35 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
 class ReviewSourceTests(unittest.TestCase):
     def test_exact_reviewed_source_is_bound_to_current_catalog(self):
         from pnm_review_sources import reviewed_keys, REVIEWED_ROOMS
-        self.assertEqual(len(REVIEWED_ROOMS), 37)
+        self.assertEqual(len(REVIEWED_ROOMS), 78)
         vid, name, city, state, alias, town, url = REVIEWED_ROOMS[0]
         room = dict(id=vid, name=name, city=city, state=state)
         key = (url, *map(scraper._review_key, (alias, town, state)))
         self.assertIn(key, reviewed_keys([room], scraper._review_key))
         for field in room:
             self.assertNotIn(key, reviewed_keys([{**room,field:'changed'}],scraper._review_key))
+
+    def test_a_room_the_operator_denies_stays_out_until_the_decision_lapses(self):
+        from datetime import date, timedelta
+        from pnm_review_sources import REJECTED_ROOMS, REJECTION_DAYS, lapsed_rejections, reviewed_keys
+        reviewed = date.fromisoformat(REJECTED_ROOMS[0][0])
+        key = ("https://pokeryeti.com/rooms/muckleshoot-casino-poker-room",
+               *map(scraper._review_key, ("Muckleshoot Casino Resort", "Auburn", "WA")))
+        for days, held in ((0, True), (REJECTION_DAYS, True), (REJECTION_DAYS + 1, False)):
+            day = reviewed + timedelta(days=days)
+            self.assertEqual(key in reviewed_keys([], scraper._review_key, day), held)
+            self.assertEqual(key in lapsed_rejections(scraper._review_key, day), not held)
+        for row in REJECTED_ROOMS:
+            self.assertRegex(row[5], r"^https://")
+            self.assertGreater(len(row[6]), 20)
+
+    def test_two_cardrooms_at_one_address_or_operator_are_never_merged(self):
+        from pnm_review_sources import REVIEWED_ROOMS
+        slugs = {row[6].rsplit("/", 1)[-1] for row in REVIEWED_ROOMS}
+        # Westlane is Suite 101 beside Kings Card Club (103); Fortune La Center
+        # is a different licensed building from the poker room at 105 W 4th St.
+        self.assertNotIn("westlane-card-room-poker-room", slugs)
+        self.assertNotIn("fortune-poker-la-center-poker-room", slugs)
 
     def test_calendar_requires_brand_location_and_preserves_last_verified_read(self):
         from pnm_review_sources import monitor_calendars, CALENDARS
