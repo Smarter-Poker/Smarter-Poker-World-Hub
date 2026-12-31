@@ -326,7 +326,7 @@ test('checkout stops on an unknown decision and explains every refusal before ch
 test('checkout pre-checks allowance after claiming, releases on refusal, and increments only after Stripe opens a session', async () => {
   const checkout = await read('pages/api/store/create-checkout-session.js');
   const claim = checkout.indexOf("'claim_vip_subscription_checkout',");
-  const preCheck = checkout.indexOf('await checkVipIntroCheckoutAllowance(getSupabase(), user.id, req)');
+  const preCheck = checkout.indexOf('await checkVipIntroCheckoutAllowance(');
   const stripeCreate = checkout.indexOf('createStripeCheckoutSessionWithIdempotencyRecovery(', preCheck);
   const consume = checkout.indexOf('await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req)', stripeCreate);
   assert.ok(claim > 0 && preCheck > claim, 'read-only allowance pre-check must run after claim_vip_subscription_checkout so 409 conflicts never burn the daily limit');

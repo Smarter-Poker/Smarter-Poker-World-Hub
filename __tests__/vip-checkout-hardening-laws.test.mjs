@@ -6,10 +6,11 @@ import {
   VIP_INTRO_CHECKOUT_LIMITS,
 } from '../src/lib/store/vipIntroOffer.mjs';
 import {
-  checkVipIntroCheckoutAllowance,
+  vipIntroCheckoutBuckets,
 } from '../src/lib/store/vipIntroEligibility.js';
 import {
   VIP_CHECKOUT_AUTO_RETRY_DELAY_MS,
+  checkVipIntroCheckoutAllowance,
   createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
   isConcurrentStripeReplayError,
@@ -247,53 +248,52 @@ test('LAW: both VIP checkout UI surfaces auto-retry transient failures once with
 });
 
 test('checkVipIntroCheckoutAllowance reads current UTC window read-only and fails closed', async () => {
-  const mkClient = ({ rows = [], error = null, throws = false } = {}) => ({
+  const mkClient = ({ counts = {}, error = null, throws = false } = {}) => ({
     from: (table) => {
       assert.equal(table, 'rate_limit_buckets');
       return {
         select: () => ({
-          in: () => ({
-            eq: async (_col, windowStart) => {
-              assert.equal(windowStart, '2026-12-31T00:00:00.000Z');
-              if (throws) throw new Error('network');
-              return { data: rows, error };
-            },
+          eq: (_kCol, key) => ({
+            eq: (_wCol, windowStart) => ({
+              maybeSingle: async () => {
+                assert.equal(windowStart, '2026-12-31T00:00:00.000Z');
+                if (throws) throw new Error('network');
+                if (error) return { data: null, error };
+                return {
+                  data: Object.prototype.hasOwnProperty.call(counts, key)
+                    ? { request_count: counts[key] }
+                    : null,
+                  error: null,
+                };
+              },
+            }),
           }),
         }),
       };
     },
   });
   const nowMs = Date.parse('2026-12-31T15:20:00Z');
-  const req = { headers: { 'x-real-ip': '198.51.100.7' } };
+  const buckets = vipIntroCheckoutBuckets('u-1', { headers: { 'x-real-ip': '198.51.100.7' } });
+  const userKey = 'store:vip-intro-checkout-v3:user:u-1';
 
-  assert.equal(await checkVipIntroCheckoutAllowance(mkClient({ rows: [] }), 'u-1', req, nowMs), 'allowed');
+  assert.equal(await checkVipIntroCheckoutAllowance(mkClient({}), buckets, nowMs), 'allowed');
   assert.equal(
-    await checkVipIntroCheckoutAllowance(
-      mkClient({ rows: [{ bucket_key: 'store:vip-intro-checkout-v3:user:u-1', request_count: 4 }] }),
-      'u-1',
-      req,
-      nowMs
-    ),
+    await checkVipIntroCheckoutAllowance(mkClient({ counts: { [userKey]: 4 } }), buckets, nowMs),
     'allowed'
   );
   assert.equal(
-    await checkVipIntroCheckoutAllowance(
-      mkClient({ rows: [{ bucket_key: 'store:vip-intro-checkout-v3:user:u-1', request_count: 5 }] }),
-      'u-1',
-      req,
-      nowMs
-    ),
+    await checkVipIntroCheckoutAllowance(mkClient({ counts: { [userKey]: 5 } }), buckets, nowMs),
     'limited'
   );
   assert.equal(
-    await checkVipIntroCheckoutAllowance(mkClient({ error: new Error('db down') }), 'u-1', req, nowMs),
+    await checkVipIntroCheckoutAllowance(mkClient({ error: new Error('db down') }), buckets, nowMs),
     'unavailable'
   );
   assert.equal(
-    await checkVipIntroCheckoutAllowance(mkClient({ throws: true }), 'u-1', req, nowMs),
+    await checkVipIntroCheckoutAllowance(mkClient({ throws: true }), buckets, nowMs),
     'unavailable'
   );
-  assert.equal(await checkVipIntroCheckoutAllowance(null, 'u-1', req, nowMs), 'unavailable');
+  assert.equal(await checkVipIntroCheckoutAllowance(null, buckets, nowMs), 'unavailable');
 });
 
 test('LAW: inline VipVerifyEmailButton is wired into both VIP surfaces on VIP_INTRO_VERIFY_REASON', async () => {

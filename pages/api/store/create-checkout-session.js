@@ -31,15 +31,16 @@ import {
   vipIntroOfferAppliesToPlan,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
 import {
+  checkVipIntroCheckoutAllowance,
   createStripeCheckoutSessionWithIdempotencyRecovery,
   formatVipIntroCheckoutLimitMessage,
   isConcurrentStripeReplayError,
   vipIntroCheckoutRetryAfterSeconds,
 } from '../../../src/lib/store/vipCheckoutRetry.mjs';
 import {
-  checkVipIntroCheckoutAllowance,
   consumeVipIntroCheckoutAllowance,
   resolveVipIntroOffer,
+  vipIntroCheckoutBuckets,
 } from '../../../src/lib/store/vipIntroEligibility';
 import {
   BLOCKING_RECURRING_VIP_STATUSES,
@@ -2743,7 +2744,10 @@ export default async function handler(req, res) {
            incrementing happens ONLY after Stripe returns a live session so
            transient Stripe 5xx/timeouts never burn a player's daily limit. */
         if (preparedCheckout.intro && !matchingSession) {
-          const allowance = await checkVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          const allowance = await checkVipIntroCheckoutAllowance(
+            getSupabase(),
+            vipIntroCheckoutBuckets(user.id, req)
+          );
           if (allowance !== 'allowed') {
             try {
               const { error: releaseError } = await getSupabase().rpc(
