@@ -157,6 +157,7 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
 
         const copy = vipNudgeCopy(profile.username, { justJoined });
         const key = vipNudgeKey(userId);
+        const email = auth.user.email || profile.email;
         const sent = await push(key, userId, async () => {
             // The phone still rings when Messenger refuses (a block between the two, say).
             const message = await sendMessage(sb, owner, userId, copy.message).catch((e) => String(e?.message || e));
@@ -167,13 +168,12 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
                 tag: `vip-signup-nudge:${userId}`, data: { source: VIP_NUDGE_STAGE },
             });
             return bell?.ok ? { ok: true } : { ok: false, error: 'the notice was not written' };
-        });
+        }, { email });
         if (sent.held) { out.held++; return false; }
         if (sent.blocked) { out.blocked++; return false; }
         if (sent.ok) out.told++; else out.failed++;
 
         const online = now - Date.parse(profile.last_seen || '') < PRESENCE_WINDOW_MS;
-        const email = auth.user.email || profile.email;
         if (!email || (justJoined && online)) return true;
         const mail = await sendEmail({ to: [email], from: WELCOME_BACK_FROM, userId, idempotencyKey: key, ...vipNudgeEmail(profile.username, { justJoined }) });
         if (mail.ok) out.emailed++;
@@ -231,7 +231,7 @@ export async function runVipSignupSweep(sb, { now = Date.now(), limit = 10, dead
             .order('created_at', { ascending: false }).order('id'), 'profiles'),
         pages(() => sb.from('low_chip_notices').select('user_id').eq('stage', VIP_NUDGE_STAGE).order('id'), 'low_chip_notices'),
         pages(() => sb.from('vip_subscriptions').select('user_id').not('stripe_subscription_id', 'is', null).not('stripe_subscription_id', 'like', 'diamond_%').order('id'), 'vip_subscriptions'),
-        pages(() => sb.from('notification_preferences').select('user_id').or('mute_all.eq.true,marketing_enabled.eq.false').order('user_id'), 'notification_preferences'),
+        pages(() => sb.from('notification_preferences').select('user_id').eq('mute_all', true).order('user_id'), 'notification_preferences'),
         pages(() => sb.from('email_preferences').select('user_id').not('unsubscribed_at', 'is', null).order('user_id'), 'email_preferences'),
     ]);
     const settled = new Set([...told, ...subscribed, ...off, ...unsubscribed].map((row) => row.user_id));
