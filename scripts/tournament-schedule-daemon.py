@@ -65,6 +65,7 @@ from scraper_data_truth import (
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
 import pnm_club_calendars
+import pnm_website_check
 # Browser self-heal — launchd runs this daemon directly, so shell-level healing
 # in the launchers never fires. See scripts/browser_heal.py for the 2026-07-26
 # incident where a missing chromium revision kept this daemon down for days.
@@ -3204,6 +3205,21 @@ PA_HOUR_CLOCK = r"(1[0-2]|[1-9]):([0-5]\d)(am|pm)"
 PA_HOUR_SPAN = re.compile(PA_HOUR_CLOCK + r" - " + PA_HOUR_CLOCK)
 
 
+CLOSED_ROOM_HOURS = "Listed as temporarily closed (call before you go)"
+
+
+def pokeratlas_marks_room_closed(html: str) -> bool:
+    """True when PokerAtlas marks this one room closed, in both places it does.
+
+    Katy Poker stayed listed as open for seven weeks after a raid, and WinStar
+    read "24/7" while its room was shut, because this notice was on the page the
+    collector reads every day and nothing looked at it (2026-12-31).
+    """
+    return (html.count('<div class="venue-header temporarily-closed">') == 1
+            and len(re.findall(r'<dt class="hours">Hours:</dt>\s*<dd>\s*<a href="#" id="venue-open-hours-\d+">'
+                               r'\s*Temporarily Closed\b', html)) == 1)
+
+
 def pokeratlas_room_hours(html: str) -> dict:
     """Read only the linked, room-local seven-day definition list. Fail closed on drift."""
     headers = re.findall(r'<dl class="tables-hours-age">(.{1,2500}?)</dl>', html, re.S)
@@ -3213,6 +3229,9 @@ def pokeratlas_room_hours(html: str) -> dict:
                        headers[0])
     if len(links) != 1:
         return {}
+    if pokeratlas_marks_room_closed(html):
+        return {"days": {}, "basis": "venue_local", "room_key": links[0],
+                "closed": True, "hours": CLOSED_ROOM_HOURS}
     token = f'<dl class="venue-open-hours-popper-{links[0]} venue-hours">'
     if html.count(token) != 1:
         return {}
@@ -3341,12 +3360,21 @@ def persist_verified_room_hours(results: list, batch_id: str):
         hours = proof.get("hours")
         vid = result.get("vid")
         slug = proof.get("slug")
-        if not hours or not isinstance(vid, int) or vid <= 0 or not re.fullmatch(r"[a-z0-9-]+", slug or ""):
-            continue
         old = result.get("original_room_hours", {"hours": None})
-        if hours == old.get("hours") or len(proof.get("days") or {}) != 7:
+        closed = proof.get("closed") is True
+        # PokerAtlas no longer marks the room closed. Our own notice goes even
+        # when the new hours are incomplete; blank hours are true, "closed" is not.
+        reopened = bool(proof.get("room_key")) and not closed and old.get("hours") == CLOSED_ROOM_HOURS
+        if not (hours or reopened) or not isinstance(vid, int) or vid <= 0 or not re.fullmatch(r"[a-z0-9-]+", slug or ""):
             continue
-        if not missing_room_hours(old) and not same_hours_publisher(vid, old, proof):
+        if hours == old.get("hours") or (not closed and not reopened and len(proof.get("days") or {}) != 7):
+            continue
+        # A closure notice replaces any opening hours, whoever wrote them, but
+        # never a person's own note that already says the room is closed.
+        if closed and re.search(r"clos(?:ed|ure)|call before", str(old.get("hours") or ""), re.I) \
+                and not re.search(r"\d\s*(?:am|pm)", str(old.get("hours") or ""), re.I):
+            continue
+        if not closed and not reopened and not missing_room_hours(old) and not same_hours_publisher(vid, old, proof):
             log(f"  [ROOM HOURS] venue {vid}: differing source; keeping independent listing")
             continue
         patch = {"hours": hours}
@@ -3368,7 +3396,7 @@ def persist_verified_room_hours(results: list, batch_id: str):
                 for key in ("hours", "hours_weekday", "hours_weekend")
             })
             params = (f"?select=id,{','.join(patch)}&id=eq.{vid}&pokeratlas_slug=eq.{slug}&{guards}"
-                      "&venue_type=in.(casino,poker_club,poker_room)&is_active=eq.true"
+                      "&venue_type=in.(casino,poker_club,poker_room,charity)&is_active=eq.true"
                       "&is_suppressed=eq.false&canonical_venue_id=is.null&retired_at=is.null"
                       "&is_claimed=eq.false&commander_enabled=eq.false&is_sandbox=eq.false")
             req = urllib.request.Request(
@@ -5390,8 +5418,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             room_hours = {}
             slug = pokeratlas_room_slug(final_url)
             if (configured and slug == venue.get("pokeratlas_slug")
-                    and venue.get("venue_type") in ("casino", "poker_club", "poker_room")
-                    and (missing_room_hours(venue) or (venue.get("hours")
+                    and venue.get("venue_type") in ("casino", "poker_club", "poker_room", "charity")
+                    and (pokeratlas_marks_room_closed(html) or missing_room_hours(venue) or (venue.get("hours")
                          and venue.get("hours_weekday") is None and venue.get("hours_weekend") is None))
                     and not any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox"))):
                 room_hours = pokeratlas_room_hours(html)
@@ -6705,6 +6733,35 @@ def run_enrichment_pass(dry_run: bool = False, budget_s: float = PA_DETAIL_BUDGE
     return WRITE_FAILURES == failures_before
 
 
+def run_website_check(today: date | None = None) -> dict:
+    """Read today's seventh of the saved room websites and unlink a proven hazard."""
+    rows = _sb_get_all_checked("poker_venues",
+        "?select=id,name,website&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
+        "&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
+    if rows is None:
+        return {}
+
+    def remove(row, found) -> bool:
+        # The history row goes first: no link disappears without a record.
+        try:
+            for method, path, body in (
+                    ("POST", "venue_directory_enrichment_log", pnm_website_check.removal(row, found)),
+                    ("PATCH", f"poker_venues?id=eq.{int(row['id'])}&website=eq."
+                              + urllib.parse.quote(row["website"], safe=""), {"website": None})):
+                with urllib.request.urlopen(urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
+                        headers={**SB_HDRS, "Prefer": "return=minimal"}), timeout=20):
+                    pass
+            return True
+        except Exception as exc:
+            log(f"  [WEBSITE ERR] {row.get('id')}: {type(exc).__name__}")
+            return False
+
+    counts = pnm_website_check.check(rows, today or local_today(), remove, log)
+    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, links removed {counts['removed']}")
+    return counts
+
+
 def note_late_registration_blind() -> None:
     """Count the blind pass as a failure of the run, so health reports it."""
     global WRITE_FAILURES
@@ -7208,6 +7265,10 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
                 run_enrichment_pass(dry_run=False)
             except Exception as enrich_err:
                 log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
+            try:
+                run_website_check()
+            except Exception as website_err:
+                log(f"  [WEBSITE WARN] website check skipped: {website_err}")
 
         if stopped_by_signal:
             write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
