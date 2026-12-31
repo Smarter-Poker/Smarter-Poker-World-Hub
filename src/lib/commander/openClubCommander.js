@@ -47,22 +47,6 @@ export function isInstalledStandalonePwa(win = typeof window !== 'undefined' ? w
 }
 
 /**
- * Resolve a Club Commander route URL safely for both normal browser tabs and
- * installed standalone/fullscreen PWAs. Inside a standalone PWA, jumping to
- * https://commander.smarter.poker forces iPadOS to open an out-of-scope
- * Safari bar; returning a same-origin relative /commander/... path keeps the
- * session chromeless via vercel.json rewrites.
- */
-export function resolveCommanderHref(path = '/commander/login', win = typeof window !== 'undefined' ? window : null) {
-  const raw = String(path || '/commander/login').trim();
-  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
-  if (isInstalledStandalonePwa(win)) {
-    return normalized;
-  }
-  return `${COMMANDER_ORIGIN}${normalized}`;
-}
-
-/**
  * Client-side onClick interceptor for SSR-rendered SEO links pointing to
  * https://commander.smarter.poker/commander/... — preserves identical SSR/SEO
  * HTML while keeping installed Home Screen PWAs same-origin and chromeless.

@@ -592,7 +592,6 @@ async function openCommanderIndex({ user = null, query = {}, tab = 'my-games', a
     return { status: 200, body: { groups, events: [] } };
   } });
   const page = load('pages/hub/commander/home-games/index.js', env, {
-    openClubCommander: { resolveCommanderHref: path => 'https://commander.test' + path },
     usePersistedFilters: { usePersistedFilters: () => ({ filters: { filter: 'all', activeTab: tab }, setFilter() {} }) },
   });
   Object.assign(env.router.query, query);
