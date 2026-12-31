@@ -39,3 +39,10 @@ test('a refreshed copy of the same room does not download its schedules again', 
   assert.match(page, /\}, \[nearbyKey, id\]\);/);
   assert.doesNotMatch(page, /\}, \[venue, id, locationConflict\]\);/);
 });
+
+test('a tournament card draws its buttons and its links in one typeface', () => {
+  // A browser gives <button> its own font; Report Outdated and + Plan did not match.
+  const card = /\n\s*\.card-link \{([^}]*)\}/.exec(read('pages/hub/daily-tournaments.js'))[1];
+  assert.match(card, /font-family: inherit;/);
+  assert.match(card, /font-size: [\d.]+(?:px|rem);/);
+});
