@@ -89,7 +89,7 @@ import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../.
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
-import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
@@ -1501,9 +1501,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .then(function (d) { if (d.is_following !== undefined) setIsFollowed(d.is_following); })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }, [id]);
+  // Null on the server and the first browser render (getClockedOpenStatus).
+  const [openClock, setOpenClock] = useState(null);
+  useEffect(function () {
+    setOpenClock(new Date());
+    const tick = setInterval(function () { setOpenClock(new Date()); }, 60000);
+    return function () { clearInterval(tick); };
+  }, []);
   const openStatus = useMemo(function () {
-    return venue ? getVenueOpenStatus(venue) : null;
-  }, [venue]);
+    return getClockedOpenStatus(venue, openClock);
+  }, [venue, openClock]);
   const locationConflict = venue?.location_quality?.status === 'conflict';
   const trackedVenueRef = useRef(null);
   const [localFollowerCount, setFollowerCount] = useState(null);
