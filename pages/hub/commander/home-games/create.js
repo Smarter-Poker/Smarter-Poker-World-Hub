@@ -805,7 +805,9 @@ function SetupWizard({owner}) {
         const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
         if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
         else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
+        else if (trustCode === 'DUPLICATE_LISTING') setStep(1);
         else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
+        else if (trustCode === 'PUBLIC_LISTING_QUOTA_EXCEEDED') setStep(4);
         if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
         throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request Failed (${res.status})`);
       }

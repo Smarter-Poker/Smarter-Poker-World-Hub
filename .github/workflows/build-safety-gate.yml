@@ -2508,6 +2508,9 @@ jobs:
               node --test __tests__/home-game-review-stars-postgres.test.mjs
               node --test __tests__/home-game-evening-dates-postgres.test.mjs
               node --test __tests__/home-game-host-loop-postgres.test.mjs
+              node --test __tests__/home-game-listing-limits-postgres.test.mjs
+              node --test __tests__/home-game-host-figures-postgres.test.mjs
+              node --test __tests__/home-game-subscription-defaults-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:
