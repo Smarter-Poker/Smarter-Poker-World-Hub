@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CANONICAL_URL = 'https://smarter.poker/club-commander/poker-room-roi-calculator';
@@ -114,6 +115,12 @@ export default function PokerRoomRoiCalculatorPage() {
       <PokerRoomRoiCalculatorClient />
       <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 16px 64px' }}>
         <FaqSection faqs={ROI_FAQS} />
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/poker-room-roi-calculator"
+          title="Poker Room Software ROI Calculator"
+          summary={PAGE_DESC}
+          slug="poker-room-roi-calculator"
+        />
       </div>
     </div>
   );
