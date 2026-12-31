@@ -131,7 +131,8 @@
 .mirror img {
   display: block;
   width: 100%;
-  height: 100%;
+  /* The site's phone rule gives every img an automatic height with more weight than a class. */
+  height: 100% !important;
   object-fit: contain;
   object-position: center bottom;
 }
@@ -422,7 +423,7 @@
 .plinth img {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 100% !important;
   object-fit: contain;
   filter: drop-shadow(0 6px 4px #000810c4) drop-shadow(0 0 9px #46aaff8f);
 }
