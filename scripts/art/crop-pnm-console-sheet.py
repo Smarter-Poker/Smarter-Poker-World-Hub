@@ -4,10 +4,10 @@ r"""Separate an approved Poker Near Me painted-control master into its twelve ho
 Usage:
     python3 scripts/art/crop-pnm-console-sheet.py --sheet primary \
         public/images/pnm-console/painted-controls-v1/source/icon-sheet.png \
-        public/images/pnm-console/painted-controls-v1
+        docs/art/pnm-painted-icons
     python3 scripts/art/crop-pnm-console-sheet.py --sheet command \
         public/images/pnm-console/painted-controls-v1/source/icon-sheet-command.png \
-        public/images/pnm-console/painted-controls-v1
+        docs/art/pnm-painted-icons
 
 Requires Pillow, numpy and scipy.
 

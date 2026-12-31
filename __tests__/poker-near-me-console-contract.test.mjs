@@ -47,11 +47,12 @@ test('painted console masters retain exact native geometry and immutable hashes'
   assert.deepEqual([plates.width, plates.height], [1000, 277]);
 });
 
-// The runtime icon folder; PNM_ICON_DIR points the pictogram test at another
+// The full-size icons. The pages load small .webp copies of these from
+// public/images/pnm-console/painted-controls-v1/. PNM_ICON_DIR points the pictogram test at another
 // copy (for example the pre-2026-09-21 fixed-cell crops, which must fail it).
 const ICON_DIR = process.env.PNM_ICON_DIR
   ? resolve(process.env.PNM_ICON_DIR)
-  : fileURLToPath(new URL('public/images/pnm-console/painted-controls-v1/', root));
+  : fileURLToPath(new URL('docs/art/pnm-painted-icons/', root));
 
 // A minimal PNG decoder: 8-bit, non-interlaced, gray+alpha (4) or RGBA (6),
 // scanline filters 0-4. It returns the alpha plane and Rec. 601 luma.

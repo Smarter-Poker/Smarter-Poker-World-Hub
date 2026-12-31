@@ -31,6 +31,8 @@ test('every painted icon the pages load is small', () => {
     assert.ok(icon.endsWith('.webp'), `${icon}: use the small copy`);
     const size = fs.statSync(new URL(`public/images/pnm-console/painted-controls-v1/${icon}`, root)).size;
     assert.ok(size < 40_000, `${icon} is ${size} bytes`);
+    const master = new URL(`docs/art/pnm-painted-icons/${icon.replace('.webp', '.png')}`, root);
+    assert.ok(fs.existsSync(master), `${icon} has its full-size original`);
   }
 });
 

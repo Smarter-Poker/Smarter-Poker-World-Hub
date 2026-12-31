@@ -365,7 +365,7 @@ test('Poker Near Me drawer icons are the right painted holder or deliberate text
     assert.ok(kitIcons.has(name), `${name} is not a PokerNearMeConsoleIcon`);
     const holder = new RegExp(`\\.sp-command-item-icon--${name} \\{ background-image: url\\('/images/pnm-console/painted-controls-v1/icon-${name}\\.webp'\\) !important; \\}`);
     assert.match(menuCss, holder, `${name} has no painted holder`);
-    await readFile(new URL(`public/images/pnm-console/painted-controls-v1/icon-${name}.png`, root));
+    await readFile(new URL(`public/images/pnm-console/painted-controls-v1/icon-${name}.webp`, root));
   }
   assert.match(fn, /\n  return null;$/);
   assert.match(menu, /`sp-command-item-icon sp-command-item-icon--\$\{pokerNearMeCommandIcon\(item\) \|\| 'text-only'\}`/);

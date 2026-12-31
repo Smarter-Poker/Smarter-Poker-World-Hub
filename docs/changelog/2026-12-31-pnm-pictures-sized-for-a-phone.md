@@ -7,6 +7,7 @@ One map page downloaded about 6 MB of small pictures: a 2.9 MB room logo shown a
   123 stored logos are over 200 KB, the largest 9.5 MB.
 - The painted icons have small copies: 4 MB together became 356 KB. Same art, and
   still sharp at three times the size shown.
+  The full-size icons moved to `docs/art/pnm-painted-icons/`.
 
 **Why.** Cards and pins used the uploaded file's own address, and the icons were cut
 at full size from the master sheet. Neither looks wrong on a fast desktop.
