@@ -134,15 +134,19 @@ async function listAccounts(sb, { sinceMs, all }) {
   return users;
 }
 
-/** Who has verified a phone, from the profile, the one place that is written. */
-async function verifiedPlayers(sb, ids) {
+/** Who has verified a phone, and who is already VIP, from the profile. */
+async function readPlayers(sb, ids) {
   const verified = new Set();
+  const members = new Set();
   for (let start = 0; start < ids.length; start += 100) {
-    const { data, error } = await sb.from('profiles').select('id, phone_verified').in('id', ids.slice(start, start + 100));
+    const { data, error } = await sb.from('profiles').select('id, phone_verified, is_vip').in('id', ids.slice(start, start + 100));
     if (error) throw new Error(`profiles: ${error.message}`);
-    for (const row of data || []) if (row.phone_verified === true) verified.add(row.id);
+    for (const row of data || []) {
+      if (row.phone_verified === true) verified.add(row.id);
+      if (row.is_vip === true) members.add(row.id);
+    }
   }
-  return verified;
+  return { verified, members };
 }
 
 /**
@@ -240,6 +244,7 @@ export async function runOrganicWelcomeDrip(
 
   let users = [];
   let verified = new Set();
+  let members = new Set();
   try {
     users = await listAccounts(sb, {
       // The welcome follows the sign-up by up to `windowHours`.
@@ -250,7 +255,7 @@ export async function runOrganicWelcomeDrip(
       const meta = extractMetadata(user);
       return user?.id && !isSyntheticOrInvalidEmail(user.email, meta) && (meta.acquisition_landing_path || meta.unlock_key);
     });
-    if (typeof sb.from === 'function') verified = await verifiedPlayers(sb, organic.map((user) => user.id));
+    if (typeof sb.from === 'function') ({ verified, members } = await readPlayers(sb, organic.map((user) => user.id)));
   } catch (err) {
     // Without the list, or without knowing who is verified, nobody is written to.
     summary.errors.push(`listUsers: ${String(err?.message || err).slice(0, 160)}`);
@@ -284,14 +289,16 @@ export async function runOrganicWelcomeDrip(
 
     let step = null;
     if (landingPath || unlockKey) {
+      // VIP is not sold to a player who has it.
+      const offered = members.has(user.id) ? steps.filter((s) => s !== vipStep) : steps;
       const isVerified = verified.has(user.id) || isPhoneVerified(currentMeta);
       const createdMs = Date.parse(user?.created_at || '');
       const welcomedMs = Date.parse(currentMeta.organic_welcome_sent_at || '');
       if (Number.isFinite(welcomedMs)) {
-        step = dueStep(steps, { ageMs: nowMs - welcomedMs, verified: isVerified, meta: currentMeta });
+        step = dueStep(offered, { ageMs: nowMs - welcomedMs, verified: isVerified, meta: currentMeta });
       } else if (Number.isFinite(createdMs) && createdMs >= cutoffMs) {
         step = day0;
-      } else if (Number.isFinite(createdMs)) {
+      } else if (Number.isFinite(createdMs) && offered.includes(vipStep)) {
         // Never welcomed, but the free month they were given is ending.
         step = dueStep([vipStep], { ageMs: nowMs - createdMs, verified: isVerified, meta: currentMeta });
       }

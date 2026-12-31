@@ -145,7 +145,7 @@ export default function SettingsPage() {
 
     const router = useRouter();
     useTrainingBus('settings');
-    const { avatar, isVip, user: contextUser, initializing, setActiveAvatar } = useAvatar();
+    const { avatar, isVip, vipResolved, user: contextUser, initializing, setActiveAvatar } = useAvatar();
     // SWR: Read cached profile from localStorage for instant UI (same pattern as UniversalHeader)
     // Browser-only caches are read AFTER the first render (effect below), not in
     // useState initializers. Reading them during render made a returning or
@@ -1317,7 +1317,7 @@ export default function SettingsPage() {
                                     </div>
 
                                     {/* VIP Upgrade Link for non-VIP users */}
-                                    {!isVip && (
+                                    {vipResolved && !isVip && (
                                         <div style={{
                                             marginTop: 16,
                                             padding: '12px 16px',
@@ -1326,10 +1326,10 @@ export default function SettingsPage() {
                                             border: '1px solid rgba(255, 215, 0, 0.2)',
                                         }}>
                                             <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>
-                                                Diamonds Free Users Get 1 Custom Avatar.
+                                                An Avatar Pass Makes 1 Custom Avatar.
                                                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                                                 <a
-                                                    href="/hub/diamond-store"
+                                                    href="/hub/vip-membership/monthly"
                                                     style={{
                                                         color: '#FFD700',
                                                         fontWeight: 600,
@@ -1884,7 +1884,7 @@ export default function SettingsPage() {
                                                         </button>
                                                     )}
                                                 </>
-                                            ) : !billingVipSub?.payment_failed && (
+                                            ) : vipResolved && !billingVipSub?.payment_failed && (
                                                 <VipUpgradePrompt
                                                     accountId={user?.id || null}
                                                     title="No Active Membership"

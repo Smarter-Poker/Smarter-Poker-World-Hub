@@ -49,7 +49,7 @@ import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedC
 import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
 import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.mjs';
 import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
@@ -1763,6 +1763,8 @@ export default async function handler(req, res) {
               if (scheduleLastScrapedAt) venue.schedule_last_scraped_at = scheduleLastScrapedAt;
               venue.schedule_freshness = describeVenueScheduleFreshness(venue, freshnessRows);
               delete venue.schedule_last_scraped_at;
+              venue.usual_tournaments = venue.schedule_read_error ? []
+                  : await readUsualWeeklyTournaments(getSupabase(), { ...venue, id: numericVenueId }, freshnessRows.length).catch(() => []);
 
               // === VENUE NEWS from Supabase ===
               try {

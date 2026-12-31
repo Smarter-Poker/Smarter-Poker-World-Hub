@@ -647,12 +647,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 90, '90 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 91, '91 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 90);
+  assert.equal(a2a.capabilities.mcpTools, 91);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -825,10 +825,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 90 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 91 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 90 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('90 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 91 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('91 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();
@@ -954,6 +954,41 @@ test('35-Item Master Expansion: 10 New Calculators, 9 New Authority Hubs, 45 MCP
   );
   assert.equal(charityGalaParsed.printableFlyerUrlPattern, 'https://smarter.poker/api/og/event-flyer?code=CH-EXAMPLE');
   assert.equal(charityGalaParsed.clubJaqkLiveSampleFloorUrl, 'https://smarter.poker/commander/demo');
+
+  const roomRoiRes = await executeMcpTool('calculate_poker_room_software_roi_and_demo', {
+    organizationName: 'Austin Card House',
+    city: 'Austin',
+    state: 'TX',
+    pokerTables: 16,
+    weeklyTournaments: 7,
+    legacyPerTableMonthlyFee: 85,
+  });
+  const roomRoiParsed = JSON.parse(roomRoiRes.content[0].text);
+  assert.equal(roomRoiParsed.legacyAnnualSoftwareCostDollars, 16 * 85 * 12);
+  assert.equal(roomRoiParsed.clubCommanderAnnualCostDollars, 3588);
+  assert.equal(roomRoiParsed.projectedAnnualSavingsDollars, 16 * 85 * 12 - 3588);
+  assert.equal(roomRoiParsed.projectedThreeYearSavingsDollars, (16 * 85 * 12 - 3588) * 3);
+  assert.ok(roomRoiParsed.includedCapabilities.includes('Live Waitlist Desk'));
+  assert.ok(
+    roomRoiParsed.interactiveRoiCalculatorUrl.startsWith(
+      'https://smarter.poker/club-commander/poker-room-roi-calculator?'
+    )
+  );
+  assert.ok(
+    roomRoiParsed.live24x7ClubJaqkSandboxUrl.startsWith('https://smarter.poker/commander/demo?')
+  );
+  assert.ok(
+    roomRoiParsed.selfServe14DayTrialUrl.startsWith(
+      'https://smarter.poker/commander/register?tier=club&'
+    )
+  );
+
+  const smallRoomRoiRes = await executeMcpTool('calculate_poker_room_software_roi_and_demo', {
+    pokerTables: 4,
+    legacyPerTableMonthlyFee: 85,
+  });
+  const smallRoomRoiParsed = JSON.parse(smallRoomRoiRes.content[0].text);
+  assert.equal(smallRoomRoiParsed.clubCommanderAnnualCostDollars, 2388);
 
   // Verify Markdown ingestion across all 20 new calculator & authority hub routes
   for (const newMdRoute of [

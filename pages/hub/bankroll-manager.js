@@ -302,7 +302,7 @@ export default function BankrollManagerPage() {
   useEffect(() => { if (userId) noteBankrollOpened({ signedIn: true }); }, [userId]);
 
   // ═══ ACTION GATE: logging and the dashboard are free; Pro sections are gated ═══
-  const { guardAction, UpgradePopup, loading: featureAccessLoading, isVip: isGloballyVip, hasAccess: hasProAccess, expiresAt: proExpiresAt } = useFeatureGate('bankroll_pro');
+  const { guardAction, UpgradePopup, loading: featureAccessLoading, unverified: featureAccessUnread, isVip: isGloballyVip, hasAccess: hasProAccess, expiresAt: proExpiresAt } = useFeatureGate('bankroll_pro');
 
   // UI State - use persisted filters
   const { filters, setFilter } = usePersistedFilters('bankroll-manager', {
@@ -497,7 +497,6 @@ export default function BankrollManagerPage() {
   const scannerReadOutcomeRef = useRef({ outcome: null, ocrConfidence: null });
   const [discardingReceiptId, setDiscardingReceiptId] = useState(null);
   const [ruleViolations, setRuleViolations] = useState([]);
-  const [isVip, setIsVip] = useState(false);
 
   const gamingSessions = useMemo(
     () => analysisEntries.filter(entry => Object.hasOwn(CATEGORY_LABELS, entry.category) && entry.category !== 'expense'),
@@ -517,16 +516,9 @@ export default function BankrollManagerPage() {
   // Initialize bankroll for new users
   useEffect(() => {
     if (!userId) {
-      setIsVip(false);
-      return undefined;
+      return;
     }
-    let cancelled = false;
     initializeUserBankroll(userId).catch(console.warn);
-    // Check VIP status
-    supabase.from('profiles').select('is_vip').eq('id', userId).maybeSingle()
-      .then(({ data }) => { if (!cancelled && data) setIsVip(!!data.is_vip); })
-      .catch((err) => console.warn('[Bankroll] VIP status check failed:', err?.message || err));
-    return () => { cancelled = true; };
   }, [userId]);
 
   // Load all data
@@ -1577,7 +1569,7 @@ export default function BankrollManagerPage() {
     fileAllSuggested, filterMenuToggle, filteredAnalyticsEntries, filters,
     finishAutoFlush, gameTypeFilter, goToSection, handleDeleteEntry,
     handleEditEntry, handleLogClick, haptic, hasLoadedOnce, heldScans,
-    isLoading, isVip, loadData, loadPendingReceipts, periodLoading, locationFilter,
+    isLoading, analyticsOpen: hasProAccess, analyticsLocked: !hasProAccess && !featureAccessLoading && !featureAccessUnread, loadData, loadPendingReceipts, periodLoading, locationFilter,
     locations, online, openAdjustModal, openFilter, pendingReceipts,
     preferences, refreshTrigger, reportReady, reportScope, resumeHeldScan,
     resumeReceipt, resumingHeld, saveReceiptRow, selectedLocationName,

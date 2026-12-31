@@ -79,6 +79,10 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     // CRITICAL: Track auth initialization to prevent race condition
     // This stays true until INITIAL_SESSION event fires from Supabase
     const [initializing, setInitializing] = useState(true);
+    // The pre-paint mark (SESSION_HINT_SCRIPT) becomes the real answer here.
+    useEffect(() => {
+        if (!initializing) document.documentElement.toggleAttribute('data-sp-session', Boolean(user));
+    }, [initializing, user]);
     // NEW USER WELCOME: Track whether to show welcome modal
     const [showWelcomeModal, setShowWelcomeModal] = useState(false);
 
@@ -491,7 +495,8 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             // If the user changed their basic profile pic, also update the active avatar state
             // so contextAvatar.imageUrl reflects the new image immediately
             if (d.avatar_url) {
-                setAvatar(prev => ({
+                // A portrait equipped from the gallery outlives a new profile photo.
+                setAvatar(prev => prev && prev.type !== 'profile_upload' ? prev : ({
                     ...prev,
                     type: 'profile_upload',
                     imageUrl: d.avatar_url
@@ -630,18 +635,12 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             }
         } catch (error) {
             console.warn('Error loading avatar:', error);
+            // A read that failed changes nothing already on screen.
             const rawMetaPic = user.user_metadata?.avatar_url;
             const profilePic = rawMetaPic && !isLegacyLetterSvg(rawMetaPic) ? rawMetaPic : null;
-            if (profilePic) {
-                setAvatar({ type: 'profile_upload', imageUrl: profilePic });
-            } else {
-                setAvatar({
-                    type: 'preset',
-                    id: 'free-arch-002',
-                    imageUrl: '/avatars/free/ninja.webp',
-                    name: 'Shadow Ninja'
-                });
-            }
+            setAvatar(prev => prev || (profilePic
+                ? { type: 'profile_upload', imageUrl: profilePic }
+                : { type: 'preset', id: 'free-arch-002', imageUrl: '/avatars/free/ninja.webp', name: 'Shadow Ninja' }));
         } finally {
             setLoading(false);
         }
@@ -689,8 +688,9 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         if (!user) return { success: false, error: 'Not authenticated' };
 
         try {
-            // Update user avatar in database using correct column names
-            const { error } = await supabase
+            // user_avatars holds the ONE portrait worn at the table; a social-only
+            // choice leaves it alone.
+            const { error } = scope === 'social' ? { error: null } : await supabase
                 .from('user_avatars')
                 .upsert({
                     user_id: user.id,

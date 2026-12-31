@@ -70,6 +70,30 @@ test('The gallery opens an in-page popup, a failed generation is visible, a save
   assert.doesNotMatch(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx','utf8'),/window\.(?:open|close|location)|router\.(push|replace)/);
 });
 
+test('a list asked for before VIP was known never locks a member\'s avatars', async t => {
+  let context = {user:{id:'player'},isVip:false,vipResolved:false,refreshAvatar:async()=>{}};
+  const answers = [];
+  const fixtures = {
+    AvatarContext:{useAvatar:()=>context},
+    'avatar-service':{getCustomAvatarGallery:async()=>[],getAvailableAvatars:(id,tier,vip)=>new Promise(done=>answers.push({vip,done}))},
+    'customPortraitStyle.mjs':{customPortraitStyle:()=>({})},CustomAvatarBuilder:()=>null,AvatarExamples:()=>null,
+    SPImage:({alt})=>React.createElement('img',{alt}),toastStore:{},
+  };
+  const Gallery = mountComponent('src/components/avatars/AvatarGallery.jsx',fixtures);
+  const avatar = isLocked=>[{id:'vip-1',name:'Pro Wrestler',tier:'VIP',category:'SPORTS',image:'/avatars/vip/x.webp',isLocked}];
+  let view;
+  await act(async()=>{view=create(React.createElement(Gallery));});
+  t.after(()=>act(()=>view.unmount()));
+  context = {...context,isVip:true,vipResolved:true};
+  await act(async()=>{view.update(React.createElement(Gallery));});
+  assert.deepEqual(answers.map(a=>a.vip),[false,true]);
+  await act(async()=>answers[1].done(avatar(false)));
+  await act(async()=>answers[0].done(avatar(true)));
+  const page = JSON.stringify(view.toJSON());
+  assert.match(page,/Pro Wrestler/);
+  assert.doesNotMatch(page,/VIP ONLY|LOCKED/);
+});
+
 test('Profile Edit opens the creator in place and can return to the gallery without navigation', async t => {
   const source = readFileSync('pages/hub/profile-edit.js','utf8');
   // The original six-button flex row pushed Create to x=426 on a 390px viewport.
