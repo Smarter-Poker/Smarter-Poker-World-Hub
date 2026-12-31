@@ -95,6 +95,19 @@ test('checkout: subscription mode, the $1 coupon, room tagged on session and sub
     assert.equal((await createCommanderCheckout(s, { venueId: 'x', tier: 'club' })).error, 'Room Required');
 });
 
+test('a new home game host returns to the listing; no other site is ever a return address', async () => {
+    const at = async (successUrl, cancelUrl) => {
+        const s = fakeStripe();
+        await createCommanderCheckout(s, { venueId: 42, tier: 'home_game', successUrl, cancelUrl });
+        const p = s.calls.find(([k]) => k === 'session')[1];
+        return [p.success_url, p.cancel_url];
+    };
+    const mine = ['https://smarter.poker/hub/commander/home-games/create', 'https://smarter.poker/hub/commander/home-games'];
+    assert.deepEqual(await at(...mine), mine);
+    for (const bad of ['https://evil.example/x', 'http://smarter.poker/x', 'https://smarter.poker@evil.example/', '//evil.example', 7])
+        assert.ok((await at(bad, bad)).every((url) => url.startsWith('https://commander.smarter.poker/commander/settings?billing=')), String(bad));
+});
+
 test('reading a finished checkout gives Commander what it stores', async () => {
     const out = await readCommanderCheckout(fakeStripe(), 'cs_test_abcdefghijk');
     assert.equal(out.venue_id, 42);

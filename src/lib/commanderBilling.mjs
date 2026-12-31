@@ -144,7 +144,7 @@ function sanitizeReturnUrl(raw, { requireSessionPlaceholder = false } = {}) {
 
 /**
  * Start a Stripe Checkout for one room's plan.
- * @param {{venueId:number, tier:string, email?:string, customerId?:string, firstMonth?:boolean}} input
+ * @param {{venueId:number, tier:string, email?:string, customerId?:string, firstMonth?:boolean, successUrl?:string, cancelUrl?:string}} input
  */
 export async function createCommanderCheckout(stripe, input) {
     const tier = String(input?.tier || '');
@@ -159,8 +159,9 @@ export async function createCommanderCheckout(stripe, input) {
         client_reference_id: String(venueId),
         metadata: meta,
         subscription_data: { metadata: meta },
-        success_url: `${COMMANDER_ORIGIN}/commander/settings?billing=1&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${COMMANDER_ORIGIN}/commander/settings?billing=canceled`,
+        // A new home game host goes back to the listing they came to make.
+        success_url: sanitizeReturnUrl(input.successUrl) || `${COMMANDER_ORIGIN}/commander/settings?billing=1&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: sanitizeReturnUrl(input.cancelUrl) || `${COMMANDER_ORIGIN}/commander/settings?billing=canceled`,
         billing_address_collection: 'auto',
     };
     if (input.firstMonth !== false) params.discounts = [{ coupon: await ensureFirstMonthCoupon(stripe, tier) }];
