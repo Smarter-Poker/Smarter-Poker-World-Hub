@@ -145,8 +145,20 @@ export async function loadHomeGames(sb, day, retry = {}) {
 export async function loadInvitations(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'organizer_invite_funnel', { p_day: day }, retry);
-        return error ? { error: error.message } : (data || { error: 'Report unavailable' });
+        if (error || !data) return { error: error?.message || 'Report unavailable' };
+        return { ...data, sending: await loadOutreachSending(sb) };
     } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+/** Whether organizer email is going out, from the last hourly run. null when it cannot be read. */
+async function loadOutreachSending(sb) {
+    try {
+        const { data, error } = await sb.from('cron_health_log').select('last_run_at, metadata')
+            .eq('cron_name', 'growth-lead-harvester').maybeSingle();
+        const cap = data?.metadata?.outreachDailyCap;
+        return error || !Number.isFinite(cap) ? null
+            : { cap, sent: Number(data.metadata.outreachSentLast24h) || 0, held: data.metadata.claimInvitationsHeld || null };
+    } catch { return null; }
 }
 
 export async function loadDailyResults(sb, day, retry = {}) {
