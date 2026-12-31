@@ -45,9 +45,9 @@ export async function refreshDueContacts(db, { operate = contactOperation, clock
   const due = rows.filter(row => sharing.get(row.host) === 1 && Number(row.id) % SLOTS === slot);
 
   const call = async (method, id) => {
-    const { body } = await operate(db, 'pnm-integrity-refresh', method,
+    const { body, reason } = await operate(db, 'pnm-integrity-refresh', method,
       { kind: 'venue', id, action: method === 'POST' ? 'refresh' : undefined });
-    if (!body?.success) throw Error('Website Check Unavailable');
+    if (!body?.success) throw Object.assign(Error('Website Check Unavailable'), { reason: reason || 'Other' });
     return body;
   };
   async function visit({ id }) {
@@ -60,13 +60,19 @@ export async function refreshDueContacts(db, { operate = contactOperation, clock
   }
 
   const counts = { checked: 0, current: 0, skipped: 0, unavailable: 0, deferred: 0 };
+  // Until 2026-12-31 a failed visit was one number with no cause, so 29 of 31
+  // visits could fail in one night and look like an ordinary run.
+  const reasons = {};
   for (let index = 0; index < due.length; index += WIDTH) {
     if (clock() - started >= BUDGET_MS) {
       counts.deferred = due.length - index;
       break;
     }
     const results = await Promise.allSettled(due.slice(index, index + WIDTH).map(visit));
-    for (const result of results) counts[result.status === 'fulfilled' ? result.value : 'unavailable']++;
+    for (const result of results) {
+      counts[result.status === 'fulfilled' ? result.value : 'unavailable']++;
+      if (result.status === 'rejected') { const why = result.reason?.reason || 'Other'; reasons[why] = (reasons[why] || 0) + 1; }
+    }
   }
-  return counts;
+  return { ...counts, reasons };
 }
