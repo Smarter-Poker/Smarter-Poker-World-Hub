@@ -280,7 +280,8 @@ async function growthEventRemindersHandler(req, res) {
         dryRun,
         deadlineMs: microDeadlineMs,
         missingWebsiteBatchSize: 3,
-        venueBatchSize: 6,
+        // 211 casinos had never been read on 2026-12-31: at 6 a run they waited behind every club.
+        venueBatchSize: 16,
         domainSearchBatchSize: 4,
         bounceRescueBatchSize: 3,
         seriesBatchSize: 4,
