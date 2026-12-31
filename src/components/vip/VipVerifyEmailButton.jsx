@@ -45,7 +45,7 @@ export default function VipVerifyEmailButton({ accountId, onVerified = null, cla
       }
       if (body.alreadyVerified === true) {
         setStatus('sent');
-        setMessage('Email Verified — Refreshing Your $1 VIP Offer.');
+        setMessage('Email Verified. Refreshing Your $1 VIP Offer.');
         onVerified?.();
         return;
       }
