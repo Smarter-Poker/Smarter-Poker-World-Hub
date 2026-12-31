@@ -5192,22 +5192,36 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   const throttledCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
       touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4%
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%, < 3 bounces -> throttled (never 0 on 1-2 bounces)
     })),
     90
   );
   assert.equal(throttledCircuit.state, 'throttled');
   assert.equal(throttledCircuit.effectiveDailyCap, 45);
 
+  const freshBounceIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const pausedCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
-    Array.from({ length: 25 }, (_, i) => ({
-      touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%
+    Array.from({ length: 35 }, (_, i) => ({
+      touch1_sent_at: freshBounceIso,
+      updated_at: freshBounceIso,
+      outreach_status: i < 3 ? 'bounced' : 'touch1_sent', // 3/35 = 8.57%, >= 30 sends & >= 3 bounces within 24h
     })),
     90
   );
   assert.equal(pausedCircuit.state, 'paused_high_bounce');
   assert.equal(pausedCircuit.effectiveDailyCap, 0);
+
+  const agedBounceIso = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+  const halfOpenCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
+    Array.from({ length: 35 }, (_, i) => ({
+      touch1_sent_at: agedBounceIso,
+      updated_at: agedBounceIso,
+      outreach_status: i < 3 ? 'bounced' : 'touch1_sent', // 0 bounces in last 24h -> automatic 25% half-open probe
+    })),
+    90
+  );
+  assert.equal(halfOpenCircuit.state, 'half_open_probe');
+  assert.equal(halfOpenCircuit.effectiveDailyCap, 22);
 
   const banditHistory = [
     ...Array.from({ length: 12 }, () => ({ subject_variant: 'a', human_click_count: 0, outreach_status: 'touch1_sent' })),

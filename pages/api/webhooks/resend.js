@@ -23,11 +23,13 @@ import {
     buildSmartReplyDraftForIntent,
     buildTrackedOutreachClickUrl,
     CANONICAL_POSTAL_ADDRESS,
+    classifyAndDraftMultiTurnCloserReply,
     classifyInboundGrowthReplyIntent,
     extractReferredDecisionMakerEmail,
     isAttributableOutreachEmail,
     notifyOwnerOnInboundGrowthReply,
     readColdOutreachOptOut,
+    recordUnifiedGrowthSuppression,
     sendTransactionalEmail,
     upsertScrapedLeadAndEnqueueOutreach,
     verifyEmailDomainMxRecords,
@@ -67,8 +69,10 @@ export {
     classifyClickedEmailSection,
     classifyClickedEmailSection as classifyClickedSection,
     classifyInboundGrowthReplyIntent,
+    classifyAndDraftMultiTurnCloserReply,
     extractReferredDecisionMakerEmail,
     buildSmartReplyDraftForIntent,
+    recordUnifiedGrowthSuppression,
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -378,6 +382,23 @@ export default async function handler(req, res) {
                     if (growthSupErr) void growthSupRows;
                 } catch { /* non-blocking growth suppression mirror */ }
 
+                if (type === 'email.complained' && typeof recordUnifiedGrowthSuppression === 'function') {
+                    await recordUnifiedGrowthSuppression(sb, {
+                        email,
+                        channel: 'resend_complaint',
+                        reason: source,
+                        nowIso,
+                    }).catch(() => null);
+                } else if (typeof recordUnifiedGrowthSuppression === 'function') {
+                    await recordUnifiedGrowthSuppression(sb, {
+                        email,
+                        channel: 'resend_bounce',
+                        reason: source,
+                        isBounce: true,
+                        nowIso,
+                    }).catch(() => null);
+                }
+
                 await incrementGrowthBounceAndQuarantine(sb, email, event, nowIso);
             }
 
@@ -484,7 +505,13 @@ function cleanInboundSnippet(eventData) {
 const CONCIERGE_AUTO_REPLY_INTENTS = new Set([
     'walkthrough',
     'pricing',
+    'pricing_roi',
     'migration',
+    'competitor_bravo_pokeratlas',
+    'small_room_or_charity_budget',
+    'hardware_ipad_tv_compatibility',
+    'call_or_enterprise_request',
+    'trial_ready',
     'charity_gala',
 ]);
 const CONCIERGE_POSTAL_FOOTER = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
@@ -570,7 +597,7 @@ export async function handleInboundGrowthEmailReply(
     }
 
     const queueColsP15 =
-        'id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state, concierge_auto_replied_at, tracking_token, prebuilt_asset_url, demo_url';
+        'id, captured_lead_id, social_lead_id, prospect_email, prospect_phone, venue_id, website_url, organization_name, vertical, city, state, concierge_auto_replied_at, tracking_token, prebuilt_asset_url, demo_url, metadata';
     const queueColsFallback =
         'id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state, tracking_token';
     const selectQueueRows = async (applyFilter) => {
@@ -626,8 +653,19 @@ export async function handleInboundGrowthEmailReply(
         (fromEmail && ownerAlertEmails.includes(fromEmail)) ||
         String(matchedLead?.converted_user_id || '') === OWNER_USER_ID;
 
-    // Phase 13 #13: Plain-English Opt-Out Reply Classifier -> Auto-Unsubscribe Without Paging Owner
+    // Phase 13 #13 + Phase 18 #6b: Plain-English Opt-Out Reply Classifier -> Unified Cross-Channel Suppression
     if (replyIntent === 'unsubscribe') {
+        if (!isProtectedOwner && typeof recordUnifiedGrowthSuppression === 'function') {
+            await recordUnifiedGrowthSuppression(sb, {
+                email: fromEmail || null,
+                phoneE164:
+                    matchedLead?.phone_e164 || matchedQueueRows[0]?.prospect_phone || null,
+                channel: 'inbound_email_reply',
+                reason: 'email_reply_optout',
+                nowIso,
+                env,
+            }).catch(() => null);
+        }
         if (fromEmail && !isProtectedOwner && !isSyntheticDeliverabilityProbeEmail(fromEmail)) {
             await Promise.resolve(
                 sb
@@ -786,12 +824,62 @@ export async function handleInboundGrowthEmailReply(
         primaryQ?.organization_name ||
         matchedLead?.display_name ||
         '';
-    const smartReplyDraft = buildSmartReplyDraftForIntent({
-        intent: replyIntent,
-        organizationName: resolvedOrgName,
-        senderName: matchedLead?.display_name || '',
-        referredEmail,
-    });
+    const existingHistory = Array.isArray(primaryQ?.metadata?.conversation_history)
+        ? primaryQ.metadata.conversation_history
+        : Array.isArray(matchedLead?.tool_config?.conversationHistory)
+            ? matchedLead.tool_config.conversationHistory
+            : [];
+    const closerOutcome =
+        typeof classifyAndDraftMultiTurnCloserReply === 'function'
+            ? classifyAndDraftMultiTurnCloserReply({
+                  text: fullBodyText || snippet,
+                  subject,
+                  channel: 'email',
+                  organizationName: resolvedOrgName,
+                  senderName: matchedLead?.display_name || '',
+                  referredEmail,
+                  existingHistory,
+                  metadata: primaryQ?.metadata || {},
+                  row: primaryQ,
+                  nowIso,
+              })
+            : null;
+    const effectiveIntent = closerOutcome?.intent || replyIntent;
+    const smartReplyDraft =
+        closerOutcome?.replyDraft ||
+        buildSmartReplyDraftForIntent({
+            intent: replyIntent,
+            organizationName: resolvedOrgName,
+            senderName: matchedLead?.display_name || '',
+            referredEmail,
+        });
+    const conversationHistory = closerOutcome?.conversationHistory || existingHistory;
+    const priorAssistantTurns = existingHistory.filter((t) => t?.role === 'assistant').length;
+
+    if (primaryQ?.id && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
+        const prevQMeta =
+            primaryQ.metadata &&
+            typeof primaryQ.metadata === 'object' &&
+            !Array.isArray(primaryQ.metadata)
+                ? primaryQ.metadata
+                : {};
+        const nextQMeta = {
+            ...prevQMeta,
+            conversation_history: conversationHistory,
+            last_closer_intent: effectiveIntent,
+        };
+        primaryQ.metadata = nextQMeta;
+        await Promise.resolve(
+            sb
+                .from('growth_auto_outreach_queue')
+                .update({
+                    metadata: nextQMeta,
+                    updated_at: nowIso,
+                })
+                .eq('id', primaryQ.id)
+                .select('id')
+        ).catch(() => null);
+    }
 
     // Phase 15 #7a: Hands-Free Same-Domain Referral Auto-Queueing
     let autoQueuedReferral = false;
@@ -862,32 +950,40 @@ export async function handleInboundGrowthEmailReply(
         }
     }
 
-    // Phase 15 #7b: 1-Cap Instant Concierge Auto-Responder
+    // Phase 15 #7b + Phase 18 #6a: Stateful Multi-Turn AI Closer Auto-Responder (up to 3 turns per thread)
     let conciergeAutoReplied = false;
+    const canMultiTurnReply =
+        matchedQueueRows.length > 0 &&
+        (matchedQueueRows.every((r) => !r.concierge_auto_replied_at) ||
+            priorAssistantTurns < 3);
     if (
-        CONCIERGE_AUTO_REPLY_INTENTS.has(replyIntent) &&
+        (CONCIERGE_AUTO_REPLY_INTENTS.has(effectiveIntent) ||
+            CONCIERGE_AUTO_REPLY_INTENTS.has(replyIntent)) &&
         !data.bodyUnavailable &&
         !isProtectedOwner &&
         fromEmail &&
         EMAIL_RE.test(fromEmail) &&
         !isSyntheticDeliverabilityProbeEmail(fromEmail) &&
-        matchedQueueRows.length > 0 &&
-        matchedQueueRows.every((r) => !r.concierge_auto_replied_at) &&
+        canMultiTurnReply &&
         typeof readColdOutreachOptOut === 'function' &&
         typeof sendTransactionalEmail === 'function'
     ) {
         const senderOptOut = await readColdOutreachOptOut(sb, fromEmail, null);
         if (senderOptOut === false && primaryQ?.id) {
+            const isFirstTurn = !primaryQ.concierge_auto_replied_at;
+            const claimQuery = sb
+                .from('growth_auto_outreach_queue')
+                .update({
+                    concierge_auto_replied_at: nowIso,
+                    updated_at: nowIso,
+                })
+                .eq('id', primaryQ.id);
+            const scopedClaim =
+                isFirstTurn && typeof claimQuery?.is === 'function'
+                    ? claimQuery.is('concierge_auto_replied_at', null)
+                    : claimQuery;
             const { data: claimedConcierge, error: claimConciergeErr } = await Promise.resolve(
-                sb
-                    .from('growth_auto_outreach_queue')
-                    .update({
-                        concierge_auto_replied_at: nowIso,
-                        updated_at: nowIso,
-                    })
-                    .eq('id', primaryQ.id)
-                    .is('concierge_auto_replied_at', null)
-                    .select('id')
+                scopedClaim.select('id')
             ).catch((e) => ({ data: null, error: e }));
 
             if (!claimConciergeErr && Array.isArray(claimedConcierge) && claimedConcierge.length > 0) {
@@ -944,7 +1040,10 @@ export async function handleInboundGrowthEmailReply(
                     subject: replySubject,
                     html: conciergeHtml,
                     text: conciergeText,
-                    idempotencyKey: `growth-concierge-autoreply-${primaryQ.id}`,
+                    idempotencyKey:
+                        priorAssistantTurns === 0
+                            ? `growth-concierge-autoreply-${primaryQ.id}`
+                            : `growth-concierge-autoreply-${primaryQ.id}-t${priorAssistantTurns + 1}`,
                     ...senderFields,
                     headers: {
                         'List-Unsubscribe': `<${unsubUrl}>`,
@@ -995,17 +1094,20 @@ export async function handleInboundGrowthEmailReply(
             ).catch(() => null);
             alerted = Boolean(direct?.alerted);
         }
-        return {
-            matched: matchedQueueRows.length > 0,
-            intent: replyIntent,
-            referredEmail: referredEmail || null,
-            smartReplyDraft,
-            autoQueuedReferral,
-            conciergeAutoReplied,
-            ownerAlerted: alerted,
-            reason: 'lead_not_found',
-        };
-    }
+            return {
+                matched: matchedQueueRows.length > 0,
+                intent: effectiveIntent,
+                baseIntent: replyIntent,
+                referredEmail: referredEmail || null,
+                smartReplyDraft,
+                conversationHistory,
+                requiresImmediateOwnerAlert: Boolean(closerOutcome?.requiresImmediateOwnerAlert),
+                autoQueuedReferral,
+                conciergeAutoReplied,
+                ownerAlerted: alerted,
+                reason: 'lead_not_found',
+            };
+        }
 
     const existingTc =
         matchedLead.tool_config &&
@@ -1034,10 +1136,13 @@ export async function handleInboundGrowthEmailReply(
     const nextTc = {
         ...existingTc,
         triageStatus: nextTriageStatus,
-        lastReplyIntent: replyIntent,
+        lastReplyIntent: effectiveIntent,
         ...(smartReplyDraft ? { smartReplyDraft } : {}),
         ...(referredEmail ? { referredManagerEmail: referredEmail } : {}),
         ...(conciergeAutoReplied ? { conciergeAutoRepliedAt: nowIso } : {}),
+        ...(Array.isArray(conversationHistory) && conversationHistory.length > 0
+            ? { conversationHistory }
+            : {}),
         inboundEmailReplies: nextReplies,
     };
 
@@ -1062,9 +1167,12 @@ export async function handleInboundGrowthEmailReply(
 
     return {
         matched: true,
-        intent: replyIntent,
+        intent: effectiveIntent,
+        baseIntent: replyIntent,
         referredEmail: referredEmail || null,
         smartReplyDraft,
+        conversationHistory,
+        requiresImmediateOwnerAlert: Boolean(closerOutcome?.requiresImmediateOwnerAlert),
         autoQueuedReferral,
         conciergeAutoReplied,
         leadId: matchedLead.id,

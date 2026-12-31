@@ -618,7 +618,28 @@ const CANONICAL_CRON_JOBS = [
     label: 'live-reminders',
     title: 'Live Reminders Dispatch',
   },
+  {
+    key: 'growth-watchdog',
+    camelKey: 'growthWatchdog',
+    shortKey: 'watchdog',
+    label: 'growth-watchdog',
+    title: 'Growth Deliverability Watchdog',
+  },
 ];
+
+export function formatDeliverabilityCircuitPill(rawCircuit) {
+  const s = String(rawCircuit?.state || 'healthy').trim().toLowerCase();
+  if (s === 'half_open' || s === 'half-open' || s === 'probe') {
+    return { label: 'Half-Open Probe', tone: 'probe', border: '#38bdf8', color: '#38bdf8' };
+  }
+  if (s === 'elevated' || s === 'throttled') {
+    return { label: 'Throttled', tone: 'throttled', border: '#38bdf8', color: '#7dd3fc' };
+  }
+  if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
+    return { label: '24h Cooldown', tone: 'cooldown', border: '#ef4444', color: '#fca5a5' };
+  }
+  return { label: 'Healthy', tone: 'healthy', border: 'rgba(16, 185, 129, 0.5)', color: '#34d399' };
+}
 
 function formatRelativeCronRunTime(rawIso) {
   if (!rawIso) return '';
@@ -765,6 +786,8 @@ function normalizeCronHealthPills(rawCronHealth, isLoading) {
     };
   });
 }
+
+export { normalizeCronHealthPills };
 
 function appendManualOutreachUtms(rawDraft, lead) {
   const baseText = String(rawDraft || '').trim();
@@ -1086,6 +1109,8 @@ export default function AdminGrowthLeadsConsole() {
   const [loading, setLoading] = useState(true);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportingCapturedCsv, setExportingCapturedCsv] = useState(false);
+  const [exportingCrmFormat, setExportingCrmFormat] = useState('');
+  const [multiChannelModeFilter, setMultiChannelModeFilter] = useState('all');
   const [coalescingKey, setCoalescingKey] = useState('');
   const [error, setError] = useState(null);
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -1445,6 +1470,111 @@ export default function AdminGrowthLeadsConsole() {
       setFeedback({
         type: 'error',
         text: err?.message || 'Network Error Exporting Hashed Lookalike Seed CSV.',
+      });
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const resolveActiveCrmExportSegment = () => {
+    if (multiChannelModeFilter === 'phone_only_dialer') return 'phone_only_dialer';
+    if (multiChannelModeFilter === 'trapped_fb_form') return 'trapped_fb_form';
+    if (['poker_clubs', 'charities', 'home_games', 'online_players'].includes(vertical)) {
+      return vertical;
+    }
+    if (activeView === 'auto_outreach') return 'auto_outreach';
+    return 'all';
+  };
+
+  const handleExportSegmentedCrm = async (format = 'csv') => {
+    const cleanFmt = format === 'json' ? 'json' : 'csv';
+    const seg = resolveActiveCrmExportSegment();
+    setExportingCrmFormat(cleanFmt);
+    setFeedback(null);
+    try {
+      const exportUrl = `/api/admin/growth-leads?export=${cleanFmt}&segment=${encodeURIComponent(seg)}`;
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
+        method: 'GET',
+      });
+      if (redirected || !res) return;
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export CRM ${cleanFmt.toUpperCase()} (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const textBody = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const mime =
+          cleanFmt === 'json' ? 'application/json;charset=utf-8;' : 'text/csv;charset=utf-8;';
+        const blob = new Blob([textBody], { type: mime });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `smarter-poker-growth-crm-${seg}.${cleanFmt}`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: `Downloaded Growth CRM ${cleanFmt.toUpperCase()} (${seg}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || `Network Error Exporting Growth CRM ${cleanFmt.toUpperCase()}.`,
+      });
+    } finally {
+      setExportingCrmFormat('');
+    }
+  };
+
+  const handleExportMetaLookalikeSeed = async () => {
+    setExportingCsv(true);
+    setFeedback(null);
+    try {
+      const seedVert = ['poker_clubs', 'charities', 'home_games', 'online_players'].includes(
+        vertical
+      )
+        ? vertical
+        : 'all';
+      const exportUrl = `/api/admin/meta-lookalike-seed?vertical=${encodeURIComponent(seedVert)}`;
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
+        method: 'GET',
+      });
+      if (redirected || !res) return;
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export Meta Lookalike Seed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const csvText = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', `smarter-poker-meta-lookalike-seed-${seedVert}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: `Downloaded Meta & Google Custom Audience Seed (${seedVert}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Exporting Meta Lookalike Seed.',
       });
     } finally {
       setExportingCsv(false);
@@ -3303,9 +3433,38 @@ export default function AdminGrowthLeadsConsole() {
     return { byCapId, byEmail };
   }, [resolvedAutoOutreach.items]);
 
+  const phoneOnlyRoomsList = useMemo(() => {
+    const explicit = Array.isArray(autoOutreachPipeline?.phoneOnlyRooms?.items)
+      ? autoOutreachPipeline.phoneOnlyRooms.items
+      : null;
+    if (explicit) return explicit;
+    return resolvedAutoOutreach.multiChannelRooms.items.filter((room) =>
+      Boolean(String(room?.phone || '').trim())
+    );
+  }, [autoOutreachPipeline, resolvedAutoOutreach.multiChannelRooms.items]);
+
+  const trappedFbFormVenuesList = useMemo(() => {
+    const explicit = Array.isArray(autoOutreachPipeline?.trappedFbFormVenues?.items)
+      ? autoOutreachPipeline.trappedFbFormVenues.items
+      : null;
+    if (explicit) return explicit;
+    return resolvedAutoOutreach.multiChannelRooms.items.filter((room) =>
+      Boolean(
+        String(room?.contactFormUrl || '').trim() ||
+          String(room?.facebookUrl || '').trim() ||
+          String(room?.instagramUrl || '').trim()
+      )
+    );
+  }, [autoOutreachPipeline, resolvedAutoOutreach.multiChannelRooms.items]);
+
   const filteredMultiChannelRooms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = resolvedAutoOutreach.multiChannelRooms.items;
+    const list =
+      multiChannelModeFilter === 'phone_only_dialer'
+        ? phoneOnlyRoomsList
+        : multiChannelModeFilter === 'trapped_fb_form'
+          ? trappedFbFormVenuesList
+          : resolvedAutoOutreach.multiChannelRooms.items;
     if (!q) return list;
     return list.filter((room) => {
       const hay = [
@@ -3321,7 +3480,13 @@ export default function AdminGrowthLeadsConsole() {
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [resolvedAutoOutreach.multiChannelRooms.items, searchQuery]);
+  }, [
+    multiChannelModeFilter,
+    phoneOnlyRoomsList,
+    trappedFbFormVenuesList,
+    resolvedAutoOutreach.multiChannelRooms.items,
+    searchQuery,
+  ]);
 
   const highIntentClickedRows = useMemo(() => {
     return resolvedAutoOutreach.items.filter((r) => {
@@ -3477,10 +3642,40 @@ export default function AdminGrowthLeadsConsole() {
 
             <button
               type="button"
+              onClick={() => void handleExportSegmentedCrm('csv')}
+              disabled={Boolean(exportingCrmFormat)}
+              data-testid="export-crm-csv-btn"
+              style={S.btnPrimary}
+            >
+              {exportingCrmFormat === 'csv' ? 'Exporting CSV...' : 'Export CSV'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportSegmentedCrm('json')}
+              disabled={Boolean(exportingCrmFormat)}
+              data-testid="export-crm-json-btn"
+              style={S.btnSecondary}
+            >
+              {exportingCrmFormat === 'json' ? 'Exporting JSON...' : 'Export JSON'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportMetaLookalikeSeed}
+              disabled={exportingCsv}
+              data-testid="export-meta-lookalike-seed-btn"
+              style={S.btnEmerald}
+            >
+              {exportingCsv ? 'Exporting Seed...' : 'Export Lookalike Seed'}
+            </button>
+
+            <button
+              type="button"
               onClick={handleExportCapturedCsv}
               disabled={exportingCapturedCsv}
               data-testid="export-captured-csv-btn"
-              style={S.btnPrimary}
+              style={S.btnSecondary}
             >
               {exportingCapturedCsv ? 'Exporting Captured CSV...' : 'Export Captured Leads CSV'}
             </button>
@@ -3490,7 +3685,7 @@ export default function AdminGrowthLeadsConsole() {
               onClick={handleExportLookalikeCsv}
               disabled={exportingCsv}
               data-testid="export-lookalike-csv-btn"
-              style={S.btnEmerald}
+              style={S.btnSecondary}
             >
               {exportingCsv ? 'Exporting Hashed CSV...' : 'Export SHA-256 Lookalike CSV'}
             </button>
@@ -4961,40 +5156,39 @@ export default function AdminGrowthLeadsConsole() {
                   </div>
                 </div>
 
-                <div
-                  data-testid="auto-outreach-deliverability-circuit"
-                  style={{
-                    display: 'inline-flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '8px 12px',
-                    background: '#06101e',
-                    border:
-                      resolvedAutoOutreach.deliverabilityCircuit.state === 'tripped'
-                        ? '1px solid #ef4444'
-                        : '1px solid rgba(16, 185, 129, 0.45)',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 900,
-                      color:
-                        resolvedAutoOutreach.deliverabilityCircuit.state === 'tripped'
-                          ? '#fca5a5'
-                          : '#34d399',
-                    }}
-                  >
-                    {`Deliverability Circuit: ${
-                      resolvedAutoOutreach.deliverabilityCircuit.state.charAt(0).toUpperCase() +
-                      resolvedAutoOutreach.deliverabilityCircuit.state.slice(1)
-                    }`}
-                  </span>
-                  <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
-                    {`7d Sent: ${resolvedAutoOutreach.deliverabilityCircuit.sent7d} · 7d Bounced: ${resolvedAutoOutreach.deliverabilityCircuit.bounced7d} (${resolvedAutoOutreach.deliverabilityCircuit.bounceRatePct}%)`}
-                  </span>
-                </div>
+                {(() => {
+                  const circuitPill = formatDeliverabilityCircuitPill(
+                    resolvedAutoOutreach.deliverabilityCircuit
+                  );
+                  return (
+                    <div
+                      data-testid="auto-outreach-deliverability-circuit"
+                      style={{
+                        display: 'inline-flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '8px 12px',
+                        background: '#06101e',
+                        border: `1px solid ${circuitPill.border}`,
+                      }}
+                    >
+                      <span
+                        data-testid="deliverability-circuit-status-pill"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 900,
+                          color: circuitPill.color,
+                        }}
+                      >
+                        {`Deliverability Circuit: ${circuitPill.label}`}
+                      </span>
+                      <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
+                        {`7d Sent: ${resolvedAutoOutreach.deliverabilityCircuit.sent7d} · 7d Bounced: ${resolvedAutoOutreach.deliverabilityCircuit.bounced7d} (${resolvedAutoOutreach.deliverabilityCircuit.bounceRatePct}%)`}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div
@@ -5708,6 +5902,45 @@ export default function AdminGrowthLeadsConsole() {
                 </span>
               </div>
 
+              <div
+                role="group"
+                aria-label="Multi-Channel Dialer And Rescue Filter Pills"
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+              >
+                <button
+                  type="button"
+                  data-testid="filter-multichannel-all"
+                  onClick={() => setMultiChannelModeFilter('all')}
+                  style={multiChannelModeFilter === 'all' ? S.pillActive : S.pill}
+                >
+                  {`All Multi-Channel (${resolvedAutoOutreach.multiChannelRooms.totalCount})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-phone-only-dialer"
+                  onClick={() =>
+                    setMultiChannelModeFilter((prev) =>
+                      prev === 'phone_only_dialer' ? 'all' : 'phone_only_dialer'
+                    )
+                  }
+                  style={multiChannelModeFilter === 'phone_only_dialer' ? S.pillActive : S.pill}
+                >
+                  {`Phone-Only Dialer Queue (${phoneOnlyRoomsList.length})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-fb-contact-rescue"
+                  onClick={() =>
+                    setMultiChannelModeFilter((prev) =>
+                      prev === 'trapped_fb_form' ? 'all' : 'trapped_fb_form'
+                    )
+                  }
+                  style={multiChannelModeFilter === 'trapped_fb_form' ? S.pillActive : S.pill}
+                >
+                  {`FB / Contact-Form Rescue (${trappedFbFormVenuesList.length})`}
+                </button>
+              </div>
+
               {filteredMultiChannelRooms.length === 0 ? (
                 <div style={S.emptyBox}>
                   No Multi-Channel Phone, Social, Or Contact-Form Poker Rooms Match Current Search Filters.
@@ -5842,12 +6075,22 @@ export default function AdminGrowthLeadsConsole() {
                           ) : null}
 
                           {telClean ? (
-                            <a
-                              href={`tel:${telClean}`}
-                              style={S.btnActionLink}
-                            >
-                              {`Call Room (${room.phone})`}
-                            </a>
+                            <>
+                              <a
+                                href={`tel:${telClean}`}
+                                data-testid={`dialer-tel-link-${room.id}`}
+                                style={S.btnActionLink}
+                              >
+                                {`Call Room (${room.phone})`}
+                              </a>
+                              <a
+                                href={`sms:${telClean}?body=${encodeURIComponent(room.pitchCopy || '')}`}
+                                data-testid={`dialer-sms-link-${room.id}`}
+                                style={S.btnActionLink}
+                              >
+                                Send SMS Pitch
+                              </a>
+                            </>
                           ) : null}
                         </div>
                       </article>
