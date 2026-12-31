@@ -2526,7 +2526,7 @@ jobs:
             env:
               PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
               TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
 
           - name: Social Horse Real Name PostgreSQL 17 Contract
             env:

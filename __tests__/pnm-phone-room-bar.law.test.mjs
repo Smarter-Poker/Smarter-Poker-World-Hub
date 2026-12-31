@@ -15,6 +15,7 @@ test('the bar styles reach a Link and keep one row', () => {
   assert.match(bar, /<style jsx global>/);
   assert.match(bar, /grid-auto-flow: column/);
   assert.doesNotMatch(bar, /flex-wrap/);
+  assert.match(bar, /font-size: clamp\(11px, 3\.3vw, 13px\) !important/, 'the label fits its button');
 });
 
 test('the bar takes the footer place when the footer is hidden, and only Explore is the filled nav button', () => {

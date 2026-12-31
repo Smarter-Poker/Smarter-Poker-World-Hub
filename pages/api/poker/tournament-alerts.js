@@ -11,6 +11,7 @@ const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { alertGameMatches, alertOccurrences } from '../../../src/lib/poker-near-me/alertWindow.mjs';
+import { tournamentReminderPlan } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { milesFrom } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 let _supabase = null;
@@ -120,6 +121,55 @@ async function readDigestHistory(db, userId) {
     return { registered, items, ...cooldown };
 }
 
+// One reminder for one dated tournament. The database sends it (see
+// smarter_private.pnm_queue_tournament_reminders); this only records the ask.
+const REMINDER_LIMIT = 50;
+const REMINDER_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const wantsReminder = req => Object.hasOwn(req.query || {}, 'reminder')
+    || (req.method === 'POST' && Object.hasOwn(Object(req.body), 'reminder'));
+async function handleReminder(req, res, db, userId) {
+    const table = () => db.from('pnm_tournament_reminders');
+    const failed = () => res.status(503).json({success:false,error:'Reminder Not Saved. Please Try Again.'});
+    if (req.method === 'GET') {
+        const {data,error} = await table().select('tournament_id').eq('user_id',userId).limit(REMINDER_LIMIT);
+        if (error || !data) return res.status(503).json({success:false,error:'Could Not Load Reminders.'});
+        return res.status(200).json({success:true,account:userId,reminders:data.map(row => row.tournament_id)});
+    }
+    const id = req.method === 'DELETE' ? req.query.reminder : req.body?.reminder;
+    if (typeof id !== 'string' || !REMINDER_ID.test(id)) return res.status(400).json({success:false,error:'Choose A Tournament.'});
+    if (req.method === 'DELETE') {
+        const {error} = await table().delete().eq('user_id',userId).eq('tournament_id',id);
+        return error ? failed() : res.status(200).json({success:true,reminding:false});
+    }
+    if (req.method !== 'POST') return res.status(405).json({success:false,error:'Method Not Allowed'});
+    const [event, held, muted, rooms, device] = await Promise.all([
+        db.from('venue_daily_tournaments')
+            .select('id,venue_id,event_date,start_time,late_registration,timezone')
+            .eq('id',id).eq('is_active',true).or('is_suppressed.is.null,is_suppressed.eq.false').maybeSingle(),
+        table().select('tournament_id').eq('user_id',userId).limit(REMINDER_LIMIT),
+        db.from('notification_preferences').select('mute_all').eq('user_id',userId).limit(1).maybeSingle(),
+        db.from('user_notification_preferences').select('venue_alerts').eq('user_id',userId).limit(1).maybeSingle(),
+        db.from('push_subscriptions').select('id').eq('user_id',userId).eq('is_active',true).limit(1).maybeSingle(),
+    ]);
+    if (event.error || held.error || !held.data || muted.error || rooms.error) return failed();
+    const room = event.data?.venue_id == null ? null : await applyListedRoomFilter(
+        db.from('poker_venues').select('id,timezone')).eq('id',event.data.venue_id).maybeSingle();
+    if (room?.error) return failed();
+    const plan = room?.data && tournamentReminderPlan({...event.data, timezone:room.data.timezone || event.data.timezone}, null);
+    if (!plan) return res.status(409).json({success:false,error:'It Is Too Late To Set This Reminder.'});
+    // The sender drops a reminder for a player who turned these off, so say so now.
+    if (muted.data?.mute_all === true || rooms.data?.venue_alerts === false) {
+        return res.status(409).json({success:false,error:'Room Alerts Are Off In Your Notification Settings.'});
+    }
+    if (!held.data.some(row => row.tournament_id === id)) {
+        if (held.data.length >= REMINDER_LIMIT) return res.status(409).json({success:false,error:'You Already Have ' + REMINDER_LIMIT + ' Reminders.'});
+        const {error} = await table().insert({user_id:userId,tournament_id:id});
+        if (error && error.code !== '23505') return failed();
+    }
+    return res.status(200).json({success:true,reminding:true,sends_at:new Date(plan.due).toISOString(),
+        push:device.error ? null : Boolean(device.data)});
+}
+
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, DELETE, OPTIONS', headers: 'Content-Type, Authorization' })) return;
     res.setHeader('Cache-Control', 'private, no-store');
@@ -140,6 +190,10 @@ try {
       const userId = user.id;
 
       try {
+          // First, and always answered here: a reminder request must never
+          // reach the preference branches below (DELETE there clears them all).
+          if (wantsReminder(req)) return await handleReminder(req, res, getSupabase(), userId);
+
           // GET: Fetch user's alert preferences
           if (req.method === 'GET') {
               if (req.query.history === 'true') {
