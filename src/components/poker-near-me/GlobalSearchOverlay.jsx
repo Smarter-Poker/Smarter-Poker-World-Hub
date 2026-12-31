@@ -1,6 +1,7 @@
 import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { localTours, localEvents, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 /**
  * GlobalSearchOverlay.jsx — v3
  *
@@ -604,7 +605,7 @@ function LogoHolder({ src, icon, text, size = 'result' }) {
   const [failed, setFailed] = useState(false);
   // Guarded here so a caller cannot forget: the tour result used to hand this
   // tour.logo_url raw while its two siblings in this file guarded theirs.
-  src = safeImageUrl(src) || '';
+  src = roomLogo(src);
   if (!src || failed) return null;
   return (
     <span className={`gso-holder gso-holder--${size}`} aria-hidden="true">

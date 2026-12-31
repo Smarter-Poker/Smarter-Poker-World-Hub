@@ -70,7 +70,7 @@ const INLINE_ALLOW = /pnm-sd-allow:\s*\S/;
 
 // painted-controls-v1/icon-*.png is the pictogram set every pnc-icon draws;
 // the chassis (panels, frames, the utility well) is what is retired.
-const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\/(?!icon-[a-z0-9-]+\.png)/g;
+const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\/(?!icon-[a-z0-9-]+\.(?:png|webp))/g;
 export const BASELINE_PATH = 'scripts/ci/pnm-smarterdesign-css-baseline.json';
 
 // ── File discovery ───────────────────────────────────────────────────────

@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useTransition, useRef } from 'react';
 import { resolveVenueTimeZone } from './pnm-utils';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { qualifiedScheduleZone, scheduleCountdown } from '../../lib/poker-near-me/scheduleTemporal.mjs';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
@@ -354,7 +355,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
         <div className="ev-card-logo">
           {safeImageUrl(t.logo_url) ? (
             <img
-              src={safeImageUrl(t.logo_url)}
+              src={roomLogo(t.logo_url)}
               alt={t.venue_name || ''}
               className="ev-logo-img"
               loading="lazy"

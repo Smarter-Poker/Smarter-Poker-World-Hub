@@ -195,7 +195,7 @@
   display: block;
   width: 44px;
   height: 44px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-globe.png') center / contain no-repeat;
+  background: transparent url('/images/pnm-console/painted-controls-v1/icon-globe.webp') center / contain no-repeat;
   animation: pnm-tool-spin 1.1s linear infinite;
 }
 
@@ -1287,7 +1287,7 @@
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center / contain no-repeat;
+  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.webp') center / contain no-repeat;
 }
 
 .near-me-feed .nmf-skel-content {
