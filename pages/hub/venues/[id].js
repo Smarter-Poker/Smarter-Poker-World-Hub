@@ -720,7 +720,9 @@ export async function getServerSideProps({ params, query, req, res }) {
           },
         };
       }
-      if (data && (data.is_suppressed || isHomeGroupVenue(data))) {
+      if (isHomeGroupVenue(data)) {
+        confirmedGone = true;
+      } else if (data && data.is_suppressed) {
         confirmedGone = true;
       } else if (data) {
         // select('*') mirrors the API's own query — an explicit column list

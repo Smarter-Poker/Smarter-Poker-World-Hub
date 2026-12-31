@@ -156,7 +156,7 @@ test('a Home Game group has no public venue row, whoever made it visible', () =>
   for (const shadow of [{ ...row, venue_type: 'home_group' }, { ...row, home_group_id: 'g' }]) {
     assert.equal(isPublicCanonicalVenue(shadow), false); assert.equal(listedRooms.isPublicVenueRecord(shadow), false);
   }
-  assert.match(read('pages/hub/venues/[id].js'), /data\.is_suppressed \|\| isHomeGroupVenue\(data\)/);
+  assert.match(read('pages/hub/venues/[id].js'), /if \(isHomeGroupVenue\(data\)\) \{\s*confirmedGone = true;/);
 });
 
 test('the directory keeps promotion folded: one host call, then closed panels', () => {
