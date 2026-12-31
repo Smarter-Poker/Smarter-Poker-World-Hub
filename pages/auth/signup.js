@@ -1726,12 +1726,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // strips the user to apex, where the verifier is unreadable, and
   // exchangeCodeForSession fails with "code verifier not found".
   const handleOAuthSignIn = async (provider) => {
-    const isActiveSessionBusy = typeof activeSessionBusy !== 'undefined' && Boolean(activeSessionBusy);
-    const currentActiveSession = typeof activeSessionAccount !== 'undefined' ? activeSessionAccount : null;
-    const isSocialProfileStep = typeof socialStep !== 'undefined' && Boolean(socialStep);
-    if (loading || oauthLoading || referralEntry.initializing || isActiveSessionBusy) return;
-    if (currentActiveSession && !isSocialProfileStep) {
-      setError(`You Are Already Signed In As ${currentActiveSession.displayIdentity}. Tap "Continue As ${currentActiveSession.displayIdentity}" Above, Or Sign Out First.`);
+    if (loading || oauthLoading || referralEntry.initializing || (typeof activeSessionBusy !== 'undefined' && activeSessionBusy)) return;
+    if (typeof activeSessionAccount !== 'undefined' && activeSessionAccount && !(typeof socialStep !== 'undefined' && socialStep)) {
+      setError(`You Are Already Signed In As ${activeSessionAccount.displayIdentity}. Tap "Continue As ${activeSessionAccount.displayIdentity}" Above, Or Sign Out First.`);
       if (typeof document !== 'undefined') {
         document.getElementById('signup-active-session-guard')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       }
