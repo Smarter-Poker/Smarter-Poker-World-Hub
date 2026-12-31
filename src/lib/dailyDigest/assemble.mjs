@@ -157,7 +157,8 @@ async function loadOutreachSending(sb) {
             .eq('cron_name', 'growth-lead-harvester').maybeSingle();
         const cap = data?.metadata?.outreachDailyCap;
         return error || !Number.isFinite(cap) ? null
-            : { cap, sent: Number(data.metadata.outreachSentLast24h) || 0, held: data.metadata.claimInvitationsHeld || null };
+            : { cap, sent: Number(data.metadata.outreachSentLast24h) || 0, held: data.metadata.claimInvitationsHeld || null,
+                replies: data.metadata.replyPath || null };
     } catch { return null; }
 }
 
