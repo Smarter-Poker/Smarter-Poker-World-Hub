@@ -9,13 +9,16 @@ import { locationProblem } from './memberPrivacy.mjs';
 const MAX_BYTES = 512 * 1024;
 const media = {
   json: ['application/json', 'application/ld+json'],
-  text: ['text/plain'],
+  // An iCalendar feed is registered as text and recognized by its first line.
+  text: ['text/plain', 'text/calendar'],
   html: ['text/html'],
 };
 
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
-      || /[\s\\?#@]/.test(url) || locationProblem(url)) throw Error('Invalid Source URL');
+      // The one permitted query is the export switch WordPress calendars use.
+      // It is a constant, so no token, filter or address can travel in it.
+      || /[\s\\?#@]/.test(url.replace(/\?ical=1$/, '')) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');

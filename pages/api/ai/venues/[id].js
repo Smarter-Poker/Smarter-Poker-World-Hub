@@ -45,7 +45,11 @@ export default async function handler(req, res) {
     const isNumeric = /^\d+$/.test(String(id).trim());
     let query = getSupabase()
       .from('poker_venues')
-      .select('id, name, venue_type, city, state, address, phone, poker_tables, about, website, logo_url, source, data_quality');
+      .select('id, name, venue_type, city, state, address, phone, poker_tables, about, website, logo_url, source, data_quality')
+      // Published rows only, and never a Home Game group's Club Commander row: the group's own page decides who sees it.
+      .eq('is_active', true)
+      .eq('is_suppressed', false)
+      .is('home_group_id', null);
 
     if (isNumeric) {
       query = query.eq('id', parseInt(id, 10));

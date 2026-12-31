@@ -35,13 +35,14 @@ const CASINO = {
 
 /** Records what the route asked PostgREST for, and answers with fixed rows. */
 function recordingDb(rows) {
-  const asked = { table: null, select: null, or: [], ilike: [], eq: [] };
+  const asked = { table: null, select: null, or: [], ilike: [], eq: [], is: [] };
   const q = {
     select(columns) { asked.select = columns; return q; },
     order: () => q,
     limit: () => q,
     ilike(column, pattern) { asked.ilike.push([column, pattern]); return q; },
     or(expression) { asked.or.push(expression); return q; },
+    is(column, value) { asked.is.push([column, value]); return q; },
     eq(column, value) { asked.eq.push([column, value]); return q; },
     maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     then(resolve, reject) { return Promise.resolve({ data: rows, error: null }).then(resolve, reject); },
@@ -131,4 +132,14 @@ test('the search-term rule itself', () => {
   assert.equal(postgrestInput.searchTerm('x'.repeat(200)).length, 80);
   assert.equal(postgrestInput.isUuid('11111111-1111-4111-8111-111111111111'), true);
   assert.equal(postgrestInput.isUuid('11111111-1111-4111-8111-111111111111),status.eq.accepted'), false);
+});
+
+// 2026-12-30: both routes answered every poker_venues row, so a suppressed room and the
+// Club Commander row of a Home Game group (still there after the group goes private) were public.
+test('neither venue route asks for a retired, suppressed or Home Game group row', async () => {
+  for (const [route, query] of [['pages/api/ai/venues/index.js', {}], ['pages/api/ai/venues/[id].js', { id: '12' }]]) {
+    const { asked } = await call(route, query, [CASINO]);
+    for (const [column, value] of [['is_active', true], ['is_suppressed', false]]) assert.ok(asked.eq.some(([c, v]) => c === column && v === value), `${route} ${column}`);
+    assert.deepEqual(asked.is, [['home_group_id', null]], route);
+  }
 });

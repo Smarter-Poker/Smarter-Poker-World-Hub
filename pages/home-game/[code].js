@@ -775,19 +775,24 @@ export default function HomeGamePage() {
               </div>
 
               {/* Quick Stats */}
-              <div className="mt-4 grid grid-cols-3 gap-4">
+              <div className="mt-4 grid grid-flow-col auto-cols-fr gap-4">
                 <div className="text-center p-3 bg-[#F9FAFB] rounded-lg">
                   <p className="text-2xl font-bold text-[#1F2937]">{group.member_count}</p>
                   <p className="text-xs text-[#6B7280]">Members</p>
                 </div>
-                <div className="text-center p-3 bg-[#F9FAFB] rounded-lg">
-                  <p className="text-2xl font-bold text-[#1F2937]">{group.games_hosted || 0}</p>
-                  <p className="text-xs text-[#6B7280]">Games Hosted</p>
-                </div>
-                <div className="text-center p-3 bg-[#F9FAFB] rounded-lg">
-                  <p className="text-2xl font-bold text-[#1F2937]">{stats?.games_last_90_days || 0}</p>
-                  <p className="text-xs text-[#6B7280]">Last 90 Days</p>
-                </div>
+                {/* Only games with a checked-in player or a started table; none says nothing. */}
+                {group.games_hosted > 0 && (
+                  <div className="text-center p-3 bg-[#F9FAFB] rounded-lg">
+                    <p className="text-2xl font-bold text-[#1F2937]">{group.games_hosted}</p>
+                    <p className="text-xs text-[#6B7280]">{group.games_hosted === 1 ? 'Game' : 'Games'} Hosted</p>
+                  </div>
+                )}
+                {stats?.games_last_90_days > 0 && (
+                  <div className="text-center p-3 bg-[#F9FAFB] rounded-lg">
+                    <p className="text-2xl font-bold text-[#1F2937]">{stats.games_last_90_days}</p>
+                    <p className="text-xs text-[#6B7280]">Last 90 Days</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -978,10 +983,12 @@ export default function HomeGamePage() {
                         <Users className="w-4 h-4" />
                         {group.member_count} Members
                       </p>
-                      <p className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
-                        {group.games_hosted || 0} Games Hosted
-                      </p>
+                      {group.games_hosted > 0 && (
+                        <p className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          {group.games_hosted} {group.games_hosted === 1 ? 'Game' : 'Games'} Hosted
+                        </p>
+                      )}
                       <p className="flex items-center gap-2">
                         {group.is_private ? (
                           <>

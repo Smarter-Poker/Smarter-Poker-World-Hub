@@ -60,6 +60,13 @@ export function isExcludedVenueId(id) {
   return EXCLUDED_VENUE_IDS.some((excluded) => excluded === numeric || String(excluded) === String(id));
 }
 
+// fn_home_group_sync_venue gives a Home Game group a poker_venues row for Club Commander
+// and writes it visible, and nothing hides it when the host makes the group private. The
+// group has its own page, which checks that on every request, so its venue row is never public.
+export function isHomeGroupVenue(venue) {
+  return venue?.home_group_id != null || String(venue?.venue_type || '').trim().toLowerCase() === 'home_group';
+}
+
 /** venue_type values that are events or private games, not poker rooms. */
 export const NON_ROOM_VENUE_TYPES = Object.freeze(['series', 'tour', 'home_game']);
 export const NON_ROOM_VENUE_TYPES_SQL = '(series,tour,home_game)';
@@ -87,6 +94,7 @@ export function applyPublicVenueFilter(query) {
   for (const id of EXCLUDED_VENUE_IDS) q = q.neq('id', id);
   return q
     .is('canonical_venue_id', null)
+    .is('home_group_id', null)
     .or(VERIFIED_OR_NOT_SELF_REGISTERED_OR);
 }
 
@@ -106,7 +114,7 @@ export function isPublicVenueRecord(venue) {
   if (!venue || venue.is_active !== true) return false;
   if (venue.is_suppressed === true) return false;
   if (isExcludedVenueId(venue.id)) return false;
-  if (venue.canonical_venue_id != null) return false;
+  if (venue.canonical_venue_id != null || isHomeGroupVenue(venue)) return false;
   return !isUnverifiedSelfRegistration(venue);
 }
 

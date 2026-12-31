@@ -77,7 +77,7 @@ const PARTNER_FAQS = [
   },
   {
     q: 'What Does Club Commander Home Game Software Include Compared To Free Listings?',
-    a: 'Listing A Game In The Smarter.Poker Home Games Directory Is Free For Hosts And Players With Zero Rake. Club Commander Home Game Software ($49 A Month After A $1 First Month) Adds Pro Cardroom Operations Including Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, Season Point Leaderboards, And Multi-Table League Management.',
+    a: 'Listing A Game In The Smarter.Poker Home Games Directory Is Free For Hosts And Players. Smarter.Poker Takes No Rake. Club Commander Home Game Software ($49 A Month After A $1 First Month) Adds Pro Cardroom Operations Including Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, Season Point Leaderboards, And Multi-Table League Management.',
   },
   {
     q: 'Do Hosts Reveal Their Street Address When Partnering Or Listing A Game?',
@@ -527,7 +527,7 @@ export default function HomeGamesPartnersPage() {
               {
                 id: 'share-discord',
                 title: 'Discord & Reddit Announcement',
-                text: `**${safeName} - Weekly Poker Night** | Friendly Zero-Rake Table. Check Stakes, Blind Clock & Request A Seat Free: https://smarter.poker/hub/home-games (Powered By Club Commander: https://smarter.poker/club-commander/home-game-and-league-software)`,
+                text: `**${safeName} - Weekly Poker Night** | Check Stakes, Blind Clock & Request A Seat Free: https://smarter.poker/hub/home-games (Powered By Club Commander: https://smarter.poker/club-commander/home-game-and-league-software)`,
               },
             ].map((tpl) => (
               <div key={tpl.id} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: 14 }}>

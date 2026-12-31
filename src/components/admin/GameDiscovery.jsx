@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { adminFetch, buildAdminMfaHref } from '../../lib/admin/adminClientFetch';
 
+import { STARTER_SOURCES } from '../../lib/home-games/starterSources.mjs';
 import { metros, intents } from '../../lib/home-games/metroSearch.mjs';
 
 const back = '/admin/venue-reports#discovery';
@@ -126,7 +127,7 @@ export default function GameDiscovery() {
   const beside = (id) => id === target && feedback;
   function review(place, url) {
     registry.current?.reset();
-    setCandidate({ ...place, url, format: 'html' });
+    setCandidate({ ...place, url, format: /\.ics$|\?ical=1$/.test(url) ? 'text' : 'html' });
     setNote('Review Area, Format And Permission Before Registering');
     registry.current?.scrollIntoView({ block: 'start' });
   }
@@ -279,7 +280,7 @@ export default function GameDiscovery() {
             <select name="format" defaultValue={candidate?.format || 'json'}>
               <option value="json">JSON</option>
               <option value="html">HTML</option>
-              <option value="text">Text</option>
+              <option value="text">Text Or ICS Calendar</option>
             </select>
           </label>
           <label>
@@ -290,6 +291,25 @@ export default function GameDiscovery() {
       </form>
       {data && (
         <>
+          <h3>Starter Sources</h3>
+          <p>Public Calendars Organizers Publish Themselves. A Registered Source Is Previewed And Every Listing Is Reviewed Before Players See It.</p>
+          {STARTER_SOURCES.map(({ organizer, evidence, venue, ...source }) => (
+            <article key={source.url}>
+              <strong>{organizer} · {source.city}, {source.state}</strong>
+              <p>{evidence}</p>
+              <p>{source.permission}</p>
+              <p><a href={source.url} rel="noopener noreferrer nofollow" target="_blank">{source.url}</a></p>
+              {data.sources.some((s) => s.url === source.url) ? <p>Registered</p> : (
+                <button type="button" disabled={busy} onClick={() => {
+                  if (window.confirm('Register ' + organizer + '? No Written Permission Is On File. Confirm Collection And Republication Are Authorized For This Area.')) {
+                    run({ ...source, action: 'add', authorized: true }, 0);
+                  }
+                }}>
+                  Register {organizer}
+                </button>
+              )}
+            </article>
+          ))}
           <GameDiscoveryMetrics metrics={data.metrics} />
           <h3>Player Suggestions {data.suggestions && '(' + data.suggestions.length + ')'}</h3>
           {!data.suggestions && <p>Suggestions Unavailable</p>}

@@ -40,10 +40,10 @@ const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 const HOST = 'host'; const ANN = 'ann'; const BOB = 'bob';
-function world({ blocked = [], failBlocks = false, fail = [], settings = null, privateGroup = false, paused = false, reviews = [], games = [], rsvps = [], tables = [] } = {}) {
+function world({ blocked = [], failBlocks = false, fail = [], settings = null, privateGroup = false, paused = false, reviews = [], games = [], rsvps = [], tables = [], group: over = {} } = {}) {
   const group = { id: 'g1', owner_id: HOST, name: 'Friday Game', is_active: true, is_private: privateGroup, city: 'Joliet', state: 'IL',
     timezone: 'America/Chicago', member_count: 5, settings, created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(),
-    profiles: { id: HOST, display_name: 'Lee' } };
+    profiles: { id: HOST, display_name: 'Lee' }, ...over };
   const rows = {
     commander_home_groups: [group],
     social_pages: [{ id: 'p1', slug: 'friday-game', name: 'Friday Game', page_type: 'home_game', is_public: true, linked_entity_type: 'home_group',
@@ -281,13 +281,13 @@ test('only games with proof count as run, and games the clock closed count as ne
   const w = world({ games: [...completed, ...past(1, 'cancelled', 40), { id: 'soon', group_id: 'g1', status: 'cancelled', scheduled_date: day(5) },
     { id: 'old', group_id: 'g1', status: 'cancelled', scheduled_date: day(-500) }],
     rsvps: [...proof, { id: 'never', game_id: completed[10].id, checked_in_at: null }], tables });
-  assert.deepEqual((await reliability.readHostReliability(w.db, ['g1'])).get('g1'), { ran: 10, scheduled: 11 });
+  assert.deepEqual((await reliability.readHostHistory(w.db, ['g1'])).get('g1').reliability, { ran: 10, scheduled: 11 });
 });
 
 test('below five known games nothing is said, on the listing or the page', async () => {
   const unproven = world({ games: past(20, 'completed') });
-  assert.equal((await reliability.readHostReliability(unproven.db, ['g1'])).size, 0);
-  assert.equal((await reliability.readHostReliability(world({ games: past(4, 'cancelled') }).db, ['g1'])).size, 0);
+  assert.deepEqual((await reliability.readHostHistory(unproven.db, ['g1'])).get('g1'), { hosted: 0, recent: 0, reliability: null });
+  assert.equal((await reliability.readHostHistory(world({ games: past(4, 'cancelled') }).db, ['g1'])).get('g1').reliability, null);
   const Chip = component('src/components/home-games/HostReliabilityChip.jsx').default;
   const html = (value) => renderToStaticMarkup(React.createElement(Chip, { reliability: value }));
   assert.match(html({ ran: 11, scheduled: 12 }), /Ran 11 Of 12 Scheduled Games/);
@@ -295,7 +295,7 @@ test('below five known games nothing is said, on the listing or the page', async
 });
 
 test('a host is never judged on cancellations while played games go unrecorded', async () => {
-  const say = async (options) => (await reliability.readHostReliability(world(options).db, ['g1'])).get('g1') || null;
+  const say = async (options) => (await reliability.readHostHistory(world(options).db, ['g1'])).get('g1').reliability;
   const seen = (games) => games.map((g) => ({ id: 'r' + g.id, game_id: g.id, checked_in_at: 'x' }));
   // The live listing that read "Ran 0 Of 6" beside "25 Hosted".
   assert.equal(await say({ games: [...past(3, 'completed'), ...past(6, 'cancelled', 40)] }), null);
@@ -315,6 +315,20 @@ test('discovery and the page answer the same record, and a history that cannot b
   assert.deepEqual((await call(SLUG, w(), { query: page })).body.data.host_reliability, { ran: 5, scheduled: 6 });
   const broken = await call(DISCOVER, world({ games, rsvps, fail: ['commander_home_game_tables'] }));
   assert.equal(broken.statusCode, 200); assert.equal(broken.body.groups[0].host_reliability, null);
+});
+
+test('Games Hosted counts only games with a checked-in player or a started table, all time, and never the counter', async () => {
+  const games = [...past(3, 'completed'), ...past(2, 'completed', 500), ...past(6, 'cancelled', 40)];
+  const w = (over = {}) => world({ games, group: { games_hosted: 25, club_code: 'FRIDAY' }, ...over });
+  const seen = { rsvps: [{ id: 'r', game_id: games[0].id, checked_in_at: 'x' }], tables: [{ id: 't', game_id: games[3].id, started_at: 'x' }] };
+  const CODE = 'pages/api/public/home-game/[code].js';
+  const said = async (over) => [(await call(DISCOVER, w(over))).body.groups[0].games_hosted,
+    (await call(SLUG, w(over), { query: page })).body.data.group.games_hosted];
+  assert.deepEqual(await said({}), [0, 0], 'a counter of 25 with nothing proven is not 25');
+  assert.deepEqual(await said(seen), [2, 2], 'one check-in this month and one table started last year');
+  assert.deepEqual(await said({ ...seen, fail: ['commander_home_game_tables'] }), [null, null], 'unread is unknown, never the counter');
+  const { group, stats } = (await call(CODE, w(seen), { query: { code: 'FRIDAY' }, imports: { publicOrigin: { canonicalPublicUrl: (path) => path } } })).body.data;
+  assert.deepEqual([group.games_hosted, stats.total_games_hosted, stats.games_last_90_days], [2, 2, 1]);
 });
 
 // ── 5. The embedded schedule ────────────────────────────────────────────────
