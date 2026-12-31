@@ -123,6 +123,9 @@ test('every version names all three rewards, and the next charge', () => {
     assert.ok(copy.message.includes(VIP_SIGNUP_PROMO_COPY.renewalDisclosure) && mail.html.includes(VIP_SIGNUP_PROMO_COPY.renewalDisclosure));
     assert.ok(copy.body.length <= 500 && copy.title.length <= 120, 'the notice is not cut');
     for (const [, file] of mail.html.matchAll(/smarter\.poker\/images\/email\/([\w.-]+)/g)) assert.ok(existsSync(new URL(`../public/images/email/${file}`, import.meta.url)), file);
+    // Dan, 2026-12-31: "DON'T WE HAVE EXISTING $1 VIP ART WORK?" The VIP page's art, not another offer's.
+    assert.match(mail.html, /vip-pass-hero\.jpg/);
+    assert.doesNotMatch(mail.html, /first-deposit-hero|low-chips-hero/);
     assert.doesNotMatch(vipNudgeCopy('Player1a2b3c4d').message, /Player1a2b/);
 });
 

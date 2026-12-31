@@ -56,7 +56,7 @@ export function vipNudgeCopy(username) {
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** The look of the low chips notice (lowChipsEmail.mjs). The gate adds the player's own unsubscribe link. */
+/** The frame of the low chips notice (lowChipsEmail.mjs) with the VIP page's own art (smarterdesign/vip-collection.webp). The gate adds the player's own unsubscribe link. */
 export function vipNudgeEmail(username, { site = SITE } = {}) {
     const copy = vipNudgeCopy(username);
     const url = `${site}${vipLink('email')}`;
@@ -64,7 +64,7 @@ export function vipNudgeEmail(username, { site = SITE } = {}) {
     const F = 'font-family:Helvetica,Arial,sans-serif;';
     const pill = `color:#ffffff;${F}font-size:18px;line-height:58px;font-weight:bold;text-align:center;`;
     const help = `Questions? Text Our Customer Service Number At ${SUPPORT_LINE}.`;
-    const prize = (big, small) => `<td align="center" width="33%" style="padding:16px 4px;"><div style="${F}font-size:32px;line-height:38px;font-weight:bold;color:#ffffff;">${big}</div><div style="${F}font-size:13px;line-height:18px;color:#9fb0c4;">${small}</div></td>`;
+    const prize = (big, small, file) => `<td align="center" width="33%" style="padding:14px 4px;"><img src="${art}${file}" width="150" alt="" border="0" style="display:block;width:100%;max-width:150px;height:auto;border:0;border-radius:10px;margin:0 auto 6px;"><div style="${F}font-size:32px;line-height:38px;font-weight:bold;color:#ffffff;">${big}</div><div style="${F}font-size:13px;line-height:18px;color:#9fb0c4;">${small}</div></td>`;
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(copy.subject)}</title></head>
@@ -73,11 +73,11 @@ export function vipNudgeEmail(username, { site = SITE } = {}) {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#121a24" style="max-width:600px;width:100%;background:#121a24;background-image:linear-gradient(180deg,#263140 0%,#121a24 34%,#0a0e14 100%);border:1px solid #38465a;border-top:1px solid #9fb0c4;border-bottom:1px solid #04060a;border-radius:18px;">
 <tr><td height="3" style="font-size:0;line-height:0;background:#2f8dea;background-image:linear-gradient(90deg,#121a24 0%,#2f8dea 28%,#d9f1ff 50%,#2f8dea 72%,#121a24 100%);border-radius:18px 18px 0 0;">&nbsp;</td></tr>
 <tr><td align="center" style="padding:24px 24px 14px;"><img src="${art}smarter-poker-logo.png" width="150" alt="Smarter.Poker" border="0" style="display:block;width:150px;height:auto;border:0;color:#ffffff;${F}font-size:22px;font-weight:bold;"></td></tr>
-<tr><td align="center" style="padding:0 1px;"><img src="${art}first-deposit-hero.jpg" width="598" alt="" border="0" style="display:block;width:100%;max-width:598px;height:auto;border:0;"></td></tr>
+<tr><td align="center" style="padding:0 1px;"><img src="${art}vip-pass-hero.jpg" width="598" alt="" border="0" style="display:block;width:100%;max-width:598px;height:auto;border:0;"></td></tr>
 <tr><td align="center" style="padding:12px 24px 4px;${F}font-size:28px;line-height:34px;font-weight:bold;color:#ffffff;">${esc(VIP_SIGNUP_PROMO_COPY.offerTitle)}</td></tr>
 <tr><td align="center" style="padding:4px 34px 18px;${F}font-size:15px;line-height:23px;color:#b4c0ce;">${esc(copy.lead)}</td></tr>
 <tr><td style="padding:0 22px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1017" style="background:#0b1017;background-image:linear-gradient(180deg,#05080c 0%,#0f1620 60%,#1a2431 100%);border:1px solid #2c3949;border-top:1px solid #04060a;border-bottom:1px solid #7c8ea3;border-radius:14px;">
-<tr>${prize(chips, 'Chips')}${prize(diamonds, 'Diamonds')}${prize('1', 'Month Of VIP')}</tr></table></td></tr>
+<tr>${prize(chips, 'Chips', 'vip-reward-chips.jpg')}${prize(diamonds, 'Diamonds', 'vip-reward-diamonds.jpg')}${prize('1', 'Month Of VIP', 'vip-reward-month.jpg')}</tr></table></td></tr>
 <tr><td align="center" style="padding:4px 12px 14px;"><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background:#1767c4;border-radius:29px;box-shadow:0 0 22px rgba(64,160,255,.55);"><a href="${esc(url)}" style="display:block;text-decoration:none;${pill}"><img src="${art}btn-join-vip.png" width="300" height="58" alt="${esc(VIP_SIGNUP_PROMO_COPY.offerCta)}" border="0" style="display:block;width:300px;height:58px;border:0;outline:none;${pill}"></a></td></tr></table></td></tr>
 <tr><td align="center" style="padding:4px 34px 8px;${F}font-size:14px;line-height:22px;color:#b4c0ce;">${esc(TERMS)}</td></tr>
 <tr><td align="center" style="padding:0 34px 18px;${F}font-size:13px;line-height:20px;color:#8493a5;">${esc(VIP_SIGNUP_PROMO_COPY.offerChipsNote)}</td></tr>
