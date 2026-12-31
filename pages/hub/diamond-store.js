@@ -2074,7 +2074,6 @@ export default function DiamondStorePage({
     let commerceIntent = null;
     let checkoutRequestId = null;
     setBusyPackageId(pkg.id);
-    let shouldLookupOpenCheckout = false;
     setStoreProcessing(true);
     try {
       // Refresh immediately before payment. If an operator repriced,
