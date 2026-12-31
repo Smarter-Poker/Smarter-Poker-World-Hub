@@ -13,7 +13,6 @@ import { serviceRoleKeyOrNull } from '../../../../src/lib/server/serviceRoleKey'
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
-import { handleCommanderLinkClick } from '../../../../src/lib/commander/openClubCommander';
 import { stateCodeToName, stateCodeToSlug, US_STATES_BY_CODE,
   isGroupPubliclyVisible,
 } from '../../../../src/lib/home-games/locationUtils';
@@ -233,7 +232,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                   name: 'What Does A Poker Home Game On Smarter.Poker Cost?',
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: 'Browsing And Requesting A Seat Are Free For Players. Listing A Home Game Costs The Host $1 A Month For 3 Months, Then $29 A Month. Smarter.Poker Takes No Rake And Handles No Money.',
+                    text: 'Nothing. Browsing, Requesting A Seat And Listing A Home Game Are Free For Players And Hosts. Smarter.Poker Takes No Rake And Handles No Money.',
                   },
                 },
                 {
@@ -241,7 +240,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                   name: 'What Software Can Home Game Hosts And Poker Leagues Use?',
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: 'Hosts Can Use Smarter.Poker Free Browser Tools (Blind Clock, Chip Calculator, Side Pot Calculator) Or Upgrade Recurring Leagues To Club Commander Home Game Software Starting At $29 A Month After 3 Months At $1 A Month.',
+                    text: 'Hosts Can Use Smarter.Poker Free Browser Tools (Blind Clock, Chip Calculator, Side Pot Calculator) Or Upgrade Recurring Leagues To Club Commander Home Game Software At No Cost.',
                   },
                 },
               ],
@@ -327,8 +326,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                 Casino Poker Rooms By State →
               </Link>
               <Link
-                href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host Your Own →
@@ -405,8 +403,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                 <p className="text-[#94A3B8]">
                   No Public Home Games Have Been Listed Yet.{' '}
                   <Link
-                    href="https://commander.smarter.poker/commander/register?tier=home_game"
-                    onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game')}
+                    href="/hub/commander/home-games/create?from=club_commander"
                     className="text-[#86DAFF] underline hover:text-white"
                   >
                     Be The First To Host One
@@ -429,8 +426,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
             <p className="text-[#94A3B8]">
               If You Run A Home Game And Want To Attract New Players, Listing Is{' '}
               <Link
-                href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="text-[#86DAFF] underline hover:text-white"
               >100% Free</Link>.
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
@@ -451,7 +447,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
             canonicalPath="/hub/home-games/in"
             title={pageTitle}
             slug="by-state"
-            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Poker Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

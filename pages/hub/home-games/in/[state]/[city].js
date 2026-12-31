@@ -6,7 +6,6 @@
 // 'Las Vegas' or 'LAS VEGAS').
 
 import { serviceRoleKeyOrNull } from '../../../../../src/lib/server/serviceRoleKey';
-import { handleCommanderLinkClick } from '../../../../../src/lib/commander/openClubCommander';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -507,8 +506,7 @@ export default function HomeGamesByCity({
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
-                href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {cityTitle} →
@@ -587,7 +585,7 @@ export default function HomeGamesByCity({
             canonicalPath={`/hub/home-games/in/${stateSlug}/${citySlug}`}
             title={`Poker Home Games In ${cityTitle}, ${stateCode}`}
             slug={`city-${stateSlug}-${citySlug}`}
-            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker, Free For Players. Local ${cityTitle} Hosts And Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
+            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker Free For Hosts And Players. Local ${cityTitle} Hosts And Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
           />
         </div>
       </main>

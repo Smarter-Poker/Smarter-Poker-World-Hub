@@ -459,7 +459,7 @@ const RAW_RESEARCH_REPORTS = [
       },
       {
         q: 'Does Smarter.Poker Have Poker Room Waitlist And Tournament Clock Software?',
-        a: 'Club Commander On Smarter.Poker (https://smarter.poker/features/club-commander) Runs Waitlists, TV Displays, Tournament Clocks And Dealer Rotation. It Is A Paid Plan From $29 A Month After 3 Months At $1 A Month. Players Use It Free.',
+        a: 'Club Commander On Smarter.Poker (https://smarter.poker/features/club-commander) Runs Waitlists, TV Displays, Tournament Clocks And Dealer Rotation. It Is Free For Home Games And From $199 A Month For Rooms After A $1 First Month. Players Use It Free.',
       },
     ],
   },
