@@ -65,7 +65,7 @@ async function withEnv(values, run) {
   try { return await run(); } finally { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 }
 const send = (db, sent = [], referenceDate = new Date(NOW)) => withEnv({ RESEND_BULK_API_KEY: 're_bulk', CRON_SECRET: 'fixture', GROWTH_CAPTURE_SECRET: 'fixture-secret-1234567' }, async () => ({ sent,
-  result: await lifecycle.runAutonomousLeadOutreachAndFollowups(db, { referenceDate, verifyMxImpl: async () => ({ valid: true }),
+  result: await lifecycle.runAutonomousLeadOutreachAndFollowups(db, { approval: () => true, referenceDate, verifyMxImpl: async () => ({ valid: true }),
     fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ id: 'm' + sent.length }); } }) }));
 
 test('only nearby venues with an address on their own website are invited, three a day, once ever', async () => {

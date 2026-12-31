@@ -17,7 +17,7 @@ const signup = {
 };
 const renewal = {
   paid_at: '2025-01-30T12:00:00Z', amount_paid_cents: 2000, status: 'awarded',
-  chips: 20, diamonds: 500, reversed_at: null,
+  chips: 25, diamonds: 500, reversed_at: null,
 };
 const now = new Date('2025-02-28T12:00:00Z');
 function fixture(overrides = {}) {
@@ -62,7 +62,7 @@ test('authenticated Manage alone requests bounded account history and hides prov
   assert.deepEqual(result.usage, [{ label: 'Time Bank Seconds', count: 15 }]);
   assert.deepEqual(result.events.map(row => row.kind), ['Switched To Yearly', 'Renewal', 'Membership Record Created', 'Signup']);
   assert.deepEqual(result.events.filter(row => row.cents).map(row => [row.cents, row.chips, row.diamonds]),
-    [[2000, 20, 500], [100, 25, 500]]);
+    [[2000, 25, 500], [100, 25, 500]]);
   assert.doesNotMatch(JSON.stringify(result), /PRIVATE|owner/);
   assert.equal(db.calls.length, 5);
   for (const call of db.calls) {
@@ -146,7 +146,7 @@ test('notice copy is based on actual settlements and respects a scheduled cancel
   });
   assert.match(notice.message, /500 Diamonds Posted. Promo Chips Were Not Added/);
   assert.match(notice.email.text, /Will Not Renew/);
-  assert.doesNotMatch(notice.email.text, /Next Renewal Is Scheduled|20 Promo Chips/);
+  assert.doesNotMatch(notice.email.text, /Next Renewal Is Scheduled|25 Promo Chips/);
   assert.equal(notice.data.renewal_promo_chips, 0);
 });
 test('concurrent duplicate delivery uses the same notification primary key and one email', async () => {
@@ -343,22 +343,22 @@ test('Check Missing Rewards only verifies the signed-in account and confirms an 
     broadcastSync: channel => signals.push(channel),
     window: { dispatchEvent: e => signals.push(e.type) },
     CustomEvent: class { constructor(type) { this.type = type; } },
-    VIP_SIGNUP_PROMO: { chips: 25, diamonds: 500, renewalChips: 20, renewalDiamonds: 500 },
+    VIP_SIGNUP_PROMO: { chips: 25, diamonds: 500, renewalChips: 25, renewalDiamonds: 500 },
   };
   const check = Function(...Object.keys(scope), source + '\nreturn checkRewards;')(...Object.values(scope));
-  const valid = { success: true, accountId, status: 'verified', kind: 'renewal', chips: 20, diamonds: 500 };
+  const valid = { success: true, accountId, status: 'verified', kind: 'renewal', chips: 25, diamonds: 500 };
   result = valid;
   await Promise.all([check(), check()]);
   assert.deepEqual(requests, [['/api/store/check-vip-rewards','POST',{ action: 'check_current_rewards', accountId }]]);
   assert.equal(action.status, 'success');
-  assert.match(action.message, /20 Promo Chips And 500 Diamonds/);
+  assert.match(action.message, /25 Promo Chips And 500 Diamonds/);
   for (const signal of ['history', 'vip-status-changed', 'diamond-balance-refresh', 'smarter_poker_vip_sync', 'smarter_poker_diamond_sync']) {
     assert.equal(signals.filter(s => s === signal).length, 1, signal);
   }
   result = { ...valid, kind: 'signup', chips: 25 };
   await check();
   assert.match(action.message, /25 Promo Chips And 500 Diamonds/);
-  for (const change of [{accountId:'other'}, {kind:'signup'}, {chips:19}, {diamonds:1000}, {status:'pending'},
+  for (const change of [{accountId:'other'}, {kind:'gift'}, {chips:19}, {chips:20}, {diamonds:1000}, {status:'pending'},
     {status:'reversed'}, {status:'unavailable'}, {status:'unknown'}, {success:false}, {ok:false}, new Error('offline')]) {
     result = change instanceof Error ? change : { ...valid, ...change };
     await check();

@@ -3,6 +3,7 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CANONICAL_URL = 'https://smarter.poker/club-commander/poker-room-roi-calculator';
@@ -112,6 +113,9 @@ export default function PokerRoomRoiCalculatorPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </Head>
+      <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '16px 16px 0' }}>
+        <CommanderDemoCallout />
+      </div>
       <PokerRoomRoiCalculatorClient />
       <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 16px 64px' }}>
         <FaqSection faqs={ROI_FAQS} />

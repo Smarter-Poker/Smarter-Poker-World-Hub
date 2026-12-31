@@ -5,10 +5,11 @@ import { GAMES_STALE } from '../lib/hub/shortcuts.mjs';
 const FRESH_MS = 60000;
 
 /** Live games for one signed-in player. A failed read shows nothing, never an old seat count. */
-export function useHubGames(userId, { left = '', right = '' } = {}) {
+export function useHubGames(userId, { left = '', right = '', review = false } = {}) {
     const params = new URLSearchParams();
     if (left.startsWith('club:')) params.set('left', left.slice(5));
     if (right.startsWith('club:')) params.set('right', right.slice(5));
+    if (review) params.set('review', '1');
     const search = params.toString() ? '?' + params : '';
     const [state, setState] = useState(/** @type {any} */ (null));
     useEffect(() => {

@@ -608,6 +608,7 @@
     },
     "pages/api/growth/capture.js": {
       "LIMITS.read": "Sized for one organizer clicking an automated outreach tracking link (?outreach=&dest=) or opening a 45-day pre-anniversary clone link (?clone=&ct=) once by hand; generic LIMITS.read 120 a minute; no timer or polling loop.",
+      "{ max: 8, windowMs: 600_000, scope: 'commander-demo' }": "Sized for one room owner asking for a Club Commander demo by hand: one send, a few corrected fields or retries, and a second person at the same room, within ten minutes; no timer, keystroke or per-item caller.",
       "LIMITS.write": "Sized for one visitor submitting Step 1 contact capture, Step 2 progressive details, or a share-invite tap by hand on /start/* with the submit button disabled while pending; generic LIMITS.write 30 a minute."
     },
     "pages/api/growth/charity-event.js": {

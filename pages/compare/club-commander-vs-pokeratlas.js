@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import CompareGrowthBridgeSection from '../../src/components/compare/CompareGrowthBridgeSection';
 
 const MARKDOWN_SPEC = `# Smarter.Poker Club Commander Vs. Legacy Poker Room Waitlist Software
@@ -108,6 +109,7 @@ export default function ClubCommanderVsPokerAtlasPage() {
       comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
+      afterHeader={<CommanderDemoCallout />}
       afterContent={
         <CompareGrowthBridgeSection
           vertical="poker_clubs"

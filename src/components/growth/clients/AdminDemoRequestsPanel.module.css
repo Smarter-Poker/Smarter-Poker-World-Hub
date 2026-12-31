@@ -1,0 +1,31 @@
+/* Demo requests in the Growth Leads console: ink, steel, cobalt and ice blue. */
+.panel { min-width: 0; padding: 20px 16px; border: 1px solid #1e3a5f; background: #0b192c; color: #cbd5e1; font-size: 15px; }
+.panel h2 { margin: 0 0 6px; color: #f8fafc; font-size: 20px; }
+.panel h3 { margin: 22px 0 8px; color: #f8fafc; font-size: 16px; }
+.panel p { margin: 0 0 8px; line-height: 1.5; }
+.problem { padding: 12px; border: 1px solid #ef9aa5; background: #35131b; color: #f8fafc; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; }
+.totals div { min-width: 0; padding: 12px; border: 1px solid #1e3a5f; background: #081121; }
+.totals dt { color: #a9bdd3; font-size: 13px; }
+.totals dd { margin: 4px 0 0; color: #f8fafc; font-size: 26px; font-weight: 800; }
+.weeks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.weeks li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 32px; align-items: center; gap: 10px; font-size: 14px; }
+.weeks i { display: block; height: 14px; background: linear-gradient(180deg, #4c9be8, #1d5fb3); }
+.weeks b { color: #f8fafc; text-align: right; }
+.scroll { overflow-x: auto; }
+.scroll table { width: 100%; border-collapse: collapse; }
+.scroll th, .scroll td { padding: 8px; border-bottom: 1px solid #162840; text-align: right; }
+.scroll th { color: #a9bdd3; font-size: 13px; }
+.scroll th:first-child, .scroll td:first-child { text-align: left; overflow-wrap: anywhere; }
+.requests { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.requests li { min-width: 0; padding: 14px; border: 1px solid #1e3a5f; background: #081121; overflow-wrap: anywhere; }
+.requests li[data-notice='failed'] { border-color: #ef9aa5; }
+.requests li[data-opened] { border: 2px solid #7dd3fc; }
+.room b { color: #f8fafc; font-size: 17px; }
+.contact { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.contact a { display: inline-flex; align-items: center; min-height: 44px; color: #7dd3fc; font-weight: 700; }
+.requests blockquote { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid #38bdf8; white-space: pre-line; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: #a9bdd3; font-size: 14px; }
+.failed { color: #fca5a5; font-weight: 700; }
+.foot button { min-height: 44px; padding: 0 14px; border: 1px solid #38bdf8; background: #1d4ed8; color: #f8fafc; font: inherit; font-weight: 700; cursor: pointer; }
+.foot button:disabled { opacity: 0.6; cursor: default; }

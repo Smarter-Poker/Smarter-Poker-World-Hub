@@ -62,10 +62,13 @@ function getSupabase() {
    Twilio delivered 11. One row per attempt here (no phone number, no code) is
    what fn_sp_daily_metrics_compute counts. Best-effort: a logging failure must
    never block or fail a send. */
-async function logSendAttempt(supabase, outcome, providerErrorCode = null, twilioSid = null) {
+async function logSendAttempt(supabase, userId, outcome, providerErrorCode = null, twilioSid = null) {
     try {
         const { error } = await supabase.from('sms_otp_send_log').insert({
             purpose: 'phone_verify',
+            // Until 2026-12-31 this was left out: 450 codes in ten days, and no way to
+            // tell which players never got through.
+            user_id: userId,
             outcome,
             provider_error_code: providerErrorCode == null ? null : String(providerErrorCode),
             // 2026-11-06: the carrier's final answer for this code lands in
@@ -240,7 +243,7 @@ export default async function handler(req, res) {
           });
           if (!verdict.ok) {
               if (verdict.status === 429 || verdict.reason === 'limited_global') {
-                  await logSendAttempt(supabase, 'rate_limited');
+                  await logSendAttempt(supabase, authedUserId, 'rate_limited');
               }
               if (verdict.retryAfter) res.setHeader('Retry-After', String(verdict.retryAfter));
               return res.status(verdict.status).json({
@@ -282,7 +285,7 @@ export default async function handler(req, res) {
               ]);
 
               if (reviewRow?.decision === 'denied') {
-                  await logSendAttempt(supabase, 'abuse_denied');
+                  await logSendAttempt(supabase, authedUserId, 'abuse_denied');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -293,7 +296,7 @@ export default async function handler(req, res) {
 
               const selfEmail = selfProfile?.email || '';
               if (selfEmail && isDisposableEmailDomain(selfEmail)) {
-                  await logSendAttempt(supabase, 'disposable_email');
+                  await logSendAttempt(supabase, authedUserId, 'disposable_email');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -313,7 +316,7 @@ export default async function handler(req, res) {
                       .limit(1)
                       .maybeSingle();
                   if (emailClaim?.user_id) {
-                      await logSendAttempt(supabase, 'duplicate_canonical_email');
+                      await logSendAttempt(supabase, authedUserId, 'duplicate_canonical_email');
                       return res.status(403).json({
                           success: false,
                           reason: 'promo_ineligible',
@@ -325,7 +328,7 @@ export default async function handler(req, res) {
 
               const botVerdict = checkBotVelocityAndAgent(req.headers, selfProfile?.created_at);
               if (!botVerdict.ok) {
-                  await logSendAttempt(supabase, botVerdict.reason || 'bot_velocity');
+                  await logSendAttempt(supabase, authedUserId, botVerdict.reason || 'bot_velocity');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -336,7 +339,7 @@ export default async function handler(req, res) {
 
               const asnVerdict = checkDatacenterOrVpnAsn(req.headers);
               if (!asnVerdict.ok) {
-                  await logSendAttempt(supabase, 'datacenter_vpn_asn');
+                  await logSendAttempt(supabase, authedUserId, 'datacenter_vpn_asn');
                   return res.status(403).json({
                       success: false,
                       reason: 'promo_ineligible',
@@ -370,7 +373,7 @@ export default async function handler(req, res) {
           // ── Guard: zero-cost geo-country mismatch (x-vercel-ip-country) ──
           const geoVerdict = checkGeoCountryMismatch(req.headers, verdict.country);
           if (!geoVerdict.ok) {
-              await logSendAttempt(supabase, 'geo_blocked');
+              await logSendAttempt(supabase, authedUserId, 'geo_blocked');
               return res.status(403).json({
                   success: false,
                   reason: 'promo_ineligible',
@@ -382,7 +385,7 @@ export default async function handler(req, res) {
           // ── Guard: block virtual/app VoIP numbers via cached Twilio Lookup v2 ──
           const voipVerdict = await checkTwilioVoipLineType(supabase, cleanPhone, { creds: twilio });
           if (!voipVerdict.ok) {
-              await logSendAttempt(supabase, 'voip_blocked');
+              await logSendAttempt(supabase, authedUserId, 'voip_blocked');
               return res.status(voipVerdict.status || 400).json({
                   success: false,
                   reason: voipVerdict.reason,
@@ -420,7 +423,7 @@ export default async function handler(req, res) {
               channel,
               creds: twilio,
           });
-          await logSendAttempt(supabase, 'sent', null, verification?.id);
+          await logSendAttempt(supabase, authedUserId, 'sent', null, verification?.id);
           try {
               const detectedLineType = verification?.carrierType
                   || (typeof checkSmsDestination === 'function' ? checkSmsDestination(cleanPhone)?.type : null);
@@ -467,11 +470,11 @@ export default async function handler(req, res) {
               // Two taps that raced past the check above: the first one's code
               // is on its way, so the second is a repeat, not a failed send.
               if (error?.code === 'too_many_requests') {
-                  await logSendAttempt(supabase, 'rate_limited', error.code);
+                  await logSendAttempt(supabase, authedUserId, 'rate_limited', error.code);
                   const liveSend = await recentCodeSend(supabase, { userId: persistedOtp.userId, phoneKey: persistedOtp.phone, label: 'send-otp' });
                   if (liveSend) return sendAlreadySent(res, liveSend, requestedChannel, persistedOtp.phone);
               } else {
-                  await logSendAttempt(supabase, 'failed', error?.code ?? null);
+                  await logSendAttempt(supabase, authedUserId, 'failed', error?.code ?? null);
               }
           }
 

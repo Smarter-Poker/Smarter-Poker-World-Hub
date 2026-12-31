@@ -158,6 +158,7 @@ async function send(db, extra = {}) {
   Object.assign(process.env, { RESEND_API_KEY: 're_test_key', CRON_SECRET: 'test-secret' });
   try {
     const result = await lifecycle.runAutonomousLeadOutreachAndFollowups(db, {
+      approval: () => true, // who may be written to is this law; approval has its own
       referenceDate: new Date('2026-12-30T18:30:00Z'),
       maxTouch1: 30,
       fetchImpl: async (_url, init) => {

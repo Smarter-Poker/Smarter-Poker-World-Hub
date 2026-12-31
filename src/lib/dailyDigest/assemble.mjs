@@ -158,7 +158,7 @@ async function loadOutreachSending(sb) {
         const cap = data?.metadata?.outreachDailyCap;
         return error || !Number.isFinite(cap) ? null
             : { cap, sent: Number(data.metadata.outreachSentLast24h) || 0, held: data.metadata.claimInvitationsHeld || null,
-                replies: data.metadata.replyPath || null };
+                waiting: Number(data.metadata.outreachAwaitingApproval) || 0, replies: data.metadata.replyPath || null };
     } catch { return null; }
 }
 

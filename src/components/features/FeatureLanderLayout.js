@@ -319,6 +319,7 @@ export default function FeatureLanderLayout({
   relatedLinks = [],
   locationCoverage = null,
   afterContent = null,
+  afterHeader = null,
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -485,6 +486,7 @@ export default function FeatureLanderLayout({
             </div>
           </header>
 
+          {afterHeader}
           {video}
 
           {locationCoverage && (locationCoverage.states?.length > 0 || locationCoverage.cities?.length > 0) && (

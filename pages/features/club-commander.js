@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import gaps from '../../src/content/seo/pageOneGaps/club-commander.mjs';
 import comparison from '../../src/content/compare/tables/club-commander.mjs';
 import facts from '../../src/content/product/facts/club-commander.mjs';
@@ -83,6 +84,7 @@ function ClubCommanderFeaturePage() {
       howItWorks={howItWorks}
       faqs={CLUB_COMMANDER_FAQS}
       relatedLinks={CLUB_COMMANDER_RELATED}
+      afterHeader={<CommanderDemoCallout />}
       afterContent={enterpriseHighlights}
     />
   );

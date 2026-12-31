@@ -3877,6 +3877,42 @@
       "sha256": "9e57f828d1de82f228db3f7f456de2a664550bfe4e7be7a9da3b6f9a860d6591",
       "installedVersion": "20261231102502",
       "installedName": "pnm_reminder_table_exact_access"
+    },
+    {
+      "path": "supabase/migrations/20261231160547_product_review_invites_storage.sql",
+      "sha256": "3fae942990b5ab20fcaeb4455284884173c207a472d09eac1bcd82c6edd7db13",
+      "installedVersion": "20261231160547",
+      "installedName": "product_review_invites_storage"
+    },
+    {
+      "path": "supabase/migrations/20261231160549_product_reviews_are_asked_for_and_waiting_ones_are_announced.sql",
+      "sha256": "d886f66ffd2d1da161ca66417309e487066880ef1a76b1f2ac66a954864b4171",
+      "installedVersion": "20261231160549",
+      "installedName": "product_reviews_are_asked_for_and_waiting_ones_are_announced"
+    },
+    {
+      "path": "supabase/migrations/20261231160550_product_reviews_waiting_trigger.sql",
+      "sha256": "47085cd5dbb8ce2f17d6c85fc96bd08f6ffaa4e870d0473bb7690122923585db",
+      "installedVersion": "20261231160550",
+      "installedName": "product_reviews_waiting_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261231161405_signup_scorecard_says_who_invited_and_leaves_out_bonus_farms.sql",
+      "sha256": "f7e52bf93f466117d5a00f2744594d4f4144cfd029f9b718f162af7e66d63a74",
+      "installedVersion": "20261231161405",
+      "installedName": "signup_scorecard_says_who_invited_and_leaves_out_bonus_farms"
+    },
+    {
+      "path": "supabase/migrations/20261231174400_a_vip_renewal_receipt_says_25_chips.sql",
+      "sha256": "3e9798b56da78e35407e5745532e4d5867e629539d4154aa1494d81bb0b1e008",
+      "installedVersion": "20261231180417",
+      "installedName": "a_vip_renewal_receipt_says_25_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231174500_a_vip_renewal_pays_25_promo_chips.sql",
+      "sha256": "cca1d35ed19dea50f383c58fd4e52b3c1dc7dd51580570984300a46f210e269a",
+      "installedVersion": "20261231180540",
+      "installedName": "a_vip_renewal_pays_25_promo_chips"
     }
   ]
 }

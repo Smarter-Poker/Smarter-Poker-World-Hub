@@ -120,6 +120,12 @@ async function install(admin, read, club) {
     CREATE TABLE vip_feature_usage_monthly(user_id uuid,month text);
     CREATE TABLE vip_plan_switches(user_id uuid,created_at timestamptz);
     ALTER TABLE vip_signup_promo_awards ADD COLUMN diamonds int DEFAULT 500;
+    -- 25 since 2026-12-31 (20261231174500); the whole new body runs in vip-renewal-rulings.mjs.
+    ALTER TABLE vip_renewal_promo_awards ALTER COLUMN chips SET DEFAULT 25;
+    DO $pay$ BEGIN
+      EXECUTE replace(pg_get_functiondef('public.fn_sp_vip_renewal_promo_award(uuid,text,text,integer,timestamptz)'::regprocedure),
+        'v_amount constant numeric := 20', 'v_amount constant numeric := 25');
+    END $pay$;
     ${routine(signup, 'vip_running_term_blocks_card_checkout')}
     ${routine(signup, 'claim_vip_subscription_checkout')}
     ${routine(signup, 'admit_vip_subscription_checkout')}
@@ -270,7 +276,7 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
         // Explicit member recovery can complete the interrupted credit before the webhook retries.
         const restored = await checkCurrentVipRewards(db, stripe, user, (start + 28860) * 1000);
         assert.equal(restored.status, 'verified');
-        assert.deepEqual(await balance(), { chips: 45, diamonds: 1000, terms: 2 });
+        assert.deepEqual(await balance(), { chips: 50, diamonds: 1000, terms: 2 });
       }
       if (i === 2) {
         // Move the prior isolated posting to its provider date. The PostgreSQL test
@@ -280,7 +286,7 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
         // The signed subscription update arrived before payment notification.
         // Member recovery and later webhook must converge on the same invoice.
         await deliver('customer.subscription.updated', { ...subscription, latest_invoice: intro }, 'Stale');
-        assert.deepEqual(await balance(), { chips: 45, diamonds: 1000, terms: 2 });
+        assert.deepEqual(await balance(), { chips: 50, diamonds: 1000, terms: 2 });
         // No invoice event yet. An interrupted secondary signal must also
         // notify operations, release its claim and retry the identical event.
         await admin.query("INSERT INTO ca_payout_freeze(scope) VALUES ('diamond_issuance')");
@@ -291,10 +297,10 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
         assert.equal(emails.length, 3);
         await admin.query("DELETE FROM ca_payout_freeze WHERE scope='diamond_issuance'");
         await deliver('customer.subscription.updated', subscription, 'Projected');
-        assert.deepEqual(await balance(), { chips: 65, diamonds: 1500, terms: 3 });
+        assert.deepEqual(await balance(), { chips: 75, diamonds: 1500, terms: 3 });
         assert.equal(emails.length, 4);
         const result = await checkCurrentVipRewards(db, stripe, user, (start + 3660) * 1000);
-        assert.deepEqual(result, { kind: 'renewal', status: 'verified', chips: 20, diamonds: 500 });
+        assert.deepEqual(result, { kind: 'renewal', status: 'verified', chips: 25, diamonds: 500 });
       }
       await deliver(paid, eventInvoice(invoice), i);
       assert.equal((await deliver(paid, eventInvoice(invoice), i)).duplicate, true);
@@ -303,16 +309,16 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
       const profile = (await admin.query('SELECT is_vip,vip_expires_at FROM profiles WHERE id=$1', [user])).rows[0];
       assert.equal(profile.is_vip, true);
       assert.equal(profile.vip_expires_at.toISOString(), iso(end));
-      assert.deepEqual(await balance(), { chips: 25 + i * 20, diamonds: 500 * (i + 1), terms: i + 1 });
+      assert.deepEqual(await balance(), { chips: 25 + i * 25, diamonds: 500 * (i + 1), terms: i + 1 });
       const result = await checkCurrentVipRewards(db, stripe, user, (start + 3660) * 1000);
-      assert.deepEqual(result, { kind: i ? 'renewal' : 'signup', status: 'verified', chips: i ? 20 : 25, diamonds: 500 });
+      assert.deepEqual(result, { kind: i ? 'renewal' : 'signup', status: 'verified', chips: 25, diamonds: 500 });
     }
     const history = await readVipMemberHistory(db, user, new Date(iso(times[3])));
-    assert.deepEqual(history.events.filter(e => e.kind === 'Renewal').map(e => e.chips), [20, 20]);
+    assert.deepEqual(history.events.filter(e => e.kind === 'Renewal').map(e => e.chips), [25, 25]);
     assert.equal(history.events.filter(e => e.kind === 'Signup').length, 1);
     assert.equal((await admin.query("SELECT count(*)::int AS n FROM notifications WHERE user_id=$1 AND type='vip_renewal_reward'", [user])).rows[0].n, 2);
     assert.equal(emails.length, 4, 'signup, failed attempt and two renewals');
-    assert.deepEqual(await balance(), { chips: 65, diamonds: 1500, terms: 3 });
+    assert.deepEqual(await balance(), { chips: 75, diamonds: 1500, terms: 3 });
   } finally {
     process.env = previous;
   }

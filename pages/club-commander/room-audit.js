@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import CommanderRoomAudit from '../../src/components/commander/CommanderRoomAudit';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
@@ -94,6 +95,8 @@ export default function ClubCommanderRoomAuditPage() {
           {' / '}
           <span>Room Audit</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', color: '#f8fafc', margin: '0 0 10px' }}>

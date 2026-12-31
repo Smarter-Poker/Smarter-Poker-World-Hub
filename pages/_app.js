@@ -875,13 +875,16 @@ function NavigationGuard({ children }) {
       transitionOwned = false;
       setIsNavigating(false);
       if (preserveMedia) return;
-      // Scroll to the very top so the global header is always visible
-      window.scrollTo(0, 0);
-      setTimeout(() => {
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        });
-      }, 100);
+      // Scroll to the very top so the global header is always visible, unless the
+      // link named a section of the new page (`/page#section`): land on that.
+      const land = () => {
+        const id = String(nextUrl || '').split('#')[1];
+        const section = id ? document.getElementById(id) : null;
+        if (section) section.scrollIntoView({ block: 'start', behavior: 'instant' });
+        else window.scrollTo({ top: 0, behavior: 'instant' });
+      };
+      land();
+      setTimeout(() => requestAnimationFrame(land), 100);
       // ═══════════════════════════════════════════════════════════════════
       // SCROLL SAFETY VALVE — Clear any stale overflow:hidden left by
       // modals, reels, or overlays that failed to restore body scroll

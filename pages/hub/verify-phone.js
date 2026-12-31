@@ -46,7 +46,7 @@ import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
-import { CHIPS_LOBBY_PATH, TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
+import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
@@ -928,7 +928,7 @@ export default function VerifyPhonePage() {
         else if (nextPath && nextPath.startsWith(WELCOME_PAGE_PATH)) window.location.replace(nextPath);
         else if (emailOfferUnlocked?.playUrl) window.location.replace(chipsLanding(emailOfferUnlocked.playUrl));
         else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
-            window.location.replace(chipsLanding(result.adOffer.playUrl || CHIPS_LOBBY_PATH));
+            window.location.replace(chipsLanding(result.adOffer.playUrl || TAKE_A_SEAT_PATH));
         }
         else if (wheelPath) window.location.replace(wheelPath);
         else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);

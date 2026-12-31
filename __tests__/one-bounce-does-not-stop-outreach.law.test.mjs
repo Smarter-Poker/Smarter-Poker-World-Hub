@@ -50,7 +50,7 @@ async function run(tables, now = NOW) {
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   Object.assign(process.env, env);
   try {
-    const result = await lifecycle.runAutonomousLeadOutreachAndFollowups(database(tables), { referenceDate: new Date(now), maxTouch1: 30,
+    const result = await lifecycle.runAutonomousLeadOutreachAndFollowups(database(tables), { approval: () => true, referenceDate: new Date(now), maxTouch1: 30,
       verifyMxImpl: async () => ({ valid: true }),
       fetchImpl: async (_u, init) => { sent.push([JSON.parse(init.body).to].flat()[0]); return Response.json({ id: 'm' + sent.length }); } });
     return { sent, result };

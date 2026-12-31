@@ -80,7 +80,7 @@ const VIP_PLANS = [
     features: [
       'All VIP Features, All Month',
       'Double Daily Diamonds',
-      '20 Promo Chips And 500 Diamonds Every Paid Renewal',
+      '25 Promo Chips And 500 Diamonds Every Paid Renewal',
       'Rabbit Hunts, Time Banks, Throwables',
       'VIP Badge Across Smarter.Poker',
     ],

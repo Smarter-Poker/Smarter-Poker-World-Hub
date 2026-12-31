@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import { ScannableQrSvg } from '../../src/components/commander/player/TournamentExpressAndMysteryBounty.jsx';
 
@@ -110,6 +111,8 @@ export default function ClubCommanderQrPostersPage() {
           {' / '}
           <span>QR Posters</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header data-no-print="true" style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
