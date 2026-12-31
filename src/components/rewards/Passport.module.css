@@ -464,3 +464,9 @@
   flex: 1;
   min-width: 0;
 }
+
+/* The install bar opens over the same corner and is above every page, so on a phone it
+   covered the Claim button whole. It waits until this notice has gone. */
+body:has(.visitNotice) :global(.sp-pwa-install-bar) {
+  display: none !important;
+}

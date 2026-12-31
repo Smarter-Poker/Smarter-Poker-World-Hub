@@ -173,3 +173,11 @@ test('both Hub surfaces use the one card, and no copy calls a club check-in auto
   assert.match(read('src/components/rewards/PassportVisit.jsx'), /if \(!result\.clubCheckInUnread\)/);
   assert.doesNotMatch(read('src/data/diamondStoreData.js'), /daily_v1_checkin'\)\s*return r\.description \+/);
 });
+
+test('the install bar never covers the claim, and a finished notice makes way for it', () => {
+  // Found on December 31, 2026 in the iPhone browser engine: the bar took every tap meant for Claim.
+  const read = (file) => readFileSync(path.join(root, file), 'utf8');
+  assert.match(read('src/components/rewards/Passport.module.css'), /body:has\(\.visitNotice\) :global\(\.sp-pwa-install-bar\) \{\s*display: none !important;/);
+  assert.match(read('src/components/ui/PWAInstallPrompt.jsx'), /className="sp-pwa-install-bar"/);
+  assert.match(read('src/components/rewards/PassportVisit.jsx'), /const finished = club \? !readyToClaim\(club\.state\)[\s\S]*?8000/);
+});
