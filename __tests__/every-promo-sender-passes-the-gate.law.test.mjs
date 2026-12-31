@@ -47,7 +47,7 @@ const SENDERS = {
     staff: ['pages/api/webhooks/resend.js', 'pages/api/admin/sms-diagnostics.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js',
         'pages/api/live-help/report-bug.js',
         'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
-        'src/lib/offerwall/runWeeklyOwnerSummary.mjs', 'src/lib/growth/replyProbe.mjs'],
+        'src/lib/offerwall/runWeeklyOwnerSummary.mjs', 'src/lib/growth/replyProbe.mjs', 'src/lib/growth/approvedLetters.mjs'],
 };
 const CAN_SEND = /api\.resend\.com\/emails|api\.twilio\.com|\bsendSms(?:Fn)?\b|\bsendBulkEmail\b|\bsendTransactionalEmail\b|\.(?:emails|batch)\.send\(|\bsendEmail(?:Fn)?\(|\bnew Resend\(|messages\.create\(/;
 

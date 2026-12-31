@@ -20,6 +20,7 @@ import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
 import { runReplyProbe } from '../../../src/lib/growth/replyProbe.mjs';
+import { sendApprovedLetters } from '../../../src/lib/growth/approvedLetters.mjs';
 import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
@@ -259,6 +260,7 @@ async function growthEventRemindersHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
+    if (!dryRun) await sendApprovedLetters(supabase).catch(() => null);
     const hasOutreachRunner =
       typeof growthLifecycle.runAutonomousLeadOutreachAndFollowups === 'function';
     const microScrapeRunner =
@@ -450,6 +452,7 @@ async function growthHarvesterHandler(req, res) {
     );
     if (!dry) {
       const replies = await runReplyProbe(supabase).catch(() => ({ state: null }));
+      await sendApprovedLetters(supabase).catch(() => null);
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
         status: summary.ok ? 'success' : 'error',
         durationMs,
