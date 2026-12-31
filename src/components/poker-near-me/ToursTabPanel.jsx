@@ -5,7 +5,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
-import { orderDiscoverySchedules, nextTourSchedule, tourStopsInArea } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
+import { areaWords, EVERY_STATE, eventsForChoice, orderDiscoverySchedules, nextTourSchedule, tourStopsInArea } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
 
 const TourCard = dynamic(() => import('./TourCard'), { ssr: false });
 
@@ -74,7 +74,7 @@ function tourStateCodes(tour) {
 }
 
 export default function ToursTabPanel({
-    tours,
+    tours: nearby,
     filters,
     setFilters,
     displayCount,
@@ -84,12 +84,17 @@ export default function ToursTabPanel({
     router,
     openVenueModal,
     areaPrompt = null,
+    everywhere = null,
+    loadState = 'ready',
 }) {
     let tourStateVal = filters.hubTourState || 'all';
     // Guard against literal string 'undefined' persisting from a buggy state
     if (tourStateVal === 'undefined') tourStateVal = 'all';
 
-    const scoped = filters.radius !== 'any' && filters.radius !== 'all';
+    const scopedToArea = filters.radius !== 'any' && filters.radius !== 'all';
+    const tours = eventsForChoice(nearby, everywhere, tourStateVal);
+    // One state lists only the stops there; the whole country lists whole tours.
+    const scoped = scopedToArea && tourStateVal !== EVERY_STATE;
     const available = React.useMemo(() => (Array.isArray(tours) ? tours : []).map(tour => {
         if (!scoped) return tour;
         const areaStops = tourStopsInArea(tour);
@@ -107,15 +112,18 @@ export default function ToursTabPanel({
     // actually have tours — the old 51-option list guaranteed empty results.
     const stateOptions = React.useMemo(() => {
         const present = new Set();
-        available.forEach((t) => {
-            const codes = tourStateCodes(t);
+        (Array.isArray(everywhere) ? everywhere : available).forEach((t) => {
+            // Limited to an area, a state lists its stops, so offer only states with one.
+            const codes = scopedToArea
+                ? tourStopsInArea(t).map(row => String(row.state || stateFromLocation(row.location) || '').toUpperCase())
+                : tourStateCodes(t);
             codes.forEach(c => present.add(c));
         });
         return US_STATES.filter(st => present.has(st));
-    }, [available]);
+    }, [available, everywhere, scopedToArea]);
 
     let filteredTours = orderDiscoverySchedules(safeTours, undefined, nextTourSchedule);
-    if (tourStateVal !== 'all') {
+    if (tourStateVal !== 'all' && tourStateVal !== EVERY_STATE) {
         filteredTours = filteredTours.filter((t) => {
             const codes = tourStateCodes(t);
             return !!(codes && codes.has(tourStateVal));
@@ -133,9 +141,10 @@ export default function ToursTabPanel({
                 <select value={tourStateVal}
                     onChange={(e) => setFilters(f => ({ ...f, hubTourState: e.target.value }))}
                     className="sort-select pnm-state-select">
-                    <option value="all">All States</option>
+                    <option value="all">{scopedToArea ? 'In My Area' : 'All States'}</option>
+                    {scopedToArea && <option value={EVERY_STATE}>All States</option>}
                     {/* Keep a persisted selection selectable even before tours load */}
-                    {tourStateVal !== 'all' && !stateOptions.includes(tourStateVal) && (
+                    {tourStateVal !== 'all' && tourStateVal !== EVERY_STATE && !stateOptions.includes(tourStateVal) && (
                         <option value={tourStateVal}>{tourStateVal}</option>
                     )}
                     {stateOptions.map(st => (
@@ -149,10 +158,14 @@ export default function ToursTabPanel({
             </div>
             </PokerNearMePanelShell>
             {filteredTours.length === 0 && areaPrompt ? areaPrompt : filteredTours.length === 0 ? (
-                <div className="empty-state">
-                    <p>No Matching Tours</p>
-                    <p style={{ fontSize: 13, opacity: 0.5, marginTop: 4 }}>{tourStateVal !== 'all' ? 'Try adjusting your filters.' : 'Check back soon for poker tour schedules.'}</p>
-                    <button onClick={() => setFilters(f => ({ ...f, hubTourState: 'all' }))}>Clear Tour Filters</button>
+                <div className="empty-state" role="status">
+                    <p>{loadState === 'loading' ? 'Finding Tours…'
+                        : loadState === 'failed' ? 'Tours Could Not Load. Please Try Again Shortly.'
+                            : tourStateVal === 'all' && scopedToArea ? `No Upcoming Tours${areaWords(filters.radius)}`
+                                : 'No Matching Tours'}</p>
+                    {loadState === 'ready' && (tourStateVal === 'all'
+                        ? scopedToArea && <button onClick={() => setFilters(f => ({ ...f, hubTourState: EVERY_STATE }))}>See Tours In All States</button>
+                        : <button onClick={() => setFilters(f => ({ ...f, hubTourState: 'all' }))}>{scopedToArea ? 'Back To My Area' : 'Show All States'}</button>)}
                 </div>
             ) : (
                 <>
