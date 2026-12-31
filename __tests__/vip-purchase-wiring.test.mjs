@@ -127,8 +127,8 @@ test('an existing member is told so before being invited to pay again', () => {
   // 2026-12-17); every other member still gets the already-VIP banner.
   assert.match(
     STORE,
-    /\{vipProduct && isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\.gift && \(/,
-    'isVip must gate that banner'
+    /\{vipProduct && isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\.gift && vipNothingToBuy && \(/,
+    'isVip and the server\'s known "nothing to buy" must gate that banner'
   );
   assert.match(
     STORE,
