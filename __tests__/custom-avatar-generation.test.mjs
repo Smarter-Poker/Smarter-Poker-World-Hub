@@ -256,6 +256,8 @@ test('the photo request asks for a new studio picture, not a card or a cut-out',
   assert.doesNotMatch(calls[0].payload.prompt, /poker portrait|cut out|paper|erase/i);
   assert.match(calls[0].payload.prompt, /pure white studio wall/);
   assert.match(calls[0].payload.prompt, /never a photograph/);
+  assert.match(calls[0].payload.prompt, /no outline around the figure/);
+  assert.doesNotMatch(calls[0].payload.prompt, /dark subject edges/);
   // The caption both creators send for a photo alone is never sent as a style.
   const caption = 'A portrait from my photo';
   const { calls: plain } = await run('generate-from-photo', { body: { photoBase64: dataUri, prompt: caption } });

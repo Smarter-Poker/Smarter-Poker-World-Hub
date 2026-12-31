@@ -22,3 +22,7 @@ Checked with an invented, realistic man over a street scene: the background was
 gone three times out of three, but one result was the photo itself. When a player
 wrote nothing, both creators sent the gallery caption "A portrait from my photo"
 as the style. The caption is no longer sent, and the request names the look.
+
+"Clear dark subject edges", written for pictures made from words, was drawn as a
+black sticker outline when the picture came from a photo. Photos and edits now
+ask for natural edges with no outline.

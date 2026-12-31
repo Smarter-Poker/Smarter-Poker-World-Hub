@@ -297,7 +297,10 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
         model: 'grok-imagine-image',
         prompt: prompt + '\nShow only a centered character head and upper shoulders, fully clothed. '
           + 'Leave wide empty margins above the head and on both sides. Use a completely uniform pure '
-          + 'white (#ffffff) backdrop for masking, clear dark subject edges, no shadows, frame, letters, '
+          // From a reference picture, "dark edges" was drawn as a black sticker outline.
+          + 'white (#ffffff) backdrop for masking, '
+          + (image ? 'natural crisp edges with no outline around the figure' : 'clear dark subject edges')
+          + ', no shadows, frame, letters, '
           + 'scenery, gradients or checkerboard. Ignore any background request.',
         ...(image ? { image: { type: 'image_url', url: image } } : {}),
         response_format: 'b64_json',
