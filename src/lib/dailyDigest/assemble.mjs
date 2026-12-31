@@ -312,12 +312,43 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         const failed = [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes].find((r) => r.error);
         if (failed) return { error: failed.error.message };
 
+        // Exclude retired, suppressed, inactive, or Commander-disabled poker_venues
+        // (e.g. retired test account venue 1996, Club JAQK) so closed/retired rooms
+        // do not fire active room-health alarms. Unknown venue IDs not present in
+        // poker_venues stay included fail-safe.
+        const candidateVenueIds = [...new Set([
+            ...(eventsRes.data || []),
+            ...(daysRes.data || []),
+            ...(seatsRes.data || []),
+            ...(gamesRes.data || []),
+            ...(sessionsRes.data || []),
+        ].map((r) => r?.venue_id).filter((id) => id != null))];
+        const retiredOrDisabledVenues = new Set();
+        if (candidateVenueIds.length > 0) {
+            const venuesRes = await sb.from('poker_venues')
+                .select('id, is_active, is_suppressed, retired_at, commander_enabled')
+                .in('id', candidateVenueIds)
+                .limit(2000);
+            if (venuesRes?.error) return { error: venuesRes.error.message };
+            for (const v of venuesRes?.data || []) {
+                if (
+                    v?.is_active === false ||
+                    v?.is_suppressed === true ||
+                    v?.retired_at != null ||
+                    v?.commander_enabled === false
+                ) {
+                    retiredOrDisabledVenues.add(v.id);
+                }
+            }
+        }
+        const activeRow = (r) => !retiredOrDisabledVenues.has(r?.venue_id);
+
         const idleSince = (t) => {
             const c = t?.settings?.clock_state || {};
             const stamps = [c.levelStartedAt, c.pausedAt, t.actual_start, t.scheduled_start].map((v) => Date.parse(v || '')).filter(Number.isFinite);
             return stamps.length ? Math.max(...stamps) : 0;
         };
-        const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
+        const unfinished = (eventsRes.data || []).filter(activeRow).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
             .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
         const validDate = (value) => {
             if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -326,7 +357,7 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         };
         const openDaysOverdue = [];
         const openDaysUnknown = [];
-        for (const d of daysRes.data || []) {
+        for (const d of (daysRes.data || []).filter(activeRow)) {
             const record = d.desk_customization?.tc_config?.last_open_day;
             const openedAt = typeof record?.opened_at === 'string' ? record.opened_at : null;
             const businessDate = typeof record?.business_date === 'string' ? record.business_date : null;
@@ -341,9 +372,12 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
             if (reason) openDaysUnknown.push({ ...detail, reason });
             else if (nowMs - at >= 20 * 3600000) openDaysOverdue.push(detail);
         }
-        const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
+        const liveVenues = new Set([
+            ...(gamesRes.data || []).filter(activeRow),
+            ...(sessionsRes.data || []).filter(activeRow),
+        ].map((r) => r.venue_id));
         const strandedByVenue = {};
-        for (const r of seatsRes.data || []) {
+        for (const r of (seatsRes.data || []).filter(activeRow)) {
             if (liveVenues.has(r.venue_id)) continue;
             strandedByVenue[r.venue_id] = (strandedByVenue[r.venue_id] || 0) + 1;
         }
@@ -378,20 +412,28 @@ export function commanderRoomHealthTitle(h) {
  * ever meant Twilio accepted a text; the carrier's final result lands in
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
  * Twilio error code so a blocked number or a bad list shows at a glance.
+ *
+ * Synthetic `inbound-stop-*` rows written by `/api/webhooks/twilio-inbound`
+ * and `/api/webhooks/growth-sms-inbound` exist solely to trigger database
+ * phone suppression when a player texts STOP; they are inbound opt-outs,
+ * never outbound texts the carrier failed to deliver.
  */
 export async function loadUndeliveredTexts(sb, day) {
     try {
         const from = `${day}T00:00:00.000Z`;
         const to = new Date(Date.parse(from) + 86400000).toISOString();
-        const { data, error } = await sb.from('sms_delivery_receipts').select('status, error_code')
+        const { data, error } = await sb.from('sms_delivery_receipts').select('sid, status, error_code')
             .in('status', ['undelivered', 'failed']).gte('updated_at', from).lt('updated_at', to).limit(5000);
         if (error) return { day, error: error.message };
+        const outboundFailures = (data || []).filter(
+            (r) => !String(r?.sid || '').startsWith('inbound-stop-')
+        );
         const byCode = {};
-        for (const r of data || []) {
+        for (const r of outboundFailures) {
             const k = r.error_code == null ? 'none' : String(r.error_code);
             byCode[k] = (byCode[k] || 0) + 1;
         }
-        return { day, total: (data || []).length, by_code: byCode };
+        return { day, total: outboundFailures.length, by_code: byCode };
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
