@@ -82,7 +82,7 @@ test('a real empty subscription result is explicitly skipped',async()=>{const f=
     assert.equal((await f.run()).skipped,1);assert.equal(f.row.failure_reason,'no_subscription');});
 // Exercise the real sender and canonical preference gate together. The older
 // reminder used to be mapped while the last call reached the provider unclassified.
-for (const event of ['tournament_reminder_15m', 'tournament_reminder_2m']) {
+for (const event of ['tournament_reminder_15m', 'tournament_reminder_2m', 'tournament_favorite_3m']) {
     for (const [reason, prefs, legacy] of [
         ['type_disabled:tournament_starting', { push_type_prefs: { tournament_starting: false } }, { tournament_reminders: true }],
         ['legacy_disabled:tournament_starting', { push_type_prefs: { tournament_starting: true } }, { tournament_reminders: false }],
@@ -184,4 +184,13 @@ test('unknown database authority is unavailable and never grants dispatch', asyn
     const f = endpointFixture();
     assert.equal((await f.call('POST', 'database-unavailable')).code, 503);
     assert.equal(f.dispatched.length, 0);
+});
+
+test('a starred tournament reminder is a tournament reminder to both senders', () => {
+    // push-dispatch.js and the reminder worker's endpoint both ask this one predicate.
+    const source = readFileSync(new URL('../src/lib/push/tournament-reminder-delivery.js', import.meta.url), 'utf8');
+    const names = source.match(/const REMINDER_EVENTS = new Set\(\[([^\]]+)\]\)/)[1];
+    assert.deepEqual(names.split(',').map((name) => name.trim().replace(/'/g, '')),
+        ['tournament_reminder_15m', 'tournament_reminder_2m', 'tournament_favorite_3m']);
+    assert.match(source, /export const isTournamentReminder = \(row\) => REMINDER_EVENTS\.has\(row\.event\);/);
 });
