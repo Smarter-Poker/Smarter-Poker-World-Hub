@@ -79,10 +79,8 @@ export function parseExistingInviteText(raw) {
 
 const buyInLabel = ([min, max]) => '$' + min + (max === min ? '' : ' To $' + max);
 
-export function hostImportChoices(raw, stakesOptions) {
-  const ad = parseExistingInviteText(raw);
-  const problem = ad.problem || locationProblem(raw);
-  if (problem) return { problem, choices: [] };
+/** Game, blinds, buy-in and seats as the setup form stores them. */
+export function settingChoices(ad, stakesOptions) {
   const choices = [];
   if (ad.gameType) choices.push({ label: 'Game · ' + ad.gameType, fields: { game_type: types[ad.gameType] } });
   if (ad.stakes) {
@@ -96,6 +94,14 @@ export function hostImportChoices(raw, stakesOptions) {
     choices.push({ label: 'Buy-In · ' + buyInLabel(ad.buyIn), fields: { min_buyin: min, max_buyin: max } });
   }
   if (ad.maxPlayers) choices.push({ label: 'Player Limit · ' + ad.maxPlayers, fields: { max_players: ad.maxPlayers } });
+  return choices;
+}
+
+export function hostImportChoices(raw, stakesOptions) {
+  const ad = parseExistingInviteText(raw);
+  const problem = ad.problem || locationProblem(raw);
+  if (problem) return { problem, choices: [] };
+  const choices = settingChoices(ad, stakesOptions);
   if (ad.weekly && ad.startTime) choices.push({
     label: 'Every ' + ad.day + ' At ' + ad.startTime,
     fields: { recurring: true, schedule_days: [ad.day.toLowerCase()], start_time: ad.startTime },

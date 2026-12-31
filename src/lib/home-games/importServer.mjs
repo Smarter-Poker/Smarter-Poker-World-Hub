@@ -1,7 +1,7 @@
 import { idBatches } from '../inBatches.mjs';
 import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
-import { checkedSource } from './collectorSource.mjs';
+import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 
 export const isId = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -50,6 +50,9 @@ const reasons = {
   'Unreachable Public Source': 'The Website Address Could Not Be Reached.',
   'Source Request Failed': 'The Website Did Not Answer. Try Again Later.',
   'Unexpected Source Response': 'The Website Refused The Request, Redirected Or Sent Another Format.',
+  [DISALLOWED]: 'The Website’s Crawl Rules Do Not Allow This Address. It Is Paused At Its Next Collection.',
+  'Website Rules Unavailable': 'The Website’s Crawl Rules Could Not Be Read. This Run Was Skipped.',
+  'Website Asks For Slower Visits': 'The Website Asks For Slower Visits. This Run Was Skipped.',
   'Source Too Large': 'The Feed Is Over 512 KB. Use A Smaller Feed.',
   'Incomplete Source': 'The Website Sent An Empty Or Partial Answer. Try Again Later.',
   [EMPTY_FEED]: EMPTY_FEED,
@@ -121,12 +124,12 @@ export async function renewListing(db, id, now = new Date()) {
   return data?.id === id;
 }
 
-export async function refreshSource(db, source) {
+export async function refreshSource(db, source, run) {
   if (!source?.enabled) throw Error('Disabled');
   const started = new Date().toISOString();
   let batch;
   try {
-    batch = await collectHomeGames(source);
+    batch = await collectHomeGames(source, run);
     if (batch.games.length > 200)
       throw Error('Check Feed Format');
     if (batch.games.length) await correctFacts(db, source, batch.games);
@@ -134,7 +137,9 @@ export async function refreshSource(db, source) {
   } catch (error) {
     const { error: failure } = await db
       .from('pnm_game_sources')
-      .update({ failed: true, last_run: started })
+      // Paused and failed together mean one thing: the website's rules refuse
+      // us. Staff pausing a source clears its failure (see game-discovery.js).
+      .update({ failed: true, last_run: started, ...(error?.message === DISALLOWED && { enabled: false }) })
       .eq('id', source.id)
       .or('last_run.is.null,last_run.lt.' + started);
     if (failure) throw failure;

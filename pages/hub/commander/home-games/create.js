@@ -34,6 +34,7 @@ import {
   Plus,
 } from 'lucide-react';
 import HomeGameAdImport from '../../../../src/components/home-games/HomeGameAdImport';
+import LocalPlayersWaiting from '../../../../src/components/home-games/LocalPlayersWaiting';
 import dynamic from 'next/dynamic';
 const HomeSetupInvite = dynamic(
   () => import('../../../../src/components/home-games/HomeSetupInvite'),
@@ -1051,6 +1052,8 @@ function SetupWizard({owner}) {
             )}
             {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
           </section>}
+
+          {step <= WIZARD_STEPS.length && !saved && <LocalPlayersWaiting city={formData.city} state={formData.state} />}
 
           {/* Step 1: Basic Info */}
           {step === 1 && !saved && (

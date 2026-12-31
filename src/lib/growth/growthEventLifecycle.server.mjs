@@ -10308,7 +10308,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90)
   );
 
-  // Launch-area venue claims join the same queue, so they share every rule below.
+  // Venue claim invitations join the same queue, so they share every rule below.
   let claimInvitations = null;
   if (!dryRun) {
     claimInvitations = await queueClaimInvitations(supabase, { now: refDate.getTime() })

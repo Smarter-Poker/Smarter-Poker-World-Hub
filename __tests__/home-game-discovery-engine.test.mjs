@@ -136,6 +136,7 @@ const listing = extra => ({ id: uuid(9), source_id: uuid(1), fingerprint: 'f', n
   frequency: 'weekly', starts_at: null, status: 'published', reviewed_by: uuid(2), reviewed_at: 'x', expires_at: '2999-01-01T00:00:00.000Z', pnm_game_sources: { enabled: true }, ...extra });
 function serve(t, body) {
   t.mock.method(https, 'get', (url, options, next) => {
+    if (url.endsWith('/robots.txt')) { const none = Object.assign(Readable.from([Buffer.from('missing')]), { statusCode: 404, complete: true, headers: {} }); next(none); return none; }
     const res = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), { statusCode: 200, complete: true, headers: { 'content-type': 'application/json' } });
     next(res);
     return res;
@@ -225,8 +226,8 @@ test('coverage keeps last month, hides small groups of people and never turns an
 test('source health puts failing feeds first', () => {
   const base = { enabled: true, created_at: '2025-01-01', last_run: '2026-01-10T01:00:00Z', accepted: 3, failed: false };
   const health = extra => sourceHealth({ ...base, ...extra }, now).label;
-  assert.deepEqual([health({ failed: true }), health({ last_run: '2026-01-08' }), health({ last_run: null }), health({ accepted: 0 }), health({}), health({ enabled: false, failed: true })],
-    ['Failed', 'Overdue', 'Overdue', 'Nothing Accepted', 'Healthy', 'Paused']);
+  assert.deepEqual([health({ failed: true }), health({ last_run: '2026-01-08' }), health({ last_run: null }), health({ accepted: 0 }), health({}), health({ enabled: false }), health({ enabled: false, failed: true })],
+    ['Failed', 'Overdue', 'Overdue', 'Nothing Accepted', 'Healthy', 'Paused', 'Paused By Website Rules']);
   assert.equal(health({ last_run: null, created_at: '2026-01-10T09:00Z' }), 'Never Run');
 });
 
@@ -392,6 +393,9 @@ test('the staff route reads every section, refuses an unacknowledged duplicate a
   assert.equal((await admin(db, { action: 'renew', id: uuid(9) })).code, 409);
   assert.equal((await admin(db, { action: 'renew', id: uuid(7) })).code, 200);
   assert.ok(db.tables.pnm_game_imports[1].expires_at > new Date().toISOString());
+  // A staff pause clears the failure, so paused and failed only ever means the website's own rules.
+  assert.equal((await admin(db, { action: 'disable', id: uuid(3) })).code, 200);
+  assert.deepEqual([db.tables.pnm_game_sources[1].enabled, db.tables.pnm_game_sources[1].failed], [false, false]);
 });
 
 test('the public suggestion route needs a signed-in player and answers a repeat plainly', async () => {
@@ -495,6 +499,7 @@ test('starter sources pass the registration checks, and only the calendar export
 test('an iCalendar answer is accepted from a source registered as text', async t => {
   const body = ics([[...night, 'RRULE:FREQ=WEEKLY']]);
   t.mock.method(https, 'get', (url, options, next) => {
+    if (url.endsWith('/robots.txt')) { const none = Object.assign(Readable.from([Buffer.from('missing')]), { statusCode: 404, complete: true, headers: {} }); next(none); return none; }
     const res = Object.assign(Readable.from([Buffer.from(body)]), { statusCode: 200, complete: true, headers: { 'content-type': 'text/calendar; charset=UTF-8' } });
     next(res);
     return res;

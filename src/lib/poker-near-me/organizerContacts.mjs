@@ -3,57 +3,49 @@
 import { load } from 'cheerio';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { BUSINESS_BOT, checkedSourceUrl, readBusinessPage } from '../home-games/collectorSource.mjs';
+import { matches, readRobots } from '../home-games/robotsRules.mjs';
 import { nanpDigits } from './phoneNumbers.mjs';
 
 const VENUES = new Set(['casino', 'poker_club', 'charity', 'poker_room']);
 const LEADS = new Set(['charities', 'poker_clubs', 'bar_leagues', 'casino_vendors', 'college_corporate']);
 const PLATFORM = /(?:^|\.)(?:facebook\.com|fb\.com|instagram\.com|linkedin\.com|twitter\.com|x\.com|reddit\.com|tiktok\.com|youtube\.com|discord\.gg|discord\.com|telegram\.me|t\.me|wa\.me|linktr\.ee|bit\.ly|goo\.gl|google\.com|github\.com|smarter\.poker)$/;
-const PUBLIC_PAGE = /^\/(contact|about)(?:[-_]?us)?(?:\.html?)?\/?$/i;
 const PRIVATE = /\b(?:home[\s-]*(?:poker[\s-]*)?games?|private[\s-]*(?:poker|games?|residence)|invite[\s-]*only|members[\s-]*only|personal|mobile|cell|staff|cellphone|direct line|whatsapp|text me)\b/i;
-const ROLE = /^(?:info|hello|contact|contactus|office|admin|events?|inquiries|enquiries|support|sales|business|marketing|management|reservations?|partnerships?|bookings?|poker|pokerroom|tournaments?|charity|donations|reception|frontdesk|customerservice|guestservices)$/;
+const ROLE = /^(?:info|hello|contact|contactus|office|admin|events?|inquiries|enquiries|support|sales|business|marketing|management|reservations?|partnerships?|bookings?|poker|pokerroom|cardroom|manager|tournaments?|charity|donations|reception|frontdesk|customerservice|guestservices)$/;
 
-// Match only the few ASCII paths this collector can request. Do not compile
-// third-party wildcard patterns as regexes. Ambiguous policies fail closed.
-function matches(path, rule) {
-  const exact = rule.endsWith('$');
-  const parts = (exact ? rule.slice(0, -1) : rule).split('*');
-  let pos = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
-    const index = exact && i && i === parts.length - 1 ? path.length - part.length : path.indexOf(part, pos);
-    if (index < pos || (!i && index) || !path.startsWith(part, index)) return false;
-    pos = index + part.length;
-  }
-  return !exact || pos === path.length;
-}
-
+// Conservative: observe both the general and our own group, even when a site
+// also lists a more permissive exception. Ambiguous policies fail closed.
 function robotsPolicy(text) {
-  let relevant = false, inRules = false;
-  const rules = [];
-  for (const line of text.split(/[\r\n]/)) {
-    const content = line.split('#', 1)[0].trim();
-    if (!content) continue;
-    const separator = content.indexOf(':');
-    if (separator < 1) throw Error('Invalid website crawl policy');
-    const name = content.slice(0, separator).trim().toLowerCase();
-    const value = content.slice(separator + 1).trim();
-    if (name === 'user-agent') {
-      if (inRules) relevant = false;
-      inRules = false;
-      relevant ||= value === '*' || value.toLowerCase().split('/')[0] === BUSINESS_BOT.toLowerCase();
-    } else if (['disallow', 'allow', 'crawl-delay', 'request-rate'].includes(name)) {
-      inRules = true;
-      if (!relevant || !value) continue;
-      if (name === 'request-rate' || (name === 'crawl-delay' && Number(value) !== 0)) {
-        throw Error('Website requires paced access');
-      }
-      if (name === 'disallow') rules.push(decodeURI(value));
-    }
+  const { rules, malformed } = readRobots(text, [BUSINESS_BOT.toLowerCase()]);
+  if (malformed) throw Error('Invalid website crawl policy');
+  if (rules.some(({ name, value }) => name === 'request-rate' || (name === 'crawl-delay' && Number(value) !== 0))) {
+    throw Error('Website requires paced access');
   }
-  // Conservative: observe both wildcard and bot-specific restrictions even
-  // when a site also lists a more permissive exception.
-  return path => !rules.some(rule => matches(path, rule));
+  const refused = rules.filter(rule => rule.name === 'disallow').map(rule => decodeURI(rule.value));
+  return path => !refused.some(rule => matches(path, rule));
 }
+
+// Which public pages may be read, best first: contact, the page registered for
+// the listing, about, then pages a room uses to publish its games or bookings.
+// Pages about people, accounts, jobs and news are never opened.
+const PAGE_KINDS = [
+  /^(?:contacts?|contactus|contactinfo|contactinformation|getintouch|reachus|guestcontact)$/,
+  null,
+  /^(?:about|aboutus|info|information|generalinfo|generalinformation|visit|visitus|locations?|directions|hours)$/,
+  /^(?:poker|pokerroom|cardroom|events?|upcomingevents|tournaments?|charity|charities|charityinformation|charitypoker|fundraising|bookings?|reservations?|hostyourevent|bookaparty|privateevents|privateparties|groups?|groupsales|membership|memberships|sponsors?|sponsorships?|donations?|donationrequests|guestservices|guestrelations|customerservice|support|help|faqs?|frequentlyaskedquestions)$/,
+];
+const REGISTERED = 1;
+const PEOPLE_PAGE = /(?:^|[/_-])(?:staff|team|people|careers?|jobs|employment|authors?|blog|news|press|directors|officers|board|login|signin|account|admin|profile|users?|members?)(?=$|[/._-])/i;
+// The database keeps a page address only in these characters.
+const PATH = /^\/[a-zA-Z0-9./_-]*$/;
+const word = value => value.toLowerCase().replace(/\.(?:html?|php|aspx)$/, '').replace(/[^a-z]/g, '');
+function pageKind(path, label = '') {
+  if (!PATH.test(path) || path.length > 120 || path.split('/').filter(Boolean).length > 4 || PEOPLE_PAGE.test(path)) return -1;
+  const names = [word(path.split('/').filter(Boolean).at(-1) || ''), word(label)];
+  return PAGE_KINDS.findIndex(kind => kind && names.some(name => kind.test(name)));
+}
+const MAX_PAGES = 8;
+const MAX_TOTAL_BYTES = 6 * 1024 * 1024;
+const MAX_VISIT_MS = 20000;
 
 function businessPhone(raw) {
   if (!/^\+?[\d() .-]{7,28}$/.test(raw)) return null;
@@ -81,7 +73,31 @@ function extract(html, url, add, links) {
   const blocked = $('meta[name]').toArray().some(node =>
     ['robots', BUSINESS_BOT.toLowerCase()].includes($(node).attr('name').toLowerCase()) &&
     /\b(?:none|noindex|nofollow|nosnippet)\b/i.test($(node).attr('content') || ''));
-  if (blocked || PRIVATE.test($('title,h1').text())) return false;
+  // An expired domain is often resold to an unrelated foreign site. A room in
+  // this directory does not publish its own pages in another language.
+  const foreign = !/^(?:en|es|fr)?(?:[-_]|$)/i.test(($('html').attr('lang') || '').trim());
+  if (blocked || foreign || PRIVATE.test($('title,h1').text())) return false;
+  const emit = (type, value) => { if (value) add(type, value, url.href); };
+  const email = value => {
+    const [role, host, extra] = value.trim().toLowerCase().split('@');
+    if (extra === undefined && host === domain && ROLE.test(role)) emit('email', role + '@' + domain);
+  };
+  // The address a site states for its own organization in schema.org data. A
+  // person's record, and everything inside it, is passed over.
+  const records = [];
+  $('script[type="application/ld+json"]').slice(0, 20).each((_, node) => {
+    try { records.push([JSON.parse($(node).text()), 0]); } catch { /* unreadable data states nothing */ }
+  });
+  for (let read = 0; records.length && read < 2000; read++) {
+    const [item, depth] = records.shift();
+    if (!item || typeof item !== 'object' || depth > 6) continue;
+    if (Array.isArray(item)) { records.push(...item.slice(0, 200).map(value => [value, depth + 1])); continue; }
+    if ([item['@type']].flat().some(type => /(?:^|\/)Person$/i.test(type)) || PRIVATE.test([item.name, item.contactType].join(' '))) continue;
+    for (const value of [item.email].flat()) if (typeof value === 'string') email(value.replace(/^mailto:/i, ''));
+    for (const [key, value] of Object.entries(item)) {
+      if (!/^(?:employees?|founders?|author|creator|members?|alumni|performers?|reviews?|comments?)$/i.test(key)) records.push([value, depth + 1]);
+    }
+  }
   $('script,style,noscript,template,iframe,[hidden],[aria-hidden="true"],[itemtype$="/Person"],.staff,.team,.author,.comments,.testimonials').remove();
   $('[style]').filter((_, node) => /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test($(node).attr('style'))).remove();
   // Check context across inline formatting. Bound both contacts and parsing
@@ -92,12 +108,7 @@ function extract(html, url, add, links) {
     if (!contexts.has(block)) contexts.set(block, $(block).text().trim());
     return contexts.get(block);
   }
-  const emit = (type, value) => { if (value) add(type, value, url.href); };
-  const email = value => {
-    const [role, host, extra] = value.toLowerCase().split('@');
-    if (extra === undefined && host === domain && ROLE.test(role)) emit('email', role + '@' + domain);
-  };
-  if (/^\/contact/i.test(url.pathname) || $('form:has(textarea):has(input[type=email])').length) {
+  if (pageKind(url.pathname) === 0 || $('form:has(textarea):has(input[type=email])').length) {
     emit('contact', url.href);
   }
   $('a[href]').slice(0, 1000).each((_, node) => {
@@ -107,7 +118,7 @@ function extract(html, url, add, links) {
     const parent = context(node);
     if (PRIVATE.test(parent)) return;
     if (/^mailto:/i.test(href)) {
-      try { email(decodeURIComponent(href.slice(7).split('?')[0])); } catch { /* malformed mailto */ }
+      try { decodeURIComponent(href.slice(7).split('?')[0]).split(',').forEach(email); } catch { /* malformed mailto */ }
       return;
     }
     if (/^tel:/i.test(href)) {
@@ -120,16 +131,24 @@ function extract(html, url, add, links) {
     const target = new URL(href, url);
     if (target.protocol !== 'https:' || target.port || target.username || target.password) return;
     target.search = target.hash = '';
-    if (target.origin === url.origin && PUBLIC_PAGE.test(target.pathname)) {
-      if (!/\bnofollow\b/i.test(a.attr('rel') || '')) links.add(target.href);
+    if (target.origin === url.origin) {
+      const kind = pageKind(target.pathname, a.text());
+      if (kind >= 0 && !/\bnofollow\b/i.test(a.attr('rel') || '')) links.set(target.href, Math.min(kind, links.get(target.href) ?? kind));
     } else if (businessSocial(target, brand)) emit('social', target.href);
   });
 
   // Only visibly published role inboxes and clearly labeled business lines.
   // Decode human-readable [at]/(dot), never protected addresses or JS.
-  $('body').find('*').addBack().contents().filter((_, node) => node.type === 'text').slice(0, 5000).each((_, node) => {
-    if (node.data.length > 4096 || !/[@(\[\d]/.test(node.data) || PRIVATE.test(context(node.parent))) return;
-    const text = node.data.toLowerCase().replace(/\s*[\[(]at[\])]\s*/g, '@').replace(/\s*[\[(]dot[\])]\s*/g, '.');
+  // Count only text that could hold a contact, so that a long page still
+  // reaches the footer, where most rooms print their address.
+  const microdata = $('[itemprop="email"]').slice(0, 20).toArray().filter(node => !PRIVATE.test(context(node)));
+  for (const node of microdata) email(($(node).attr('content') || '').replace(/^mailto:/i, ''));
+  $('body').find('*').addBack().contents().filter((_, node) => node.type === 'text' && /[@({\[\d]|\bdot\b/i.test(node.data)).slice(0, 5000).each((_, node) => {
+    if (node.data.length > 4096 || PRIVATE.test(context(node.parent))) return;
+    const text = node.data.toLowerCase().replace(/\s*[\[({]\s*at\s*[\])}]\s*/g, '@').replace(/\s*[\[({]\s*dot\s*[\])}]\s*/g, '.')
+      // Bare words only after "email" and with the dot spelled out as well:
+      // "play poker at ourclub dot com" is a sentence and not an address.
+      .replace(/(?<=\b(?:e-?mail(?: us)?(?: at)?|write to) ?:? ?)([a-z]{2,32}) at ([a-z0-9-]{1,63}(?: dot [a-z0-9-]{2,63}){1,3})(?![\w-])/g, (_match, role, host) => role + '@' + host.replaceAll(' dot ', '.'));
     for (const [address] of text.matchAll(/[\w.+-]{1,64}@[a-z0-9.-]{3,253}/g)) email(address.replace(/\.$/, ''));
     for (const [, phone] of text.matchAll(/\b(?:call us|front desk|main(?: phone| line)?|office|business phone|reservations|poker room)\s*[:.-]?\s*(\+?[\d(][\d() .-]{6,27})/g)) {
       emit('phone', businessPhone(phone.trim()));
@@ -148,21 +167,32 @@ export async function collectOrganizerContacts({ website, kind, type }) {
   home.pathname = '/';
   const allowed = robotsPolicy(await readBusinessPage(home.origin + '/robots.txt'));
   if (!allowed('/')) throw Error('Website Disallows Collection');
-  const contacts = [], pages = [], links = new Set();
+  const contacts = [], pages = [], links = new Map();
   function add(type, value, sourceUrl) {
-    if (contacts.length < 20 && !contacts.some(c => c.type === type && c.value === value)) {
+    // Phones and profiles repeat on every page. They never crowd out an email.
+    if (contacts.length < (type === 'email' ? 20 : 14) && !contacts.some(c => c.type === type && c.value === value)) {
       contacts.push({ type, value, sourceUrl });
     }
   }
+  const started = Date.now();
   const html = await readBusinessPage(home.href);
+  let bytes = Buffer.byteLength(html);
   add('website', home.href, home.href);
   if (!extract(html, home, add, links)) throw Error('Website unavailable for collection');
   pages.push(home.href);
-  const children = [...links].map(link => new URL(link)).filter(link => allowed(link.pathname))
-    .sort((a, b) => Number(/^\/contact/i.test(b.pathname)) - Number(/^\/contact/i.test(a.pathname)));
-  for (const link of children.slice(0, 2)) {
-    const content = await readBusinessPage(link.href);
-    if (extract(content, link, add, new Set())) pages.push(link.href);
+  // The registered page of a casino is usually its poker room.
+  const own = new URL(website).pathname;
+  if (own !== '/' && PATH.test(own) && !PEOPLE_PAGE.test(own) && !(links.get(home.origin + own) < REGISTERED)) links.set(home.origin + own, REGISTERED);
+  links.delete(home.href);
+  const children = [...links].filter(([link]) => allowed(new URL(link).pathname)).sort((a, b) => a[1] - b[1]);
+  for (const [link] of children.slice(0, MAX_PAGES - 1)) {
+    if (Date.now() - started > MAX_VISIT_MS || bytes > MAX_TOTAL_BYTES) break;
+    // One page that is missing, moved or refuses collection says nothing about
+    // the others, and must not discard what they published.
+    let content;
+    try { content = await readBusinessPage(link); } catch { continue; }
+    bytes += Buffer.byteLength(content);
+    if (extract(content, new URL(link), add, new Map())) pages.push(link);
   }
   return { contacts, pages };
 }
