@@ -58,6 +58,10 @@ const KNOWN_WORLD_HUB_ONLY = {
     // 2026-12-25: the sender itself never writes to a player who switched it off.
     micro_task_reminder: 'micro_task_reminder',
     micro_task_big_offer: 'micro_task_big_offer',
+    // 2026-12-31: push only. The favorite reminder is queued straight into
+    // push_outbox and writes no notifications row, so the database trigger never
+    // sees the type; the push gate reads this repository's map.
+    tournament_favorite_3m: 'tournament_starting',
     // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
     lead_sms_reply: 'system',
 };

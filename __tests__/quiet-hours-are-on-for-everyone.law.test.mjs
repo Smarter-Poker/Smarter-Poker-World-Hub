@@ -35,7 +35,7 @@ test('routine alerts wait from 10 PM to 8 AM Central, with or without a saved ro
 test('what a player would want at night is never held by the default', () => {
     for (const event of [
         'new_message', 'incoming_call', 'missed_call', 'waitlist_seat_open', 'table_invite',
-        'tournament_reminder_15m', 'tournament_blinding_off', 'tournament_cash', 'late_reg', 'trivia_challenges',
+        'tournament_reminder_15m', 'tournament_favorite_3m', 'tournament_blinding_off', 'tournament_cash', 'late_reg', 'trivia_challenges',
         'cashout_approved', 'accounting_invoice', 'cashier', 'system', 'reliability_escalation',
         'home_game_reminder', 'home_game_cancelled', 'home_game_seat', 'self_test', 'an_event_added_next_year',
     ]) assert.equal(decide(event).allowed, true, event);
