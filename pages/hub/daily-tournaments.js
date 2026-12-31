@@ -29,7 +29,7 @@ import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import NextStartingEventBanner from '../../src/components/poker-near-me/NextStartingEventBanner';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
-import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
+import TournamentValueBadges, { TournamentReminderButton } from '../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
@@ -3074,6 +3074,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
 
             {/* ── FOOTER: Action buttons always at bottom ── */}
             <div className="card-actions">
+                <TournamentReminderButton key={t.id} tournament={t} className="card-link" />
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>

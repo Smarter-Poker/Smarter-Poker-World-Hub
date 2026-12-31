@@ -7,6 +7,7 @@ import { EVENT_EXCLUSIONS, eventFee, eventStack, selectDailyEvents } from '../..
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import NextStartingEventBanner from './NextStartingEventBanner';
+import { TournamentReminderButton } from './TournamentValueBadges';
 import TournamentFormatSelect from './TournamentFormatSelect';
 import { matchesTournamentFormat, registrationLabel, computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
 
@@ -286,6 +287,7 @@ export default function DailyTournamentsTabPanel({
                             )}
                             <div className="card-footer">
                                 {t.venueType && t.venueType !== 'Unknown' && <span className="venue-type">{t.venueType.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>}
+                                <TournamentReminderButton key={t.id} tournament={t} className="action-btn secondary" />
                                 <a href={logHref} className="action-btn secondary" style={{ textDecoration: 'none' }}>
                                     Log Entry
                                 </a>

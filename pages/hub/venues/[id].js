@@ -29,6 +29,7 @@ import useHasMounted from '../../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
+import { TournamentReminderButton } from '../../../src/components/poker-near-me/TournamentValueBadges';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
@@ -3906,6 +3907,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                               Number(t.entries_to_cover) > 0 ? `~${t.entries_to_cover} Entries To Cover` : null,
                             ].filter(Boolean).join(' • ') || '--'}
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                              <TournamentReminderButton key={t.id} tournament={t} timeZone={venueZone}
+                                style={{ minHeight: '32px', padding: '4px 12px', borderRadius: '999px', border: '1px solid #38bdf8', background: 'transparent', fontSize: '12px', fontWeight: '700', color: '#7dd3fc', cursor: 'pointer', textDecoration: 'none' }} />
                               <a
                                 href={`/hub/bankroll-manager?view=log-session&category=tournament${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}${Number(t.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`}
                                 style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
