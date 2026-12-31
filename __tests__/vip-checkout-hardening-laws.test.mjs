@@ -237,8 +237,8 @@ test('LAW: both VIP checkout UI surfaces auto-retry transient failures once with
   ]) {
     assert.match(src, /shouldAutoRetryVipCheckout\(/, `${name} must guard transient auto-retry`);
     assert.match(src, /waitForCheckoutRetry\(/, `${name} must use abort-aware retry delay`);
-    assert.match(src, /CHECKOUT_EXPIRED[\s\S]{0,220}replaceCommerceRequestId\(/, `${name} must rotate and retry once on 409 CHECKOUT_EXPIRED`);
   }
+  assert.match(storePage, /error\?\.code === 'CHECKOUT_EXPIRED'[\s\S]{0,120}shouldRetryExpired = true/, 'diamond-store must rotate in catch and auto-retry once on CHECKOUT_EXPIRED');
   assert.match(storePage, /SUBSCRIPTION_CHECKOUT_EXISTS[\s\S]{0,120}shouldLookupOpenCheckout = true/, 'diamond-store must trigger findVipCheckout on SUBSCRIPTION_CHECKOUT_EXISTS');
   assert.match(preflopUpsell, /'SUBSCRIPTION_CHECKOUT_EXISTS'[\s\S]{0,160}router\.push\('\/hub\/vip-membership'\)/, 'PreflopVipUpsell must route to /hub/vip-membership on SUBSCRIPTION_CHECKOUT_EXISTS');
 });

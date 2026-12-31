@@ -2319,6 +2319,7 @@ export default function DiamondStorePage({
       activeStoreAccountRef.current === expectedAccountId &&
       getAuthUser()?.id === expectedAccountId;
     let shouldLookupOpenCheckout = false;
+    let shouldRetryExpired = false;
     setStoreProcessing(true);
     try {
       const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
@@ -2373,22 +2374,6 @@ export default function DiamondStorePage({
         data = await response.json().catch(() => null);
         if (!attemptIsCurrent()) return;
       }
-      if (
-        (!response.ok || !data?.success) &&
-        !resume &&
-        response.status === 409 &&
-        data?.error?.code === 'CHECKOUT_EXPIRED' &&
-        checkoutRequestId
-      ) {
-        checkoutRequestId = replaceCommerceRequestId({
-          ...commerceIntent,
-          expectedRequestId: checkoutRequestId,
-        });
-        if (!attemptIsCurrent()) return;
-        response = await requestCheckout();
-        data = await response.json().catch(() => null);
-        if (!attemptIsCurrent()) return;
-      }
       if (!response.ok || !data?.success) {
         const checkoutError = new Error(
           data?.error?.message || `Request Failed (${response.status})`
@@ -2438,6 +2423,10 @@ export default function DiamondStorePage({
            click can create a fresh session. Ambiguous failures keep it. */
         try {
           replaceCommerceRequestId({ ...commerceIntent, expectedRequestId: checkoutRequestId });
+          if (error?.code === 'CHECKOUT_EXPIRED' && !resume && !options?.retriedExpired) {
+            shouldRetryExpired = true;
+            return false;
+          }
         } catch (replacementError) {
           error = replacementError;
         }
@@ -2470,6 +2459,9 @@ export default function DiamondStorePage({
       if (vipCardAbortRef.current === controller) {
         vipCardAbortRef.current = null;
         setStoreProcessing(false);
+        if (shouldRetryExpired && attemptIsCurrent()) {
+          return startStripeCheckout(plan, null, { ...(options || {}), retriedExpired: true });
+        }
         if (shouldLookupOpenCheckout && attemptIsCurrent()) {
           void findVipCheckout();
         }

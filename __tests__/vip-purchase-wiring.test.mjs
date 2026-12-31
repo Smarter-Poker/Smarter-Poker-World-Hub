@@ -205,6 +205,7 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, replaceRequestId = null, vipProduct = null, entry = null } = {}) {
   const requests = [], destinations = [], messages = [], events = [];
   let lookupCalls = 0;
+  let currentRequestId = 'fixed-protected-request';
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
   let callIndex = 0;
@@ -231,7 +232,7 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     vipCardAbortRef: { current: null },
     setStoreProcessing: (value) => { processingRef.current = value; },
     getVerifiedCheckoutAuthorization: async () => ({ accessToken: 'isolated-test-token' }),
-    getOrCreateCommerceRequestId: () => 'fixed-protected-request',
+    getOrCreateCommerceRequestId: () => currentRequestId,
     captureStoreEvent: (name, properties) => events.push([name, properties]),
     // The Sign Up For VIP surface this tab came from (2026-12-17).
     storedVipSignupEntry: () => entry,
@@ -249,8 +250,13 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     },
     normalizeVerifiedCheckoutSession: () => ({ sessionId: 'cs_test_session', url: 'https://checkout.stripe.com/c/pay/isolated-fixture' }),
     leaveForCheckout: (href) => { destinations.push(href); return true; },
-    checkoutRequestReplacementRequired: () => false,
-    replaceCommerceRequestId: replaceRequestId || (() => { throw new Error('Must Preserve Protected Request'); }),
+    checkoutRequestReplacementRequired: (err) => err?.code === 'CHECKOUT_EXPIRED',
+    replaceCommerceRequestId: replaceRequestId
+      ? (opts) => {
+          currentRequestId = replaceRequestId(opts);
+          return currentRequestId;
+        }
+      : () => { throw new Error('Must Preserve Protected Request'); },
     console: { warn: () => {} },
   };
   const source = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
