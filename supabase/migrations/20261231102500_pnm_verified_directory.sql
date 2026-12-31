@@ -4,7 +4,7 @@
 --
 -- 371 rooms with no verification date were read one by one on December 30 and
 -- 31, 2026. A room is dated as verified only when its operator's own page shows
--- poker (237 rooms). A directory listing alone never sets that date.
+-- poker (236 rooms). A directory listing alone never sets that date.
 -- Hours, table counts, phones, websites and addresses change only where the
 -- operator's page states them. 22 of those rooms were read a second time, and
 -- every value matched.
@@ -45,7 +45,6 @@ insert into pnm_read select id, name, source, facts::jsonb from (values
 (1956,'Final Table Poker Club','https://www.pokerportland.com/about-final-table-poker-club-portland','{"hours":"Daily opens 10:30am (call for closing)","website":"https://www.pokerportland.com/","verified":true}'),
 (1982,'Ace High Poker Club','https://www.acehighpokerclub.com/','{"hours":"Mon-Fri opens 6pm, Sat-Sun opens 3pm (call for closing)","verified":true}'),
 (1987,'South Point Casino','https://southpointcasino.com/casino/poker-room','{"poker_tables":30,"verified":true}'),
-(1988,'Orleans Casino','https://orleans.boydgaming.com/play/poker-room','{"poker_tables":35,"verified":true}'),
 (1993,'Peppermill Resort Spa Casino','http://www.peppermillreno.com/gaming/poker/','{"poker_tables":19,"verified":true}'),
 (2120,'Hard Rock Hotel Casino Bristol','https://casino.hardrock.com/bristol/casino/poker','{"poker_tables":14,"verified":true}'),
 (2157,'Boulder Station','https://boulderstation.com/play/table-games/poker-room/','{"poker_tables":10,"verified":true}'),
@@ -113,7 +112,7 @@ with eligible as materialized (
   for update of v
 ), changed as (
   update public.poker_venues v set
-    hours = coalesce(x.facts->>'hours', v.hours),
+    hours = case when v.hours ilike '%temporarily closed%' then v.hours else coalesce(x.facts->>'hours', v.hours) end,
     hours_weekday = case when x.facts ? 'hours' then null else v.hours_weekday end,
     hours_weekend = case when x.facts ? 'hours' then null else v.hours_weekend end,
     phone = coalesce(x.facts->>'phone', v.phone),
@@ -187,9 +186,9 @@ select venue_id, name, days, start_time, buyin, true, source from (values
 
 do $check$
 begin
-  if (select count(*) from public.data_audit_log where batch_id = 'b7d0c1de-5a44-4b0e-9a51-202612310900'::uuid) <> 239 + 
+  if (select count(*) from public.data_audit_log where batch_id = 'b7d0c1de-5a44-4b0e-9a51-202612310900'::uuid) <> 238 + 
       (select count(*) from public.data_audit_log where batch_id = 'b7d0c1de-5a44-4b0e-9a51-202612310900'::uuid and old_data ? 'has_tournaments')
-    or (select count(*) from public.poker_venues where last_verified_at = '2026-12-31 06:00:00+00') <> 237
+    or (select count(*) from public.poker_venues where last_verified_at = '2026-12-31 06:00:00+00') <> 236
     or (select count(*) from public.venue_tournament_schedules) <> 31
     or exists (select from public.poker_venues where website ~* 'oxfordlearnersdictionaries|iciba\.com|theroyalsocialclub\.com')
     or not exists (select from public.poker_venues where id = 1829 and canonical_venue_id = 1920 and not is_active)
