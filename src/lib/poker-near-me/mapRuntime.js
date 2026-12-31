@@ -156,7 +156,7 @@ export function followMapFrame(map, container) {
 
 /**
  * A map that has just filled the screen shows every room it has, not the small
- * map's crop. If a room's card is open that room is centred instead, and a camera
+ * map's crop. If a room's card is open that room is centred with its area, and a camera
  * the player already moved is left alone.
  */
 export function settleFullScreenMap(map, points, { moved = false } = {}) {
@@ -164,7 +164,7 @@ export function settleFullScreenMap(map, points, { moved = false } = {}) {
   map.invalidateSize({ pan: false });
   const card = map._popup;
   if (card && map.hasLayer(card)) {
-    map.setView(card.getLatLng(), Math.max(map.getZoom(), POKER_MAP_DETAIL_ZOOM), { animate: false });
+    map.setView(card.getLatLng(), Math.max(map.getZoom(), 11), { animate: false });
     return 'card';
   }
   if (moved || !points?.length) return 'kept';
