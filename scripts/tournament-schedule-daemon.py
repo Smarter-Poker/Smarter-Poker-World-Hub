@@ -5216,12 +5216,12 @@ def club_document(url: str) -> str:
 
 
 def club_schedule(venue, batch_id):
-    """Dated rows from the club's own calendar: (rows, url, lists_none)."""
+    """Dated rows from the club's own calendar: (rows, url, complete, lists_none)."""
     club = pnm_club_calendars.club_for(venue)
     today = local_today(club["zone"])
     urls = pnm_club_calendars.feed_urls(club, today)
     bodies = [club_document(url) for url in urls]
-    events, complete = pnm_club_calendars.read_club(club, bodies, today)
+    events, complete, lists_none = pnm_club_calendars.read_club(club, bodies, today)
     digest = sha256h("\n".join(bodies).encode())
     records = {}
     for event in events:
@@ -5236,7 +5236,8 @@ def club_schedule(venue, batch_id):
                        buyin_labelled=True,quality="scraped_verified")
         if row:
             records[dedup_key(row)] = row
-    return list(records.values()), urls[0], complete and not events
+    # A row we refused ourselves is a tournament the club still lists.
+    return list(records.values()), urls[0], complete and len(records) == len(events), lists_none
 
 
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
@@ -5314,11 +5315,14 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         # The club's own calendar is the authority. Guessing PokerAtlas slugs
         # for a club that is not there cost eight fetches and logged a failure.
         try:
-            rows, url, lists_none = club_schedule(venue,batch_id)
+            rows, url, complete, lists_none = club_schedule(venue,batch_id)
             if rows and anti_hallucination_ok(rows):
                 add(rows,"website",url)
+                if complete:
+                    result["complete_sources"].append("website")
             elif lists_none:
                 mark_valid_empty("website",url)
+                result["complete_sources"].append("website")
             else:
                 note_probe_outcome(session,"club_calendar_no_dated_event")
         except Exception as exc:

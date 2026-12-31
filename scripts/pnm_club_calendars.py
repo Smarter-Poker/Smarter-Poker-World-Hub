@@ -7,11 +7,17 @@ feed (or on CardOpz, their booking system), so the page itself holds no dates.
 Just Jacks had six dated tournaments published and Phoenix eighteen while our
 pages said there was no schedule.
 
-Pure parsing: no network and no database. Each reader returns
-``(events, complete)``. ``events`` holds only dated, priced, public
-tournaments. ``complete`` is True only when the club's own feed answered for
-its whole calendar, so an empty list means "the club lists none", never "we
-could not tell". Nothing is projected from a weekday or a recurring rule.
+Pure parsing: no network and no database. ``read_club`` returns
+``(events, complete, lists_none)``.
+
+- ``events``: only dated, priced, public tournaments. Nothing is projected from
+  a weekday or a recurring rule.
+- ``complete``: every tournament the club lists was read, or is one we leave out
+  on purpose (cancelled, private, past). Then, and only then, may an event we
+  hold that the club no longer lists be retired: a cancelled tournament used to
+  stay up for 14 days.
+- ``lists_none``: the club's whole calendar answered and holds none. A short
+  preview or a booking page never proves that.
 """
 
 from __future__ import annotations
@@ -106,17 +112,39 @@ def _details(text: str) -> dict:
     return out
 
 
+class Unreadable(ValueError):
+    """The club lists a public tournament here and we could not read it."""
+
+
 def _event(day, clock, price, title, description, today, **extra) -> dict | None:
+    """The event; None when it is left out on purpose; Unreadable otherwise."""
+    title, description = _copy(title), _copy(description)
+    if CALLED_OFF.search(title) or NOT_PUBLIC.search(f"{title} {description}"):
+        return None
     try:
         when = date.fromisoformat(str(day or ""))
     except ValueError:
+        raise Unreadable("date") from None
+    if not today <= when <= today + timedelta(days=HORIZON_DAYS):
         return None
-    title, description = _copy(title), _copy(description)
     start, cost = _clock(clock), _dollars(price)
-    if (not today <= when <= today + timedelta(days=HORIZON_DAYS) or not start or not cost or not title
-            or CALLED_OFF.search(title) or NOT_PUBLIC.search(f"{title} {description}")):
-        return None
+    if not start or not cost or not title:
+        raise Unreadable("time, price or name")
     return dict(day=when, clock=start, buy_in=cost, title=title, **{**_details(description), **extra})
+
+
+def _collect(reads) -> tuple[list[dict], bool]:
+    """Run each deferred read: the events found, and whether all were read."""
+    events, complete = [], True
+    for read in reads:
+        try:
+            event = read()
+        except (Unreadable, AttributeError, TypeError):
+            complete = False
+            continue
+        if event:
+            events.append(event)
+    return events, complete
 
 
 def _json(body: str):
@@ -127,15 +155,19 @@ def _json(body: str):
 
 
 def read_event_list(bodies: list[str], today: date, club: dict) -> tuple[list[dict], bool]:
-    """Just Jacks: the next few dated events. Never proof of an empty calendar."""
+    """Just Jacks: the next few dated events."""
     feed = _json(bodies[0])
-    items = feed.get("events") if isinstance(feed, dict) else None
-    out = []
-    for item in items if isinstance(items, list) else []:
-        if isinstance(item, dict) and item.get("cancelled") is False:
-            out.append(_event(item.get("startDate"), item.get("startTime"), item.get("buyIn"),
-                              item.get("title"), item.get("description"), today))
-    return [e for e in out if e], False
+    if not isinstance(feed, dict) or not isinstance(feed.get("events"), list):
+        return [], False
+
+    def one(item):
+        if item.get("cancelled") is True:
+            return None
+        if item.get("cancelled") is not False:
+            raise Unreadable("cancelled flag")
+        return _event(item.get("startDate"), item.get("startTime"), item.get("buyIn"),
+                      item.get("title"), item.get("description"), today)
+    return _collect(lambda item=item: one(item) for item in feed["events"])
 
 
 def read_club_events(bodies: list[str], today: date, club: dict) -> tuple[list[dict], bool]:
@@ -143,43 +175,32 @@ def read_club_events(bodies: list[str], today: date, club: dict) -> tuple[list[d
     feed = _json(bodies[0])
     if not isinstance(feed, dict) or feed.get("connected") is not True or not isinstance(feed.get("events"), list):
         return [], False
-    listed = [e for e in feed["events"] if not isinstance(e, dict) or e.get("event_type") == "tournament"]
-    out = []
-    for item in listed:
-        if not isinstance(item, dict):
-            continue
+
+    def one(item):
+        if item["event_type"] != "tournament":
+            return None
         text = _copy(f"{item.get('title') or ''} {item.get('description') or ''}")
         price = re.findall(r"\$(\d{1,5})\s*buy[- ]?in\b|\bbuy[- ]?in\s*:?\s*\$(\d{1,5})\b", text, re.I)
         amount = item.get("buy_in") or ("".join(price[0]) if len(price) == 1 else None)
-        out.append(_event(item.get("event_date"), item.get("start_time"), amount,
-                          item.get("title"), item.get("description"), today))
-    # A tournament we could not read is not an empty calendar.
-    return [e for e in out if e], not listed
+        return _event(item.get("event_date"), item.get("start_time"), amount,
+                      item.get("title"), item.get("description"), today)
+    return _collect(lambda item=item: one(item) for item in feed["events"])
 
 
 def read_month_board(bodies: list[str], today: date, club: dict) -> tuple[list[dict], bool]:
     """Ship It: one answer per calendar month, this month and next."""
-    out, complete = [], True
-    for body in bodies:
-        feed = _json(body)
-        if not isinstance(feed, dict) or feed.get("demo") is not False or not isinstance(feed.get("events"), list):
-            complete = False
-            continue
-        for item in feed["events"]:
-            if not isinstance(item, dict):
-                complete = False
-                continue
-            if item.get("type") != "Tournament":
-                continue
-            guarantee = _dollars(item.get("guarantee"))
-            event = _event(item.get("date"), item.get("time"), item.get("buyin"), item.get("title"),
-                           item.get("description"), today, **({"guaranteed": guarantee} if guarantee else {}))
-            if event:
-                out.append(event)
-            elif (str(item.get("date") or "") >= today.isoformat()
-                  and not NOT_PUBLIC.search(f"{item.get('title')} {item.get('description')}")):
-                complete = False
-    return out, complete
+    feeds = [_json(body) for body in bodies]
+    if any(not isinstance(feed, dict) or feed.get("demo") is not False or not isinstance(feed.get("events"), list)
+           for feed in feeds):
+        return [], False
+
+    def one(item):
+        if item["type"] != "Tournament":
+            return None
+        guarantee = _dollars(item.get("guarantee"))
+        return _event(item.get("date"), item.get("time"), item.get("buyin"), item.get("title"),
+                      item.get("description"), today, **({"guaranteed": guarantee} if guarantee else {}))
+    return _collect(lambda item=item: one(item) for feed in feeds for item in feed["events"])
 
 
 def read_cardopz(bodies: list[str], today: date, club: dict) -> tuple[list[dict], bool]:
@@ -191,31 +212,42 @@ def read_cardopz(bodies: list[str], today: date, club: dict) -> tuple[list[dict]
     days = [today + timedelta(days=i) for i in range(HORIZON_DAYS + 1)]
     labels = {f"{('Today', 'Tomorrow')[i] if i < 2 else format(day, '%A')}, {day:%b} {day.day}": day
               for i, day in enumerate(days)}
-    out, anchored = [], False
+    groups = []
     for group in re.split(r'<div class="ll-day-group(?: collapse tournament-collapse)?\s*">', page)[1:]:
-        day = labels.get(_copy(group.partition("<ul")[0]))
-        # The page's own Today or Tomorrow must agree with the calendar first.
-        anchored = anchored or (day is not None and (day - today).days <= 1)
-        if day is None or not anchored:
-            continue
-        for card in re.findall(r'<li class="ll-schedule-card(?: collapse tournament-collapse)?\s*">(.*?)</li>', group, re.S):
-            name = re.search(r'class="ll-schedule-card__name">([^<>]+)</div>', card)
-            clock = re.search(r'class="ll-schedule-card__time">([^<>]+)</span>', card)
-            fee = re.search(r"<strong>\$([\d,]+)</strong> Buy-in</span>", card)
-            stack = re.search(r"<strong>([\d,]+)</strong> starting chips</span>", card)
-            if "ll-live-tag--upcoming" not in card or CALLED_OFF.search(card) or not (name and clock and fee):
-                continue
-            chips = int(stack[1].replace(",", "")) if stack else 0
-            out.append(_event(day.isoformat(), _copy(clock[1]), fee[1], name[1], "", today,
-                              **({"starting_stack": chips} if chips else {})))
-    return [e for e in out if e], False
+        groups.append((labels.get(_copy(group.partition("<ul")[0])), re.findall(
+            r'<li class="ll-schedule-card(?: collapse tournament-collapse)?\s*">(.*?)</li>', group, re.S)))
+    # The page's own Today or Tomorrow must agree with the calendar first.
+    if not groups or groups[0][0] is None or (groups[0][0] - today).days > 1:
+        return [], False
+
+    def one(day, card):
+        if CALLED_OFF.search(card):
+            return None
+        tag = re.search(r'class="ll-live-tag[^"]*">([^<]*)</span>', card)
+        if "ll-live-tag--upcoming" not in card and not (tag and _copy(tag[1]).startswith("Running")):
+            return None  # finished
+        name = re.search(r'class="ll-schedule-card__name">([^<>]+)</div>', card)
+        clock = re.search(r'class="ll-schedule-card__time">([^<>]+)</span>', card)
+        fee = re.search(r"<strong>\$([\d,]+)</strong> Buy-in</span>", card)
+        stack = re.search(r"<strong>([\d,]+)</strong> starting chips</span>", card)
+        if day is None or not (name and clock and fee):
+            raise Unreadable("card")
+        chips = int(stack[1].replace(",", "")) if stack else 0
+        return _event(day.isoformat(), _copy(clock[1]), fee[1], name[1], "", today,
+                      **({"starting_stack": chips} if chips else {}))
+    cards = [(day, card) for day, found in groups for card in found]
+    events, complete = _collect(lambda c=c: one(*c) for c in cards)
+    return events, complete and len(cards) == page.count('class="ll-schedule-card__name"')
 
 
 READERS = {"event_list": read_event_list, "club_events": read_club_events,
            "month_board": read_month_board, "cardopz": read_cardopz}
+# Readers whose feed is the club's whole calendar, so no events means none.
+WHOLE_CALENDAR = frozenset({"club_events", "month_board"})
 
 
-def read_club(club: dict, bodies: list[str], today: date) -> tuple[list[dict], bool]:
+def read_club(club: dict, bodies: list[str], today: date) -> tuple[list[dict], bool, bool]:
     if not bodies or any(not body for body in bodies):
-        return [], False
-    return READERS[club["reader"]](bodies, today, club)
+        return [], False, False
+    events, complete = READERS[club["reader"]](bodies, today, club)
+    return events, complete, bool(complete and not events and club["reader"] in WHOLE_CALENDAR)

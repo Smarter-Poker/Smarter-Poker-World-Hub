@@ -11,7 +11,7 @@ import os
 import re
 import sys
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -1267,6 +1267,27 @@ class PrivateDiscoveryTests(unittest.TestCase):
                              ('href="/rooms/wynn-room','href="https://invalid.example/rooms/wynn-room'),
                              ("wynn-room","new-room"),("</html>","")]:
             self.assertIsNone(scraper.pokeryeti_rooms(page.replace(before,after)))
+
+    def test_a_parked_name_returns_when_another_directory_lists_it(self):
+        import pnm_review_sources as sources
+        link = scraper.CHIPGUIDE_ROOM + "TXDANC"
+        rows = [{**r,"page_hash":"b"*64} for r in scraper.pokeryeti_rooms(self.yeti_fixture())]
+        parked = (datetime.now(timezone.utc).date().isoformat(), rows[1]["venue_name"], rows[1]["city"], rows[1]["state"], link)
+        first = {**rows[1],"source_url":link,"listing_url":scraper.CHIPGUIDE_STATE+"TX"}
+        status = "SELECT status,source_url FROM candidates WHERE name='New Poker Club'"
+        with (mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours,self.rooms,self.tours]),
+              mock.patch.object(sources,"HELD_ROOMS",())):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.catalog = scraper._review_catalog()
+            review._store([first],directory=True)
+            self.assertEqual(self.read(status),[("pending",link)])
+            with mock.patch.object(sources,"HELD_ROOMS",(parked,)):
+                review = scraper.SeriesDiscoveryReview(False,self.path)
+                review.catalog = scraper._review_catalog()
+                review._store([first],directory=True)
+                self.assertEqual(self.read(status),[("matched",link)])
+                review._store(rows,directory=True)
+                self.assertEqual(self.read(status),[("pending",rows[1]["source_url"])])
 
     def test_secondary_directory_preserves_source_identity_and_retired_aliases(self):
         rooms = self.rooms + [{"name":"Players Casino","state":"NV","city":"Reno","is_active":False}]

@@ -45,29 +45,35 @@ class Readers(unittest.TestCase):
         return cal.read_club(cal.CLUBS[3720], [json.dumps({"events": [{**JACKS, **change}]})], TODAY)
 
     def test_a_published_event_keeps_its_own_facts(self):
-        events, complete = self.jacks()
+        events, complete, lists_none = self.jacks()
         self.assertEqual(events, [dict(day=date(2026, 12, 31), clock="6:30 PM", buy_in=50, title="$1K GTD New Years Eve",
                                        starting_stack=25000, level_duration_minutes=15, late_reg="Until 9:15 PM")])
-        self.assertFalse(complete)
+        self.assertTrue(complete)
+        self.assertFalse(lists_none)
 
     def test_anything_uncertain_is_left_out(self):
-        for change in (dict(cancelled=True), dict(cancelled=None), dict(startDate="2026-12-29"), dict(startDate="Friday"),
-                       dict(startDate="2027-06-01"), dict(startTime="evening"), dict(buyIn="$30-$50"), dict(buyIn=""),
-                       dict(buyIn="$0"), dict(title=""), dict(title="Cancelled: NYE"), dict(description="Private employee event.")):
+        # Left out on purpose: the read is still complete, so an old copy goes.
+        for change in (dict(cancelled=True), dict(startDate="2026-12-29"), dict(startDate="2027-06-01"),
+                       dict(title="Cancelled: NYE"), dict(description="Private employee event.")):
             with self.subTest(change=change):
-                self.assertEqual(self.jacks(**change)[0], [])
+                self.assertEqual(self.jacks(**change), ([], True, False))
+        # Not understood: nothing is published and nothing we hold is retired.
+        for change in (dict(cancelled=None), dict(startDate="Friday"), dict(startTime="evening"),
+                       dict(buyIn="$30-$50"), dict(buyIn=""), dict(buyIn="$0"), dict(title="")):
+            with self.subTest(change=change):
+                self.assertEqual(self.jacks(**change), ([], False, False))
 
     def test_a_short_preview_feed_never_proves_an_empty_calendar(self):
-        self.assertEqual(cal.read_club(cal.CLUBS[3720], ['{"events":[]}'], TODAY), ([], False))
+        self.assertEqual(cal.read_club(cal.CLUBS[3720], ['{"events":[]}'], TODAY), ([], True, False))
 
     def test_a_live_empty_feed_means_the_club_lists_none(self):
         suits = cal.CLUBS[3717]
-        self.assertEqual(cal.read_club(suits, ['{"events":[],"connected":true}'], TODAY), ([], True))
+        self.assertEqual(cal.read_club(suits, ['{"events":[],"connected":true}'], TODAY), ([], True, True))
         for body in ('{"events":[],"connected":false}', '{"connected":true}', "<html>", "", "[]"):
-            self.assertEqual(cal.read_club(suits, [body], TODAY), ([], False), body)
+            self.assertEqual(cal.read_club(suits, [body], TODAY), ([], False, False), body)
         unread = json.dumps({"connected": True, "events": [{"event_type": "tournament", "title": "Friday",
                              "event_date": "2027-01-01", "start_time": "19:00:00"}]})
-        self.assertEqual(cal.read_club(suits, [unread], TODAY), ([], False))
+        self.assertEqual(cal.read_club(suits, [unread], TODAY), ([], False, False))
         priced = unread.replace('"Friday"', '"Friday $40 buy-in"')
         self.assertEqual([(e["clock"], e["buy_in"]) for e in cal.read_club(suits, [priced], TODAY)[0]], [("7:00 PM", 40)])
 
@@ -79,26 +85,30 @@ class Readers(unittest.TestCase):
             return json.dumps({"demo": demo, "events": list(events)})
         private = {**BOARD, "description": "Private employee event.", "buyin": 0}
         cash = {**BOARD, "type": "Cash game", "buyin": None}
-        events, complete = cal.read_club(ship, [month(private, cash), month(BOARD)], TODAY)
+        events, complete, _ = cal.read_club(ship, [month(private, cash), month(BOARD)], TODAY)
         self.assertEqual([(e["day"].isoformat(), e["clock"], e["buy_in"], e["guaranteed"]) for e in events],
                          [("2027-01-03", "5:00 PM", 60, 1000)])
         self.assertTrue(complete)
-        self.assertEqual(cal.read_club(ship, [month(private), month()], TODAY), ([], True))
-        self.assertEqual(cal.read_club(ship, [month(), month(demo=True)], TODAY), ([], False))
-        self.assertEqual(cal.read_club(ship, [month(), ""], TODAY), ([], False))
-        self.assertEqual(cal.read_club(ship, [month(), month({**BOARD, "buyin": None})], TODAY), ([], False))
+        self.assertEqual(cal.read_club(ship, [month(private), month()], TODAY), ([], True, True))
+        self.assertEqual(cal.read_club(ship, [month(), month(demo=True)], TODAY), ([], False, False))
+        self.assertEqual(cal.read_club(ship, [month(), ""], TODAY), ([], False, False))
+        self.assertEqual(cal.read_club(ship, [month(), month({**BOARD, "buyin": None})], TODAY), ([], False, False))
 
     def test_a_booking_page_must_be_this_club_and_todays_page(self):
         for vid in (3733, 3739):
             page = cardopz(vid)
-            events, complete = cal.read_club(cal.CLUBS[vid], [page], TODAY)
+            events, complete, lists_none = cal.read_club(cal.CLUBS[vid], [page], TODAY)
             self.assertEqual([(e["day"].isoformat(), e["clock"], e["buy_in"], e["starting_stack"]) for e in events],
                              [("2027-01-01", "6:00 PM", 100, 75000)])
-            self.assertFalse(complete)
-            for bad in (cardopz(vid, card_class="ll-live-tag"), cardopz(vid, today="Today, Nov 16"),
-                        page.replace(cal.CLUBS[vid]["proof"][1], "1 Other St"), page.replace("Friday, Jan 1", "Monday, Jan 1"),
-                        page.replace("DEEP STACK!", "Cancelled"), page.replace("Buy-in", "Add-on")):
-                self.assertEqual(cal.read_club(cal.CLUBS[vid], [bad], TODAY)[0], [])
+            self.assertEqual((complete, lists_none), (True, False))
+            running = page.replace("ll-live-tag ll-live-tag--upcoming", "ll-live-tag ").replace("Not started", "Running &#xB7; Reg open")
+            self.assertEqual(cal.read_club(cal.CLUBS[vid], [running], TODAY)[0], events)
+            for gone in (cardopz(vid, card_class="ll-live-tag "), page.replace("DEEP STACK!", "Cancelled")):
+                self.assertEqual(cal.read_club(cal.CLUBS[vid], [gone], TODAY), ([], True, False))
+            for bad in (cardopz(vid, today="Today, Nov 16"), page.replace(cal.CLUBS[vid]["proof"][1], "1 Other St"),
+                        page.replace("Friday, Jan 1", "Monday, Jan 1"), page.replace("Buy-in", "Add-on"),
+                        page.replace('<li class="ll-schedule-card collapse', '<li class="new-card collapse')):
+                self.assertEqual(cal.read_club(cal.CLUBS[vid], [bad], TODAY), ([], False, False))
 
 
 class Wiring(unittest.TestCase):
@@ -117,7 +127,11 @@ class Wiring(unittest.TestCase):
         self.assertEqual([(r["event_date"], r["start_time"], r["buy_in"], r["guaranteed"], r["starting_stack"], r["source_url"])
                           for r in result["records"]],
                          [("2026-12-31", "6:30PM", 50, 1000, 25000, "https://justjackspoker.com/api/events")])
-        self.assertTrue(self.scrape(3717, ['{"events":[],"connected":true}'])["valid_empty"])
+        self.assertEqual(result["complete_sources"], ["website"])
+        unread = self.scrape(3720, [json.dumps({"events": [JACKS, {**JACKS, "startDate": "soon"}]})])
+        self.assertEqual((len(unread["records"]), unread["complete_sources"]), (1, []))
+        empty = self.scrape(3717, ['{"events":[],"connected":true}'])
+        self.assertEqual((empty["valid_empty"], empty["complete_sources"]), (True, ["website"]))
         failed = self.scrape(3717, [""])
         self.assertFalse(failed["valid_empty"] or failed["found"])
         self.assertTrue(DAEMON.venue_read_failed(failed))
