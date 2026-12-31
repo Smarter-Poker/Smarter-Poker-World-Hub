@@ -313,6 +313,9 @@ test('a waiting daily reward is claimed on the Poker Arena page', async ({ page 
     const answer = await route.fetch();
     const real = await answer.json();
     expect(real.program, 'the published page is on the daily program').toBe('daily_v1');
+    // Every four hours, so the first run after midnight also proves a new month and a new year.
+    expect(real.date, 'the reward date is today in Chicago').toBe(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }));
+    expect(Date.parse(real.resetAt), 'the next claim is ahead').toBeGreaterThan(Date.now());
     now = { ...real, eligible: true, claimed: false, receipt: null, choices: real.choices?.length ? real.choices : [real.calendar.items[real.calendar.slot - 1]] };
     return route.fulfill({ json: now });
   });
