@@ -299,3 +299,19 @@ test('every failed try is recorded with its reason and never the description or 
   }
   assert.equal((await run('generate-from-text')).failures.length, 0, 'a finished portrait is not a failure');
 });
+
+test('a line the model leaves along the edge never moves the character', async () => {
+  const figure = '<circle cx="512" cy="560" r="150" fill="#a55c32"/><path d="M260 1024Q280 720 512 720Q744 720 764 1024Z" fill="#20407a"/>';
+  const crown = async line => {
+    const png = await avatarPreview.cutout(await sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>'
+      + figure + line + '</svg>')).png().toBuffer());
+    const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    return Math.floor(data.findIndex((v, i) => i % 4 === 3 && v > 128) / 4 / 1024);
+  };
+  const clean = await crown('');
+  for (const line of ['<rect x="1023" y="40" width="1" height="400" fill="#a0a0a0"/>', '<rect x="0" y="100" width="3" height="600" fill="#555"/>',
+    '<rect x="1" y="1" width="1022" height="1022" fill="none" stroke="#888" stroke-width="2"/>']) {
+    assert.equal(await crown(line), clean, line);
+  }
+  assert.ok(clean >= 55 && clean <= 70);
+});

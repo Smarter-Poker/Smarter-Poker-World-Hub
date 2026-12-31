@@ -93,10 +93,15 @@ async function hasSceneryEdges(png) {
 // only when it is as flat and as bright as the backdrop. Polished metal and
 // white cloth carry shading and stay.
 export async function cutout(input, why = {}) {
-  const { data, info: { width, height } } = await sharp(input, { limitInputPixels: 4096 ** 2 })
-    .toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const refuse = reason => { why.reason = reason; return null; };
-  if (Math.min(width, height) < 128) return refuse('too_small');
+  const { width: givenWidth, height: givenHeight } = await sharp(input, { limitInputPixels: 4096 ** 2 }).metadata();
+  if (Math.min(givenWidth, givenHeight) < 128) return refuse('too_small');
+  // The model can leave a line one pixel wide down the side of its picture. It
+  // counted as the character, and the head was drawn half way down the frame.
+  const rim = Math.ceil(Math.min(givenWidth, givenHeight) * 0.006);
+  const { data, info: { width, height } } = await sharp(input, { limitInputPixels: 4096 ** 2 })
+    .extract({ left: rim, top: rim, width: givenWidth - rim * 2, height: givenHeight - rim * 2 })
+    .toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const area = width * height;
   const queue = new Uint32Array(area);
   const visited = new Uint8Array(area);
@@ -173,14 +178,14 @@ export async function cutout(input, why = {}) {
   // pale fur keeps an outline. Coloured light on an edge is left alone.
   const source = Uint8Array.from(data);
   const shade = i => Math.min(source[i * 4], source[i * 4 + 1], source[i * 4 + 2]);
-  let rim = visited;
+  let faded = visited;
   for (let pass = 0; pass < 2; pass++) {
-    const next = Uint8Array.from(rim);
+    const next = Uint8Array.from(faded);
     for (let i = 0; i < area; i++) {
-      if (rim[i]) continue;
+      if (faded[i]) continue;
       const x = i % width, y = (i - x) / width;
-      if (!((x && rim[i - 1]) || (x < width - 1 && rim[i + 1])
-        || (y && rim[i - width]) || (y < height - 1 && rim[i + width]))) continue;
+      if (!((x && faded[i - 1]) || (x < width - 1 && faded[i + 1])
+        || (y && faded[i - width]) || (y < height - 1 && faded[i + width]))) continue;
       next[i] = 1;
       if (spread(i) > 60) continue;
       let inside = shade(i);
@@ -197,7 +202,7 @@ export async function cutout(input, why = {}) {
       }
       data[i * 4 + 3] = Math.round(source[i * 4 + 3] * alpha);
     }
-    rim = next;
+    faded = next;
   }
   for (let i = 0; i < area; i++) if (visited[i]) data[i * 4 + 3] = 0;
 
