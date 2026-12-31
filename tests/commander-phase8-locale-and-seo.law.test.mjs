@@ -134,7 +134,7 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec.endsWith('/UniversalHeader')) {
         return { __esModule: true, default: () => null };
       }
-      if (spec.endsWith('/ClubCommanderSeoFooterKit')) {
+      if (/\/(?:ClubCommanderSeoFooterKit|CommanderDemo(?:Callout|Form)|CommanderRoomQuotes|ClubCommanderLiveDemoClient)$/.test(spec)) {
         return { __esModule: true, default: () => null };
       }
       return require(spec);

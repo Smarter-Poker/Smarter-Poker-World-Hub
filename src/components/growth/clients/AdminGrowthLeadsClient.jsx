@@ -23,12 +23,14 @@ import {
   resolveFreshAccessToken,
 } from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
+import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
 
 const VALID_VIEW_TABS = new Set([
   'outreach',
   'auto_outreach',
   'approval_queue',
   'captured',
+  'demos',
   'demand',
   'orphaned',
   'attribution',
@@ -99,6 +101,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 const VIEW_TABS = [
+  { key: 'demos', label: 'Demo Requests' },
   { key: 'outreach', label: 'Social Outreach Cards' },
   { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
   { key: 'approval_queue', label: 'Reddit & LinkedIn Approval Drafts' },
@@ -1093,6 +1096,7 @@ export default function AdminGrowthLeadsConsole() {
 
   const [leads, setLeads] = useState([]);
   const [capturedLeads, setCapturedLeads] = useState([]);
+  const [demoReport, setDemoReport] = useState(null);
   const [duplicateGroups, setDuplicateGroups] = useState([]);
   const [venueDemand, setVenueDemand] = useState([]);
   const [orphanedVenues, setOrphanedVenues] = useState([]);
@@ -1303,6 +1307,7 @@ export default function AdminGrowthLeadsConsole() {
 
       setLeads(Array.isArray(json.leads) ? json.leads : []);
       setCapturedLeads(Array.isArray(json.capturedLeads) ? json.capturedLeads : []);
+      setDemoReport(json.demoRequests || { status: 'unavailable' });
       setDuplicateGroups(Array.isArray(json.duplicateGroups) ? json.duplicateGroups : []);
       setVenueDemand(Array.isArray(json.venueDemand) ? json.venueDemand : []);
       setOrphanedVenues(Array.isArray(json.orphanedVenues) ? json.orphanedVenues : []);
@@ -2417,6 +2422,9 @@ export default function AdminGrowthLeadsConsole() {
         });
         return;
       }
+      setDemoReport((prev) => (prev?.recent
+        ? { ...prev, recent: prev.recent.map((r) => (r.leadId === leadRow.id ? { ...r, triage: triageKey } : r)) }
+        : prev));
       setCapturedLeads((prev) =>
         prev.map((item) =>
           item.id === leadRow.id
@@ -6402,6 +6410,16 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
+        {activeView === 'demos' ? (
+          <AdminDemoRequestsPanel
+            report={demoReport}
+            loading={loading}
+            busyIds={triageBusyIds}
+            highlightId={highlightedLeadId}
+            onTriage={handleTriageCapturedLead}
+          />
+        ) : null}
+
         {/* VIEW 2: Captured Funnel & QR Leads */}
         {activeView === 'captured' ? (
           <section aria-label="Captured Funnel And QR Leads" style={S.panel}>
@@ -6460,9 +6478,7 @@ export default function AdminGrowthLeadsConsole() {
                       const hotReturnAt = row.last_reengaged_at || row.tool_config?.lastReengagedAt || null;
                       const demoRequested = Boolean(
                         row.demo_requested_at ||
-                          row.demo_requested ||
-                          row.tool_config?.commanderDemoRequested ||
-                          row.tool_config?.demoSlot
+                          row.demo_requested
                       );
                       const activeTriage = String(
                         row.triage_status || row.triageStatus || 'new'
@@ -6582,7 +6598,7 @@ export default function AdminGrowthLeadsConsole() {
                                   <span style={S.tierBadge}>Standard Session</span>
                                 )}
                                 {demoRequested ? (
-                                  <span style={S.annivBadge}>15m Demo Requested</span>
+                                  <span style={S.annivBadge}>Demo Requested</span>
                                 ) : null}
                                 {rowCustomMirrorRequested ? (
                                   <span style={S.alertReadyPill}>Custom Mirror Requested</span>

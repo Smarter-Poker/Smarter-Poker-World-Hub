@@ -106,6 +106,7 @@ import {
 import { sendGrowthCaptureReceipt } from './growthReceiptDelivery.server.mjs';
 import { buildClaimInvitationEmail, prepareClaimInvitation, queueClaimInvitations } from './claimInvitations.server.mjs';
 import { outreachSender } from './outreachIdentity.mjs';
+import { hasCommanderDemoRequest } from './commanderDemoRequest.mjs';
 
 export {
   CLUB_JAQK_VENUE_ID,
@@ -469,7 +470,7 @@ async function isContactSuppressed(supabase, email, phoneE164) {
   return false;
 }
 
-async function hasExistingWhaleAlertNotification(supabase, leadId, reason) {
+async function hasExistingWhaleAlertNotification(supabase, leadId, reason, requestId = null) {
   if (!supabase || typeof supabase.from !== 'function' || !leadId) return false;
   try {
     const { data, error } = await supabase
@@ -480,6 +481,8 @@ async function hasExistingWhaleAlertNotification(supabase, leadId, reason) {
         kind: 'growth_owner_whale_alert',
         leadId: String(leadId),
         reason: String(reason),
+        // The same room may ask for a demo again months later; each ask has its own notice.
+        ...(requestId ? { requestId: String(requestId) } : {}),
       })
       .limit(1);
     if (error) return false;
@@ -498,6 +501,7 @@ export async function sendInstantOwnerWhaleAlert(
     referenceDate = new Date(),
     notifyFn = null,
     fetchImpl = globalThis.fetch,
+    demoRequest = null,
   } = {}
 ) {
   try {
@@ -509,7 +513,7 @@ export async function sendInstantOwnerWhaleAlert(
       reason === 'hot_return'
         ? 'reengageAlertedAt'
         : reason === 'commander_demo'
-          ? 'demoRequestedAt'
+          ? 'demoAlertedAt'
           : reason === 'club_jaqk_demo_launched'
             ? 'demoLaunchedAlertedAt'
             : reason === 'vendor_rfp'
@@ -539,7 +543,7 @@ export async function sendInstantOwnerWhaleAlert(
     }
 
     // Check notifications ledger first for duplicate protection
-    if (await hasExistingWhaleAlertNotification(supabase, leadRow.id, reason)) {
+    if (await hasExistingWhaleAlertNotification(supabase, leadRow.id, reason, demoRequest?.id)) {
       return {
         ok: true,
         alerted: false,
@@ -660,6 +664,18 @@ export async function sendInstantOwnerWhaleAlert(
         }`
       : null;
 
+    // Everything needed to call the room back, in the notice itself.
+    const demoLines = demoRequest
+      ? [
+          ['Name', demoRequest.name],
+          ['Phone', demoRequest.phone],
+          ['Email', demoRequest.email],
+          ['Tables', demoRequest.tables],
+          ['Asked From', demoRequest.source],
+          ['Message', demoRequest.message],
+        ].filter(([, value]) => value)
+      : [];
+
     const bellTitle = `${reasonBadge}: ${orgOrName} (Score ${whaleScore})`.slice(0, 120);
     const bellBody = [
       `Vertical: ${cfg.label}`,
@@ -669,13 +685,14 @@ export async function sendInstantOwnerWhaleAlert(
         : null,
       hydrated.expected_players ? `Players: ${hydrated.expected_players}` : null,
       hydrated.demo_preferred_window ? `Window: ${hydrated.demo_preferred_window}` : null,
+      ...demoLines.map(([label, value]) => `${label}: ${value}`),
       rfpSummaryLine,
     ]
       .filter(Boolean)
       .join(' | ')
       .slice(0, 480);
 
-    const leadDeepPath = `/admin/growth-leads?tab=captured&lead=${encodeURIComponent(String(hydrated.id))}`;
+    const leadDeepPath = `/admin/growth-leads?tab=${demoRequest ? 'demos' : 'captured'}&lead=${encodeURIComponent(String(hydrated.id))}`;
     const crmUrl = buildPublicUrl(leadDeepPath);
 
     const notifyRes = await deliverOwnerNotification(
@@ -686,7 +703,7 @@ export async function sendInstantOwnerWhaleAlert(
         title: bellTitle,
         body: bellBody || `Table ${hydrated.table_code || ''} ready in Growth Leads CRM.`,
         url: leadDeepPath,
-        tag: `growth-whale-${reason}-${hydrated.id}`,
+        tag: `growth-whale-${reason}-${demoRequest?.id || hydrated.id}`,
         data: {
           kind: 'growth_owner_whale_alert',
           source: 'growth-whale-alert',
@@ -695,6 +712,7 @@ export async function sendInstantOwnerWhaleAlert(
           vertical,
           whaleScore,
           reason: String(reason),
+          ...(demoRequest?.id ? { requestId: String(demoRequest.id) } : {}),
         },
       },
       notifyFn
@@ -739,6 +757,9 @@ export async function sendInstantOwnerWhaleAlert(
         locationText ? `<div><strong>Location:</strong> ${escapeHtml(locationText)}</div>` : '',
         hydrated.expected_players ? `<div><strong>Expected Players:</strong> ${escapeHtml(String(hydrated.expected_players))}</div>` : '',
         hydrated.demo_preferred_window ? `<div><strong>Preferred Demo Window:</strong> ${escapeHtml(hydrated.demo_preferred_window)}</div>` : '',
+        ...demoLines
+          .filter(([label]) => label !== 'Email' && label !== 'Phone')
+          .map(([label, value]) => `<div><strong>${label}:</strong> ${escapeHtml(String(value))}</div>`),
         rfpMatchInfo
           ? `<div><strong>RFP Provider Matches:</strong> ${Number(
               rfpMatchInfo.matchedVendorsCount || 0
@@ -772,6 +793,9 @@ export async function sendInstantOwnerWhaleAlert(
         leadPhone ? `Phone: ${leadPhone}` : '',
         locationText ? `Location: ${locationText}` : '',
         hydrated.demo_preferred_window ? `Preferred Demo Window: ${hydrated.demo_preferred_window}` : '',
+        ...demoLines
+          .filter(([label]) => label !== 'Email' && label !== 'Phone')
+          .map(([label, value]) => `${label}: ${sanitizeDashes(value)}`),
         rfpSummaryLine ? sanitizeDashes(rfpSummaryLine) : '',
         '',
         `Open Growth CRM: ${crmUrl}`,
@@ -791,7 +815,7 @@ export async function sendInstantOwnerWhaleAlert(
         subject,
         html,
         text,
-        idempotencyKey: `owner-whale-alert-${reason}-${hydrated.id}`,
+        idempotencyKey: `owner-whale-alert-${reason}-${demoRequest?.id || hydrated.id}`,
         fetchImpl,
       });
       emailSent = Boolean(mailRes?.ok);
@@ -813,7 +837,7 @@ export async function sendInstantOwnerWhaleAlert(
       const guard = await guardSmsSend(supabase, {
         phone: ownerContact.phoneE164,
         purpose: 'owner-whale-alert',
-        callerKey: `owner-whale:${reason}:${hydrated.id}`,
+        callerKey: `owner-whale:${reason}:${demoRequest?.id || hydrated.id}`,
       });
       if (guard && guard.ok === true) {
         const contactSnippet = hydrated.phone_e164 || hydrated.email || hydrated.table_code || '';
@@ -7445,6 +7469,8 @@ export async function runGrowthEventLifecycle(
         .filter((r) => {
           if (!r?.id || Number(r.step_completed) !== 1) return false;
           if (r.step1_recovery_sent_at || r.event_date || r.roster_quarantined_at) return false;
+          // Someone who asked for a demo is waiting for a person, not for a drip email.
+          if (hasCommanderDemoRequest(r)) return false;
           if (r.converted_user_id || r.parent_table_code) return false;
           if (isScrapedColdLead(r)) return false;
           if (r.vertical === 'online_players') return false;
@@ -7488,6 +7514,7 @@ export async function runGrowthEventLifecycle(
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
           !isScrapedColdLead(r) &&
+          !hasCommanderDemoRequest(r) &&
           !r?.tool_config?.nurtureD2SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           !isSyntheticGrowthRecord(r) &&
@@ -7506,6 +7533,7 @@ export async function runGrowthEventLifecycle(
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
           !isScrapedColdLead(r) &&
+          !hasCommanderDemoRequest(r) &&
           !r?.tool_config?.nurtureD7SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           r?.triage_status !== 'suppressed' &&

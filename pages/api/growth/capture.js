@@ -22,6 +22,8 @@
  *    (supporting `'cash_split'` and `'prize_in_kind'` compliance modes)
  *
  * Actions (`action`):
+ *  - `'request_commander_demo'`: saves a Club Commander demo request, tells the
+ *    owner, and records how that notice went (`commanderDemoRequest.server.mjs`)
  *  - `'record_invite'`: atomic invite counter bump via `fn_growth_increment_event_counters`
  *  - `'rsvp_toggle'`: player switches `'confirmed'` / `'declined'`, auto-promoting
  *    the oldest `'waitlist'` player when a confirmed seat opens
@@ -60,6 +62,12 @@ import {
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
 import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  DEMO_TOOL_KEYS,
+  readDemoRequest,
+  withoutDemoKeys,
+} from '../../../src/lib/growth/commanderDemoRequest.mjs';
+import { recordCommanderDemoRequest } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
 
 const {
@@ -271,10 +279,9 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'reengageAlertedAt',
   'lastReengagedAt',
   'reengageCount',
-  'demoRequestedAt',
+  ...DEMO_TOOL_KEYS,
   'demoLaunchedAt',
   'demoLaunchedAlertedAt',
-  'demoPreferredWindow',
   'hourlyDigestIncludedAt',
   'nurtureD2SentAt',
   'nurtureD7SentAt',
@@ -2178,95 +2185,100 @@ export default async function handler(req, res) {
       });
     }
 
-    // ── Action: Request 1-on-1 Club Commander Demo ──
+    // ── Action: Ask For A Club Commander Demo ──
+    // Two ways in. A visitor with contact details asks directly. A visitor who
+    // already holds a room session (token, or the signed-in owner of the lead)
+    // asks on that lead.
     if (body.action === 'request_commander_demo') {
-      const preferredWindow =
-        cleanStr(body.preferredWindow, 120) || 'Next Available 15-Minute Floor Walkthrough';
+      if (!applyRateLimit(req, res, { max: 8, windowMs: 600_000, scope: 'commander-demo' })) return;
+      const demoBotCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: body.elapsedMs,
+        email: body.email,
+      });
+      if (!demoBotCheck.ok) {
+        const wrongEmail = demoBotCheck.reason === 'disposable_email';
+        return res.status(400).json({
+          error: wrongEmail ? 'Please Use Your Regular Email So We Can Reach You.' : demoBotCheck.error,
+          reason: demoBotCheck.reason,
+          ...(wrongEmail ? { field: 'email' } : {}),
+        });
+      }
+
       const tokenHash = incomingCaptureToken ? hashProgressiveCaptureToken(incomingCaptureToken) : null;
       const rawLeadId = String(body.leadId || '').trim();
       const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
       const rawTableCode = String(body.tableCode || '').trim().toUpperCase();
       const validTableCode = TABLE_CODE_RE.test(rawTableCode) ? rawTableCode : null;
+      const hasContact = Boolean(String(body.email || '').trim() || String(body.phone || '').trim());
 
-      if (!tokenHash && !validLeadId && !validTableCode) {
-        return res.status(400).json({ error: 'Provide captureToken, leadId, Or tableCode.' });
+      let provenLeadId = null;
+      let sessionError = null;
+      if (tokenHash || validLeadId || validTableCode) {
+        const authedUser = tokenHash ? null : await resolveAuthenticatedCaptureUser(req, adm);
+        if (!tokenHash && !authedUser?.id) {
+          sessionError = [403, 'Valid Capture Token Or Authenticated Organizer Session Is Required.'];
+        } else {
+          let demoQuery = adm.from('growth_captured_leads').select('id, table_code, converted_user_id');
+          if (tokenHash) demoQuery = demoQuery.eq('capture_token_hash', tokenHash);
+          else if (validLeadId) demoQuery = demoQuery.eq('id', validLeadId);
+          else demoQuery = demoQuery.eq('table_code', validTableCode);
+          const { data: demoLead, error: demoFindErr } = await demoQuery.limit(1).maybeSingle();
+          if (demoFindErr || !demoLead) {
+            sessionError = [404, 'Lead Session Not Found For Demo Request.'];
+          } else if (tokenHash && validTableCode && demoLead.table_code && demoLead.table_code !== validTableCode) {
+            sessionError = [403, 'Capture Token Does Not Match This Table Code.'];
+          } else if (!tokenHash && demoLead.converted_user_id !== authedUser.id) {
+            sessionError = [403, 'Not Authorized For This Organizer Table Session.'];
+          } else {
+            provenLeadId = demoLead.id;
+          }
+        }
       }
+      // An expired session never costs us the request while we know who is asking.
+      if (sessionError && !hasContact) return res.status(sessionError[0]).json({ error: sessionError[1] });
 
-      const authedUser = await resolveAuthenticatedCaptureUser(req, adm);
-      if (!tokenHash && !authedUser?.id) {
-        return res.status(403).json({
-          error: 'Valid Capture Token Or Authenticated Organizer Session Is Required.',
+      let demoContact = null;
+      if (!provenLeadId || hasContact) {
+        const checkedContact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
+        if (checkedContact.ok) demoContact = checkedContact;
+        else if (!provenLeadId) {
+          const read = readDemoRequest(body, { requireNames: !validTableCode });
+          return res.status(400).json({
+            error: read.error || checkedContact.error,
+            field: read.field || (String(body.email || '').trim() ? 'email' : 'phone'),
+            suggestion: checkedContact.suggestion,
+          });
+        }
+      }
+      const demo = readDemoRequest(body, {
+        requireNames: !provenLeadId && !validTableCode,
+        requireContact: !provenLeadId,
+      });
+      if (demo.error) return res.status(400).json({ error: demo.error, field: demo.field });
+
+      try {
+        const saved = await recordCommanderDemoRequest(adm, {
+          leadId: provenLeadId,
+          contact: demoContact,
+          details: demo.value,
+          synthetic: skipOwnerAlert,
+          sendNotice: sendInstantOwnerWhaleAlert,
+        });
+        return res.status(200).json({
+          ok: true,
+          demoRequested: true,
+          alreadyAsked: saved.repeated,
+          preferredWindow: demo.value.preferredWindow,
+          // Only someone who proved the session learns which room it is.
+          ...(provenLeadId ? { leadId: saved.leadId, tableCode: saved.tableCode } : {}),
+        });
+      } catch (err) {
+        try { reportApiError(err, req); } catch { /* noop */ }
+        return res.status(500).json({
+          error: 'Your Request Was Not Saved. Please Try Again, Or Email support@smarter.poker.',
         });
       }
-
-      let demoQuery = adm
-        .from('growth_captured_leads')
-        .select(
-          'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, expected_players, table_count, converted_user_id, tool_config'
-        );
-      if (tokenHash) demoQuery = demoQuery.eq('capture_token_hash', tokenHash);
-      else if (validLeadId) demoQuery = demoQuery.eq('id', validLeadId);
-      else demoQuery = demoQuery.eq('table_code', validTableCode);
-
-      const { data: demoLead, error: demoFindErr } = await demoQuery.limit(1).maybeSingle();
-      if (demoFindErr || !demoLead) {
-        return res.status(404).json({ error: 'Lead Session Not Found For Demo Request.' });
-      }
-
-      if (tokenHash) {
-        if (validTableCode && demoLead.table_code && demoLead.table_code !== validTableCode) {
-          return res.status(403).json({ error: 'Capture Token Does Not Match This Table Code.' });
-        }
-      } else if (!demoLead.converted_user_id || demoLead.converted_user_id !== authedUser.id) {
-        return res.status(403).json({ error: 'Not Authorized For This Organizer Table Session.' });
-      }
-
-      const nowIso = new Date().toISOString();
-      const existingTc =
-        demoLead.tool_config && typeof demoLead.tool_config === 'object' && !Array.isArray(demoLead.tool_config)
-          ? demoLead.tool_config
-          : {};
-      const nextTc = {
-        ...existingTc,
-        demoPreferredWindow: preferredWindow,
-        ...(skipOwnerAlert
-          ? {
-              demoRequestedAt: existingTc.demoRequestedAt || nowIso,
-              isSyntheticProbe: true,
-              hourlyDigestIncludedAt: existingTc.hourlyDigestIncludedAt || nowIso,
-            }
-          : {}),
-      };
-
-      const { data: updDemo, error: updDemoErr } = await adm
-        .from('growth_captured_leads')
-        .update({
-          tool_config: nextTc,
-          updated_at: nowIso,
-        })
-        .eq('id', demoLead.id)
-        .select('id, table_code, tool_config')
-        .maybeSingle();
-
-      if (updDemoErr || !updDemo) {
-        return res.status(500).json({ error: 'Failed To Save Demo Request.' });
-      }
-
-      if (!skipOwnerAlert) {
-        await sendInstantOwnerWhaleAlert(
-          adm,
-          { ...demoLead, tool_config: nextTc },
-          { reason: 'commander_demo' }
-        ).catch(() => null);
-      }
-
-      return res.status(200).json({
-        ok: true,
-        demoRequested: true,
-        leadId: updDemo.id,
-        tableCode: updDemo.table_code,
-        preferredWindow,
-      });
     }
 
     // ── Action: Record viral post-capture table/buddy invites ──
@@ -3010,7 +3022,7 @@ export default async function handler(req, res) {
           : existingTc.calculatorPayload || null;
 
       // Deep-preserve protected Step-1 tool_config attributes while merging incoming Step-2 toolConfig
-      const sanitizedIncomingTc = { ...incomingTc };
+      const sanitizedIncomingTc = withoutDemoKeys(incomingTc);
       for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
         if (existingTc[protectedKey] !== undefined && existingTc[protectedKey] !== null) {
           delete sanitizedIncomingTc[protectedKey];
@@ -3545,6 +3557,27 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Unable To Check Existing Lead Record.' });
     }
 
+    // A room card can carry "I also want a demo". That is a demo request like any
+    // other: it is saved on its own, whatever happens to the rest of the capture.
+    const demoWithCapture =
+      incomingStep1Tc.commanderDemoRequested === true && dbVertical === 'poker_clubs' && !parentTableCode;
+    const saveDemoWithCapture = async () => {
+      const demo = readDemoRequest(body, { requireNames: false });
+      if (demo.error) return false;
+      try {
+        await recordCommanderDemoRequest(adm, {
+          contact,
+          details: demo.value,
+          synthetic: skipOwnerAlert,
+          sendNotice: sendInstantOwnerWhaleAlert,
+        });
+        return true;
+      } catch (err) {
+        try { reportApiError(err, req); } catch { /* noop */ }
+        return false;
+      }
+    };
+
     // Host Session Takeover Guard: an unauthenticated Step-1 submission matching an already-configured
     // Step-2 or PIN-protected host NEVER rotates capture_token_hash or overwrites host settings.
     const existingHasHostProtection =
@@ -3585,6 +3618,7 @@ export default async function handler(req, res) {
         stepCompleted: existingLead.step_completed,
         tableTentUrl: `/table-tent/${existingLead.table_code}`,
         tableScanUrl: `/table-scan/${existingLead.table_code}`,
+        ...(demoWithCapture ? { demoRequested: await saveDemoWithCapture() } : {}),
       });
     }
 
@@ -3723,7 +3757,7 @@ export default async function handler(req, res) {
 
     const rawIncomingStep1Tc =
       body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-        ? { ...body.toolConfig }
+        ? withoutDemoKeys(body.toolConfig)
         : {};
     if (existingLead) {
       for (const protectedKey of PROTECTED_STEP1_TOOL_KEYS) {
@@ -4036,7 +4070,14 @@ export default async function handler(req, res) {
     }
 
     // Real-time owner whale alert (atomic DB lock + skipOwnerAlert guard for synthetic E2E probes)
-    if (!skipOwnerAlert && !step1VendorRfpRequested && b2bScore.isWhaleAlertEligible && !parentTableCode) {
+    const demoSaved = demoWithCapture ? await saveDemoWithCapture() : null;
+    if (
+      !skipOwnerAlert &&
+      !step1VendorRfpRequested &&
+      b2bScore.isWhaleAlertEligible &&
+      !parentTableCode &&
+      !demoSaved // the demo notice already told the owner about this room
+    ) {
       await sendInstantOwnerWhaleAlert(
         adm,
         {
@@ -4073,6 +4114,7 @@ export default async function handler(req, res) {
       championshipDate: toolConfig.championshipDate || null,
       vendorRfpRequested: step1VendorRfpRequested,
       ...(step1VendorRfpMatchSummary ? { vendorRfpMatchSummary: step1VendorRfpMatchSummary } : {}),
+      ...(demoWithCapture ? { demoRequested: demoSaved } : {}),
       fastUnlocked: Boolean(savedLead.converted_user_id),
       convertedUserId: savedLead.converted_user_id || null,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,

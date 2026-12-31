@@ -67,6 +67,7 @@ import {
   isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
 } from '../../../src/lib/growth/autonomousLeadScraper.server.mjs';
+import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
   buildClosedLoopRoiLeaderboard,
   computeWhaleSlaEscalations,
@@ -1770,6 +1771,7 @@ async function handler(req, res) {
         marketVenuesIndex,
         unclaimedCharitiesRes,
         liveClocksStatsRes,
+        demoRequests,
       ] = await Promise.all([
         q,
         adm
@@ -1799,6 +1801,7 @@ async function handler(req, res) {
         marketIndexPromise,
         unclaimedCharitiesPromise,
         liveClocksStatsPromise,
+        loadCommanderDemoReport(adm),
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -2263,6 +2266,7 @@ async function handler(req, res) {
         ok: true,
         leads,
         capturedLeads: captured,
+        demoRequests,
         duplicateGroups,
         venueDemand: demand,
         orphanedVenues,

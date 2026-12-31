@@ -8,6 +8,7 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import { buildHomeGameInviteKit } from '../../src/lib/home-games/homeGameSolvers.mjs';
@@ -239,6 +240,8 @@ export default function HomeGameQrPosterPage() {
           <span>/</span>
           <span style={{ color: '#f8fafc' }}>Printable QR Poster</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
