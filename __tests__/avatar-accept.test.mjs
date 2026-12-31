@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as passes from '../src/content/product/passes.mjs';
 import { fakeRes, loadRoute } from './helpers/route-harness.mjs';
 
 const user = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -11,7 +12,9 @@ async function save({ identity = { user: { id:user } }, access = { hasAccess:tru
   data = saved, error = null, body = {} } = {}) {
   const calls = [];
   const handler = await loadRoute('pages/api/avatar/accept.js', {
+    // Saving is proven with creation switched on; it is off for players.
     imports: {
+      passes: { ...passes, CUSTOM_AVATAR_CREATION_OPEN: true },
       serverAuth: { getServerUserWithFallback: async () => identity },
       supabaseServerClient: { createClient: () => ({
         async rpc(name, args) { calls.push({ name, ...args }); return { data, error }; },

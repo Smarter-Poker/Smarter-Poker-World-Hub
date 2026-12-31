@@ -14,7 +14,6 @@ const passes = {
   weekly_unlock_all: 'tournament-calendar',
   gto_training: 'training-range-builder',
   personal_assistant: 'jarvis',
-  custom_avatar: 'staking-profile',
   poker_near_me: 'pnm-map',
   bankroll_pro: 'bankroll',
   lives: 'pnm-live',

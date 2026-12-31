@@ -231,12 +231,12 @@ export const VIP_FEATURE_MATRIX = {
       'HendonMob integration',
     ],
     vip: [
-      'Custom avatar builder',
+      'Every VIP library avatar',
       'Premium badges and frames',
       'Enhanced visibility in search',
       'Profile themes (future)',
     ],
-    currentState: 'custom_avatar day-pass exists - 25 diamonds/24h',
+    currentState: 'Custom avatar creation and its pass are off (CUSTOM_AVATAR_CREATION_OPEN)',
   },
 
   // ═══════════════════════════════════════════════════════════════

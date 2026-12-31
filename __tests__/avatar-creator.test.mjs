@@ -7,13 +7,16 @@ const React = require('react');
 const { act, create } = require('react-test-renderer');
 const ts = require('typescript');
 
+// Creation is off for players (custom-avatar-creation-is-off.law.test.mjs). The creator stays
+// proven here with its switch on, so turning it back on is not a rebuild.
+const switchedOn = { 'passes.mjs': { CUSTOM_AVATAR_CREATION_OPEN: true } };
 function mountComponent(path, fixtures, request) {
   const js = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, allowJs: true, esModuleInterop:true },
   }).outputText;
   const out = {};
   new Function('exports','require','document','window','fetch',js)(out,
-    name => fixtures[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
+    name => fixtures[name.split('/').pop()] || switchedOn[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
   return out.default;
 }
 
@@ -101,7 +104,7 @@ test('Profile Edit opens the creator in place and can return to the gallery with
   assert.match(source,/\.profile-edit-tools\s*\{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(source,/\.profile-create-avatar\s*\{\s*grid-column:\s*1 \/ -1;/);
   assert.doesNotMatch(source,/router\.push\(['"]\/hub\/avatars/);
-  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
+  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?CUSTOM_AVATAR_CREATION_OPEN && avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
   const Creator = () => null;
   const Gallery = () => null;
   const Selector = mountComponent('src/components/avatars/AvatarSelectorModal.jsx', {

@@ -44,7 +44,7 @@ export const VIP_WALL_PRICES = Object.freeze({
  * compares with that catalog (scripts/check-reward-catalog-drift.mjs).
  */
 export const VIP_WALL_PASS_KEYS = Object.freeze(
-  ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training', 'custom_avatar']
+  ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training']
 );
 
 /** The passes that open every feature at once. The route sends their prices too. */
@@ -183,9 +183,9 @@ const ROWS = [
     label: 'Felts, Card Backs And Skins', detail: 'Every VIP Design While Subscribed',
     lifetime: 'Every Design, Current And Future',
     without: () => 'Bought One By One' },
-  { id: 'custom-avatar', group: 'status', live: true,
-    label: 'Custom Avatars', detail: 'Avatar Builder, 5 Slots And Every VIP Avatar',
-    gate: 'custom_avatar', without: dayPass('custom_avatar') },
+  // The avatar builder and its pass are off (CUSTOM_AVATAR_CREATION_OPEN, passes.mjs).
+  { id: 'vip-avatars', group: 'status', live: true,
+    label: 'VIP Avatars', detail: 'Every VIP Avatar In The Library', without: () => 'Free Avatars' },
   { id: 'monthly-cosmetic', group: 'status', live: true, card: true,
     label: 'Frames And Auras To Keep', detail: 'One Each Paid Month, And A Loyalty Frame At 3, 6 And 12', without: () => NOT_SOLD },
 

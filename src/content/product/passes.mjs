@@ -8,6 +8,23 @@
  */
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 
+/**
+ * CREATING A CUSTOM AVATAR IS OFF (Dan, 2026-12-31): "just hide the custom avatar
+ * creation for now. it has too many bugs and is too expensive to run. Hid it
+ * everywhere it currently exists so nobody has access to it".
+ *
+ * One switch: every button, the four /api/avatar routes, the VIP list and the
+ * avatar pass read it. Portraits already saved keep working. Poker Arena has its
+ * own (src/components/customization/customAvatarCreation.ts). Turning it back on also needs its
+ * price below and its key in VIP_WALL_PASS_KEYS.
+ * Pinned by __tests__/custom-avatar-creation-is-off.law.test.mjs.
+ */
+export const CUSTOM_AVATAR_CREATION_OPEN = false;
+/** Passes the database catalog still lists and we do not sell. */
+export const PASSES_NOT_SOLD = Object.freeze(CUSTOM_AVATAR_CREATION_OPEN ? [] : ['custom_avatar']);
+/** What every /api/avatar route answers while the switch is off. */
+export const AVATAR_CREATION_OFF = Object.freeze({ success: false, code: 'AVATAR_CREATION_OFF', error: 'Custom Avatar Creation Is Not Available Right Now.' });
+
 export const PASS_HOURS = 24;
 /** The All-Access pass, by the two lengths it is sold in, and their catalog keys. */
 export const DAY_ALL_ACCESS = 'daily_unlock_all';
@@ -18,7 +35,6 @@ export const DAY_PASS_DIAMONDS = Object.freeze({
   personal_assistant: 100,
   lives: 25,
   gto_training: 25,
-  custom_avatar: 25,
   daily_unlock_all: 150,
 });
 /** Every pass we print, with its own length. The drift check compares both numbers. */

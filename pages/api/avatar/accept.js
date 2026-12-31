@@ -2,8 +2,11 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { AVATAR_CREATION_OFF, CUSTOM_AVATAR_CREATION_OPEN } from '../../../src/content/product/passes.mjs';
 
 export default async function handler(req, res) {
+  // Off before anything is read, charged or sent to the image model.
+  if (!CUSTOM_AVATAR_CREATION_OPEN) return res.status(503).json(AVATAR_CREATION_OFF);
   res.setHeader('Cache-Control', 'private, no-store');
   const fail = (status, error) => res.status(status).json({ success: false, error });
   if (req.method !== 'POST') {
