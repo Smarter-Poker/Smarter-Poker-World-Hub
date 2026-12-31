@@ -280,6 +280,7 @@
     "home-game-host-figures-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "home-game-host-guide.test.mjs": "run by its own step in build-safety-gate.yml",
     "home-game-host-help.test.mjs": "run by its own step in build-safety-gate.yml",
+    "home-game-host-invites-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "home-game-host-loop-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "home-game-host-tools.test.mjs": "run by its own step in build-safety-gate.yml",
     "home-game-house-rules.test.mjs": "run by its own step in build-safety-gate.yml",

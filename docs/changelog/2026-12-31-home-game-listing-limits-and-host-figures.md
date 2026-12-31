@@ -27,7 +27,15 @@ transaction, so no player is told anything.
 99 for a home game and 399 for a club. They are 0 and 299 now, and the one unpaid
 home game trial row that still carried 99 is active at 0.
 
+**More members are invited to host, once each.** An unfinished setup left for three
+days, or a group its own host closed thirty days to a year ago, now counts beside
+three games played. A host whose group staff, a moderator or a merge closed, and a
+banned, deleted or underage account, is never invited. The hour and the switch are
+asked before the limit of two hundred, so members who cannot be told no longer
+hold up the rest.
+
 Database files, installed before this change merges:
 `20261231061000_home_game_listing_limits.sql`,
-`20261231061100_home_game_host_figures_and_alert_switches.sql` and
-`20261231061200_home_game_subscription_default_prices.sql`.
+`20261231061100_home_game_host_figures_and_alert_switches.sql`,
+`20261231061200_home_game_subscription_default_prices.sql` and
+`20261231061300_home_game_invites_members_who_showed_a_sign.sql`.
