@@ -6,6 +6,7 @@
 // email and an invitation. metadata.claim marks the row; the link is made only
 // when the email is about to leave.
 import { createHmac, randomBytes } from 'node:crypto';
+import { idBatches } from '../inBatches.mjs';
 import { contactOperation } from '../poker-near-me/organizerContactServer.mjs';
 import { staffOperation } from '../poker-near-me/organizerInviteServer.mjs';
 
@@ -15,15 +16,22 @@ const PROBE = 'ef930f22-2df7-4c6d-aabf-deea41adcf0d';
 export const CLAIMS_PER_DAY = 3;
 const SITE = 'https://smarter.poker';
 const VENUE_TYPES = ['casino', 'poker_room', 'poker_club', 'charity'];
-// Launch area: Chicago and its suburbs. Widen it here once Chicago has steady games.
+// Nearest first: Illinois, then its neighbors in this order. Within a state the
+// Chicago launch area leads. A venue without a known city and state is never invited.
+const STATES = ['IL', 'IN', 'WI', 'IA', 'MO', 'MI', 'KY'];
 const LAUNCH = {
   IL: ['chicago', 'oak lawn', 'east hazel crest', 'joliet', 'crete', 'des plaines', 'schaumburg', 'willowbrook', 'rosemont',
     'waukegan', 'elgin', 'aurora', 'naperville', 'evanston', 'skokie', 'cicero', 'berwyn', 'arlington heights', 'bolingbrook',
     'orland park', 'tinley park', 'palatine', 'downers grove', 'lombard', 'elmhurst', 'romeoville', 'crystal lake', 'mchenry'],
   IN: ['hammond', 'gary', 'east chicago', 'michigan city', 'merrillville', 'crown point', 'valparaiso'],
 };
-export const inLaunchArea = (venue) =>
-  (LAUNCH[String(venue?.state || '').trim().toUpperCase()] || []).includes(String(venue?.city || '').trim().toLowerCase());
+const invitationRank = (venue) => {
+  const state = String(venue?.state || '').trim().toUpperCase();
+  const city = String(venue?.city || '').trim().toLowerCase();
+  const index = STATES.indexOf(state);
+  return index < 0 || !/[a-z]/.test(city) || /^(?:unknown|n\/a|none|tbd|null|various|multiple)\b/.test(city) ? -1
+    : index * 2 + ((LAUNCH[state] || []).includes(city) ? 0 : 1);
+};
 
 function proofFor(rowId, env = process.env) {
   const secret = [env.GROWTH_CAPTURE_SECRET, env.ADMIN_ROUTE_SECRET, env.SUPABASE_SECRET_KEY, env.SUPABASE_SERVICE_ROLE_KEY]
@@ -50,7 +58,7 @@ const rows = async (query) => {
 };
 
 /**
- * Queues at most CLAIMS_PER_DAY launch-area venues whose own website publishes an
+ * Queues at most CLAIMS_PER_DAY venues, nearest first, whose own website publishes an
  * address on its own domain and who have never been contacted by us in any way.
  */
 export async function queueClaimInvitations(db, { now = Date.now(), check = checkClaimPath, limit = CLAIMS_PER_DAY } = {}) {
@@ -60,15 +68,18 @@ export async function queueClaimInvitations(db, { now = Date.now(), check = chec
   if (room <= 0) return { queued: 0, reason: 'daily_limit' };
 
   const venues = (await rows(db.from('poker_venues').select('id, name, city, state, venue_type, website, slug')
-    .in('state', ['IL', 'IN']).in('venue_type', ['casino', 'poker_room', 'poker_club', 'charity']).eq('is_active', true)
+    .in('state', ['IL', 'IN', 'WI', 'IA', 'MO', 'MI', 'KY']).in('venue_type', ['casino', 'poker_room', 'poker_club', 'charity']).eq('is_active', true)
     .is('canonical_venue_id', null).is('retired_at', null).is('claimed_by', null).is('home_group_id', null)
-    .not('website', 'is', null).order('id').limit(200))).filter((venue) => VENUE_TYPES.includes(venue.venue_type) && inLaunchArea(venue));
+    .not('website', 'is', null).order('id').limit(1000)))
+    .filter((venue) => VENUE_TYPES.includes(venue.venue_type) && invitationRank(venue) >= 0)
+    .sort((a, b) => invitationRank(a) - invitationRank(b) || a.id - b.id);
   if (!venues.length) return { queued: 0, reason: 'nobody_due' };
 
   // A venue already in the queue, under any address, has been or will be contacted.
-  const known = new Set((await rows(db.from('growth_auto_outreach_queue').select('venue_id')
-    // in-list: bounded by the launch area, at most 200 venues
-    .in('venue_id', venues.map((venue) => venue.id)).limit(1000))).map((row) => Number(row.venue_id)));
+  const known = new Set();
+  for (const batch of idBatches(venues.map((venue) => venue.id))) {
+    for (const row of await rows(db.from('growth_auto_outreach_queue').select('venue_id').in('venue_id', batch).limit(1000))) known.add(Number(row.venue_id));
+  }
 
   let queued = 0;
   let checked = null;

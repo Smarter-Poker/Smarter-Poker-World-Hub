@@ -129,7 +129,7 @@ async function handler(req, res) {
       await one(
         db
           .from('pnm_game_sources')
-          .update({ enabled: action === 'enable' })
+          .update(action === 'enable' ? { enabled: true } : { enabled: false, failed: false })
           .eq('id', id)
           .select('id')
           .maybeSingle()

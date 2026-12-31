@@ -388,7 +388,7 @@ export default function GameDiscovery() {
               <p>
                 {s.last_run || 'Never Run'} ·{' '}
                 {s.failed
-                  ? 'Check Feed'
+                  ? s.enabled ? 'Check Feed' : 'The Website’s Crawl Rules No Longer Allow This Address. Resume Only After They Change.'
                   : (s.accepted ?? 0) + ' Accepted · ' + (s.rejected ?? 0) + ' Skipped'}
               </p>
               {s.enabled ? (

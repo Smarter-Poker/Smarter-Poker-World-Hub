@@ -11,6 +11,8 @@ const WIDTH = 6;
 const PAGE = 500;
 const DAY = 86400000;
 const FRESH_MS = 30 * DAY;
+// A listing without a published email is read again at its next weekly slot.
+const FRESH_WITHOUT_EMAIL_MS = 6 * DAY;
 // Stop opening new batches early enough for the route's 300 second ceiling.
 const BUDGET_MS = 120000;
 
@@ -52,7 +54,8 @@ export async function refreshDueContacts(db, { operate = contactOperation, clock
     // Suppressed, sandbox and opted-out listings are refused by the database.
     const saved = await call('GET', id);
     if (saved.blocked) return 'skipped';
-    if (started - Date.parse(saved.checkedAt) < FRESH_MS) return 'current';
+    const fresh = saved.contacts?.some(contact => contact.type === 'email') ? FRESH_MS : FRESH_WITHOUT_EMAIL_MS;
+    if (started - Date.parse(saved.checkedAt) < fresh) return 'current';
     return (await call('POST', id)).blocked ? 'skipped' : 'checked';
   }
 

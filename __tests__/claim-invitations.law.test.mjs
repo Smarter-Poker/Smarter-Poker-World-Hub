@@ -66,15 +66,28 @@ const send = (db, sent = [], referenceDate = new Date(NOW)) => withEnv({ RESEND_
   result: await lifecycle.runAutonomousLeadOutreachAndFollowups(db, { referenceDate, verifyMxImpl: async () => ({ valid: true }),
     fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ id: 'm' + sent.length }); } }) }));
 
-test('only Chicago venues with an address on their own website are invited, three a day, once ever', async () => {
-  const venues = [venue(1), venue(2), venue(3), venue(4), venue(5), venue(6, { city: 'Austin', state: 'TX' }), venue(7, { city: 'Bloomington' })];
-  const contacts = Object.fromEntries([1, 2, 3, 5, 6, 7].map((id) => [id, published(id)]));
+test('only nearby venues with an address on their own website are invited, three a day, once ever', async () => {
+  const venues = [venue(1), venue(2), venue(3), venue(4), venue(5), venue(6, { city: 'Austin', state: 'TX' }), venue(7, { city: 'Unknown' }), venue(8, { city: null }), venue(9, { state: null })];
+  const contacts = Object.fromEntries([1, 2, 3, 5, 6, 7, 8, 9].map((id) => [id, published(id)]));
   const db = world({ venues, contacts });
   assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW }), { queued: 3 });
   assert.deepEqual(db.tables.growth_auto_outreach_queue.map((r) => r.venue_id), [1, 2, 3]);
   assert.equal((await claims.queueClaimInvitations(db, { now: NOW })).reason, 'daily_limit');
   assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW + 864e5 }), { queued: 1 }, 'venue 4 publishes no address');
   assert.equal((await claims.queueClaimInvitations(db, { now: NOW + 2 * 864e5 })).queued, 0);
+});
+
+test('the nearest venues are invited first, Illinois and then its neighbors, still three a day', async () => {
+  const far = [['Franklin', 'KY'], ['Detroit', 'MI'], ['St. Louis', 'MO'], ['Altoona', 'IA'], ['Milwaukee', 'WI'], ['Evansville', 'IN'], ['Hammond', 'IN'], ['Rockford', 'IL'], ['Joliet', 'IL']];
+  const venues = far.map(([city, state], i) => venue(i + 1, { city, state }));
+  const db = world({ venues, contacts: Object.fromEntries(venues.map((v) => [v.id, published(v.id)])) });
+  const cities = [];
+  for (let day = 0; day < 3; day++) {
+    assert.equal((await claims.queueClaimInvitations(db, { now: NOW + day * 864e5 })).queued, 3);
+    db.tables.growth_auto_outreach_queue.slice(cities.length).forEach((row) => { cities.push(row.city); row.created_at = new Date(NOW + day * 864e5).toISOString(); });
+    assert.equal((await claims.queueClaimInvitations(db, { now: NOW + day * 864e5 })).reason, 'daily_limit');
+  }
+  assert.deepEqual(cities, far.map(([city]) => city).reverse());
 });
 
 test('nothing is queued on a day the claim path fails', async () => {
