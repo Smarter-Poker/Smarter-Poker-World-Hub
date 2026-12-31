@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
@@ -27,9 +28,10 @@ const requests = {
 
 async function run(route, { access = { hasAccess: true, isVip: true }, count = 0, body = requests[route],
   uploadError = null, providerStatus = 200, image = fixture, authStatus, noKey } = {}) {
-  const calls = [], uploads = [], limits = [];
+  const calls = [], uploads = [], limits = [], failures = [];
   const db = {
     from(table) {
+      if (table === 'client_error_events') return { insert: async row => { failures.push(row); return { error: null }; } };
       assert.equal(table, 'custom_avatar_gallery');
       return {
         select() { return this; },
@@ -76,7 +78,7 @@ async function run(route, { access = { hasAccess: true, isVip: true }, count = 0
   } });
   const res = fakeRes();
   await handler.default({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { ...body, userId: 'forged' } }, res);
-  return { res, calls, uploads, limits };
+  return { res, calls, uploads, limits, failures };
 }
 
 for (const route of Object.keys(requests)) {
@@ -253,6 +255,14 @@ test('the photo request asks for a new studio picture, not a card or a cut-out',
   const { calls } = await run('generate-from-photo');
   assert.doesNotMatch(calls[0].payload.prompt, /poker portrait|cut out|paper|erase/i);
   assert.match(calls[0].payload.prompt, /pure white studio wall/);
+  assert.match(calls[0].payload.prompt, /never a photograph/);
+  // The caption both creators send for a photo alone is never sent as a style.
+  const caption = 'A portrait from my photo';
+  const { calls: plain } = await run('generate-from-photo', { body: { photoBase64: dataUri, prompt: caption } });
+  assert.ok(!plain[0].payload.prompt.includes(caption));
+  const { calls: wished } = await run('generate-from-photo', { body: { photoBase64: dataUri, prompt: 'as a pirate' } });
+  assert.match(wished[0].payload.prompt, /"as a pirate"/);
+  assert.ok(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx', 'utf8').includes("'" + caption + "'"));
 });
 
 test('a full figure is kept to head and shoulders, and a tall close-up is left whole', async () => {
@@ -272,4 +282,20 @@ test('a full figure is kept to head and shoulders, and a tall close-up is left w
   assert.ok(face > 380, 'the face fills more of the frame than the 268 pixels a full figure gives it: ' + face);
   assert.equal(avatarPreview.keptHeight((x, y) => Math.hypot((x - 100) / 100, (y - 170) / 170) < 1, 200, 340), 340, 'an egg-shaped close-up has no neck');
   assert.equal(avatarPreview.keptHeight(() => true, 300, 330), 330);
+});
+
+test('every failed try is recorded with its reason and never the description or the photo', async () => {
+  const solid = await sharp({ create: { width: 256, height: 256, channels: 3, background: '#003344' } }).png().toBuffer();
+  for (const [route, opts, code, reason, source] of [
+    ['generate-from-text', { image: solid }, 'AVATAR_NO_CUTOUT', 'background', 'avatar.preview.text'],
+    ['generate-from-photo', { image: solid }, 'AVATAR_NO_CUTOUT', 'background', 'avatar.preview.photo'],
+    ['generate-from-text', { providerStatus: 422 }, 'AVATAR_IMAGE_REFUSED', 'IMAGE_REFUSED', 'avatar.preview.text'],
+    ['generate-from-text', { uploadError: { message: 'x' } }, 'AVATAR_PREVIEW_FAILED', 'storage', 'avatar.preview.text'],
+  ]) {
+    const { failures } = await run(route, opts);
+    assert.equal(failures.length, 1, code);
+    assert.deepEqual([failures[0].user_id, failures[0].code, failures[0].message, failures[0].source], [user, code, reason, source]);
+    assert.doesNotMatch(JSON.stringify(failures[0]), /A fox|base64/);
+  }
+  assert.equal((await run('generate-from-text')).failures.length, 0, 'a finished portrait is not a failure');
 });
