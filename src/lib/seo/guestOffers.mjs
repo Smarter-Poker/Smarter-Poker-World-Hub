@@ -172,7 +172,7 @@ const OFFERS = [
     unlockKey: 'home-game-host',
     // This copy ships on every page. A contract test compares it to the
     // current plan without importing billing or host access into _app.
-    subtitle: 'Free Player Account. Listing Your Home Game Costs $1 A Month For The First 3 Months, Then $29 Monthly.',
+    subtitle: 'Free Player Account. Listing And Hosting A Home Game Are Free. No Card Needed.',
     benefits: [
       'Schedule Games And Manage RSVPs',
       'Show Only A General Area On The Map',

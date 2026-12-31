@@ -235,6 +235,14 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | Sign-in and reload lost the filters. | The address was written by hand for six keys and not at all for a trip; two sign-in links were a fixed path. | One codec (`searchFilters.mjs`) writes and reads the address, and sign-in returns to it. | Round trip and page tests in the same two files. |
 | The matchmaker ignored the page's filters, hid valid matches and showed 75% when it had no score. | Its game list did not know `nlh`; it copied the filters once, before the address was read; stakes were a text search of a sentence; the score had an invented default. | Fields follow the page until edited; stakes come from the directory's rows and only change the order; no percentage is shown. | The matchmaker component test in `home-game-search-filters.test.mjs`. |
 
+## Host Setup And Invitations (December 31, 2026)
+
+| Defect | Why It Broke | Fix | What Pins It |
+| --- | --- | --- | --- |
+| A pasted ad with an address or a fee word filled in nothing. | The invite reader refuses a whole text for one private detail, by design. | `adPrefill.mjs` drops the private sentence, names what it dropped, and gives the reader the rest. The reader itself is unchanged for files and calendars. | `home-game-ad-prefill.test.mjs`: every kind of private detail in three positions, and every field checked against the form's own lists and rules. |
+| The claim invitation law had never run in CI. | It was added without a line in a workflow, and the law that catches this covers only Home Games file names. | Named in `build-safety-gate.yml` beside the Home Games contracts. | The step itself. |
+| An invited league would have read "The Listing Is Yours". | The page was written for venues; accepting an imported game only opens a claim that staff check. | The page and the email say the claim is checked first. | `claim-invitations.law.test.mjs`. |
+
 ## Club Commander
 
 Recorded in the Commander repository, `docs/changelog/2026-12-17-home-host-scope.md` and `2026-12-17-home-host-shortcuts.md`, pinned by `tests/unit/homeHostScope.law.test.js`: commercial pages in the host's command palette and Settings, unbounded group edits, and a Start Game control that stayed disabled after a failure.

@@ -18,7 +18,7 @@ test('Phase 56 MCP Fortress: get_club_commander_info tool is registered, synced 
   // Another system's cost is the caller's own figure; we stopped inventing one (CF1, 2026-12-23).
   assert.equal(parsed.firstYearCost.tables, 20);
   assert.equal(parsed.firstYearCost.currentSystemFirstYearUsd, 5000);
-  assert.deepEqual(parsed.firstYearCost.plans.map((p) => p.firstYearUsd), [264, 2190, 3290]);
+  assert.deepEqual(parsed.firstYearCost.plans.map((p) => p.firstYearUsd), [0, 2190, 3290]);
 
   const mcpJson = JSON.parse(read('public/.well-known/mcp.json'));
   const mcpReg = JSON.parse(read('public/.well-known/mcp-registry.json'));

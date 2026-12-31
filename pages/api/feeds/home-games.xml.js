@@ -15,10 +15,10 @@ const FEED_ITEMS = [
     title: 'Smarter.Poker Home Games Directory By State And City',
     link: `${SITE}/hub/home-games/in`,
     guid: 'sp-home-games-by-state',
-    description: 'Browse Active Local Poker Home Games Across US States, Free For Players.',
+    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players.',
   },
   {
-    title: 'Club Commander Home Game & League Software ($29/Mo After 3 Months At $1/Mo)',
+    title: 'Club Commander Home Game & League Software (Free)',
     link: `${SITE}/club-commander/home-game-and-league-software`,
     guid: 'sp-club-commander-home-games',
     description: 'Run Weekly Home Games And Poker Leagues With Smart TV Blind Clocks, Mobile Seat Requests, Waitlists, And Season Standings.',

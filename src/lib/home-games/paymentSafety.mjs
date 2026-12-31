@@ -17,6 +17,9 @@ const cashtag = /(?:^|\s)\$[a-z][a-z0-9_]{2,}/i;
 // "No Deposit", "We Never Take Venmo Or Zelle" say the opposite.
 const refusal = new RegExp(String.raw`\b(?:no|never|not|without|zero|don'?t|do\s+not)\s+(?:(?:ask|asks|take|takes|accept|accepts|require|requires|need|collect|want|send|use|for|an?|any|your)\s+){0,4}(?:${ADVANCE}|${METHODS})(?:\s*(?:,|or|and|\/)\s*(?:or\s+|and\s+)?(?:${ADVANCE}|${METHODS}))*`, 'gi');
 
+/** Any payment app, deposit or prepayment wording at all, even to refuse it. */
+export const mentionsPayment = (text) => wording.test(text) || cashtag.test(text);
+
 /** Null, or the sentence a host sees before publishing text that asks for money ahead of the game. */
 export function paymentWordingWarning(...texts) {
   for (const value of texts) {

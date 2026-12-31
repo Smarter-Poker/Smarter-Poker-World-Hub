@@ -34,7 +34,7 @@ test('Phase 76 Law 1: ClubCommanderSeoFooterKit mounts all 6 SEO/AEO/GEO/CRO sur
     'SmarterExitIntentOffer',
     '/hub/poker-near-me/claim-venue',
     '/club-commander/demo',
-    '$29 A Month After 3 Months At $1 A Month',
+    '$199 A Month After A $1 First Month',
   ]) {
     assert.ok(src.includes(token), `ClubCommanderSeoFooterKit missing "${token}"`);
   }
