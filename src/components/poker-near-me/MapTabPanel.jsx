@@ -164,6 +164,7 @@ export default function MapTabPanel({
                             fullHeight
                             onVenueClick={onMapVenueClick}
                             onSearchBounds={setBoundsFilter}
+                            onChooseArea={requestGpsLocation}
                             radiusMiles={filters.radius}
                             mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Choose A Location'}
                             mapTitle="Poker Discovery Map"

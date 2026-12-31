@@ -65,7 +65,15 @@ test('full screen shows every room, or the room that was tapped', () => {
 });
 
 test('up close the blackout around the country steps aside', () => {
-  assert.match(read('src/components/poker-near-me/VenueMap.jsx'), /map\.getZoom\(\) >= 7 \? 'none' : ''/);
+  const map = read('src/components/poker-near-me/VenueMap.jsx');
+  assert.match(map, /map\.getZoom\(\) >= 7 \? 'none' : ''/);
+  assert.match(map, /pane\.style\.zIndex = '340'/, 'below the city names, which are at 350');
+  assert.match(read('src/lib/poker-near-me/mapRuntime.js'), /pane\.style\.zIndex = '350'/);
+});
+
+test('a map with no area chosen offers to choose one', () => {
+  assert.match(read('src/components/poker-near-me/MapTabPanel.jsx'), /onChooseArea=\{requestGpsLocation\}/);
+  assert.match(read('src/components/poker-near-me/MapCoverageReadout.jsx'), /onChooseArea && <button[^>]*onClick=\{onChooseArea\}/);
 });
 
 test('the place and the distance on a map card wrap instead of colliding', () => {

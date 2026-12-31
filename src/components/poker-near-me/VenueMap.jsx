@@ -179,6 +179,7 @@ export default function VenueMap({
   mapDetail,
   mapControls,
   allowFullscreen = true,
+  onChooseArea,
   onSearchBounds = null,
   daylight = false,
   rememberView = false,
@@ -430,7 +431,7 @@ export default function VenueMap({
         if (typeof map.createPane === 'function') {
           maskPane = 'pnmMaskPane';
           const pane = map.getPane(maskPane) || map.createPane(maskPane);
-          pane.style.zIndex = '390';
+          pane.style.zIndex = '340'; // under the city names (350), which it used to cut in half
           pane.style.pointerEvents = 'none';
           const showMask = () => { pane.style.display = map.getZoom() >= 7 ? 'none' : ''; };
           map.on('zoomend', showMask);
@@ -441,7 +442,7 @@ export default function VenueMap({
         L.polygon([worldOuter].concat(allHoles), {
           color: 'transparent',
           fillColor: '#040608',
-          fillOpacity: 0.97,
+          fillOpacity: 0.72,
           interactive: false,
           pane: maskPane,
         }).addTo(map);
@@ -1044,6 +1045,7 @@ export default function VenueMap({
         <MapCoverageReadout
           onFitAll={homeGameDirectory && mapReady && viewportCount < visibleCount ? fitHomeGames : undefined}
           onRecenter={cameraMoved && viewCenter ? recenter : undefined}
+          onChooseArea={mapReady && !viewCenter && visibleCount === 0 ? onChooseArea : undefined}
           total={visibleCount}
           visible={viewportCount}
           zoom={zoomLevel}
