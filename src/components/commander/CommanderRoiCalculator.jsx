@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../../lib/commanderPlans.mjs';
+import { COMMANDER_PLANS, firstYearCents } from '../../lib/commanderPlans.mjs';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 /**
@@ -11,7 +11,7 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
  * House style: Title Case, zero em dashes, borderRadius: 0, >= 44px controls.
  */
 const PLANS = Object.values(COMMANDER_PLANS);
-const firstYear = (plan) => (FIRST_MONTH_CENTS + 11 * plan.cents) / 100;
+const firstYear = (plan) => firstYearCents(plan) / 100;
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const amount = (raw) => Math.max(0, Math.min(1000000, Number(raw) || 0));
 

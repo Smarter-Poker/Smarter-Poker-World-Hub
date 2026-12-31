@@ -1,6 +1,7 @@
 /**
  * Club Commander billing through this project's Stripe account.
- * Prices are the owner's (2026-12-07): $49 / $199 / $299 a month, first month $1.
+ * Prices are the owner's: Home Game $1 a month for 3 months, then $29 (2026-12-30);
+ * Charity $199 and Club $299 a month, first month $1 (2026-12-07).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ import {
     createCommanderCheckout, readCommanderCheckout, createMemberPlanCheckout, readMemberPlanCheckout,
     commanderEventMetadata, commanderEventSummary, forwardCommanderBillingEvent,
 } from '../src/lib/commanderBilling.mjs';
+import { firstYearCents } from '../src/lib/commanderPlans.mjs';
 import { mintRelayTicket, verifyRelayTicket, RELAY_PURPOSE_BILLING, RELAY_PURPOSE_BILLING_EVENT } from '../src/lib/relayTicket.js';
 import handler from '../pages/api/internal/commander-billing.js';
 
@@ -43,11 +45,14 @@ function fakeStripe() {
     };
 }
 
-test('the owner prices: $49 / $199 / $299 a month and a $1 first month', () => {
-    assert.deepEqual(Object.fromEntries(Object.entries(COMMANDER_PLANS).map(([k, v]) => [k, v.cents])), { home_game: 4900, charity: 19900, club: 29900 });
+test('the owner prices: $29 / $199 / $299 a month and the opening $1 months', () => {
+    assert.deepEqual(Object.fromEntries(Object.entries(COMMANDER_PLANS).map(([k, v]) => [k, v.cents])), { home_game: 2900, charity: 19900, club: 29900 });
     assert.equal(FIRST_MONTH_CENTS, 100);
     assert.equal(priceLookupKey('club'), 'commander_club_monthly_29900');
-    assert.equal(firstMonthCouponId('home_game'), 'commander-first-month-home-game-4800');
+    assert.deepEqual(Object.values(COMMANDER_PLANS).map((v) => v.introMonths), [3, 1, 1]);
+    assert.equal(firstMonthCouponId('home_game'), 'commander-first-3-months-home-game-2800');
+    assert.equal(firstMonthCouponId('club'), 'commander-first-month-club-29800');
+    assert.equal(firstYearCents(COMMANDER_PLANS.home_game), 300 + 9 * 2900);
 });
 
 test('the catalog is created once and found after that', async () => {
@@ -65,6 +70,9 @@ test('the catalog is created once and found after that', async () => {
     assert.equal(coupons.length, 1);
     assert.equal(coupons[0][1].amount_off, 19800);
     assert.equal(coupons[0][1].duration, 'once');
+    await ensureFirstMonthCoupon(s, 'home_game');
+    const home = s.calls.filter(([k]) => k === 'coupon')[1][1];
+    assert.deepEqual([home.amount_off, home.duration, home.duration_in_months], [2800, 'repeating', 3], 'three invoices of $1, then $29');
 });
 
 test('checkout: subscription mode, the $1 coupon, room tagged on session and subscription', async () => {
@@ -73,7 +81,7 @@ test('checkout: subscription mode, the $1 coupon, room tagged on session and sub
     assert.equal(out.url.startsWith('https://checkout.stripe.com/'), true);
     const p = s.calls.find(([k]) => k === 'session')[1];
     assert.equal(p.mode, 'subscription');
-    assert.deepEqual(p.discounts, [{ coupon: 'commander-first-month-home-game-4800' }]);
+    assert.deepEqual(p.discounts, [{ coupon: 'commander-first-3-months-home-game-2800' }]);
     assert.deepEqual(p.metadata, { app: 'club_commander', venue_id: '42', tier: 'home_game' });
     assert.deepEqual(p.subscription_data.metadata, p.metadata);
     assert.equal(p.customer_email, 'owner@room.com');
@@ -85,6 +93,19 @@ test('checkout: subscription mode, the $1 coupon, room tagged on session and sub
     assert.equal(q.customer, 'cus_ABC123');
     assert.equal((await createCommanderCheckout(s, { venueId: 42, tier: 'gold' })).error, 'Unknown Plan');
     assert.equal((await createCommanderCheckout(s, { venueId: 'x', tier: 'club' })).error, 'Room Required');
+});
+
+test('a new home game host returns to the listing; no other site is ever a return address', async () => {
+    const at = async (successUrl, cancelUrl) => {
+        const s = fakeStripe();
+        await createCommanderCheckout(s, { venueId: 42, tier: 'home_game', successUrl, cancelUrl });
+        const p = s.calls.find(([k]) => k === 'session')[1];
+        return [p.success_url, p.cancel_url];
+    };
+    const mine = ['https://smarter.poker/hub/commander/home-games/create', 'https://smarter.poker/hub/commander/home-games'];
+    assert.deepEqual(await at(...mine), mine);
+    for (const bad of ['https://evil.example/x', 'http://smarter.poker/x', 'https://smarter.poker@evil.example/', '//evil.example', 7])
+        assert.ok((await at(bad, bad)).every((url) => url.startsWith('https://commander.smarter.poker/commander/settings?billing=')), String(bad));
 });
 
 test('reading a finished checkout gives Commander what it stores', async () => {

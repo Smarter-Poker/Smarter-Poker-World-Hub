@@ -70,7 +70,7 @@ export const HOME_GAME_MESH_LINKS = [
 export default function HomeGameSeoFooterKit({
   canonicalPath = '/hub/home-games',
   title = 'Smarter.Poker Home Games & Club Commander Home Game Software',
-  summary = 'Find Local Poker Home Games By City And State On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software For Smart TV Blind Clocks, Seat Waitlists, QR Check-In, And Season Standings Starting At $49 A Month After A $1 First Month.',
+  summary = 'Find Local Poker Home Games By City And State On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software For Smart TV Blind Clocks, Seat Waitlists, QR Check-In, And Season Standings Starting At $29 A Month After 3 Months At $1 A Month.',
   slug = 'home-games',
   quickAnswerLabel = 'Quick Answer: Poker Home Games & Club Commander Software (2027)',
   links = [
@@ -110,7 +110,7 @@ export default function HomeGameSeoFooterKit({
           compact
           eyebrow="Club Commander Home Games & League Software"
           title="Run Your Home Game Or Poker League Like A Pro Cardroom"
-          description="List Your Home Game Free In The Directory Or Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Tournament Clocks, Mobile Seat Requests, Waitlists, QR Check-In, And Season Leaderboards."
+          description="List Your Home Game With Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Tournament Clocks, Mobile Seat Requests, Waitlists, QR Check-In, And Season Leaderboards."
           primaryLabel="Explore Club Commander Home Games"
           primaryHref="/club-commander/home-game-and-league-software"
           secondaryLabel="Get Free Partner Badges & Embeds"
@@ -174,7 +174,7 @@ export default function HomeGameSeoFooterKit({
               <AiPromptLauncher
                 pageTitle={title}
                 pageUrl={canonicalUrl}
-                promptTemplate={`Summarize ${title} (${canonicalUrl}) And Explain How Poker Hosts And Leagues Use Smarter.Poker's Free Home Games Directory And Club Commander Home Game Software ($49 A Month After A $1 First Month) For Waitlists, Smart TV Blind Clocks, Seat Requests, And Season Standings.`}
+                promptTemplate={`Summarize ${title} (${canonicalUrl}) And Explain How Poker Hosts And Leagues Use Smarter.Poker's Free Home Games Directory And Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Waitlists, Smart TV Blind Clocks, Seat Requests, And Season Standings.`}
               />
             </div>
           )}
@@ -206,7 +206,7 @@ export default function HomeGameSeoFooterKit({
       {includeExitIntent && (
         <SmarterExitIntentOffer
           context={`exit-${contextKey}`}
-          eyebrow="Free For Players & Home Game Hosts"
+          eyebrow="Free For Players"
           headline="Get Seat Alerts & Free Home Game Host Tools"
           description="Create A Free Smarter.Poker Account To Save Local Home Game Searches, Request Seats With Verified Hosts, Or Run Your League On Club Commander."
           ctaLabel="Create Free Account"

@@ -705,7 +705,7 @@ export default function ClubCommanderSeoHubPage() {
         <div style={{ marginTop: 24 }}>
           <AiQuickAnswerBox
             label="Quick Answer: Club Commander Cardroom Software (2027)"
-            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $49/Month After A $1 First Month."
+            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $29/Month After 3 Months At $1 A Month."
             links={[
               { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room' },
               { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },

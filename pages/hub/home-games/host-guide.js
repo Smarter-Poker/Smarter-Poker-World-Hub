@@ -17,8 +17,8 @@ const HOST_READINESS_STEPS = [
   { id: 'clock', label: 'Configure Blind Levels & Payout Splits In Browser', href: '/tools/home-game-director', cta: 'Blind Clock' },
   { id: 'rules', label: 'Print House Rules & Cash Bank Sheet Templates', href: '/club-commander/home-game-templates', cta: 'Templates' },
   { id: 'poster', label: 'Print 1-Page QR Table Tent & Calendar Invite (.ICS)', href: '/club-commander/home-game-qr-poster', cta: 'QR Poster' },
-  { id: 'listing', label: 'Publish Your Free Home Game Directory Listing', href: '/hub/commander/home-games/create', cta: 'Create Listing' },
-  { id: 'commander', label: 'Upgrade Recurring Leagues To Club Commander ($1 First Month)', href: '/club-commander/home-game-and-league-software', cta: 'Club Commander' },
+  { id: 'listing', label: 'Publish Your Home Game Directory Listing', href: '/hub/commander/home-games/create', cta: 'Create Listing' },
+  { id: 'commander', label: 'See The Club Commander Home Game Plan ($1 A Month For 3 Months, Then $29 A Month)', href: '/club-commander/home-game-and-league-software', cta: 'Club Commander' },
 ];
 
 export default function HomeGameHostGuide() {
@@ -153,7 +153,7 @@ export default function HomeGameHostGuide() {
           canonicalPath={HOST_GUIDE_PATH}
           title={HOST_GUIDE_TITLE}
           slug="host-guide"
-          summary="Complete Guide To Hosting A Poker Home Game On Smarter.Poker Free For Hosts And Players. Upgrade Recurring Home Games And Leagues To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Mobile Waitlists, And Season Standings."
+          summary="Complete Guide To Hosting A Poker Home Game On Smarter.Poker, Free For Players. Upgrade Recurring Home Games And Leagues To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Mobile Waitlists, And Season Standings."
         />
       </main>
     </div>

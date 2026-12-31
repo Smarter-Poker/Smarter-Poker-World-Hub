@@ -236,7 +236,7 @@ test('Home Games guests see paid hosting terms and return to the Commander acces
       const [sheet] = page.sheets;
       assert.equal(sheet.unlockKey, 'home-game-host');
       assert.equal(sheet.redirectPath, '/hub/commander/home-games?host=1');
-      assert.match(sheet.subtitle, /\$1 For The First Month, Then \$49 Monthly/);
+      assert.match(sheet.subtitle, /\$1 A Month For The First 3 Months, Then \$29 Monthly/);
       assert.match(sheet.benefits.join(' '), /Contact The Host Directly/);
     } finally {
       await page.close();

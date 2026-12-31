@@ -212,7 +212,7 @@ export function buildNightRecapStorySvg({
     `  <text x="540" y="885" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#cbd5e1">${Math.max(0, Number(playersCount) || 0)} Players Checked In</text>`,
     '  <text x="540" y="1560" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="32" font-weight="800" fill="#38bdf8">NEXT GAME</text>',
     `  <text x="540" y="1635" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="42" font-weight="800" fill="#ffffff">${safeNext}</text>`,
-    '  <text x="540" y="1770" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="600" fill="#94a3b8">Find &amp; Host Free Home Games at smarter.poker/hub/home-games</text>',
+    '  <text x="540" y="1770" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="600" fill="#94a3b8">Find &amp; Host Home Games at smarter.poker/hub/home-games</text>',
     '</svg>',
   ].join('\n');
 }

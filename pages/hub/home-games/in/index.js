@@ -230,10 +230,10 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                 },
                 {
                   '@type': 'Question',
-                  name: 'Is Listing Or Joining A Poker Home Game On Smarter.Poker Free?',
+                  name: 'What Does A Poker Home Game On Smarter.Poker Cost?',
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: 'Yes. Listing A Home Game In The Smarter.Poker Directory And Requesting A Seat Are Free For Hosts And Players. Smarter.Poker Takes No Rake And Handles No Money.',
+                    text: 'Browsing And Requesting A Seat Are Free For Players. Listing A Home Game Costs The Host $1 A Month For 3 Months, Then $29 A Month. Smarter.Poker Takes No Rake And Handles No Money.',
                   },
                 },
                 {
@@ -241,7 +241,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                   name: 'What Software Can Home Game Hosts And Poker Leagues Use?',
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: 'Hosts Can Use Smarter.Poker Free Browser Tools (Blind Clock, Chip Calculator, Side Pot Calculator) Or Upgrade Recurring Leagues To Club Commander Home Game Software Starting At $49 A Month After A $1 First Month.',
+                    text: 'Hosts Can Use Smarter.Poker Free Browser Tools (Blind Clock, Chip Calculator, Side Pot Calculator) Or Upgrade Recurring Leagues To Club Commander Home Game Software Starting At $29 A Month After 3 Months At $1 A Month.',
                   },
                 },
               ],
@@ -451,7 +451,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
             canonicalPath="/hub/home-games/in"
             title={pageTitle}
             slug="by-state"
-            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>
