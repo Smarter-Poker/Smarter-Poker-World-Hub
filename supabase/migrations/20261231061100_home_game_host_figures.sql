@@ -1,27 +1,23 @@
 -- TIER: 2
--- AFFECTS: fn_notification_type_pref_key (five names added), hg_daily_summary (one key added),
---   new smarter_private.hg_host_figures(date) and public.hg_host_loop_canary(uuid,uuid,uuid).
+-- AFFECTS: hg_daily_summary (one key added); new smarter_private.hg_host_figures(date) and
+--   public.hg_host_loop_canary(uuid,uuid,uuid).
 -- IRREVERSIBLE: no. No table, row or grant changes.
 -- periodic-work: none added. The Home Games live check calls the canary.
--- @live-proof: md5(pg_get_functiondef('public.fn_notification_type_pref_key(text)'::regprocedure)) = 'ba36e16808966781ddefc4e1296ce8e8'
 -- @live-proof: md5(pg_get_functiondef('public.hg_daily_summary(date)'::regprocedure)) = 'b57a176b349417583b3148a0ebcd9b8e'
 -- @live-proof: to_regprocedure('public.hg_host_loop_canary(uuid,uuid,uuid)') IS NOT NULL
 --
 -- WHY:
--- 1. The review request, the local demand alert and the host invite have
---    switches in Alert Settings (home_game_review, home_host_tips), and the
---    database map that hides a switched-off notice did not know them.
--- 2. The daily email counts groups but not hosts. hg_host_figures answers, for a
+-- 1. The daily email counts groups but not hosts. hg_host_figures answers, for a
 --    Chicago day and the seven days that end on it: accounts that accepted the
 --    host terms for the first time, groups that became public for the first
 --    time, and hosts whose first game with a recorded player was finished.
 --    The release check's accounts are left out.
--- 3. The review request, demand alert and host invite are sent by the database
+-- 2. The review request, demand alert and host invite are sent by the database
 --    on a schedule, hours or weeks after a game, so the live check could not see
 --    them. The canary plays them for the release check's own two accounts and
 --    undoes every row, so no player is told anything.
 --
--- ROLLBACK: remove the five names and the 'hosts' key, then
+-- ROLLBACK: remove the 'hosts' key, then
 -- DROP FUNCTION public.hg_host_loop_canary(uuid,uuid,uuid), smarter_private.hg_host_figures(date).
 BEGIN;
 SET LOCAL lock_timeout='3s';
@@ -70,16 +66,6 @@ DO $migration$
 DECLARE r record; body text;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
-  ('public.fn_notification_type_pref_key(text)', 'cc6bb0a198013e73fd747acd5d8d0a65', 'ba36e16808966781ddefc4e1296ce8e8',
-   $x$      ('home_group_request', 'home_group_request'),
-$x$,
-   $x$      ('home_group_request', 'home_group_request'),
-      ('home_game_review', 'home_game_review'),
-      ('home_host_tips', 'home_host_tips'),
-      ('home_game_review_prompt', 'home_game_review'),
-      ('home_local_demand', 'home_host_tips'),
-      ('home_host_invite', 'home_host_tips'),
-$x$),
   ('public.hg_daily_summary(date)', '9741c045c73afdf3b82566035ac199c9', 'b57a176b349417583b3148a0ebcd9b8e',
    $x$ SELECT jsonb_build_object('day',p_day,
 $x$,
@@ -158,16 +144,10 @@ END $$;
 REVOKE ALL ON FUNCTION public.hg_host_loop_canary(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hg_host_loop_canary(uuid, uuid, uuid) TO service_role;
 
--- @probe-for: public.fn_notification_type_pref_key
 -- @probe-for: public.hg_daily_summary
 -- @probe-for: public.hg_host_loop_canary
 DO $probe$
 BEGIN
- IF public.fn_notification_type_pref_key('home_game_review_prompt') IS DISTINCT FROM 'home_game_review'
-  OR public.fn_notification_type_pref_key('home_local_demand') IS DISTINCT FROM 'home_host_tips'
-  OR public.fn_notification_type_pref_key('home_host_invite') IS DISTINCT FROM 'home_host_tips'
-  OR public.fn_notification_type_pref_key('home_group_request') IS DISTINCT FROM 'home_group_request' THEN
-  RAISE EXCEPTION 'post-apply assertion failed: alert switches'; END IF;
  IF public.hg_daily_summary(current_date) -> 'hosts' -> 'signedUpWeek' IS NULL THEN
   RAISE EXCEPTION 'post-apply assertion failed: host figures'; END IF;
  IF has_function_privilege('authenticated', 'public.hg_host_loop_canary(uuid,uuid,uuid)', 'EXECUTE')

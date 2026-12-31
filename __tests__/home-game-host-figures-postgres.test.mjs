@@ -1,19 +1,17 @@
-// Host figures for the daily email, the alert switches the database did not
-// know, and the canary the live check runs (2026-12-31), on production's own
-// functions (PostgreSQL 17).
+// Host figures for the daily email and the canary the live check runs
+// (2026-12-31), on production's own functions (PostgreSQL 17).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { notificationTypePrefKeyMap } from '../src/lib/push/push-prefs.js';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const fx = (f) => join(root, '__tests__/fixtures', f);
 const mig = (f) => join(root, 'supabase/migrations', f);
-const FILE = mig('20261231061100_home_game_host_figures_and_alert_switches.sql');
+const FILE = mig('20261231061100_home_game_host_figures.sql');
 const tool = (name) => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name),
   join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)].filter(Boolean).find(existsSync);
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -64,25 +62,11 @@ before(async () => {
   for (const f of [fx('home-game-host-loop-installed.sql'), mig('20261231010000_home_game_host_loop.sql'), fx('home-game-no-show-installed.sql'),
     mig('20261231043000_home_game_no_show_needs_a_roll.sql'), fx('home-game-daily-summary-installed.sql')]) run(['-f', f]);
   assert.equal(sql(`SELECT md5(pg_get_functiondef('public.hg_daily_summary(date)'::regprocedure))`), '9741c045c73afdf3b82566035ac199c9', 'the production body');
-  assert.equal(sql(`SELECT count(*) FROM unnest(ARRAY['home_game_review_prompt','home_local_demand','home_host_invite']) t WHERE fn_notification_type_pref_key(t) IS NOT NULL`), '0', 'what was wrong');
   run(['-f', FILE]);
   assert.throws(() => run(['-f', FILE]), /already exists/);
 }, { timeout: 120000 });
 after(() => {
   try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); }
-});
-
-test('the database files every alert under the switch Alert Settings shows, and nothing else moved', () => {
-  const map = notificationTypePrefKeyMap();
-  for (const type of ['home_game_review', 'home_host_tips', 'home_game_review_prompt', 'home_local_demand', 'home_host_invite'])
-    assert.equal(sql(`SELECT fn_notification_type_pref_key('${type}')`), map[type], type);
-  const snapshot = JSON.parse(readFileSync(fx('fn-notification-type-pref-key.snapshot.json'), 'utf8')).map;
-  assert.deepEqual(json(`SELECT jsonb_object_agg(t, fn_notification_type_pref_key(t)) FROM jsonb_object_keys('${JSON.stringify(snapshot)}') t`), snapshot, 'the checked-in snapshot is this function');
-  // A switched-off notice is stored as turned off, as for every other type.
-  const u = person();
-  sql(`INSERT INTO notification_preferences(user_id,push_type_prefs) VALUES('${u}','{"home_host_tips":false}');
-    INSERT INTO notifications(user_id,type,title,message,data) VALUES('${u}','home_local_demand','T','M','{}'),('${u}','home_game_review_prompt','T','M','{}')`);
-  assert.deepEqual(json(`SELECT jsonb_object_agg(type, coalesce(data->>'turned_off','no')) FROM notifications WHERE user_id='${u}'`), { home_local_demand: 'true', home_game_review_prompt: 'no' });
 });
 
 test('hosts signed up, listings published and first games played, for the day and the seven days', () => {

@@ -11,10 +11,6 @@ and state. A group that is already public is never closed and never refused an
 edit. A listing that copies another host's stays listed and goes to the Home Game
 reports staff already answer.
 
-**Three alerts had switches the database did not know.** The review request, the
-local demand alert and the host invite are now under Game Reviews and Hosting
-Opportunities in the database map too.
-
 **The daily email shows hosts.** Hosts Signed Up, Listings Published and First
 Games Played, for the day and the last seven days, without test accounts.
 
@@ -36,6 +32,6 @@ hold up the rest.
 
 Database files, installed before this change merges:
 `20261231061000_home_game_listing_limits.sql`,
-`20261231061100_home_game_host_figures_and_alert_switches.sql`,
+`20261231061100_home_game_host_figures.sql`,
 `20261231061200_home_game_subscription_default_prices.sql` and
 `20261231061300_home_game_invites_members_who_showed_a_sign.sql`.

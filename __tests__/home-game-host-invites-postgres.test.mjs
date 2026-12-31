@@ -79,7 +79,7 @@ before(async () => {
   execFileSync(tool('initdb'), ['-D', join(dir, 'data'), '-U', 'postgres', '-A', 'trust', '--no-locale', '-E', 'UTF8'], { env, stdio: 'pipe' });
   execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-w', '-o', `-F -p ${port} -h 127.0.0.1 -k ${dir}`, '-l', join(dir, 'log'), 'start'], { env, stdio: 'pipe' });
   for (const f of [fx('home-game-host-loop-installed.sql'), mig('_home_game_host_loop.sql'), fx('home-game-no-show-installed.sql'), mig('_home_game_no_show_needs_a_roll.sql'),
-    fx('home-game-daily-summary-installed.sql'), mig('_home_game_host_figures_and_alert_switches.sql'), mig('_home_game_setup_drafts_schema.sql'), fx('home-game-host-invites-installed.sql')]) run(['-f', f]);
+    fx('home-game-daily-summary-installed.sql'), mig('_home_game_host_figures.sql'), mig('_home_game_setup_drafts_schema.sql'), fx('home-game-host-invites-installed.sql')]) run(['-f', f]);
   assert.equal(sql(`SELECT md5(pg_get_functiondef('public.hg_send_host_invites()'::regprocedure))`), '7b73357f238dc6312913733d7f382698', 'the production body');
   const waiting = draft(person());
   assert.equal(send(), 0, 'what was wrong: a started setup was no sign');
