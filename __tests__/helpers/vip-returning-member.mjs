@@ -109,7 +109,7 @@ export async function verifyVipReturningMember({ admin, worker, read, club }) {
     const wallet = () => one(`SELECT (SELECT coalesce(sum(amount),0)::int FROM chip_ledger WHERE to_entity_id=$1) AS chips,
       (SELECT coalesce(sum(amount),0)::int FROM diamond_transactions WHERE user_id=$1) AS diamonds,
       (SELECT count(*)::int FROM vip_paid_invoice_terms WHERE user_id=$1) AS terms`);
-    const paid = { chips: 20, diamonds: 500, terms: 1 };
+    const paid = { chips: 25, diamonds: 500, terms: 1 };
 
     // ── Every event of the purchase, each more than once. ────────────────
     for (let i = 0; i < 2; i++) {
@@ -124,7 +124,7 @@ export async function verifyVipReturningMember({ admin, worker, read, club }) {
       'the paid month is on the ledger the cosmetic and the loyalty count read');
     assert.equal(await one('SELECT 1 FROM vip_signup_promo_awards WHERE user_id=$1'), undefined, 'and it is not a $1 signup');
     const notice = await one("SELECT title, message FROM notifications WHERE user_id=$1 AND type='vip_renewal_reward'");
-    assert.equal(notice.title, 'VIP Started: +20 Promo Chips & +500 Diamonds');
+    assert.equal(notice.title, 'VIP Started: +25 Promo Chips & +500 Diamonds');
 
     // ── Support gives $5 back, then the member cancels in Stripe. ────────
     charge.amount_refunded = 500;

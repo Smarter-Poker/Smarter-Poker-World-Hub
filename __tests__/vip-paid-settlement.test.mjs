@@ -256,6 +256,7 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     assert.equal(await count('public.vip_paid_invoice_terms'), 2);
     assert.equal(await sql('SELECT count(*)::int AS value FROM public.vip_paid_invoice_terms',worker), 2);
     assert.deepEqual(answers.map((r) => r.status).sort(), ['already_awarded', 'awarded']);
+    // The December 20 function is installed here; the 25 of 2026-12-31 is proven in vip-renewal-rulings.mjs.
     for (const r of answers) { assert.equal(r.amount, 20); assert.equal(r.diamonds, 500); }
     assert.equal(await count('disbursements'), 1);
     assert.equal(await count('diamond_transactions'), 2);

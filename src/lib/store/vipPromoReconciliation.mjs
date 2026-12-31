@@ -8,6 +8,7 @@
  * Surfaces any paid invoice whose promo award was missed (e.g. a dropped
  * webhook or failed grant) so operators can investigate without mutating data.
  */
+import { VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 
 function paidInvoice(inv) {
     return inv?.paid === true && !inv.refunded && !inv.disputed &&
@@ -73,7 +74,7 @@ export function summarizeFailedVipPromoAwards({ signupAwards = [], renewalAwards
     );
     const failedRenewal = (renewalAwards || []).filter(
         (row) => !row?.reversed_at && (isUnpaid(row?.status) ||
-            ('diamonds' in row && row.diamonds !== 500) || ('chips' in row && row.chips !== 20))
+            ('diamonds' in row && row.diamonds !== 500) || ('chips' in row && Number(row.chips) !== VIP_SIGNUP_PROMO.renewalChips))
     );
     return {
         ok: failedSignup.length === 0 && failedRenewal.length === 0,

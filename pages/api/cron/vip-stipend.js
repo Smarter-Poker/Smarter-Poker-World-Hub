@@ -163,7 +163,7 @@ async function handler(req, res) {
         lifetimeAlreadyGranted: 0,
         lifetimeNotEligible: 0,
         lifetimeFailed: 0,
-        renewalChips: null, // owed 20-chip renewal awards retried this run
+        renewalChips: null, // owed 25-chip renewal awards retried this run
         stripeEvents: null, // does Stripe send every event the webhook handles
         expiredUsers: 0,
         expiredDiamonds: 0,
@@ -501,7 +501,7 @@ async function handler(req, res) {
             }
         }
 
-        // A paid renewal whose 20 promo chips were held back (fund short,
+        // A paid renewal whose 25 promo chips were held back (fund short,
         // platform break, no Midway Union club yet) is tried again every day
         // until it is paid. The database function is the authority and pays
         // each invoice once; a failure here never fails the stipend run.
@@ -511,7 +511,7 @@ async function handler(req, res) {
             if (stats.renewalChips.stillOwed > 0 || stats.renewalChips.failed > 0) {
                 console.warn(
                     `[cron/vip-stipend] ${stats.renewalChips.stillOwed + stats.renewalChips.failed} paid VIP renewal(s) ` +
-                    'are still owed their 20 promo chips: ' + JSON.stringify(stats.renewalChips.reasons)
+                    'are still owed their 25 promo chips: ' + JSON.stringify(stats.renewalChips.reasons)
                 );
             }
         } catch (redriveError) {

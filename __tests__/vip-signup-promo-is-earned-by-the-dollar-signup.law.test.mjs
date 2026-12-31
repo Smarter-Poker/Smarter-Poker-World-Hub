@@ -1,6 +1,6 @@
 /**
  * THE 500 DIAMONDS AND 25 CHIPS ARE EARNED BY THE PAID $1 VIP SIGNUP, NOT BY
- * THE PHONE; EVERY PAID RENEWAL EARNS 20 PROMO CHIPS (Dan, 2026-12-14).
+ * THE PHONE; EVERY PAID RENEWAL EARNS 25 PROMO CHIPS (Dan, 2026-12-14).
  *
  *   "they need to actually sign up for vip, with a credit card and $1 cost to
  *    get this promo."
@@ -60,7 +60,7 @@ test('the terms: $1 buys 500 Diamonds, 25 chips and a VIP month; the phone buys 
   assert.equal(VIP_SIGNUP_PROMO.priceUsd, 1);
   assert.equal(VIP_SIGNUP_PROMO.diamonds, 500);
   assert.equal(VIP_SIGNUP_PROMO.chips, 25);
-  assert.equal(VIP_SIGNUP_PROMO.renewalChips, 20);
+  assert.equal(VIP_SIGNUP_PROMO.renewalChips, 25);
   assert.equal(VIP_SIGNUP_PROMO.renewalDiamonds, 500);
   assert.match(VIP_SIGNUP_PROMO_COPY.offerLine, /\$1 First Month.*500 Diamonds.*25 Chips/);
   assert.equal(VIP_SIGNUP_PROMO.phoneDiamonds, 500);
@@ -86,11 +86,11 @@ test('a paid monthly renewal earns the 20 promo chip award, once per invoice id'
   assert.equal(award.args.p_stripe_invoice_id, 'in_renew1');
 });
 
-test('a paid yearly renewal earns the same 20 promo chips the store promises', async () => {
+test('a paid yearly renewal earns the same 25 promo chips the store promises', async () => {
   const award = vipPromoAwardFor(outcome({ tier: 'yearly', subscription: intro({ items: { data: [vipItem(20000)] } }) }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
   assert.equal(award.rpc, 'fn_sp_settle_vip_paid_invoice');
   assert.match(await read('pages/hub/diamond-store.js'), /a: VIP_RENEWAL_BONUS_ANSWER,/);
-  assert.match(await read('src/lib/promo/promoChipRules.mjs'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
+  assert.match(await read('src/lib/promo/promoChipRules.mjs'), /25 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 
 test('nothing is earned by a failed, open, retrying, free or unprojected invoice', () => {

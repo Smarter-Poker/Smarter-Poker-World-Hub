@@ -101,7 +101,7 @@ test('used card preflight consults only this customer, excludes own claims and n
 test('report does not chase reversed purchases or count empty or short awards as successful', () => {
   assert.equal(findMissingVipPromoAwards({ paidIntroInvoices: [{ id: 'in_A',paid: true,charge: { refunded: true } }] }).ok,true);
   assert.equal(summarizeFailedVipPromoAwards({ signupAwards: [award,{...award, diamonds: 499},{...award, chips_status:null}],
-    renewalAwards:[{ status: 'awarded', chips:20, diamonds:0 }] }).failedTotal,3);
+    renewalAwards:[{ status: 'awarded', chips:25, diamonds:0 }] }).failedTotal,3);
 });
 
 test('recovery requires authenticated explicit intent, normal return reads never replay', () => {
@@ -178,7 +178,7 @@ test('a confirmed return must belong to the requesting customer, checkout and pr
 test('monthly v1 pins first month, expiration-independent recurring terms and no other first-month price', () => {
   assert.equal(VIP_MONTHLY_VERSION,'monthly-usd-1-20-v1');
   assert.deepEqual([VIP_INTRO_OFFER.firstPeriodCents,VIP_INTRO_OFFER.regularCents,VIP_SIGNUP_PROMO.chips,
-    VIP_SIGNUP_PROMO.diamonds,VIP_SIGNUP_PROMO.renewalChips,VIP_SIGNUP_PROMO.renewalDiamonds],[100,2000,25,500,20,500]);
+    VIP_SIGNUP_PROMO.diamonds,VIP_SIGNUP_PROMO.renewalChips,VIP_SIGNUP_PROMO.renewalDiamonds],[100,2000,25,500,25,500]);
   const plan={id:'vip-monthly',interval:'month',price:20,introCents:VIP_INTRO_OFFER.firstPeriodCents};
   const review=subscriptionCheckoutOfferConfirmation(accountId,plan);
   assert.equal(review.totalCents,100);

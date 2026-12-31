@@ -7,7 +7,7 @@
 // PostgreSQL holding the function bodies PRODUCTION RUNS (pinned below by
 // md5), through every state Dan ruled on:
 //
-//   1. Each $20 charge awards 20 promo chips from the Midway Union promo fund
+//   1. Each $20 charge awards 25 promo chips from the Midway Union promo fund
 //      and 500 Diamonds, once per invoice, on any number of replays.
 //   2. A failed renewal charge does not cancel the subscription, takes VIP
 //      away until the charge is paid, and gives it back when it is.
@@ -34,12 +34,13 @@ import { VIP_RENEWAL_COLLECTION_HOLD_SECONDS } from '../../src/lib/store/vipRene
 // the new body and move the pin with it: the proof is only worth what it ran.
 export const PRODUCTION_BODIES_20261222 = Object.freeze({
   fn_sp_settle_vip_paid_invoice: '65c53ce4caee860122383fc06f570c57',
+  // 2026-12-31: 25 promo chips, not 20 (Dan). Re-run against this body.
   // 2026-12-26: a recorded paid month is judged by its own receipt, and paying it
   // ends what its failure opened. The proof was re-run against this body, with a
   // cancelled member who is still owed added below.
-  fn_sp_vip_renewal_promo_award: 'eacd8fd6f8eb559924a3d86f19de0bb6',
+  fn_sp_vip_renewal_promo_award: '0b982ec6b241936a981fa86122283406',
   // 2026-12-26: a refund ends the owed-chips alert.
-  fn_sp_vip_promo_payment_reversed: '9a9ca85639f1f7b024ff283f1fb90873',
+  fn_sp_vip_promo_payment_reversed: '22181a456d7ce77f8f8b053fe3fbf2bb',
   expire_lapsed_vip: '44cc8a65ffcd8f331d91ba8e2861d4ce',
   apply_vip_subscription_projection: '780a0e9070a4afdd98a273a7798d783c',
 });
@@ -122,6 +123,8 @@ async function installProductionBodies(admin, read) {
     CREATE TABLE IF NOT EXISTS public.ca_chip_dump_confirmations(case_id uuid PRIMARY KEY, confirmed_by uuid);
     CREATE OR REPLACE FUNCTION smarter_private.bankroll_challenge_has_chip_dumping(uuid) RETURNS boolean LANGUAGE sql AS $flag$
       SELECT EXISTS (SELECT 1 FROM public.test_dump_flags t WHERE t.user_id = $1) $flag$;
+    -- 20261231174500: a receipt row can only say 25 (Dan, 2026-12-31).
+    ALTER TABLE public.vip_renewal_promo_awards ALTER COLUMN chips SET DEFAULT 25;
     ${newestDefinition(read, 'smarter_private', 'vip_resolve_paid_invoice_alert')}
     ${newestDefinition(read, 'public', 'fn_sp_settle_vip_paid_invoice')}
     ${newestDefinition(read, 'public', 'fn_sp_vip_renewal_promo_award')}
@@ -289,19 +292,19 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     assert.equal((await ledger()).canceled, false);
     assert.equal(await award('in_Ruling1'), undefined, 'an unpaid invoice earns nothing');
 
-    // ── The charge is PAID. VIP returns, 20 chips and 500 Diamonds, once. ─
+    // ── The charge is PAID. VIP returns, 25 chips and 500 Diamonds, once. ─
     const fundBefore = await fund();
     const paid1 = enter(1, 'paid');
     const first = await deliver('invoice.payment_succeeded', eventInvoice(paid1));
     assert.deepEqual(await access(), { live: true, tier: 'monthly', until: iso(starts[2]) }, 'VIP returns when the charge is paid');
     assert.deepEqual(await ledger(), { status: 'active', canceled: false, start: iso(starts[1]), end: iso(starts[2]) });
-    assert.deepEqual(await wallet(), { chips: 45, diamonds: 1000 });
-    assert.equal(await fund(), fundBefore - 20, 'the 20 chips come out of the Midway Union promo fund');
+    assert.deepEqual(await wallet(), { chips: 50, diamonds: 1000 });
+    assert.equal(await fund(), fundBefore - 25, 'the 25 chips come out of the Midway Union promo fund');
     assert.deepEqual(await one(`SELECT from_type, from_entity_id::text AS source, to_type, category, amount::int
         FROM chip_ledger WHERE to_entity_id=$1 AND from_type IS NOT NULL ORDER BY created_at DESC NULLS FIRST LIMIT 1`),
-      { from_type: 'union_wallet', source: union, to_type: 'player_wallet', category: 'promo', amount: 20 },
+      { from_type: 'union_wallet', source: union, to_type: 'player_wallet', category: 'promo', amount: 25 },
       'promo chips only');
-    assert.deepEqual(await award('in_Ruling1'), { status: 'awarded', chips: 20, diamonds: 500, last_error: null, reversed_at: null });
+    assert.deepEqual(await award('in_Ruling1'), { status: 'awarded', chips: 25, diamonds: 500, last_error: null, reversed_at: null });
     // Stripe redelivers the same event, a new event for the same invoice,
     // the late subscription update and the old $1 invoice. Nothing pays twice.
     assert.equal((await deliver('invoice.payment_succeeded', eventInvoice(paid1), 200, first.eventId)).duplicate, true);
@@ -311,8 +314,8 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     const direct = await worker.query(
       'SELECT fn_sp_vip_renewal_promo_award($1,$2,$3,2000,$4) AS result', [user, sub, 'in_Ruling1', iso(starts[1] + 4200)]);
     assert.equal(direct.rows[0].result.status, 'already_awarded');
-    assert.deepEqual(await wallet(), { chips: 45, diamonds: 1000 }, 'one award per invoice on any number of replays');
-    assert.equal(await fund(), fundBefore - 20);
+    assert.deepEqual(await wallet(), { chips: 50, diamonds: 1000 }, 'one award per invoice on any number of replays');
+    assert.equal(await fund(), fundBefore - 25);
     assert.equal((await one('SELECT count(*)::int AS n FROM vip_renewal_promo_awards WHERE user_id=$1')).n, 1);
     assert.deepEqual(await access(), { live: true, tier: 'monthly', until: iso(starts[2]) });
 
@@ -322,7 +325,7 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     const paid2 = enter(2, 'paid');
     const short = await deliver('invoice.payment_succeeded', eventInvoice(paid2), 500);
     assert.deepEqual(await access(), { live: true, tier: 'monthly', until: iso(starts[3]) }, 'the member paid: VIP is on');
-    assert.deepEqual(await wallet(), { chips: 45, diamonds: 1500 }, 'the Diamonds are paid, the chips are owed');
+    assert.deepEqual(await wallet(), { chips: 50, diamonds: 1500 }, 'the Diamonds are paid, the chips are owed');
     const owed = await award('in_Ruling2');
     assert.equal(owed.status, 'failed');
     assert.match(owed.last_error, /^disburse_refused: Insufficient Promo Balance$/);
@@ -333,7 +336,7 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
       'the failed delivery is kept and stays open for the next one');
     // Stripe retries while the fund is still short: still owed, nothing doubled.
     await deliver('invoice.payment_succeeded', eventInvoice(paid2), 500, short.eventId);
-    assert.deepEqual(await wallet(), { chips: 45, diamonds: 1500 });
+    assert.deepEqual(await wallet(), { chips: 50, diamonds: 1500 });
     assert.equal(await openAlerts('in_Ruling2'), 1);
     assert.equal(await fund(), 5, 'a short fund is never overdrawn');
     const twice = await receipt(short.eventId);
@@ -345,8 +348,8 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     const healed = await redriveOwedVipRenewalChips(db);
     assert.deepEqual({ owed: healed.owed, paid: healed.paid, stillOwed: healed.stillOwed, failed: healed.failed },
       { owed: 1, paid: 1, stillOwed: 0, failed: 0 });
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 1500 }, 'the owed chips are paid once the fund can cover them');
-    assert.equal(await fund(), 980);
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 1500 }, 'the owed chips are paid once the fund can cover them');
+    assert.equal(await fund(), 975);
     assert.equal(await openAlerts('in_Ruling2'), 0, 'and the alert closes itself');
     assert.equal((await award('in_Ruling2')).status, 'awarded');
     // Stripe may have stopped sending the event by then: the payment ends its page.
@@ -355,21 +358,21 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     const undone = await worker.query("SELECT fail_stripe_webhook_event($1,'late') AS result", [short.eventId]);
     assert.equal(undone.rows[0].result.recorded, false, 'a completed receipt is never made a failure again');
     assert.deepEqual(await redriveOwedVipRenewalChips(db), { owed: 0, paid: 0, stillOwed: 0, failed: 0, truncated: false, reasons: {} });
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 1500 });
-    assert.equal(await fund(), 980);
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 1500 });
+    assert.equal(await fund(), 975);
 
     // ── A renewal paid while a chip dumping case stands. ─────────────────
     await aMonthPasses();
     await admin.query('INSERT INTO test_dump_flags VALUES ($1)', [user]);
     const paid3 = enter(3, 'paid');
     await deliver('invoice.payment_succeeded', eventInvoice(paid3));
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 2000 }, 'the Diamonds are paid, the chips are refused');
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 2000 }, 'the Diamonds are paid, the chips are refused');
     assert.equal((await award('in_Ruling3')).status, 'chip_dumping_disqualified');
     const said = await one("SELECT message FROM financial_alerts WHERE source='vip_renewal_promo_chips' AND NOT resolved AND context->>'stripe_invoice_id'=$1", ['in_Ruling3']);
-    assert.equal(said.message, 'A paid VIP month did not receive its 20 promo chips (the 500 Diamonds were paid).');
+    assert.equal(said.message, 'A paid VIP month did not receive its 25 promo chips (the 500 Diamonds were paid).');
     // The daily retry asks the rule again and is refused while the case stands.
     assert.deepEqual((await redriveOwedVipRenewalChips(db)).reasons, { chip_dumping_disqualified: 1 });
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 2000 });
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 2000 });
     assert.equal(await openAlerts('in_Ruling3'), 1);
     // A person confirms the dump: the chips stay refused and the alert ends.
     const dump = '99999999-9999-4999-8999-999999999999';
@@ -377,14 +380,14 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     await admin.query('INSERT INTO ca_chip_dump_confirmations VALUES ($1,NULL)', [dump]);
     assert.equal((await redriveOwedVipRenewalChips(db)).stillOwed, 1);
     assert.equal(await openAlerts('in_Ruling3'), 0, 'a confirmed dump is answered');
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 2000 });
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 2000 });
     // The case is released instead: the next retry goes on to the club check.
     await admin.query('DELETE FROM ca_chip_dump_confirmations; DELETE FROM ca_promo_integrity_cases; DELETE FROM test_dump_flags');
 
     // ── The same renewal while the member is in NO Midway Union club. ────
     await admin.query('DELETE FROM club_members WHERE user_id=$1', [user]);
     assert.deepEqual((await redriveOwedVipRenewalChips(db)).reasons, { no_union_club: 1 });
-    assert.deepEqual(await wallet(), { chips: 65, diamonds: 2000 });
+    assert.deepEqual(await wallet(), { chips: 75, diamonds: 2000 });
     assert.equal((await award('in_Ruling3')).status, 'no_union_club');
     assert.equal(await openAlerts('in_Ruling3'), 1);
     assert.equal((await redriveOwedVipRenewalChips(db)).stillOwed, 1);
@@ -410,9 +413,9 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     }
     await admin.query('INSERT INTO club_members(user_id,club_id) VALUES ($1,$2)', [user, club]);
     assert.equal((await redriveOwedVipRenewalChips(db)).paid, 1, 'the chips follow once the member has a club');
-    assert.deepEqual(await wallet(), { chips: 85, diamonds: 2000 });
+    assert.deepEqual(await wallet(), { chips: 100, diamonds: 2000 });
     assert.equal(await openAlerts('in_Ruling3'), 0);
-    assert.equal(await fund(), 960);
+    assert.equal(await fund(), 950);
     await admin.query("UPDATE vip_subscriptions SET status='active' WHERE user_id=$1", [user]);
     assert.deepEqual(await access(), { live: true, tier: 'monthly', until: iso(starts[4]) });
 

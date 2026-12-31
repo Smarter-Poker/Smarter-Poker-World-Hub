@@ -36,7 +36,7 @@ export default function VipOfferCard() {
                 <a href={VIP_OFFER_URL} target="_blank" rel="noopener" onClick={(event) => event.stopPropagation()} style={{ display: 'block', maxWidth: 260, margin: '0 auto', borderRadius: 29, boxShadow: '0 0 20px rgba(64,160,255,.55)' }}>
                     <img src={`${ART}btn-join-vip.png`} alt="Join VIP For $1" width={600} height={116} style={{ display: 'block', width: '100%', height: 'auto', cursor: 'inherit' }} />
                 </a>
-                <div style={{ marginTop: 12, fontSize: 12, lineHeight: '17px', color: '#b4c0ce' }}>Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime After The First 10 Days Of Activation.</div>
+                <div style={{ marginTop: 12, fontSize: 12, lineHeight: '17px', color: '#b4c0ce' }}>Next Month Your Card Is Charged $20. Every $20 Charge Includes 25 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime After The First 10 Days Of Activation.</div>
             </div>
         </div>
     );
