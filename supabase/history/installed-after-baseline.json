@@ -3811,6 +3811,12 @@
       "sha256": "7470bdb7d2237ec794723d91d41c9975a7d736d8150e632ab300229c547fe64c",
       "installedVersion": "20261231040742",
       "installedName": "home_game_host_loop"
+    },
+    {
+      "path": "supabase/migrations/20261231043000_home_game_no_show_needs_a_roll.sql",
+      "sha256": "249e541f2cbb6ef3c2c2b9e15c572117e23c4980033843e32294973b1534b561",
+      "installedVersion": "20261231044110",
+      "installedName": "home_game_no_show_needs_a_roll"
     }
   ]
 }
