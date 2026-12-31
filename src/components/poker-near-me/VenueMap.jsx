@@ -29,6 +29,7 @@ import {
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
   resetPokerMapRuntime,
+  settleFullScreenMap,
 } from '../../lib/poker-near-me/mapRuntime';
 import { capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
 import { isVenueMapEligible, summarizeVenueIntegrity } from '../../lib/poker-near-me/venueIntegrity';
@@ -245,8 +246,26 @@ export default function VenueMap({
     });
   }, []);
 
-  const handleMapLayoutChange = useCallback(() => {
-    mapInstanceRef.current?.invalidateSize?.({ pan: false });
+  const cameraMovedRef = useRef(false);
+  const wasExpandedRef = useRef(false);
+  const recenterRef = useRef(null);
+  const handleMapLayoutChange = useCallback((expanded) => {
+    const map = mapInstanceRef.current;
+    map?.invalidateSize?.({ pan: false });
+    if (map && expanded) {
+      const points = venuesRef.current
+        .filter((venue) => isVenueMapEligible(venue) && !venue.hideOnMap)
+        .map((venue) => toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng))
+        .filter(Boolean);
+      const settled = settleFullScreenMap(map, points, { moved: cameraMovedRef.current });
+      // Framing the rooms is ours, not the player's, so it is not remembered as a move.
+      if (settled === 'rooms') map.fire('pnm:reset-view');
+    } else if (map && wasExpandedRef.current && !cameraMovedRef.current) {
+      // Back in the page the small map shows the search area again.
+      map.closePopup();
+      recenterRef.current?.();
+    }
+    wasExpandedRef.current = expanded === true;
     scheduleKeyboardTargetSync();
   }, [scheduleKeyboardTargetSync]);
 
@@ -404,13 +423,27 @@ export default function VenueMap({
           }
         });
 
+        // The simplified coast is right for the whole country and wrong up close: near
+        // Chicago it cut through the lake and through city names. Zoomed in, the
+        // street map already draws the water, so the mask steps aside.
+        let maskPane = 'overlayPane';
+        if (typeof map.createPane === 'function') {
+          maskPane = 'pnmMaskPane';
+          const pane = map.getPane(maskPane) || map.createPane(maskPane);
+          pane.style.zIndex = '390';
+          pane.style.pointerEvents = 'none';
+          const showMask = () => { pane.style.display = map.getZoom() >= 7 ? 'none' : ''; };
+          map.on('zoomend', showMask);
+          showMask();
+        }
+
         // Single polygon: world outer ring + all US state holes
         L.polygon([worldOuter].concat(allHoles), {
           color: 'transparent',
           fillColor: '#040608',
           fillOpacity: 0.97,
           interactive: false,
-          pane: 'overlayPane',
+          pane: maskPane,
         }).addTo(map);
 
         // 2. STATE BOUNDARY LINES — Subtle gold outlines
@@ -802,6 +835,7 @@ export default function VenueMap({
   const viewLat = viewCenter?.lat;
   const viewLng = viewCenter?.lng;
   const [cameraMoved, setCameraMoved] = useState(false);
+  cameraMovedRef.current = cameraMoved;
   const fitHomeGames = () => {
     const map = mapInstanceRef.current;
     if (!map || !homeGameDirectory) return;
@@ -825,6 +859,7 @@ export default function VenueMap({
     setPendingBounds(null);
     onSearchBounds?.(null);
   };
+  recenterRef.current = viewCenter && Number(radiusMiles) > 0 ? recenter : null;
 
   // ═══ DYNAMIC RADIUS ZOOM + VISUAL CIRCLE — Adjust map zoom and show radius overlay ═══
   // Uses centerLocation (GPS or city centroid) to zoom appropriately
@@ -1014,7 +1049,6 @@ export default function VenueMap({
           zoom={zoomLevel}
           ready={mapReady}
           clustering={!disableClustering && clusteringAvailable && visibleCount >= 20}
-          gps={!!userLocation}
           verified={integritySummary.verified}
           approximate={integritySummary.approximate}
           held={integritySummary.held}
