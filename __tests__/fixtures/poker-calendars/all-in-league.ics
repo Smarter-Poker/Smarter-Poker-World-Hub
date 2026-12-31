@@ -1,0 +1,50 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//All In Poker League - ECPv6.18.7.1//NONSGML v1.0//EN
+X-WR-CALNAME:All In Poker League
+BEGIN:VTIMEZONE
+TZID:Fixture
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+DTSTART:20261101T070000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261230T190000
+UID:a1
+SUMMARY:Rally Point Grille
+DESCRIPTION:Payouts grow with the number of players.\n$100 up to 25 players
+LOCATION:Rally Point Grille\, 10009 Hwy 92\, Woodstock\, GA\, 30188\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270102T140000
+UID:a2
+SUMMARY:Johnny’s Pizza - Saturday
+DESCRIPTION:$200 freeroll
+LOCATION:Johnny’s Pizza Kennesaw\, 3940 Cherokee St NW\, Kennesaw\, GA\, 30114\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270103T140000
+UID:a3
+SUMMARY:Monthly - Brewsters - 2pm
+DESCRIPTION:1st $200
+LOCATION:Brewsters Bar & Grill\, GA\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270104T190000
+UID:a4
+SUMMARY:D’Floridian
+DESCRIPTION:$100 freeroll
+LOCATION:D’Floridian\, 6242 Old Hwy 5 Ste A3\, Woodstock\, GA\, 30188\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270107T190000
+UID:a5
+SUMMARY:Keegan’s Public House
+DESCRIPTION:$100 freeroll
+LOCATION:Keegans\, 1085 Buckhead Crossing Ste 140\, Woodstock\, GA\, 30189\, United States
+ORGANIZER;CN="League Host":MAILTO:host@example.com
+END:VEVENT
+END:VCALENDAR
