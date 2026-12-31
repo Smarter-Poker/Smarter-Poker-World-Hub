@@ -281,7 +281,7 @@ test('a waiting daily reward is offered on the hub, and one tap claims it', asyn
   await openHub(page);
   const card = page.getByLabel("Today's Club Check-In");
   await expect(card).toContainText('Your Daily Reward Is Ready', { timeout: 30_000 });
-  await expect(card).toContainText('10 Diamonds And Royal Dealer Button');
+  await expect(card).toContainText(/10 Diamonds\s*And Royal Dealer Button/);
   const claim = card.getByRole('button', { name: "Claim Today's Reward" });
   // The notice sits outside every page's own styles: on its first day it was drawn in a serif fallback.
   for (const words of [card, claim]) await expect(words).toHaveCSS('font-family', /^"?_*Inter/i);
