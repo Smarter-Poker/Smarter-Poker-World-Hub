@@ -13,6 +13,7 @@ import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 const root = resolve(import.meta.dirname, '..');
 const migrations = join(root, 'supabase/migrations');
 const migration = join(migrations, readdirSync(migrations).find((f) => f.endsWith('_home_game_host_loop.sql')));
+const noShow = join(migrations, readdirSync(migrations).find((f) => f.endsWith('_home_game_no_show_needs_a_roll.sql')));
 const installed = join(root, '__tests__/fixtures/home-game-host-loop-installed.sql');
 const tool = (name) => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name),
   join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)].filter(Boolean).find(existsSync);
@@ -86,6 +87,8 @@ before(async () => {
   assert.equal(sql('SELECT count(*) FROM notifications'), '0', 'installing tells nobody anything');
   assert.equal(status(g, ana), 'approved', 'a member from before keeps the membership');
   assert.throws(() => run(['-f', migration]), /already installed/);
+  run(['-f', join(root, '__tests__/fixtures/home-game-no-show-installed.sql')]);
+  run(['-f', noShow]);
   sql(`DELETE FROM commander_home_groups; DELETE FROM commander_home_members; DELETE FROM blocked_users;
     -- One game per date is its own rule; these games would collide on it by the clock.
     DROP INDEX uq_commander_home_games_one_active_per_group_per_date`);
@@ -425,5 +428,38 @@ test('every public read leaves a hidden group out and keeps a quiet one that was
   assert.equal(JSON.parse(as(host, `SELECT rpc_hg_list_public_tournaments('${g}')`)).length, 1, 'the owner still sees their own');
   // The visitor's own role can run the rule.
   assert.equal(as('', `SELECT count(*) FROM get_home_groups_facets()`, 'anon'), '1');
+});
+test('a missing check-in is a no-show only when the host was checking players in', () => {
+  clean();
+  const host = person(), ana = person(), bo = person(), cy = person();
+  const g = group(host, { days: 5 });
+  for (const u of [ana, bo, cy]) member(g, u);
+  sql(`UPDATE commander_home_groups SET auto_ban_after_flakes=1 WHERE id='${g}'`);
+  const missed = (e) => sql(`SELECT count(*) FROM commander_home_rsvps WHERE game_id='${e}' AND flaked`);
+  const finish = (e) => as(host, `SELECT complete_home_game('${e}','${host}')`);
+  const reliability = () => JSON.parse(as(host, `SELECT hg_member_reliability('${g}')`)).members;
+  // Nobody at the door; then one player taps for himself. Neither is a roll.
+  for (const tapped of [false, true]) {
+    const e = game(g, host, -3);
+    for (const u of [host, ana, bo]) reply(e, u);
+    reply(e, cy, 'yes', tapped);
+    finish(e);
+    assert.equal(missed(e), '0');
+  }
+  const late = game(g, host, -60);
+  reply(late, ana);
+  sql('SELECT fn_home_game_auto_complete()');
+  assert.equal(sql(`SELECT status FROM commander_home_games WHERE id='${late}'`), 'completed');
+  assert.equal(missed(late), '0', 'the clock finishing a game accuses nobody');
+  assert.equal(status(g, ana), 'approved');
+  assert.deepEqual(reliability().map((m) => [m.user_id, m.attended, m.no_shows]), [[cy, 1, 0]], 'nothing recorded, nothing said');
+  // The host checked one player in, so the one who never came is a no-show; the host is not.
+  const e = game(g, host, -3);
+  for (const u of [host, ana, bo]) reply(e, u);
+  sql(`UPDATE commander_home_rsvps SET checked_in_at=now(), checked_in_by='${host}' WHERE game_id='${e}' AND user_id='${bo}'`);
+  finish(e);
+  assert.equal(sql(`SELECT string_agg(user_id::text,',') FROM commander_home_rsvps WHERE game_id='${e}' AND flaked`), ana);
+  assert.equal(status(g, ana), 'banned', "the group's own rule still works on a real no-show");
+  assert.equal(status(g, bo), 'approved');
 });
 });
