@@ -13,3 +13,10 @@
 **Guard.** `__tests__/custom-avatar-generation.test.mjs` checks landscape, portrait, wide and small pictures, a 24 pixel gap, a highlight and a thin line.
 
 **Not changed.** Portraits saved before this keep their own measured crops.
+
+## A line along the edge moved the head
+
+One live portrait sat half way down its frame. The model had left a grey line one
+pixel wide and 355 tall on the right edge, and the frame was fitted to the line
+as well as the character. The outer 0.6% of every picture is now trimmed before
+anything is measured. Test: `__tests__/custom-avatar-generation.test.mjs`.
