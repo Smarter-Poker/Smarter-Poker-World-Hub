@@ -327,7 +327,8 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         for (let i = 0; i < candidateVenueIds.length; i += 200) {
             const venuesRes = await sb.from('poker_venues')
                 .select('id, is_active, is_suppressed, retired_at, commander_enabled')
-                .in('id', candidateVenueIds.slice(i, i + 200));
+                .in('id', candidateVenueIds.slice(i, i + 200))
+                .limit(200);
             if (venuesRes?.error) return { error: venuesRes.error.message };
             for (const v of venuesRes?.data || []) {
                 if (
