@@ -48,6 +48,7 @@ import {
   isNonPokerHarvestNoise,
   isSyntheticOrInternalLeadContact,
   normalizeHandle,
+  firstBusinessPhone,
   normalizePhoneE164,
   normalizeUsStateCode,
   resolveCommercialOrCharityVertical,
@@ -2505,7 +2506,7 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
     if (isJsonLd || /__NEXT_DATA__|application\/json/i.test(attrs)) {
       if (!jsonLdPhone) {
         const telMatch = /"(?:telephone|phone|contactPhone)"\s*:\s*"([^"]{7,32})"/i.exec(block);
-        if (telMatch) jsonLdPhone = normalizePhoneE164(telMatch[1]);
+        if (telMatch) jsonLdPhone = firstBusinessPhone([telMatch[1]]);
       }
       if (!jsonLdCity) {
         const cityMatch = /"addressLocality"\s*:\s*"([^"]{2,60})"/i.exec(block);
@@ -2552,18 +2553,17 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
   // Phone extraction (`tel:` links first, then visible US phone)
   let phoneE164 = jsonLdPhone;
   if (!phoneE164) {
-    const telHrefMatch = /href\s*=\s*["']\s*tel:([^"'\s>]{7,28})/i.exec(decodedHtml);
-    if (telHrefMatch) {
-      phoneE164 = normalizePhoneE164(telHrefMatch[1]);
-    }
+    phoneE164 = firstBusinessPhone(
+      Array.from(decodedHtml.matchAll(/href\s*=\s*["']\s*tel:([^"'\s>]{7,28})/gi), (m) => m[1]).slice(0, 10)
+    );
   }
   if (!phoneE164) {
-    const usPhoneMatch = /(?:\+1[\s.-]?)?\(?\b([2-9]\d{2})\)?[\s.-](\d{3})[\s.-](\d{4})\b/.exec(
-      strippedText
+    phoneE164 = firstBusinessPhone(
+      Array.from(
+        strippedText.matchAll(/(?:\+1[\s.-]?)?\(?\b([2-9]\d{2})\)?[\s.-](\d{3})[\s.-](\d{4})\b/g),
+        (m) => (m[1] === '555' ? '' : `${m[1]}${m[2]}${m[3]}`)
+      ).slice(0, 10)
     );
-    if (usPhoneMatch && usPhoneMatch[1] !== '555') {
-      phoneE164 = normalizePhoneE164(`${usPhoneMatch[1]}${usPhoneMatch[2]}${usPhoneMatch[3]}`);
-    }
   }
 
   // Geo fallback
