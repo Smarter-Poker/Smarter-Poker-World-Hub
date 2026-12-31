@@ -10,7 +10,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 // ═══ SAMPLE SESSION DATA ═══
 const SESSION_HANDS = [

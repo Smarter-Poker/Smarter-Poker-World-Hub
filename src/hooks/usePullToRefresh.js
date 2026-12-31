@@ -14,7 +14,6 @@
  *   return <div>{pullIndicator}{...content}</div>;
  */
 
-import { useState, useCallback, useRef, useEffect } from 'react';
 
 const THRESHOLD = 80;  // px of pull before triggering refresh
 const MAX_PULL = 120; // px max overscroll

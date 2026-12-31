@@ -4,7 +4,7 @@
  * Visual chart showing recommended opening ranges from each position.
  * Interactive 13x13 grid with color-coded actions.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];

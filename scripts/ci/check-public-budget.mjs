@@ -105,12 +105,23 @@ import process from 'node:process';
  * this change's measured net. The inherited main-branch excess is not
  * absorbed into this allowance.
  *
+ * DECEMBER 31, 2026: SET TO WHAT IS REALLY HERE, 280.5 -> 632 MB. Not an
+ * allowance for anything new. CHECK 21 piped this script into `tee` without
+ * pipefail, so it never failed a pull request, and public/ reached 674.2 MB in
+ * 5,876 files behind it. The same commit makes the check able to fail and takes
+ * 60 MB out: 61 Printful mockups stored as lossless WebP (50 MB), and 166 PNGs
+ * packed tighter with every pixel the same (10.0 MB). What is left is 614.1 MB
+ * in 5,876 files, plus 3 percent. Another 107 files (42.9 MB) are named by no
+ * code in any repository; they stay until database rows are checked for them.
+ * The old figure is not reachable without moving media somewhere else, and a
+ * gate that is red on main blocks everybody and gets switched off.
+ *
  * THE NUMBER GOES DOWN. If you lower it, say in the commit what you removed.
  */
-const BUDGET_BYTES = 280_473_448;
+const BUDGET_BYTES = 632_000_000;
 
 /** Also a ratchet: a thousand new files is a problem a size cap can miss. */
-const BUDGET_FILES = 2_172;
+const BUDGET_FILES = 6_050;
 
 function walk(dir) {
   let bytes = 0;

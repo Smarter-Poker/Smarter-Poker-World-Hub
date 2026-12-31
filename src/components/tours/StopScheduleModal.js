@@ -15,7 +15,7 @@
  *   />
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { PokerNearMeConsoleIcon } from '../poker-near-me/PokerNearMeConsole';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../lib/poker-near-me/currencyFormat.mjs';
 import useSWR from 'swr';

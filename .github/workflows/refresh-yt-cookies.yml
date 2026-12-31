@@ -61,6 +61,8 @@ jobs:
           '
 
       - name: Manual run — harvest cookies right now
+        # pipefail, and `tail` on this side of ssh: a failed harvest fails here.
+        shell: bash
         env:
           HOST: ${{ secrets.HETZNER_HOST }}
           USER: ${{ secrets.HETZNER_SSH_USER || 'openclaw' }}
@@ -70,10 +72,10 @@ jobs:
         run: |
           if [ "$USE_CREDS" = "true" ]; then
             echo "::notice::Running with authenticated harvest (YT_GOOGLE_EMAIL set)"
-            ssh "$USER@$HOST" "sudo -u openclaw env YT_GOOGLE_EMAIL='$YT_EMAIL' YT_GOOGLE_PASS='$YT_PASS' python3 /opt/smarter-poker/yt-transcode-worker/refresh-yt-cookies.py --test 2>&1 | tail -50"
+            ssh "$USER@$HOST" "sudo -u openclaw env YT_GOOGLE_EMAIL='$YT_EMAIL' YT_GOOGLE_PASS='$YT_PASS' python3 /opt/smarter-poker/yt-transcode-worker/refresh-yt-cookies.py --test 2>&1" | tail -50
           else
             echo "::notice::Running ANONYMOUS harvest (no Google login)"
-            ssh "$USER@$HOST" "sudo -u openclaw python3 /opt/smarter-poker/yt-transcode-worker/refresh-yt-cookies.py --test 2>&1 | tail -50"
+            ssh "$USER@$HOST" "sudo -u openclaw python3 /opt/smarter-poker/yt-transcode-worker/refresh-yt-cookies.py --test 2>&1" | tail -50
           fi
 
       - name: Independent yt-dlp probe (Me at the zoo public video)
@@ -97,8 +99,8 @@ jobs:
             echo "--- file stat ---"
             sudo ls -la /opt/smarter-poker/yt-transcode-worker/cookies.txt
             echo "lines: $(sudo wc -l < /opt/smarter-poker/yt-transcode-worker/cookies.txt)"
-            echo "yt-entries: $(sudo grep -c "\.youtube\.com" /opt/smarter-poker/yt-transcode-worker/cookies.txt || echo 0)"
-            LOGIN_INFO_COUNT=$(sudo grep -cw LOGIN_INFO /opt/smarter-poker/yt-transcode-worker/cookies.txt || echo 0)
+            echo "yt-entries: $(sudo grep -c "\.youtube\.com" /opt/smarter-poker/yt-transcode-worker/cookies.txt || true)"
+            LOGIN_INFO_COUNT=$(sudo grep -cw LOGIN_INFO /opt/smarter-poker/yt-transcode-worker/cookies.txt || true)
             echo "has LOGIN_INFO: $LOGIN_INFO_COUNT"
             if [ "$LOGIN_INFO_COUNT" -lt 1 ]; then
               echo "::error::cookies.txt missing LOGIN_INFO — anonymous-only harvest. Refusing."

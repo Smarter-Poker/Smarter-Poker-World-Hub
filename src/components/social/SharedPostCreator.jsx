@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { videoLibrarySocialShareId, videoLibrarySocialPreview } from '../../lib/videoLibrarySocialShare.mjs';
 // useRouter import removed (PHASE-E 2026-05-03): the only consumer was the
