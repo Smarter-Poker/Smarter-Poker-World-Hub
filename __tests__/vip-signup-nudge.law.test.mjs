@@ -1,6 +1,6 @@
 // LAW: THE $1 VIP OFFER REACHES A NEW KINGS CLUB PLAYER 20 MINUTES AFTER JOINING (Dan, 2026-12-31).
 // A message and a push, an email only when they are not online, once ever, never to
-// somebody who subscribed or who turned marketing off.
+// somebody who subscribed or who asked us to stop.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -15,7 +15,7 @@ const OWNER = '99999999-9999-4999-8999-999999999999';
 const NOW = Date.parse('2026-12-26T08:17:00Z');
 const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
 
-function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', claimDown = false, messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
+function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', claimDown = false, subscriber = [], stopped = [], messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
     const notices = [];
     const got = { message: [], bell: [], mail: [], support: [] };
     const data = {
@@ -23,7 +23,7 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
         vip_subscriptions: subscribed ? [{ user_id: A, stripe_subscription_id: 'sub_1' }] : [],
         profiles: [{ id: A, created_at: ago(60 * 24 * 40), username: 'Gary8713', email, is_horse: false, last_seen: lastSeen === null ? null : ago(lastSeen) }],
         clubs: [{ id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', owner_id: OWNER }],
-        low_chip_notices: notices, notification_preferences: prefs,
+        low_chip_notices: notices, notification_preferences: prefs, newsletter_subscribers: subscriber, email_preferences: stopped,
     };
     const sb = {
         auth: { admin: { getUserById: async () => ({ data: { user: { id: A, email } }, error: null }) } },
@@ -31,7 +31,7 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
             let found = [...(data[table] || [])];
             const q = {};
             for (const f of ['select', 'order', 'limit', 'range', 'not']) q[f] = () => q;
-            q.or = (rule) => where((r) => !/mute_all/.test(rule) || r.mute_all === true || r.marketing_enabled === false);
+            q.or = () => q;
             q.lt = (c, v) => where((r) => Date.parse(r[c]) < Date.parse(v));
             q.insert = async (r) => { got.support.push(r); return { error: null }; };
             const where = (keep) => { found = found.filter(keep); return q; };
@@ -103,12 +103,32 @@ test('only somebody who can still take the $1 month', async () => {
     }
 });
 
-test('staff, test accounts and players who turned marketing off get nothing', async () => {
-    for (const over of [{ role: 'agent' }, { email: 'probe@example.invalid' }, { prefs: [{ marketing_enabled: false }] }, { prefs: [{ mute_all: true }] }]) {
+test('staff, test accounts and players who asked us to stop get nothing', async () => {
+    for (const over of [{ role: 'agent' }, { email: 'probe@example.invalid' }, { prefs: [{ mute_all: true }] },
+        { stopped: [{ unsubscribed_at: ago(5) }] }, { subscriber: [{ email: 'real.player@gmail.com', is_active: false, source: 'unsubscribe' }] },
+        { subscriber: [{ email: 'real.player@gmail.com', is_active: false, source: 'resend_complaint' }] },
+        { subscriber: [{ email: 'real.player@gmail.com', is_active: true, source: 'pref:wire_only' }], prefs: [{ marketing_enabled: false }] }]) {
         const w = world(over);
         await w.run();
         assert.deepEqual(w.count(), [0, 0, 0], JSON.stringify(over));
     }
+});
+
+test('the promotions switch is created off for everybody, so on its own it is not a choice', async () => {
+    // 2026-12-31: turning on push creates the row, so the first 92 people told had no phone that rings.
+    const w = world({ prefs: [{ user_id: A, marketing_enabled: false }] });
+    await w.run();
+    assert.deepEqual(w.count(), [1, 1, 1]);
+    const swept = world({ prefs: [{ user_id: A, marketing_enabled: false, mute_all: false }], now: DAY });
+    await swept.sweep();
+    assert.deepEqual(swept.count(), [1, 1, 1]);
+    // A dead mailbox gets no email. The player still gets the message and the notice.
+    const bounced = world({ prefs: [{ marketing_enabled: false }], subscriber: [{ email: 'real.player@gmail.com', is_active: false, source: 'resend_bounce' }] });
+    await bounced.run();
+    assert.deepEqual(bounced.count(), [1, 1, 0]);
+    // Every other promotion keeps the switch as it was.
+    assert.match(read('src/lib/promoCampaigns/promoLimit.mjs'), /onlyRealChoices: rule\.kind === 'timed'/);
+    assert.match(read('src/lib/promoCampaigns/sendRules.mjs'), /onlyRealChoices = false/);
 });
 
 test('nothing goes out when the receipt cannot be written; a refused message still rings the phone', async () => {
@@ -147,7 +167,7 @@ test('every account that has not signed up gets all three, online or not, and on
 });
 
 test('the sweep skips members, opt-outs and the night, and ends', async () => {
-    for (const over of [{ subscribed: true }, { prefs: [{ user_id: A, marketing_enabled: false }] }, { now: Date.parse('2027-01-01T08:00:00Z') }, { now: Date.parse(VIP_SWEEP.until) }]) {
+    for (const over of [{ subscribed: true }, { prefs: [{ user_id: A, mute_all: true }] }, { now: Date.parse('2027-01-01T08:00:00Z') }, { now: Date.parse(VIP_SWEEP.until) }]) {
         const w = world({ now: DAY, ...over });
         await w.sweep();
         assert.deepEqual(w.count(), [0, 0, 0], JSON.stringify(over));

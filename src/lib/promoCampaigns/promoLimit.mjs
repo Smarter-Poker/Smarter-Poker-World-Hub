@@ -28,7 +28,8 @@ import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs'
  * owner  the owner's own announcement: as news, and it takes the player's day
  * timed  the owner set the minute (2026-12-31): the player's choices, but not the
  *        hour, because they joined 20 minutes ago. Never held for the one a day,
- *        and takes the player's day, so nothing else follows it that day.
+ *        and takes the player's day, so nothing else follows it that day. Only a
+ *        real choice stops it, never the switch's default (sendRules.mjs).
  * free   none of these: a receipt for what the player just did, or something
  *        they asked for by name. No code or password ever comes through here.
  */
@@ -106,7 +107,7 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         let refusal;
         try {
             if (!player) throw new Error('the message names no player');
-            refusal = await promoRefusal(sb, { channel, userId: player, email, phone, now: at });
+            refusal = await promoRefusal(sb, { channel, userId: player, email, phone, now: at, onlyRealChoices: rule.kind === 'timed' });
         } catch (e) {
             // Nobody is messaged on a guess, not even with an announcement.
             fail(`${rule.stage} ${channel}: ${String(e?.message || e).slice(0, 160)}`);
@@ -151,6 +152,6 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         sendSms: (body, { messageKey, userId, ...to } = {}) => through(messageKey, 'sms', { userId, phone: to.to }, () => sendSms(isPromo(messageKey) ? ensureSmsStopFooter(body) : body, to)),
         notify: (client, { messageKey, ...args }) => through(messageKey || `push:${args.type}`, 'push', { userId: args.userId }, () => notify(client, args)),
         /** For a sender that writes its own bell row: `send` runs only when allowed and answers { ok }. */
-        push: (messageKey, userId, send) => through(messageKey, 'push', { userId }, send),
+        push: (messageKey, userId, send, { email } = {}) => through(messageKey, 'push', { userId, email }, send),
     };
 }

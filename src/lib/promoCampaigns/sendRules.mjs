@@ -100,16 +100,25 @@ export async function textsUsedUp(sb, userId, now = new Date()) {
 /**
  * Why this promotional message may not reach this player, or null when it may.
  * Throws when a choice cannot be read: the caller then waits, it does not guess.
+ *
+ * `onlyRealChoices` (the $1 VIP offer, Dan 2026-12-31: every account without VIP).
+ * marketing_enabled is created false for everybody, no settings page has ever
+ * offered it, and turning on push creates the row, so on its own it skipped
+ * exactly the players whose phones can ring. Every real stop also leaves its
+ * own row, and those are still kept: an unsubscribe, a complaint, Weekly Wire
+ * only, a snooze. A bounced address is a dead mailbox, not a choice: no email,
+ * but the message and the notice still go.
  */
-export async function promoRefusal(sb, { channel, userId, email = null, phone = null, now = new Date() }) {
+export async function promoRefusal(sb, { channel, userId, email = null, phone = null, now = new Date(), onlyRealChoices = false }) {
     const address = String(email || '').trim();
     const smsKey = channel === 'sms' ? smsSubscriberKey(phone) : null;
     const names = channel === 'sms' ? [smsKey] : [...new Set([address, address.toLowerCase()])];
     const subscriber = () => sb.from('newsletter_subscribers').select('email, is_active, source');
+    const skipNames = channel === 'push' && !onlyRealChoices;
     const [prefs, stopped, byName, byUser, limits] = await Promise.all([
         rows(sb.from('notification_preferences').select('mute_all, marketing_enabled, email_enabled, sms_enabled, updated_at').eq('user_id', userId).limit(1), 'notification_preferences'),
         rows(sb.from('email_preferences').select('unsubscribed_at').eq('user_id', userId).limit(1), 'email_preferences'),
-        channel === 'push' || !names[0] ? [] : rows(subscriber().in('email', names.slice(0, 2)).limit(20), 'newsletter_subscribers'),
+        skipNames || !names[0] ? [] : rows(subscriber().in('email', names.slice(0, 2)).limit(20), 'newsletter_subscribers'),
         channel === 'sms' ? [] : rows(subscriber().eq('user_id', userId).limit(20), 'newsletter_subscribers'),
         rows(sb.from('responsible_gaming_limits').select(PLAY_LIMIT_COLUMNS).eq('user_id', userId).limit(1), 'responsible_gaming_limits'),
     ]);
@@ -127,8 +136,9 @@ export async function promoRefusal(sb, { channel, userId, email = null, phone = 
         if (pref.sms_enabled === false && Date.parse(pref.updated_at || '') > yes) return 'texts turned off';
         return await textsUsedUp(sb, userId, now) ? 'two texts this month already' : null;
     }
-    if (pref.marketing_enabled === false) return 'marketing off';
-    if (stopped[0]?.unsubscribed_at || [...byName, ...byUser].some(off)) return 'unsubscribed';
+    if (pref.marketing_enabled === false && !onlyRealChoices) return 'marketing off';
+    const stop = (row) => off(row) && !(onlyRealChoices && channel === 'push' && row.source === 'resend_bounce');
+    if (stopped[0]?.unsubscribed_at || [...byName, ...byUser].some(stop)) return 'unsubscribed';
     if (channel === 'email') return !address ? 'no email' : pref.email_enabled === false ? 'email turned off' : null;
     return null;
 }
