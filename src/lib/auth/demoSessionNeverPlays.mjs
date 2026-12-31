@@ -13,8 +13,8 @@
  * already holding the demo login on this origin: it is put away before anything
  * reads it, so the player is asked to sign in as themselves.
  *
- * Importing it runs it once. Keep the import FIRST in supabase.ts and
- * authUtils.js: both read the stored session as they load.
+ * Importing it runs it once. Keep the import FIRST in supabase.ts,
+ * authUtils.js and authUtils.ts: they are what reads the stored session.
  *
  * Pinned by __tests__/the-demo-login-never-replaces-a-player.law.test.mjs.
  */

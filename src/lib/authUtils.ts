@@ -13,6 +13,8 @@
    
    ═══════════════════════════════════════════════════════════════════════════ */
 
+// First: puts away the Commander demo login before any session is read.
+import './auth/demoSessionNeverPlays.mjs';
 import { useState, useEffect } from 'react';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';
 import {

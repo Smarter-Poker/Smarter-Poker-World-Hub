@@ -86,6 +86,9 @@ async function loadAuthedFetch(fetchImpl, { immediateDeadline = false } = {}) {
     if (specifier === './training/boundedTrainingFetch') return boundedModule;
     // authedFetch sends non-Training URLs through the real refusal handling.
     if (specifier === './refusedRequest.mjs') return refusedRequestModule;
+    if (specifier === './auth/demoSessionNeverPlays.mjs') {
+      return new vm.SourceTextModule(read('src/lib/auth/demoSessionNeverPlays.mjs'), { context });
+    }
     throw new Error(`Unexpected authUtils import: ${specifier}`);
   });
   await authModule.evaluate();
