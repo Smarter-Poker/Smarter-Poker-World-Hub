@@ -376,7 +376,7 @@ export default function VenueOwnerClaimCard({ venue }) {
           }}
         >
           <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981' }}>
               Player Waitlist &amp; Tournament Alert Bar
             </div>
             <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginTop: '2px' }}>
