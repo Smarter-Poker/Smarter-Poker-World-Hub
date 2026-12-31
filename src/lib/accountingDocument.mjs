@@ -77,7 +77,7 @@ export function documentHtml(doc) {
 body{font:14px/1.45 system-ui,sans-serif;color:#111;background:#fff;margin:24px auto;max-width:900px;padding:0 16px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:24px 0 6px}
 table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #ccc;vertical-align:top}th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
 thead{display:table-header-group}tr{break-inside:avoid}button{font:inherit;padding:8px 14px;margin:0 0 16px}@media print{button{display:none}body{margin:0}}</style></head><body>
-<button type="button" onclick="window.print()">Print Or Save As PDF</button><h1>${escape(doc.title)}</h1>${doc.headline ? `<p><strong>${escape(doc.headline)}</strong></p>` : ''}
+<button type="button">Print Or Save As PDF</button><h1>${escape(doc.title)}</h1>${doc.headline ? `<p><strong>${escape(doc.headline)}</strong></p>` : ''}
 <table><tbody>${doc.facts.map(([label, value]) => `<tr><th scope="row">${escape(label)}</th><td>${escape(typeof value === 'number' ? `${formatInvoiceAmount(value)} Chips` : value)}</td></tr>`).join('')}</tbody></table>
 ${doc.tables.map(table => `<h2>${escape(table.title)}</h2><table><thead><tr>${table.columns.map(column => `<th scope="col"${money(column) || column === 'Hands' || column === 'Tournaments' ? ' class="n"' : ''}>${escape(column)}</th>`).join('')}</tr></thead><tbody>${table.rows.map(row => `<tr>${row.map((value, i) => cell(value, table.columns[i])).join('')}</tr>`).join('')}</tbody></table>`).join('')}
 </body></html>`;
@@ -99,5 +99,7 @@ export async function openDocument(load) {
         view.document.write('<p style="font:14px system-ui">Preparing Your Document...</p>');
         const html = documentHtml(await load());
         view.document.open(); view.document.write(html); view.document.close();
+        // Attached here: the site's content policy blocks a handler written in the page.
+        view.document.querySelector('button').onclick = () => view.print();
     } catch (failure) { view.close(); throw failure; }
 }

@@ -3855,6 +3855,12 @@
       "installedName": "an_invoice_payment_can_be_undone_reported_and_checked"
     },
     {
+      "path": "supabase/migrations/20261231195900_payment_reports_are_read_only_to_the_server_role.sql",
+      "sha256": "4f8925ce9cb6caa89f992e419c5282640baf0414defffade52da44fa5524d2df",
+      "installedVersion": "20261231200408",
+      "installedName": "payment_reports_are_read_only_to_the_server_role"
+    },
+    {
       "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
       "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
       "installedVersion": "20261231171303",

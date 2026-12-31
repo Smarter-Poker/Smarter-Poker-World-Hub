@@ -102,6 +102,7 @@ try {
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'A big statement overflows a 360px phone');
  const opened=new Promise(resolve=>browser.once('targetcreated',resolve));await click('Print / Save PDF');const printed=await (await opened).page();
  await printed.waitForFunction(()=>document.body.textContent.includes('Everyone In Your Downline'));assert.equal(await printed.evaluate(()=>document.body.textContent.includes('Earlier Week')),false,'Only the document prints');
+ await printed.waitForFunction(()=>typeof document.querySelector('button').onclick==='function');await printed.evaluate(()=>{window.print=()=>{window.printedOnce=true;};document.querySelector('button').click();});assert.equal(await printed.evaluate(()=>window.printedOnce),true,'The Print button prints');
  if(process.env.MESSENGER_UI_EVIDENCE)await printed.screenshot({path:path.join(process.env.MESSENGER_UI_EVIDENCE,'statement-document.png')});await printed.close();
  await page.evaluate(()=>window.showFixture('statements'));await click('Delete for me');await click('Delete for me');await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
  await page.evaluate(()=>window.showFixture('statements',1));await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
