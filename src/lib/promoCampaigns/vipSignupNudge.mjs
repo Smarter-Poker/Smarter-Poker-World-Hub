@@ -105,11 +105,10 @@ export async function runVipSignupNudges(sb, { push, sendEmail, notify, resolveO
         .lte('joined_at', new Date(now - VIP_NUDGE_AFTER_MS).toISOString())
         .order('joined_at').limit(100), 'club_members');
     if (!joined.length) return out;
-    // in-list: bounded to 100 ids by the limit above
     const ids = joined.map((m) => m.user_id);
     const [people, told, clubs] = await Promise.all([
-        rows(sb.from('profiles').select('id, username, email, is_horse, last_seen').in('id', ids), 'profiles'),
-        rows(sb.from('low_chip_notices').select('user_id').eq('stage', VIP_NUDGE_STAGE).in('user_id', ids), 'low_chip_notices'),
+        rows(sb.from('profiles').select('id, username, email, is_horse, last_seen').in('id', ids.slice(0, 100)), 'profiles'),
+        rows(sb.from('low_chip_notices').select('user_id').eq('stage', VIP_NUDGE_STAGE).in('user_id', ids.slice(0, 100)), 'low_chip_notices'),
         rows(sb.from('clubs').select('owner_id').eq('id', KINGS_CLUB_ID).limit(1), 'clubs'),
     ]);
     const owner = clubs[0]?.owner_id;
