@@ -80,7 +80,7 @@ test('the daily digest counts every paid reward that was not delivered, not only
       // (incident 2026-12-31, Foldnone / in_1UscWSQMAlYoh8I4Bzmw1YeN).
       row('review_denied', 'granted', { diamonds: 500, chips_detail: { amount: 0, status: 'review_denied', success: false } }),
     ],
-    renewalAwards: [{ status: 'awarded' }, { status: 'already_awarded', diamonds: 500, chips: 20 }],
+    renewalAwards: [{ status: 'awarded' }, { status: 'already_awarded', diamonds: 500, chips: 25 }],
   });
   assert.equal(good.ok, true);
 });
