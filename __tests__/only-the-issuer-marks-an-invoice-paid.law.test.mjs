@@ -89,8 +89,8 @@ test('a reported payment never changes a balance', () => {
 // members or clubs could queue every hand behind it. Tables and functions ship apart.
 test('invoice migrations keep table changes away from live tables', async () => {
     const { liveNames } = await import('./home-game-migrations-pass-the-live-table-guard.law.test.mjs');
-    for (const file of readdirSync('supabase/migrations').filter((f) => /^202612311(93028|94028)_/.test(f))) {
-        const r = liveNames(readFileSync(`supabase/migrations/${file}`, 'utf8'));
+    for (const file of fs.readdirSync('supabase/migrations').filter((f) => /^202612311(93028|94028)_/.test(f))) {
+        const r = liveNames(fs.readFileSync(`supabase/migrations/${file}`, 'utf8'));
         assert.ok(!(r.guarded && r.named.length), `${file}: ${r.named.join(', ')}`);
     }
 });

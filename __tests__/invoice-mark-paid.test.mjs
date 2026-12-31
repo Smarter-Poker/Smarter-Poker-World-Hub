@@ -1,6 +1,7 @@
 // Payable invoices read at a glance and can be marked paid in two taps, in the
 // messenger card, the Invoices folder and the hub dock. Marking paid records
 // the payment only; no chips move.
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,9 +30,7 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
-        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
-        : resolve(name);
+    const dependencies = withInvoiceParts(resolve, jsx);
     new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
@@ -278,11 +277,12 @@ test('two taps on the card: the first asks to confirm the amount from the payer,
 
 test('the live card reads the current row, marks it paid once and flips to Paid; a 409 reloads the new state', async () => {
     const { mock, render } = host();
-    const requests = []; let current = row(); let conflict = false;
+    const card = extra => row({ kind: 'credit', ...extra });
+    const requests = []; let current = card(); let conflict = false;
     const receivablesRequest = async body => { requests.push(body);
         if (body.action === 'status') return { ok: true, status: 200, data: { success: true, payable: true, owed: current.owed, paid: current.paid, remaining: current.remaining, status: current.status, invoice: current } };
-        if (conflict) { current = row({ status: 'paid', paid: 1234.5, remaining: 0, can_mark_paid: false, receipts: [{ amount: 1234.5, received_at: '2026-12-02T23:31:00Z', by_name: 'danimal' }] }); return { ok: false, status: 409, data: { success: false, error: 'Invoice changed' } }; }
-        current = row({ status: 'paid', paid: 1234.5, remaining: 0, can_mark_paid: false, receipts: [{ amount: 1234.5, received_at: '2026-12-02T23:31:00Z', by_name: 'kingfish' }] });
+        if (conflict) { current = card({ status: 'paid', paid: 1234.5, remaining: 0, can_mark_paid: false, receipts: [{ amount: 1234.5, received_at: '2026-12-02T23:31:00Z', by_name: 'danimal' }] }); return { ok: false, status: 409, data: { success: false, error: 'Invoice changed' } }; }
+        current = card({ status: 'paid', paid: 1234.5, remaining: 0, can_mark_paid: false, receipts: [{ amount: 1234.5, received_at: '2026-12-02T23:31:00Z', by_name: 'kingfish' }] });
         return { ok: true, status: 200, data: { success: true, payments: [] } }; };
     const cards = cardModule(mock);
     const { default: Live } = compile('../src/components/messenger/InvoicePaymentStatus.js', name => name === 'react' ? mock
@@ -301,7 +301,7 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     assert.match(text(tree), /Wed Dec 2, 5:31 PM CST/);
     assert.equal(requests.filter(body => body.action === 'mark_paid').length, 1);
     assert.equal(buttons(tree).filter(b => b.props['data-invoice-action']).length, 0);
-    const second = host(); current = row(); conflict = true; requests.length = 0;
+    const second = host(); current = card(); conflict = true; requests.length = 0;
     const { default: Live2 } = compile('../src/components/messenger/InvoicePaymentStatus.js', name => name === 'react' ? second.mock
         : name === './AccountingInvoiceCard' ? cardModule(second.mock) : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
     const element2 = () => second.mock.createElement(Live2, { invoiceId: row().id, fallback, theme });
@@ -310,6 +310,14 @@ test('the live card reads the current row, marks it paid once and flips to Paid;
     await press(tree, 'Confirm 1,234.50 Chips Received From PokerMogul');
     second.render(element2()); await settle();
     assert.match(text(second.render(element2())), /danimal Confirmed 1,234.50 Chips Received/, 'a 409 shows the state someone else recorded');
+    const third = host();
+    const { default: Live3 } = compile('../src/components/messenger/InvoicePaymentStatus.js', name => name === 'react' ? third.mock
+        : name === './AccountingInvoiceCard' ? cardModule(third.mock) : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
+    current = row({ issuer_name: 'KINGS CLUB', receipts: [{ receipt_id: CLUB, amount: 5, can_correct: true }] });
+    const element3 = () => third.mock.createElement(Live3, { invoiceId: row().id, fallback, theme });
+    third.render(element3()); await settle(); tree = third.render(element3());
+    assert.deepEqual(buttons(tree).map(text).filter(label => /Paid|Receipt|Undo/.test(label)), [], 'a union invoice message is the club\'s copy: nothing on it decides a payment');
+    assert.match(text(tree), /Mark This Paid In The KINGS CLUB Invoices Folder/);
 });
 
 const partialControlModule = (mock, receivablesRequest) => compile('../src/components/messenger/PartialInvoicePayment.js',
@@ -363,7 +371,7 @@ test('the hub dock shows a payable invoice as a readable card with the same two-
     const { mock, render } = host();
     const requests = [];
     const request = async body => { requests.push(body); return body.action === 'status'
-        ? { ok: true, status: 200, data: { success: true, payable: true, owed: 1234.5, paid: 0, remaining: 1234.5, status: 'unpaid', invoice: row() } }
+        ? { ok: true, status: 200, data: { success: true, payable: true, owed: 1234.5, paid: 0, remaining: 1234.5, status: 'unpaid', invoice: row({ kind: 'credit' }) } }
         : { ok: true, status: 200, data: { success: true, payments: [] } }; };
     const dock = compile('../src/components/messenger/dock/DockInvoiceCard.jsx', name => name === 'react' ? mock : name === '../../../lib/invoiceDisplay.mjs' ? display : require(name), ts.JsxEmit.ReactJSX);
     const meta = { kind: 'accounting_invoice', accounting_verified: true, invoice_type: 'union_weekly_squareup', invoice_id: row().id, amount: 1234.5, lines: {} };
@@ -533,7 +541,7 @@ test('a club folder never offers Mark As Paid on a union invoice, even to a pers
         render(element()); await settle();
         const tree = render(element());
         assert.equal(buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').length, expected);
-        assert.equal(/Awaiting PokerMogul To Mark This Paid/.test(text(tree)), !isUnion);
+        assert.equal(/Mark This Paid In The PokerMogul Invoices Folder/.test(text(tree)), !isUnion);
     }
 });
 

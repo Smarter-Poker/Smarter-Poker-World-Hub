@@ -155,11 +155,22 @@ export function invoiceConfirmLabel(row) {
 
 // A club's own folder never marks a union invoice paid, even for a person who
 // also runs the union: they mark it in the union's folder (owner, 2026-12-31).
+// The same holds for a message card: a union invoice is delivered to the club,
+// so it is read there as the club and decided only in the union's folder.
+export function clubSideRow(row) {
+    if (row?.kind !== 'union') return row;
+    const receipts = Array.isArray(row.receipts) && row.receipts.some(receipt => receipt?.can_correct)
+        ? row.receipts.map(receipt => ({ ...receipt, can_correct: false })) : row.receipts;
+    return row.can_mark_paid === true || receipts !== row.receipts
+        ? { ...row, receipts, can_mark_paid: false, decide_in_issuer_folder: row.can_mark_paid === true } : row;
+}
+
 export function rowsForWorkspace(rows, isUnion) {
-    return isUnion ? rows : rows.map(row => row.kind === 'union' && row.can_mark_paid ? { ...row, can_mark_paid: false } : row);
+    return isUnion ? rows : rows.map(clubSideRow);
 }
 
 export function invoiceAwaitingLabel(row) {
+    if (row?.decide_in_issuer_folder === true) return `Mark This Paid In The ${named(row.issuer_name) || 'Union'} Invoices Folder`;
     return `Awaiting ${named(row?.issuer_name) || named(row?.payee_name) || 'The Issuer'} To Mark This Paid`;
 }
 
@@ -182,6 +193,42 @@ export function receiptActorName(receipt) {
 export function invoiceReceiptLine(receipt) {
     const when = invoiceTimeLabel(receipt?.received_at);
     return [`Marked Paid By ${receiptActorName(receipt)}`, when].filter(Boolean).join(' · ');
+}
+
+// What the billed side says it sent. It changes no balance.
+export function paymentReportLine(report) {
+    if (!report || !finite(report.amount)) return null;
+    return [`${receiptActorName(report)} Reported ${formatInvoiceChips(report.amount)} Sent`, invoiceTimeLabel(report.reported_at)].filter(Boolean).join(' · ');
+}
+
+// One line of this week against last week. A figure either week did not store
+// is left out, never shown as zero.
+export function comparisonLine(label, now, before, side = null) {
+    if (!finite(now) || !finite(before)) return null;
+    const say = value => (side && Number(value) !== 0 ? `${side(Number(value))} ${formatInvoiceAmount(Math.abs(Number(value)))}` : formatInvoiceAmount(value));
+    return { label, now: say(now), before: say(before) };
+}
+
+export function invoiceComparison(row) {
+    const calculation = row?.calculation;
+    const before = row?.previous;
+    if (row?.kind !== 'union' || !calculation?.weekly_collection || !before) return [];
+    return [
+        comparisonLine('Player Result', calculation.weekly_collection.player_win_loss, before.player_win_loss, value => (value < 0 ? 'Lost' : 'Won')),
+        comparisonLine('Rake Generated', calculation.weekly_rake?.rake_generated, before.rake_generated),
+        comparisonLine('Club Rakeback Credit', calculation.weekly_collection.rakeback_credit, before.rakeback_credit),
+        comparisonLine('Invoice At Issue', calculation.weekly_collection.net_after_advances, before.net_after_advances, value => (value < 0 ? 'To Club' : 'To Union')),
+    ].filter(Boolean);
+}
+
+// The players and games behind a week's numbers: Club Data for the same club
+// and the same Pacific days. Club Data applies its own access rules.
+export function clubDataHref(clubId, periodStart, periodEnd) {
+    const start = Date.parse(periodStart);
+    const end = Date.parse(periodEnd);
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(clubId || '') || !Number.isFinite(start) || !Number.isFinite(end) || start >= end) return null;
+    const day = time => { const p = parts(time, PACIFIC, { year: 'numeric', month: '2-digit', day: '2-digit' }); return `${p.year}-${p.month}-${p.day}`; };
+    return `/hub/club-arena/clubs/${clubId}/data?dataStart=${day(start)}&dataEnd=${day(end - 1)}`;
 }
 
 export function invoiceSubline(row) {
@@ -373,6 +420,29 @@ export function balanceOverdueLabel(club) {
     if (days <= 0 || !(Number(club?.overdue_count) > 0)) return null;
     const week = invoiceWeekLabel(club.oldest_week_start, club.oldest_week_end);
     return `Oldest ${days === 1 ? '1 Day' : `${days} Days`} Overdue${week ? ` (Week ${week})` : ''}`;
+}
+
+// The closed week, one line per club: its union invoice, its agents' bills and
+// how many agents got their statement.
+export function balanceWeekLines(club) {
+    const invoice = club?.week_invoice;
+    const agents = club?.agent_bills;
+    const lines = [];
+    if (!invoice) lines.push({ key: 'invoice', text: 'No Union Invoice For This Week', tone: 'warning' });
+    else {
+        const status = invoiceStatusDisplay(invoice);
+        const amount = invoice.nothing_owed === true ? null : formatInvoiceAmount(invoice.owed);
+        lines.push({ key: 'invoice', tone: status.tone, text: [named(invoice.number) || 'Invoice', amount, status.label, invoice.delivered === false && 'Not Delivered'].filter(Boolean).join(' · ') });
+        const report = paymentReportLine(invoice.reported);
+        if (report) lines.push({ key: 'report', text: report, tone: 'warning' });
+    }
+    const open = Number(agents?.open_count) || 0;
+    if (open > 0) lines.push({ key: 'agents', tone: Number(agents.overdue_count) > 0 ? 'warning' : 'muted',
+        text: `Agents Owe ${formatInvoiceAmount(agents.open_amount)} On ${open} ${open === 1 ? 'Bill' : 'Bills'}${Number(agents.overdue_count) > 0 ? ` · ${agents.overdue_count} Overdue` : ''}` });
+    else if (Number(agents?.week_billed) > 0) lines.push({ key: 'agents', text: `Agent Bills Paid ${agents.week_paid} Of ${agents.week_billed}`, tone: 'muted' });
+    const sent = Number(club?.statements_sent) || 0;
+    lines.push({ key: 'statements', text: sent === 1 ? '1 Agent Statement Sent' : `${sent} Agent Statements Sent`, tone: 'muted' });
+    return lines;
 }
 
 export function balanceLastPaymentLine(club) {

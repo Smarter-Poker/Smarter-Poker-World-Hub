@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import DocumentActions from './DocumentActions';
+import WeekComparison from './WeekComparison';
+import { invoiceDocument } from '../../lib/accountingDocument.mjs';
+import { clubDataHref, invoiceComparison } from '../../lib/invoiceDisplay.mjs';
 import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
     INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
     invoiceCopySummary, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoicePromoOffsetSummary, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
@@ -61,7 +65,7 @@ export function InvoiceCalculation({ lines, theme: C, open = false }) {
 // written so the reader sees who owes whom, how much, for which week and by
 // when before anything else. `row` is the live receivables row, or the
 // message-only fallback while the live status loads or is unavailable.
-export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null }) {
+export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null, renderReport = null }) {
     const [copied, setCopied] = useState(false);
     if (!row) return null;
     const viewerHeadline = invoiceViewerHeadline(row);
@@ -109,6 +113,9 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
                 <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
                 <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{content}</div>
             </details> : null}
+        <WeekComparison lines={invoiceComparison(row)} theme={C} />
+        {clubDataHref(row.club_id, row.period_start, row.period_end) && <a data-invoice-action="club-data" href={clubDataHref(row.club_id, row.period_start, row.period_end)}
+            style={{ display: 'inline-block', marginTop: 10, color: C.blue, fontSize: 13 }}>See The Players And Games Behind These Numbers</a>}
         {known && !viewerHeadline && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             {[['Paid', row.paid], ['Remaining', row.remaining]].map(([label, value]) => <div key={label} style={{ flex: 1, minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 10px' }}>
                 <div style={{ fontSize: 11, ...quiet }}>{label}</div>
@@ -119,6 +126,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
             <MarkPaidControl theme={C} block confirmLabel={invoiceConfirmLabel(row)} onConfirm={onMarkPaid} />
         </div>}
         {known && isAwaitingConfirmation(row) && <p style={{ fontSize: 13, margin: '12px 0 0', fontWeight: 600, color: INVOICE_TONES.warning }}>{invoiceAwaitingLabel(row)}</p>}
+        {renderReport && renderReport(row)}
         {renderReceipts ? renderReceipts(row) : receipts.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
             {receipts.map((receipt, index) => <li key={index} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, padding: '4px 0', ...quiet }}>
                 <span>{invoiceReceiptLine(receipt)}</span><span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(receipt.amount)}</span>
@@ -129,8 +137,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
             {copyText && typeof navigator !== 'undefined' && navigator.clipboard?.writeText && <button type="button" data-invoice-action="copy-summary"
                 onClick={() => { navigator.clipboard.writeText(copyText).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }, () => {}); }}
                 style={{ background: 'transparent', border: 'none', padding: 0, color: C.textSec, fontSize: 12, cursor: 'pointer' }}>{copied ? 'Copied' : 'Copy Summary'}</button>}
-            {typeof window !== 'undefined' && typeof window.print === 'function' && <button type="button" data-invoice-action="print" onClick={() => window.print()}
-                style={{ background: 'transparent', border: 'none', padding: 0, color: C.textSec, fontSize: 12, cursor: 'pointer' }}>Print / Save</button>}
+            <DocumentActions theme={C} load={() => invoiceDocument(row)} />
         </div>
         {loading && <p role="status" style={{ fontSize: 12, margin: '10px 0 0', ...quiet }}>Checking Current Payment Status...</p>}
         {unavailable && <p role="status" style={{ fontSize: 12, margin: '10px 0 0' }}>Current Payment Status Unavailable.{' '}
