@@ -272,25 +272,25 @@ describe('streak + timing eggs', () => {
         })), true);
     });
 
-    test('the_anniversary lands only on the day one month after signup', async () => {
-        const chicagoToday = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'America/Chicago',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(new Date());
-        const [y, m, d] = chicagoToday.split('-').map(Number);
-        // Anchor at 18:00Z (noon CST / 1pm CDT) so UTC and America/Chicago share
-        // the exact calendar date, and find a signup day whose +1 month lands on today.
-        const oneMonthAgo = new Date(Date.UTC(y, m - 2, d, 18, 0, 0));
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: oneMonthAgo.toISOString() },
-        })), true);
-
-        const twoMonthsAgo = new Date(Date.UTC(y, m - 3, d, 18, 0, 0));
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: twoMonthsAgo.toISOString() },
-        })), false);
+    // The day is fixed here. It used to be "one month before today", which does
+    // not exist on the 29th to 31st of some months, so on December 31, 2026 this
+    // failed for every pull request in the repository.
+    test('the_anniversary lands only on the day one month after signup', async (t) => {
+        const on = async (today, signup) => {
+            t.mock.timers.enable({ apis: ['Date'], now: new Date(`${today}T18:00:00Z`) });
+            try {
+                return await EGG_VERIFIERS.the_anniversary(ctxOf({
+                    profile: { created_at: `${signup}T18:00:00.000Z` },
+                }));
+            } finally {
+                t.mock.timers.reset();
+            }
+        };
+        assert.equal(await on('2026-11-15', '2026-10-15'), true);
+        assert.equal(await on('2026-12-31', '2026-10-31'), false);
+        assert.equal(await on('2027-01-31', '2026-12-31'), true);
+        assert.equal(await on('2026-11-15', '2026-09-15'), false);
+        assert.equal(await on('2026-11-15', '2026-10-14'), false);
     });
 
     test('new_year requires activity, not merely the date', async () => {
