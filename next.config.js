@@ -5079,8 +5079,12 @@ const nextConfig = {
           destination: '/partner/join',
         },
         {
-          source: '/compare/:b2bSlug(best-charity-poker-tournament-software|best-bar-poker-league-software)',
-          destination: '/compare/:b2bSlug',
+          source: '/charity-poker/:state',
+          destination: '/guides/charity-poker-by-state/:state',
+        },
+        {
+          source: '/home-games/:city',
+          destination: '/start/home-game?city=:city',
         },
         {
           source: '/api/commander/home-games/groups/:id/posts',

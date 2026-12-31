@@ -41,6 +41,14 @@ test('Messenger undoes the scroll iOS leaves behind when the keyboard closes', (
   assert.match(page, /if \(!typing && window\.innerWidth < 768 && window\.scrollY > 0\) window\.scrollTo\(0, 0\)/);
 });
 
+test('a page shorter than the iPhone screen still reaches the bottom of it', () => {
+  const css = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
+  assert.match(css, /display-mode: standalone\) \{\s*html \{\s*min-height: max\(100%, min\(var\(--sp-screen-height, 0px\), calc\(env\(safe-area-inset-top, 0px\) \* 1000\)\)\);/);
+  const nav = fs.readFileSync(path.join(root, 'src/components/ui/BottomNavBar.jsx'), 'utf8');
+  assert.match(nav, /navigator\?\.standalone !== true/);
+  assert.match(nav, /setProperty\('--sp-screen-height'/);
+});
+
 test('the Training arena leaves room for the status bar it now draws under', () => {
   const page = fs.readFileSync(path.join(root, 'pages/hub/training/arena/[gameId].js'), 'utf8');
   assert.match(page, /data-testid="arena-status-bar-space" style=\{\{ height: 'env\(safe-area-inset-top, 0px\)'/);

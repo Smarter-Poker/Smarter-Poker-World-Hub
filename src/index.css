@@ -70,6 +70,19 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Installed iPhone app: while a page is shorter than the glass, iOS lays it out one
+   status bar short, so the bottom menu floats about 59px up over a black band
+   (webkit.org/b/313800, Messenger on a real iPhone 15, 2026-12-31). A document as tall
+   as the screen makes iOS use all of it, and adds no scroll once it does. Only where
+   the page runs under the status bar: with no top inset the last term is 0. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    html {
+      min-height: max(100%, min(var(--sp-screen-height, 0px), calc(env(safe-area-inset-top, 0px) * 1000)));
+    }
+  }
+}
+
 /* Next.js root container */
 #__next {
   width: 100%;
