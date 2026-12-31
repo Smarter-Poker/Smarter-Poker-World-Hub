@@ -5,7 +5,7 @@
 // picture, and the missed-day, stamp, diamond and celebration pop-ups each drew their
 // own. They all use RewardPop now: the reward lit on the table, inside the steel rim.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const at = (file) => new URL('../' + file, import.meta.url);
@@ -33,9 +33,12 @@ test('every reward any day can offer has its large picture', () => {
   assert.ok(index.length > 100);
   const drawn = ['diamonds', 'medal', 'profilepin', 'stamp2', 'stamp3', 'stamp4', 'stamp6', 'stamp16', 'stamp19'];
   for (const art of new Set([...index.map((row) => row.art), ...drawn])) {
-    const file = `public/rewards/daily-v2/hd/${art}.webp`;
-    assert.ok(existsSync(at(file)), file + ' is missing: add it when a reward is added');
-    assert.ok(statSync(at(file)).size > 4000, file);
+    const file = `public/rewards/daily-v2/${art}.webp`;
+    assert.ok(existsSync(at(file)), file + ' is missing');
+    const bytes = readFileSync(at(file));
+    assert.equal(bytes.toString('latin1', 12, 16), 'VP8X', file + ' has no transparent canvas');
+    const side = Math.max(bytes.readUIntLE(24, 3), bytes.readUIntLE(27, 3)) + 1;
+    assert.ok(side >= 500, `${file} is ${side}px: a pop-up shows it large, so it needs 500px or more`);
   }
   for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) assert.ok(existsSync(at('public' + url)), url);
   assert.ok(existsSync(at('public/rewards/pop/gift-v1.webp')));

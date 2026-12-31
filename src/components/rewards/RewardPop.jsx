@@ -5,7 +5,8 @@ import styles from "./RewardPop.module.css";
  * large and lit on a poker table, inside the one steel rim. A new reward brings its picture
  * and its words; it never brings its own card.
  */
-export const rewardArt = (art) => "/rewards/daily-v2/hd/" + art + ".webp";
+/** The query asks for the large picture where a browser still holds the small one it replaced. */
+export const rewardArt = (art) => "/rewards/daily-v2/" + art + ".webp?v=hd";
 export const GIFT = "/rewards/pop/gift-v1.webp";
 const GEM = rewardArt("diamonds");
 
