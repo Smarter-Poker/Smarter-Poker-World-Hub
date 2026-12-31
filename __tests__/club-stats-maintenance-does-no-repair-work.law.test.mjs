@@ -65,7 +65,7 @@ const ANSWERS = {
   ca_refresh_stat_distribution: { refreshed: true },
 };
 
-async function runHandler({ breakRows = [], frozen = false, breakError = null } = {}) {
+async function runHandler({ breakRows = [], frozen = false, breakError = null, refused = null } = {}) {
   assert.ok(vm.SourceTextModule, 'run with node --experimental-vm-modules, as build-safety-gate CHECK 8 does');
   const calls = { rpc: [], heartbeats: [], unexpected: [] };
   const fail = (message) => {
@@ -77,6 +77,9 @@ async function runHandler({ breakRows = [], frozen = false, breakError = null } 
       calls.rpc.push({ name, args: args ?? null });
       if (name === 'fn_platform_frozen') {
         return { abortSignal: () => Promise.resolve({ data: frozen, error: null }) };
+      }
+      if (name === refused) {
+        return { abortSignal: () => Promise.resolve({ data: null, error: { message: 'canceling statement due to statement timeout' } }) };
       }
       const answer = Object.hasOwn(ANSWERS, name)
         ? { data: ANSWERS[name], error: null }
@@ -146,6 +149,30 @@ test('a run makes exactly the periodic calls, and none of the repairs', async ()
   assert.equal(calls.heartbeats.length, 1, 'every run still records its heartbeat');
   assert.equal(calls.heartbeats[0].probe_name, 'club-stats-maintenance');
   assert.equal(calls.heartbeats[0].status, 'ok');
+});
+
+// A run whose stat rollup failed answered 200 and `partial`, so withCronHealth,
+// which reads the status code, never raised an alert (226 of 939 runs,
+// December 15 to 24, alert store incident club-stats-rollup-over-budget).
+test('a failed stat rollup is a failed run that says why, and the other steps still run', async () => {
+  const { calls, res } = await runHandler({ refused: 'ca_roll_hand_stats_forward' });
+  assert.equal(res.statusCode, 503);
+  assert.match(res.cronFailureReason, /^stat rollup: canceling statement/);
+  assert.equal(res.body.status, 'partial');
+  assert.deepEqual(calls.rpc.map((c) => c.name).slice(1), PERIODIC);
+  assert.equal(calls.heartbeats[0].status, 'partial');
+});
+
+test('a failure of another step stays partial and is not a failed run', async () => {
+  const { res } = await runHandler({ refused: 'ca_refresh_stat_distribution' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.status, 'partial');
+  assert.equal(res.cronFailureReason, undefined);
+});
+
+test('a run skipped for the break neither starts nor ends a failure', async () => {
+  const { res } = await runHandler({ frozen: true });
+  assert.equal(res.cronRunSkipped, true);
 });
 
 // ---------------------------------------------------------------------------
