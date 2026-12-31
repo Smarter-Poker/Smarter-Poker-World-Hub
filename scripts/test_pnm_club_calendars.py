@@ -100,7 +100,7 @@ class Readers(unittest.TestCase):
         self.assertEqual(cal.read_club(ship, [month(), month({**BOARD, "buyin": None})], TODAY), ([], False, False))
 
     def test_a_booking_page_must_be_this_club_and_todays_page(self):
-        for vid in (3733, 3739):
+        for vid in (2807, 3733, 3739):
             page = cardopz(vid)
             events, complete, lists_none = cal.read_club(cal.CLUBS[vid], [page], TODAY)
             self.assertEqual([(e["day"].isoformat(), e["clock"], e["buy_in"], e["starting_stack"]) for e in events],
@@ -144,6 +144,9 @@ class Wiring(unittest.TestCase):
     def test_only_the_exact_unclaimed_room_is_admitted(self):
         for vid in cal.CLUBS:
             self.assertIsNotNone(cal.club_for(venue(vid)))
+            # A charity club with its own calendar is a room, not only an organizer.
+            self.assertTrue(DAEMON._admitted_schedule_venue_type({**venue(vid), "venue_type": "charity"}))
+            self.assertFalse(DAEMON._admitted_schedule_venue_type({**venue(vid), "venue_type": "charity", "name": "Other"}))
             for change in (dict(name="Other"), dict(city="Other"), dict(state="NV"), dict(website="https://other.example/"),
                            dict(website=None), dict(is_claimed=True), dict(is_suppressed=True), dict(id=1)):
                 self.assertIsNone(cal.club_for({**venue(vid), **change}))
