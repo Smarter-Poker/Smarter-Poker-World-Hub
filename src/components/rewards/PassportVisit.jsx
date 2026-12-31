@@ -135,6 +135,16 @@ export default function PassportVisit() {
       window.removeEventListener("online", visit);
     };
   }, [user?.id, qualifies, path]);
+  // With nothing left to press, the notice leaves by itself: the install bar waits for it.
+  const finished = club ? !readyToClaim(club.state) : Boolean(notice && !notice.choice);
+  useEffect(() => {
+    if (!finished) return;
+    const timer = window.setTimeout(() => {
+      setClub(null);
+      setNotice(null);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [finished]);
   async function answer(protect) {
     if (busy || !user?.id) return;
     const id = user.id;
