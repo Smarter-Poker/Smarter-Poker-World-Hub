@@ -19,8 +19,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { ShieldCheck, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { capture } from '../../lib/analytics';
+import { RewardRow, rewardArt } from '../rewards/RewardPop';
+import pop from '../rewards/RewardPop.module.css';
 import { CITY_WELCOME_PATH } from '../../lib/growth/cityWelcome.mjs';
 
 const SESSION_KEY = 'sp_welcome_nudge_shown';
@@ -134,26 +136,19 @@ export default function WelcomePackageNudge({
             : cityMode ? 'Find Poker Games Near You: Pick Your City'
             : oneStep ? '1 Step Left: Verify Your Phone Number For 25 Free Chips And 500 Diamonds'
                 : 'Claim Your 500 Free Diamonds: Verify Your Phone Number';
-
+    const art = step2Pending ? 'profilepin'
+        : kingsClubMode ? 'stamp3'
+            : cityMode ? 'stamp2'
+                : oneStep ? 'stamp16' : 'diamonds';
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">
-            <style>{`
-                @keyframes spWelcomeNudgeIn {
-                    from { transform: translateY(-12px); opacity: 0; }
-                    to { transform: translateY(0); opacity: 1; }
-                }
-            `}</style>
-            <div style={styles.card}>
-                <button type="button" onClick={go} style={styles.body} aria-label={aria}>
-                    <span style={styles.icon}><ShieldCheck size={18} strokeWidth={2} aria-hidden="true" /></span>
-                    <span style={styles.text}>
-                        <span style={styles.title}>{title}</span>
-                        <span style={styles.sub}>{sub}</span>
-                    </span>
+            <div className={pop.strip} style={styles.card}>
+                <button type="button" onClick={go} className={pop.open} aria-label={aria}>
+                    <RewardRow src={rewardArt(art)} title={title} sub={sub} />
                 </button>
-                <button type="button" onClick={dismiss} style={styles.close} aria-label="Not Now">
-                    <X size={16} strokeWidth={2.25} aria-hidden="true" />
+                <button type="button" onClick={dismiss} className={pop.shut} aria-label="Not Now">
+                    <X size={18} strokeWidth={2.5} aria-hidden="true" />
                 </button>
             </div>
         </div>
@@ -162,11 +157,11 @@ export default function WelcomePackageNudge({
 
 const styles = {
     wrap: {
-        // The band between the global header (~46px) and the top of the
-        // featured carousel (~165px on a phone). Compact on purpose so it
-        // never sits on the artwork (Dan, 2026-08-29).
+        // The band just under the global header, whatever height the phone's
+        // safe area gives it. One line on purpose so it never sits on the
+        // featured artwork (Dan, 2026-08-29).
         position: 'fixed',
-        top: '54px',
+        top: 'calc(var(--sp-header-height, 48px) + 6px)',
         left: '12px',
         right: '12px',
         // Below HamburgerMenu (10099/10100) so an open menu is never covered.
@@ -174,59 +169,6 @@ const styles = {
         display: 'flex',
         justifyContent: 'center',
         pointerEvents: 'none',
-        fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     },
-    card: {
-        pointerEvents: 'auto',
-        display: 'flex',
-        alignItems: 'stretch',
-        width: '100%',
-        maxWidth: '420px',
-        background: 'linear-gradient(135deg, rgba(10, 18, 36, 0.98), rgba(7, 12, 24, 0.98))',
-        border: '1px solid rgba(0, 212, 255, 0.45)',
-        borderRadius: '14px',
-        boxShadow: '0 10px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(0, 212, 255, 0.18)',
-        overflow: 'hidden',
-        animation: 'spWelcomeNudgeIn 0.35s ease-out',
-    },
-    body: {
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        padding: '8px 12px',
-        background: 'transparent',
-        border: 'none',
-        color: '#e6f1ff',
-        textAlign: 'left',
-        cursor: 'pointer',
-        minHeight: '52px',
-    },
-    icon: {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '32px',
-        height: '32px',
-        borderRadius: '50%',
-        background: 'rgba(0, 212, 255, 0.12)',
-        color: '#00d4ff',
-        flexShrink: 0,
-    },
-    text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
-    title: { fontSize: '13px', fontWeight: 700, color: '#ffffff' },
-    sub: { fontSize: '11px', color: 'rgba(230, 241, 255, 0.72)', lineHeight: 1.25 },
-    close: {
-        width: '44px',
-        minHeight: 0,
-        flexShrink: 0,
-        background: 'transparent',
-        border: 'none',
-        borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
-        color: 'rgba(230, 241, 255, 0.6)',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
+    card: { pointerEvents: 'auto', width: '100%', maxWidth: 420 },
 };

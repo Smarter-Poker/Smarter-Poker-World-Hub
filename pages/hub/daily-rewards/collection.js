@@ -2,6 +2,8 @@ import Head from 'next/head';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { useRef, useState } from 'react';
 import catalog from '../../../public/rewards/daily-v2/catalog.json';
+import { RewardClose, RewardStage, rewardArt } from '../../../src/components/rewards/RewardPop';
+import pop from '../../../src/components/rewards/RewardPop.module.css';
 import styles from './collection.module.css';
 
 const tracks = [
@@ -105,11 +107,13 @@ export default function DailyRewardCollection() {
         <div className={styles.grid}>{pool.map(tile)}</div>
       </section>
     </div>
-    <dialog ref={dialog} className={styles.modal} aria-labelledby="daily-collection-item"
+    <dialog ref={dialog} className={pop.pop} data-place="dialog" aria-labelledby="daily-collection-item"
+      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
       onClose={() => { setSelected(null); opener.current?.focus(); }}>
-      {selected && <><form method="dialog"><button aria-label="Close Reward Details">Close</button></form>
-        <img src={asset(selected.art)} alt="" width="220" height="156" />
-        <h2 id="daily-collection-item">{selected.label}</h2><p>{selected.kind}</p><p>{selected.desc}</p></>}
+      {selected && <><RewardStage src={rewardArt(selected.art)} />
+        <div className={pop.body}><h2 id="daily-collection-item" className={pop.title}>{selected.label}</h2>
+          <p className={pop.kicker}>{selected.kind}</p><p className={pop.note}>{selected.desc}</p></div>
+        <RewardClose label="Close Reward Details" onClick={() => dialog.current.close()} /></>}
     </dialog>
   </main></>;
 }
