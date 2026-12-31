@@ -767,7 +767,7 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button)
   flex:1 1 auto;padding:2px;gap:3px;font-size:clamp(13px,3.65vw,18px);
 }
 .pnm-explore > :is(a,button) .pnm-art {width:clamp(23px,7vw,38px)}
-@media(max-width:370px) {
+@media(max-width:480px) {
   body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
 }
 body.world-poker-near-me .pnm-nearby a.pnm-game {

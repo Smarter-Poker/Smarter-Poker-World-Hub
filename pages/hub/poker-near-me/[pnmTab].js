@@ -616,80 +616,19 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   // ─── Batch fetch review stats for venue cards (star ratings) ───
   const [pnmReviewStatsMap, setPnmReviewStatsMap] = useState({});
-  const pnmReviewStatsRef = useRef(pnmReviewStatsMap);
-  pnmReviewStatsRef.current = pnmReviewStatsMap;
-  // PERF FIX: this used to request ONE 50-id chunk per effect run and depend on
-  // pnmReviewStatsMap, so each response re-ran the effect for the next chunk —
-  // up to 10 strictly sequential round trips for a 500-venue list, with star
-  // ratings trickling in over several seconds. The server caps a request at 50
-  // ids (reviews.js), so chunking is required, but the chunks are now issued in
-  // parallel with a small concurrency bound and merged in a single setState.
-  // REQUEST FLOOD FIX (2026-11-28): the previous run was cancelled (and its
-  // answers thrown away) whenever `venues` changed identity mid-flight, and
-  // the next run asked for the same ids again - every venue poll and live
-  // merge restarted the whole rating fan-out. Each id is now requested once
-  // per page session (until it fails), and a response is kept even when the
-  // list changed underneath it; only an unmounted page drops it.
-  const requestedReviewIdsRef = useRef(new Set());
-  const reviewStatsMountedRef = useRef(true);
+  // One request answers for every reviewed room (2026-12-31). It used to ask
+  // about all 520 rooms, 50 at a time: 13 requests on every visit, nearly all of
+  // them about rooms nobody has reviewed.
   useEffect(() => {
-    reviewStatsMountedRef.current = true;
-    return () => {
-      reviewStatsMountedRef.current = false;
-    };
+    let mounted = true;
+    fetch('/api/poker/reviews?stats_only=true')
+      .then((r) => r.json())
+      .then((j) => {
+        if (mounted && j?.success && j.stats) setPnmReviewStatsMap((prev) => ({ ...j.stats, ...prev }));
+      })
+      .catch((e) => console.warn('[App] Review scores could not be read:', e?.message || e));
+    return () => { mounted = false; };
   }, []);
-  useEffect(() => {
-    if (venues.length === 0) return;
-    const requested = requestedReviewIdsRef.current;
-    const missing = [];
-    for (const v of venues) {
-      // Social-page discovery entries use synthetic `sp-*` identifiers while
-      // venue_reviews.venue_id is an integer FK. Keep those identities out of
-      // the ratings request rather than asking Postgres to coerce them.
-      const { id } = v;
-      if (!/^\d+$/.test(String(id))) continue;
-      const key = String(id);
-      if (pnmReviewStatsRef.current[key] || requested.has(key) || missing.includes(key)) continue;
-      missing.push(key);
-    }
-    if (missing.length === 0) return;
-    missing.forEach((id) => requested.add(id));
-
-    const CHUNK = 50;
-    const CONCURRENCY = 4;
-    const chunks = [];
-    for (let i = 0; i < missing.length; i += CHUNK) chunks.push(missing.slice(i, i + CHUNK));
-
-    const runChunk = (ids) =>
-      fetch('/api/poker/reviews?stats_only=true&venue_ids=' + ids.join(','))
-        .then((r) => r.json())
-        .then((j) => (j && j.success && j.stats ? j.stats : null))
-        .catch((e) => {
-          console.warn('[App] Handled promise rejection:', e?.message || e);
-          return null;
-        })
-        .then((stats) => {
-          // A failed chunk may be asked for again by a later venue list.
-          if (!stats) ids.forEach((id) => requested.delete(id));
-          return stats;
-        });
-
-    (async () => {
-      const merged = {};
-      for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-        if (!reviewStatsMountedRef.current) return;
-        const batch = await Promise.all(chunks.slice(i, i + CONCURRENCY).map(runChunk));
-        batch.forEach((stats) => {
-          if (stats) Object.assign(merged, stats);
-        });
-      }
-      if (reviewStatsMountedRef.current && Object.keys(merged).length > 0) {
-        setPnmReviewStatsMap((prev) => ({ ...prev, ...merged }));
-      }
-    })();
-    // Deliberately NOT depending on pnmReviewStatsMap - every missing id is
-    // requested in this single pass, so there is no chunk-chaining re-run.
-  }, [venues]);
 
   // ─── Live Cash Game Data Merger ───
   // Fetches /api/poker/live-tables on mount AND every 15 minutes (matching scraper cadence)
@@ -1964,6 +1903,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     };
   }, [liveGps, userLocation, allVenuesForMap, preferences.geofenceAlerts]);
 
+  useEffect(() => {
+    // The Search button lives in the shared navigation (PokerNearMeFamilyNav).
+    const openSearch = (event) => { event.preventDefault(); setShowGlobalSearch(true); };
+    window.addEventListener('pnm:open-search', openSearch);
+    return () => window.removeEventListener('pnm:open-search', openSearch);
+  }, []);
   useEffect(() => {
     if (router.isReady && router.query.q) {
       setShowGlobalSearch(true);
