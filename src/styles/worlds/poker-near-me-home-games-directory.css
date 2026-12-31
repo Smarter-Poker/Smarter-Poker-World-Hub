@@ -30,11 +30,22 @@ body.world-poker-near-me .hgd-directory {
     max(clamp(12px, 2.8vw, 42px), env(safe-area-inset-left, 0px));
 }
 
+/* The folded panels follow the directory, so its room for the bottom bar moves below them. */
+body.world-poker-near-me .pnm-map-directory.hgd-directory[data-pnm-secondary-foundation] {
+  padding-bottom: 16px;
+}
+
+/* The safety notice reads across the row; sharing it stretched Join Group to 306px tall. */
+body.world-poker-near-me .hgs-cta-row > aside {
+  grid-column: 1 / -1;
+  flex: 1 0 100%;
+}
+
 body.world-poker-near-me .hgd-below {
   box-sizing: border-box;
   width: min(100%, 1120px);
   margin: 0 auto;
-  padding: 0 16px 24px;
+  padding: 0 16px 88px;
 }
 
 body.world-poker-near-me .hgd-host-call {

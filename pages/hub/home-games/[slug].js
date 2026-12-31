@@ -1926,7 +1926,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
             title={`${page.name || 'Local Poker Home Game'} On Smarter.Poker`}
             slug={`game-${page.slug || 'listing'}`}
             quickAnswerLabel="Quick Answer: This Home Game"
-            summary={`${page.name || 'This Poker Home Game'} Is A Poker Home Game${page.city ? ` In ${[page.city, page.state].filter(Boolean).join(', ')}` : ''} Listed On Smarter.Poker. Listing A Game And Requesting A Seat On Smarter.Poker Are Free.`}
+            summary={`${page.name || 'This Poker Home Game'} Is A Poker Home Game${page.city ? ` In ${[page.city, page.state].filter(Boolean).join(', ')}` : ''} Listed On Smarter.Poker. Players Request A Seat Free, And The Host Answers Each Request.`}
             citationKind="listing"
             ogImageUrl={`${SITE_URL}/api/public/home-games/${encodeURIComponent(page.slug || '')}/og`}
             includeAiPrompt={!group.is_private}
