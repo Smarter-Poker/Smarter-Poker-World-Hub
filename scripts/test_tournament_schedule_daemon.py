@@ -1017,49 +1017,92 @@ class EnrichmentTruthTests(unittest.TestCase):
     def setUp(self):
         DAEMON.WRITE_FAILURES = 0
 
-    def test_detail_page_selects_only_one_exact_event_record(self):
-        page = """
-          <html><head><title>Deep Stack Championship | PokerAtlas</title>
-          <link rel="canonical"
-            href="https://www.pokeratlas.com/poker-tournament/deep-stack-2099">
-          </head><body><h1>Deep Stack Championship</h1>
-          <p>September 20, 2099 at 7:00 PM</p>
-          <p>Buy-In: $300</p><p>Starting Chips: 30,000</p>
-          </body></html>
-        """
-        records = [{
-            "id": "event-a", "tournament_name": "Deep Stack Championship",
-            "event_date": "2099-09-20", "start_time": "7:00 PM",
-            "buy_in": 300,
-        }, {
-            "id": "event-b", "tournament_name": "Morning Turbo",
-            "event_date": "2099-09-21", "start_time": "10:00 AM",
-            "buy_in": 200,
-        }]
+    LINK = ("https://www.pokeratlas.com/poker-tournament/caesars-palace-las-vegas-100-1000am-"
+            "nl-holdem-no-limit-holdem-poker-tournament?topid=100359-2026-12-01")
 
-        matched = DAEMON.select_record_for_pa_detail(
-            page,
-            "https://www.pokeratlas.com/poker-tournament/deep-stack-2099",
-            records,
-        )
-        self.assertEqual(matched["id"], "event-a")
-        self.assertNotEqual(matched["id"], "event-b")
+    def _page(self, link=None, late="Late Reg: 12:10pm", price="$100", start="10:00am"):
+        block = f'<div class="late-registration">\n          {late}\n      </div>' if late else ""
+        return f'''<ul><li class="crumb"><a class="current" href="{link or self.LINK}">Caesars Palace</a></li></ul>
+          <div class="meta"><h1>Caesars Palace 10:00am $100 NL Holdem</h1>
+          <div class="time"> <span>{start}</span> {block} </div>
+          <div class="game"><span class="buy-in"> {price} No Limit Holdem </span></div></div>
+          <aside>Late Reg: 11:59pm Starting Chips: 99,000</aside>'''
 
-    def test_detail_page_with_ambiguous_identity_selects_no_record(self):
-        page = """
-          <title>Friday Tournament | PokerAtlas</title>
-          <h1>Friday Tournament</h1><p>September 20, 2099</p>
-          <p>Buy-In: $300</p>
-        """
-        records = [{
-            "id": suffix, "tournament_name": "Friday Tournament",
-            "event_date": "2099-09-20", "buy_in": 300,
-        } for suffix in ("event-a", "event-b")]
-        self.assertIsNone(DAEMON.select_record_for_pa_detail(
-            page,
-            "https://www.pokeratlas.com/poker-tournament/friday-event",
-            records,
-        ))
+    def _row(self, row_id, day, **extra):
+        return {"id": row_id, "event_date": day, "start_time": "10:00AM", "buy_in": 100,
+                "late_registration": None,
+                "best_scrape_url": self.LINK.replace("2026-12-01", day), **extra}
+
+    def test_an_event_page_is_read_only_when_it_is_that_event(self):
+        facts = DAEMON.read_pa_event_page(self._page(), self.LINK)
+        self.assertEqual(facts, {"start_minutes": 600, "buy_in": 100, "late_registration": "Until 12:10 PM"})
+        other = self.LINK.replace("100359", "100360")
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(link=other), self.LINK))
+        self.assertIsNone(DAEMON.read_pa_event_page("<h1>Just a page</h1>", self.LINK))
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(late=None), self.LINK)["late_registration"])
+        self.assertIsNone(DAEMON.read_pa_event_page(self._page(late="Late Reg: 9:00am"), self.LINK),
+                          "a cut-off before the start is not a cut-off")
+        after_midnight = DAEMON.read_pa_event_page(self._page(start="9:00pm", late="Late Reg: 12:15am"), self.LINK)
+        self.assertEqual(after_midnight["late_registration"], "Until 12:15 AM")
+
+    def test_late_registration_is_a_time_or_a_level_never_a_fragment(self):
+        for raw, expected in {
+            "12:10pm": "Until 12:10 PM", "Until 8:45 PM": "Until 8:45 PM", "7 PM": "Until 7:00 PM",
+            "Late Reg: Level 8": "Until Level 8", "End of Level 9": "Until The End Of Level 9",
+        }.items():
+            self.assertEqual(DAEMON.clean_late_registration(raw), expected)
+        for junk in ("ISTRATION", "is available through the", ". 2PM Re-Entry allowed (Up to",
+                     "istration &amp; Re-Entry Until", "1 hour", "7:15PM :15 PM 20", "", None):
+            self.assertIsNone(DAEMON.clean_late_registration(junk), junk)
+
+    def test_each_calendar_row_keeps_its_own_event_link(self):
+        rows = DAEMON.parse_pa_calendar(WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL,
+                                        "NV", today=CALENDAR_TODAY)
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertTrue(DAEMON.pa_detail_event_key(row["best_scrape_url"]), row["best_scrape_url"])
+            self.assertEqual(row["source_url"], WYNN_URL)
+
+    def test_a_new_date_takes_the_saved_cut_off_and_another_price_never_does(self):
+        # Event 100359 is due for its weekly re-read when ordinal % 7 matches.
+        today = next(d for d in (DAEMON.date(2026, 12, 1) + DAEMON.timedelta(days=n) for n in range(7))
+                     if d.toordinal() % 7 != 100359 % 7)
+        rows = [self._row("a", "2026-12-08", late_registration="Until 12:10 PM"),
+                self._row("b", "2026-12-15"), self._row("c", "2026-12-15", buy_in=200)]
+        fills, reads = DAEMON.plan_late_registration(rows, today)
+        self.assertEqual(fills, [("b", "Until 12:10 PM")])
+        self.assertEqual([[r["id"] for r in g] for g in reads], [["c"]])
+        due = next(d for d in (today + DAEMON.timedelta(days=n) for n in range(7)) if d.toordinal() % 7 == 100359 % 7)
+        fills, reads = DAEMON.plan_late_registration(rows[:2], due)
+        self.assertEqual((fills, len(reads)), ([], 1), "a saved cut-off is checked again every week")
+
+    def _run_pass(self, rows, pages):
+        saved = {}
+        class Session:
+            def connect(self): return True
+            ensure_connected = connect
+            def disconnect(self): pass
+            def fetch_page(self, url, **_kw): return pages(url)
+        with mock.patch.object(DAEMON, "sb_get_checked", return_value=rows), \
+                mock.patch.object(DAEMON, "DaemonSessionManager", Session), \
+                mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "sb_patch_exact_row",
+                                  side_effect=lambda _t, i, p: saved.update({i: p["late_registration"]}) or True):
+            return DAEMON.run_enrichment_pass(), saved
+
+    def test_the_pass_saves_the_cut_off_to_every_date_of_that_event(self):
+        ok, saved = self._run_pass([self._row("a", "2026-12-08"), self._row("b", "2026-12-15")],
+                                   lambda url: self._page(link=url))
+        self.assertTrue(ok)
+        self.assertEqual(saved, {"a": "Until 12:10 PM", "b": "Until 12:10 PM"})
+
+    def test_a_pass_that_recognises_no_page_is_a_failure(self):
+        rows = [self._row(str(n), "2026-12-08",
+                          best_scrape_url=self.LINK.replace("100359", str(200000 + n))) for n in range(20)]
+        ok, saved = self._run_pass(rows, lambda _url: "<html>new layout</html>")
+        self.assertFalse(ok)
+        self.assertEqual(saved, {})
+        self.assertEqual(DAEMON.WRITE_FAILURES, 1)
 
     def test_enrichment_patch_requires_exact_returned_identity(self):
         class Response:

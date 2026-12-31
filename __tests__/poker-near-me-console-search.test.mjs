@@ -219,7 +219,7 @@ test('the actual submit callback refuses an older cached failure after a newer r
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
     viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
   });
-  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
+  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'WidenedFrom', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
     scope[`set${name}`] = value => { state[name] = value; };
   }
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
@@ -361,6 +361,39 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.TourResults.length + state.VenueResults.length, 0);
   assert.equal(state.DailyResults, null);
   assert.equal(requests.length, 2, 'catalog-only search needs no venue request');
+  // 2026-12-30: typed in Chicago, this found nothing while nine Florida
+  // series were published. A named state replaces the player's own area.
+  await scope.submit(null, 'Show me poker series in Florida next month.');
+  assert.deepEqual(seriesQuery, ['', 'any']);
+  assert.deepEqual(Array.from(state.SeriesResults, r => r.id), [3]);
+  scope.userLocation = null;
+  await scope.submit(null, 'poker series next month');
+  assert.deepEqual(seriesQuery, ['', 'any'], 'with no area nothing is dropped for distance');
+  scope.userLocation = {lat:41.7143,lng:-87.7516};
+
+  // A room outside the area is found, and the player is told it was widened.
+  const reads = [];
+  const areaRead = scope.cachedFetch, areaSeries = scope.matchSeries, areaTours = scope.matchTours;
+  scope.matchSeries = () => []; scope.matchTours = () => [];
+  scope.cachedFetch = async url => {
+    const params = new URL(url, 'https://smarter.poker').searchParams;
+    reads.push(params);
+    return { data: params.has('radius') ? [] : [{ id: 77, name: 'Bellagio' }], has_more: false };
+  };
+  await scope.submit(null, 'Bellagio');
+  assert.equal(state.VenueResults[0].id, 77);
+  assert.equal(state.WidenedFrom, 50);
+  reads.length = 0;
+  await scope.submit(null, 'reno, nv');
+  assert.equal(reads[0].get('state'), 'NV');
+  assert.equal(reads[0].get('search'), 'reno');
+  assert.equal(reads[0].has('radius'), false);
+  assert.equal(state.WidenedFrom, null);
+  reads.length = 0;
+  await scope.submit(null, 'Bellagio near me');
+  assert.ok(reads.every(p => p.get('radius') === '50'), 'near me is never widened');
+  assert.equal(state.VenueResults.length, 0);
+  scope.cachedFetch = areaRead; scope.matchSeries = areaSeries; scope.matchTours = areaTours;
   const beforeUnsupported = requests.length;
   await scope.submit(null, "What tournaments can I still register for within an hour's drive?");
   assert.equal(state.SearchError, 'travel');
@@ -544,7 +577,7 @@ test('the Search plate flows under the well on phones and is a real 44px target'
 test('search states: loading announces, no results is not an error, an error is not "no results"', () => {
   const src = read(SEARCH);
   assert.match(src, /const \[searchError, setSearchError\] = useState\(false\);/);
-  assert.match(src, /console\.warn\('\[GlobalSearch\] Venue search failed:', err\);\s*setVenueResults\(\[\]\);\s*setSearchError\(true\);/);
+  assert.match(src, /console\.warn\('\[GlobalSearch\] Venue search failed:', err\);\s*readFailed = true;\s*setVenueResults\(\[\]\);\s*setSearchError\(true\);/);
   assert.match(src, /\{!isLoading && searchError && \([\s\S]*?role="alert"[\s\S]*?Venue Search Unavailable[\s\S]*?handleSubmit\(null, localQuery\)/);
   assert.match(src, /\{!isLoading && !searchError && !hasResults && \([\s\S]*?No Results Found/);
   assert.match(src, /className="gso-skeletons" role="status" aria-live="polite"/);
