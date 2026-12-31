@@ -279,7 +279,7 @@ test('a waiting daily reward is offered on the hub, and one tap claims it', asyn
     return route.fulfill({ json: { program: 'daily_v1', success: true, ok: true, clubCheckIn: { ...club, claimed: true }, terms: { ...terms, offer: 0, checkIn: { lane: 'arena', diamonds: 10, fundingReason: 'funded' } } } });
   });
   await openHub(page);
-  const card = page.getByRole('region', { name: "Today's Club Check-In" });
+  const card = page.getByLabel("Today's Club Check-In");
   await expect(card).toContainText('Your Daily Reward Is Ready', { timeout: 30_000 });
   await expect(card).toContainText('10 Diamonds And Royal Dealer Button');
   const claim = card.getByRole('button', { name: "Claim Today's Reward" });
