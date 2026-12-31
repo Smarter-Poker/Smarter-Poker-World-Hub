@@ -9,6 +9,7 @@ ALTER TABLE unions ADD COLUMN IF NOT EXISTS owner_id uuid;
 \ir invoice-payment-undone-installed.sql
 \ir ../../supabase/migrations/20261231193028_invoice_payment_corrections_and_reports_schema.sql
 \ir ../../supabase/migrations/20261231194028_an_invoice_payment_can_be_undone_reported_and_checked.sql
+\ir ../../supabase/migrations/20261231195900_payment_reports_are_read_only_to_the_server_role.sql
 
 SELECT set_config('test.service','true',false);
 DO $$ DECLARE r jsonb; x jsonb; rec uuid; op uuid; opb uuid; n int; refused int:=0; who uuid; rep uuid:=gen_random_uuid();
