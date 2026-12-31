@@ -345,7 +345,7 @@ export default function PokerRoomRoiCalculatorClient() {
       }).catch(() => {
         /* fail-soft non-blocking telemetry */
       });
-    }, 1200);
+    }, 3000);
 
     return () => {
       if (roiTelemetryTimerRef.current) {

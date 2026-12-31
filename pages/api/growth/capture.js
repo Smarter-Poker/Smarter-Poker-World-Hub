@@ -1093,7 +1093,7 @@ export default async function handler(req, res) {
             const { data: capRows } = await adm
               .from('growth_captured_leads')
               .select(
-                'id, table_code, vertical, role_type, display_name, organization_name, city, state, table_count, whale_score, triage_status, tool_config'
+                'id, organization_name, city, state, table_count, whale_score, triage_status, tool_config'
               )
               .eq('id', qRow.captured_lead_id)
               .limit(1);
