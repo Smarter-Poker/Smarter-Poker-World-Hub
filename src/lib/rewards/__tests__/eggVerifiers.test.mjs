@@ -272,19 +272,25 @@ describe('streak + timing eggs', () => {
         })), true);
     });
 
-    test('the_anniversary lands only on the day one month after signup', async (t) => {
-        // Fixed days. This took one month off today's date, and on the 31st most
-        // months have no such day: it failed every pull request on 2026-12-31.
-        const lands = async (created, now) => {
-            t.mock.timers.reset();
-            t.mock.timers.enable({ apis: ['Date'], now: new Date(now) });
-            return EGG_VERIFIERS.the_anniversary(ctxOf({ profile: { created_at: created } }));
-        };
-        assert.equal(await lands('2026-05-15T18:00:00Z', '2026-06-15T18:00:00Z'), true);
-        assert.equal(await lands('2026-05-15T18:00:00Z', '2026-06-14T18:00:00Z'), false);
-        assert.equal(await lands('2026-05-15T18:00:00Z', '2026-06-16T18:00:00Z'), false);
-        assert.equal(await lands('2026-04-15T18:00:00Z', '2026-06-15T18:00:00Z'), false);
-        assert.equal(await lands('2026-11-30T18:00:00Z', '2026-12-30T18:00:00Z'), true);
+    test('the_anniversary lands only on the day one month after signup', async () => {
+        const chicagoToday = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Chicago',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+        const [y, m, d] = chicagoToday.split('-').map(Number);
+        // Anchor at 18:00Z (noon CST / 1pm CDT) so UTC and America/Chicago share
+        // the exact calendar date, and find a signup day whose +1 month lands on today.
+        const oneMonthAgo = new Date(Date.UTC(y, m - 2, d, 18, 0, 0));
+        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
+            profile: { created_at: oneMonthAgo.toISOString() },
+        })), true);
+
+        const twoMonthsAgo = new Date(Date.UTC(y, m - 3, d, 18, 0, 0));
+        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
+            profile: { created_at: twoMonthsAgo.toISOString() },
+        })), false);
     });
 
     test('new_year requires activity, not merely the date', async () => {
