@@ -98,7 +98,7 @@ test('only a letter that fits can be approved, and only by the owner signed in a
   assert.equal(writeLetter(row(1), { ...LETTERS.room, text: LETTERS.room.text.replace(LINK, 'soon') }), null, 'a room letter without its link');
   assert.equal(writeLetter(row(1), { ...LETTERS.room, text: LETTERS.room.text + ' {{name}}' }), null, 'a blank nobody fills');
   const league = row(5, { venue_id: null, vertical: 'bar_leagues' }); const tour = row(6, { venue_id: null, vertical: 'poker_clubs' });
-  assert.ok(writeLetter(league, LETTERS.host)); assert.equal(writeLetter(league, LETTERS.room), null); assert.equal(writeLetter(tour, LETTERS.room), null);
+  assert.match(writeLetter(league, LETTERS.league).subject, /Room 5 games/); assert.ok(writeLetter(row(7, { venue_id: null, vertical: 'home_games' }), LETTERS.host)); assert.equal(writeLetter(league, LETTERS.room), null); assert.equal(writeLetter(tour, LETTERS.room), null);
   const s = db([row(1, { touch1_sent_at: '2026-12-30' }), row(2, { last_error: 'wrong_contact_2026_12_31', outreach_status: 'skipped' }), row(3, { last_error: 'owner_approval_required', outreach_status: 'skipped' })]);
   const answer = await approve(s, [1, 2, 3]);
   assert.deepEqual([answer.done, answer.refused], [['Room 3'], ['Room 1', 'Room 2']]);

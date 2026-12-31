@@ -32,10 +32,18 @@ export const LETTERS = {
     "Questions? Just reply. I'm happy to help.",
     'Dan\nFounder, Smarter.Poker',
   ].join('\n\n') },
+  league: { subject: 'Helping players find {{room}} games', text: [
+    'Hi,',
+    "I'm Dan, and I run Smarter.Poker, where players look for poker games near them. I'd like to help more of them find {{room}} games.",
+    'We can list each of your weekly locations for free, with the day, the time and a link back to your site. Just reply with your schedule, or tell me which page to use. We build the listings and send them to you to check before anything goes live.',
+    "I haven't copied anything from your site, and I won't without your OK.",
+    'Would you be open to it?',
+    'Dan\nFounder, Smarter.Poker',
+  ].join('\n\n') },
 };
 export const LINK = '{{link}}';
-/** A venue in our directory gets the listing letter, a poker night the host letter, anyone else none. */
-export const letterKind = (row) => (row?.venue_id ? 'room' : ['home_games', 'bar_leagues'].includes(row?.vertical) ? 'host' : null);
+/** A venue in our directory gets the listing letter, a poker night the host letter, a league its own, anyone else none. */
+export const letterKind = (row) => (row?.venue_id ? 'room' : { home_games: 'host', bar_leagues: 'league' }[row?.vertical] || null);
 /** The letter for one business, or null when the words cannot be used for it. */
 export function writeLetter(row, { subject, text } = {}) {
   const kind = letterKind(row);

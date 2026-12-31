@@ -8,7 +8,7 @@ import { buildAdminMfaHref } from '../../../lib/admin/adminClientFetch';
 import styles from './AdminEmailApprovalsPanel.module.css';
 
 const API = '/api/admin/growth-leads';
-const KINDS = [['room', 'Poker Rooms'], ['host', 'Home Games And Leagues'], [null, 'No Email Written For These']];
+const KINDS = [['room', 'Poker Rooms'], ['host', 'Home Games'], ['league', 'Poker Leagues'], [null, 'No Email Written For These']];
 const STATES = [['waiting', 'Waiting For You'], ['approved', 'Approved, Not Sent Yet'], ['sent', 'Sent'], ['replied', 'Replied'], ['bounced', 'Bounced'], ['rejected', 'Rejected']];
 const PAUSED = { complaint: 'Sending Is Stopped: Somebody Marked An Email As Spam.', bounces: 'Sending Is Stopped: Too Many Emails Bounced.', unreadable: 'Sending Is Stopped: The Record Of Sent Emails Could Not Be Read.' };
 const fill = (words, row) => String(words || '').replaceAll('{{room}}', row?.room || 'The Room').replaceAll('{{link}}', '[Private Link To Their Listing]');
