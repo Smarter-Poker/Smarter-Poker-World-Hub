@@ -313,7 +313,7 @@ export default async function handler(req, res) {
       // package decision is made against the address the account holds.
       submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
       email = submittedEmail || null;
-      const resolveAndMaybeMirrorAvatar = async (shouldMirror) => {
+      const resolveAndMaybeMirrorAvatar = async (shouldMirror, portrait = null) => {
           const rawUrl = resolveBirthAvatarUrl({
               authUser,
               bodyAvatarUrl: avatar_url,
@@ -327,6 +327,14 @@ export default async function handler(req, res) {
               });
               if (mirrored.mirrored && mirrored.url) {
                   return mirrored.url;
+              }
+              // Facebook has no photo for this player. Their own table portrait
+              // replaces the dead link, so nobody sees a broken picture and
+              // Meta is not asked again on every visit.
+              if (mirrored.reason === 'photo_missing') {
+                  return typeof portrait === 'string' && portrait.startsWith('/avatars/')
+                      ? portrait
+                      : DEFAULT_POKER_AVATAR_PERSISTED;
               }
               // The reason only, never the signed URL: a photo that stays on
               // Meta's expiring link must not fail in silence.
@@ -376,7 +384,9 @@ export default async function handler(req, res) {
                   Number.isFinite(lastActiveMs) &&
                   (Date.now() - lastActiveMs) < 10 * 60 * 1000;
               const needsMirror = isExpiringMetaAvatarUrl(existingProfile.avatar_url);
-              const mirroredAvatarUrl = needsMirror ? await resolveAndMaybeMirrorAvatar(true) : null;
+              const mirroredAvatarUrl = needsMirror
+                  ? await resolveAndMaybeMirrorAvatar(true, existingProfile.arena_avatar_url)
+                  : null;
               const needsAvatarHeal =
                   needsMirror &&
                   mirroredAvatarUrl &&
