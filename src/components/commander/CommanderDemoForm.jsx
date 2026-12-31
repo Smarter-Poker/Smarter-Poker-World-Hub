@@ -107,7 +107,7 @@ export default function CommanderDemoForm({ preview = null }) {
             {` We Will Contact You At ${saved.contact}.`}
           </p>
           <div className={styles.actions}>
-            <a href="/commander/demo" className={styles.primary}>Look Around The Sample Room</a>
+            <a href="https://commander.smarter.poker/commander/demo" className={styles.primary}>Look Around The Sample Room</a>
           </div>
         </div>
       ) : (
