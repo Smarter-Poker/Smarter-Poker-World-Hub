@@ -2,6 +2,7 @@ import { cashRoomView } from '../../lib/poker-near-me/cashGameView.mjs';
 import { formatDriveTime } from '../../lib/poker-near-me/constants.mjs';
 import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { escapeHtml, getOpenStatus } from './pnm-utils.js';
 import { openNativeMaps } from '../../utils/openNativeMaps.js';
 import { cashGameCountLabel, isModeledCashGameData } from '../../lib/poker-near-me/liveCashGameData.js';
@@ -153,9 +154,9 @@ export function truncatePokerMapLabel(name, maxLength = 22) {
 
 function venueLogo(venue) {
   // A tour badge, profile photograph or platform crest never identifies a room.
-  const host = safeImageUrl(venue?.host_venue_logo_url);
+  const host = roomLogo(venue?.host_venue_logo_url);
   if (venue?.tour_code || venue?.venue_type === 'tour_stop' || venue?.venue_type === 'poker_tour') return host || '';
-  return host || safeImageUrl(venue?.logo_url) || '';
+  return host || roomLogo(venue?.logo_url);
 }
 
 function identityImage(logo, marker = false) {
@@ -224,7 +225,7 @@ export function createPokerClusterIcon(L, cluster, options = {}) {
   const logos = new Set();
   if (count <= 24) {
     for (const marker of cluster.getAllChildMarkers?.() || []) {
-      const logo = safeImageUrl(marker.options?.roomLogo);
+      const logo = roomLogo(marker.options?.roomLogo, 64);
       if (logo) logos.add(logo);
       if (logos.size === 2) break;
     }

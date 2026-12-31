@@ -280,7 +280,7 @@ test('PokerIdentityMark shows only guarded artwork and hides failed images', () 
   assert.match(src, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
   assert.match(src, /onError=\{\(\) => setImageFailed\(true\)\}/);
   assert.match(src, /if \(!showImage\) return null;/);
-  assert.match(src, /safeImageUrl\(src\)/);
+  assert.match(src, /roomLogo\(src,/);
   assert.doesNotMatch(src, /pnm-identity-mark__halo|initials|smarter-poker-crest/);
   const css = read(CSS_PATH);
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');

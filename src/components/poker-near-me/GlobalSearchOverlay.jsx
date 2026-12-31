@@ -1,6 +1,7 @@
 import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { localTours, localEvents, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 /**
  * GlobalSearchOverlay.jsx — v3
  *
@@ -608,7 +609,7 @@ function LogoHolder({ src, icon, text, size = 'result' }) {
   if (!src || failed) return null;
   return (
     <span className={`gso-holder gso-holder--${size}`} aria-hidden="true">
-      <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      <img src={roomLogo(src)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
     </span>
   );
 }

@@ -5,6 +5,7 @@
  * Fetches venue data from /api/poker/venues?id=X
  */
 
+import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
@@ -3012,7 +3013,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     /* getVenueLogoUrl prefers the mirrored venue-logos bucket copy.
                        Reading profile_photo_url first, as this did, hotlinked the
                        casino's own server even for venues we had already mirrored. */
-                    src={getVenueLogoUrl(venue)}
+                    src={roomLogo(getVenueLogoUrl(venue), 256)}
                     name={venue.name}
                     size={56}
                     className="venue-profile-identity"

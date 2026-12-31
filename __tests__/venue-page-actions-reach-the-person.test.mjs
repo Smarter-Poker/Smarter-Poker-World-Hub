@@ -89,7 +89,7 @@ test('the venue hero uses the mirrored logo, not the casino server', () => {
     // Reading profile_photo_url first hotlinked the casino even for venues
     // already mirrored into the venue-logos bucket, which is also what trips
     // img-src and blocks CSP enforcement.
-    assert.match(VENUE, /src=\{getVenueLogoUrl\(venue\)\}/, 'the hero must use the shared resolver');
+    assert.match(VENUE, /src=\{roomLogo\(getVenueLogoUrl\(venue\), 256\)\}/, 'the hero must use the shared resolver');
     assert.match(VENUE, /import \{ getVenueLogoUrl \}/, 'and import it');
     assert.doesNotMatch(
         VENUE,
