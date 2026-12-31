@@ -15,7 +15,7 @@ const FEED_ITEMS = [
     title: 'Smarter.Poker Home Games Directory By State And City',
     link: `${SITE}/hub/home-games/in`,
     guid: 'sp-home-games-by-state',
-    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players With Zero Rake.',
+    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players.',
   },
   {
     title: 'Club Commander Home Game & League Software ($49/Mo After $1 First Month)',

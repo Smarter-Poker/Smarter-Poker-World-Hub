@@ -61,3 +61,86 @@ export function homeGameDescription(v) {
   }
   return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text;
 }
+
+export const GAME_TYPE_LABELS = {
+  nlh: "No-Limit Hold'em",
+  nlhe: "No-Limit Hold'em",
+  plo: 'Pot-Limit Omaha',
+  plo4: 'PLO',
+  plo5: '5-Card PLO',
+  plo8: 'PLO Hi-Lo',
+  mixed: 'Mixed Games',
+  limit: "Limit Hold'em",
+  short_deck: 'Short Deck',
+};
+
+export const FREQUENCY_LABELS = {
+  weekly: 'Weekly',
+  biweekly: 'Every 2 Weeks',
+  monthly: 'Monthly',
+  irregular: 'Irregular',
+  daily: 'Daily',
+};
+
+const title = (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+
+/** "monday,friday" as "Monday, Friday". */
+export const daysLabel = (days) => clean(days).split(',').map((day) => day.trim()).filter(Boolean).map(title).join(', ');
+
+/** Every cash game the host lists, or the one default game; empty when none is known. */
+export function listedGames(group) {
+  const tables = Array.isArray(group?.settings?.tables) ? group.settings.tables : [];
+  const rows = tables.length ? tables : [{ game_type: group?.default_game_type, stakes: group?.default_stakes }];
+  return [...new Set(rows.map(({ game_type: type, stakes }) => [
+    GAME_TYPE_LABELS[clean(type).toLowerCase()] || clean(type).toUpperCase(), clean(stakes),
+  ].filter(Boolean).join(' ')).filter(Boolean))];
+}
+
+/** The buy-in range the host typed, or ''. */
+export function buyInLabel(group) {
+  const [min, max] = [Number(group?.typical_buyin_min) || 0, Number(group?.typical_buyin_max) || 0];
+  if (min && max) return min === max ? `$${min}` : `$${min} - $${max}`;
+  return min ? `$${min}+` : max ? `Up To $${max}` : '';
+}
+
+/** The host's own schedule line, else frequency, days and start time as far as they are known. */
+export function scheduleLabel(group) {
+  const own = clean(group?.settings?.schedule_summary);
+  if (own) return own;
+  const time = /^([01]?\d|2[0-3]):([0-5]\d)/.exec(clean(group?.typical_time));
+  const frequency = clean(group?.frequency);
+  return [FREQUENCY_LABELS[frequency] || (frequency && title(frequency)), daysLabel(group?.typical_day),
+    time && `${Number(time[1]) % 12 || 12}:${time[2]} ${Number(time[1]) < 12 ? 'AM' : 'PM'}`].filter(Boolean).join(' · ');
+}
+
+/**
+ * The questions a listing page answers, on the page and in its FAQPage markup.
+ * They named only the default game of a host who lists three (2026-12-30). Each
+ * answer uses only what the host listed; a fact nobody gave has no question.
+ */
+export function homeGameFaqs({ name, place, group }) {
+  const games = listedGames(group);
+  const tournaments = (group?.settings?.tournaments || []).map((row) => clean(row?.name)).filter(Boolean);
+  const schedule = scheduleLabel(group);
+  const buyIn = buyInLabel(group);
+  const offered = [games.length && `Cash Games: ${games.join(', ')}.`, tournaments.length && `Tournaments: ${tournaments.join(', ')}.`]
+    .filter(Boolean).join(' ');
+  return [
+    offered && {
+      question: `What Poker Games And Stakes Are Played At ${name}?`,
+      answer: `The Host Of ${name}${place ? ` In ${place}` : ''} Lists These Games. ${offered} Confirm What Is Running With The Host.`,
+    },
+    schedule && {
+      question: `When Does ${name} Play?`,
+      answer: `The Usual Schedule Is ${sentence(schedule)} Check The Upcoming Games On This Page For Confirmed Dates.`,
+    },
+    buyIn && {
+      question: `What Is The Buy-In At ${name}?`,
+      answer: `The Host Lists A Typical Cash Buy-In Of ${buyIn}. Confirm The Amount For Your Game With The Host.`,
+    },
+    {
+      question: `How Do I Request A Seat At ${name}?`,
+      answer: 'Sign In To Your Free Smarter.Poker Account And Use The Request Seat Or Follow Controls On This Page. Hosts Review Seat Requests Directly And Share Confirmed Table Details With Approved Players.',
+    },
+  ].filter(Boolean);
+}

@@ -108,7 +108,7 @@ test('Phase 5: waitlist ranking, no-show grace, fair multi-table move, clone dra
 
   const html = buildPrintableKitHtml({ groupName: 'Midway Club', slug: 'the-midway-club', stakes: '$1/$2' });
   assert.ok(html.includes('https://smarter.poker/hg/the-midway-club'));
-  assert.ok(html.includes('Zero-Rake Social Home Game'));
+  assert.doesNotMatch(html, /rake/i, 'a printed kit never makes a claim the host did not');
   assert.equal(tPhase5('Acknowledge House Rules', 'es'), 'Aceptar Reglas De La Casa');
   assert.equal(tPhase5('Acknowledge House Rules', 'pt'), 'Aceitar Regras Da Casa');
 });

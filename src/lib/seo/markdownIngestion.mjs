@@ -1889,7 +1889,7 @@ export function renderIntentPageMarkdown({
  */
 export function renderHomeGamesDirectoryMarkdown({
   title = 'Local Poker Home Games Directory',
-  description = 'Find verified private and public poker home games across the United States.',
+  description = 'Find publicly listed poker home games across the United States.',
   canonicalUrl = 'https://smarter.poker/hub/home-games/in',
   states = [],
   cities = [],

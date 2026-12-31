@@ -458,7 +458,7 @@ export default function HomeGamesByState({
   const stateFaqs = [
     {
       question: `How Do I Find A Private Poker Home Game In ${stateName}?`,
-      answer: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Verified Host.`,
+      answer: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Host.`,
     },
     {
       question: `Are Host Residential Addresses In ${stateName} Kept Private?`,
@@ -580,7 +580,7 @@ export default function HomeGamesByState({
                   name: `How Do I Find A Private Poker Home Game In ${stateName}?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Verified Host.`,
+                    text: `Browse The Publicly Listed Poker Home Games In ${stateName} Above, Select Any Local Club Card To View Its Stakes And Schedule, And Submit An RSVP Seat Request Directly To The Host.`,
                   },
                 },
                 {
@@ -650,7 +650,7 @@ export default function HomeGamesByState({
               data-testid="state-home-games-direct-answer"
               className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
             >
-              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Verified, Zero-Rake Social Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
@@ -820,7 +820,7 @@ export default function HomeGamesByState({
             canonicalPath={`/hub/home-games/in/${stateSlug}`}
             title={`Poker Home Games In ${stateName}`}
             slug={`state-${stateSlug}`}
-            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
           />
         </div>
       </main>
