@@ -3829,6 +3829,24 @@
       "sha256": "ee713060dbaafda4612fd0003ef969224eff0715cd79e0c409b633bc81271cdc",
       "installedVersion": "20261231054000",
       "installedName": "poker_growth_closing_yield_phase16"
+    },
+    {
+      "path": "supabase/migrations/20261231101700_pnm_tournament_reminders.sql",
+      "sha256": "98f752d423df244920211744b0c162971028792f887c9df080ae25de12248697",
+      "installedVersion": "20261231101643",
+      "installedName": "pnm_tournament_reminders"
+    },
+    {
+      "path": "supabase/migrations/20261231102500_pnm_verified_directory.sql",
+      "sha256": "3449f40dae701dc7ea56c202865596c06aca54fb605ad2f8a2e825166e58213f",
+      "installedVersion": "20261231102012",
+      "installedName": "pnm_verified_directory"
+    },
+    {
+      "path": "supabase/migrations/20261231103000_pnm_reminder_says_the_price_once.sql",
+      "sha256": "79802e7ece219df1cee89be751dd5609b9ad6d9c433d3a874e882d4fc32cafbd",
+      "installedVersion": "20261231102123",
+      "installedName": "pnm_reminder_says_the_price_once"
     }
   ]
 }
