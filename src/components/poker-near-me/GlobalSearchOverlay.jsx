@@ -605,7 +605,7 @@ function LogoHolder({ src, icon, text, size = 'result' }) {
   const [failed, setFailed] = useState(false);
   // Guarded here so a caller cannot forget: the tour result used to hand this
   // tour.logo_url raw while its two siblings in this file guarded theirs.
-  src = roomLogo(src);
+  src = roomLogo(safeImageUrl(src));
   if (!src || failed) return null;
   return (
     <span className={`gso-holder gso-holder--${size}`} aria-hidden="true">

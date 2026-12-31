@@ -11,7 +11,7 @@ export default function PokerIdentityMark({
   priority = false,
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const safeSrc = roomLogo(src, size > 44 ? 256 : 128);
+  const safeSrc = safeImageUrl(roomLogo(src, size > 44 ? 256 : 128)) || '';
   const showImage = Boolean(safeSrc) && !imageFailed;
 
   if (!showImage) return null;
