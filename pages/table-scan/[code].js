@@ -244,13 +244,13 @@ export default function TableScanCheckInPage(props) {
   const seatsRemaining = Math.max(0, Number.isFinite(Number(initialTable?.seatsRemaining)) ? Number(initialTable.seatsRemaining) : maxSeats - confirmedCount);
   const titleBase = initialTable?.title || 'Live Poker Night';
   const seatStatusUnfurl = seatsRemaining > 0
-    ? `${seatsRemaining} Of ${maxSeats} Seats Open Tonight — Claim Your Seat`
-    : `Table Full (${confirmedCount}/${maxSeats}) — Join Live Waitlist`;
+    ? `${seatsRemaining} Of ${maxSeats} Seats Open Tonight - Claim Your Seat`
+    : `Table Full (${confirmedCount}/${maxSeats}) - Join Live Waitlist`;
 
   const ogTitle = `${titleBase} · ${seatStatusUnfurl} | Smarter.Poker`;
   const ogDescription = seatsRemaining > 0
     ? `${seatStatusUnfurl} (${confirmedCount} Of ${maxSeats} Confirmed). Claim Your Seat, View Table & Seat Assignment, And Open Live Pocket Blind Clock.`
-    : `${seatStatusUnfurl}. All ${maxSeats} Seats Claimed — Join Automatic Waitlist Promotion And Open Live Pocket Blind Clock.`;
+    : `${seatStatusUnfurl}. All ${maxSeats} Seats Claimed - Join Automatic Waitlist Promotion And Open Live Pocket Blind Clock.`;
   const ogImageUrl = `https://smarter.poker/api/og/table-invite?code=${encodeURIComponent(
     initialCode
   )}&title=${encodeURIComponent(titleBase)}&taken=${confirmedCount}&max=${maxSeats}`;
