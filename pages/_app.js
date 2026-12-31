@@ -153,6 +153,7 @@ import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
+import usePresenceLocation from '../src/hooks/usePresenceLocation';
 import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkContext';
 import { PushProvider } from '../src/contexts/PushContext';
 import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContext';
@@ -1008,6 +1009,9 @@ function EasterEggWatcher() {
 function PresenceHeartbeat() {
   const { user } = useAvatar();
   usePresenceHeartbeat(user?.id || null);
+  // Where they are, for their club's Player Management (2026-12-31).
+  // @see src/lib/presenceLocation.mjs
+  usePresenceLocation(user?.id || null);
   return null;
 }
 
