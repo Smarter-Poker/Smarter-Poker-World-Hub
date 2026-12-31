@@ -1212,7 +1212,7 @@ export default function VerifyPhonePage() {
                                 Phone Already Verified On Your Existing Account
                             </h2>
                             <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.55, color: '#e2e8f0' }}>
-                                {`This phone number (${formattedPhone}) is already verified on your existing account${handlePart} — along with any chips or Diamonds on it.`}
+                                {`This phone number (${formattedPhone}) is already verified on your existing account${handlePart} - along with any chips or Diamonds on it.`}
                             </p>
                             <div
                                 data-testid="verify-phone-account-recovery-hint"

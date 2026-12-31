@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1013,
-  "liveVerifiedTableCount": 1013,
+  "tableCount": 1016,
+  "liveVerifiedTableCount": 1016,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -391,6 +391,18 @@
         "weekly_rake_generated"
       ]
     },
+    "anti_cheat_device_sightings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "device_id",
+        "first_seen",
+        "hits",
+        "ip",
+        "last_seen",
+        "user_agent",
+        "user_id"
+      ]
+    },
     "anti_cheat_events": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -534,6 +546,13 @@
         "opponent_id",
         "result",
         "score",
+        "user_id"
+      ]
+    },
+    "arena_phone_bindings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "phone_hash",
         "user_id"
       ]
     },
@@ -1946,6 +1965,14 @@
         "identity_kind",
         "operation_id",
         "user_id"
+      ]
+    },
+    "ca_signup_promo_verified_phones": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "phone_hash",
+        "user_id",
+        "verified_at"
       ]
     },
     "ca_supply_snapshots": {
@@ -6668,6 +6695,17 @@
         "vertical"
       ]
     },
+    "growth_mx_domain_cache": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "checked_at",
+        "domain",
+        "expires_at",
+        "mx_reason",
+        "mx_valid",
+        "primary_exchange"
+      ]
+    },
     "growth_social_leads": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9841,6 +9879,14 @@
         "search_count",
         "state",
         "surface"
+      ]
+    },
+    "pnm_tournament_reminders": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "tournament_id",
+        "user_id"
       ]
     },
     "pnm_venue_corrections": {
@@ -18262,25 +18308,6 @@
         "surface",
         "verification_status",
         "video_id"
-      ]
-    },
-    "growth_mx_domain_cache": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "checked_at",
-        "domain",
-        "expires_at",
-        "mx_reason",
-        "mx_valid",
-        "primary_exchange"
-      ]
-    },
-    "pnm_tournament_reminders": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "created_at",
-        "tournament_id",
-        "user_id"
       ]
     }
   }
