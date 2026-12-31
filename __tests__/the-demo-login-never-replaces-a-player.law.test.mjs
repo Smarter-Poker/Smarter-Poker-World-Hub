@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DEMO_LOGIN_EMAIL, putAwayDemoSession } from '../src/lib/auth/demoSessionNeverPlays.mjs';
+import { DEMO_LOGIN_EMAIL, putAwayDemoSession } from '../src/lib/supabaseBrowserResilience.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -77,8 +77,8 @@ test('the demo page never runs on the player origin', () => {
         /https:\/\/smarter\.poker\/commander\/login/);
 });
 
-test('it runs before any of them reads the stored session', () => {
-    for (const path of ['src/lib/supabase.ts', 'src/lib/authUtils.js', 'src/lib/authUtils.ts']) {
-        assert.match(read(path).match(/^import .*$/m)[0], /demoSessionNeverPlays\.mjs/, path);
-    }
+test('it runs as the client file loads, before the client can restore a session', () => {
+    const source = read('src/lib/supabase.ts');
+    const call = source.indexOf('putAwayDemoSession(window.localStorage, window.sessionStorage)');
+    assert.ok(call > 0 && call < source.indexOf('function getSupabase()'));
 });

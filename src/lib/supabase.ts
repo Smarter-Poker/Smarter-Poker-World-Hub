@@ -8,8 +8,6 @@
    Storage Key: 'smarter-poker-auth'
    ═══════════════════════════════════════════════════════════════════════════ */
 
-// First: puts away the Commander demo login before the client restores it.
-import './auth/demoSessionNeverPlays.mjs';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';
@@ -19,6 +17,7 @@ import {
    REQUEST_TOKEN_MARGIN_MS,
    attachLockFreeAccessToken,
    createWakeupResilientFetch,
+   putAwayDemoSession,
 } from './supabaseBrowserResilience.mjs';
 
 // CRITICAL: .trim() removes trailing newlines/whitespace that cause connection issues
@@ -49,6 +48,15 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // Minimal logging
 if (typeof window !== 'undefined' && supabaseUrl) {
    console.log('[Supabase] Init:', supabaseUrl.substring(8, 30) + '...');
+}
+
+// Before any session is read: the Commander demo login is never a player.
+if (typeof window !== 'undefined') {
+   try {
+      putAwayDemoSession(window.localStorage, window.sessionStorage);
+   } catch (_) {
+      /* storage blocked: there is no stored login to put away */
+   }
 }
 
 let _supabase: any = null;

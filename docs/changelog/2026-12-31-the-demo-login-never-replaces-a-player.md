@@ -11,7 +11,7 @@ overwrote the player's, and /hub then showed "Marcus Sterling", Not VIP.
 **Fix**
 - `/commander/demo` redirects to `commander.smarter.poker`, keeping its query. Storage
   there is separate. Every existing link and emailed address still works.
-- `src/lib/auth/demoSessionNeverPlays.mjs` removes a demo login already sitting on this
+- `putAwayDemoSession` (`src/lib/supabaseBrowserResilience.mjs`) removes a demo login already sitting on this
   origin, before the client restores it. Other accounts are untouched.
 - The sample-login card opens the Commander origin's sign-in page.
 
