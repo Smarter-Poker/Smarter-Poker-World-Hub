@@ -29,7 +29,7 @@ function fixture({ games = [], privateGroup = true, active = true, member = null
     social_page_posts: [{ id: 'private-post', page_id: 'home-page' }, { id: 'public-post', page_id: 'public-page' }],
     social_pages: [{ id: 'home-page', page_type: generic ? 'club' : 'home_game', linked_entity_type: generic ? 'club' : 'home_group', linked_entity_id: 'group', is_public: listed, home_listing: { paused } }, { id: 'public-page', page_type: 'club' }],
     commander_home_games: games,
-    commander_home_groups: [{ id: 'group', owner_id: 'host', is_active: active, is_private: privateGroup }],
+    commander_home_groups: [{ id: 'group', owner_id: 'host', is_active: active, is_private: privateGroup, inactivity_hidden_sent_at: null }],
     commander_home_members: member ? [{ group_id: 'group', user_id: 'viewer', status: member, banned_at: bannedAt, role: 'member' }] : [],
     social_page_post_comments: [{ id: 'secret-comment', post_id: 'private-post', user_id: 'viewer', content: 'Protected comment' }],
   };
@@ -186,7 +186,7 @@ test('actual venue UUID branch withholds private/unlisted groups and projects el
     [true, true, 404], [false, false, 404], [false, true, 200], [false, null, 404],
     [false, true, 404, true], [false, true, 404, false, true],
   ]) {
-    const group = { id: 'group', created_at: stale ? '2001-01-01' : new Date().toISOString(), is_active: true, is_private: isPrivate, settings: { full_address: 'Secret', tables: [{ game_type: 'NLH', stakes: '1/2' }] } };
+    const group = { id: 'group', inactivity_hidden_sent_at: stale ? '2026-12-01' : null, is_active: true, is_private: isPrivate, settings: { full_address: 'Secret', tables: [{ game_type: 'NLH', stakes: '1/2' }] } };
     const sb = { from(table) {
       const filters = [];
       const rows = table === 'commander_home_groups' ? [group] : [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: 'group', is_public: listed, home_listing: { paused } }];
@@ -217,7 +217,7 @@ const NATIVE_POST_ID = '00000000-0000-4000-8000-000000000003';
 async function publicNativePosts({ expired = false, paused = false, privateGroup = false, active = true, listed = true, groupError = null, pageError = null, postError = null, offset = 0, limit = 20 } = {}) {
   const reads = [];
   const rows = {
-    commander_home_groups: [{ id: GROUP_ID, club_code: 'SHARE', created_at: expired ? '2000-01-01' : new Date().toISOString(), is_active: active, is_private: privateGroup }],
+    commander_home_groups: [{ id: GROUP_ID, club_code: 'SHARE', is_active: active, is_private: privateGroup, inactivity_hidden_sent_at: expired ? '2026-12-01' : null }],
     social_pages: [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: GROUP_ID, is_public: listed, home_listing: { paused } }],
     commander_home_posts: [
       { id: 'visible', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: false,
@@ -323,7 +323,7 @@ function moderationFixture({ memberStatus = 'approved', role = 'co_host', foreig
   const report = { id: REPORT_ID, reported_type: 'post', reported_id: NATIVE_POST_ID, status: 'pending', content_author_id: 'writer', reason_category: severity };
   const post = { id: NATIVE_POST_ID, group_id: foreign ? 'foreign-group' : GROUP_ID, is_hidden: hidden };
   const tables = {
-    commander_home_groups: [{ id: GROUP_ID, owner_id: 'host', is_active: true, is_private: true }],
+    commander_home_groups: [{ id: GROUP_ID, owner_id: 'host', is_active: true, is_private: true, inactivity_hidden_sent_at: null }],
     commander_home_members: [{ group_id: GROUP_ID, user_id: 'member', role, status: memberStatus }],
     commander_home_content_reports: [report], commander_home_posts: [post],
   };
@@ -470,7 +470,7 @@ function loadNativeReader({ privateGroup = false, listed = true, active = true, 
   const reads = [];
   const tables = {
     social_pages: [{ page_type: 'home_game', linked_entity_id: GROUP_ID, is_public: listed }],
-    commander_home_groups: [{ id: GROUP_ID, owner_id: 'host', is_active: active, is_private: privateGroup }],
+    commander_home_groups: [{ id: GROUP_ID, owner_id: 'host', is_active: active, is_private: privateGroup, inactivity_hidden_sent_at: null }],
     commander_home_members: member ? [{ group_id: GROUP_ID, user_id: userId, role: 'member', status: member }] : [],
     commander_home_posts: [
       { id: 'public', group_id: GROUP_ID, is_published: true, is_hidden: false, visible_to: 'public' },

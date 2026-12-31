@@ -107,10 +107,7 @@ let _venueByIdMap = null;
 //  /api/poker/daily-tournaments.js).
 //
 //  APPLIES THE PHASE 18 AUTO-HIDE FILTER
-//    Public + is_active + NOT stale (45 days):
-//      last_activity_at      >= NOW() - 45 days     OR
-//      created_at            >= NOW() - 45 days     OR   (new-group grace)
-//      visibility_override_until > NOW()                  (host override)
+//    Public + is_active + not hidden for inactivity (isGroupPubliclyVisible)
 //
 //  Home groups are returned under a TOP-LEVEL `home_groups` key on the
 //  response envelope, separate from `data`. Two reasons:
@@ -126,8 +123,6 @@ let _venueByIdMap = null;
 //  iterate both arrays and distinguish by type.
 // ══════════════════════════════════════════════════════════════════════
 
-const HOME_GROUP_INACTIVITY_DAYS = 45;
-
 async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, effectiveType }) {
     // When the caller specifically filters to a non-home-game venue type
     // (e.g. ?type=casino), we skip the home-group fetch entirely.
@@ -136,11 +131,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
     }
 
     const sb = getSupabase();
-
-    const inactivityCutoffIso = new Date(
-        Date.now() - HOME_GROUP_INACTIVITY_DAYS * 24 * 60 * 60 * 1000
-    ).toISOString();
-    const nowIso = new Date().toISOString();
 
     let q = sb
         .from('commander_home_groups')
@@ -167,18 +157,11 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             cover_photo_url,
             created_at,
             last_activity_at,
-            visibility_override_until,
             settings
         `)
         .eq('is_active', true)
-        .eq('is_private', false);
-
-    // Phase 18 — 45-day auto-hide filter (OR clause)
-    q = q.or(
-        `last_activity_at.gte.${inactivityCutoffIso},` +
-        `created_at.gte.${inactivityCutoffIso},` +
-        `visibility_override_until.gt.${nowIso}`
-    );
+        .eq('is_private', false)
+        .is('inactivity_hidden_sent_at', null);
 
     // Filter: state
     if (state) {
@@ -747,7 +730,7 @@ export default async function handler(req, res) {
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
                       member_count, games_hosted, is_active, is_private, settings, timezone,
-                      created_at, last_activity_at, visibility_override_until
+                      created_at, inactivity_hidden_sent_at
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
                       res.setHeader('Cache-Control', 'no-store');

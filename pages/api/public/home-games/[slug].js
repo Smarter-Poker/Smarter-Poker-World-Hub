@@ -86,7 +86,7 @@ export default async function handler(req, res) {
         typical_day, typical_time, frequency, member_count, games_hosted,
         cover_photo_url, profile_photo_url, club_code, owner_id,
         contact_phone, website_url,
-        created_at, updated_at, last_activity_at, visibility_override_until, settings,
+        created_at, updated_at, last_activity_at, inactivity_hidden_sent_at, settings,
         profiles:owner_id (id, display_name, avatar_url)
       `
       )

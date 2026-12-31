@@ -106,7 +106,9 @@ test('my poker nights and the lineup', async ({ browser, baseURL }) => {
   await page.getByRole('button', { name: called('Ticket And Check-In') }).click();
   await expect(lineup(page).getByRole('group', { name: /^Table 1 Seats/i })).toBeVisible();
   await noSidewaysScroll(page, 'the lineup map');
-  await buttons(lineup(page), ['Refresh', 'Compact Seat List', 'Check In', 'Running Late', 'Not Coming', 'Manage My Seat'], 'the lineup');
+  await buttons(lineup(page), ['Refresh', 'Compact Seat List', 'Running Late', 'Not Coming', 'Manage My Seat'], 'the lineup');
+  // The game is two days away, so I'm Here is not offered yet.
+  await expect(lineup(page).getByText('Check In Opens Two Hours Before The Game.')).toBeVisible();
   // Every chair is whole and can be tapped, all the way around the table.
   const chairs = lineup(page).getByRole('group', { name: /^Table 1 Seats/i }).getByRole('button');
   await expect(chairs).toHaveCount(room.capacity);

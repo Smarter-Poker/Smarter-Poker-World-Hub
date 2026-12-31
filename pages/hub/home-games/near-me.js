@@ -169,7 +169,7 @@ export async function getServerSideProps({ res }) {
     const groupIds = pageResult.rows.map((p) => p.linked_entity_id).filter(Boolean);
     const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) return failEmpty();
     const groupMap = Object.fromEntries(groupResult.rows.map((g) => [String(g.id), g]));

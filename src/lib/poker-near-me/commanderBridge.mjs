@@ -22,6 +22,7 @@ import {
 } from '../social/clubLiveSnapshot.mjs';
 import { parseCanonicalCashGame } from './gameTaxonomy.mjs';
 import { LIVE_FLOOR_FRESH_MS, liveCashTables } from '../social/clubLiveSnapshot.mjs';
+import { isGroupPubliclyVisible } from '../home-games/locationUtils.js';
 import { publicLocationFilter } from '../home-games/memberPrivacy.mjs';
 import { homeListingHidden, publicHomeGameSettings } from '../home-games/publicVenueProjection.mjs';
 import { isListedRoom } from './listedRooms.mjs';
@@ -318,7 +319,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
       ? runBridgeQuery(() =>
           supabase
             .from('commander_home_groups')
-            .select('id, name, city, state, latitude, longitude, default_game_type, default_stakes, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+            .select('id, name, city, state, latitude, longitude, default_game_type, default_stakes, is_active, is_private, inactivity_hidden_sent_at')
             // in-list: bounded to 100 public home groups
             .in('id', homeGroupIds.slice(0, 100))
             .eq('is_active', true)
@@ -510,8 +511,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     }
   }
 
-  // Public upcoming/live Commander home games (address-redacted, 45-day active, public social page)
-  const inactivityCutoffMs = nowMs - 45 * 24 * 60 * 60 * 1000;
+  // Public upcoming/live Commander home games (address-redacted, listed group, public social page)
   // A failed or truncated visibility read must never look like an unlinked group.
   const complete = Array.isArray(homeGroupSocialPages) && homeGroupSocialPages.length <= 100;
   if (!complete) markDegraded();
@@ -521,17 +521,8 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   }
   const groupById = new Map();
   for (const g of complete ? homeGroupRows || [] : []) {
-    if (!g || g.is_private || !g.is_active) continue;
+    if (!g || g.is_private || !g.is_active || !isGroupPubliclyVisible(g)) continue;
     if (hiddenHomeGroupIds.has(String(g.id))) continue;
-    const hasActivityMeta = Boolean(g.last_activity_at || g.created_at || g.visibility_override_until);
-    if (hasActivityMeta) {
-      const lastActMs = g.last_activity_at ? Date.parse(g.last_activity_at) : 0;
-      const createdMs = g.created_at ? Date.parse(g.created_at) : 0;
-      const overrideMs = g.visibility_override_until ? Date.parse(g.visibility_override_until) : 0;
-      if (!(lastActMs >= inactivityCutoffMs || createdMs >= inactivityCutoffMs || overrideMs > nowMs)) {
-        continue;
-      }
-    }
     groupById.set(String(g.id), g);
   }
   const homeGameVenues = [];

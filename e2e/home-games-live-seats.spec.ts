@@ -125,7 +125,7 @@ test('a player offline sees the honest state, queues nothing, and recovers the l
   await expect(lineup(ana).getByText(/^Last Verified At .* Table 1 · Seat 2\. May Have Changed\.$/)).toBeVisible();
   // Nothing that could be tapped into a queue, and nothing in one.
   await expect(lineup(ana).getByRole('group', { name: /^Table 1 Seats/i })).toHaveCount(0);
-  for (const name of ['Coming', 'Not Coming', 'Check In', 'Running Late']) await expect(lineup(ana).getByRole('button', { name: called(name) })).toHaveCount(0);
+  for (const name of ['Coming', 'Not Coming', 'I’m Here', 'Running Late']) await expect(lineup(ana).getByRole('button', { name: called(name) })).toHaveCount(0);
   await expect(lineup(ana).getByText('Working From This Phone', { exact: false })).toHaveCount(0);
   expect(await ana.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('hg-offline')))).toEqual([]);
 

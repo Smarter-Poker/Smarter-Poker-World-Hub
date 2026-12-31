@@ -42,7 +42,7 @@ const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().s
 const HOST = 'host'; const ANN = 'ann'; const BOB = 'bob';
 function world({ blocked = [], failBlocks = false, fail = [], settings = null, privateGroup = false, paused = false, reviews = [], games = [], rsvps = [], tables = [] } = {}) {
   const group = { id: 'g1', owner_id: HOST, name: 'Friday Game', is_active: true, is_private: privateGroup, city: 'Joliet', state: 'IL',
-    timezone: 'America/Chicago', member_count: 5, settings, created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(),
+    timezone: 'America/Chicago', member_count: 5, settings, created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), inactivity_hidden_sent_at: null,
     profiles: { id: HOST, display_name: 'Lee' } };
   const rows = {
     commander_home_groups: [group],
@@ -65,7 +65,7 @@ function world({ blocked = [], failBlocks = false, fail = [], settings = null, p
       return { data: window ? found.slice(window[0], window[1] + 1) : found, error: null };
     };
     const query = {
-      select: () => query, order: () => query, or: () => query, ilike: () => query, limit: () => query, filter: () => query,
+      select: () => query, order: () => query, or: () => query, is: () => query, ilike: () => query, limit: () => query, filter: () => query,
       eq(key, value) { if (!key.includes('.')) filters.push((row) => row[key] === value); return query; },
       in(key, values) { assert.ok(values.length <= 100, 'bounded list'); filters.push((row) => values.includes(row[key])); return query; },
       gte(key, value) { if (key === 'scheduled_date') filters.push((row) => row[key] >= value); return query; },

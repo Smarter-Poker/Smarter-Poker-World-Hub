@@ -78,7 +78,7 @@ export async function getServerSideProps({ req, res, query }) {
   const groupIds = pages.map(p => p.linked_entity_id).filter(Boolean);
   const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
   if (groupResult.error || !groupResult.complete) {
     console.warn('[home-games/in] group fetch failed:', groupResult.error?.message || 'incomplete response');

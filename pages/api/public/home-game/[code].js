@@ -92,7 +92,7 @@ export default async function handler(req, res) {
           frequency,
           member_count,
           games_hosted,
-          created_at, last_activity_at, visibility_override_until,
+          created_at, last_activity_at, inactivity_hidden_sent_at,
           owner:owner_id (
             id,
             display_name,

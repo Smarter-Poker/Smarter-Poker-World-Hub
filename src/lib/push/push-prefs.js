@@ -58,6 +58,11 @@ export const PUSH_TYPES = [
     { key: 'home_group_friend_joined', group: 'Home Games', label: 'Friends Joining', desc: 'A friend joins a group you are in' },
     { key: 'home_group_request', group: 'Home Games', label: 'Membership Requests', desc: 'Join requests and approvals' },
 
+    // Host loop (2026-12-30). The database checks these before it writes the row
+    // (smarter_private.hg_notice), so off means never received.
+    { key: 'home_game_review', group: 'Home Games', label: 'Game Reviews', desc: 'One request to review a game you were checked in to' },
+    { key: 'home_host_tips', group: 'Home Games', label: 'Hosting Opportunities', desc: 'Players near you want a game, or you are ready to host one' },
+
     // -- Poker and Clubs ------------------------------------------------------
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
@@ -154,6 +159,9 @@ const EVENT_ALIASES = {
     home_group_hidden: 'home_group_request',
     home_group_stale_warning: 'home_group_request',
     home_badges_earned: 'achievement',
+    home_game_review_prompt: 'home_game_review',
+    home_local_demand: 'home_host_tips',
+    home_host_invite: 'home_host_tips',
     // rewards
     venue_claim_approved: 'venue_claim',
     vip_lapse: 'vip',

@@ -6,8 +6,8 @@ export async function homeGameFollowContext(supabase, page, userId, { venue = fa
   if (!isHomeGameSocialPage(page)) return { homeGame: false };
   const { data: group, error } = await supabase.from('commander_home_groups')
     .select(venue
-      ? 'id, owner_id, is_active, is_private, city, state, latitude, longitude, timezone, default_game_type, default_stakes, settings, created_at, last_activity_at, visibility_override_until'
-      : 'id, owner_id, is_active, is_private').eq('id', page.linked_entity_id).maybeSingle();
+      ? 'id, owner_id, is_active, is_private, city, state, latitude, longitude, timezone, default_game_type, default_stakes, settings, inactivity_hidden_sent_at'
+      : 'id, owner_id, is_active, is_private, inactivity_hidden_sent_at').eq('id', page.linked_entity_id).maybeSingle();
   if (error) throw error;
   let member = null;
   if (group && userId && userId !== group.owner_id) {
@@ -22,8 +22,7 @@ export async function homeGameFollowContext(supabase, page, userId, { venue = fa
   return { homeGame: true, active, approved, ownerId: group?.owner_id || null,
     staff: approved && (owner || ['owner', 'admin', 'co_host'].includes(member?.role)),
     ...(venue ? { group } : {}),
-    public: active && !homeListingHidden(page) && group?.is_private === false
-      && (!venue || isGroupPubliclyVisible(group)),
+    public: active && !homeListingHidden(page) && isGroupPubliclyVisible(group),
     denied: ['banned', 'declined'].includes(member?.status),
   };
 }

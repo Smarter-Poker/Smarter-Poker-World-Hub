@@ -722,6 +722,7 @@ export function createWeeklyGamesStore(sb) {
                 .ilike('city', exactEmailPattern(city))
                 .eq('is_active', true)
                 .eq('is_private', false)
+                .is('inactivity_hidden_sent_at', null)
                 .limit(80);
             if (state) groupQuery = groupQuery.eq('state', state);
             const groups = await groupQuery;
@@ -771,6 +772,7 @@ export function createWeeklyGamesStore(sb) {
                 .select('id, name, city, state, latitude, longitude, is_private, is_active, default_stakes, typical_day, typical_time, frequency, club_code')
                 .eq('is_active', true)
                 .eq('is_private', false)
+                .is('inactivity_hidden_sent_at', null)
                 .gte('latitude', box.latMin)
                 .lte('latitude', box.latMax)
                 .gte('longitude', box.lngMin)

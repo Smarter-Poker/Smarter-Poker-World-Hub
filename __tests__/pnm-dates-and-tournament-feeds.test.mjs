@@ -25,6 +25,7 @@ import * as listedRooms from '../src/lib/poker-near-me/listedRooms.mjs';
 import * as publicVenuePrivacy from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
+import { isGroupPubliclyVisible } from '../src/lib/home-games/locationUtils.js';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import * as localDiscovery from '../src/lib/poker-near-me/localDiscovery.mjs';
@@ -188,6 +189,7 @@ function dailyDeps(db) {
     '../../../src/lib/poker-near-me/dailyTournamentData.mjs': dailyTournamentData,
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs': publicVenuePrivacy,
+    '../../../src/lib/home-games/locationUtils.js': { isGroupPubliclyVisible },
     '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
     '../../../src/lib/poker-near-me/localDiscovery.mjs': localDiscovery,
@@ -364,7 +366,7 @@ test('a failed listed-venue read serves nothing rather than unverified rooms', a
 
 test('the events calendar serves no closed room and no date already over at its venue', async () => {
   const linked = {id:'page',linked_entity_type:'home_group',linked_entity_id:'room',is_public:true,slug:'room'};
-  const group = {id:'room',name:'Club',state:'IL',is_active:true,is_private:false,created_at:RECENT,
+  const group = {id:'room',name:'Club',state:'IL',is_active:true,is_private:false,inactivity_hidden_sent_at:null,created_at:RECENT,
     timezone:'America/Chicago',latitude:41.882639,longitude:-87.622879};
   const occurrence = {id:'event',title:'Club Night',group,format:'tournament',status:'confirmed',
     scheduled_date:'2026-12-01',start_time:'19:00:00',game_type:'nlh',buyin_min:30};
@@ -380,6 +382,7 @@ test('the events calendar serves no closed room and no date already over at its 
     '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs': seriesRouteIdentity,
     '../../../src/lib/home-games/geoPrivacy': geoPrivacy,
     '../../../src/lib/home-games/playerSchedule.mjs': playerSchedule,
+    '../../../src/lib/home-games/locationUtils.js': { isGroupPubliclyVisible },
     '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
@@ -519,7 +522,7 @@ test('daily API changes location before pagination and never reuses a national r
 
 test('Home Game tournaments require current publication and keep the exact Commander event across compact and full responses', async () => {
   const group = { id: 'group', name: 'Friday Game', club_code: 'GARAGE', city: 'Chicago', state: 'IL',
-    is_active: true, is_private: false, created_at: RECENT, timezone: 'America/Los_Angeles',
+    is_active: true, is_private: false, inactivity_hidden_sent_at: null, created_at: RECENT, timezone: 'America/Los_Angeles',
     latitude: 41.882639, longitude: -87.622879 };
   const game = { id: 'occurrence', group, format: 'tournament', status: 'confirmed', game_type: 'nlh',
     scheduled_date: '2026-11-29', start_time: '22:00:00', title: 'Sunday Classic', buyin_min: 45 };

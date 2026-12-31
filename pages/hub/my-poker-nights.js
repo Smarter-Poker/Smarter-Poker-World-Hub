@@ -9,6 +9,8 @@ import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import usePokerNights from '../../src/components/home-games/usePokerNights';
 import PlayerSchedule from '../../src/components/home-games/PlayerSchedule';
 import HomeAlertPreferences from '../../src/components/home-games/HomeAlertPreferences';
+import ImHere from '../../src/components/home-games/ImHere';
+import HostYourOwn from '../../src/components/home-games/HostYourOwn';
 import OpenSeatsNearby from '../../src/components/home-games/OpenSeatsNearby';
 import { getLocalDateKey, playerSchedule, keepRegistrations, reviewRegistration, registrationTerms } from '../../src/lib/home-games/playerSchedule.mjs';
 import styles from '../../src/components/home-games/HomeGameLineup.module.css';
@@ -135,6 +137,7 @@ function Schedule({userId}) {
       <p>{next.game_type?.toUpperCase()} {next.stakes} · {next.coming} Coming · {next.friends} {next.friends===1?'Friend':'Friends'} At The Tables</p>
       {next.spot && <p>Table {next.spot.table} · Seat {next.spot.seat}</p>}
       {next.host_id!==userId && <p>Contact The Host Directly For The Address.</p>}
+      {(next.spot || next.my_rsvp==='yes') && <ImHere key={next.id} gameId={next.id} starts={next.start} arrived={next.arrived} blocked={Boolean(offline || stale)} onDone={refresh}/>}
       <div className={styles.groups}>
         <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'table'});}}>View Table</button>
         {next.spot?.status==='reserved' && !next.arrived && <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'eta'});}}>I’m On My Way</button>}
@@ -164,6 +167,7 @@ function Schedule({userId}) {
         {again && <div className={styles.groups}><button type="button" onClick={()=>showGame(again.id)}>Next Game · {again.scheduled_date}</button></div>}
       </article>;}) :
       <PlayerSchedule changes={changes} key={tab} events={items} focus={focus} groups={groups} userId={userId} showGame={showGame} dashboard />}
+    <HostYourOwn/>
     <OpenSeatsNearby exclude={rooms.map(g=>g.id)}/>
     {approved.length>0 && <section>
       <h2>My Home Games</h2>
