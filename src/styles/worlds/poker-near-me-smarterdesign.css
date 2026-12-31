@@ -1458,3 +1458,13 @@ body.world-poker-near-me nav.pnm-sub-tabs.pnm-sub-tabs > .pnm-sub-tab.pnm-sub-ta
   }
 }
 body.world-poker-near-me .more-tool-card .more-tool-arrow { transform: rotate(180deg); }
+/* Hairline dividers: a site-wide button outline was doubling them. Focus keeps its ring. */
+body.world-poker-near-me :is(nav.pnm-sub-tabs.pnm-sub-tabs > .pnm-sub-tab.pnm-sub-tab, .pnm-map-dossier__actions .pnm-map-dossier__action.pnm-map-dossier__action):not(:focus-visible) {
+  outline: 0 !important;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-map-surface__controls a.pnm-map-recenter-control {
+  border: 1px solid #51759c !important;
+  border-radius: 12px !important;
+  background: linear-gradient(170deg, #24486d, #0c203d 32%, #061122) !important;
+  box-shadow: inset 0 1px #cfeeff70 !important;
+}

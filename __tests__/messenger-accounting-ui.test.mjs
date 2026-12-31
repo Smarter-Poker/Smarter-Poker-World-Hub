@@ -1,3 +1,4 @@
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ const ts=require('typescript');
 function component(path, load=require) {
  const code=ts.transpileModule(fs.readFileSync(new URL(path,import.meta.url),'utf8'),{fileName:'component.jsx',compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
  const module={exports:{}};
- new Function('require','module','exports',code)(load,module,module.exports);
+ new Function('require','module','exports',code)(withInvoiceParts(load),module,module.exports);
  return module.exports.default;
 }
 const Widget=component('../src/components/messenger/ClubArenaWorkspace.js');

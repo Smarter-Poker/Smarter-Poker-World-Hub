@@ -1,5 +1,6 @@
 // The union owner's Balance Board, Paid History and the receipt trail: every
 // club's balance at a glance, live, and who marked each payment paid and when.
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,9 +24,7 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
-        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
-        : resolve(name);
+    const dependencies = withInvoiceParts(resolve, jsx);
     new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
