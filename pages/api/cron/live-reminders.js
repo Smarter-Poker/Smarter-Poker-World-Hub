@@ -486,7 +486,11 @@ async function growthHarvesterHandler(req, res) {
           autoTouch3SentCount,
           deliverabilityCircuitState,
           claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
-          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
+          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason
+            || summary.autonomousOutreach?.claimInvitations?.error
+            || (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'bounce_guard' : null),
+          outreachDailyCap: summary.autonomousOutreach?.pausedByCircuitBreaker ? 0 : summary.autonomousOutreach?.maxDailySends ?? null,
+          outreachSentLast24h: summary.autonomousOutreach?.dailySentCount ?? null,
           demoFollowupSentCount,
           clickedFollowupSentCount,
         },

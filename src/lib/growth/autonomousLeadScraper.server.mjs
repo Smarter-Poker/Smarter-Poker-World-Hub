@@ -391,7 +391,7 @@ const KNOWN_LIVE_PERSONAL_MX_DOMAINS = new Set([
 ]);
 
 const BLOCKED_EMAIL_LOCAL_PREFIX_RE =
-  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.]|editor[s]?(?:$|[-_.])|editorial(?:$|[-_.])|newsroom(?:$|[-_.])|newstips(?:$|[-_.])|tips(?:$|[-_.])|letters(?:$|[-_.])|corrections(?:$|[-_.])|advertising(?:$|[-_.])|adops(?:$|[-_.])|classifieds(?:$|[-_.])|subscriptions?(?:$|[-_.])|circulation(?:$|[-_.])|obituaries(?:$|[-_.])|reporter(?:$|[-_.])|journalist(?:$|[-_.])|pressrelease(?:$|[-_.])|syndication(?:$|[-_.]))/i;
+  /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.]|editor[s]?(?:$|[-_.])|editorial(?:$|[-_.])|newsroom(?:$|[-_.])|newstips(?:$|[-_.])|tips(?:$|[-_.])|letters(?:$|[-_.])|corrections(?:$|[-_.])|advertising(?:$|[-_.])|adops(?:$|[-_.])|classifieds(?:$|[-_.])|subscriptions?(?:$|[-_.])|circulation(?:$|[-_.])|obituaries(?:$|[-_.])|reporter(?:$|[-_.])|journalist(?:$|[-_.])|pressrelease(?:$|[-_.])|syndication(?:$|[-_.])|(?:hr|human[-_.]?resources|careers?|jobs|recruit(?:ing|ment|er)?|employment|media[-_.]?relations|web[-_.]?access|accessibility)(?:$|[-_.]))/i;
 
 const NEWSPAPER_PUBLISHER_DOMAIN_RE =
   /(?:dailypress|dailynews|herald|tribune|gazette|chronicle|inquirer|reviewjournal|post-gazette|newstimes|newspaper|pressdemocrat|mercurynews|bostonherald|nydailynews|detroitnews|dallasnews|houstonchronicle|sfchronicle|azcentral|oregonlive)/i;
@@ -3932,6 +3932,31 @@ export function pageIsThisVenue(html, venue) {
 }
 
 /**
+ * Is this page the nonprofit's own site? Its name and town are all the public
+ * tax record gives, so the page must carry every distinctive word of the name
+ * and the town. Until 2026-12-31 one word was enough: "golden" gave an Inkster
+ * Elks lodge golden.com, and "path" gave an Arizona charity a stranger's site.
+ */
+export function pageIsThisOrganization(html, { name, city } = {}) {
+  const text = ` ${extractVisibleTextAndMetaFromHtml(html).toLowerCase().replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const plain = (value) => String(value || '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const words = plain(name).split(' ').filter((word) => word.length >= 4 && !ENTITY_DOMAIN_GENERIC_STOPWORDS.has(word));
+  const town = plain(city);
+  return words.length > 0 && town.length >= 3 && text.includes(` ${town} `)
+    && words.every((word) => text.includes(` ${word} `) || text.includes(` ${word}s `));
+}
+
+/**
+ * A row whose website was found by searching for a name is sent only when the
+ * page was proved to be that business. Rows saved before the proof have none.
+ */
+export function websiteWasProved(row) {
+  const searched = Boolean(row?.metadata?.healedWebsiteUrl) || row?.source_type === 'propublica_nonprofit';
+  return !searched || row.metadata?.pageProof === true;
+}
+
+/**
  * PIPELINE 0: Missing-Website Venue Resolver (`resolveMissingPokerVenueWebsites` / `discoverMissingVenueWebsites`).
  * Resolves official public websites for active unclaimed `poker_venues` whose
  * `website` column is currently `NULL` (`website_discovery_attempted_at IS NULL` OR
@@ -4267,11 +4292,11 @@ function normalizeNonBlockedCrawlCandidateUrl(rawCandidate) {
 
 async function discoverVerifiedPokerWebsiteViaBing({
   query,
-  entityName = '',
+  venue,
   excludeUrl = '',
   fetchImpl = globalThis.fetch,
 }) {
-  if (typeof fetchImpl !== 'function' || !query) return null;
+  if (typeof fetchImpl !== 'function' || !query || !venue?.name) return null;
   let excludeRoot = '';
   try {
     excludeRoot = excludeUrl
@@ -4281,7 +4306,6 @@ async function discoverVerifiedPokerWebsiteViaBing({
     excludeRoot = '';
   }
 
-  const tokens = extractDistinctiveVenueTokens(entityName);
   const rssUrl = `https://www.bing.com/search?format=rss&q=${encodeURIComponent(
     String(query).replace(/\s+/g, ' ').trim()
   )}`;
@@ -4341,29 +4365,12 @@ async function discoverVerifiedPokerWebsiteViaBing({
       continue;
     }
 
-    if (!isLikelyValidPokerVenueHomepage(probe.html, probe.finalUrl || finalOrigin, entityName)) {
+    if (!isLikelyValidPokerVenueHomepage(probe.html, probe.finalUrl || finalOrigin, venue.name)) {
       continue;
     }
-    const visibleText = extractVisibleTextAndMetaFromHtml(probe.html);
-    if (probe.html.trim().length > 400 && !POKER_VENUE_HOMEPAGE_SIGNAL_RE.test(visibleText)) {
-      continue;
-    }
-
-    if (tokens.length > 0) {
-      const rssTitleLower = String(hit.title || '').toLowerCase();
-      const htmlTitle = cleanXmlOrHtmlToPlainText(
-        (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(probe.html) || [])[1] || ''
-      ).toLowerCase();
-      const matchesToken = tokens.some(
-        (tok) =>
-          candHostFlat.includes(tok) ||
-          finalHostFlat.includes(tok) ||
-          rssTitleLower.includes(tok) ||
-          htmlTitle.includes(tok) ||
-          visibleText.toLowerCase().includes(tok)
-      );
-      if (!matchesToken) continue;
-    }
+    // One shared word is not proof. On 2026-12-31 "action" gave an Oregon card
+    // house a sports news site, and that site's address was queued for an email.
+    if (!pageIsThisVenue(probe.html, venue)) continue;
 
     return {
       originUrl: finalOrigin,
@@ -4407,9 +4414,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
 
   const safeBatch = Math.max(1, Math.min(25, Number(batchSize) || 10));
   const primaryVenueCols =
-    'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
+    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
   const fallbackVenueCols =
-    'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source';
+    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source';
 
   const isEligibleUncrawledVenueRow = (v) => {
     if (
@@ -4692,9 +4699,10 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           const healQuery = `"${String(venue.name || '').trim()}" "${venue.city || ''}" "${venue.state || ''}" poker`
             .replace(/\s+/g, ' ')
             .trim();
-          const healed = await discoverVerifiedPokerWebsiteViaBing({
+          // A city or state is enough to find a missing link, never to replace a saved one.
+          const healed = (venue.phone || venue.address) && await discoverVerifiedPokerWebsiteViaBing({
             query: healQuery,
-            entityName: venue.name,
+            venue,
             excludeUrl: rawSite,
             fetchImpl,
           });
@@ -4942,7 +4950,7 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           pokerTables: Number(venue.poker_tables || 0) || null,
           extractionMethod: crawled.primaryEmailMethod || 'website',
           websiteHealthStatus,
-          ...(healedWebsiteUrl ? { healedWebsiteUrl } : {}),
+          ...(healedWebsiteUrl ? { healedWebsiteUrl, pageProof: true } : {}),
         },
         nowIso,
       });
@@ -6498,7 +6506,7 @@ export async function crawlUpcomingPokerSeriesForOutreach(
           .trim();
         const discovered = await discoverVerifiedPokerWebsiteViaBing({
           query: bingSeriesQuery,
-          entityName: fallbackVenueLabel || orgName,
+          venue: { name: fallbackVenueLabel || orgName, city: series.city, state: series.state },
           fetchImpl,
         });
         const candidateDiscoveredUrl = discovered?.crawlUrl || discovered?.originUrl || null;
@@ -8053,7 +8061,8 @@ export async function discoverProPublicaCharityPokerOrganizers(
           const charityPageTitle =
             extractHtmlPageTitleOrHeading(crawled.homepageHtml) || hit.title || '';
           if (
-            !verifyEntityMatchesDiscoveredDomain(cleanOrgName, resolvedCharityUrl, charityPageTitle)
+            !verifyEntityMatchesDiscoveredDomain(cleanOrgName, resolvedCharityUrl, charityPageTitle) ||
+            !pageIsThisOrganization(crawled.homepageHtml, { name: cleanOrgName, city: org.city || metro.city })
           ) {
             continue;
           }
@@ -8128,6 +8137,7 @@ export async function discoverProPublicaCharityPokerOrganizers(
         lodgeTerm,
         discoveryQuery: bingQuery,
         extractionMethod: crawled.primaryEmailMethod || 'website',
+        pageProof: true,
       },
       nowIso: resolvedNowIso,
     });

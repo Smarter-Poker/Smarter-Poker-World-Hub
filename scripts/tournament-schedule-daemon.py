@@ -1429,25 +1429,8 @@ def sb_upsert(table: str, records: list) -> int:
 
 def sb_patch_venue(vid: int, patch: dict) -> bool:
     """PATCH poker_venues. Returns True only when the write was accepted."""
-    global WRITE_FAILURES
-    try:
-        req = urllib.request.Request(
-            f"{SUPABASE_URL}/rest/v1/poker_venues?id=eq.{vid}",
-            data=json.dumps(patch).encode(), method="PATCH", headers=SB_HDRS
-        )
-        with urllib.request.urlopen(req, timeout=20) as r:
-            if r.status in (200, 201, 204): return True
-            WRITE_FAILURES += 1
-            log(f"  [VENUE PATCH ERR] venue {vid} HTTP {r.status}")
-            return False
-    except urllib.error.HTTPError as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid} HTTP {e.code}: {e.read().decode('utf-8','ignore')[:200]}")
-        return False
-    except Exception as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid}: {str(e)[:120]}")
-        return False
+    return sb_patch_rows("poker_venues", f"?id=eq.{vid}", patch)
+
 
 def sb_patch_rows(table: str, filter_params: str, patch: dict) -> bool:
     """PATCH arbitrary rows, retrying transient database/transport failures.
@@ -6775,31 +6758,37 @@ def run_enrichment_pass(dry_run: bool = False, budget_s: float = PA_DETAIL_BUDGE
 
 
 def run_website_check(today: date | None = None) -> dict:
-    """Read today's seventh of the saved room websites and unlink a proven hazard."""
+    """Read today's seventh of the saved room websites; unlink a hazard, follow a move."""
     rows = _sb_get_all_checked("poker_venues",
-        "?select=id,name,website&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
-        "&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
+        "?select=id,name,website,state,phone,address&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
+        "&commander_enabled=not.is.true&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
     if rows is None:
         return {}
 
-    def remove(row, found) -> bool:
-        # The history row goes first: no link disappears without a record.
+    def save(row, record) -> bool:
+        global WRITE_FAILURES
+        # The history row goes first: no link changes without a record.
         try:
             for method, path, body in (
-                    ("POST", "venue_directory_enrichment_log", pnm_website_check.removal(row, found)),
+                    ("POST", "venue_directory_enrichment_log", record),
                     ("PATCH", f"poker_venues?id=eq.{int(row['id'])}&website=eq."
-                              + urllib.parse.quote(row["website"], safe=""), {"website": None})):
+                              + urllib.parse.quote(row["website"], safe=""), {"website": record["after_record"]["website"]})):
                 with urllib.request.urlopen(urllib.request.Request(
                         f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
                         headers={**SB_HDRS, "Prefer": "return=minimal"}), timeout=20):
                     pass
             return True
         except Exception as exc:
+            WRITE_FAILURES += 1
             log(f"  [WEBSITE ERR] {row.get('id')}: {type(exc).__name__}")
             return False
 
-    counts = pnm_website_check.check(rows, today or local_today(), remove, log)
-    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, links removed {counts['removed']}")
+    def names_room(row, page) -> bool:
+        return bravo_room_page_identity(page, row["name"], row.get("state") or "")[0]
+
+    counts = pnm_website_check.check(rows, today or local_today(), save, names_room, log)
+    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, "
+        f"links removed {counts['removed']}, moved sites followed {counts['moved']}")
     return counts
 
 

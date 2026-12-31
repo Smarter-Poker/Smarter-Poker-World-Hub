@@ -5,12 +5,19 @@ listed club's site was sending players to a foreign gambling site and another wa
 for sale; only a one-time sweep found them. A link is removed only when the page
 itself proves one of those two things on two separate reads. Anything else, a
 site that is down or slow included, is left alone.
+
+A club also moves to a new address and leaves a redirect behind. The collector
+refuses a page on an address it was not given, so on 2026-12-31 the websites of
+some forty rooms were refused every night. The saved link follows the move only
+when the new page names the room and shows its own phone or street address, on two
+separate reads.
 """
 import json
 import re
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 DAYS = 7
@@ -49,49 +56,97 @@ def hazard(page: str) -> str | None:
     return None
 
 
+# A builder's or host's own address is a stopgap: the club's domain outlives it.
+BORROWED_HOST = re.compile(
+    r"(?:^|\.)(?:lovable\.app|vercel\.app|netlify\.app|pages\.dev|web\.app|github\.io|herokuapp\.com|"
+    r"wixsite\.com|squarespace\.com|weebly\.com|godaddysites\.com|facebook\.com|instagram\.com|linktr\.ee)$", re.I)
+
+
+def host(url: str) -> str:
+    try:
+        name = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        return ""
+    return name[4:] if name.startswith("www.") else name
+
+
+def shows_contact(row: dict, page: str) -> bool:
+    """The page carries this room's own phone number or street address."""
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(page or ""))).lower()
+    phone = re.sub(r"\D", "", str(row.get("phone") or ""))[-10:]
+    if len(phone) == 10 and re.search(r"(?<!\d)" + r"\D{0,3}".join((phone[:3], phone[3:6], phone[6:])) + r"(?!\d)", text):
+        return True
+    street = re.match(r"\s*(\d+[\w-]*)\s+(?:[nsew]\.?\s+)?([a-z0-9]{3,})", str(row.get("address") or ""), re.I)
+    return bool(street and re.search(
+        r"(?<!\w)" + re.escape(street[1].lower()) + r"\s+(?:[a-z]+\.?\s+)?" + re.escape(street[2].lower()) + r"\b", text))
+
+
+def moved(row: dict, page: str, final: str, names_room) -> str | None:
+    """The room's new address, or None. The new page has to be this room's."""
+    new = host(final)
+    if not page or not new or new == host(row["website"]) or BORROWED_HOST.search(new):
+        return None
+    if not shows_contact(row, page) or not names_room(row, page):
+        return None
+    parts = urllib.parse.urlsplit(final)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+
+
 def due(rows: list, today) -> list:
     return [r for r in rows if r.get("website") and int(r["id"]) % DAYS == today.toordinal() % DAYS]
 
 
-def fetch(url: str) -> str:
-    """The page, or '' for any failure. A failure is never a finding."""
+def fetch(url: str) -> tuple[str, str]:
+    """The page and the address it came from, or ('', '') for any failure."""
     if not re.match(r"https?://", str(url or ""), re.I):
-        return ""
+        return "", ""
     try:
         request = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
         with urllib.request.urlopen(request, timeout=12, context=ssl.create_default_context()) as response:
             if response.status != 200 or "html" not in response.headers.get("Content-Type", ""):
-                return ""
+                return "", ""
             charset = response.headers.get_content_charset() or "utf-8"
-            return response.read(MAX_BYTES).decode(charset, "ignore")
+            return response.read(MAX_BYTES).decode(charset, "ignore"), response.url
     except (urllib.error.URLError, OSError, ValueError, LookupError):
-        return ""
+        return "", ""
 
 
-def check(rows: list, today, remove, log, read=fetch, pause=time.sleep) -> dict:
-    """Read today's share and remove a proven hazard. Returns the counts."""
-    counts = {"due": 0, "read": 0, "removed": 0}
-    for row in due(rows, today):
-        counts["due"] += 1
-        page = read(row["website"])
+def check(rows: list, today, save, names_room, log, read=fetch, pause=time.sleep) -> dict:
+    """Read today's share; unlink a proven hazard, follow a proven move."""
+    counts = {"due": 0, "read": 0, "removed": 0, "moved": 0}
+
+    def finding(row):
+        page, final = read(row["website"])
         counts["read"] += bool(page)
         found = hazard(page)
-        if not found:
+        return ("removed", found) if found else ("moved", moved(row, page, final, names_room))
+
+    for row in due(rows, today):
+        counts["due"] += 1
+        first = finding(row)
+        if not first[1]:
             continue
         pause(20)
-        if hazard(read(row["website"])) != found:
+        counts["read"] -= 1  # the second read is of the same site
+        if finding(row) != first:
             continue
-        log(f"  [WEBSITE] {row['name']} ({row['id']}): {found} at {row['website']}")
-        counts["removed"] += bool(remove(row, found))
+        kind, value = first
+        log(f"  [WEBSITE] {row['name']} ({row['id']}): {kind} {value}, was {row['website']}")
+        counts[kind] += bool(save(row, history(row, kind, value)))
     return counts
 
 
-def removal(row: dict, found: str) -> dict:
-    """The history row that lets a person see and undo the removal."""
-    why = {"gambling_spam": "now shows foreign gambling content", "for_sale": "is parked or for sale"}[found]
-    return {"venue_id": row["id"], "source_url": row["website"], "confidence": 0.95,
-            "reason": f"Weekly website check: the saved website {why}, on two separate reads, so the link was removed.",
-            "before_record": {"website": row["website"]}, "after_record": {"website": None, "finding": found}}
+def history(row: dict, kind: str, value: str) -> dict:
+    """The history row that lets a person see and undo the change."""
+    if kind == "moved":
+        why = "redirects to this address, whose page names the room and shows its phone or street address"
+        after = {"website": value}
+    else:
+        why = {"gambling_spam": "now shows foreign gambling content", "for_sale": "is parked or for sale"}[value]
+        after = {"website": None, "finding": value}
+    return {"venue_id": row["id"], "source_url": value if kind == "moved" else row["website"], "confidence": 0.95,
+            "reason": f"Weekly website check: the saved website {why}, on two separate reads.",
+            "before_record": {"website": row["website"]}, "after_record": after}
 
 
 if __name__ == "__main__":

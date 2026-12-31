@@ -1793,6 +1793,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     fetchActivities();
   }, [id]);
 
+  // The page draws the room it was sent, then reads it again. The second copy is
+  // a new object for the same room: only a home game's own content is a reason to
+  // read its schedules again.
+  var scheduleOwner = venue?.venue_type === 'home_game' ? venue : Boolean(venue);
+
   var fetchGameSchedule = async function () {
     if (venue?.venue_type === 'home_game') {
       // Each table sits on the days the group actually plays (typical_day,
@@ -1820,7 +1825,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(function () {
     if (!id || !venue) return;
     fetchGameSchedule();
-  }, [id, venue]);
+  }, [id, scheduleOwner]);
 
   // Fetch daily tournaments
   var fetchTournamentSchedule = async function () {
@@ -1863,7 +1868,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(function () {
     if (!id || !venue) return;
     fetchTournamentSchedule();
-  }, [id, venue]);
+  }, [id, scheduleOwner]);
 
   var SCHEDULE_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   var SCHEDULE_DAY_LABELS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' };
@@ -1872,9 +1877,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var todayScheduleKey = weekdayKeyInZone(new Date(), resolveVenueTimeZone(venue));
 
   // Fetch nearby venues (once we have venue lat/lng)
+  var nearbyPoint = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
+  var nearbyKey = nearbyPoint ? nearbyPoint.join(',') : '';
   useEffect(function () {
-    var coords = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
-    if (!coords) return;
+    if (!nearbyKey) return;
+    var coords = nearbyKey.split(',');
     fetch('/api/poker/venues?lat=' + coords[0] + '&lng=' + coords[1] + '&radius=80&limit=6')
       .then(function (r) { return r.json(); })
       .then(function (json) {
@@ -1886,7 +1893,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
       })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-  }, [venue, id, locationConflict]);
+  }, [nearbyKey, id]);
 
   // Fetch related series: the running and upcoming series at THIS room.
   // The page used to ask /api/poker/series for its default list, which is
