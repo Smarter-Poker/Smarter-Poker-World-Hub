@@ -141,12 +141,71 @@ REJECTED_ROOMS = (
     ('2026-12-30', 'Pure Casino Edmonton', 'Edmonton', 'AB', 'https://www.pokeratlas.com/poker-tournament-series/ppp-cash-edition-2027-pure-edmonton-2027', 'https://www.pokeratlas.com/poker-tournament-series/ppp-cash-edition-2027-pure-edmonton-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
     ('2026-12-30', 'Playground Poker Club', 'Kahnawake', 'QC', 'https://www.pokeratlas.com/poker-tournament-series/world-cup-of-cards-2027-playground-poker-kahnawake-2027', 'https://www.pokeratlas.com/poker-tournament-series/world-cup-of-cards-2027-playground-poker-kahnawake-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
     ('2026-12-30', 'Casino Niagara', 'Niagara Falls', 'ON', 'https://www.pokeratlas.com/poker-tournament-series/2026-winter-main-event-casino-niagara-niagara-falls-2027', 'https://www.pokeratlas.com/poker-tournament-series/2026-winter-main-event-casino-niagara-niagara-falls-2027', 'Outside the United States, which is all the room directory covers. Its series stay listed.'),
+    ('2026-12-30', 'Pechanga Resort Casino', 'Temecula', 'CA', 'https://www.pokeratlas.com/poker-room/pechanga-temecula', 'https://www.pechanga.com/play/table-games', 'The operator offers dealer-less electronic poker tables only, no poker room.'),
+    ('2026-12-30', 'Quinault Beach Resort & Casino', 'Ocean Shores', 'WA', 'quinault-beach-resort-casino-poker-room', 'https://www.quinaultbeach.com/hours.html', 'The operator lists house-banked tables only and no poker room hours.'),
+    ('2026-12-30', 'The Point Casino & Hotel', 'Kingston', 'WA', 'the-point-casino-poker-room', 'https://thepointcasinoandhotel.com/table-games/', 'The operator lists house-banked tables only.'),
+    ('2026-12-30', 'Atlas Bishop Arts', 'Dallas', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXDAAB', 'https://directory.dmagazine.com/bars-and-clubs/atlas/', 'A cocktail bar, not a poker room.'),
 )
+
+
+# Names reviewed with no proof either way: nothing dated shows the room dealing
+# poker, and nothing shows it closed. A chip collectors' catalogue lists clubs that
+# made chips, not clubs that are open. They stay private and off the queue until
+# HELD_DAYS pass or any other directory lists the same name in the same town.
+HELD_DAYS = 60
+HELD_ROOMS = tuple(('2026-12-30', *row) for row in (
+    ('The Poker Room', 'Caddo Mills', 'TX', 'https://www.pokeratlas.com/poker-room/the-poker-room-caddo-mills-11640'),
+    ('4 Suits Social Club', 'Humble', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXHU4S'),
+    ('5220 Social', 'Burleson', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXBU5S'),
+    ('Aces (Social Club)', 'Port Lavaca', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXPLAS'),
+    ('Babaloo Social Club', 'Katy', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXKABS'),
+    ('Bad Beat Poker Room', 'Angleton', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXANBB'),
+    ('Bluff RGV', 'Mission', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXMIBR'),
+    ('The Draft 2488', 'Magnolia', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXMAD2'),
+    ('Flaming Aces Card Club', 'El Paso', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXEPFA'),
+    ('Game On Social Club', 'College Station', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCSGO'),
+    ('H-Town Card House', 'Spring', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSPHC'),
+    ('The Hideaway Poker Club', 'Carrollton', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCAHP'),
+    ("Hold'em Haus", 'McQueeney', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXMCHH'),
+    ('House of Cards Poker Club', 'Beaumont', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXBEHO'),
+    ("Irish Mike's", 'Dallas', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXDAIM'),
+    ("Let's Run It Social Club", 'Corpus Christi', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCCLR'),
+    ('The Line Shack', 'Fort Worth', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXFWLS'),
+    ('Lucky Aces Social Club', 'Houston', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXHOL4'),
+    ('Lucky Aces Social Club (2)', 'Houston', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXHOL3'),
+    ('The Office', 'Dallas', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXDAOT'),
+    ("Player's Club", 'Beeville', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXVICC'),
+    ('Premier Social Club', 'Victoria', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXODP1'),
+    ('Pro-Poker Social', 'Conroe', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCOPS'),
+    ('Rio Raton Card Room', 'Alpine', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXAUR1'),
+    ('Rock Social', 'Round Rock', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSPR2'),
+    ('Rounders Poker & Casino Club', 'Pharr', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXPHRP'),
+    ('Vegas Texas Casino', 'Cypress', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXCYVT'),
+    ('WIN Poker Social Club', 'San Antonio', 'TX', 'https://chipguide.themogh.org/cg_chip2.php?id=TXSAWP'),
+    ("Bulldog's Poker Cage", 'Marion', 'OH', 'https://chipguide.themogh.org/cg_chip2.php?id=OHMABP'),
+    ('Deep Stax', 'Holland', 'OH', 'https://chipguide.themogh.org/cg_chip2.php?id=OHHODS'),
+    ('Gemini Players Club', 'Columbus', 'OH', 'https://chipguide.themogh.org/cg_chip2.php?id=OHCOGE'),
+    ('The River Poker Club', 'Tiffin', 'OH', 'https://chipguide.themogh.org/cg_chip2.php?id=OHTIRP'),
+    ('The Poker Club', 'Rochester', 'NY', 'https://chipguide.themogh.org/cg_chip2.php?id=NYRORP'),
+    ('The Lounge', 'Idaho Falls', 'ID', 'https://chipguide.themogh.org/cg_chip2.php?id=IDIFTL'),
+    ('Ken-Tenn Poker (Social Club)', 'Fulton', 'KY', 'https://chipguide.themogh.org/cg_chip2.php?id=KYFUKS'),
+    ("Coyote Bob's Casino", 'Kennewick', 'WA', 'https://pokeryeti.com/rooms/coyote-bobs-kennewick-poker-room'),
+    ("Empire Sportsmen's Association", 'Modesto', 'CA', 'https://pokeryeti.com/rooms/empire-sportsmens-association-poker-room'),
+))
+
+
+
+def held_keys(normalize, today=None, current=True):
+    """Reviewed, unproven names whose hold is still running (or has run out)."""
+    today = today or datetime.now(timezone.utc).date()
+    return {(url, normalize(name), normalize(city), normalize(state))
+            for reviewed, name, city, state, url in HELD_ROOMS
+            if (0 <= (today - datetime.fromisoformat(reviewed).date()).days <= HELD_DAYS) == current}
 
 
 def _rejections(normalize, today, current):
     today = today or datetime.now(timezone.utc).date()
-    keys = set()
+    keys = held_keys(normalize, today, current)
     for reviewed, name, city, state, slug, proof, reason in REJECTED_ROOMS:
         age = (today - datetime.fromisoformat(reviewed).date()).days
         if proof and reason and (0 <= age <= REJECTION_DAYS) == current:

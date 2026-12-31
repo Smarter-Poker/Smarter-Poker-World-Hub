@@ -684,7 +684,7 @@ def _review_key(value):
     return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold().replace("&", " and ")))
 
 
-from pnm_review_sources import lapsed_rejections, monitor_calendars, reviewed_keys
+from pnm_review_sources import held_keys, lapsed_rejections, monitor_calendars, reviewed_keys
 
 
 def _review_catalog():
@@ -1131,6 +1131,7 @@ class SeriesDiscoveryReview:
                 aliases = {_directory_alias(loc) for loc in rooms}
                 aliases.update(_directory_alias(tuple(map(_review_key,r))) for r in db.execute(
                     "SELECT name,city,state FROM candidates WHERE kind='venue'"))
+            held = {"|".join(key[1:]): key[0] for key in held_keys(_review_key)}
             for row in rows:
                 candidates = [("venue",row["venue_name"])] if directory else _review_candidates(row, now.date())
                 for kind, name in candidates:
@@ -1150,6 +1151,12 @@ class SeriesDiscoveryReview:
                             for candidate, st in slugs)
                         alias = CHIPGUIDE_CATALOG_NAMES.get((row["source_url"],*loc))
                         known = (row["source_url"],*loc) in reviewed or loc in rooms or known_slug or (alias,loc[1],loc[2]) in rooms
+                        if key in held and row["source_url"] != held[key] and not known:
+                            # A second directory now lists a name we parked for
+                            # want of proof: that is the proof to look again.
+                            db.execute("""UPDATE candidates SET status='pending',source_url=?,observed_url=?,last_seen=?
+                                WHERE kind='venue' AND identity=? AND status='matched' AND source_url=?""",
+                                (row["source_url"],row.get("listing_url") or row["source_url"],stamp,key,held[key]))
                         if secondary:
                             # A second directory's slug must never be treated as
                             # a PokerAtlas ID or displace higher-priority proof.

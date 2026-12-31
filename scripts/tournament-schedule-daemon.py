@@ -64,6 +64,7 @@ from scraper_data_truth import (
 
 import os as _bh_os, sys as _bh_sys
 _bh_sys.path.insert(0, _bh_os.path.dirname(_bh_os.path.abspath(__file__)))
+import pnm_club_calendars
 # Browser self-heal — launchd runs this daemon directly, so shell-level healing
 # in the launchers never fires. See scripts/browser_heal.py for the 2026-07-26
 # incident where a missing chromium revision kept this daemon down for days.
@@ -5201,6 +5202,44 @@ def petes_dated_events(venue, session, batch_id):
 
 
 
+def club_document(url: str) -> str:
+    """One of the addresses written in pnm_club_calendars, read as published."""
+    class Direct(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+    request = urllib.request.Request(url, headers={"User-Agent":"PokerNearMe/1.0 (+https://smarter.poker)"})
+    with urllib.request.build_opener(Direct).open(request, timeout=15) as reply:
+        body = reply.read(4000001)
+        if reply.status == 200 and reply.url == url and len(body) <= 4000000:
+            return body.decode("utf-8", errors="replace")
+    return ""
+
+
+def club_schedule(venue, batch_id):
+    """Dated rows from the club's own calendar: (rows, url, complete, lists_none)."""
+    club = pnm_club_calendars.club_for(venue)
+    today = local_today(club["zone"])
+    urls = pnm_club_calendars.feed_urls(club, today)
+    bodies = [club_document(url) for url in urls]
+    events, complete, lists_none = pnm_club_calendars.read_club(club, bodies, today)
+    digest = sha256h("\n".join(bodies).encode())
+    records = {}
+    for event in events:
+        title = event["title"]
+        game = game_from(title) if re.search(r"\b(PLO|Omaha|NLHE?|Hold.?em|Stud|Razz|Mixed)\b",title,re.I) else None
+        row = make_rec(venue["name"],venue["id"],batch_id,weekday_label(event["day"]),event["day"].isoformat(),
+                       canonical_start_time(event["clock"]),event["buy_in"],game,fmt_from(title),
+                       event.get("guaranteed"),title,urls[0],"website",digest,
+                       starting_stack=event.get("starting_stack"),
+                       level_duration_minutes=event.get("level_duration_minutes"),
+                       late_reg=event.get("late_reg"),state=venue.get("state") or "",
+                       buyin_labelled=True,quality="scraped_verified")
+        if row:
+            records[dedup_key(row)] = row
+    # A row we refused ourselves is a tournament the club still lists.
+    return list(records.values()), urls[0], complete and len(records) == len(events), lists_none
+
+
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                  name_states:dict[str, set[str]] | None=None) -> dict:
     """
@@ -5266,6 +5305,29 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         except Exception as exc:
             note_source_error(session,"rotating_calendar_unavailable")
             log(f"      [ROTATING] venue {vid}: {type(exc).__name__}")
+        result["scrape_status"] = venue.get("scrape_status")
+        result["read_causes"] = venue_read_causes(session,causes_before,probes_before)
+        save_evidence(name,state,{**result,"scrape_batch_id":batch_id,
+                                  "timestamp":datetime.now(timezone.utc).isoformat()})
+        return result
+
+    if pnm_club_calendars.club_for(venue):
+        # The club's own calendar is the authority. Guessing PokerAtlas slugs
+        # for a club that is not there cost eight fetches and logged a failure.
+        try:
+            rows, url, complete, lists_none = club_schedule(venue,batch_id)
+            if rows and anti_hallucination_ok(rows):
+                add(rows,"website",url)
+                if complete:
+                    result["complete_sources"].append("website")
+            elif lists_none:
+                mark_valid_empty("website",url)
+                result["complete_sources"].append("website")
+            else:
+                note_probe_outcome(session,"club_calendar_no_dated_event")
+        except Exception as exc:
+            note_source_error(session,"club_calendar_unavailable")
+            log(f"      [CLUB CALENDAR] venue {vid}: {type(exc).__name__}")
         result["scrape_status"] = venue.get("scrape_status")
         result["read_causes"] = venue_read_causes(session,causes_before,probes_before)
         save_evidence(name,state,{**result,"scrape_batch_id":batch_id,
