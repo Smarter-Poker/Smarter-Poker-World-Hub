@@ -329,6 +329,9 @@ test('a waiting daily reward is claimed on the Poker Arena page', async ({ page 
     await enter.click();
   });
   await expect(claim).toBeEnabled({ timeout: 45_000 });
+  // Read from the real server for this player: club goals, streak marks and reminders.
+  await expect(page.getByRole('region', { name: 'Club Goals And Streak Marks' })).toBeVisible();
+  await expect(page.getByText('Club Goals Are Unavailable')).toHaveCount(0);
   await claim.click({ trial: true });
   await page.screenshot({ path: info.outputPath('arena-reward.png') });
   await claim.click();
