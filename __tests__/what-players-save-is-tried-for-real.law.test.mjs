@@ -54,7 +54,8 @@ function world(broken = []) {
     },
   });
   const status = () => (rows.blocked_users?.length ? 403 : 200);
-  return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async () => ({ status: status() }) } };
+  return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async (url) => (url.endsWith('/daily-login')
+    ? { status: 409, json: async () => ({ error: 'club_membership_required' }) } : { status: status() }) } };
 }
 
 test('every action passes when the product works, and nothing is left behind', async () => {
@@ -75,8 +76,9 @@ test('one refused save fails its own step, is named in the alert, and hides no o
     assert.equal(report.failed, 1);
     assert.equal(reasons(report), '- Save An Article And Remove It (player): news_read_later: news_read_later refused');
     const open = world().args;
-    const leaky = await runSteps(playerActions({ ...open, fetchImpl: async () => ({ status: 200 }) }));
+    const leaky = await runSteps(playerActions({ ...open, fetchImpl: async () => ({ status: 200, json: async () => ({}) }) }));
     assert.match(reasons(leaky), /a blocked player could start a conversation/);
+    assert.match(reasons(leaky), /the claim answered HTTP 200/);
   } finally { console.log = log; }
 });
 
