@@ -768,7 +768,7 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Card Room Management Suite</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander, From $49 A Month After A $1 First Month</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander, From $29 A Month After 3 Months At $1 A Month</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.roomPrice.value}. Bravo: {bravo.facts.roomPrice.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>

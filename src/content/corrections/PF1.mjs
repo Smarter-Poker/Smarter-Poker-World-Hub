@@ -21,7 +21,7 @@ export default [
     whatWasWrong:
       'Several Pages Said Club Commander Was Free For Rooms Or Home Games, Or Cost $199 To $499 A Month. Pricing Changed On December 7 And The Pages Did Not.',
     whatItSaysNow:
-      'Home Game $49, Charity $199 And Club $299 A Month, With A $1 First Month. Players Use It Free, And Listing A Home Game In The Home Games Directory Is Free.',
+      'Home Game $29, Charity $199 And Club $299 A Month, With A $1 First Month. Players Use It Free. Home Game Changed Again On December 30 To $1 A Month For 3 Months, Then $29 A Month, Directory Listing Included.',
     guard,
   },
   {

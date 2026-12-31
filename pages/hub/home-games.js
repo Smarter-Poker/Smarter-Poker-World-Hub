@@ -777,7 +777,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Buy-In Necessary."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Invites, Seating, And Results Tracking. No Buy-In Necessary."
                 canonical="/hub/home-games"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
@@ -1240,7 +1240,7 @@ export default function HomeGamesPage() {
                     <SmarterAccountUnlockGate
                         variant="live-venue-intel"
                         context="hub-home-games"
-                        title="Request Seats, Save Local Home Games & Host Your Own Poker Night Free"
+                        title="Request Seats, Save Local Home Games & Host Your Own Poker Night"
                         redirectPath={returnPath}
                     />
                     <HubPageSummary page="home-games" />

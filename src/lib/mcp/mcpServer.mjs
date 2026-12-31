@@ -18,7 +18,7 @@
  * 7. calculate_icm_payouts: Compute Malmuth-Harville Independent Chip Model tournament equity payouts.
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
-import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
+import { COMMANDER_PLANS, firstYearCents } from '../commanderPlans.mjs';
 import { settleHomeGameCashLedger, buildHomeGameInviteKit, drawHomeGameSeats, calculateHomeGameBountyPayouts } from '../home-games/homeGameSolvers.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
@@ -9425,7 +9425,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           tables,
           plans: Object.values(COMMANDER_PLANS).map((plan) => ({
             name: plan.name,
-            firstYearUsd: (FIRST_MONTH_CENTS + 11 * plan.cents) / 100,
+            firstYearUsd: firstYearCents(plan) / 100,
           })),
           currentSystemFirstYearUsd: currentFirstYear || null,
           note: 'We publish no cost for another system. Pass current_first_year_cost_usd from your own quote to compare.',
@@ -9472,8 +9472,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const payload = {
         product: 'Smarter.Poker Home Games & Club Commander Home Game Software',
         pricing: {
-          directoryListing: 'Free For Hosts And Players (Zero Rake, Zero Money Handling)',
-          clubCommanderPlans: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
+          directoryListing: 'Free For Players; Hosts Pay $1 A Month For 3 Months, Then $29 A Month (Zero Rake, Zero Money Handling)',
+          clubCommanderPlans: 'Home Game $29, Charity $199, Club $299 A Month; First Month $1 (Home Game $1 A Month For 3 Months). Free For Players.',
         },
         urls: {
           directory: `${base}/hub/home-games`,

@@ -43,11 +43,11 @@ export const COMMANDER_HUB = {
     },
     {
       q: 'How Much Does Club Commander Cost?',
-      a: 'Home Game $49, Charity $199, Club $299 A Month. The First Month Of Any Plan Is $1. Players Use It Free.',
+      a: 'Home Game $29, Charity $199, Club $299 A Month. The First Month Of Any Plan Is $1, And Home Game Stays $1 A Month For The First 3 Months. Players Use It Free.',
     },
     {
       q: 'Can I Use Club Commander For A Home Game Or Private Club?',
-      a: 'Yes. The Home Game Plan Covers Up To Five Tables. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.',
+      a: 'Yes. The Home Game Plan Covers Up To Five Tables. If You Only Need A Listing, Seat Requests And A Clock, Listing A Game Costs The Host $1 A Month For 3 Months, Then $29 A Month.',
     },
     {
       q: 'Do I Need Special Hardware To Display Waitlists On A TV?',

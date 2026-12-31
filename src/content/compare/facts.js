@@ -642,7 +642,7 @@ export const PRODUCTS = {
     href: '/hub/commander',
     facts: {
       maker: fact('Smarter.Poker', 'spCommander'),
-      pricing: fact('From $49 To $299 A Month After A $1 First Month', 'spCommanderPlans'),
+      pricing: fact('From $29 To $299 A Month After A $1 First Month', 'spCommanderPlans'),
       waitlist: fact('Digital Waitlists; Players Join From Anywhere And Get Called When A Seat Is Ready', 'spCommander'),
       alerts: fact('SMS And Push Seat Alerts', 'spHome'),
       tournaments: fact('Tournament Registration And Tournament Clocks', 'spCommander'),
@@ -692,7 +692,7 @@ export const PRODUCTS = {
     href: '/hub/poker-near-me/lobby',
     facts: {
       maker: fact('Smarter.Poker', 'spHome'),
-      pricing: fact('Free For Players; Club Commander For Rooms From $49 To $299 A Month', ['spHome', 'spCommanderPlans']),
+      pricing: fact('Free For Players; Club Commander For Rooms From $29 To $299 A Month', ['spHome', 'spCommanderPlans']),
       venues: fact('Verified Live Cardroom Directory, Active Cash Games, Digital Waitlists And Local Home Games', ['spPokerNearMe', 'spCommander']),
       series: fact('Major Poker Tours, Daily Tournaments And Live Series Schedules With Calendar Export', ['spPokerSeries', 'spEventsCalendar']),
       roomSoftware: fact('Club Commander Room Management With Digital Waitlists, SMS Seat Alerts And Tournament Clocks', ['spCommander', 'spHome']),

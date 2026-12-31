@@ -51,7 +51,7 @@ const COMMANDER_MESH_LINKS = [
 export default function ClubCommanderSeoFooterKit({
   canonicalPath = '/club-commander',
   title = 'Club Commander Poker Room Management Software',
-  summary = 'Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $49 A Month After A $1 First Month.',
+  summary = 'Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $29 A Month After 3 Months At $1 A Month.',
   slug = 'club-commander',
   quickAnswerLabel = 'Quick Answer: Club Commander Cardroom Software (2027)',
   links = [
@@ -84,7 +84,7 @@ export default function ClubCommanderSeoFooterKit({
           compact
           eyebrow="Club Commander B2B Cardroom Suite"
           title="Upgrade Your Poker Room Waitlists, Tournament Clocks & Comps"
-          description="Claim Your Venue Listing Or Explore The Interactive Club Commander Demo. Cloud-Based Cardroom Operations From $49 A Month After A $1 First Month With Zero Proprietary Servers."
+          description="Claim Your Venue Listing Or Explore The Interactive Club Commander Demo. Cloud-Based Cardroom Operations From $29 A Month After 3 Months At $1 A Month With Zero Proprietary Servers."
           primaryLabel="Claim Your Poker Room"
           primaryHref="/hub/poker-near-me/claim-venue"
           secondaryLabel="Try Interactive Demo"

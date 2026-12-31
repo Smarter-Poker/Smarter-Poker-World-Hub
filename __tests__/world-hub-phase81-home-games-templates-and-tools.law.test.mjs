@@ -15,7 +15,7 @@ test('Phase 81 Law 1: /club-commander/home-game-templates serves Markdown negoti
   for (const id of ['house-rules', 'cash-ledger', 'league-points', 'chip-denoms', 'community-invite']) {
     assert.ok(src.includes(`id: '${id}'`), `missing template ${id}`);
   }
-  assert.ok(src.includes('$49 A Month After A $1 First Month'), 'missing accurate Club Commander Home Game pricing');
+  assert.ok(src.includes('$29 A Month After 3 Months At $1 A Month'), 'missing accurate Club Commander Home Game pricing');
   assert.ok(src.includes('HomeGameSeoFooterKit'), 'missing HomeGameSeoFooterKit');
 });
 

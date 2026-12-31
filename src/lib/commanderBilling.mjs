@@ -5,9 +5,9 @@
  * Stripe's answers about Commander subscriptions come back through the store
  * webhook, which hands them to Commander (forwardCommanderBillingEvent).
  *
- * Prices (owner decision, 2026-12-07): Home Game $49/month, Charity
- * $199/month, Club $299/month, and the first month of any plan is $1.
- * The $1 month is a one-time coupon worth (price - $1) on the first invoice.
+ * Prices live in commanderPlans.mjs. The opening $1 months are a coupon worth
+ * (price - $1) on each of the plan's first introMonths invoices: one for
+ * Charity and Club, three for Home Game (owner decision, 2026-12-30).
  *
  * Every Stripe object is found by a stable key before it is created, so
  * ensuring the catalog twice never makes a second product, price or coupon.
@@ -28,7 +28,9 @@ export function priceLookupKey(tier) {
 
 export function firstMonthCouponId(tier) {
     const plan = COMMANDER_PLANS[tier];
-    return plan ? `commander-first-month-${tier.replace(/_/g, '-')}-${plan.cents - FIRST_MONTH_CENTS}` : null;
+    if (!plan) return null;
+    const span = plan.introMonths > 1 ? `${plan.introMonths}-months` : 'month';
+    return `commander-first-${span}-${tier.replace(/_/g, '-')}-${plan.cents - FIRST_MONTH_CENTS}`;
 }
 
 let _stripe = null;
@@ -78,7 +80,7 @@ export async function ensurePlanPrice(stripe, tier) {
     return price.id;
 }
 
-/** The one-time coupon that makes the first month $1. Returns its id. */
+/** The coupon that makes the plan's opening months $1 each. Returns its id. */
 export async function ensureFirstMonthCoupon(stripe, tier) {
     const plan = COMMANDER_PLANS[tier];
     const id = firstMonthCouponId(tier);
@@ -90,10 +92,10 @@ export async function ensureFirstMonthCoupon(stripe, tier) {
     }
     const c = await stripe.coupons.create({
         id,
-        name: 'First Month $1',
+        name: plan.introMonths > 1 ? `First ${plan.introMonths} Months $1` : 'First Month $1',
         amount_off: plan.cents - FIRST_MONTH_CENTS,
         currency: 'usd',
-        duration: 'once',
+        ...(plan.introMonths > 1 ? { duration: 'repeating', duration_in_months: plan.introMonths } : { duration: 'once' }),
         metadata: { app: COMMANDER_APP, tier },
     });
     return c.id;

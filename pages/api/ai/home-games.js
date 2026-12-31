@@ -129,7 +129,7 @@ export default function handler(req, res) {
     },
     club_commander_home_game_software: {
       name: 'Club Commander Home Game & League Software',
-      pricing: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
+      pricing: 'Home Game $29, Charity $199, Club $299 A Month; First Month $1 (Home Game $1 A Month For 3 Months). Free For Players.',
       url: `${SITE_ORIGIN}/club-commander/home-game-and-league-software`,
       bar_league_url: `${SITE_ORIGIN}/club-commander/bar-poker-league-software`,
     },
