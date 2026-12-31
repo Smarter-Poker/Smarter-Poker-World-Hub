@@ -19,6 +19,13 @@ const rate = (count, of) => (of > 0 ? `${Number(count).toLocaleString()} (${Math
 const dayName = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const sourceName = ({ via, code, inviter }) => (via === 'ad' ? `Ad: ${code}` : via === 'referral' ? `Referral: ${inviter ? `${inviter} (${code})` : code}` : 'No Ad Or Referral Code');
 
+// signup_scorecard's channels. "Your Own Links" is an inviter who is not a player: the owner's links in ads and email.
+const CHANNELS = {
+  ad: 'Ads', own_link: 'Your Own Links', friend: 'Invited By A Player', search: 'Search Engines', ai: 'AI Assistants',
+  social: 'Social Posts', email: 'Email', other: 'Other Websites And Campaigns', unknown: 'Not Known',
+};
+const channelName = ({ channel, inviters }) => `${CHANNELS[channel] || channel}${channel === 'friend' ? ` (${Number(inviters).toLocaleString()} ${Number(inviters) === 1 ? 'Player' : 'Players'} Inviting)` : ''}`;
+
 function ScoreTable({ caption, first, rows }) {
   return (
     <div style={{ overflowX: 'auto', marginBottom: 16 }}>
@@ -45,7 +52,9 @@ export function SignupScorecard({ scorecard }) {
   return (
     <>
       <ScoreTable caption="Last 14 Days" first="Day" rows={scorecard.days.map((row) => ({ ...row, key: row.day, name: dayName(row.day), of: row.settled ? row.signedUp : 0 }))} />
-      <ScoreTable caption="Where They Came From, Last 14 Days" first="Source" rows={scorecard.sources.map((row) => ({ ...row, key: `${row.via}:${row.code}`, name: sourceName(row), of: row.couldBeBack }))} />
+      {scorecard.channels && <ScoreTable caption="How They Found Us, Last 14 Days" first="Found Us Through" rows={scorecard.channels.map((row) => ({ ...row, key: row.channel, name: channelName(row), of: row.couldBeBack }))} />}
+      <ScoreTable caption="Each Ad And Referral Code, Last 14 Days" first="Source" rows={scorecard.sources.map((row) => ({ ...row, key: `${row.via}:${row.code}`, name: sourceName(row), of: row.couldBeBack }))} />
+      {Number(scorecard.heldBack) > 0 && <p>{Number(scorecard.heldBack).toLocaleString()} More {Number(scorecard.heldBack) === 1 ? 'Account Was' : 'Accounts Were'} Refused The Signup Bonus As Duplicates And {Number(scorecard.heldBack) === 1 ? 'Is' : 'Are'} Left Out Of These Tables.</p>}
       <p>Came Back Means Seen Again On A Later Day. Players Who Signed Up Today Are Not Counted In It Yet.</p>
     </>
   );

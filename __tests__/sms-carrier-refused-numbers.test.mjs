@@ -54,7 +54,7 @@ test('a verification code logs the provider verification id', () => {
     // 2026-12-19: Twilio Verify carries every phone-verification code; its
     // verification id is stored in the send log's twilio_sid column.
     const src = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
-    assert.match(src, /logSendAttempt\(supabase, 'sent', null, verification\?\.id\)/);
+    assert.match(src, /logSendAttempt\(supabase, authedUserId, 'sent', null, verification\?\.id\)/);
     assert.match(src, /twilio_sid:/);
 });
 
