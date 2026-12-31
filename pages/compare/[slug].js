@@ -178,6 +178,58 @@ export const B2B_DYNAMIC_COMPARE_PAGES = Object.freeze({
     ],
     glossary: [],
   },
+  'club-commander-vs-bravo': {
+    slug: 'club-commander-vs-bravo',
+    kind: 'versus',
+    title: 'Club Commander Vs. Bravo Poker Live',
+    h1: 'Club Commander Vs. Bravo Poker Live For Poker Rooms',
+    description:
+      'Compare Club Commander Flat-Rate Cloud Poker Room Software Against Bravo Poker Live Across Waitlists, Smart TV Clocks And Hardware.',
+    summary: {
+      text: 'Card Rooms Comparing Club Commander Against Bravo Poker Live Weigh Published Flat-Rate Cloud Pricing ($199-$399 Monthly After A $1 First Month, Unlimited Tables And Smart TVs) Against Legacy Per-Table Hardware Contracts. Club Commander Runs On Standard iPads, Laptops And 4K Smart TVs With Instant Two-Way SMS/Push Waitlist Alerts And A 24/7 Live Sample Floor.',
+      sources: ['spCommanderPlans', 'spCommander', 'spHome'],
+    },
+    intro: {
+      text: 'Every Cell Below Uses Published Product Documentation From Smarter.Poker, Club Commander And Public Competitor Listings, Marking Unpublished Terms Transparently. Room Operators Can Model Exact Per-Table Fee Savings Or Launch The 22-Table Club JAQK Sample Floor In One Click.',
+      sources: ['spCommander', 'spHome'],
+    },
+    table: {
+      caption: `Club Commander And Bravo Poker Live Compared, ${CHECKED_LABEL}`,
+      products: ['clubCommander', 'bravo', 'tablecaptain'],
+      columns: B2B_ROOM_TABLE_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Key Operational Differences For Card Room Managers',
+        bullets: [
+          {
+            text: 'Transparent Flat-Rate Cloud Subscription: Club Commander Publishes $199-$399 Monthly Tiers With Zero Per-Table Add-On Fees And Zero Proprietary Server Racks.',
+            sources: ['spCommanderPlans', 'spCommander'],
+          },
+          {
+            text: 'Standard Tablet And Smart TV Deployment: Waitlist Desks, Dealer Boxes, Cashier Cages And Overhead 4K Clocks Run In Any Modern Browser On Off-The-Shelf iPads And TVs.',
+            sources: ['spCommander'],
+          },
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Can Our Floor Manager Test Club Commander Live Before Switching From Bravo?',
+        a: {
+          text: 'Yes. Open The 24/7 Self-Running 22-Table Club JAQK Sample Room Instantly In Any Browser With Zero Hardware Or Sales Call Required.',
+          sources: ['spCommander', 'spHome'],
+        },
+      },
+    ],
+    related: ['smarter-poker-vs-bravo-poker-live', 'smarter-poker-vs-pokeratlas'],
+    productLinks: ['clubCommander'],
+    extraLinks: [
+      ...B2B_COMMANDER_EXTRA_LINKS,
+      { href: '/start/poker-club', label: 'Model Per-Table Savings & Launch 30-Day Trial' },
+    ],
+    glossary: [],
+  },
 });
 
 export function resolveComparePageEntry(rawSlug) {
