@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { LETTERS, LINK, decideLetters, listLetters, sendApprovedLetters, writeLetter } from '../src/lib/growth/outreachLetters.server.mjs';
 import { outreachAllowance, readOutreachAllowance } from '../src/lib/growth/growthEventLifecycle.server.mjs';
 import { outreachTokenFromRecipients } from '../src/lib/growth/outreachIdentity.mjs';
@@ -120,7 +121,7 @@ test('a reached daily limit no longer hides how many emails wait for him', () =>
 test('there is one way to approve an email, and it is this one', () => {
   // On 2026-12-31 a second one was added the same afternoon: one click, up to fifty
   // businesses, three emails each, only the subjects shown, and the stored key could press it.
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const files = execFileSync('git', ['grep', '-lE', 'ownerApproval\\s*[:,]', '--', 'src', 'pages'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(files, ['src/lib/growth/outreachLetters.server.mjs']);
 });
