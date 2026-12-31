@@ -18,7 +18,14 @@
  *   7. the host cancels the game (always attempted, also after a failure);
  *   8. the player saves an Illinois search, turns its alerts on, and the
  *      server's own minute sweep finishes a check of it (a first check is
- *      silent, so nobody is notified). The search is always removed.
+ *      silent, so nobody is notified). The search is always removed;
+ *   9. the host schedules a second game an hour from now, the player says yes
+ *      and taps I'm Here (check-in opens two hours before a game), both boards
+ *      show it once, only the host can take it back, and the host cancels;
+ *  10. the player reads their own Ready To Host card.
+ * The review request, demand alert and host invite are sent by the database
+ * hours or weeks after a game, so the next workflow step plays those
+ * (home-games-qa-identity.mjs host-loop-canary) and undoes every row.
  * It holds only the publishable key and the two minted sessions, never the
  * service credential. Nothing here moves a chip or a diamond, and the group is
  * private and unlisted, so no real player sees it.
@@ -47,6 +54,13 @@ export function tomorrowInChicago(now = new Date()) {
   // Advance the local calendar date even on a 23 or 25 hour day.
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   return new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+}
+
+/** An hour from now on the Chicago clock, to the minute: inside the check-in window. */
+export function anHourFromNowInChicago(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .format(new Date(now.valueOf() + 3600000)).split(' ');
+  return { scheduled_date: parts[0], start_time: parts[1] };
 }
 
 /** The board's view of one game: every seat number taken, and the caller's own. */
@@ -232,6 +246,57 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
         cancelled = true;
       } catch (error) {
         failure = failure || error;
+      }
+    }
+  }
+  if (!failure) {
+    let tonight = null;
+    const here = async (db) => {
+      const game = ((await board(db))?.events || []).find((e) => e.id === tonight);
+      assert.ok(game, 'the board does not show the game');
+      return game.here || null;
+    };
+    try {
+      await step('a player checks in once, and only the host can take it back', async () => {
+        const made = await call(host, 'POST', '/api/commander/home-games/events', {
+          group_id: groupId, ...anHourFromNowInChicago(), title: 'Release Check Arrival', min_players: 2, max_players: 10, game_type: 'nlhe', stakes: '1/2',
+        });
+        assert.equal(made.status, 201, `schedule returned ${made.status}: ${JSON.stringify(made.json).slice(0, 200)}`);
+        tonight = made.json?.event?.id;
+        assert.ok(tonight, 'schedule returned no game');
+        const early = await playerDb.rpc('hg_player_here', { p_game: tonight });
+        assert.match(String(early.error?.message), /SEAT_REQUIRED/, 'a player with no reply checked in');
+        const reply = await call(player, 'POST', `/api/commander/home-games/events/${tonight}/rsvp`, { response: 'yes' });
+        assert.ok(reply.status >= 200 && reply.status < 300, `reply returned ${reply.status}: ${JSON.stringify(reply.json).slice(0, 200)}`);
+        assert.equal(await here(playerDb), null, 'the player was here before the tap');
+        const first = await playerDb.rpc('hg_player_here', { p_game: tonight });
+        assert.ok(!first.error && first.data?.ok === true && first.data.here && first.data.already === false, `check in refused: ${first.error?.message}`);
+        const second = await playerDb.rpc('hg_player_here', { p_game: tonight });
+        assert.ok(second.data?.already === true && second.data.here === first.data.here, 'a second tap was recorded again');
+        assert.ok(await here(playerDb), 'the player board does not show the arrival');
+        const group = await call(player, 'GET', '/api/commander/home-games/groups/' + encodeURIComponent(groupId));
+        const undo = { p_game: tonight, p_member: group.json?.my_membership?.id };
+        assert.ok(undo.p_member, 'no fixture membership');
+        const refused = await playerDb.rpc('hg_undo_arrival', undo);
+        assert.match(String(refused.error?.message), /HOST_ONLY/, 'a player took an arrival back');
+        const undone = await hostDb.rpc('hg_undo_arrival', undo);
+        assert.ok(!undone.error && undone.data?.ok === true, `the host could not take it back: ${undone.error?.message}`);
+        assert.equal(await here(playerDb), null, 'the arrival is still shown');
+      });
+      await step('the player reads their own Ready To Host card', async () => {
+        const { data, error } = await playerDb.rpc('hg_host_invite', { p_dismiss: false });
+        assert.ok(!error && data?.ok === true && Object.hasOwn(data, 'invite'), `the card did not answer: ${error?.message}`);
+      });
+    } catch (error) {
+      failure = error;
+    } finally {
+      if (tonight) {
+        try {
+          await step('host cancels the check-in game', async () => {
+            const r = await call(host, 'DELETE', `/api/commander/home-games/events/${tonight}`);
+            assert.equal(r.status, 200, `cancel returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+          });
+        } catch (error) { failure = failure || error; }
       }
     }
   }

@@ -130,7 +130,8 @@ export async function loadPromoChips(sb, day, retry = {}) {
 /**
  * Home Games (hg_daily_summary, 2026-12-17): new groups, games run, seats
  * filled, alerts sent and failed, open support reports and open Home Games
- * operational alerts for the Central day. A card only (see homeGames.mjs). A
+ * operational alerts for the Central day, and hosts signed up, listings
+ * published and first games played (`hosts`). A card only (see homeGames.mjs). A
  * failure never stops the digest; the card then says it could not be read.
  */
 export async function loadHomeGames(sb, day, retry = {}) {

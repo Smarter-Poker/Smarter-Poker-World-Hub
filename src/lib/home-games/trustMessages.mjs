@@ -1,7 +1,8 @@
 // Friendly words for the Home Games trust and safety refusals raised by the
 // database (migration 20261217183046_home_game_trust_safety.sql). The database
 // raises the code as the error message and, for RATE_LIMITED, names the limit
-// in the error details ('join', 'invitation', 'announcement', 'report').
+// in the error details ('join', 'invitation', 'announcement', 'report',
+// 'new_group').
 
 export const TRUST_CODES = Object.freeze([
   'HOST_TERMS_REQUIRED', 'AGE_CONFIRMATION_REQUIRED', 'LISTING_TEXT_NOT_ALLOWED', 'RATE_LIMITED',
@@ -11,12 +12,15 @@ export const TRUST_CODES = Object.freeze([
   'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'UNDERAGE_ACCOUNT', 'FEATURE_PAUSED', 'TARGET_NOT_COHOST',
   'ROOM_BUSY', 'PAUSE_UNCONFIRMED', 'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY',
   'ARRIVAL_NOT_OPEN', 'ARRIVAL_CLOSED', 'SEAT_REQUIRED', 'NOT_A_MEMBER',
+  // How many groups one account may hold and list (2026-12-31, home_game_listing_limits).
+  'PUBLIC_LISTING_QUOTA_EXCEEDED', 'DUPLICATE_LISTING', 'GROUP_QUOTA_EXCEEDED',
 ]);
 
 const LIMITS = Object.freeze({
   join: 'You Have Sent The Most Join Requests Allowed Today. Try Again Tomorrow.',
   invitation: 'You Have Created The Most Invitation Links Allowed Today. Try Again Tomorrow.',
   announcement: 'This Group Has Sent The Most Announcements Allowed Today. Try Again Tomorrow.',
+  new_group: 'You Can Create Three Home Games A Day. Try Again Tomorrow.',
   report: 'You Have Sent The Most Reports Allowed Today. Our Team Is Reviewing Them.',
 });
 
@@ -49,6 +53,9 @@ const MESSAGES = Object.freeze({
   ARRIVAL_CLOSED: 'Check In Is Closed For This Game. Ask Your Host.',
   SEAT_REQUIRED: 'Reply Coming First, Then Check In.',
   MEMBERS_ONLY: 'Only Players Of This Group Can Do This.',
+  PUBLIC_LISTING_QUOTA_EXCEEDED: 'You Can Have Five Public Home Games At A Time. Close One Or Make It Private First.',
+  DUPLICATE_LISTING: 'You Already Have A Public Home Game With This Name In This City. Change The Name Or Edit That One.',
+  GROUP_QUOTA_EXCEEDED: 'You Can Have Twenty Active Home Games At A Time. Close One First.',
   NOT_A_MEMBER: 'This Player Is Not A Member Of The Group.',
 });
 

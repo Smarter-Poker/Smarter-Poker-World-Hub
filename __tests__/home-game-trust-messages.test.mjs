@@ -26,6 +26,10 @@ test('the daily limit names which limit was reached', () => {
   assert.match(trustErrorMessage({ message: 'RATE_LIMITED', details: 'invitation' }), /Invitation Links/);
   assert.match(trustErrorMessage({ message: 'RATE_LIMITED', details: 'announcement' }), /Announcements/);
   assert.match(trustErrorMessage({ message: 'RATE_LIMITED', details: 'report' }), /Reports/);
+  assert.match(trustErrorMessage({ success: false, error: 'RATE_LIMITED', details: 'new_group', message: 'Daily limit of 3 reached.' }), /Three Home Games A Day/);
+  // The create route's body for a listing limit (Commander homeGamesDbError.js).
+  assert.match(trustErrorMessage({ success: false, error: 'PUBLIC_LISTING_QUOTA_EXCEEDED', details: null, message: null }), /Five Public Home Games/);
+  assert.match(trustErrorMessage({ success: false, error: 'DUPLICATE_LISTING', details: null, message: null }), /Change The Name/);
   assert.equal(trustErrorMessage({ error: 'RATE_LIMITED', hint: 'Try again in 1 hour.' }), 'Try again in 1 hour.');
   assert.equal(trustErrorMessage({ message: 'something else' }), null);
   assert.equal(trustErrorCode('AGE_CONFIRMATION_REQUIRED'), 'AGE_CONFIRMATION_REQUIRED');

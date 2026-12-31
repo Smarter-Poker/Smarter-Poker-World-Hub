@@ -3831,6 +3831,30 @@
       "installedName": "poker_growth_closing_yield_phase16"
     },
     {
+      "path": "supabase/migrations/20261231061000_home_game_listing_limits.sql",
+      "sha256": "ba35cda70d67b4dd120b0a39538748be416a635c66f47874ea442773f0d23fa2",
+      "installedVersion": "20261231101640",
+      "installedName": "home_game_listing_limits"
+    },
+    {
+      "path": "supabase/migrations/20261231061100_home_game_host_figures.sql",
+      "sha256": "bab3bdec05dec280f2c4da1215aebae6866d790e502ef047495d01ddce30059f",
+      "installedVersion": "20261231101807",
+      "installedName": "home_game_host_figures"
+    },
+    {
+      "path": "supabase/migrations/20261231061200_home_game_subscription_default_prices.sql",
+      "sha256": "e7e67227810a0ccd06925ba136ae8551049d6659244dff58df8f33b89b187d2a",
+      "installedVersion": "20261231101810",
+      "installedName": "home_game_subscription_default_prices"
+    },
+    {
+      "path": "supabase/migrations/20261231061300_home_game_invites_members_who_showed_a_sign.sql",
+      "sha256": "210aeff7ee73947256b0bf0c22db088aef78a8aa3393abf35b112a184d1f9dd1",
+      "installedVersion": "20261231101811",
+      "installedName": "home_game_invites_members_who_showed_a_sign"
+    },
+    {
       "path": "supabase/migrations/20261231101700_pnm_tournament_reminders.sql",
       "sha256": "98f752d423df244920211744b0c162971028792f887c9df080ae25de12248697",
       "installedVersion": "20261231101643",
