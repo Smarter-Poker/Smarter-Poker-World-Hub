@@ -685,3 +685,13 @@ for exact and partial matches, including player numbers. Both message search
 handlers require a listed sender. Stored conversations remain intact.
 `__tests__/listed-players-in-search-and-rankings.test.mjs` exercises both scopes,
 the numeric lookup and the exclusion of a hidden sender.
+
+## 2026-12-31 · Header and menu taps did nothing in the installed iPhone app
+
+Messenger declared its own viewport without `viewport-fit=cover`, and kept the
+scroll iOS adds for the keyboard. The page was drawn one status bar away from
+where taps landed. It got in because the page needed `user-scalable=no` and
+replaced the whole declaration to get it. It now keeps `viewport-fit=cover` and
+returns to the top when the keyboard closes. Seen on a real iPhone 15.
+
+Guard: `every-hub-page-fills-the-iphone-screen.law.test.mjs`.
