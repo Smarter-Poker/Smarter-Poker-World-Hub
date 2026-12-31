@@ -9,8 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../', import.meta.url));
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
 
@@ -18,7 +19,9 @@ test('no page inside the app declares a viewport that leaves the status bar out'
   const app = fs.readFileSync(path.join(root, 'pages/_app.js'), 'utf8');
   assert.match(app, /'width=device-width, initial-scale=1, viewport-fit=cover'/);
   const wrong = [];
-  for (const file of walk(path.join(root, 'pages/hub')).filter((name) => /\.jsx?$/.test(name))) {
+  const pages = walk(path.join(root, 'pages/hub')).filter((name) => /\.jsx?$/.test(name));
+  assert.ok(pages.length > 100, `only ${pages.length} pages were read`);
+  for (const file of pages) {
     for (const [tag] of fs.readFileSync(file, 'utf8').matchAll(/<meta[^>]*name=["']viewport["'][^>]*>/g)) {
       if (!tag.includes('viewport-fit=cover')) wrong.push(path.relative(root, file));
     }
