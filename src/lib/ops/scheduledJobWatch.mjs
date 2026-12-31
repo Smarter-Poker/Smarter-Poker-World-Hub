@@ -51,6 +51,8 @@ export async function watchScheduledJobs(sb, { nowMs = Date.now(), record = reco
   if (error || watch?.success !== true) throw new Error(`job watch: ${error?.message || 'no answer'}`);
   const { data: openRows, error: openError } = await sb.from('operational_alert_events')
     .select('id,alertname,payload').eq('source', JOB_WATCH_SOURCE).eq('status', 'firing')
+    // Only what this watch can see: it must not close a DatabaseCallCancelled (cancelledCallAlert.mjs).
+    .in('alertname', [JOB, LIMIT])
     .in('investigation_status', ['new', 'investigating']).limit(200);
   if (openError) throw new Error(`open alerts: ${openError.message}`);
   const conditions = jobWatchConditions(watch);

@@ -13,6 +13,7 @@
  * routes build their client at import and `next build` runs with no secrets.
  */
 import { createClient as sharedCreateClient } from '@smarter-poker/commander-shared/lib/supabaseServerClient';
+import { withCancelledCallAlert } from './ops/cancelledCallAlert.mjs';
 import { serviceRoleKeyOrNull, ServiceRoleKeyMissingError } from './server/serviceRoleKey.js';
 
 export * from '@smarter-poker/commander-shared/lib/supabaseServerClient';
@@ -28,9 +29,14 @@ function refusingClient(label) {
     });
 }
 
+/** Every call the server makes reports a cancellation at the time limit (cancelledCallAlert.mjs). */
+function reporting(options) {
+    return { ...options, global: { ...options?.global, fetch: withCancelledCallAlert(options?.global?.fetch) } };
+}
+
 export function createClient(url, key, options) {
-    if (key) return sharedCreateClient(url, key, options);
+    if (key) return sharedCreateClient(url, key, reporting(options));
     const serverKey = serviceRoleKeyOrNull('supabaseServerClient');
     if (!serverKey) return refusingClient('supabaseServerClient');
-    return sharedCreateClient(url, serverKey, options);
+    return sharedCreateClient(url, serverKey, reporting(options));
 }
