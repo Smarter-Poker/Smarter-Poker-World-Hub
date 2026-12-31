@@ -19,12 +19,20 @@ import {
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
 import {
+    buildGrowthUnsubscribeUrl,
     buildSmartReplyDraftForIntent,
+    buildTrackedOutreachClickUrl,
+    CANONICAL_POSTAL_ADDRESS,
     classifyInboundGrowthReplyIntent,
     extractReferredDecisionMakerEmail,
+    isAttributableOutreachEmail,
     notifyOwnerOnInboundGrowthReply,
+    readColdOutreachOptOut,
+    sendTransactionalEmail,
+    upsertScrapedLeadAndEnqueueOutreach,
+    verifyEmailDomainMxRecords,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
+import { outreachSender, outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -473,7 +481,45 @@ function cleanInboundSnippet(eventData) {
     return cleanInboundBodyText(eventData, 2000).replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
-export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
+const CONCIERGE_AUTO_REPLY_INTENTS = new Set([
+    'walkthrough',
+    'pricing',
+    'migration',
+    'charity_gala',
+]);
+const CONCIERGE_POSTAL_FOOTER = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
+
+function escapeConciergeHtml(raw) {
+    return String(raw ?? '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function buildConciergeSelfServeUrl(primaryQ, orgLabel) {
+    const params = new URLSearchParams({ tier: 'club' });
+    const cleanOrg = String(orgLabel || '').trim();
+    if (cleanOrg) params.set('org', cleanOrg.slice(0, 80));
+    if (primaryQ?.city) params.set('city', String(primaryQ.city).trim().slice(0, 50));
+    if (primaryQ?.state) params.set('state', String(primaryQ.state).trim().slice(0, 16));
+    if (primaryQ?.venue_id) params.set('venueId', String(primaryQ.venue_id));
+    if (primaryQ?.tracking_token) params.set('outreach', String(primaryQ.tracking_token));
+    return `https://smarter.poker/commander/register?${params.toString()}`;
+}
+
+export async function handleInboundGrowthEmailReply(
+    sb,
+    event,
+    nowIso = new Date().toISOString(),
+    {
+        fetchImpl = globalThis.fetch,
+        verifyMxImpl = null,
+        env = process.env,
+    } = {}
+) {
     if (!sb || typeof sb.from !== 'function') {
         return { matched: false, reason: 'db_unavailable' };
     }
@@ -523,23 +569,38 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         }
     }
 
+    const queueColsP15 =
+        'id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state, concierge_auto_replied_at, tracking_token, prebuilt_asset_url, demo_url';
+    const queueColsFallback =
+        'id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state, tracking_token';
+    const selectQueueRows = async (applyFilter) => {
+        try {
+            const primary = await applyFilter(
+                sb.from('growth_auto_outreach_queue').select(queueColsP15)
+            );
+            if (!primary?.error) return primary?.data;
+            const fallback = await applyFilter(
+                sb.from('growth_auto_outreach_queue').select(queueColsFallback)
+            );
+            return fallback?.data;
+        } catch {
+            return [];
+        }
+    };
+
     let matchedQueueRows = [];
     // The reply address names the conversation, whoever at the business answers it.
     if (outreachToken) {
-        const { data: tokenRows } = await sb
-            .from('growth_auto_outreach_queue')
-            .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
-            .eq('tracking_token', outreachToken)
-            .limit(1);
+        const tokenRows = await selectQueueRows((q) =>
+            q.eq('tracking_token', outreachToken).limit(1)
+        );
         matchedQueueRows = Array.isArray(tokenRows) ? tokenRows.filter((r) => r?.id) : [];
     }
     if (fromEmail && matchedQueueRows.length === 0) {
         try {
-            const { data: qRows } = await sb
-                .from('growth_auto_outreach_queue')
-                .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
-                .ilike('prospect_email', exactEmailPattern(fromEmail))
-                .limit(5);
+            const qRows = await selectQueueRows((q) =>
+                q.ilike('prospect_email', exactEmailPattern(fromEmail)).limit(5)
+            );
             matchedQueueRows = Array.isArray(qRows) ? qRows.filter((r) => r?.id) : [];
             for (const qRow of matchedQueueRows) {
                 if (!matchedLead && qRow.captured_lead_id) {
@@ -558,15 +619,15 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         }
     }
 
+    const ownerAlertEmails = [env?.OWNER_ALERT_EMAIL, env?.ALERT_EMAIL_TO]
+        .map((v) => String(v || '').trim().toLowerCase())
+        .filter(Boolean);
+    const isProtectedOwner =
+        (fromEmail && ownerAlertEmails.includes(fromEmail)) ||
+        String(matchedLead?.converted_user_id || '') === OWNER_USER_ID;
+
     // Phase 13 #13: Plain-English Opt-Out Reply Classifier -> Auto-Unsubscribe Without Paging Owner
     if (replyIntent === 'unsubscribe') {
-        const ownerAlertEmails = [process.env.OWNER_ALERT_EMAIL, process.env.ALERT_EMAIL_TO]
-            .map((v) => String(v || '').trim().toLowerCase())
-            .filter(Boolean);
-        const isProtectedOwner =
-            (fromEmail && ownerAlertEmails.includes(fromEmail)) ||
-            String(matchedLead?.converted_user_id || '') === OWNER_USER_ID;
-
         if (fromEmail && !isProtectedOwner && !isSyntheticDeliverabilityProbeEmail(fromEmail)) {
             await Promise.resolve(
                 sb
@@ -719,9 +780,10 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         };
     }
 
+    const primaryQ = matchedQueueRows[0] || null;
     const resolvedOrgName =
         matchedLead?.organization_name ||
-        matchedQueueRows[0]?.organization_name ||
+        primaryQ?.organization_name ||
         matchedLead?.display_name ||
         '';
     const smartReplyDraft = buildSmartReplyDraftForIntent({
@@ -730,6 +792,186 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         senderName: matchedLead?.display_name || '',
         referredEmail,
     });
+
+    // Phase 15 #7a: Hands-Free Same-Domain Referral Auto-Queueing
+    let autoQueuedReferral = false;
+    if (
+        referredEmail &&
+        EMAIL_RE.test(referredEmail) &&
+        referredEmail !== fromEmail &&
+        (replyIntent === 'referral' || Boolean(referredEmail)) &&
+        !isProtectedOwner &&
+        !isSyntheticDeliverabilityProbeEmail(referredEmail) &&
+        typeof isAttributableOutreachEmail === 'function' &&
+        typeof readColdOutreachOptOut === 'function' &&
+        typeof upsertScrapedLeadAndEnqueueOutreach === 'function'
+    ) {
+        const senderDomain = fromEmail ? fromEmail.split('@')[1] || '' : '';
+        const refWebsiteUrl =
+            primaryQ?.website_url ||
+            (senderDomain && !/^(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail)\./i.test(senderDomain)
+                ? `https://${senderDomain}`
+                : '');
+        const refOrgName =
+            primaryQ?.organization_name || matchedLead?.organization_name || resolvedOrgName;
+        if (
+            refWebsiteUrl &&
+            isAttributableOutreachEmail(referredEmail, {
+                websiteUrl: refWebsiteUrl,
+                organizationName: refOrgName,
+                sourceMethod: 'inbound_referral',
+            })
+        ) {
+            const mxChecker =
+                typeof verifyMxImpl === 'function'
+                    ? verifyMxImpl
+                    : typeof verifyEmailDomainMxRecords === 'function'
+                        ? verifyEmailDomainMxRecords
+                        : null;
+            const mxRes = mxChecker
+                ? await Promise.resolve(
+                      mxChecker(referredEmail, { adm: sb, fetchImpl })
+                  ).catch(() => ({ valid: false }))
+                : { valid: true };
+            if (mxRes && mxRes.valid === true) {
+                const refOptOut = await readColdOutreachOptOut(sb, referredEmail, null);
+                if (refOptOut === false) {
+                    const referralMeta = {
+                        extractionMethod: 'inbound_referral',
+                        referredByEmail: fromEmail,
+                        autoQueuedReferral: true,
+                    };
+                    const enqRes = await upsertScrapedLeadAndEnqueueOutreach(sb, {
+                        email: referredEmail,
+                        prospectName: refOrgName || 'Organizer',
+                        organizationName: refOrgName || 'Organizer',
+                        vertical: primaryQ?.vertical || matchedLead?.vertical || 'poker_clubs',
+                        sourceType: 'inbound_referral',
+                        websiteUrl: refWebsiteUrl,
+                        venueId: primaryQ?.venue_id || null,
+                        city: primaryQ?.city || matchedLead?.city || null,
+                        state: primaryQ?.state || matchedLead?.state || null,
+                        whaleScore: Math.max(85, Number(matchedLead?.whale_score || 85)),
+                        metadata: referralMeta,
+                        extraMetadata: referralMeta,
+                        nowIso,
+                    }).catch(() => null);
+                    autoQueuedReferral = Boolean(enqRes?.queued);
+                }
+            }
+        }
+    }
+
+    // Phase 15 #7b: 1-Cap Instant Concierge Auto-Responder
+    let conciergeAutoReplied = false;
+    if (
+        CONCIERGE_AUTO_REPLY_INTENTS.has(replyIntent) &&
+        !data.bodyUnavailable &&
+        !isProtectedOwner &&
+        fromEmail &&
+        EMAIL_RE.test(fromEmail) &&
+        !isSyntheticDeliverabilityProbeEmail(fromEmail) &&
+        matchedQueueRows.length > 0 &&
+        matchedQueueRows.every((r) => !r.concierge_auto_replied_at) &&
+        typeof readColdOutreachOptOut === 'function' &&
+        typeof sendTransactionalEmail === 'function'
+    ) {
+        const senderOptOut = await readColdOutreachOptOut(sb, fromEmail, null);
+        if (senderOptOut === false && primaryQ?.id) {
+            const { data: claimedConcierge, error: claimConciergeErr } = await Promise.resolve(
+                sb
+                    .from('growth_auto_outreach_queue')
+                    .update({
+                        concierge_auto_replied_at: nowIso,
+                        updated_at: nowIso,
+                    })
+                    .eq('id', primaryQ.id)
+                    .is('concierge_auto_replied_at', null)
+                    .select('id')
+            ).catch((e) => ({ data: null, error: e }));
+
+            if (!claimConciergeErr && Array.isArray(claimedConcierge) && claimedConcierge.length > 0) {
+                const token = String(primaryQ.tracking_token || outreachToken || '').trim();
+                const demoDest =
+                    primaryQ.demo_url ||
+                    primaryQ.prebuilt_asset_url ||
+                    'https://smarter.poker/commander/demo';
+                const trackedDemoUrl =
+                    token && typeof buildTrackedOutreachClickUrl === 'function'
+                        ? buildTrackedOutreachClickUrl(token, demoDest)
+                        : demoDest;
+                const selfServeTrialUrl = buildConciergeSelfServeUrl(primaryQ, resolvedOrgName);
+                const unsubUrl =
+                    typeof buildGrowthUnsubscribeUrl === 'function'
+                        ? buildGrowthUnsubscribeUrl(`email:${fromEmail}`, `email:${fromEmail}`)
+                        : 'https://smarter.poker/api/growth/unsubscribe';
+                const replySubject = /^re:/i.test(subject) ? subject : `Re: ${subject}`;
+                const cleanDraft = String(smartReplyDraft || '').replace(/[\u2013\u2014]/g, '-').trim();
+                const draftParagraphsHtml = cleanDraft
+                    .split(/\r?\n\r?\n/)
+                    .filter(Boolean)
+                    .map(
+                        (para) =>
+                            `<p style="margin:0 0 14px;white-space:pre-line;">${escapeConciergeHtml(para)}</p>`
+                    )
+                    .join('');
+                const conciergeHtml = [
+                    '<div style="color:#111827;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;max-width:580px;margin:0 auto;padding:16px 12px;">',
+                    draftParagraphsHtml,
+                    `<p style="margin:0 0 10px;"><strong>Live 24/7 Club JAQK Floor Sample:</strong> <a href="${escapeConciergeHtml(trackedDemoUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">Open Interactive Floor Demo</a></p>`,
+                    `<p style="margin:0 0 16px;"><strong>Self-Serve Club Trial Setup:</strong> <a href="${escapeConciergeHtml(selfServeTrialUrl)}" style="color:#1d4ed8;text-decoration:underline;">Configure Your Room Directly</a></p>`,
+                    '<p style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px;margin:18px 0 0;">',
+                    `Direct reply to ${escapeConciergeHtml(fromEmail)}. <a href="${escapeConciergeHtml(unsubUrl)}" style="color:#4b5563;">One-Click Unsubscribe</a><br>${escapeConciergeHtml(CONCIERGE_POSTAL_FOOTER)}`,
+                    '</p>',
+                    '</div>',
+                ].join('');
+                const conciergeText = [
+                    cleanDraft,
+                    '',
+                    `Live 24/7 Club JAQK Floor Sample: ${trackedDemoUrl}`,
+                    `Self-Serve Club Trial Setup: ${selfServeTrialUrl}`,
+                    '',
+                    `One-Click Unsubscribe: ${unsubUrl}`,
+                    CONCIERGE_POSTAL_FOOTER,
+                ].join('\n');
+
+                const senderFields =
+                    typeof outreachSender === 'function'
+                        ? outreachSender(token, env)
+                        : { replyTo: 'organizers@smarter.poker' };
+                const mailRes = await sendTransactionalEmail({
+                    to: fromEmail,
+                    subject: replySubject,
+                    html: conciergeHtml,
+                    text: conciergeText,
+                    idempotencyKey: `growth-concierge-autoreply-${primaryQ.id}`,
+                    ...senderFields,
+                    headers: {
+                        'List-Unsubscribe': `<${unsubUrl}>`,
+                        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                    },
+                    fetchImpl,
+                    env,
+                });
+
+                if (mailRes?.ok) {
+                    conciergeAutoReplied = true;
+                    primaryQ.concierge_auto_replied_at = nowIso;
+                } else {
+                    await Promise.resolve(
+                        sb
+                            .from('growth_auto_outreach_queue')
+                            .update({
+                                concierge_auto_replied_at: null,
+                                updated_at: nowIso,
+                            })
+                            .eq('id', primaryQ.id)
+                            .select('id')
+                    ).catch(() => null);
+                }
+            }
+        }
+    }
 
     if (!matchedLead?.id) {
         // An invited venue has no captured lead yet. Its answer still reaches a person.
@@ -749,7 +991,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                     organizationName: resolvedOrgName,
                     receivedAt: nowIso,
                 },
-                { queueRows: matchedQueueRows, nowIso }
+                { queueRows: matchedQueueRows, nowIso, skipReferralEnqueue: true }
             ).catch(() => null);
             alerted = Boolean(direct?.alerted);
         }
@@ -758,6 +1000,8 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
             intent: replyIntent,
             referredEmail: referredEmail || null,
             smartReplyDraft,
+            autoQueuedReferral,
+            conciergeAutoReplied,
             ownerAlerted: alerted,
             reason: 'lead_not_found',
         };
@@ -780,6 +1024,8 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         intent: replyIntent,
         ...(referredEmail ? { referredEmail } : {}),
         ...(smartReplyDraft ? { smartReplyDraft } : {}),
+        ...(autoQueuedReferral ? { autoQueuedReferral: true } : {}),
+        ...(conciergeAutoReplied ? { conciergeAutoReplied: true } : {}),
         receivedAt: nowIso,
     };
     const nextReplies = [...prevReplies, replyEntry].slice(-25);
@@ -791,6 +1037,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         lastReplyIntent: replyIntent,
         ...(smartReplyDraft ? { smartReplyDraft } : {}),
         ...(referredEmail ? { referredManagerEmail: referredEmail } : {}),
+        ...(conciergeAutoReplied ? { conciergeAutoRepliedAt: nowIso } : {}),
         inboundEmailReplies: nextReplies,
     };
 
@@ -810,7 +1057,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         sb,
         { ...matchedLead, triage_status: nextTriageStatus, tool_config: nextTc },
         replyEntry,
-        { queueRows: matchedQueueRows, nowIso }
+        { queueRows: matchedQueueRows, nowIso, skipReferralEnqueue: true }
     ).catch(() => ({ alerted: false }));
 
     return {
@@ -818,6 +1065,8 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         intent: replyIntent,
         referredEmail: referredEmail || null,
         smartReplyDraft,
+        autoQueuedReferral,
+        conciergeAutoReplied,
         leadId: matchedLead.id,
         tableCode: matchedLead.table_code || null,
         triageStatus: nextTriageStatus,

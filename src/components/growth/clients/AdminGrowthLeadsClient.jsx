@@ -114,6 +114,7 @@ const AUTO_OUTREACH_STATUS_PILLS = [
   { key: 'touch1_sent', label: 'Touch 1 Sent' },
   { key: 'human_clicked', label: 'Human Clicked' },
   { key: 'demo_launched', label: 'JAQK Demo Launched' },
+  { key: 'converted', label: 'Trial Provisioned' },
   { key: 'replied', label: 'Replied' },
   { key: 'bounced', label: 'Bounced' },
   { key: 'unsubscribed', label: 'Unsubscribed' },
@@ -128,6 +129,7 @@ const AUTO_OUTREACH_SOURCE_LABELS = {
   social_intent_post: 'Social Intent Post',
   inbound_referral: 'Inbound Referral',
   facebook_page_rescue: 'Facebook Page Rescue',
+  player_demand_trigger: 'Player Demand Trigger',
 };
 
 function formatReplyIntentLabel(rawIntent) {
@@ -3016,6 +3018,79 @@ export default function AdminGrowthLeadsConsole() {
     const multiChannelTotalCount =
       Number(rawMulti.totalCount ?? multiChannelItems.length) || multiChannelItems.length;
 
+    const rawFunnel =
+      pipe.cohortFunnel && typeof pipe.cohortFunnel === 'object' ? pipe.cohortFunnel : {};
+    const cohortFunnel = {
+      totalScrapedQueued:
+        Number(rawFunnel.totalScrapedQueued ?? rawItems.length) || 0,
+      mxVerifiedCount: Number(rawFunnel.mxVerifiedCount ?? 0) || 0,
+      sentCount: Number(rawFunnel.sentCount ?? touch1SentCount) || 0,
+      humanClickedCount:
+        Number(rawFunnel.humanClickedCount ?? humanClickedRowsCount) || 0,
+      demoLaunchedCount:
+        Number(rawFunnel.demoLaunchedCount ?? demoLaunchedCount) || 0,
+      customMirrorCount:
+        Number(rawFunnel.customMirrorCount ?? customMirrorRequestedCount) || 0,
+      trialProvisionedCount:
+        Number(rawFunnel.trialProvisionedCount ?? st.trialProvisionedCount ?? 0) || 0,
+      repliedCount: Number(rawFunnel.repliedCount ?? repliedCount) || 0,
+      touch3SentCount:
+        Number(rawFunnel.touch3SentCount ?? st.touch3SentCount ?? 0) || 0,
+      conciergeAutoRepliedCount:
+        Number(rawFunnel.conciergeAutoRepliedCount ?? st.conciergeAutoRepliedCount ?? 0) || 0,
+    };
+
+    const rawBandit = Array.isArray(pipe.subjectBanditStats) ? pipe.subjectBanditStats : [];
+    const banditByVariant = new Map();
+    for (const entry of rawBandit) {
+      if (!entry || typeof entry !== 'object') continue;
+      const vKey = String(entry.variant || '').trim().toLowerCase();
+      if (vKey) banditByVariant.set(vKey, entry);
+    }
+    const subjectBanditStats = ['a', 'b', 'c'].map((vKey) => {
+      const b = banditByVariant.get(vKey) || {};
+      const sent = Number(b.sent ?? 0) || 0;
+      const humanClicks = Number(b.humanClicks ?? 0) || 0;
+      const demoLaunches = Number(b.demoLaunches ?? 0) || 0;
+      const conversions = Number(b.conversions ?? 0) || 0;
+      const rawPct = b.conversionRatePct;
+      const conversionRatePct =
+        rawPct !== undefined && rawPct !== null && Number.isFinite(Number(rawPct))
+          ? Number(Number(rawPct).toFixed(1))
+          : sent > 0
+            ? Number(((conversions / sent) * 100).toFixed(1))
+            : 0;
+      return {
+        variant: vKey,
+        sent,
+        humanClicks,
+        demoLaunches,
+        conversions,
+        conversionRatePct,
+      };
+    });
+
+    const rawCircuit =
+      pipe.deliverabilityCircuit && typeof pipe.deliverabilityCircuit === 'object'
+        ? pipe.deliverabilityCircuit
+        : {};
+    const sent7d = Number(rawCircuit.sent7d ?? 0) || 0;
+    const bounced7d = Number(rawCircuit.bounced7d ?? 0) || 0;
+    const bounceRatePct =
+      rawCircuit.bounceRatePct !== undefined &&
+      rawCircuit.bounceRatePct !== null &&
+      Number.isFinite(Number(rawCircuit.bounceRatePct))
+        ? Number(Number(rawCircuit.bounceRatePct).toFixed(2))
+        : sent7d > 0
+          ? Number(((bounced7d / sent7d) * 100).toFixed(2))
+          : 0;
+    const deliverabilityCircuit = {
+      state: String(rawCircuit.state || 'healthy').trim().toLowerCase() || 'healthy',
+      sent7d,
+      bounced7d,
+      bounceRatePct,
+    };
+
     return {
       stats: {
         venuesCrawledCount,
@@ -3042,6 +3117,9 @@ export default function AdminGrowthLeadsConsole() {
         totalCount: multiChannelTotalCount,
         items: multiChannelItems,
       },
+      cohortFunnel,
+      subjectBanditStats,
+      deliverabilityCircuit,
     };
   }, [autoOutreachPipeline, autonomousPipeline]);
 
@@ -3116,6 +3194,16 @@ export default function AdminGrowthLeadsConsole() {
         return false;
       }
       if (autoOutreachStatusFilter === 'demo_launched' && !demoLaunched) return false;
+      if (
+        autoOutreachStatusFilter === 'converted' &&
+        !(
+          Boolean(row.trial_provisioned_at) ||
+          Boolean(row.provisioned_venue_id) ||
+          status === 'converted'
+        )
+      ) {
+        return false;
+      }
       if (
         autoOutreachStatusFilter === 'replied' &&
         !(Boolean(row.replied_at) || status === 'replied')
@@ -4655,6 +4743,145 @@ export default function AdminGrowthLeadsConsole() {
               </div>
             </div>
 
+            {/* Phase 15 Closed-Loop Cohort Funnel, Subject Bandit & Deliverability Circuit */}
+            <div
+              data-testid="auto-outreach-cohort-funnel"
+              style={{ ...S.panel, display: 'grid', gap: 16 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <h2 style={{ ...S.h2, margin: 0 }}>
+                    Closed-Loop Autonomous Cohort Funnel, Subject Bandit &amp; Deliverability Circuit
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginTop: 3 }}>
+                    End-To-End Scrape -&gt; MX Verification -&gt; Human Click -&gt; JAQK Sample -&gt; Self-Serve Trial Provisioning Telemetry
+                  </div>
+                </div>
+
+                <div
+                  data-testid="auto-outreach-deliverability-circuit"
+                  style={{
+                    display: 'inline-flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 12px',
+                    background: '#06101e',
+                    border:
+                      resolvedAutoOutreach.deliverabilityCircuit.state === 'tripped'
+                        ? '1px solid #ef4444'
+                        : '1px solid rgba(16, 185, 129, 0.45)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 900,
+                      color:
+                        resolvedAutoOutreach.deliverabilityCircuit.state === 'tripped'
+                          ? '#fca5a5'
+                          : '#34d399',
+                    }}
+                  >
+                    {`Deliverability Circuit: ${
+                      resolvedAutoOutreach.deliverabilityCircuit.state.charAt(0).toUpperCase() +
+                      resolvedAutoOutreach.deliverabilityCircuit.state.slice(1)
+                    }`}
+                  </span>
+                  <span style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
+                    {`7d Sent: ${resolvedAutoOutreach.deliverabilityCircuit.sent7d} · 7d Bounced: ${resolvedAutoOutreach.deliverabilityCircuit.bounced7d} (${resolvedAutoOutreach.deliverabilityCircuit.bounceRatePct}%)`}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {[
+                  ['Scraped & Queued', resolvedAutoOutreach.cohortFunnel.totalScrapedQueued, '#f8fafc'],
+                  ['MX Verified', resolvedAutoOutreach.cohortFunnel.mxVerifiedCount, '#38bdf8'],
+                  ['Outreach Sent', resolvedAutoOutreach.cohortFunnel.sentCount, '#38bdf8'],
+                  ['Human Clicked', resolvedAutoOutreach.cohortFunnel.humanClickedCount, '#10b981'],
+                  ['Demo Launched', resolvedAutoOutreach.cohortFunnel.demoLaunchedCount, '#0ea5e9'],
+                  ['Custom Mirror', resolvedAutoOutreach.cohortFunnel.customMirrorCount, '#38bdf8'],
+                  ['Trial Provisioned', resolvedAutoOutreach.cohortFunnel.trialProvisionedCount, '#34d399'],
+                  ['Direct Replied', resolvedAutoOutreach.cohortFunnel.repliedCount, '#34d399'],
+                  ['Touch 3 Sent', resolvedAutoOutreach.cohortFunnel.touch3SentCount, '#cbd5e1'],
+                  ['Concierge Auto-Replied', resolvedAutoOutreach.cohortFunnel.conciergeAutoRepliedCount, '#10b981'],
+                ].map(([stageLabel, stageValue, stageColor]) => (
+                  <div
+                    key={stageLabel}
+                    style={{
+                      background: '#06101e',
+                      border: '1px solid #1e3a5f',
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 800, color: '#94a3b8' }}>
+                      {stageLabel}
+                    </div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: stageColor, marginTop: 4 }}>
+                      {stageValue}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                data-testid="auto-outreach-subject-bandit"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                  gap: 10,
+                }}
+              >
+                {resolvedAutoOutreach.subjectBanditStats.map((b) => (
+                  <div
+                    key={`subject-bandit-${b.variant}`}
+                    data-testid={`subject-bandit-variant-${b.variant}`}
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(56, 189, 248, 0.32)',
+                      padding: '12px 14px',
+                      display: 'grid',
+                      gap: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                        {`Subject Bandit Variant ${String(b.variant || '').toUpperCase()}`}
+                      </strong>
+                      <span style={S.channelReadyPill}>
+                        {`${b.conversionRatePct}% Conv`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700 }}>
+                      {`Sent: ${b.sent} · Clicks: ${b.humanClicks} · Demos: ${b.demoLaunches} · Conversions: ${b.conversions}`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Action Toolbar + Status Filter Pills */}
             <div
               data-testid="auto-outreach-toolbar"
@@ -4814,6 +5041,20 @@ export default function AdminGrowthLeadsConsole() {
                           ) : null}
                           {row.custom_mirror_requested_at ? (
                             <span style={S.alertReadyPill}>Custom Mirror Requested</span>
+                          ) : null}
+                          {row.trial_provisioned_at || row.outreach_status === 'converted' ? (
+                            <span style={S.channelReadyPill}>Self-Serve Trial Provisioned</span>
+                          ) : null}
+                          {row.touch3_sent_at ? (
+                            <span style={S.langPill}>Touch 3 Sent</span>
+                          ) : null}
+                          {row.concierge_auto_replied_at ? (
+                            <span style={S.channelReadyPill}>Concierge Auto-Replied</span>
+                          ) : null}
+                          {row.subject_variant ? (
+                            <span style={S.tierBadge}>
+                              {`Subject Variant ${String(row.subject_variant).toUpperCase()}`}
+                            </span>
                           ) : null}
                           {row.demo_followup_sent_at ? (
                             <span style={S.langPill}>Post-Demo Follow-Up Sent</span>

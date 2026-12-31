@@ -4704,7 +4704,7 @@ test('Phase 14 Master Suite (#1-#20 & Forensic #158): Tour/Series Domain Resolve
   assert.doesNotMatch(mig14Sql, /[\u2013\u2014]/, 'Phase 14 SQL migration must contain zero banned en/em dashes');
 
   // 2. Extractor version 14, 51-entry US state + DC IANA timezone mapping & publisher name detector (#4, #15, #18)
-  assert.equal(engine.CURRENT_OUTREACH_EXTRACTOR_VERSION, 14);
+  assert.ok(engine.CURRENT_OUTREACH_EXTRACTOR_VERSION >= 14);
   assert.ok(engine.ALLOWED_OUTREACH_SOURCE_TYPES.includes('poker_tour_registry'));
   assert.ok(engine.ALLOWED_OUTREACH_SOURCE_TYPES.includes('bar_league_network'));
   assert.ok(engine.ALLOWED_OUTREACH_SOURCE_TYPES.includes('charitable_gaming_supplier'));
@@ -4996,3 +4996,412 @@ test('Phase 14 Master Suite (#1-#20 & Forensic #158): Tour/Series Domain Resolve
 
 
 
+
+test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism/mega-competitor block), Off-Site @domain Email Rescue, Pre-Series 14-60d Buying-Window Priority, 38s Deadline, 20-40-char outreachIdentity, Deliverability Circuit-Breaker, 3-Arm Subject Bandit, Touch-3 Breakup, +21d Dormant Host Reactivation, Referral Auto-Queue & 1-Cap Concierge Auto-Reply, Self-Serve Trial Attribution, Player Venue Demand Trigger, Room Preview OG & ROI Calculator', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const identity = await import('../src/lib/growth/outreachIdentity.mjs');
+  const { loadModule, createRouteContext } = await import('./helpers/api-route-vm.mjs');
+
+  // 1. Migration 20261231034822 schema, zero banned dashes, zero poker_venues row mutations (#162 hardening)
+  const mig15Path = 'supabase/migrations/20261231034822_poker_growth_handsfree_autonomy_phase15.sql';
+  const mig15Sql = readFileSync(join(process.cwd(), mig15Path), 'utf8');
+  assert.match(mig15Sql, /ADD COLUMN IF NOT EXISTS touch3_sent_at timestamptz/);
+  assert.match(mig15Sql, /ADD COLUMN IF NOT EXISTS concierge_auto_replied_at timestamptz/);
+  assert.match(mig15Sql, /ADD COLUMN IF NOT EXISTS subject_variant text/);
+  assert.match(mig15Sql, /ADD COLUMN IF NOT EXISTS trial_provisioned_at timestamptz/);
+  assert.match(mig15Sql, /ADD COLUMN IF NOT EXISTS domain_search_attempted_at timestamptz/);
+  assert.doesNotMatch(mig15Sql, /[\u2013\u2014]/, 'Phase 15 SQL migration must contain zero banned en/em dashes');
+  assert.doesNotMatch(
+    mig15Sql,
+    /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?poker_venues\b/i,
+    'Phase 15 SQL migration must not mutate poker_venues rows without snapshot refresh'
+  );
+
+  // 2. Extractor v15 & Strict Commercial Prospect Classifier (catches all 7 live 02:26Z/03:26Z false positives)
+  assert.equal(engine.CURRENT_OUTREACH_EXTRACTOR_VERSION, 15);
+  assert.ok(engine.ALLOWED_OUTREACH_SOURCE_TYPES.includes('domain_search_rescue'));
+  assert.ok(engine.ALLOWED_OUTREACH_SOURCE_TYPES.includes('player_demand_trigger'));
+
+  for (const bad of [
+    { domain: 'houstontx.gov', organizationName: 'City of Houston eGovernment Center', vertical: 'casino_vendors' },
+    { domain: 'chandleraz.gov', email: 'economicdevelopment@chandleraz.gov', organizationName: 'Chandler Elks Lodge', vertical: 'charities' },
+    { domain: 'houston.com', organizationName: 'Houston, Texas: Things to Do, Places to Eat & Neighborhoods', vertical: 'casino_vendors' },
+    { domain: 'visitpittsburgh.com', organizationName: 'Visit Pittsburgh', vertical: 'home_games' },
+    { domain: 'san.com', organizationName: 'A Farewell from Straight Arrow News', vertical: 'home_games' },
+    { domain: 'sanmar.com', organizationName: 'Wholesale Apparel, Bags and Caps', vertical: 'home_games' },
+    { domain: 'pokerstarslive.com', organizationName: 'PokerStars Open USA', vertical: 'poker_clubs' },
+    { domain: 'ggpoker.com', organizationName: 'GGPoker World Festival', vertical: 'poker_clubs' },
+  ]) {
+    assert.equal(
+      engine.isDisqualifiedOutreachDomainOrOrg(bad),
+      true,
+      `Expected non-prospect domain/org to be disqualified: ${JSON.stringify(bad)}`
+    );
+  }
+  for (const good of [
+    { domain: 'pbkennelclub.com', organizationName: 'Palm Beach Kennel Club', vertical: 'poker_clubs' },
+    { domain: 'canterburypark.com', organizationName: 'Canterbury Park Card Club', vertical: 'poker_clubs' },
+    { domain: 'texascardhouse.com', organizationName: 'Texas Card House Austin', vertical: 'poker_clubs' },
+    { domain: 'mit.edu', organizationName: 'MIT Student Poker Club', vertical: 'college_corporate' },
+  ]) {
+    assert.equal(
+      engine.isDisqualifiedOutreachDomainOrOrg(good),
+      false,
+      `Expected real poker prospect to pass classifier: ${JSON.stringify(good)}`
+    );
+  }
+  assert.equal(engine.hasCommercialProspectPageSignals('<html><body>Texas Holdem Poker Room Cash Games & Daily Tournaments</body></html>', 'poker_clubs'), true);
+  assert.equal(engine.hasCommercialProspectPageSignals('<html><body>Wholesale T-Shirts Apparel Bags And Caps</body></html>', 'home_games'), false);
+
+  // 3. Pre-Series 14-60d Buying-Window Priority & 20-40-char outreachIdentity
+  const refNow = new Date('2027-01-01T12:00:00Z');
+  assert.equal(engine.scorePreEventBuyingWindowPriority('2027-01-30', refNow), 3);
+  assert.equal(engine.scorePreEventBuyingWindowPriority('2027-01-05', refNow), 2);
+  assert.equal(engine.scorePreEventBuyingWindowPriority('2027-04-15', refNow), 1);
+
+  const tok32 = 'ao_11223344556677889900aabbccddeeff';
+  const sender32 = identity.outreachSender(tok32, { RESEND_BULK_API_KEY: 're_test_pro' });
+  assert.equal(sender32.from, 'Dan at Smarter.Poker <dan@outreach.smarter.poker>');
+  assert.equal(sender32.replyTo, 'organizers+11223344556677889900aabbccddeeff@outreach.smarter.poker');
+  assert.equal(
+    identity.outreachTokenFromRecipients(['organizers+11223344556677889900AABBCCDDEEFF@outreach.smarter.poker']),
+    tok32
+  );
+
+  // 4. Off-Site "@<domain>" Email Discovery Waterfall (#5)
+  const domainRescueVenues = [
+    {
+      id: 9015,
+      name: 'Emerald Downs Card Room',
+      slug: 'emerald-downs-card-room',
+      city: 'Auburn',
+      state: 'WA',
+      website: 'https://emeralddownscardroom.com',
+      email: null,
+      is_active: true,
+      is_claimed: false,
+      commander_enabled: false,
+      is_suppressed: false,
+      last_outreach_crawled_at: '2026-12-30T12:00:00Z',
+      domain_search_attempted_at: null,
+    },
+  ];
+  const domainRescueQueue = [];
+  const domainRescueCaptured = [];
+  const makeRescueChain = (tbl) => {
+    const store =
+      tbl === 'poker_venues'
+        ? domainRescueVenues
+        : tbl === 'growth_auto_outreach_queue'
+          ? domainRescueQueue
+          : tbl === 'growth_captured_leads'
+            ? domainRescueCaptured
+            : [];
+    let rows = [...store];
+    let pendingPatch = null;
+    const chain = {
+      select: () => chain,
+      eq: (col, val) => {
+        rows = rows.filter((r) => r[col] === val);
+        if (pendingPatch) for (const r of rows) Object.assign(r, pendingPatch);
+        return chain;
+      },
+      neq: (col, val) => {
+        rows = rows.filter((r) => r[col] !== val);
+        return chain;
+      },
+      is: (col, val) => {
+        rows = rows.filter((r) => (val === null ? r[col] == null : r[col] === val));
+        if (pendingPatch) for (const r of rows) Object.assign(r, pendingPatch);
+        return chain;
+      },
+      not: (col, op, val) => {
+        if (op === 'is' && val === null) rows = rows.filter((r) => r[col] != null);
+        return chain;
+      },
+      in: (col, vals) => {
+        rows = rows.filter((r) => Array.isArray(vals) && vals.includes(r[col]));
+        return chain;
+      },
+      order: () => chain,
+      limit: () => chain,
+      maybeSingle: async () => ({ data: rows[0] || null, error: null }),
+      update: (patch) => {
+        pendingPatch = patch;
+        return chain;
+      },
+      insert: (payload) => {
+        const arr = (Array.isArray(payload) ? payload : [payload]).map((item, idx) => ({
+          id: `res-${store.length + idx + 1}`,
+          ...item,
+        }));
+        store.push(...arr);
+        rows = arr;
+        return chain;
+      },
+      upsert: (payload) => chain.insert(payload),
+      then: (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject),
+    };
+    return chain;
+  };
+  const rescueRes = await scraper.rescueNoEmailVenuesViaPublicDomainSearch(
+    { from: makeRescueChain },
+    {
+      batchSize: 3,
+      fetchImpl: async (url) => {
+        if (String(url).includes('bing.com/search')) {
+          return new Response(
+            '<rss><channel><item><title>Emerald Downs Card Room Tournaments</title><link>https://emeralddownscardroom.com/tournaments</link><description>Contact our poker room floor desk at poker@emeralddownscardroom.com for daily tournament structures.</description></item></channel></rss>',
+            { status: 200, headers: { 'content-type': 'application/rss+xml' } }
+          );
+        }
+        return new Response('<html><body>Poker Room poker@emeralddownscardroom.com</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      },
+      dnsResolver: {
+        resolveMx: async () => [{ exchange: 'mx.emeralddownscardroom.com', priority: 10 }],
+        resolve4: async () => ['198.51.100.77'],
+      },
+    }
+  );
+  assert.equal(rescueRes.emailsExtracted, 1);
+  assert.equal(domainRescueVenues[0].email, 'poker@emeralddownscardroom.com');
+  assert.ok(domainRescueVenues[0].domain_search_attempted_at);
+
+  // 5. Deliverability Circuit-Breaker & 3-Arm Empirical Bayes Subject Bandit (#7, #8)
+  const healthyCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
+    Array.from({ length: 40 }, (_, i) => ({
+      touch1_sent_at: '2026-12-30T15:00:00Z',
+      outreach_status: i === 0 ? 'bounced' : 'touch1_sent', // 1/40 = 2.5% < 3%
+    })),
+    90
+  );
+  assert.equal(healthyCircuit.state, 'healthy');
+  assert.equal(healthyCircuit.effectiveDailyCap, 90);
+
+  const throttledCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
+    Array.from({ length: 25 }, (_, i) => ({
+      touch1_sent_at: '2026-12-30T15:00:00Z',
+      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4%
+    })),
+    90
+  );
+  assert.equal(throttledCircuit.state, 'throttled');
+  assert.equal(throttledCircuit.effectiveDailyCap, 45);
+
+  const pausedCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
+    Array.from({ length: 25 }, (_, i) => ({
+      touch1_sent_at: '2026-12-30T15:00:00Z',
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%
+    })),
+    90
+  );
+  assert.equal(pausedCircuit.state, 'paused_high_bounce');
+  assert.equal(pausedCircuit.effectiveDailyCap, 0);
+
+  const banditHistory = [
+    ...Array.from({ length: 12 }, () => ({ subject_variant: 'a', human_click_count: 0, outreach_status: 'touch1_sent' })),
+    ...Array.from({ length: 12 }, (_, i) => ({ subject_variant: 'b', human_click_count: i < 8 ? 1 : 0, outreach_status: i < 8 ? 'clicked' : 'touch1_sent' })),
+    ...Array.from({ length: 12 }, () => ({ subject_variant: 'c', human_click_count: 0, outreach_status: 'touch1_sent' })),
+  ];
+  const pickedVariants = Array.from({ length: 8 }, (_, idx) =>
+    lifecycle.selectOutreachSubjectVariantBandit(banditHistory, `exploit-seed-${idx}`)
+  );
+  assert.ok(
+    pickedVariants.filter((v) => v === 'b').length >= 5,
+    `Expected winning arm 'b' to dominate exploitation picks, got ${pickedVariants.join(',')}`
+  );
+
+  // Touch-3 Breakup + Series Kickoff Date + Referral Intro + Self-Serve Trial Link in Email Builder
+  const t1ReferralMail = lifecycle.buildAutonomousProspectOutreachEmail(
+    {
+      tracking_token: tok32,
+      prospect_email: 'director@austincardhouse.com',
+      organization_name: 'Austin Card House',
+      vertical: 'poker_clubs',
+      city: 'Austin',
+      state: 'TX',
+      venue_id: 2290,
+      metadata: {
+        referredByEmail: 'frontdesk@austincardhouse.com',
+        seriesStartDate: new Date(Date.now() + 25 * 86400000).toISOString().slice(0, 10),
+        pokerTables: 20,
+      },
+    },
+    {
+      touchNumber: 1,
+      subjectVariant: 'b',
+      unsubUrl: 'https://smarter.poker/api/growth/unsubscribe?t=test',
+    }
+  );
+  assert.match(t1ReferralMail.html, /frontdesk@austincardhouse\.com/);
+  assert.match(t1ReferralMail.html, /commander\/register\?tier=club/);
+  assert.doesNotMatch(t1ReferralMail.html, /[\u2013\u2014]/);
+
+  const t3Mail = lifecycle.buildAutonomousProspectOutreachEmail(
+    {
+      tracking_token: tok32,
+      prospect_email: 'director@austincardhouse.com',
+      organization_name: 'Austin Card House',
+      vertical: 'poker_clubs',
+      city: 'Austin',
+      state: 'TX',
+    },
+    {
+      touchNumber: 3,
+      unsubUrl: 'https://smarter.poker/api/growth/unsubscribe?t=test',
+    }
+  );
+  assert.ok(t3Mail.subject.length > 5 && t3Mail.text.length > 20);
+  assert.doesNotMatch(t3Mail.html, /[\u2013\u2014]/);
+
+  // 6. Closed-Loop Self-Serve Trial Attribution (`record_commander_trial_provisioned`) in capture.js
+  const p15Tables = {
+    growth_auto_outreach_queue: [
+      {
+        id: 'q-p15-trial-1',
+        dedupe_key: 'email:gm@palmbeachpoker.com',
+        tracking_token: tok32,
+        prospect_email: 'gm@palmbeachpoker.com',
+        organization_name: 'Palm Beach Poker Room',
+        city: 'West Palm Beach',
+        state: 'FL',
+        venue_id: 3101,
+        vertical: 'poker_clubs',
+        captured_lead_id: 'cap-p15-trial-1',
+        outreach_status: 'clicked',
+        trial_provisioned_at: null,
+        provisioned_venue_id: null,
+        metadata: { isSyntheticProbe: true },
+      },
+    ],
+    growth_captured_leads: [
+      {
+        id: 'cap-p15-trial-1',
+        table_code: 'PC-TRIAL1',
+        vertical: 'poker_clubs',
+        organization_name: 'Palm Beach Poker Room',
+        email: 'gm@palmbeachpoker.com',
+        whale_score: 90,
+        triage_status: 'vip_starred',
+        trial_provisioned_at: null,
+        provisioned_venue_id: null,
+        tool_config: { isSyntheticProbe: true },
+      },
+    ],
+    growth_suppressions: [],
+  };
+  const p15Sb = {
+    from: (tbl) => {
+      const store = p15Tables[tbl] || [];
+      let filtered = [...store];
+      let pendingPatch = null;
+      const chain = {
+        select: () => chain,
+        eq: (col, val) => {
+          filtered = filtered.filter((r) => r[col] === val);
+          if (pendingPatch) for (const r of filtered) Object.assign(r, pendingPatch);
+          return chain;
+        },
+        in: (col, vals) => {
+          filtered = filtered.filter((r) => Array.isArray(vals) && vals.includes(r[col]));
+          return chain;
+        },
+        limit: () => chain,
+        maybeSingle: async () => ({ data: filtered[0] || null, error: null }),
+        update: (patch) => {
+          pendingPatch = patch;
+          return chain;
+        },
+        insert: (payload) => {
+          const arr = Array.isArray(payload) ? payload : [payload];
+          store.push(...arr);
+          filtered = arr;
+          return chain;
+        },
+        then: (resolve, reject) => Promise.resolve({ data: filtered, error: null }).then(resolve, reject),
+      };
+      return chain;
+    },
+  };
+
+  const captureMod15 = await loadModule(
+    'pages/api/growth/capture.js',
+    {
+      apiSupabase: { getServiceSupabase: () => p15Sb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError: () => {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': await import('../src/lib/growth/pokerLeadTokens.server.mjs'),
+      'growthReceiptDelivery.server': { sendGrowthCaptureReceipt: async () => ({ ok: true }) },
+      'growthEventLifecycle.server': lifecycle,
+      indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+    },
+    createRouteContext()
+  );
+
+  let trialStatus = 0;
+  let trialBody = null;
+  await captureMod15.namespace.default(
+    {
+      method: 'POST',
+      headers: {},
+      body: {
+        action: 'record_commander_trial_provisioned',
+        outreachToken: tok32,
+        venueId: 3101,
+        organizationName: 'Palm Beach Poker Room',
+        tier: 'club',
+        skipOwnerAlert: true,
+      },
+    },
+    {
+      setHeader: () => {},
+      status(c) {
+        trialStatus = c;
+        return this;
+      },
+      json(b) {
+        trialBody = b;
+        return this;
+      },
+    }
+  );
+  assert.equal(trialStatus, 200);
+  assert.equal(trialBody?.ok, true);
+  assert.equal(trialBody?.converted, true);
+  assert.equal(JSON.stringify(trialBody).includes('gm@palmbeachpoker.com'), false, 'Trial conversion response must redact prospect PII');
+  assert.equal(p15Tables.growth_auto_outreach_queue[0].outreach_status, 'converted');
+  assert.ok(p15Tables.growth_auto_outreach_queue[0].trial_provisioned_at);
+  assert.equal(p15Tables.growth_auto_outreach_queue[0].provisioned_venue_id, 3101);
+  assert.equal(p15Tables.growth_captured_leads[0].triage_status, 'converted');
+  assert.equal(p15Tables.growth_captured_leads[0].whale_score, 99);
+
+  // 7. Source Contracts Across New Phase 15 Surfaces (ROI Calculator, Room Preview OG, Venue Demand Bar, Partner Spotlight, Cohort Funnel)
+  const roiPageSrc = readFileSync(join(process.cwd(), 'pages/club-commander/poker-room-roi-calculator.js'), 'utf8');
+  assert.ok(roiPageSrc.split('\n').length <= 240, 'ROI calculator SSR page shell must stay <= 240 lines');
+  assert.match(roiPageSrc, /FaqSection/, 'ROI calculator SSR page must render visible FaqSection');
+  assert.doesNotMatch(roiPageSrc, /[\u2013\u2014]/);
+
+  const previewOgSrc = readFileSync(join(process.cwd(), 'pages/api/og/commander-room-preview.js'), 'utf8');
+  assert.match(previewOgSrc, /ImageResponse/, 'commander-room-preview must return Edge ImageResponse');
+  assert.doesNotMatch(previewOgSrc, /[\u2013\u2014]/, 'commander-room-preview must carry zero em-dashes');
+
+  const venueCard15 = readFileSync(join(process.cwd(), 'src/components/poker-near-me/VenueOwnerClaimCard.jsx'), 'utf8');
+  assert.match(venueCard15, /venue-player-demand-bar/, 'VenueOwnerClaimCard must expose Trojan-horse player demand opt-in');
+  assert.match(venueCard15, /venue-self-serve-trial-link/, 'VenueOwnerClaimCard must expose 1-click self-serve trial link');
+
+  const charityDir15 = readFileSync(join(process.cwd(), 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
+  assert.match(charityDir15, /verified-charity-partners-spotlight/, 'CharityDirectoryClient must render verified equipment partner spotlight');
+
+  const adminUi15 = readFileSync(join(process.cwd(), 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  assert.match(adminUi15, /auto-outreach-cohort-funnel/, 'AdminGrowthLeadsClient must render closed-loop cohort funnel');
+  assert.match(adminUi15, /auto-outreach-subject-bandit/, 'AdminGrowthLeadsClient must render subject bandit stats');
+  assert.match(adminUi15, /auto-outreach-deliverability-circuit/, 'AdminGrowthLeadsClient must render deliverability circuit badge');
+});
