@@ -392,11 +392,6 @@ async function growthHarvesterHandler(req, res) {
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
           demoFollowupSentCount,
-          autoHealedScannerUnsubsCount: Number(
-            summary.autonomousOutreach?.healedFalseUnsubscribes ||
-              summary.autonomousOutreach?.healedScannerUnsubsCount ||
-              0
-          ),
         },
       });
     }

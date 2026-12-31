@@ -3882,7 +3882,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             {t.day_of_week} • {t.start_time}
                           </th>
                           <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
-                            {t.tournament_name || 'No Limit Hold\'em Tournament'}
+                            {t.tournament_name || 'Poker Tournament'}
                             <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [t.day_of_week, t.start_time, t.tournament_name].filter(Boolean).join(' ')); }}>
                               Report
                             </button>
@@ -4149,7 +4149,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                 {s.buy_in ? formatMoney(s.buy_in) : 'TBD'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                                {s.game_type ? formatGameType(s.game_type) : 'No Limit Hold\'em'}
+                                {s.game_type ? formatGameType(s.game_type) : 'Game Not Listed'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
                                 {[

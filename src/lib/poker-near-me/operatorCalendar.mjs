@@ -5,6 +5,7 @@ const calendars = new Map([
   [2803, ['windycity.poker', 'https://windycity.poker/calendar', 'All Windy City Hosts']],
   [2804, ['rcgpoker.com', 'https://rcgpoker.com/', 'All RCG Hosts']],
   [2806, ['sharktankpokerclub.com', 'https://sharktank.cardopz.com/', 'Shark Tank Live Schedule']],
+  [2807, ['thereservepoker.com', 'https://thereserve.cardopz.com/', 'The Reserve Live Schedule']],
   [2809, ['riverroompoker.net', 'https://riverroompoker.net/#tournaments', 'River Room Tournaments']],
   [2811, ['queensclubinc.org', 'https://www.queensclubinc.org/chapter/raleigh', 'Raleigh Chapter Events']],
   [2812, ['kontenderspoker.com', 'https://kontenderspoker.com/upcoming-events/?region_id=154', 'All Regional Hosts']],

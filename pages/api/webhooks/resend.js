@@ -24,6 +24,8 @@ import {
     extractReferredDecisionMakerEmail,
     notifyOwnerOnInboundGrowthReply,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import { outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
+import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -200,7 +202,7 @@ export default async function handler(req, res) {
         try {
             const inboundSummary = await handleInboundGrowthEmailReply(
                 createClient(),
-                event,
+                await withInboundBody(event),
                 new Date().toISOString()
             );
             return res.status(200).json({ ok: true, type, ...inboundSummary });
@@ -405,6 +407,31 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, suppressed, type });
 }
 
+// Resend announces a received email without its text. Read the text, or a
+// "please remove me" in the body would be taken for interest.
+export async function withInboundBody(event, { fetchImpl = globalThis.fetch, env = process.env } = {}) {
+    const data = event?.data;
+    if (!data || typeof data !== 'object' || data.text || data.html) return event;
+    const id = String(data.email_id || data.id || '');
+    const key = resendApiKey(env);
+    if (!UUID_RE.test(id) && !/^[0-9a-f-]{36}$/i.test(id)) return event;
+    try {
+        const response = await fetchImpl('https://api.resend.com/emails/receiving/' + id, {
+            headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000),
+        });
+        const body = response.ok ? await response.json() : null;
+        if (body?.text || body?.html) return { ...event, data: { ...data, text: body.text || '', html: body.html || '' } };
+    } catch {
+        /* handled below: the reply still stops follow-ups and reaches the owner */
+    }
+    return { ...event, data: { ...data, bodyUnavailable: true } };
+}
+
+// Only what the person wrote. Our own footer, quoted back, says "Unsubscribe".
+function withoutQuotedText(text) {
+    return String(text || '').split(/\r?\n(?=\s*(?:>|On .{4,200}wrote:|-{2,}\s*Original Message|From: ))/i)[0];
+}
+
 function extractCleanEmailAddress(rawAddr) {
     const raw = String(rawAddr || '').trim();
     if (!raw) return '';
@@ -427,7 +454,7 @@ function extractReplyPlusTableCode(toField) {
 
 function cleanInboundBodyText(eventData, maxLen = 4000) {
     const rawText = String(
-        eventData?.text ||
+        withoutQuotedText(eventData?.text) ||
         eventData?.body ||
         eventData?.snippet ||
         eventData?.html ||
@@ -453,9 +480,11 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     const data = event?.data && typeof event.data === 'object' ? event.data : event || {};
     const fromEmail = extractCleanEmailAddress(data.from || data.sender || '');
     const tableCodeFromTo = extractReplyPlusTableCode(data.to || data.recipients);
+    const outreachToken = outreachTokenFromRecipients(data.to || data.recipients);
     const subject = String(data.subject || '(No Subject)').trim().slice(0, 180);
-    const fullBodyText = cleanInboundBodyText(data, 4000);
-    const snippet = cleanInboundSnippet(data);
+    const unread = 'The text of this reply could not be read. Open it in the Resend receiving log.';
+    const fullBodyText = data.bodyUnavailable ? unread : cleanInboundBodyText(data, 4000);
+    const snippet = data.bodyUnavailable ? unread : cleanInboundSnippet(data);
 
     if (!fromEmail && !tableCodeFromTo) {
         return { matched: false, reason: 'missing_sender_and_table_code' };
@@ -495,11 +524,20 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     }
 
     let matchedQueueRows = [];
-    if (fromEmail) {
+    // The reply address names the conversation, whoever at the business answers it.
+    if (outreachToken) {
+        const { data: tokenRows } = await sb
+            .from('growth_auto_outreach_queue')
+            .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
+            .eq('tracking_token', outreachToken)
+            .limit(1);
+        matchedQueueRows = Array.isArray(tokenRows) ? tokenRows.filter((r) => r?.id) : [];
+    }
+    if (fromEmail && matchedQueueRows.length === 0) {
         try {
             const { data: qRows } = await sb
                 .from('growth_auto_outreach_queue')
-                .select('id, captured_lead_id, social_lead_id, venue_id, website_url, vertical, city, state, organization_name')
+                .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
                 .ilike('prospect_email', exactEmailPattern(fromEmail))
                 .limit(5);
             matchedQueueRows = Array.isArray(qRows) ? qRows.filter((r) => r?.id) : [];
@@ -547,6 +585,19 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
 
         if (matchedQueueRows.length > 0) {
             for (const qRow of matchedQueueRows) {
+                // "Take us off your list" from any colleague covers the address we wrote to.
+                const written = String(qRow.prospect_email || '').trim().toLowerCase();
+                if (!isProtectedOwner && EMAIL_RE.test(written) && written !== fromEmail) {
+                    await Promise.resolve(
+                        sb
+                            .from('growth_suppressions')
+                            .upsert(
+                                { suppression_type: 'email', normalized_value: written, reason: 'email_reply_optout' },
+                                { onConflict: 'suppression_type,normalized_value' }
+                            )
+                            .select('id')
+                    ).catch(() => null);
+                }
                 await Promise.resolve(
                     sb
                         .from('growth_auto_outreach_queue')
@@ -681,8 +732,10 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     });
 
     if (!matchedLead?.id) {
+        // An invited venue has no captured lead yet. Its answer still reaches a person.
+        let alerted = false;
         if (matchedQueueRows.length > 0) {
-            await notifyOwnerOnInboundGrowthReply(
+            const direct = await notifyOwnerOnInboundGrowthReply(
                 sb,
                 null,
                 {
@@ -698,12 +751,14 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                 },
                 { queueRows: matchedQueueRows, nowIso }
             ).catch(() => null);
+            alerted = Boolean(direct?.alerted);
         }
         return {
             matched: matchedQueueRows.length > 0,
             intent: replyIntent,
             referredEmail: referredEmail || null,
             smartReplyDraft,
+            ownerAlerted: alerted,
             reason: 'lead_not_found',
         };
     }

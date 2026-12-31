@@ -99,6 +99,7 @@ import {
   verifyHostRolloverToken,
 } from './pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from './growthReceiptDelivery.server.mjs';
+import { outreachSender } from './outreachIdentity.mjs';
 
 export {
   CLUB_JAQK_VENUE_ID,
@@ -6424,6 +6425,12 @@ export async function notifyOwnerOnInboundGrowthReply(
       }
     }
 
+    // A business that answered an email we sent always reaches the owner, with or
+    // without a lead record.
+    if (!leadRow?.id && matchedQueueRows[0]) {
+      const [row] = matchedQueueRows;
+      leadRow = { id: row.id, organization_name: row.organization_name, vertical: row.vertical, city: row.city, state: row.state, email: senderEmail };
+    }
     if (!leadRow?.id) {
       return {
         ok: false,
@@ -6450,7 +6457,7 @@ export async function notifyOwnerOnInboundGrowthReply(
     }
     const projected = projectCapturedLeadRow(leadRow);
     const whaleScore = Number(projected.whale_score ?? leadRow.whale_score ?? 0);
-    if (whaleScore < 70) {
+    if (whaleScore < 70 && matchedQueueRows.length === 0) {
       return {
         ok: true,
         alerted: false,
@@ -6497,6 +6504,7 @@ export async function notifyOwnerOnInboundGrowthReply(
     if (ownerContact.email && !(await isContactSuppressed(supabase, ownerContact.email, null))) {
       const mailRes = await sendTransactionalEmail({
         to: ownerContact.email,
+        replyTo: replyEntry?.from || null,
         subject: `[Inbound Whale Reply - ${intentBadge}] ${orgOrName} (Score ${whaleScore}) - Smarter.Poker`,
         html: [
           '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
@@ -7467,96 +7475,6 @@ function buildTrackedOutreachClickUrl(trackingToken, destinationUrl) {
   return `${SITE_ORIGIN}/api/growth/capture?outreach=${encodeURIComponent(
     String(trackingToken || '')
   )}&dest=${encodeURIComponent(destPath)}`;
-}
-
-/**
- * Auto-heals false corporate mail-firewall unsubscribes (e.g. Mimecast/SafeLinks
- * GET-prefetching both the tracked CTA and footer unsubscribe link within <30s
- * of `touch1_sent_at` with zero human clicks).
- */
-export async function healScannerTriggeredFalseUnsubscribes(
-  supabase,
-  { nowIso = new Date().toISOString() } = {}
-) {
-  if (!supabase || typeof supabase.from !== 'function') {
-    return { ok: false, scannedCount: 0, healedCount: 0, healedIds: [], healedEmails: [] };
-  }
-  try {
-    const { data: rows, error } = await Promise.resolve(
-      supabase
-        .from('growth_auto_outreach_queue')
-        .select(
-          'id, prospect_email, outreach_status, touch1_sent_at, first_clicked_at, click_count, human_click_count, scanner_prefetch_count, updated_at'
-        )
-        .eq('outreach_status', 'unsubscribed')
-        .limit(30)
-    ).catch(() => ({ data: [], error: null }));
-
-    const list = !error && Array.isArray(rows) ? rows : [];
-    const healedIds = [];
-    const healedEmails = [];
-
-    for (const row of list) {
-      if (!row?.id || row.outreach_status !== 'unsubscribed') continue;
-      if (!row.touch1_sent_at || !row.first_clicked_at || !row.updated_at) continue;
-      if (Number(row.human_click_count || 0) !== 0) continue;
-
-      const sentMs = Date.parse(String(row.touch1_sent_at));
-      const updMs = Date.parse(String(row.updated_at));
-      if (!Number.isFinite(sentMs) || !Number.isFinite(updMs)) continue;
-      const deltaMs = updMs - sentMs;
-      if (deltaMs < 0 || deltaMs > 30_000) continue;
-
-      const restoredScannerCount = Math.max(
-        Number(row.scanner_prefetch_count || 0),
-        Number(row.click_count || 0)
-      );
-      const nextTouchIso = new Date(sentMs + 4 * 86400_000).toISOString();
-
-      await Promise.resolve(
-        supabase
-          .from('growth_auto_outreach_queue')
-          .update({
-            outreach_status: 'touch1_sent',
-            scanner_prefetch_count: restoredScannerCount,
-            next_touch_after: nextTouchIso,
-            last_error: 'healed_mail_scanner_false_unsub',
-            updated_at: nowIso,
-          })
-          .eq('id', row.id)
-          .select('id')
-      ).catch(() => null);
-
-      const cleanEmail = String(row.prospect_email || '').trim().toLowerCase();
-      if (cleanEmail) {
-        try {
-          const delChain = supabase
-            .from('growth_suppressions')
-            .delete()
-            .eq('suppression_type', 'email')
-            .eq('normalized_value', cleanEmail)
-            .eq('reason', 'user_one_click_unsubscribe');
-          await Promise.resolve(
-            typeof delChain?.select === 'function' ? delChain.select('id') : delChain
-          );
-        } catch {
-          /* best-effort suppression cleanup */
-        }
-        healedEmails.push(cleanEmail);
-      }
-      healedIds.push(row.id);
-    }
-
-    return {
-      ok: true,
-      scannedCount: list.length,
-      healedCount: healedIds.length,
-      healedIds,
-      healedEmails,
-    };
-  } catch {
-    return { ok: false, scannedCount: 0, healedCount: 0, healedIds: [], healedEmails: [] };
-  }
 }
 
 /**
@@ -8850,9 +8768,37 @@ async function readColdOutreachOptOut(supabase, email, phoneE164) {
 }
 
 /**
+ * True when this venue was already contacted through another row, or the same
+ * business domain holds a claim invitation. null when it cannot be read.
+ */
+async function hasOutreachHistory(supabase, row, recipientDomain) {
+  const domain =
+    recipientDomain && !PERSONAL_FREEMAIL_DOMAINS.has(recipientDomain) ? recipientDomain : null;
+  const lookups = [];
+  if (row.venue_id) lookups.push(['venue_id', row.venue_id]);
+  if (domain) lookups.push(['recipient_domain', domain]);
+  for (const [column, value] of lookups) {
+    try {
+      const { data, error } = await supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, venue_id, touch_count, metadata')
+        .eq(column, value)
+        .limit(50);
+      if (error || !Array.isArray(data)) return null;
+      const hit = data.some((other) => other.id !== row.id && Number(other.touch_count || 0) > 0
+        && (column === 'venue_id' || Boolean(other.metadata?.claim) || Boolean(row.metadata?.claim)));
+      if (hit) return true;
+    } catch {
+      return null;
+    }
+  }
+  return false;
+}
+
+/**
  * 100% Automatic Zero-Human-Intervention Touch-1 & Day-4 Touch-2 Email Dispatch.
  * Enforces Chicago daytime send hours (`09:00-20:00 CT`), deliverability circuit
- * breaker, false mail-scanner unsubscribe auto-healing, daily cold-outreach cap,
+ * breaker, daily cold-outreach cap,
  * 1-domain/24h corporate pacing, pre-send DNS MX verification + alternate inbox
  * rotation, `growth_suppressions` & `newsletter_subscribers` checks, atomic
  * `'sending'` row claim locks, and max 2 touches ever per email address.
@@ -8921,13 +8867,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
     };
   }
 
-  let healedFalseUnsubscribes = null;
-  if (!dryRun) {
-    healedFalseUnsubscribes = await healScannerTriggeredFalseUnsubscribes(supabase, {
-      nowIso,
-    }).catch(() => ({ ok: false, healedCount: 0 }));
-  }
-
+  // An unsubscribe is never undone by a guess. A scanner cannot make one: the
+  // link opens a page whose button must be pressed (api/growth/unsubscribe).
   const breaker = await checkGrowthDeliverabilityCircuitBreaker(supabase, {
     referenceDate: refDate,
   });
@@ -8936,7 +8877,6 @@ export async function runAutonomousLeadOutreachAndFollowups(
       ok: true,
       pausedByCircuitBreaker: true,
       circuitBreaker: breaker,
-      healedFalseUnsubscribes,
       touch1SentCount: 0,
       touch2SentCount: 0,
       demoFollowupSentCount: 0,
@@ -9144,7 +9084,6 @@ export async function runAutonomousLeadOutreachAndFollowups(
       maxDailySends,
       dailySentCount,
       deferredTimezoneWindowCount,
-      healedFalseUnsubscribes,
       touch1SentCount: 0,
       touch2SentCount: 0,
       demoFollowupSentCount: 0,
@@ -9371,6 +9310,28 @@ export async function runAutonomousLeadOutreachAndFollowups(
         continue;
       }
 
+      // One history per business: a venue already contacted under another address,
+      // or invited to claim its listing, never gets a second introduction.
+      // Somebody the business itself referred us to is the exception.
+      if (touchNumber === 1 && row.source_type !== 'inbound_referral') {
+        const introduced = await hasOutreachHistory(supabase, row, recipientDomain);
+        if (introduced === null) {
+          optOutUnreadableCount += 1;
+          continue;
+        }
+        if (introduced) {
+          await Promise.resolve(
+            supabase
+              .from('growth_auto_outreach_queue')
+              .update({ outreach_status: 'skipped', next_touch_after: null, last_error: 'already_contacted', updated_at: nowIso })
+              .eq('id', row.id)
+              .select('id')
+          ).catch(() => null);
+          skippedSuppressedCount += 1;
+          continue;
+        }
+      }
+
       // Atomic row claim lock so concurrent cron ticks can never double-send
       if (isDemoFollowup) {
         let claimQ = supabase
@@ -9428,8 +9389,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
         html: content.html,
         text: content.text,
         idempotencyKey: `growth-auto-outreach-${row.id}-${idempSuffix}`,
+        ...outreachSender(row.tracking_token),
         headers: {
-          'Reply-To': 'organizers@smarter.poker',
           'List-Unsubscribe': `<${unsubUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
@@ -9572,7 +9533,6 @@ export async function runAutonomousLeadOutreachAndFollowups(
     maxDailySends,
     dailySentCount,
     deferredTimezoneWindowCount,
-    healedFalseUnsubscribes,
     touch1CandidatesCount: touch1Candidates.length,
     touch2CandidatesCount: touch2Candidates.length,
     demoFollowupCandidatesCount: demoFollowupCandidates.length,
