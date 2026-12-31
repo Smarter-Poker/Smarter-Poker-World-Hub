@@ -390,6 +390,7 @@ export const STATIC_PAGES = [
   { path: '/club-commander/badges', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/compare', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/startup-cost-calculator', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/poker-room-roi-calculator', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/hardware-guide', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/qr-posters', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/api-docs', priority: '0.85', changefreq: 'weekly' },

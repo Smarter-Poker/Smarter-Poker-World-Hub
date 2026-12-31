@@ -1024,7 +1024,7 @@ export default function PokerClubStartClient() {
               Launch 24/7 Live Club JAQK Sample Floor
             </a>
             <Link
-              href="/tools/poker-room-roi-calculator"
+              href="/club-commander/poker-room-roi-calculator"
               data-testid="poker-club-roi-calculator-link"
               style={{
                 display: 'inline-flex',

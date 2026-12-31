@@ -5384,7 +5384,7 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   assert.equal(p15Tables.growth_captured_leads[0].whale_score, 99);
 
   // 7. Source Contracts Across New Phase 15 Surfaces (ROI Calculator, Room Preview OG, Venue Demand Bar, Partner Spotlight, Cohort Funnel)
-  const roiPageSrc = readFileSync(join(process.cwd(), 'pages/tools/poker-room-roi-calculator.js'), 'utf8');
+  const roiPageSrc = readFileSync(join(process.cwd(), 'pages/club-commander/poker-room-roi-calculator.js'), 'utf8');
   assert.ok(roiPageSrc.split('\n').length <= 240, 'ROI calculator SSR page shell must stay <= 240 lines');
   assert.match(roiPageSrc, /FaqSection/, 'ROI calculator SSR page must render visible FaqSection');
   assert.doesNotMatch(roiPageSrc, /[\u2013\u2014]/);

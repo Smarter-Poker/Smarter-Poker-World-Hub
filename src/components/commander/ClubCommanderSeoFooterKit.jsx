@@ -14,6 +14,7 @@ const COMMANDER_MESH_LINKS = [
   { href: '/club-commander/best-poker-room-management-software', label: 'Best Room Software (2027)' },
   { href: '/club-commander/2027-cardroom-benchmark', label: '2027 Cardroom Benchmark' },
   { href: '/club-commander/startup-cost-calculator', label: 'Startup Cost Calculator' },
+  { href: '/club-commander/poker-room-roi-calculator', label: 'Room Software ROI Calculator' },
   { href: '/club-commander/room-audit', label: 'Room Discoverability Audit' },
   { href: '/club-commander/blind-structures', label: 'Blind Structures' },
   { href: '/club-commander/payout-structures', label: 'Payout Structures' },

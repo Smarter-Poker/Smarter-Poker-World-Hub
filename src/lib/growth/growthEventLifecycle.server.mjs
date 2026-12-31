@@ -13,6 +13,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { OWNER_USER_ID } from '../acquisition/ownerNewUserAlert.mjs';
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
+export { CANONICAL_POSTAL_ADDRESS };
 import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { isPushConfigured, sendWebPush } from '../push/web-push.js';

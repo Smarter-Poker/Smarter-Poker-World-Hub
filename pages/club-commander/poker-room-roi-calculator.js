@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
-const CANONICAL_URL = 'https://smarter.poker/tools/poker-room-roi-calculator';
+const CANONICAL_URL = 'https://smarter.poker/club-commander/poker-room-roi-calculator';
 const PAGE_DESC =
   'Compare Legacy Per-Table Poker Room Software Fees Against Club Commander Flat-Rate Cloud Waitlists, Smart TV Tournament Clocks, And Floor Operations.';
 
@@ -88,7 +88,7 @@ export default function PokerRoomRoiCalculatorPage() {
       pokerLeadEngine.buildGrowthToolJsonLd({
         name: 'Poker Room Software ROI Calculator',
         description: PAGE_DESC,
-        canonicalPath: '/tools/poker-room-roi-calculator',
+        canonicalPath: '/club-commander/poker-room-roi-calculator',
         faqs: ROI_FAQS,
       }),
     []

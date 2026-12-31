@@ -22,6 +22,7 @@ import {
     buildGrowthUnsubscribeUrl,
     buildSmartReplyDraftForIntent,
     buildTrackedOutreachClickUrl,
+    CANONICAL_POSTAL_ADDRESS,
     classifyInboundGrowthReplyIntent,
     extractReferredDecisionMakerEmail,
     isAttributableOutreachEmail,
@@ -486,8 +487,7 @@ const CONCIERGE_AUTO_REPLY_INTENTS = new Set([
     'migration',
     'charity_gala',
 ]);
-const CONCIERGE_POSTAL_FOOTER =
-    'Smarter.Poker, 9624 Cicero Ave, #169, Oak Lawn, IL 60453';
+const CONCIERGE_POSTAL_FOOTER = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
 
 function escapeConciergeHtml(raw) {
     return String(raw ?? '')
