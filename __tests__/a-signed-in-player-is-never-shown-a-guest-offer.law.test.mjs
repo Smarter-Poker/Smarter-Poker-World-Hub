@@ -33,6 +33,7 @@ test('the mark is set before first paint and holds every guest offer the server 
   assert.match(doc, /html\[data-sp-session\] \[data-guest-only="bar"\] \{ display: none !important; \}/);
   assert.match(doc, /html\[data-sp-session\] \[data-guest-only="offer"\] \{ visibility: hidden !important; \}/);
   assert.match(read('src/components/seo/GuestConversionBar.jsx'), /data-guest-only="bar"/);
+  assert.match(read('src/components/seo/SmarterConversionCta.jsx'), /data-guest-only="bar"/);
   assert.match(read('src/components/vip/VipWall.jsx'), /data-guest-only=\{state === 'visitor' \? 'offer' : undefined\}/);
   const store = read('pages/hub/diamond-store.js');
   assert.match(store, /<section id="vip-plans" data-guest-only=\{committedStoreAccountId \? undefined : 'offer'\}/);
