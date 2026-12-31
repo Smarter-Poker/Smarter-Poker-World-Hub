@@ -809,7 +809,7 @@ export default function VipManagePage() {
                   </div>
                   <div>
                     <dt>Next Renewal Reward</dt>
-                    <dd>+20 Promo Chips &amp; +500 Diamonds</dd>
+                    <dd>+25 Promo Chips &amp; +500 Diamonds</dd>
                   </div>
                 </>
               )}

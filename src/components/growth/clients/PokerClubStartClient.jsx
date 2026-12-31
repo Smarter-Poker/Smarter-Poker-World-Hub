@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { callbackSavedText, setupCallSavedText, setupCallSlots } from '../../../lib/growth/commanderDemoRequest.mjs';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import GrowthConversionBridge from '../GrowthConversionBridge';
+import CommanderDemoCallout from '../../commander/CommanderDemoCallout';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   normalizeGrowthLang,
@@ -106,7 +108,7 @@ export default function PokerClubStartClient() {
   const [setupCallContact, setSetupCallContact] = useState('');
   const [setupCallBusy, setSetupCallBusy] = useState(false);
   const [setupCallError, setSetupCallError] = useState('');
-  const [setupCallDone, setSetupCallDone] = useState('');
+  const [setupCallDone, setSetupCallDone] = useState(null);
   const [rebookCode, setRebookCode] = useState('');
   const [recurrenceRule, setRecurrenceRule] = useState('none');
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
@@ -702,7 +704,6 @@ export default function PokerClubStartClient() {
           toolConfig: {
             venueId: selectedVenue?.id || null,
             venueSlug: selectedVenue?.slug || prefillVenueSlug || null,
-            commanderDemoRequested: true,
             ...(outreachToken ? { outreachToken } : {}),
             ...(jaqkDemoSource ? { demoSource: 'jaqk' } : {}),
           },
@@ -816,9 +817,8 @@ export default function PokerClubStartClient() {
           tableCode: tableCode || undefined,
           vertical: 'poker_clubs',
           roleType: 'club_manager',
-          venueName: activeClubDisplayName,
-          organizationName: activeClubDisplayName,
-          venueSlug: selectedVenue?.slug || prefillVenueSlug || undefined,
+          roomName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
           city: selectedVenue?.city || city || undefined,
           state: selectedVenue?.state || stateCode || undefined,
           displayName: displayName || undefined,
@@ -832,15 +832,15 @@ export default function PokerClubStartClient() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        setDemoError(data.error || 'Could Not Schedule Demo Request. Try Saving Step 2 First.');
+      if (!res.ok || data.demoRequested !== true) {
+        setDemoError(data.error || 'Your Request Was Not Saved. Please Try Again.');
         return;
       }
       setDemoBookedMsg(
-        `15-Minute Founder Demo Requested For ${activeClubDisplayName} (${winObj.label}). Confirmation Sent!`
+        `Your Demo Request Is Saved For ${activeClubDisplayName} (${winObj.label}). We Will Contact You To Set The Time.`
       );
     } catch {
-      setDemoError('Network Error Requesting 15-Minute Founder Demo.');
+      setDemoError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setDemoLoading(false);
     }
@@ -863,7 +863,8 @@ export default function PokerClubStartClient() {
         body: JSON.stringify({
           action: 'request_whisper_callback',
           phone: rawPhone,
-          organizationName: activeClubDisplayName || 'Prospective Poker Room',
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
           email: email.trim() || undefined,
           city: (selectedVenue?.city || city.trim()) || undefined,
           state: (selectedVenue?.state || stateCode.trim()) || undefined,
@@ -879,7 +880,7 @@ export default function PokerClubStartClient() {
       }
       setWhisperDone({ bridgeInitiated: Boolean(body.bridgeInitiated), phone: rawPhone });
     } catch {
-      setWhisperError('Network Error Requesting 60-Second Callback.');
+      setWhisperError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setWhisperBusy(false);
     }
@@ -902,7 +903,8 @@ export default function PokerClubStartClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'book_setup_call',
-          organizationName: activeClubDisplayName || 'Prospective Poker Room',
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
           email: isEm ? rawContact : email.trim() || undefined,
           phone: !isEm ? rawContact : phone.trim() || undefined,
           preferredSlot: setupCallSlot,
@@ -918,9 +920,9 @@ export default function PokerClubStartClient() {
         setSetupCallError(body?.error || 'Could Not Book 10-Min Setup Call. Check Contact.');
         return;
       }
-      setSetupCallDone(body.preferredSlot || setupCallSlot);
+      setSetupCallDone({ preferredSlot: body.preferredSlot || setupCallSlot, receiptSent: body.confirmationEmailSent === true });
     } catch {
-      setSetupCallError('Network Error Booking 10-Min Setup Call.');
+      setSetupCallError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setSetupCallBusy(false);
     }
@@ -1026,6 +1028,10 @@ export default function PokerClubStartClient() {
             </div>
           </div>
         </header>
+
+        <div style={{ marginTop: '18px' }}>
+          <CommanderDemoCallout lang={lang} />
+        </div>
 
         <section style={{ padding: '26px 0 18px' }}>
           {clonedBannerActive ? (
@@ -1269,7 +1275,7 @@ export default function PokerClubStartClient() {
                 cursor: 'pointer',
               }}
             >
-              Call Me In 60 Seconds
+              Ask Us To Call You
             </button>
             <Link
               href="/club-commander/demo"
@@ -1306,9 +1312,7 @@ export default function PokerClubStartClient() {
           >
             {whisperDone ? (
               <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
-                {whisperDone.bridgeInitiated
-                  ? `Dialing Setup Specialist Bridge To ${whisperDone.phone} Right Now!`
-                  : `Priority Setup Callback Queued For ${whisperDone.phone}!`}
+                {callbackSavedText(whisperDone)}
               </div>
             ) : (
               <form onSubmit={handleRequestWhisperCallback} style={{ display: 'grid', gap: '8px' }}>
@@ -1330,7 +1334,7 @@ export default function PokerClubStartClient() {
                     disabled={whisperBusy}
                     style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                   >
-                    {whisperBusy ? 'Connecting Specialist...' : 'Call Me In 60 Seconds'}
+                    {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                   </button>
                 </div>
                 {whisperError ? (
@@ -1356,12 +1360,12 @@ export default function PokerClubStartClient() {
           >
             {setupCallDone ? (
               <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
-                {`10-Min Setup Call Confirmed For ${setupCallDone}!`}
+                {setupCallSavedText(setupCallDone)}
               </div>
             ) : (
               <form onSubmit={handleBookTenMinSetupCall} style={{ display: 'grid', gap: '8px' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {['Today 3:00 PM CT', 'Tomorrow 10:00 AM CT', 'Tomorrow 2:00 PM CT'].map((slot) => (
+                  {setupCallSlots().map((slot) => (
                     <button
                       key={slot}
                       type="button"
@@ -1506,6 +1510,7 @@ export default function PokerClubStartClient() {
                 aria-label="Search Poker Room Or City"
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   minHeight: '48px',
                   borderRadius: '12px',
                   border: '1px solid rgba(148, 184, 224, 0.28)',
@@ -2392,6 +2397,7 @@ export default function PokerClubStartClient() {
 
                   {demoBookedMsg ? (
                     <div
+                      role="status"
                       style={{
                         marginTop: '10px',
                         padding: '9px 12px',

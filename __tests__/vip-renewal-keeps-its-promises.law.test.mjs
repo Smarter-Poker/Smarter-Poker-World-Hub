@@ -8,7 +8,7 @@
 //      then charges. Nothing covered that hour. The webhook now holds the paid
 //      term open until Stripe has tried the card, two hours at most, and a
 //      failed attempt still takes VIP away at once.
-//   2. A paid renewal whose 20 promo chips were held back (fund short,
+//   2. A paid renewal whose 25 promo chips were held back (fund short,
 //      platform break, no Midway Union club yet) was retried only by Stripe's
 //      own three days of webhook retries. The daily VIP cron now retries every
 //      owed row through the same idempotent database function.
@@ -141,9 +141,9 @@ test('the daily retry asks the database again for every owed renewal and decides
   const db = fakeLedger(
     [row('in_1', 'failed'), row('in_2', 'no_union_club'), row('in_3', 'frozen'), row('in_4', 'failed'), row('in_5', 'failed')],
     {
-      in_1: { data: { success: true, status: 'awarded', amount: 20, diamonds: 500 }, error: null },
+      in_1: { data: { success: true, status: 'awarded', amount: 25, diamonds: 500 }, error: null },
       in_2: { data: { success: false, status: 'no_union_club', amount: 0, diamonds: 500 }, error: null },
-      in_3: { data: { success: true, status: 'already_awarded', amount: 20, diamonds: 500 }, error: null },
+      in_3: { data: { success: true, status: 'already_awarded', amount: 25, diamonds: 500 }, error: null },
       in_4: { data: null, error: { message: 'deadlock detected', code: '40P01' } },
       in_5: new Error('socket hang up'),
     });
@@ -158,7 +158,7 @@ test('the daily retry asks the database again for every owed renewal and decides
   // Bounded: one run never retries more than the limit, and says so.
   const many = Array.from({ length: VIP_RENEWAL_REDRIVE_LIMIT + 5 }, (_, i) => row('in_' + (100 + i), 'failed'));
   const paidAnswers = Object.fromEntries(many.map((r) => [r.stripe_invoice_id,
-    { data: { success: true, status: 'awarded', amount: 20, diamonds: 500 }, error: null }]));
+    { data: { success: true, status: 'awarded', amount: 25, diamonds: 500 }, error: null }]));
   const bounded = await redriveOwedVipRenewalChips(fakeLedger(many, paidAnswers));
   assert.equal(bounded.owed, VIP_RENEWAL_REDRIVE_LIMIT);
   assert.equal(bounded.truncated, true);

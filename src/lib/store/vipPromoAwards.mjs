@@ -15,7 +15,7 @@
  *   - A returning member's first $20 month (they pay $20, never $1 again) and a
  *     monthly or yearly renewal invoice (billing_reason subscription_cycle),
  *     PAID with money (the store promises it on every paid Monthly And Yearly
- *     renewal; until 2026-12-18 a yearly one paid no chips): public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
+ *     renewal; until 2026-12-18 a yearly one paid no chips): public.fn_sp_vip_renewal_promo_award (25 promo chips, once per
  *     invoice). Monthly credits follow the invoice, annual plans share the calendar stipend.
  *
  * Nothing is earned by a failed, open, retrying, zero-amount or refunded-to-0
@@ -25,7 +25,7 @@
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import stripeRuntimeMode from './stripeRuntimeMode.js';
 import { VIP_COMPENSATED_REFUND_REASONS as VIP_COMPENSATED_REFUND_REASON_LIST } from './vipCompensatedRefundReasons.mjs';
-import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
+import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 import { isVipIntroSubscription, VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
 const VIP_COMPENSATED_REFUND_REASONS = new Set(VIP_COMPENSATED_REFUND_REASON_LIST);
@@ -257,7 +257,7 @@ export function fullVipPrice(tier, subscription, cents) {
   return prices.includes(cents) && subscription.items?.data?.[0]?.price?.unit_amount === cents;
 }
 
-// Every $20 charge earns the same: 20 promo chips, 500 Diamonds and the month's
+// Every $20 charge earns the same: 25 promo chips, 500 Diamonds and the month's
 // cosmetic. A member who comes back pays $20 for the first month too, so that
 // first invoice is a full-price charge like any renewal. A first yearly
 // payment is not a renewal and is not a $20 charge.
@@ -313,7 +313,7 @@ export function vipPromoAwardFor(outcome, invoice) {
 export function isSettledVipAward(kind, data) {
   if (kind === 'renewal') {
     if (data?.diamonds !== 500) return false;
-    if (data.success === true) return ['awarded', 'already_awarded'].includes(data.status) && data.amount === 20;
+    if (data.success === true) return ['awarded', 'already_awarded'].includes(data.status) && data.amount === VIP_SIGNUP_PROMO.renewalChips;
     return data.success === false && data.amount === 0 && ['no_union_club', 'chip_dumping_disqualified'].includes(data.status);
   }
   if (kind !== 'signup' || data?.success !== true || data.status !== 'qualified' || data.diamonds_status !== 'granted' || data.diamonds !== 500) return false;

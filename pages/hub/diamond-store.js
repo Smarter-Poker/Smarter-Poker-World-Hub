@@ -393,7 +393,7 @@ export const TAB_META = {
   vip: {
     title: 'VIP Membership: Smarter.Poker',
     description:
-      'Everything Included With VIP: Every Premium Day Pass, Higher Diamond Caps, 20 Promo Chips + 500 Diamonds Each Renewal And The Full Club Arena Feature Set.',
+      'Everything Included With VIP: Every Premium Day Pass, Higher Diamond Caps, 25 Promo Chips + 500 Diamonds Each Renewal And The Full Club Arena Feature Set.',
   },
   merch: {
     title: 'Merch Store: Smarter.Poker',

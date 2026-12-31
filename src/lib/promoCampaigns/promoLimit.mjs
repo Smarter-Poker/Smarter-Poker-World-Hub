@@ -26,6 +26,9 @@ import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs'
  *        the one a day: chips arrived, or something they have is about to end.
  *        A text is the exception: it is recorded, because two a month is every text
  * owner  the owner's own announcement: as news, and it takes the player's day
+ * timed  the owner set the minute (2026-12-31): the player's choices, but not the
+ *        hour, because they joined 20 minutes ago. Never held for the one a day,
+ *        and takes the player's day, so nothing else follows it that day.
  * free   none of these: a receipt for what the player just did, or something
  *        they asked for by name. No code or password ever comes through here.
  */
@@ -49,6 +52,8 @@ export const MESSAGE_RULES = Object.freeze([
     [/^push:academy_reminder$/, 'free'],
     [/^kings-club-invite-25(?:-rem72)?:/, 'promo', 'club_invite'],
     [/^step2-recovery:/, 'promo', 'finish_signup'],
+    // The $1 VIP offer 20 minutes after joining KINGS CLUB (vipSignupNudge.mjs).
+    [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
     [/^join-club:/, 'promo', 'join_club'],
     [/^page-setup:/, 'promo', 'page_setup'],
     [/^referral-verification:/, 'free'],
@@ -97,7 +102,7 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         if (rule.kind === 'free') return send(player);
 
         const at = now();
-        if (!inSendHours(null, at)) return hold(NIGHT);
+        if (rule.kind !== 'timed' && !inSendHours(null, at)) return hold(NIGHT);
         let refusal;
         try {
             if (!player) throw new Error('the message names no player');

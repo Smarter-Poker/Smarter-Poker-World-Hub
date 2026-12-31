@@ -151,7 +151,9 @@ export default function UnclaimedVenueB2BClaimCard({
       }
       setClaimResult({
         tableCode: body.tableCode || '',
-        commanderDemoRequested: Boolean(commanderDemoRequested),
+        // Only what the server saved. Ticking the box is not the same as a saved request.
+        demoAsked: Boolean(commanderDemoRequested),
+        demoSaved: body.demoRequested === true,
       });
     } catch {
       setErrorMsg('Network Error Submitting Room Claim. Use Full Club Setup Kit Below.');
@@ -379,9 +381,14 @@ export default function UnclaimedVenueB2BClaimCard({
         >
           <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc' }}>
             {`Room Claim Queued${claimResult.tableCode ? ` (Floor Code: ${claimResult.tableCode})` : ''}${
-              claimResult.commanderDemoRequested ? ' · 15-Min Club Commander Walkthrough Requested' : ''
+              claimResult.demoSaved ? ' · Club Commander Demo Requested' : ''
             }!`}
           </div>
+          {claimResult.demoAsked && !claimResult.demoSaved ? (
+            <div role="alert" style={{ flex: '1 1 100%', fontSize: '13.5px', color: '#fca5a5' }}>
+              Your Demo Request Was Not Saved. <Link href="/club-commander/demo#ask-for-a-demo" style={{ color: '#7dd3fc' }}>Ask For A Demo Here</Link>
+            </div>
+          ) : null}
           <Link
             href={fullClubSetupHref}
             prefetch={false}
