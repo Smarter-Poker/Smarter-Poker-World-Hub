@@ -1327,3 +1327,43 @@ body.world-poker-near-me .pnm-map-surface__tap-hint {
     display: none !important;
   }
 }
+
+/* The card docked at the foot of a small map: even edges, and buttons two by two so
+   none is left alone on a row (seen on Dan's full screen map, 2026-12-31). */
+body.world-poker-near-me .pnm-map-surface .pnm-docked .pnm-map-dossier__body {
+  padding: 12px 14px 14px !important;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-docked .leaflet-popup-close-button {
+  top: 8px !important;
+  right: 8px !important;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-docked .pnm-map-dossier__actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-docked .pnm-map-dossier__action {
+  font-size: 14px !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  /* The key and the count share one short row instead of a bar across the map. */
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-overlay-stack .pnm-map-coverage--overlay:not(:has(button)) {
+    width: auto !important;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-coverage__emblem {
+    display: none;
+  }
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-coverage__copy > div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+}

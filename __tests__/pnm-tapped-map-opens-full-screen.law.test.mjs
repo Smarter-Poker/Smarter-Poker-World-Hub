@@ -74,3 +74,9 @@ test('the place and the distance on a map card wrap instead of colliding', () =>
   assert.match(rule('.pnm-map-dossier__identity-copy > span'), /flex-wrap: wrap/);
   assert.doesNotMatch(rule('.pnm-map-dossier__distance'), /margin-left: auto/);
 });
+
+test('a docked card sets its buttons two by two, and the count is not a bar', () => {
+  const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /\.pnm-docked \.pnm-map-dossier__actions \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.pnm-map-coverage--overlay:not\(:has\(button\)\) \{\s*width: auto !important/);
+});
