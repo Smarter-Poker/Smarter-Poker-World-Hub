@@ -694,10 +694,10 @@ where taps landed. It got in because the page needed `user-scalable=no` and
 replaced the whole declaration to get it. It returns to the top when the keyboard
 closes. Seen on a real iPhone 15.
 
-The first fix kept Messenger's own viewport and added `viewport-fit=cover`. On the
-phone the header and taps were right, but a black gap stayed under the bottom menu:
-iOS measures the screen short whenever the viewport changes while the app runs. So
-Messenger now declares none. Focus zoom, the reason it had one, is stopped by 16px
-text boxes.
+A black gap stayed under the bottom menu after both that fix and removing Messenger's
+own viewport, so the viewport was not its cause. iOS lays an installed page out one
+status bar short until the page is as tall as the screen (webkit.org/b/313800), and
+Messenger is exactly one short screen tall. The document is now at least as tall as
+the screen. Focus zoom, the reason for the old viewport, is stopped by 16px boxes.
 
 Guard: `every-hub-page-fills-the-iphone-screen.law.test.mjs`.
