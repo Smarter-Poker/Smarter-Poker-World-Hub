@@ -361,7 +361,7 @@ test('the actual submit callback refuses an older cached failure after a newer r
   assert.equal(state.TourResults.length + state.VenueResults.length, 0);
   assert.equal(state.DailyResults, null);
   assert.equal(requests.length, 2, 'catalog-only search needs no venue request');
-  // 2026-12-30: typed in Chicago, this found nothing while nine Florida
+  // 2026-12-30: typed in Chicago, this found nothing while seven Florida
   // series were published. A named state replaces the player's own area.
   await scope.submit(null, 'Show me poker series in Florida next month.');
   assert.deepEqual(seriesQuery, ['', 'any']);

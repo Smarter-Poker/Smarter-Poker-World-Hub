@@ -62,6 +62,7 @@ import toast from '../../../src/stores/toastStore';
 import { TUTORIAL_WILL_OPEN_EVENT } from '../../../src/tutorials';
 import DiscoveryStatusRail from '../../../src/components/poker-near-me/DiscoveryStatusRail';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import { ChooseAreaPrompt } from '../../../src/components/poker-near-me/DiscoveryNextSteps';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { FavLiveToast, TabErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import LazyPanel from '../../../src/components/poker-near-me/LazyPanel';
@@ -3434,6 +3435,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     return combined;
   }, [venues, allVenuesWithTours, filters.gameType, filters.stakes, discoveryCenter, filters.radius]);
 
+  // Every list below is limited to an area. With none chosen each is empty by
+  // rule, so it asks for one instead of saying nothing was found.
+  const areaPrompt = (what) => (!discoveryCenter && filters.radius !== 'any'
+    ? <ChooseAreaPrompt what={what} manual={manual} onChoose={manual ? open : requestGpsLocation} />
+    : null);
+
   // Shared VenuesTabPanel JSX — single definition for 3 render paths
   const venuesTabJsx = (
     <VenuesTabPanel
@@ -3462,6 +3469,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       iframeModal={iframeModal}
       setIframeModal={setIframeModal}
       checkinCounts={checkinCounts}
+      areaPrompt={areaPrompt('Poker Rooms')}
     />
   );
 
@@ -3669,6 +3677,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       pendingDay={dbStats.tournamentsPending && dbStats.tournamentsDay !== filters.selectedDay}
                       unavailable={dbStats.tournamentsUnavailable || dbStats.tournamentsDay !== filters.selectedDay}
                       fetchDailyTournaments={fetchDailyTournaments}
+                      areaPrompt={areaPrompt('Daily Tournaments')}
                     />
                   </LazyPanel>
                 )}
@@ -3683,6 +3692,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <TabErrorBoundary>
                 <LazyPanel eager={leadingEvent === 'tours'}>
                   <ToursTabPanel
+                    areaPrompt={areaPrompt('Poker Tours')}
                     tours={tours}
                     filters={filters}
                     setFilters={setFilters}
@@ -3705,6 +3715,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <TabErrorBoundary>
                 <LazyPanel eager={leadingEvent === 'series'}>
                   <SeriesTabPanel
+                    areaPrompt={areaPrompt('Poker Series')}
                     series={series}
                     filters={filters}
                     setFilters={setFilters}
