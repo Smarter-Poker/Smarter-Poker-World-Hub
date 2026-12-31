@@ -19,6 +19,44 @@ export async function hasPreviewSlot(db, userId, isVip) {
   return count < (isVip ? 5 : 1);
 }
 
+// HEAD AND SHOULDERS (2026-12-30). A full-length photo comes back as a figure to
+// the fists, so the face is tiny at a table. Returns the height to keep. Both
+// signs are required, because one alone cut a mask or a horn: the figure is much
+// taller than wide, and a neck sits a fifth to two fifths of the way down. Of 61
+// live pictures that is the four full figures and nothing else.
+export function keptHeight(solid, wide, tall) {
+  if (tall < wide * 1.35) return tall;
+  // The width of the head's own run on each row, so a sword or an ear is not it.
+  const widths = [];
+  let centre = -1;
+  for (let y = 0; y < tall; y++) {
+    let best = null;
+    // A small opening inside the figure does not end its run.
+    for (let x = 0, from = -1, last = -1; x <= wide; x++) {
+      if (x < wide && solid(x, y)) { if (from < 0) from = x; last = x; continue; }
+      if (from < 0 || (x < wide && x - last <= wide * 0.05)) continue;
+      const run = last - from + 1, middle = (from + last) / 2;
+      const gap = centre < 0 ? -run : centre >= from && centre <= last ? 0 : Math.abs(middle - centre);
+      if (!best || gap < best.gap) best = { gap, width: run, middle };
+      from = -1;
+    }
+    widths.push(best?.width ?? 0);
+    if (best && y < tall * 0.25) centre = centre < 0 ? best.middle : centre * 0.9 + best.middle * 0.1;
+  }
+  let head = 0, headAt = 0;
+  for (let y = 0; y < tall; y++) {
+    if (widths[y] > head) { head = widths[y]; headAt = y; }
+    if (widths[y] > head * 0.75) continue;
+    const shoulders = widths.findIndex((w, at) => at > y && w > head * 1.25);
+    if (shoulders < 0) return tall;
+    let neck = headAt;
+    for (let at = headAt; at < shoulders; at++) if (widths[at] < widths[neck]) neck = at;
+    if (neck < tall * 0.2 || neck > tall * 0.42 || head < wide * 0.25) return tall;
+    return Math.min(tall, Math.round(Math.max(wide * 1.02, neck * 2)));
+  }
+  return tall;
+}
+
 // Every finished portrait is a square this many pixels wide.
 const TABLE_FRAME = 1024;
 
@@ -198,7 +236,8 @@ export async function cutout(input) {
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
-  const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
+  const wide = x1 - x0 + 1, full = y1 - y0 + 1;
+  const tall = keptHeight((x, y) => data[((y0 + y) * width + x0 + x) * 4 + 3] > 60, wide, full);
   const subject = await sharp(data, drawn)
     .extract({ left: x0, top: y0, width: wide, height: tall }).png().toBuffer();
   const crown = Math.round(TABLE_FRAME * 0.06);
@@ -208,7 +247,7 @@ export async function cutout(input) {
   const cut = x0 <= 2 || x1 >= width - 3;
   for (const fill of cut ? [1, 0.94, 0.86, 0.78] : [0.92, 0.84, 0.76]) {
     const scale = Math.min(TABLE_FRAME * fill / wide,
-      cut ? Infinity : room * (y1 >= height - 3 ? 1.2 : 0.97) / tall);
+      cut ? Infinity : room * (y1 >= height - 3 || tall < full ? 1.2 : 0.97) / tall);
     const w = Math.max(1, Math.round(wide * scale));
     const h = Math.max(1, Math.round(tall * scale));
     const body = await sharp(await sharp(subject).resize(w, h, { fit: 'fill' }).png().toBuffer())
