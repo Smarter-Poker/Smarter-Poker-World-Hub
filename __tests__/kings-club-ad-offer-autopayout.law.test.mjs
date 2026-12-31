@@ -1274,16 +1274,14 @@ test('LAW: Ad Creative ROI (10+ hands, VIP, unmapped ads), Lookalike Seed SHA-25
 
   const twilioSrc = readRepo('pages/api/webhooks/twilio-inbound.js');
   assert.match(twilioSrc, /REPLY_DEDUPE_WINDOW_MS/);
-  assert.match(twilioSrc, /fn_get_or_create_conversation/);
-  assert.match(twilioSrc, /twilio_inbound_sms_dm/);
-  assert.match(twilioSrc, /sendSms\(/);
+  assert.doesNotMatch(twilioSrc, /\bsendSms\(/);
+  assert.doesNotMatch(twilioSrc, /twilio_inbound_sms_dm/);
   assert.doesNotMatch(twilioSrc, /Inbound SMS Reply From/);
 
   const signupSrc = readRepo('pages/auth/signup.js');
   assert.match(signupSrc, /data-testid="club-invite-dm-btn"/);
   assert.match(signupSrc, /\/hub\/messenger\?recipientId=/);
-  assert.match(signupSrc, /\+17088863172/);
-  assert.doesNotMatch(signupSrc, /href=\{`sms:\?&body=/);
+  assert.doesNotMatch(signupSrc, /href=\{`sms:/);
 
   assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /meta_ad_creative_roi/);
   assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /meta_unmapped_ad_ids/);
