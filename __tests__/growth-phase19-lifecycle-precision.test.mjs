@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { registerHooks } from 'node:module';
-
-const TARGET_SERVER_AUTH_URL = new URL('../src/lib/serverAuth.js', import.meta.url).href;
+import { createRouteContext, loadModule } from './helpers/api-route-vm.mjs';
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -25,22 +24,6 @@ registerHooks({
       }
       throw err;
     }
-  },
-  load(url, context, nextLoad) {
-    if (url === TARGET_SERVER_AUTH_URL) {
-      return {
-        format: 'module',
-        shortCircuit: true,
-        source: `
-          export async function getServerUserWithFallback(req) {
-            const override = globalThis.__PHASE19_TEST_SERVER_AUTH__;
-            if (typeof override === 'function') return await override(req);
-            return { user: null, error: new Error('Not authenticated') };
-          }
-        `,
-      };
-    }
-    return nextLoad(url, context);
   },
 });
 
@@ -1402,55 +1385,79 @@ test('Deliverable 5: Player-to-Host Bounty, ES/PT Localization (zero US city fal
         SUPABASE_SERVICE_ROLE_KEY: 'sr-bounty',
       },
       async () => {
-        globalThis.__PHASE19_TEST_SERVER_AUTH__ = async (req) => {
-          const hdr = String(req?.headers?.authorization || '');
-          if (hdr === 'Bearer valid-player-jwt') {
-            return {
-              user: { id: referrerId, email: 'player1@arena.test', user_metadata: {} },
-              error: null,
-            };
-          }
-          return { user: null, error: new Error('Not authenticated') };
+        const vmCtx = createRouteContext({
+          process: {
+            env: {
+              SUPABASE_URL: bountySrv.url,
+              NEXT_PUBLIC_SUPABASE_URL: bountySrv.url,
+              SUPABASE_SECRET_KEY: 'sr-bounty',
+              SUPABASE_SERVICE_ROLE_KEY: 'sr-bounty',
+            },
+          },
+          fetch,
+        });
+        const bountyDbClient = createInMemorySupabase(bountyTables);
+        const arenaMod = await loadModule(
+          'pages/api/growth/arena-referral.js',
+          {
+            supabaseServerClient: { createClient: () => bountyDbClient },
+            serverAuth: {
+              getServerUserWithFallback: async (req) => {
+                const hdr = String(req?.headers?.authorization || '');
+                if (hdr === 'Bearer valid-player-jwt') {
+                  return {
+                    user: { id: referrerId, email: 'player1@arena.test', user_metadata: {} },
+                    error: null,
+                  };
+                }
+                return { user: null, error: new Error('Not authenticated') };
+              },
+            },
+            apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: 120, write: 30 } },
+            apiErrorHandler: { reportApiError: () => {} },
+            growthServer: {
+              bindArenaInvite: async () => ({ ok: true, result: {} }),
+              referralCard: async () => ({ ok: true, card: {} }),
+              requestOrigin: () => 'https://smarter.poker',
+              settleArenaReferrals: async () => ({ ok: true, result: {} }),
+            },
+            'growthEventLifecycle.server': lifecycle,
+          },
+          vmCtx
+        );
+        const arenaReferralHandler = arenaMod.namespace?.default || arenaMod.default;
+        const unauthRes = createMockRes();
+        await arenaReferralHandler(
+          { method: 'POST', headers: {}, body: { action: 'verify_host_bounty' }, socket: { remoteAddress: '127.0.0.1' } },
+          unauthRes
+        );
+        assert.equal(unauthRes.statusCode, 401);
+
+        const req1 = {
+          method: 'POST',
+          headers: { authorization: 'Bearer valid-player-jwt' },
+          body: { action: 'verify_host_bounty', tableCode: 'HG-BOUNTY' },
+          socket: { remoteAddress: '127.0.0.1' },
         };
-        try {
-          const { default: arenaReferralHandler } = await import(
-            '../pages/api/growth/arena-referral.js'
-          );
-          const unauthRes = createMockRes();
-          await arenaReferralHandler(
-            { method: 'POST', headers: {}, body: { action: 'verify_host_bounty' }, socket: { remoteAddress: '127.0.0.1' } },
-            unauthRes
-          );
-          assert.equal(unauthRes.statusCode, 401);
+        const res1 = createMockRes();
+        await arenaReferralHandler(req1, res1);
+        assert.equal(res1.statusCode, 200);
+        assert.equal(res1.body.qualified, true);
+        assert.equal(res1.body.alreadyVerified, false);
+        const firstStamp =
+          bountyDbClient.tables.growth_captured_leads[0].tool_config.playerHostBountyVerifiedAt;
+        assert.ok(firstStamp);
 
-          const req1 = {
-            method: 'POST',
-            headers: { authorization: 'Bearer valid-player-jwt' },
-            body: { action: 'verify_host_bounty', tableCode: 'HG-BOUNTY' },
-            socket: { remoteAddress: '127.0.0.1' },
-          };
-          const res1 = createMockRes();
-          await arenaReferralHandler(req1, res1);
-          assert.equal(res1.statusCode, 200);
-          assert.equal(res1.body.qualified, true);
-          assert.equal(res1.body.alreadyVerified, false);
-          const firstStamp =
-            bountyTables.growth_captured_leads[0].tool_config.playerHostBountyVerifiedAt;
-          assert.ok(firstStamp);
-
-          // Second call is idempotent (preserves original playerHostBountyVerifiedAt)
-          const res2 = createMockRes();
-          await arenaReferralHandler(req1, res2);
-          assert.equal(res2.statusCode, 200);
-          assert.equal(res2.body.qualified, true);
-          assert.equal(res2.body.alreadyVerified, true);
-          assert.equal(
-            bountyTables.growth_captured_leads[0].tool_config.playerHostBountyVerifiedAt,
-            firstStamp
-          );
-        } finally {
-          delete globalThis.__PHASE19_TEST_SERVER_AUTH__;
-        }
+        // Second call is idempotent (preserves original playerHostBountyVerifiedAt)
+        const res2 = createMockRes();
+        await arenaReferralHandler(req1, res2);
+        assert.equal(res2.statusCode, 200);
+        assert.equal(res2.body.qualified, true);
+        assert.equal(res2.body.alreadyVerified, true);
+        assert.equal(
+          bountyDbClient.tables.growth_captured_leads[0].tool_config.playerHostBountyVerifiedAt,
+          firstStamp
+        );
       }
     );
   } finally {
@@ -1618,19 +1625,17 @@ test('Deliverable 5: Player-to-Host Bounty, ES/PT Localization (zero US city fal
       assert.match(receiptMail.html, /64\.5/);
 
       assert.ok(
-        retentionDb.tables.notifications.some(
-          (n) =>
-            n.metadata?.kind === 'growth_trial_stalled_day5' &&
-            n.metadata?.subscriptionId === 'trial-stalled-5d' &&
-            n.metadata?.day5StalledRescueSentAt
+        retentionDb.tables.growth_captured_leads.some(
+          (r) =>
+            r.contact_key === 'trial_retention:trial-stalled-5d' &&
+            r.tool_config?.day5StalledRescueSentAt
         )
       );
       assert.ok(
-        retentionDb.tables.notifications.some(
-          (n) =>
-            n.metadata?.kind === 'growth_trial_value_day21' &&
-            n.metadata?.subscriptionId === 'trial-active-21d' &&
-            n.metadata?.day21ValueReceiptSentAt
+        retentionDb.tables.growth_captured_leads.some(
+          (r) =>
+            r.contact_key === 'trial_retention:trial-active-21d' &&
+            r.tool_config?.day21ValueReceiptSentAt
         )
       );
 

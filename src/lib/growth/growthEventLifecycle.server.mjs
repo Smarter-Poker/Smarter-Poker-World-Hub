@@ -15808,26 +15808,27 @@ export async function runCommanderTrialRetentionAutopilot(
     return empty;
   }
 
-  // Read existing retention receipts from notifications (commander_subscriptions stays 100% read-only)
+  // Read existing retention receipts from growth_captured_leads (commander_subscriptions stays 100% read-only;
+  // never insert direct notifications rows outside promoLimit / notify.js!)
   const sentDay5Ids = new Set();
   const sentDay21Ids = new Set();
   try {
-    const notifRes = await Promise.resolve(
+    const receiptRes = await Promise.resolve(
       supabase
-        .from('notifications')
-        .select('id, data, metadata')
-        .eq('user_id', OWNER_USER_ID)
-        .eq('type', 'system')
+        .from('growth_captured_leads')
+        .select('id, contact_key, tool_config')
+        .eq('vertical', 'poker_clubs')
+        .ilike('contact_key', 'trial_retention:%')
         .limit(500)
     ).catch(() => ({ data: [] }));
-    for (const n of Array.isArray(notifRes?.data) ? notifRes.data : []) {
-      const nMeta = n?.metadata && typeof n.metadata === 'object' ? n.metadata : {};
-      const nData = n?.data && typeof n.data === 'object' ? n.data : {};
-      const kind = String(nMeta.kind || nData.kind || '');
-      const sid = String(nMeta.subscriptionId || nData.subscriptionId || '').trim();
+    for (const r of Array.isArray(receiptRes?.data) ? receiptRes.data : []) {
+      const tc = r?.tool_config && typeof r.tool_config === 'object' ? r.tool_config : {};
+      const sid = String(
+        tc.subscriptionId || String(r?.contact_key || '').replace(/^trial_retention:/, '')
+      ).trim();
       if (!sid) continue;
-      if (kind === 'growth_trial_stalled_day5') sentDay5Ids.add(sid);
-      if (kind === 'growth_trial_value_day21') sentDay21Ids.add(sid);
+      if (tc.day5StalledRescueSentAt) sentDay5Ids.add(sid);
+      if (tc.day21ValueReceiptSentAt) sentDay21Ids.add(sid);
     }
   } catch {
     // Fail-open on receipt scan
@@ -15958,25 +15959,29 @@ export async function runCommanderTrialRetentionAutopilot(
         continue;
       }
 
-      const ownerBell = await deliverOwnerNotification(
-        supabase,
-        {
-          userId: OWNER_USER_ID,
-          type: 'system',
-          title: `Stalled $1 Commander Trial (Day ${Math.floor(elapsedDays)}): ${orgName}`,
-          body: `${orgName} started a trial ${Math.floor(elapsedDays)} days ago with 0 live floor activity${cleanEmail ? ` (${cleanEmail})` : ''}.`,
-          url: '/admin/growth-leads?tab=outreach',
-          tag: `growth-trial-stalled-${sub.id}`,
-          data: {
-            kind: 'growth_trial_stalled_day5',
-            subscriptionId: sub.id,
-            venueId: sub.venue_id ?? null,
-            organizationName: orgName,
-            elapsedDays: Number(elapsedDays.toFixed(1)),
-          },
-        },
-        notifyFn
-      );
+      const allowOwnerPushNow =
+        typeof notifyFn === 'function' || isScheduledDigestWindowCt(refDate).allowed;
+      const ownerBell = allowOwnerPushNow
+        ? await deliverOwnerNotification(
+            supabase,
+            {
+              userId: OWNER_USER_ID,
+              type: 'system',
+              title: `Stalled $1 Commander Trial (Day ${Math.floor(elapsedDays)}): ${orgName}`,
+              body: `${orgName} started a trial ${Math.floor(elapsedDays)} days ago with 0 live floor activity${cleanEmail ? ` (${cleanEmail})` : ''}.`,
+              url: '/admin/growth-leads?tab=outreach',
+              tag: `growth-trial-stalled-${sub.id}`,
+              data: {
+                kind: 'growth_trial_stalled_day5',
+                subscriptionId: sub.id,
+                venueId: sub.venue_id ?? null,
+                organizationName: orgName,
+                elapsedDays: Number(elapsedDays.toFixed(1)),
+              },
+            },
+            notifyFn
+          )
+        : { ok: false, deferredToDigestWindow: true };
       if (ownerBell?.ok) ownerAlertsSent += 1;
 
       let emailDelivered = false;
@@ -16039,19 +16044,26 @@ export async function runCommanderTrialRetentionAutopilot(
         sentDay5Ids.add(subIdKey);
         await Promise.resolve(
           supabase
-            .from('notifications')
-            .insert({
-              user_id: OWNER_USER_ID,
-              type: 'system',
-              title: `Stalled $1 Commander Trial (Day ${Math.floor(elapsedDays)}): ${orgName}`,
-              message: `${orgName} Day-5 stalled-trial concierge rescue dispatched.`,
-              metadata: {
-                kind: 'growth_trial_stalled_day5',
-                subscriptionId: subIdKey,
-                day5StalledRescueSentAt: nowIso,
+            .from('growth_captured_leads')
+            .upsert(
+              {
+                table_code: `TR5-${subIdKey}`.slice(0, 32),
+                vertical: 'poker_clubs',
+                role_type: 'club_manager',
+                organization_name: orgName,
+                email: cleanEmail || null,
+                contact_key: `trial_retention:${subIdKey}`,
+                triage_status: 'contacted',
+                utm_source: 'trial_retention_autopilot',
+                tool_config: {
+                  isTrialRetentionReceipt: true,
+                  subscriptionId: subIdKey,
+                  day5StalledRescueSentAt: nowIso,
+                },
+                updated_at: nowIso,
               },
-              created_at: nowIso,
-            })
+              { onConflict: 'table_code' }
+            )
             .select('id')
         ).catch(() => null);
         items.push({
@@ -16162,20 +16174,27 @@ export async function runCommanderTrialRetentionAutopilot(
           sentDay21Ids.add(subIdKey);
           await Promise.resolve(
             supabase
-              .from('notifications')
-              .insert({
-                user_id: OWNER_USER_ID,
-                type: 'system',
-                title: `21-Day Value Receipt Sent: ${orgName}`,
-                message: `Sent 21-day Club Commander value scorecard to ${orgName}.`,
-                metadata: {
-                  kind: 'growth_trial_value_day21',
-                  subscriptionId: subIdKey,
-                  day21ValueReceiptSentAt: nowIso,
-                  day21ValueScorecard: valueScorecard,
+              .from('growth_captured_leads')
+              .upsert(
+                {
+                  table_code: `TR21-${subIdKey}`.slice(0, 32),
+                  vertical: 'poker_clubs',
+                  role_type: 'club_manager',
+                  organization_name: orgName,
+                  email: cleanEmail || null,
+                  contact_key: `trial_retention:${subIdKey}`,
+                  triage_status: 'contacted',
+                  utm_source: 'trial_retention_autopilot',
+                  tool_config: {
+                    isTrialRetentionReceipt: true,
+                    subscriptionId: subIdKey,
+                    day21ValueReceiptSentAt: nowIso,
+                    day21ValueScorecard: valueScorecard,
+                  },
+                  updated_at: nowIso,
                 },
-                created_at: nowIso,
-              })
+                { onConflict: 'table_code' }
+              )
               .select('id')
           ).catch(() => null);
           items.push({

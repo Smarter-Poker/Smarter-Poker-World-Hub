@@ -3316,7 +3316,7 @@ export default function StartHomeGamePage() {
                     <div style={{ display: 'grid', gap: '10px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                          Paste Any Flyer Text, PokerAtlas Schedule, Or CSV Rows (e.g. Level 1: 100/200 (200) 20m)
+                          Paste Any Flyer Text, PokerAtlas Schedule, Or CSV Rows (Example: Level 1: 100/200 (200) 20m)
                         </span>
                         <button
                           type="button"
