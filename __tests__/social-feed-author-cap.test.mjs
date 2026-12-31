@@ -33,11 +33,12 @@ test('Home Games mirrors use current group privacy and preserve raw continuation
         { is_private: true, is_active: true },
         { is_private: false, is_active: false },
         { is_private: false, is_active: true, unlisted: true },
+        { is_private: false, is_active: true, inactivity_hidden_sent_at: '2026-12-01' },
     ]) {
         const result = await runFeed([mirror, textPost(2, { author: B }), textPost(3, { author: C })], {
             query: { limit: '1' },
             pages: [{ ...page, is_public: !state.unlisted }],
-            groups: [{ id: groupId, ...state }],
+            groups: [{ id: groupId, inactivity_hidden_sent_at: null, ...state }],
         });
         assert.equal(result.res.statusCode, 200);
         assert.deepEqual(result.res.body.posts.map(post => post.id), [id(2)]);
@@ -45,7 +46,7 @@ test('Home Games mirrors use current group privacy and preserve raw continuation
         assert.equal(result.res.body.hasMore, true);
     }
     const published = await runFeed([mirror], {
-        pages: [page], groups: [{ id: groupId, is_private: false, is_active: true }],
+        pages: [page], groups: [{ id: groupId, is_private: false, is_active: true, inactivity_hidden_sent_at: null }],
     });
     assert.equal(published.res.statusCode, 200);
     assert.deepEqual(published.res.body.posts.map(post => post.id), [id(1)]);

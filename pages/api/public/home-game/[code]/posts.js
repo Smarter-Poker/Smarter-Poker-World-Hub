@@ -68,7 +68,7 @@ export default async function handler(req, res) {
         //    per-post visibility flags. ──
         const { data: group, error: groupError } = await getSupabase()
             .from('commander_home_groups')
-            .select('id, is_private, is_active, created_at, last_activity_at, visibility_override_until')
+            .select('id, is_private, is_active, inactivity_hidden_sent_at')
             .eq('club_code', code)
             .eq('is_active', true)
             .eq('is_private', false)

@@ -43,6 +43,7 @@ test('the first load stays inside its budget', () => {
     'lucide-react', 'next/router', 'react',
     'src/components/commander/CommanderPageShell', 'src/components/commander/player/PlayerLocaleSwitcher',
     'src/components/home-games/HomeGameManagement.module.css',
+    'src/components/home-games/KeepListing', // the listing question is above every tab
     'src/components/home-games/manage/tabChunk',
     'src/components/poker-near-me/CasinoActionDialog', 'src/components/seo/SEOHead',
     'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/commander/usePlayerLocale',

@@ -103,24 +103,52 @@ export function aggregateInterest(rows, { city = '' } = {}) {
     .slice(0, GROUP_LIMIT);
 }
 
-/** Reads one state's open requests. A failed or incomplete read throws: it is never "no interest". */
-export async function readLocalInterest(db, { state, city = '' }, now = Date.now()) {
+/** Open requests of the last 30 days, in one state or everywhere. A failed or incomplete read throws: it is never "no interest". */
+async function readRequests(db, now, state = '') {
   const name = US_STATES_BY_CODE[state];
   const since = new Date(now - INTEREST_DAYS * 86400000).toISOString();
   const rows = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const { data, error } = await db.from('commander_home_local_requests')
+    let query = db.from('commander_home_local_requests')
       .select('user_id, city, state, game_type, stakes, preferred_day')
-      .eq('status', 'open').gte('created_at', since)
-      .in('state', [state, state.toLowerCase(), name, name.toLowerCase()])
+      .eq('status', 'open').gte('created_at', since);
+    // in-list: one state's four spellings
+    if (state) query = query.in('state', [state, state.toLowerCase(), name, name.toLowerCase()]);
+    const { data, error } = await query
       .order('created_at', { ascending: false }).order('id')
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error('Local Interest Read Failed');
     rows.push(...data);
-    if (data.length < PAGE) return aggregateInterest(rows, { city });
+    if (data.length < PAGE) return rows;
   }
   throw new Error('Local Interest Read Incomplete');
+}
+
+/** One state's groups of enough players, for the public. */
+export async function readLocalInterest(db, { state, city = '' }, now = Date.now()) {
+  return aggregateInterest(await readRequests(db, now, state), { city });
+}
+
+/**
+ * Who wants which game where, whatever the stakes and day, for
+ * hg_send_demand_alerts. The player ids go to the database only, which leaves
+ * the host out of their own demand and counts again. Never send this to a page.
+ */
+export async function readDemand(db, now = Date.now()) {
+  const groups = new Map();
+  for (const row of await readRequests(db, now)) {
+    const request = row?.user_id && normalizeRequest(row);
+    if (!request) continue;
+    const key = cityKey(request.city);
+    const id = [request.state, key, request.game_type].join('|');
+    if (!groups.has(id)) groups.set(id, { city: request.city, key, states: [request.state, US_STATES_BY_CODE[request.state]], game: request.game_type,
+      label: REQUEST_GAMES.find(item => item.value === request.game_type).phrase, players: new Set() });
+    groups.get(id).players.add(row.user_id);
+  }
+  return [...groups.values()].filter(group => group.players.size >= INTEREST_MIN_PLAYERS)
+    .sort((a, b) => b.players.size - a.players.size).slice(0, 200)
+    .map(group => ({ ...group, players: [...group.players] }));
 }
 
 /** The one client read of the public endpoint. Throws unless the server confirmed an answer. */
@@ -172,9 +200,30 @@ function readChoices(get) {
 export function hostInterestHref(group) {
   return '/hub/commander/home-games/create?' + new URLSearchParams({ from: 'local_interest', ...Object.fromEntries(FIELDS.map(field => [field, group[field]])) });
 }
+const OWN = Object.freeze({ min_buyin: 'buyin_min', max_buyin: 'buyin_max', max_players: 'max_players' });
+/** The setup wizard, opened with what a player usually plays (hg_host_invite). Never whose game it was. */
+export function hostOwnHref(invite) {
+  const params = new URLSearchParams({ from: 'my_games' });
+  for (const field of ['game_type', 'stakes', ...Object.values(OWN)]) if (invite?.[field] != null) params.set(field, invite[field]);
+  return '/hub/commander/home-games/create?' + params;
+}
+function ownPrefill(params, stakesOptions) {
+  const game = REQUEST_GAMES.find(item => item.value === gameValue(params.get('game_type')));
+  const stakes = stakesValue(params.get('stakes'));
+  const numbers = {};
+  for (const [field, name] of Object.entries(OWN)) {
+    const n = /^\d{1,7}$/.test(params.get(name) || '') ? Number(params.get(name)) : null;
+    if (n !== null && (field !== 'max_players' || (n >= 2 && n <= 100))) numbers[field] = n;
+  }
+  if (!(numbers.max_buyin >= numbers.min_buyin)) { delete numbers.min_buyin; delete numbers.max_buyin; }
+  const fields = { ...(game ? { game_type: game.wizard } : {}), ...(!stakes || stakes === ANY_STAKES ? {} : stakesOptions.includes(stakes)
+    ? { stakes } : { stakes: 'Custom', custom_stakes: stakes }), ...numbers };
+  return Object.keys(fields).length ? fields : null;
+}
 /** The wizard fields such a link fills in, or null for any other address. `stakesOptions` are the wizard's own buttons. */
 export function hostPrefill(search, stakesOptions) {
   const params = new URLSearchParams(search);
+  if (params.get('from') === 'my_games') return ownPrefill(params, stakesOptions);
   const asked = params.get('from') === 'local_interest'
     && normalizeRequest(Object.fromEntries(FIELDS.map(field => [field, params.get(field)])));
   if (!asked) return null;

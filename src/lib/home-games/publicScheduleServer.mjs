@@ -126,7 +126,7 @@ export async function publishedHomeSchedule(db,slug,now=Date.now()) {
   if (pageError) throw pageError;
   if (!page || page.slug!==slug || page.linked_entity_type!=='home_group' || !page.linked_entity_id || homeListingHidden(page)) return null;
   const {data:group,error:groupError}=await db.from('commander_home_groups')
-    .select('id, name, city, state, timezone, is_private, is_active, last_activity_at, created_at, visibility_override_until, default_game_type, default_stakes')
+    .select('id, name, city, state, timezone, is_private, is_active, inactivity_hidden_sent_at, default_game_type, default_stakes')
     .eq('id',page.linked_entity_id).maybeSingle();
   if (groupError) throw groupError;
   if (!group || group.id!==page.linked_entity_id || group.is_private!==false || group.is_active!==true || !isGroupPubliclyVisible(group)) return null;

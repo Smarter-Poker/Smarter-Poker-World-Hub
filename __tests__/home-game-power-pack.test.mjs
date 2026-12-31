@@ -148,7 +148,7 @@ test('both calendar and card suppress legacy text and use real room instants, ev
 
 test('exports require verified public links and active rooms and count guests before announcing openings',async()=>{
   const page={slug:'friday',linked_entity_type:'home_group',linked_entity_id:'g',is_public:true};
-  const group={id:'g',is_active:true,is_private:false,created_at:new Date().toISOString(),timezone:'America/Chicago'};
+  const group={id:'g',is_active:true,is_private:false,inactivity_hidden_sent_at:null,timezone:'America/Chicago'};
   const event={id:'ev',title:'123 Main Street',scheduled_date:'2027-01-01',start_time:'19:00',status:'scheduled',max_players:4};
   let sibling,failed=false;
   const db={from(table){
@@ -169,7 +169,7 @@ test('exports require verified public links and active rooms and count guests be
   assert.equal(visible.events[0].title,null);
   assert.equal((await addPublicHomeGameSeatCounts(db,visible.events))[0].rsvp_seats,3);
   for (const [record,key,value] of [[page,'is_public',null],[page,'linked_entity_type','other'],[page,'home_listing',{paused:true}],
-    [group,'is_private',true],[group,'is_private',null],[group,'is_active',null],[group,'created_at','2001-01-01']]) {
+    [group,'is_private',true],[group,'is_private',null],[group,'is_active',null],[group,'inactivity_hidden_sent_at','2026-12-01']]) {
     const before=record[key];record[key]=value;
     assert.equal(await read(),null,key);record[key]=before;
   }

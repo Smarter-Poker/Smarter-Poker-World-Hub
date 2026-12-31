@@ -21,6 +21,7 @@ import { tabChunk, dialogChunk } from '../../../../../src/components/home-games/
 import { supabase } from '../../../../../src/lib/supabase';
 import { useRequireAuth, getAccessToken, getFreshAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
+import KeepListing from '../../../../../src/components/home-games/KeepListing';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 import { keepDraft, refusesAccess } from '../../../../../src/lib/home-games/hostConsole.mjs';
 
@@ -111,7 +112,6 @@ function HostSession({router,id,currentUserId,authChecking}) {
   const deletingGroupRef = useRef(false);
   const togglingActiveRef = useRef(false);
 
-  // Phase 41 - seat reservation + host modals
   const dirty = settingsDraft && settingsDraft.id === id && settingsDraft?.user === currentUserId;
   useEffect(() => {
     if ((!dirty && !listingDraft) || typeof window === 'undefined') return;
@@ -456,6 +456,7 @@ function HostSession({router,id,currentUserId,authChecking}) {
               <button type="button" className="cmd-btn cmd-btn-secondary" onClick={() => fetchData()}>Try Again</button>
             </div>
           )}
+          {isGroupStaff && <KeepListing key={id} groupId={id} />}
           {activeTab === 'events' && (
             <EventsTab group={group} events={events} tournaments={tournaments} currentUserId={currentUserId}
               isGroupStaff={isGroupStaff} router={router} fetchData={fetchData} requestAction={requestAction}

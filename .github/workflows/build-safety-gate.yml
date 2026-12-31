@@ -560,6 +560,8 @@ jobs:
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
           __tests__/home-game-local-interest.test.mjs
+          __tests__/home-game-host-loop.test.mjs
+          __tests__/home-game-one-listing-rule.law.test.mjs
           __tests__/home-game-phase4-wiring-audit.law.test.mjs
           __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-phase6-polish.law.test.mjs
@@ -2503,6 +2505,7 @@ jobs:
               node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
               node --test __tests__/home-game-review-stars-postgres.test.mjs
               node --test __tests__/home-game-evening-dates-postgres.test.mjs
+              node --test __tests__/home-game-host-loop-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:

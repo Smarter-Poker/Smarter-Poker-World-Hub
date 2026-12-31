@@ -224,6 +224,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
     gte() { return this; }
     lte() { return this; }
     not() { return this; }
+    is() { return this; }
     or() { return this; }
     order() { return this; }
     ilike() { return this; }
@@ -285,7 +286,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
 }
 
 const publicGroupFixture = {
-  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), is_private: false,
+  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), inactivity_hidden_sent_at: null, is_private: false,
   is_active: true, owner: { id: 'host-a', display_name: 'Host' },
 };
 const publicPageFixture = {
@@ -371,7 +372,7 @@ test('revoked listings expose only the invitation identity through either public
   ]) {
     for (const blocked of [{ is_public: null }, { is_public: false }, { home_listing: { paused: true } }, { expired: true }]) {
       const result = await runPublicHomeGameHandler(path, {
-        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, created_at: '2001-01-01' } : publicGroupFixture],
+        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, inactivity_hidden_sent_at: '2026-12-01' } : publicGroupFixture],
         social_pages: [{ ...publicPageFixture, ...blocked, description: 'Unlisted details' }],
         commander_home_games: { error: { message: 'schedule must not be read' } },
       }, query);
@@ -757,6 +758,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
     }
     select() { return this; }
     eq() { return this; }
+    is() { return this; }
     or() { return this; }
     gte() { return this; }
     lte() { return this; }

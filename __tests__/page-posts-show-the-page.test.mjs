@@ -313,7 +313,7 @@ test('page posts API: real current Home Game privacy hides private, unlisted and
     const supabase = fakeSupabase({
       social_page_posts: [POST_ROW], profiles: [POSTER],
       social_pages: [{ ...PAGE_ROW, page_type: 'home_game', linked_entity_type: 'home_group', linked_entity_id: 'group1', is_public: scenario.isPublic }],
-      commander_home_groups: [{ id: 'group1', is_active: scenario.isActive, is_private: scenario.isPrivate }],
+      commander_home_groups: [{ id: 'group1', is_active: scenario.isActive, is_private: scenario.isPrivate, inactivity_hidden_sent_at: null }],
     });
     const { module } = loadPagePostsApi(supabase);
     const res = fakeRes();

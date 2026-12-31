@@ -9,7 +9,8 @@ export const TRUST_CODES = Object.freeze([
   'ONBOARDING_REQUIRED',
   // Round three (2026-12-18): every code the installed functions raise.
   'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'UNDERAGE_ACCOUNT', 'FEATURE_PAUSED', 'TARGET_NOT_COHOST',
-  'ROOM_BUSY', 'PAUSE_UNCONFIRMED', 'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY', 'NOT_A_MEMBER',
+  'ROOM_BUSY', 'PAUSE_UNCONFIRMED', 'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY',
+  'ARRIVAL_NOT_OPEN', 'ARRIVAL_CLOSED', 'SEAT_REQUIRED', 'NOT_A_MEMBER',
 ]);
 
 const LIMITS = Object.freeze({
@@ -44,6 +45,9 @@ const MESSAGES = Object.freeze({
   RATING_NOT_ALLOWED: 'Only The Host And The Players Who Were Seated Can Rate This Game.',
   INVALID_RATING: 'Choose Thumbs Up Or Thumbs Down.',
   NOT_GAME_DAY: 'You Can Report A Problem From Twelve Hours Before The Game Until Twelve Hours After It Starts.',
+  ARRIVAL_NOT_OPEN: 'Check In Opens Two Hours Before The Game.',
+  ARRIVAL_CLOSED: 'Check In Is Closed For This Game. Ask Your Host.',
+  SEAT_REQUIRED: 'Reply Coming First, Then Check In.',
   MEMBERS_ONLY: 'Only Players Of This Group Can Do This.',
   NOT_A_MEMBER: 'This Player Is Not A Member Of The Group.',
 });

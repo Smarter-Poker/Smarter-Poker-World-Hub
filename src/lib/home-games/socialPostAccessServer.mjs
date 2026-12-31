@@ -14,7 +14,7 @@ export async function publicHomeGameMirrors(supabase, posts) {
     if (error) throw error;
     flags = await homeGamePagePublicFlags(pages, async groupIds => {
       const { data: groups, error: groupError } = await supabase.from('commander_home_groups')
-        .select('id, is_active, is_private').in('id', groupIds);
+        .select('id, is_active, is_private, inactivity_hidden_sent_at').in('id', groupIds);
       if (groupError) throw groupError;
       return groups;
     });

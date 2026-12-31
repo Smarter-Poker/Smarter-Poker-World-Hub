@@ -3805,6 +3805,12 @@
       "sha256": "d46a2765f0c2a27ab5c2c7fbd91d2313ded59e9e449a08db71da25a9f78f560d",
       "installedVersion": "20261231034618",
       "installedName": "organizer_invitation_journey"
+    },
+    {
+      "path": "supabase/migrations/20261231010000_home_game_host_loop.sql",
+      "sha256": "7470bdb7d2237ec794723d91d41c9975a7d736d8150e632ab300229c547fe64c",
+      "installedVersion": "20261231040742",
+      "installedName": "home_game_host_loop"
     }
   ]
 }

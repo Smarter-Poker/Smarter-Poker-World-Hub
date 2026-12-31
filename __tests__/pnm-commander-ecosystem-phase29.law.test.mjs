@@ -20,7 +20,7 @@ test('check-commander-pnm-bridge-health detects hidden Commander venues, duplica
       { id: 3, name: 'The Lodge Poker Room', city: 'Round Rock', state: 'TX', commander_enabled: true, is_claimed: true, is_active: true, is_suppressed: false, canonical_venue_id: null },
     ],
     homeGroups: [
-      { id: 'hg-1', name: 'Friday NLH', city: 'Austin', state: 'TX', is_active: true, is_private: false },
+      { id: 'hg-1', name: 'Friday NLH', city: 'Austin', state: 'TX', is_active: true, is_private: false, inactivity_hidden_sent_at: null },
     ],
     socialPages: [
       { linked_entity_type: 'home_group', linked_entity_id: 'hg-1', is_public: false },

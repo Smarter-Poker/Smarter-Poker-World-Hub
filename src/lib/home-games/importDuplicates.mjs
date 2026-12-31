@@ -31,7 +31,7 @@ export async function findDuplicates(db, listings) {
   const answers = await Promise.all(cities.map(async city => {
     const { data, error } = await db.from('commander_home_groups')
       .select('id,name,city,state,default_game_type,default_stakes,is_active,is_private')
-      .ilike('city', city).eq('is_active', true).eq('is_private', false).order('id').limit(1000);
+      .ilike('city', city).eq('is_active', true).eq('is_private', false).is('inactivity_hidden_sent_at', null).order('id').limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Duplicate Check Unavailable');
     return data;
   }));

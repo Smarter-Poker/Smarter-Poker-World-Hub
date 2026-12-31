@@ -73,6 +73,7 @@ function database(tables = {}, { broken = null } = {}) {
                 eq: (c, v) => { filters.push((r) => r[c] === v); return q; },
                 ilike: (c, v) => { const want = v.replace(/\\(.)/g, '$1').toLowerCase(); filters.push((r) => String(r[c]).toLowerCase() === want); return q; },
                 in: (c, v) => { filters.push((r) => v.includes(r[c])); return q; },
+                is: (c, v) => { filters.push((r) => (r[c] ?? null) === v); return q; },
                 gte: (c, v) => { filters.push((r) => r[c] >= v); return q; },
                 lte: (c, v) => { filters.push((r) => r[c] <= v); return q; },
                 maybeSingle: () => { one = true; return q; },

@@ -112,7 +112,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
     {saved && <p className="text-sky-100">{saved.private ? 'Private Group' : !saved.listed ? 'Discovery Paused' :
       saved.fresh ? 'Listed In Poker Near Me' : 'Hidden After Inactivity'} · {saved.verified ? 'Verified Page' : 'Unverified Page'}</p>}
     {saved?.confirmedAt && <p>Last Confirmed {new Date(saved.confirmedAt).toLocaleString()}</p>}
-    {saved && !saved.fresh && <p>Post A Group Update To Restore Recent Activity.</p>}
+    {saved && !saved.fresh && <p>Tap List It Again At The Top Of This Page.</p>}
     {locked && <p>Save Or Discard Group Changes Before Updating The Listing.</p>}
     {form && pending.current && <div>
       <button type="button" className={action} disabled={busy || locked} onClick={() => {

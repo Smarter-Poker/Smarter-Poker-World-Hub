@@ -128,7 +128,7 @@ async function countVisibleGamesByState(supabase, codes) {
     nPages.map(p => p.linked_entity_id).filter(Boolean),
     (ids) => supabase
       .from('commander_home_groups')
-      .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids),
     { chunkSize: GROUP_ID_CHUNK },
   );
@@ -237,7 +237,7 @@ export async function getServerSideProps({ params, req, res, query }) {
         // __NEXT_DATA__ in the HTML, so selecting them published raw home
         // coordinates on a page built specifically to be crawled and cached.
         // Do not re-add them.
-        .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+        .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, inactivity_hidden_sent_at')
         .in('id', ids),
       { chunkSize: GROUP_ID_CHUNK },
     );
