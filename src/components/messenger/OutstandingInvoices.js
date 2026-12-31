@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
 import { INVOICE_TONES, balanceUpdatedLabel, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+    invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, rowsForWorkspace, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
@@ -111,8 +111,9 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
     };
     const name = data?.club?.name || clubName || 'This Club';
     const filterId = clubFilter?.id || null;
-    const owed = rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId);
-    const owes = rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId);
+    const isUnion = data?.club?.is_union === true;
+    const owed = rowsForWorkspace(rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId), isUnion);
+    const owes = rowsForWorkspace(rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId), isUnion);
     const paid = rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId);
     const payees = [...new Set(owed.map(row => row.payee_name).filter(Boolean))];
     const owedName = data?.club?.is_union && payees.length === 1 ? payees[0] : name;

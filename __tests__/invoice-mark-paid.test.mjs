@@ -319,7 +319,7 @@ const partialControlModule = (mock, receivablesRequest) => compile('../src/compo
 test('the Invoices folder lists every open invoice, marks one paid in two taps and leaves the payer row read-only', async () => {
     const { mock, render } = host();
     const requests = [];
-    const owed = [row({ kind: 'credit', calculation: { weekly_credit_basis: { version: 1, credit_line: 1500, agent_wallet_before_rakeback: 265.5 }, issued_amount: 1234.5 } }), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
+    const owed = [row({ kind: 'credit', calculation: { weekly_credit_basis: { version: 1, credit_line: 1500, agent_wallet_before_rakeback: 265.5 }, issued_amount: 1234.5 } }), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', kind: 'credit', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
     const owes = [row({ id: '44444444-4444-4444-8444-444444444444', number: 'CA-000125', payer_name: 'KINGS CLUB', payee_name: 'Midway Union', can_mark_paid: false, status: 'overdue' })];
     const receivablesRequest = async body => { requests.push(body); return body.action === 'outstanding'
         ? { ok: true, status: 200, data: { success: true, club: { id: CLUB, name: 'KINGS CLUB', is_union: false }, owed_to_club: owed, club_owes: owes, recently_paid: [], totals: { owed_to_club: 1274.5, club_owes: 1234.5 } } }
@@ -513,7 +513,7 @@ test('a Refresh that fails says so and offers Retry', async () => {
 test('marking an invoice paid tells the folder, and the folder reloads the inbox', async () => {
     const { mock, render } = host();
     let changed = 0;
-    const Panel = outstandingPanel(mock, async body => ({ ok: true, status: 200, data: body.action === 'outstanding' ? { ...emptyFolder, owed_to_club: [row()] } : { success: true, payments: [] } }));
+    const Panel = outstandingPanel(mock, async body => ({ ok: true, status: 200, data: body.action === 'outstanding' ? { ...emptyFolder, owed_to_club: [row({ kind: 'credit' })] } : { success: true, payments: [] } }));
     const element = () => mock.createElement(Panel, { clubId: CLUB, theme, onChanged: () => changed++ });
     render(element()); await settle();
     press(render(element()), 'mark-paid');
@@ -522,4 +522,17 @@ test('marking an invoice paid tells the folder, and the folder reloads the inbox
     const folder = fs.readFileSync(new URL('../src/components/messenger/InvoicesFolder.js', import.meta.url), 'utf8');
     assert.equal(folder.match(/onInboxChanged\?\.\(\)/g).length, 3, 'mark paid, Refresh and Paid History each reload the inbox');
     assert.match(fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8'), /onInboxChanged=\{\(\) => \{ loadConversationsRef\.current\?\.\(user\.id, \{ invalidate: true \}\); refreshUnread\?\.\(\); \}\}/);
+});
+
+test('a club folder never offers Mark As Paid on a union invoice, even to a person who also runs the union', async () => {
+    for (const [isUnion, expected] of [[false, 0], [true, 1]]) {
+        const { mock, render } = host();
+        const Panel = outstandingPanel(mock, async () => ({ ok: true, status: 200, data: { ...emptyFolder, club: { id: CLUB, name: 'KINGS CLUB', is_union: isUnion },
+            owed_to_club: [row({ issuer_name: 'PokerMogul' })] } }));
+        const element = () => mock.createElement(Panel, { clubId: CLUB, theme });
+        render(element()); await settle();
+        const tree = render(element());
+        assert.equal(buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').length, expected);
+        assert.equal(/Awaiting PokerMogul To Mark This Paid/.test(text(tree)), !isUnion);
+    }
 });

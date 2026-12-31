@@ -153,6 +153,12 @@ export function invoiceConfirmLabel(row) {
     return `Confirm ${formatInvoiceChips(row?.remaining)} Received${payer ? ` From ${payer}` : ''}`;
 }
 
+// A club's own folder never marks a union invoice paid, even for a person who
+// also runs the union: they mark it in the union's folder (owner, 2026-12-31).
+export function rowsForWorkspace(rows, isUnion) {
+    return isUnion ? rows : rows.map(row => row.kind === 'union' && row.can_mark_paid ? { ...row, can_mark_paid: false } : row);
+}
+
 export function invoiceAwaitingLabel(row) {
     return `Awaiting ${named(row?.issuer_name) || named(row?.payee_name) || 'The Issuer'} To Mark This Paid`;
 }
