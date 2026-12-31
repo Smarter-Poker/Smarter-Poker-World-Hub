@@ -574,3 +574,9 @@
     border: 2px solid CanvasText;
   }
 }
+
+/* The install bar opens over the same corner and is above every page, so on a phone it
+   covered the Claim button whole. It waits until this card has gone. */
+body:has(.pop[data-place="dock"]) :global(.sp-pwa-install-bar) {
+  display: none !important;
+}
