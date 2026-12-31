@@ -159,7 +159,8 @@ export async function queueGameInvitations(db, { now = Date.now(), check = check
   const listings = (await rows(db.from('pnm_game_imports').select('id, name, city, state, frequency, pnm_game_sources!inner(url, enabled)')
     .eq('status', 'published').eq('pnm_game_sources.enabled', true).is('group_id', null).not('frequency', 'is', null)
     .gt('expires_at', new Date(now + LISTING_DAYS * DAY).toISOString()).order('id').limit(200)))
-    .filter((listing) => inLaunchArea(listing) && !PRIVATE_GAME.test(listing.name));
+    .filter((listing) => invitationRank(listing) >= 0 && !PRIVATE_GAME.test(listing.name))
+    .sort((a, b) => invitationRank(a) - invitationRank(b));
   const organizations = new Map();
   for (const listing of listings) {
     const host = hostOf(listing.pnm_game_sources?.url);
