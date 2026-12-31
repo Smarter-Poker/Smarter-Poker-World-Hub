@@ -18,6 +18,10 @@ recorded, and several of the ways to ask could not have recorded one.
 | "Call Me" and "Book A Setup Call" answered "Queued" and "Confirmed, Receipt Dispatched" even when nothing was saved or emailed | The save's error was never read, and the words were fixed | Both go through the same recorder. A failed save is an error, and the page says what was done |
 | A personal preview told a named room it would save thousands a year on "walkaways" | The figure was tables times a made-up number | Removed. The software cost is shown as a worked example with its assumption, and says it is not their bill |
 
+The preview's button no longer promises a free 30-day trial: Commander's sign-up reads no such
+thing and the published offer is a paid first month. The callback button no longer promises a
+call in 60 seconds.
+
 People who asked for a demo no longer get the automatic "finish your setup" emails.
 Quotes from real rooms have a place (`src/content/commander/roomQuotes.mjs`). It is empty,
 needs a dated consent for each one, and shows nothing until then.

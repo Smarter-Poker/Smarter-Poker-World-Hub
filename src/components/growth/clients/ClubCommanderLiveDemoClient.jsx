@@ -109,10 +109,9 @@ export default function ClubCommanderLiveDemoClient({
   // The room they named, or nothing. A placeholder is never sent as a room name.
   const roomToSend = roomName.trim() || undefined;
 
-  const activateFreeTrialHref = useMemo(() => {
+  const setUpRoomHref = useMemo(() => {
     const sp = new URLSearchParams();
     sp.set('tier', 'club');
-    sp.set('trial_days', '30');
     if (roomToSend) sp.set('org', roomToSend);
     const c = activePreview?.city || '';
     const s = activePreview?.state || '';
@@ -418,7 +417,7 @@ export default function ClubCommanderLiveDemoClient({
           {/* 4 HIGH-CONVERTING 1-CLICK CTAS */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
             <a
-              href={activateFreeTrialHref}
+              href={setUpRoomHref}
               data-testid="preview-activate-trial-cta"
               style={{
                 display: 'inline-flex',
@@ -434,7 +433,7 @@ export default function ClubCommanderLiveDemoClient({
                 textDecoration: 'none',
               }}
             >
-              {`Activate Free 30-Day Trial For ${activePreview.name}`}
+              {`Set Up ${activePreview.name} Now`}
             </a>
 
             <a
@@ -715,7 +714,7 @@ export default function ClubCommanderLiveDemoClient({
                 cursor: 'pointer',
               }}
             >
-              Call Me In 60 Seconds
+              Ask Us To Call You
             </button>
           </div>
         </div>
@@ -770,7 +769,7 @@ export default function ClubCommanderLiveDemoClient({
                   disabled={whisperBusy}
                   style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#04101d', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                 >
-                  {whisperBusy ? 'Sending' : 'Call Me In 60 Seconds'}
+                  {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                 </button>
               </div>
               {whisperError ? (

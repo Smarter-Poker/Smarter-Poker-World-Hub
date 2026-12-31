@@ -302,11 +302,14 @@ test('2. pages/club-commander/demo.js preserves visibility-aware setInterval + f
 
   const demoClientSrc = read('src/components/growth/clients/ClubCommanderLiveDemoClient.jsx');
   assert.ok(demoClientSrc.includes('Live Floor Mirror For '));
-  assert.ok(demoClientSrc.includes('Activate Free 30-Day Trial For '));
+  // Commander's sign-up reads no trial and the published offer is a paid first month, so none is
+  // promised; a call depends on somebody answering, so no time is promised (2026-12-31).
+  assert.ok(demoClientSrc.includes('Set Up ${activePreview.name} Now'));
+  assert.doesNotMatch(demoClientSrc, /Free 30-Day Trial|trial_days|In 60 Seconds/);
   assert.ok(demoClientSrc.includes('Launch Full Interactive Sandbox (Club JAQK)'));
   assert.ok(demoClientSrc.includes('Book 10-Min Setup Call'));
   assert.ok(demoClientSrc.includes('Talk To Setup Specialist Now'));
-  assert.ok(demoClientSrc.includes('Call Me In 60 Seconds'));
+  assert.ok(demoClientSrc.includes('Ask Us To Call You'));
 });
 
 test('3. Whisper Bridge, 10-Min Setup Call Booking & ROI Abandonment Attribution execute end-to-end', async () => {
@@ -596,7 +599,7 @@ test('3. Whisper Bridge, 10-Min Setup Call Booking & ROI Abandonment Attribution
   ]) {
     const src = read(uiFile);
     assert.ok(src.includes('Book 10-Min Setup Call'), `${uiFile} missing Book 10-Min Setup Call`);
-    assert.ok(src.includes('Call Me In 60 Seconds'), `${uiFile} missing Call Me In 60 Seconds`);
+    assert.ok(src.includes('Ask Us To Call You'), `${uiFile} missing Ask Us To Call You`);
   }
 });
 

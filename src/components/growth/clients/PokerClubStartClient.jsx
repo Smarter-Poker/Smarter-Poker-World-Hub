@@ -1275,7 +1275,7 @@ export default function PokerClubStartClient() {
                 cursor: 'pointer',
               }}
             >
-              Call Me In 60 Seconds
+              Ask Us To Call You
             </button>
             <Link
               href="/club-commander/demo"
@@ -1334,7 +1334,7 @@ export default function PokerClubStartClient() {
                     disabled={whisperBusy}
                     style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                   >
-                    {whisperBusy ? 'Sending' : 'Call Me In 60 Seconds'}
+                    {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                   </button>
                 </div>
                 {whisperError ? (
