@@ -13,6 +13,15 @@ const calendars = new Map([
   [2945, ['thespeakeasycardroom.com', 'https://thespeakeasycardroom.com/schedule/', 'Speakeasy Calendar']],
   [3479, ['chicagocharitablegames.com', 'https://www.chicagocharitablegames.com/events/', 'All CCG Hosts']],
   [3480, ['rcgpoker.com', 'https://rcgpoker.com/', 'All RCG Hosts']],
+  [3717, ['suitssocialclub.app', 'https://suitssocialclub.app/', 'Suits Tournaments And League']],
+  [3719, ['poker254.com', 'https://www.poker254.com/tournaments', 'Aces & Arrows Tournaments']],
+  [3720, ['justjackspoker.com', 'https://justjackspoker.com/tournaments', 'Just Jacks Calendar']],
+  [3721, ['nccpoker.com', 'https://nccpoker.com/poker/', 'North Coast Weekly Schedule']],
+  [3733, ['thephoenixpokerclub.com', 'https://thephoenix.cardopz.com/', 'Phoenix Live Schedule']],
+  [3734, ['rivercitiesroyale.com', 'https://rivercitiesroyale.com/tournaments/', 'River Cities Tournaments']],
+  [3735, ['shipitpokerclub.com', 'https://shipitpokerclub.com/', 'Ship It Events']],
+  [3736, ['motorheadreds.com', 'https://motorheadreds.com/', 'Weekly Schedule']],
+  [3739, ['lakeeriepokerroom.com', 'https://lakeerie.cardopz.com/', 'Lake Erie Live Schedule']],
 ]);
 
 export function operatorCalendar(venue) {
