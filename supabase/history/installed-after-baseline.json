@@ -3781,6 +3781,18 @@
       "sha256": "e53b602402cef6eba8a846925b3d27da50fb72343689ff3af7e59118d0d7cecd",
       "installedVersion": "20261230223000",
       "installedName": "pnm_river_cities_logo"
+    },
+    {
+      "path": "supabase/migrations/20261231001632_poker_growth_autonomous_yield_phase14.sql",
+      "sha256": "9faf744057f232018eae299468219b6679bcd6c0a31935695e01a8e3fa1fcee8",
+      "installedVersion": "20261231001632",
+      "installedName": "poker_growth_autonomous_yield_phase14"
+    },
+    {
+      "path": "supabase/migrations/20261231002500_pnm_closures_hours_and_lake_erie.sql",
+      "sha256": "52773d48cf80c2043276b4ee6f59bca655e3c79ee09909a6e4ae2ffcded1b4ea",
+      "installedVersion": "20261231002014",
+      "installedName": "pnm_closures_hours_and_lake_erie"
     }
   ]
 }

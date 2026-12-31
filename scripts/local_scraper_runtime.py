@@ -38,7 +38,7 @@ COMPONENTS = {
     'tours': (('scripts/tour_stealth_scraper.py', 'scripts/scraper_data_truth.py',
                'scripts/browser_heal.py', 'scripts/supervised_runtime.py',
                'scripts/operational_alerts.py'), ()),
-    'tournaments': (('scripts/tournament-schedule-daemon.py',
+    'tournaments': (('scripts/tournament-schedule-daemon.py', 'scripts/pnm_club_calendars.py',
                      'scripts/scraper_data_truth.py', 'scripts/browser_heal.py',
                      'scripts/supervised_runtime.py'),
                     ()),

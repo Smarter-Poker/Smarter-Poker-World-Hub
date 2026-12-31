@@ -2,6 +2,31 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
+export function buildVenueJaqkDemoHref(venue) {
+  if (!venue || typeof venue !== 'object') return '/commander/demo';
+  const params = new URLSearchParams();
+  const org = String(venue.name || '').trim().slice(0, 140);
+  const city = String(venue.city || '').trim().slice(0, 80);
+  const state = String(venue.state || '').trim().toUpperCase();
+  const venueSlug = String(venue.slug || venue.id || '').trim().slice(0, 120);
+  const rawVenueId = Number(venue.id);
+  const rawTables = Number(venue.poker_tables ?? venue.tables_count ?? venue.table_count);
+
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  if (venueSlug) params.set('venue', venueSlug);
+  if (Number.isInteger(rawVenueId) && rawVenueId > 0) {
+    params.set('venueId', String(rawVenueId));
+  }
+  if (Number.isFinite(rawTables) && rawTables >= 1) {
+    params.set('tables', String(Math.min(300, Math.round(rawTables))));
+  }
+
+  const qs = params.toString();
+  return qs ? `/commander/demo?${qs}` : '/commander/demo';
+}
+
 /**
  * B2B Room Owner Growth & Live Embed Preview Card shown on unclaimed poker rooms.
  * Lazy-loaded below the fold on /hub/venues/[id] so it adds zero initial JS weight.
@@ -62,6 +87,7 @@ export default function VenueOwnerClaimCard({ venue }) {
     : 'club';
   const commanderRegisterHref = `/commander/register?venue_id=${encodeURIComponent(String(venue.id))}&tier=${recommendedCommanderTier}&from=pnm_venue`;
   const claimVenueHref = `/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}&from=pnm_venue`;
+  const jaqkDemoHref = buildVenueJaqkDemoHref(venue);
 
   return (
     <section
@@ -160,6 +186,26 @@ export default function VenueOwnerClaimCard({ venue }) {
           >
             Launch Club Commander
           </Link>
+          <a
+            href={jaqkDemoHref}
+            data-testid="venue-try-jaqk-demo-link"
+            onClick={() => trackPnmAttribution('jaqk_demo_click', { surface: 'venue_detail', venueId: venue.id })}
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.55)',
+              background: 'rgba(14, 165, 233, 0.14)',
+              color: '#7dd3fc',
+              fontSize: '13px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Test Live 24/7 Sample Floor
+          </a>
           <Link
             href={claimVenueHref}
             onClick={() => trackPnmAttribution('claim_click', { surface: 'venue_detail', venueId: venue.id, target: 'commander_claim' })}

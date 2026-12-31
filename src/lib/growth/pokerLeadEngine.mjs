@@ -117,7 +117,92 @@ export const ALLOWED_OUTREACH_SOURCE_TYPES = Object.freeze([
   'propublica_nonprofit',
   'creator_channel',
   'meetup_event_website',
+  'poker_tour_registry',
+  'bar_league_network',
+  'charitable_gaming_supplier',
+  'inbound_referral',
+  'facebook_page_rescue',
 ]);
+
+export const CURRENT_OUTREACH_EXTRACTOR_VERSION = 14;
+
+const AGGREGATOR_PUBLISHER_ORG_NAMES = new Set([
+  'yahoo',
+  'yahoo news',
+  'yahoo finance',
+  'yahoo sports',
+  'yahoo life',
+  'yahoo entertainment',
+  'msn',
+  'msn news',
+  'msn money',
+  'google',
+  'google news',
+  'news google',
+  'bing',
+  'bing news',
+  'duckduckgo',
+  'patch',
+  'eventbrite',
+  'meetup',
+  'pr newswire',
+  'prnewswire',
+  'prweb',
+  'pr web',
+  'business wire',
+  'businesswire',
+  'globenewswire',
+  'globe newswire',
+  'ein news',
+  'einnews',
+  'ein presswire',
+  'reddit',
+  'youtube',
+  'facebook',
+  'fb',
+  'instagram',
+  'tiktok',
+  'linkedin',
+  'twitter',
+  'x',
+  'pokeratlas',
+  'poker atlas',
+  'hendon mob',
+  'thehendonmob',
+  'bravo poker live',
+  'bravopokerlive',
+  'pokernews',
+  'poker news',
+  'card player',
+  'cardplayer',
+  'twoplustwo',
+  'two plus two',
+  'yelp',
+  'tripadvisor',
+  'wikipedia',
+]);
+
+export function isAggregatorPublisherOrgName(rawName) {
+  const raw = String(rawName ?? '').trim();
+  if (!raw) return false;
+  const normalized = raw
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/^https?:\/\/(?:www\.)?/, '')
+    .replace(/\/.*$/, '')
+    .replace(/\.(?:com|org|net|co|io|tv|us|news)\b/g, '')
+    .replace(/[®™!?,.:;'"()[\]{}]+/g, ' ')
+    .replace(/[-_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!normalized) return false;
+  if (AGGREGATOR_PUBLISHER_ORG_NAMES.has(normalized)) return true;
+  const withoutThe = normalized.replace(/^the\s+/, '');
+  if (AGGREGATOR_PUBLISHER_ORG_NAMES.has(withoutThe)) return true;
+  const collapsed = withoutThe.replace(/\s+/g, '');
+  if (AGGREGATOR_PUBLISHER_ORG_NAMES.has(collapsed)) return true;
+  return false;
+}
 
 export const ALLOWED_QR_SCAN_SURFACES = Object.freeze([
   'qr_tent',
@@ -1119,6 +1204,7 @@ export function extractOrganizationTitleFromLead(arg1 = {}, arg2 = '', arg3 = ''
   if (
     cleanExplicit.length >= 3 &&
     !GENERIC_ORG_PLACEHOLDER_RE.test(cleanExplicit) &&
+    !isAggregatorPublisherOrgName(cleanExplicit) &&
     !isSyntheticGrowthRecord({ organization_name: cleanExplicit })
   ) {
     return cleanExplicit;
@@ -1140,6 +1226,7 @@ export function extractOrganizationTitleFromLead(arg1 = {}, arg2 = '', arg3 = ''
         if (
           cand.length >= 4 &&
           !GENERIC_ORG_PLACEHOLDER_RE.test(cand) &&
+          !isAggregatorPublisherOrgName(cand) &&
           !isSyntheticGrowthRecord({ organization_name: cand })
         ) {
           return cand;
@@ -1153,6 +1240,7 @@ export function extractOrganizationTitleFromLead(arg1 = {}, arg2 = '', arg3 = ''
     cleanHandle.length >= 4 &&
     /\s/.test(cleanHandle) &&
     !GENERIC_ORG_PLACEHOLDER_RE.test(cleanHandle) &&
+    !isAggregatorPublisherOrgName(cleanHandle) &&
     !/^(?:http|www\.)/i.test(cleanHandle) &&
     !/\b(?:news|times|herald|tribune|gazette|chronicle|post|journal|tv|radio)\b/i.test(cleanHandle) &&
     !isSyntheticGrowthRecord({ display_name: cleanHandle })
@@ -4164,6 +4252,73 @@ export function normalizeUsStateCode(rawState) {
     return US_STATE_NAME_OR_AP_TO_CODE[noPeriod];
   }
   return null;
+}
+
+export const US_STATE_IANA_TIMEZONES = Object.freeze({
+  // Eastern Time (21 states + DC)
+  CT: 'America/New_York',
+  DC: 'America/New_York',
+  DE: 'America/New_York',
+  FL: 'America/New_York',
+  GA: 'America/New_York',
+  IN: 'America/New_York',
+  KY: 'America/New_York',
+  MA: 'America/New_York',
+  MD: 'America/New_York',
+  ME: 'America/New_York',
+  MI: 'America/New_York',
+  NC: 'America/New_York',
+  NH: 'America/New_York',
+  NJ: 'America/New_York',
+  NY: 'America/New_York',
+  OH: 'America/New_York',
+  PA: 'America/New_York',
+  RI: 'America/New_York',
+  SC: 'America/New_York',
+  VA: 'America/New_York',
+  VT: 'America/New_York',
+  WV: 'America/New_York',
+  // Central Time (16 states)
+  AL: 'America/Chicago',
+  AR: 'America/Chicago',
+  IA: 'America/Chicago',
+  IL: 'America/Chicago',
+  KS: 'America/Chicago',
+  LA: 'America/Chicago',
+  MN: 'America/Chicago',
+  MO: 'America/Chicago',
+  MS: 'America/Chicago',
+  ND: 'America/Chicago',
+  NE: 'America/Chicago',
+  OK: 'America/Chicago',
+  SD: 'America/Chicago',
+  TN: 'America/Chicago',
+  TX: 'America/Chicago',
+  WI: 'America/Chicago',
+  // Mountain Time (6 states + AZ no-DST)
+  CO: 'America/Denver',
+  ID: 'America/Denver',
+  MT: 'America/Denver',
+  NM: 'America/Denver',
+  UT: 'America/Denver',
+  WY: 'America/Denver',
+  AZ: 'America/Phoenix',
+  // Pacific Time (4 states)
+  CA: 'America/Los_Angeles',
+  NV: 'America/Los_Angeles',
+  OR: 'America/Los_Angeles',
+  WA: 'America/Los_Angeles',
+  // Alaska & Hawaii
+  AK: 'America/Anchorage',
+  HI: 'Pacific/Honolulu',
+});
+
+export function resolveProspectTimezoneFromState(stateCode) {
+  const code = normalizeUsStateCode(stateCode);
+  if (code && Object.hasOwn(US_STATE_IANA_TIMEZONES, code)) {
+    return US_STATE_IANA_TIMEZONES[code];
+  }
+  return 'America/Chicago';
 }
 
 export const UNAMBIGUOUS_US_POKER_LOCATIONS = Object.freeze([

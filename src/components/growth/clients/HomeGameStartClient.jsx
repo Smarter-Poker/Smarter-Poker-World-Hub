@@ -116,6 +116,7 @@ export default function StartHomeGamePage() {
 
   // Group-Chat Share & Roster Importer State
   const [discordCopied, setDiscordCopied] = useState(false);
+  const [seatClaimCopied, setSeatClaimCopied] = useState(false);
   const [rosterText, setRosterText] = useState('');
   const [optedInConfirmed, setOptedInConfirmed] = useState(true);
   const [rosterImporting, setRosterImporting] = useState(false);
@@ -710,6 +711,48 @@ export default function StartHomeGamePage() {
       }),
     [tableCode, eventTitle, seatsTaken, maxSeats]
   );
+
+  const groupSeatClaimShare = useMemo(() => {
+    const codeForShare = tableCode || 'HG-LIVE01';
+    const seatClaimUrl = `https://smarter.poker/table-scan/${encodeURIComponent(codeForShare)}`;
+    const safeMax = Math.max(2, Number(maxSeats || 9));
+    const safeTaken = Math.max(0, Number(seatsTaken || 0));
+    const openCount = Math.max(0, safeMax - safeTaken);
+    const seatMsg =
+      openCount > 0
+        ? `${eventTitle} (${codeForShare}): ${openCount} Of ${safeMax} Seats Open Before Game Night! Claim Your Seat & Open Live Pocket Blind Clock: ${seatClaimUrl}`
+        : `${eventTitle} (${codeForShare}): Table Full (${safeTaken}/${safeMax}) - Join The Live Automatic Waitlist & Pocket Blind Clock: ${seatClaimUrl}`;
+    return {
+      seatClaimUrl,
+      openCount,
+      safeMax,
+      smsGroupHref: `sms:?&body=${encodeURIComponent(seatMsg)}`,
+      whatsappGroupHref: `https://wa.me/?text=${encodeURIComponent(seatMsg)}`,
+    };
+  }, [tableCode, maxSeats, seatsTaken, eventTitle]);
+
+  const handleCopySeatClaimLink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(groupSeatClaimShare.seatClaimUrl);
+        setSeatClaimCopied(true);
+        window.setTimeout(() => setSeatClaimCopied(false), 2600);
+      }
+    } catch {
+      /* ignore clipboard restriction */
+    }
+    if (captureToken) {
+      fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'record_invite',
+          captureToken,
+          invitedCount: 1,
+        }),
+      }).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     if (!clockUnlocked || !tableCode) return undefined;
@@ -1875,12 +1918,13 @@ export default function StartHomeGamePage() {
                 </div>
               </div>
 
-              {/* GROUP-CHAT NATIVE SHARE BAR */}
+              {/* GROUP-CHAT NATIVE SHARE BAR (#14) */}
               <div
+                data-testid="home-game-group-share-bar"
                 style={{
                   marginTop: '18px',
                   background: '#070b14',
-                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                  border: '1.5px solid rgba(56, 189, 248, 0.42)',
                   borderRadius: '16px',
                   padding: '16px 18px',
                 }}
@@ -1892,12 +1936,12 @@ export default function StartHomeGamePage() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '8px',
-                    marginBottom: '12px',
+                    marginBottom: '6px',
                   }}
                 >
-                  <div style={{ fontSize: '14px', fontWeight: 900, color: '#ffffff' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff' }}>
                     {tr(
-                      '1-Tap Group-Chat Seat Invite Bar',
+                      '1-Tap Group-Chat Seat-Claim Invite',
                       'Invitacion Directa A Tu Grupo De Chat',
                       'Convite Direto Para O Grupo Do Jogo'
                     )}
@@ -1912,34 +1956,22 @@ export default function StartHomeGamePage() {
                       fontWeight: 800,
                     }}
                   >
-                    {`${inviteLinks.seatsLeft} Of ${inviteLinks.maxSeats} Seats Left`}
+                    {`${groupSeatClaimShare.openCount} Of ${groupSeatClaimShare.safeMax} Seats Open`}
                   </span>
+                </div>
+
+                <div style={{ fontSize: '13px', color: '#cbd5e1', marginBottom: '12px' }}>
+                  {tr(
+                    'Drop Your Seat-Claim Link Into Your Group Text Or WhatsApp Thread So Players Lock In Open Seats Before Game Night.',
+                    'Comparte El Enlace De Reserva En Tu Grupo Para Confirmar Asientos Antes De La Partida.',
+                    'Compartilhe O Link De Reserva No Grupo Para Confirmar Assentos Antes Do Jogo.'
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                   <a
-                    href={inviteLinks.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minHeight: '44px',
-                      padding: '0 16px',
-                      borderRadius: '10px',
-                      background: '#10b981',
-                      color: '#070b14',
-                      textDecoration: 'none',
-                      fontWeight: 900,
-                      fontSize: '13.5px',
-                    }}
-                  >
-                    WhatsApp
-                  </a>
-
-                  <a
-                    href={inviteLinks.smsShareUrl}
+                    href={groupSeatClaimShare.smsGroupHref}
+                    data-testid="home-game-sms-group-invite"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1954,8 +1986,49 @@ export default function StartHomeGamePage() {
                       fontSize: '13.5px',
                     }}
                   >
-                    {'iMessage / SMS'}
+                    Text Group Invite
                   </a>
+
+                  <a
+                    href={groupSeatClaimShare.whatsappGroupHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="home-game-whatsapp-group-invite"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      background: '#10b981',
+                      color: '#070b14',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                    }}
+                  >
+                    Share To WhatsApp Group
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySeatClaimLink()}
+                    data-testid="home-game-copy-seat-claim-link"
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.5)',
+                      background: '#1d4ed8',
+                      color: '#ffffff',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {seatClaimCopied ? 'Seat-Claim Link Copied!' : 'Copy Seat-Claim Link'}
+                  </button>
 
                   <a
                     href={inviteLinks.telegramUrl}

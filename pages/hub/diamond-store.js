@@ -131,6 +131,7 @@ const StoreToast = dynamic(() => import('../../src/components/store/StoreToast')
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { VIPCard } from '../../src/components/store/StoreCards';
 import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal } from '../../src/components/vip/VipKit';
+import VipVerifyEmailButton from '../../src/components/vip/VipVerifyEmailButton';
 import VipWall, { VipWallList, vipWallOffer } from '../../src/components/vip/VipWall';
 import { useVipWall } from '../../src/lib/store/useVipWall';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
@@ -2318,6 +2319,8 @@ export default function DiamondStorePage({
       vipCardAttemptRef.current === attemptId &&
       activeStoreAccountRef.current === expectedAccountId &&
       getAuthUser()?.id === expectedAccountId;
+    let shouldLookupOpenCheckout = false;
+    let shouldRetryExpired = false;
     setStoreProcessing(true);
     try {
       const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
@@ -2421,6 +2424,10 @@ export default function DiamondStorePage({
            click can create a fresh session. Ambiguous failures keep it. */
         try {
           replaceCommerceRequestId({ ...commerceIntent, expectedRequestId: checkoutRequestId });
+          if (error?.code === 'CHECKOUT_EXPIRED' && !resume && !options?.retriedExpired) {
+            shouldRetryExpired = true;
+            return false;
+          }
         } catch (replacementError) {
           error = replacementError;
         }
@@ -2443,6 +2450,9 @@ export default function DiamondStorePage({
         // so the label and the next confirmation match what the server charges.
         vipIntro.refresh();
       }
+      if (error?.code === 'SUBSCRIPTION_CHECKOUT_EXISTS' && !resume) {
+        shouldLookupOpenCheckout = true;
+      }
       console.warn('VIP subscription error:', error);
       captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription' });
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
@@ -2450,6 +2460,12 @@ export default function DiamondStorePage({
       if (vipCardAbortRef.current === controller) {
         vipCardAbortRef.current = null;
         setStoreProcessing(false);
+        if (shouldRetryExpired && attemptIsCurrent()) {
+          return startStripeCheckout(plan, null, { ...(options || {}), retriedExpired: true });
+        }
+        if (shouldLookupOpenCheckout && attemptIsCurrent()) {
+          void findVipCheckout();
+        }
       }
     }
   };
@@ -3969,6 +3985,12 @@ export default function DiamondStorePage({
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
                           note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime After The First 10 Days Of Activation.`}
                         />
+                        {selectedVIPPlan.interval === 'month' && vipIntro.reason === VIP_INTRO_VERIFY_REASON && committedStoreAccountId && (
+                          <VipVerifyEmailButton
+                            accountId={committedStoreAccountId}
+                            onVerified={() => vipIntro.refresh()}
+                          />
+                        )}
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
                         )}

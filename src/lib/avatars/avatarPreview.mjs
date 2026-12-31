@@ -19,6 +19,44 @@ export async function hasPreviewSlot(db, userId, isVip) {
   return count < (isVip ? 5 : 1);
 }
 
+// HEAD AND SHOULDERS (2026-12-30). A full-length photo comes back as a figure to
+// the fists, so the face is tiny at a table. Returns the height to keep. Both
+// signs are required, because one alone cut a mask or a horn: the figure is much
+// taller than wide, and a neck sits a fifth to two fifths of the way down. Of 61
+// live pictures that is the four full figures and nothing else.
+export function keptHeight(solid, wide, tall) {
+  if (tall < wide * 1.35) return tall;
+  // The width of the head's own run on each row, so a sword or an ear is not it.
+  const widths = [];
+  let centre = -1;
+  for (let y = 0; y < tall; y++) {
+    let best = null;
+    // A small opening inside the figure does not end its run.
+    for (let x = 0, from = -1, last = -1; x <= wide; x++) {
+      if (x < wide && solid(x, y)) { if (from < 0) from = x; last = x; continue; }
+      if (from < 0 || (x < wide && x - last <= wide * 0.05)) continue;
+      const run = last - from + 1, middle = (from + last) / 2;
+      const gap = centre < 0 ? -run : centre >= from && centre <= last ? 0 : Math.abs(middle - centre);
+      if (!best || gap < best.gap) best = { gap, width: run, middle };
+      from = -1;
+    }
+    widths.push(best?.width ?? 0);
+    if (best && y < tall * 0.25) centre = centre < 0 ? best.middle : centre * 0.9 + best.middle * 0.1;
+  }
+  let head = 0, headAt = 0;
+  for (let y = 0; y < tall; y++) {
+    if (widths[y] > head) { head = widths[y]; headAt = y; }
+    if (widths[y] > head * 0.75) continue;
+    const shoulders = widths.findIndex((w, at) => at > y && w > head * 1.25);
+    if (shoulders < 0) return tall;
+    let neck = headAt;
+    for (let at = headAt; at < shoulders; at++) if (widths[at] < widths[neck]) neck = at;
+    if (neck < tall * 0.2 || neck > tall * 0.42 || head < wide * 0.25) return tall;
+    return Math.min(tall, Math.round(Math.max(wide * 1.02, neck * 2)));
+  }
+  return tall;
+}
+
 // Every finished portrait is a square this many pixels wide.
 const TABLE_FRAME = 1024;
 
@@ -54,10 +92,11 @@ async function hasSceneryEdges(png) {
 // removal left white patches in the loops (2026-12-30), so a closed area goes
 // only when it is as flat and as bright as the backdrop. Polished metal and
 // white cloth carry shading and stay.
-export async function cutout(input) {
+export async function cutout(input, why = {}) {
   const { data, info: { width, height } } = await sharp(input, { limitInputPixels: 4096 ** 2 })
     .toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  if (Math.min(width, height) < 128) return null;
+  const refuse = reason => { why.reason = reason; return null; };
+  if (Math.min(width, height) < 128) return refuse('too_small');
   const area = width * height;
   const queue = new Uint32Array(area);
   const visited = new Uint8Array(area);
@@ -184,7 +223,7 @@ export async function cutout(input) {
   // cannot pass because of the room added below.
   const drawn = { raw: { width, height, channels: 4 } };
   const whole = await measure(sharp(data, drawn));
-  if (whole.clear < 0.12 || whole.solid < 0.04 || whole.side < 0.005) return null;
+  if (whole.clear < 0.12 || whole.solid < 0.04 || whole.side < 0.005) return refuse('background');
 
   // THE TABLE FRAME. Club Arena shows a new portrait as a square with the crown
   // near the top and draws its upper three quarters (generatedPortrait.ts). The
@@ -198,7 +237,8 @@ export async function cutout(input) {
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
-  const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
+  const wide = x1 - x0 + 1, full = y1 - y0 + 1;
+  const tall = keptHeight((x, y) => data[((y0 + y) * width + x0 + x) * 4 + 3] > 60, wide, full);
   const subject = await sharp(data, drawn)
     .extract({ left: x0, top: y0, width: wide, height: tall }).png().toBuffer();
   const crown = Math.round(TABLE_FRAME * 0.06);
@@ -208,7 +248,7 @@ export async function cutout(input) {
   const cut = x0 <= 2 || x1 >= width - 3;
   for (const fill of cut ? [1, 0.94, 0.86, 0.78] : [0.92, 0.84, 0.76]) {
     const scale = Math.min(TABLE_FRAME * fill / wide,
-      cut ? Infinity : room * (y1 >= height - 3 ? 1.2 : 0.97) / tall);
+      cut ? Infinity : room * (y1 >= height - 3 || tall < full ? 1.2 : 0.97) / tall);
     const w = Math.max(1, Math.round(wide * scale));
     const h = Math.max(1, Math.round(tall * scale));
     const body = await sharp(await sharp(subject).resize(w, h, { fit: 'fill' }).png().toBuffer())
@@ -217,15 +257,28 @@ export async function cutout(input) {
       background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite([{ input: body, left: Math.floor((TABLE_FRAME - w) / 2), top: crown }])
       .png({ compressionLevel: 7 }).toBuffer();
-    if (passes(await measure(sharp(png)))) return await hasSceneryEdges(png) ? null : png;
+    if (passes(await measure(sharp(png)))) return await hasSceneryEdges(png) ? refuse('scenery') : png;
   }
-  return null;
+  return refuse('no_open_sides');
 }
 
 // Both photo and edit use the actual reference image. One bounded request,
 // no second model, automatic retry or download from an untrusted output URL.
 export async function generatePreview({ db, userId, res, prompt, image, apiKey, fetchImpl, cacheControl }) {
-  const fail = (status, code, error) => res.status(status).json({ success: false, code, error });
+  // A FAILED TRY IS COUNTED (2026-12-30). A refused picture used one of the
+  // player's tries and left no trace anywhere. It is written where the daily
+  // digest already reads player errors: the reason only, never the description
+  // or the photo, and a failed write never changes the player's answer.
+  const fail = async (status, code, error, reason = code) => {
+    try {
+      const { error: missed } = await db.from('client_error_events').insert({
+        user_id: userId, occurred_at: new Date().toISOString(), code: 'AVATAR_' + code,
+        source: image ? 'avatar.preview.photo' : 'avatar.preview.text', message: String(reason).slice(0, 200),
+      });
+      if (missed) throw missed;
+    } catch { console.warn('[avatar] Preview failure not recorded', code, reason); }
+    return res.status(status).json({ success: false, code, error });
+  };
   if (!apiKey) return fail(503, 'MODEL_UNAVAILABLE', 'The avatar creator is unavailable. Try again later.');
   let stage = 'provider';
   try {
@@ -263,8 +316,9 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
     });
     if (!checked.ok) return fail(502, 'INVALID_OUTPUT', 'The image service returned an unreadable preview. Please try again.');
     stage = 'cutout';
-    const png = await cutout(checked.buffer);
-    if (!png) return fail(422, 'NO_CUTOUT', 'That portrait came back with a background, so we did not use it. Please try again.');
+    const why = {};
+    const png = await cutout(checked.buffer, why);
+    if (!png) return fail(422, 'NO_CUTOUT', 'That portrait came back with a background, so we did not use it. Please try again.', why.reason);
     stage = 'storage';
     const path = 'generated/' + userId + '_' + randomUUID().replaceAll('-', '') + '.png';
     const bucket = db.storage.from('custom-avatars');
@@ -278,6 +332,6 @@ export async function generatePreview({ db, userId, res, prompt, image, apiKey, 
     if (err?.name === 'TimeoutError') return fail(504, 'MODEL_TIMEOUT', 'The image service took too long to respond. Please try again later.');
     return fail(502, 'PREVIEW_FAILED', stage === 'storage'
       ? 'We could not store your preview. Please try again later.'
-      : 'We could not prepare your preview. Please try again later.');
+      : 'We could not prepare your preview. Please try again later.', stage);
   }
 }
