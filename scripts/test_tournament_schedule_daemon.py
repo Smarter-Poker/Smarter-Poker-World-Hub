@@ -3183,6 +3183,8 @@ class PokerRoomHoursTests(unittest.TestCase):
                            {"pokeratlas_slug":"other-room"}, {"venue_type":"tour"}]:
                 session = PokerAtlasProbeAccountingTests.Session({LODGE_URL:page})
                 result = DAEMON.scrape_venue(dict(venue, **change), session, "batch", {}, {})
+                self.assertEqual(result.get("room_slug"), ("other-room", venue["pokeratlas_slug"])
+                                 if "pokeratlas_slug" in change else None)
                 if change:
                     self.assertNotIn("room_hours", result)
                 else:
@@ -3190,6 +3192,26 @@ class PokerRoomHoursTests(unittest.TestCase):
                     self.assertEqual(result["room_hours"]["html_hash"], DAEMON.sha256h(page.encode()))
                     self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
             write.assert_not_called()
+
+    def test_a_stale_room_name_is_corrected_and_a_failure_is_counted(self):
+        # Momo's kept a guessed name, so its closure was read nightly and dropped.
+        row = {"vid": 1981, "room_slug": ("momos-poker-room-taylor", "momos-taylor")}
+        with mock.patch.object(DAEMON, "WRITE_FAILURES", 0), \
+                mock.patch.object(DAEMON.urllib.request, "urlopen") as request:
+            read = request.return_value.__enter__.return_value.read
+            read.return_value = b'[{"id": 1981}]'
+            self.assertEqual(DAEMON.persist_room_slugs([row, {"vid": 5}]), 1)
+            patch, record = (call.args[0] for call in request.call_args_list)
+            self.assertIn("id=eq.1981&pokeratlas_slug=eq.momos-poker-room-taylor", patch.full_url)
+            self.assertEqual(json.loads(patch.data), {"pokeratlas_slug": "momos-taylor"})
+            self.assertEqual(json.loads(record.data)["before_record"], {"pokeratlas_slug": "momos-poker-room-taylor"})
+            DAEMON.persist_room_slugs([{"vid": 7, "room_slug": (None, "x")}])
+            self.assertIn("pokeratlas_slug=is.null", request.call_args_list[2].args[0].full_url)
+            read.return_value = b"[]"
+            request.reset_mock()
+            self.assertEqual(DAEMON.persist_room_slugs([row]), 0)
+            self.assertEqual(request.call_count, 1, "a lost correction writes no history")
+            self.assertEqual(DAEMON.WRITE_FAILURES, 1)
 
     def test_recheck_requires_own_last_write_same_room_and_unchanged_fields(self):
         proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
