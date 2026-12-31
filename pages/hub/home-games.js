@@ -40,7 +40,7 @@ import LookingForGame from '../../src/components/home-games/LookingForGame';
 import { coarsePoint, discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES } from '../../src/lib/home-games/savedSearchMatch.mjs';
 import { activeFilters, applyPrompt, directoryPath, directoryQuery, DIRECTORY_OWNED_KEYS, readDirectoryQuery, readSearchPrompt, removeFilter, toggleNight } from '../../src/lib/home-games/searchFilters.mjs';
 import { matchReasons } from '../../src/lib/home-games/matchReasons.mjs';
-import HomeGameCompare, { buyinLabel, COMPARE_LIMIT } from '../../src/components/home-games/HomeGameCompare';
+import HomeGameCompare, { buyinLabel, COMPARE_ANCHOR, COMPARE_LIMIT } from '../../src/components/home-games/HomeGameCompare';
 import HomeGameQuickFilters from '../../src/components/home-games/HomeGameQuickFilters';
 import PokerNearMeRecentRail from '../../src/components/poker-near-me/PokerNearMeRecentRail';
 import { viewerTimeZone } from '../../src/lib/poker-near-me/pnmToday.mjs';
@@ -90,7 +90,7 @@ const NO_FILTERS = { radius: 'Any', gameType: 'all', format: 'all', selectedStat
 // instead of the 16:9 dominant area. All data comes from
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
-function HomeGameCard({ planning, game, onCamera, venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false, reasons, isCompared, compareFull, onCompare }) {
+function HomeGameCard({ planning, game, onCamera, venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false, reasons, isCompared, compareFull, compareReady, onCompare }) {
     const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
@@ -258,6 +258,7 @@ function HomeGameCard({ planning, game, onCamera, venue, onNavigate, onFavorite,
                 >
                     {isCompared ? 'Comparing' : 'Compare'}
                 </button>
+                {isCompared && compareReady && <a className="hgd-chip" href={'#' + COMPARE_ANCHOR} onClick={(e) => e.stopPropagation()}>View Comparison</a>}
                 <button
                     type="button"
                     className="hgd-painted-button hgd-painted-button--secondary hgd-card__details"
@@ -1159,6 +1160,7 @@ export default function HomeGamesPage() {
                                                         reasons={matchReasons(byGroup.get(venue.id), { filters, prefs: night.prefs, distance: distanceOf(venue) })}
                                                         isCompared={compareRows.some(row => row.id === venue.id)}
                                                         compareFull={compareRows.length >= COMPARE_LIMIT}
+                                                        compareReady={compareRows.length > 1}
                                                         onCompare={() => toggleCompare(venue)}
                                                         isFavorited={!!favorites['venue-' + venue.id]}
                                                         favoriteRequiresSignIn={!userId}

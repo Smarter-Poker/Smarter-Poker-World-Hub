@@ -205,7 +205,14 @@ test('the comparison shows listed facts side by side and Not Listed for the rest
   const props = { rows: [full, { id: 'bare', name: 'Bare' }], distanceOf: () => '', onOpen() {}, onRemove: (r) => removed.push(r.id), onClear() {} };
   let tree;
   renderer.act(() => { tree = renderer.create(React.createElement(exports.default, props)); });
+  assert.equal(tree.root.findAllByType('td').length, 22);
+  assert.doesNotMatch(textOf(tree.toJSON()), /Distance/);
+  renderer.act(() => tree.update(React.createElement(exports.default, { ...props, distanceOf: (r) => r.id === 'bare' ? '' : '12 Mi' })));
   assert.equal(tree.root.findAllByType('td').length, 24);
+  const days = exports.compareFacts({ frequency: 'weekly', typical_day: 'monday,wednesday' }).find(([label]) => label === 'Usual Schedule');
+  assert.equal(days[1], 'Weekly, Monday, Wednesday');
+  assert.match(read('pages/hub/home-games.js'), /isCompared && compareReady && <a className="hgd-chip" href=\{'#' \+ COMPARE_ANCHOR\}/);
+  assert.equal(tree.root.findByType('section').props.id, exports.COMPARE_ANCHOR);
   tree.root.findAllByType('button').find((b) => b.props['aria-label'] === 'Remove Bare From Comparison').props.onClick();
   assert.deepEqual(removed, ['bare']);
   renderer.act(() => tree.update(React.createElement(exports.default, { ...props, rows: [full] })));
