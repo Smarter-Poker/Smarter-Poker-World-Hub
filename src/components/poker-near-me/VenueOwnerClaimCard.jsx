@@ -27,6 +27,31 @@ export function buildVenueJaqkDemoHref(venue) {
   return qs ? `/commander/demo?${qs}` : '/commander/demo';
 }
 
+export function buildVenueSelfServeTrialHref(venue) {
+  if (!venue || typeof venue !== 'object') return '/commander/register?tier=club';
+  const params = new URLSearchParams();
+  const tier = String(venue.venue_type || '').toLowerCase().includes('charity')
+    ? 'charity'
+    : 'club';
+  const org = String(venue.name || '').trim().slice(0, 140);
+  const city = String(venue.city || '').trim().slice(0, 80);
+  const state = String(venue.state || '').trim().toUpperCase();
+  const rawTables = Number(venue.poker_tables ?? venue.tables_count ?? venue.table_count);
+
+  params.set('tier', tier);
+  if (venue.id !== undefined && venue.id !== null && String(venue.id).trim()) {
+    params.set('venue_id', String(venue.id).trim());
+  }
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  if (Number.isFinite(rawTables) && rawTables >= 1) {
+    params.set('tables', String(Math.min(300, Math.round(rawTables))));
+  }
+  params.set('from', 'pnm_venue');
+  return `/commander/register?${params.toString()}`;
+}
+
 /**
  * B2B Room Owner Growth & Live Embed Preview Card shown on unclaimed poker rooms.
  * Lazy-loaded below the fold on /hub/venues/[id] so it adds zero initial JS weight.
@@ -37,6 +62,10 @@ export default function VenueOwnerClaimCard({ venue }) {
   const [embedView, setEmbedView] = useState('both');
   const [embedWidth, setEmbedWidth] = useState('100%');
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [playerDemandEmail, setPlayerDemandEmail] = useState('');
+  const [playerDemandBusy, setPlayerDemandBusy] = useState(false);
+  const [playerDemandError, setPlayerDemandError] = useState('');
+  const [playerDemandResult, setPlayerDemandResult] = useState(null);
 
   if (!venue || venue.venue_type === 'home_game') return null;
   const slugOrId = venue.slug || venue.id;
@@ -86,8 +115,51 @@ export default function VenueOwnerClaimCard({ venue }) {
     ? 'charity'
     : 'club';
   const commanderRegisterHref = `/commander/register?venue_id=${encodeURIComponent(String(venue.id))}&tier=${recommendedCommanderTier}&from=pnm_venue`;
+  const selfServeTrialHref = buildVenueSelfServeTrialHref(venue);
   const claimVenueHref = `/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}&from=pnm_venue`;
   const jaqkDemoHref = buildVenueJaqkDemoHref(venue);
+
+  const handlePlayerDemandSubmit = async (e) => {
+    e.preventDefault();
+    const cleanEmail = playerDemandEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setPlayerDemandError('Enter A Valid Player Email For Live Game Alerts.');
+      return;
+    }
+    setPlayerDemandBusy(true);
+    setPlayerDemandError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'express_venue_player_demand',
+          venueId: venue.id,
+          venueSlug: venue.slug || undefined,
+          venueName: venue.name || undefined,
+          city: venue.city || undefined,
+          state: venue.state || undefined,
+          email: cleanEmail,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setPlayerDemandError(data.error || 'Unable To Save Live Game Alert Request.');
+        return;
+      }
+      setPlayerDemandResult({
+        demandCount: Math.max(1, Number(data.demandCount || 1)),
+      });
+      trackPnmAttribution('player_demand_optin', {
+        surface: 'venue_detail',
+        venueId: venue.id,
+      });
+    } catch {
+      setPlayerDemandError('Network Error Saving Live Game Alert Request.');
+    } finally {
+      setPlayerDemandBusy(false);
+    }
+  };
 
   return (
     <section
@@ -206,6 +278,26 @@ export default function VenueOwnerClaimCard({ venue }) {
           >
             Test Live 24/7 Sample Floor
           </a>
+          <a
+            href={selfServeTrialHref}
+            data-testid="venue-self-serve-trial-link"
+            onClick={() => trackPnmAttribution('self_serve_trial_click', { surface: 'venue_detail', venueId: venue.id, tier: recommendedCommanderTier })}
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              border: '1px solid #10b981',
+              background: 'rgba(16, 185, 129, 0.18)',
+              color: '#34d399',
+              fontSize: '13px',
+              fontWeight: 800,
+              textDecoration: 'none',
+            }}
+          >
+            Start Free 14-Day Self-Serve Trial
+          </a>
           <Link
             href={claimVenueHref}
             onClick={() => trackPnmAttribution('claim_click', { surface: 'venue_detail', venueId: venue.id, target: 'commander_claim' })}
@@ -262,6 +354,109 @@ export default function VenueOwnerClaimCard({ venue }) {
             Explore Club Commander
           </Link>
         </div>
+      </div>
+
+      <div
+        data-testid="venue-player-demand-bar"
+        style={{
+          marginTop: '14px',
+          paddingTop: '14px',
+          borderTop: '1px solid rgba(56, 189, 248, 0.24)',
+          display: 'grid',
+          gap: '10px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              Player Waitlist &amp; Tournament Alert Bar
+            </div>
+            <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginTop: '2px' }}>
+              {`Want Live Cash Waitlist & Tournament Alerts From ${venue.name || 'This Poker Room'}?`}
+            </div>
+          </div>
+          {playerDemandResult ? (
+            <span
+              role="status"
+              style={{
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #10b981',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#34d399',
+                fontSize: '12.5px',
+                fontWeight: 800,
+              }}
+            >
+              {`Live Game Alerts Requested · ${playerDemandResult.demandCount} Local ${
+                playerDemandResult.demandCount === 1 ? 'Player' : 'Players'
+              } Waiting`}
+            </span>
+          ) : null}
+        </div>
+
+        {!playerDemandResult ? (
+          <form
+            onSubmit={handlePlayerDemandSubmit}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px',
+              alignItems: 'center',
+            }}
+          >
+            <input
+              type="email"
+              required
+              value={playerDemandEmail}
+              onChange={(e) => setPlayerDemandEmail(e.target.value)}
+              placeholder="Enter Player Email For Live Game Alerts"
+              aria-label="Player Email For Live Game Alerts"
+              style={{
+                flex: '1 1 240px',
+                minHeight: '44px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                background: '#0b1220',
+                color: '#f8fafc',
+                fontSize: '14px',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={playerDemandBusy}
+              data-testid="venue-player-demand-submit"
+              style={{
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                border: '1px solid #10b981',
+                background: '#10b981',
+                color: '#060d1a',
+                fontSize: '13px',
+                fontWeight: 900,
+                cursor: playerDemandBusy ? 'wait' : 'pointer',
+              }}
+            >
+              {playerDemandBusy ? 'Saving Alert...' : 'Notify Me Of Live Games'}
+            </button>
+          </form>
+        ) : null}
+
+        {playerDemandError ? (
+          <div role="alert" style={{ fontSize: '12.5px', fontWeight: 700, color: '#fca5a5' }}>
+            {playerDemandError}
+          </div>
+        ) : null}
       </div>
 
       {showEmbedPreview && (

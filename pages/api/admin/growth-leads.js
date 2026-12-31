@@ -206,6 +206,9 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'live-reminders',
 ]);
 
+const PHASE15_AUTO_OUTREACH_SELECT =
+  'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, touch3_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, human_click_count, scanner_prefetch_count, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, custom_mirror_requested_at, trial_provisioned_at, provisioned_venue_id, concierge_auto_replied_at, subject_variant, prospect_timezone, referred_email, reply_intent, smart_reply_draft, replied_at, last_error, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata, created_at, updated_at';
+
 const PHASE14_AUTO_OUTREACH_SELECT =
   'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, human_click_count, scanner_prefetch_count, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, custom_mirror_requested_at, prospect_timezone, referred_email, reply_intent, smart_reply_draft, replied_at, last_error, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata, created_at, updated_at';
 
@@ -404,6 +407,32 @@ export async function loadMultiChannelNoEmailVenues(adm) {
 async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' } = {}) {
   const enabled = process.env.GROWTH_AUTO_OUTREACH_DISABLED !== '1';
   const emptyMultiChannelRooms = { totalCount: 0, items: [] };
+  const emptyCohortFunnel = {
+    totalScrapedQueued: 0,
+    mxVerifiedCount: 0,
+    sentCount: 0,
+    humanClickedCount: 0,
+    demoLaunchedCount: 0,
+    customMirrorCount: 0,
+    trialProvisionedCount: 0,
+    repliedCount: 0,
+    touch3SentCount: 0,
+    conciergeAutoRepliedCount: 0,
+  };
+  const emptySubjectBanditStats = ['a', 'b', 'c'].map((variant) => ({
+    variant,
+    sent: 0,
+    humanClicks: 0,
+    demoLaunches: 0,
+    conversions: 0,
+    conversionRatePct: 0,
+  }));
+  const emptyDeliverabilityCircuit = {
+    state: enabled ? 'healthy' : 'paused',
+    sent7d: 0,
+    bounced7d: 0,
+    bounceRatePct: 0,
+  };
   const emptyStats = {
     enabled,
     totalUnclaimedVenuesWithWebsite: 0,
@@ -415,12 +444,15 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
     queuedCount: 0,
     touch1SentCount: 0,
     touch2SentCount: 0,
+    touch3SentCount: 0,
     humanClickedRowsCount: 0,
     totalHumanClicks: 0,
     totalScannerPrefetches: 0,
     demoLaunchedCount: 0,
     demoFollowupCount: 0,
     customMirrorRequestedCount: 0,
+    trialProvisionedCount: 0,
+    conciergeAutoRepliedCount: 0,
     repliedCount: 0,
     bouncedCount: 0,
     unsubscribedCount: 0,
@@ -428,20 +460,35 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
   };
 
   if (!adm || typeof adm.from !== 'function') {
-    return { stats: emptyStats, items: [], multiChannelRooms: emptyMultiChannelRooms };
+    return {
+      stats: emptyStats,
+      items: [],
+      multiChannelRooms: emptyMultiChannelRooms,
+      cohortFunnel: emptyCohortFunnel,
+      subjectBanditStats: emptySubjectBanditStats,
+      deliverabilityCircuit: emptyDeliverabilityCircuit,
+    };
   }
 
-  const buildQueueQuery = (cols) => {
+  const buildQueueQuery = (cols, rowLimit = 120) => {
     let q = adm.from('growth_auto_outreach_queue').select(cols);
     if (verticalFilter && ALLOWED_VERTICALS.includes(verticalFilter)) {
       q = q.eq('vertical', verticalFilter);
     }
-    return q.order('updated_at', { ascending: false }).limit(120);
+    return q.order('updated_at', { ascending: false }).limit(rowLimit);
   };
 
-  const loadQueueRows = async () => {
+  const loadQueueRows = async (rowLimit = 120) => {
     try {
-      const res14 = await buildQueueQuery(PHASE14_AUTO_OUTREACH_SELECT);
+      const res15 = await buildQueueQuery(PHASE15_AUTO_OUTREACH_SELECT, rowLimit);
+      if (!res15?.error && Array.isArray(res15?.data)) {
+        return res15;
+      }
+    } catch {
+      /* fallback to Phase 14 columns */
+    }
+    try {
+      const res14 = await buildQueueQuery(PHASE14_AUTO_OUTREACH_SELECT, rowLimit);
       if (!res14?.error && Array.isArray(res14?.data)) {
         return res14;
       }
@@ -449,7 +496,7 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       /* fallback to Phase 13 columns */
     }
     try {
-      const res13 = await buildQueueQuery(PHASE13_AUTO_OUTREACH_SELECT);
+      const res13 = await buildQueueQuery(PHASE13_AUTO_OUTREACH_SELECT, rowLimit);
       if (!res13?.error && Array.isArray(res13?.data)) {
         return res13;
       }
@@ -457,7 +504,7 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       /* fallback to Phase 12 base columns */
     }
     try {
-      const res12 = await buildQueueQuery(PHASE12_AUTO_OUTREACH_SELECT);
+      const res12 = await buildQueueQuery(PHASE12_AUTO_OUTREACH_SELECT, rowLimit);
       if (!res12?.error && Array.isArray(res12?.data)) {
         return res12;
       }
@@ -478,7 +525,7 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       seriesCrawledRes,
       multiChannelRooms,
     ] = await Promise.all([
-      loadQueueRows(),
+      loadQueueRows(500),
       Promise.resolve()
         .then(() =>
           adm
@@ -538,22 +585,35 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       loadMultiChannelNoEmailVenues(adm),
     ]);
 
-    const rawList = Array.isArray(autoQueueRes?.data) ? autoQueueRes.data : [];
+    const fullList = Array.isArray(autoQueueRes?.data) ? autoQueueRes.data : [];
+    const since7dIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     let queuedCount = 0;
     let touch1SentCount = 0;
     let touch2SentCount = 0;
+    let touch3SentCount = 0;
+    let mxVerifiedCount = 0;
     let humanClickedRowsCount = 0;
     let totalHumanClicks = 0;
     let totalScannerPrefetches = 0;
     let demoLaunchedCount = 0;
     let demoFollowupCount = 0;
     let customMirrorRequestedCount = 0;
+    let trialProvisionedCount = 0;
+    let conciergeAutoRepliedCount = 0;
     let repliedCount = 0;
     let bouncedCount = 0;
     let unsubscribedCount = 0;
     let fallbackRotatedCount = 0;
+    let sent7d = 0;
+    let bounced7d = 0;
 
-    const items = rawList.map((r) => {
+    const banditBuckets = {
+      a: { variant: 'a', sent: 0, humanClicks: 0, demoLaunches: 0, conversions: 0 },
+      b: { variant: 'b', sent: 0, humanClicks: 0, demoLaunches: 0, conversions: 0 },
+      c: { variant: 'c', sent: 0, humanClicks: 0, demoLaunches: 0, conversions: 0 },
+    };
+
+    const normalizedAll = fullList.map((r) => {
       const hasExplicitHumanClicks =
         r?.human_click_count !== undefined && r?.human_click_count !== null;
       const humanClickCount = hasExplicitHumanClicks
@@ -573,41 +633,84 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       const fallbackAttempted = Boolean(r?.fallback_attempted);
       const status = String(r?.outreach_status || 'queued');
       const touchCount = Math.max(0, Number(r?.touch_count) || 0);
+      const metaObj =
+        r?.metadata && typeof r.metadata === 'object' && !Array.isArray(r.metadata)
+          ? r.metadata
+          : {};
+      const rawVariant = String(r?.subject_variant || metaObj.subjectVariant || '')
+        .trim()
+        .toLowerCase();
+      const subjectVariant = ['a', 'b', 'c'].includes(rawVariant) ? rawVariant : null;
 
-      if (status === 'queued') queuedCount += 1;
-      if (
+      const wasSent =
         touchCount >= 1 ||
         Boolean(r?.touch1_sent_at) ||
-        ['touch1_sent', 'touch2_sent', 'clicked', 'replied', 'claimed', 'converted'].includes(status)
-      ) {
-        touch1SentCount += 1;
-      }
+        [
+          'touch1_sent',
+          'touch2_sent',
+          'touch3_sent',
+          'clicked',
+          'replied',
+          'claimed',
+          'converted',
+          'bounced',
+          'unsubscribed',
+        ].includes(status);
+      const wasHumanClicked =
+        humanClickCount > 0 ||
+        (!hasExplicitHumanClicks && (Boolean(r?.first_clicked_at) || status === 'clicked'));
+      const wasDemoLaunched =
+        Boolean(r?.demo_launched_at) || demoSurfacesExplored.length > 0;
+      const wasCustomMirror = Boolean(r?.custom_mirror_requested_at);
+      const wasTrialProvisioned =
+        Boolean(r?.trial_provisioned_at) ||
+        Boolean(r?.provisioned_venue_id) ||
+        status === 'converted';
+      const wasReplied = Boolean(r?.replied_at) || status === 'replied';
+      const wasTouch3Sent =
+        touchCount >= 3 || Boolean(r?.touch3_sent_at) || status === 'touch3_sent';
+      const wasConciergeAutoReplied = Boolean(r?.concierge_auto_replied_at);
+
+      if (status === 'queued') queuedCount += 1;
+      if (Boolean(r?.mx_verified_at)) mxVerifiedCount += 1;
+      if (wasSent) touch1SentCount += 1;
       if (touchCount >= 2 || Boolean(r?.touch2_sent_at) || status === 'touch2_sent') {
         touch2SentCount += 1;
       }
-      if (
-        humanClickCount > 0 ||
-        (!hasExplicitHumanClicks && (Boolean(r?.first_clicked_at) || status === 'clicked'))
-      ) {
-        humanClickedRowsCount += 1;
-      }
+      if (wasTouch3Sent) touch3SentCount += 1;
+      if (wasHumanClicked) humanClickedRowsCount += 1;
       totalHumanClicks += humanClickCount;
       totalScannerPrefetches += scannerPrefetchCount;
-      if (Boolean(r?.demo_launched_at) || demoSurfacesExplored.length > 0) {
-        demoLaunchedCount += 1;
-      }
-      if (Boolean(r?.demo_followup_sent_at)) {
-        demoFollowupCount += 1;
-      }
-      if (Boolean(r?.custom_mirror_requested_at)) {
-        customMirrorRequestedCount += 1;
-      }
-      if (Boolean(r?.replied_at) || status === 'replied') {
-        repliedCount += 1;
-      }
+      if (wasDemoLaunched) demoLaunchedCount += 1;
+      if (Boolean(r?.demo_followup_sent_at)) demoFollowupCount += 1;
+      if (wasCustomMirror) customMirrorRequestedCount += 1;
+      if (wasTrialProvisioned) trialProvisionedCount += 1;
+      if (wasConciergeAutoReplied) conciergeAutoRepliedCount += 1;
+      if (wasReplied) repliedCount += 1;
       if (status === 'bounced') bouncedCount += 1;
       if (status === 'unsubscribed') unsubscribedCount += 1;
       if (fallbackAttempted) fallbackRotatedCount += 1;
+
+      const sentInLast7d = Boolean(
+        (r?.touch1_sent_at && String(r.touch1_sent_at) >= since7dIso) ||
+          (r?.touch2_sent_at && String(r.touch2_sent_at) >= since7dIso) ||
+          (r?.touch3_sent_at && String(r.touch3_sent_at) >= since7dIso) ||
+          (wasSent && r?.updated_at && String(r.updated_at) >= since7dIso)
+      );
+      if (sentInLast7d) sent7d += 1;
+      if (status === 'bounced' && (!r?.updated_at || String(r.updated_at) >= since7dIso)) {
+        bounced7d += 1;
+      }
+
+      if (subjectVariant && wasSent) {
+        const bucket = banditBuckets[subjectVariant];
+        bucket.sent += 1;
+        if (wasHumanClicked) bucket.humanClicks += 1;
+        if (wasDemoLaunched) bucket.demoLaunches += 1;
+        if (wasTrialProvisioned || wasCustomMirror || wasReplied || status === 'claimed') {
+          bucket.conversions += 1;
+        }
+      }
 
       return {
         ...r,
@@ -622,6 +725,11 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
         demo_launched_at: r?.demo_launched_at || null,
         demo_followup_sent_at: r?.demo_followup_sent_at || null,
         custom_mirror_requested_at: r?.custom_mirror_requested_at || null,
+        trial_provisioned_at: r?.trial_provisioned_at || null,
+        provisioned_venue_id: r?.provisioned_venue_id ?? null,
+        touch3_sent_at: r?.touch3_sent_at || null,
+        concierge_auto_replied_at: r?.concierge_auto_replied_at || null,
+        subject_variant: subjectVariant,
         prospect_timezone: r?.prospect_timezone || null,
         referred_email: r?.referred_email || null,
         reply_intent: r?.reply_intent || null,
@@ -629,6 +737,51 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
         recipient_domain: recipientDomain,
       };
     });
+
+    const items = normalizedAll.slice(0, 120);
+    const cohortFunnel = {
+      totalScrapedQueued: fullList.length,
+      mxVerifiedCount,
+      sentCount: touch1SentCount,
+      humanClickedCount: humanClickedRowsCount,
+      demoLaunchedCount,
+      customMirrorCount: customMirrorRequestedCount,
+      trialProvisionedCount,
+      repliedCount,
+      touch3SentCount,
+      conciergeAutoRepliedCount,
+    };
+
+    const subjectBanditStats = ['a', 'b', 'c'].map((vKey) => {
+      const b = banditBuckets[vKey];
+      const conversionRatePct =
+        b.sent > 0 ? Number(((b.conversions / b.sent) * 100).toFixed(1)) : 0;
+      return {
+        variant: vKey,
+        sent: b.sent,
+        humanClicks: b.humanClicks,
+        demoLaunches: b.demoLaunches,
+        conversions: b.conversions,
+        conversionRatePct,
+      };
+    });
+
+    const effectiveSent7d = Math.max(sent7d, bounced7d);
+    const bounceRatePct =
+      effectiveSent7d > 0 ? Number(((bounced7d / effectiveSent7d) * 100).toFixed(2)) : 0;
+    const circuitState = !enabled
+      ? 'paused'
+      : (effectiveSent7d >= 20 && bounceRatePct >= 5) || bounced7d >= 8
+        ? 'tripped'
+        : effectiveSent7d >= 10 && bounceRatePct >= 3
+          ? 'elevated'
+          : 'healthy';
+    const deliverabilityCircuit = {
+      state: circuitState,
+      sent7d: effectiveSent7d,
+      bounced7d,
+      bounceRatePct,
+    };
 
     return {
       stats: {
@@ -642,12 +795,15 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
         queuedCount,
         touch1SentCount,
         touch2SentCount,
+        touch3SentCount,
         humanClickedRowsCount,
         totalHumanClicks,
         totalScannerPrefetches,
         demoLaunchedCount,
         demoFollowupCount,
         customMirrorRequestedCount,
+        trialProvisionedCount,
+        conciergeAutoRepliedCount,
         repliedCount,
         bouncedCount,
         unsubscribedCount,
@@ -655,9 +811,19 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
       },
       items,
       multiChannelRooms: multiChannelRooms || emptyMultiChannelRooms,
+      cohortFunnel,
+      subjectBanditStats,
+      deliverabilityCircuit,
     };
   } catch {
-    return { stats: emptyStats, items: [], multiChannelRooms: emptyMultiChannelRooms };
+    return {
+      stats: emptyStats,
+      items: [],
+      multiChannelRooms: emptyMultiChannelRooms,
+      cohortFunnel: emptyCohortFunnel,
+      subjectBanditStats: emptySubjectBanditStats,
+      deliverabilityCircuit: emptyDeliverabilityCircuit,
+    };
   }
 }
 

@@ -206,11 +206,29 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'guestSponsorPledges',
   'isSyntheticProbe',
   'customMirrorRequestedAt',
+  'trialProvisionedAt',
+  'provisionedVenueId',
   'lastReplyIntent',
   'smartReplyDraft',
   'referredManagerEmail',
   'warmupOrigin',
 ];
+
+async function isContactSuppressed(adm, { email = null, phoneE164 = null } = {}) {
+  if (!adm || typeof adm.from !== 'function') return false;
+  const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+  const cleanPhone = phoneE164 ? String(phoneE164).trim() : null;
+  const checkValues = [cleanEmail, cleanPhone].filter(Boolean).slice(0, 2);
+  if (checkValues.length === 0) return false;
+  const { data: supRows, error: supErr } = await adm
+    .from('growth_suppressions')
+    .select('id')
+    // in-list: bounded max 2 normalized email/phone values
+    .in('normalized_value', checkValues.slice(0, 2))
+    .limit(1);
+  if (supErr) return false;
+  return Array.isArray(supRows) && supRows.length > 0;
+}
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -1324,6 +1342,365 @@ export default async function handler(req, res) {
         mirrorRequested: true,
         mode: 'direct_contact',
         organizationName: resolvedOrg,
+      });
+    }
+
+    // ── Action: Closed-Loop Self-Serve Trial Provisioning (#15-trial) ──
+    if (body.action === 'record_commander_trial_provisioned') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      const hasValidOutreachToken = OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok);
+      const cleanVenueId = cleanInt(body.venueId ?? body.venue_id, 1, 100000000);
+
+      if (!hasValidOutreachToken && !cleanVenueId) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid outreachToken Or venueId Is Required.',
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      let qRow = null;
+      const queueColsPrimary =
+        'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, trial_provisioned_at, provisioned_venue_id, metadata';
+      const queueColsFallback =
+        'id, tracking_token, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata';
+
+      const fetchQueueByFilter = async (filterCol, filterVal) => {
+        try {
+          const primary = await adm
+            .from('growth_auto_outreach_queue')
+            .select(queueColsPrimary)
+            .eq(filterCol, filterVal)
+            .limit(1);
+          if (!primary?.error && Array.isArray(primary?.data) && primary.data[0]) {
+            return primary.data[0];
+          }
+          if (primary?.error) {
+            const fb = await adm
+              .from('growth_auto_outreach_queue')
+              .select(queueColsFallback)
+              .eq(filterCol, filterVal)
+              .limit(1);
+            if (!fb?.error && Array.isArray(fb?.data) && fb.data[0]) {
+              return fb.data[0];
+            }
+          }
+        } catch {
+          /* fail-soft queue lookup */
+        }
+        return null;
+      };
+
+      if (hasValidOutreachToken) {
+        qRow = await fetchQueueByFilter('tracking_token', rawOutreachTok);
+      }
+      if (!qRow && cleanVenueId) {
+        qRow = await fetchQueueByFilter('venue_id', cleanVenueId);
+      }
+
+      const resolvedVenueId = cleanVenueId || cleanInt(qRow?.venue_id, 1, 100000000) || null;
+      const alreadyProvisionedOnQueue = Boolean(qRow?.trial_provisioned_at);
+
+      if (qRow) {
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: 'converted',
+              trial_provisioned_at: qRow.trial_provisioned_at || nowIso,
+              ...(resolvedVenueId ? { provisioned_venue_id: resolvedVenueId } : {}),
+              next_touch_after: null,
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      let capLead = null;
+      if (qRow?.captured_lead_id) {
+        try {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, whale_score, triage_status, trial_provisioned_at, provisioned_venue_id, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+        } catch {
+          capLead = null;
+        }
+      }
+
+      const alreadyProvisionedOnLead = Boolean(capLead?.trial_provisioned_at);
+      if (capLead) {
+        const prevTc =
+          capLead.tool_config &&
+          typeof capLead.tool_config === 'object' &&
+          !Array.isArray(capLead.tool_config)
+            ? capLead.tool_config
+            : {};
+        const nextTc = {
+          ...prevTc,
+          triageStatus: 'converted',
+          whaleScore: 99,
+          trialProvisionedAt: prevTc.trialProvisionedAt || nowIso,
+          ...(resolvedVenueId ? { provisionedVenueId: resolvedVenueId } : {}),
+        };
+        await Promise.resolve(
+          adm
+            .from('growth_captured_leads')
+            .update({
+              triage_status: 'converted',
+              trial_provisioned_at: capLead.trial_provisioned_at || nowIso,
+              ...(resolvedVenueId ? { provisioned_venue_id: resolvedVenueId } : {}),
+              whale_score: 99,
+              tool_config: nextTc,
+              updated_at: nowIso,
+            })
+            .eq('id', capLead.id)
+            .select('id')
+        ).catch(() => null);
+        capLead = { ...capLead, whale_score: 99, triage_status: 'converted', tool_config: nextTc };
+      }
+
+      const alertTarget = capLead || qRow;
+      if (
+        alertTarget &&
+        !alreadyProvisionedOnQueue &&
+        !alreadyProvisionedOnLead &&
+        !skipOwnerAlert &&
+        !isSyntheticGrowthRecord(alertTarget)
+      ) {
+        const notifyHighValueFn =
+          growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+        if (typeof notifyHighValueFn === 'function') {
+          await Promise.resolve(
+            notifyHighValueFn(
+              adm,
+              capLead || {
+                id: qRow.captured_lead_id || qRow.id,
+                vertical: qRow.vertical || 'poker_clubs',
+                organization_name: qRow.organization_name || 'Club Commander Self-Serve Trial',
+                city: qRow.city || null,
+                state: qRow.state || null,
+                whale_score: 99,
+                tool_config: {
+                  trialProvisionedAt: nowIso,
+                  ...(resolvedVenueId ? { provisionedVenueId: resolvedVenueId } : {}),
+                },
+              },
+              { reason: 'commander_trial_provisioned' }
+            )
+          ).catch(() => null);
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        converted: true,
+        venueId: resolvedVenueId || null,
+      });
+    }
+
+    // ── Action: Trojan-Horse Player Venue Demand & B2B Auto-Trigger (#15-demand) ──
+    if (body.action === 'express_venue_player_demand') {
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const contact = validateAndNormalizeContact({ email: body.email });
+      if (!contact.ok || !contact.email) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Player Email Address.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      if (await isContactSuppressed(adm, { email: contact.email })) {
+        return res.status(403).json({
+          ok: false,
+          error: 'This Contact Has Opted Out Of Communications.',
+        });
+      }
+
+      const cleanVenueId = cleanInt(body.venueId ?? body.venue_id, 1, 100000000);
+      let venue = null;
+      if (cleanVenueId) {
+        try {
+          const { data: vRow, error: vErr } = await adm
+            .from('poker_venues')
+            .select(
+              'id, name, slug, city, state, email, website, is_active, is_claimed, commander_enabled, is_suppressed'
+            )
+            .eq('id', cleanVenueId)
+            .maybeSingle();
+          if (!vErr && vRow) {
+            venue = vRow;
+          }
+        } catch {
+          venue = null;
+        }
+      }
+
+      const resolvedVenueName = cleanStr(venue?.name || body.venueName, 140);
+      const resolvedCity = cleanStr(venue?.city || body.city, 80);
+      const rawDemandState = cleanStr(venue?.state || body.state, 32);
+      const resolvedState = rawDemandState ? rawDemandState.toUpperCase() : null;
+      const rawSlug = cleanStr(
+        venue?.slug || body.venueSlug || (cleanVenueId ? `venue-${cleanVenueId}` : null),
+        120
+      );
+      const resolvedSlug = rawSlug
+        ? rawSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+        : null;
+
+      if (!resolvedSlug && !resolvedCity) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Venue Or City Is Required To Record Live Game Demand.',
+        });
+      }
+
+      const citySlug = slugifyDemandToken(resolvedCity || resolvedVenueName, 'general');
+      const venueKey = resolvedSlug
+        ? `venue:${resolvedSlug}`
+        : `city:${citySlug}:${(resolvedState || 'us').toLowerCase()}`;
+
+      const rpcRes = await incrementVenueDemand(adm, {
+        venueSlug: resolvedSlug,
+        venueName: resolvedVenueName,
+        city: resolvedCity || 'Local Area',
+        state: resolvedState,
+      });
+
+      const rpcObj = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+      let demandCount = Number(rpcObj?.player_request_count || 0);
+
+      try {
+        const { data: demandRows, error: demandReadErr } = await adm
+          .from('growth_venue_demand')
+          .select('venue_key, player_request_count')
+          .eq('venue_key', venueKey)
+          .limit(1);
+        const existingDemand =
+          !demandReadErr && Array.isArray(demandRows) ? demandRows[0] || null : null;
+        if (existingDemand && Number(existingDemand.player_request_count) > 0) {
+          demandCount = Math.max(demandCount, Number(existingDemand.player_request_count));
+        } else if (!rpcObj) {
+          const fallbackCount = Math.max(1, demandCount + 1);
+          const nowIso = new Date().toISOString();
+          const { data: savedRows } = await adm
+            .from('growth_venue_demand')
+            .upsert(
+              {
+                venue_key: venueKey,
+                venue_slug: resolvedSlug,
+                venue_name: resolvedVenueName,
+                city: resolvedCity || 'Local Area',
+                state: resolvedState,
+                player_request_count: fallbackCount,
+                claim_alert_ready: fallbackCount >= 5,
+                last_requested_at: nowIso,
+              },
+              { onConflict: 'venue_key' }
+            )
+            .select('player_request_count')
+            .limit(1);
+          const savedDemand = Array.isArray(savedRows) ? savedRows[0] : savedRows;
+          demandCount = Math.max(
+            fallbackCount,
+            Number(savedDemand?.player_request_count || fallbackCount)
+          );
+        }
+      } catch {
+        /* keep RPC demandCount */
+      }
+      demandCount = Math.max(1, demandCount);
+
+      // Persist player opt-in subscription without leaking PII
+      try {
+        const nowIso = new Date().toISOString();
+        const playerContactKey = `venue_alert:${venueKey}:${contact.contactKey}`;
+        const { tokenHash } = issueProgressiveCaptureToken(playerContactKey, 'online_players');
+        await adm
+          .from('growth_captured_leads')
+          .upsert(
+            {
+              capture_token_hash: tokenHash,
+              table_code: generateTableCode('online_players'),
+              vertical: 'online_players',
+              role_type: 'online_player',
+              email: contact.email,
+              contact_key: playerContactKey,
+              organization_name: resolvedVenueName,
+              city: resolvedCity,
+              state: resolvedState,
+              online_opt_in: true,
+              step_completed: 1,
+              utm_source: 'pnm_venue_player_demand',
+              tool_config: {
+                ...(cleanVenueId ? { matchedVenueId: String(cleanVenueId), venueId: cleanVenueId } : {}),
+                ...(resolvedVenueName ? { matchedVenueName: resolvedVenueName } : {}),
+                ...(skipOwnerAlert ? { isSyntheticProbe: true } : {}),
+              },
+              updated_at: nowIso,
+            },
+            { onConflict: 'vertical,contact_key' }
+          )
+          .select('id');
+      } catch {
+        /* non-blocking player alert subscription upsert */
+      }
+
+      // Trojan-Horse B2B Auto-Trigger: when unclaimed venue has email and demand >= 3
+      const venueEmail = typeof venue?.email === 'string' ? venue.email.trim() : '';
+      if (
+        venue &&
+        venue.id !== 1996 &&
+        venue.is_claimed === false &&
+        venue.commander_enabled === false &&
+        venue.is_suppressed === false &&
+        venueEmail &&
+        demandCount >= 3
+      ) {
+        if (typeof growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach === 'function') {
+          await Promise.resolve(
+            growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach(adm, {
+              sourceType: 'player_demand_trigger',
+              vertical: 'poker_clubs',
+              venueId: venue.id,
+              venueSlug: resolvedSlug || null,
+              organizationName: venue.name || resolvedVenueName,
+              prospectName: venue.name || resolvedVenueName,
+              email: venueEmail,
+              websiteUrl: venue.website || null,
+              sourceUrl: venue.website || null,
+              city: venue.city || resolvedCity || null,
+              state: venue.state || resolvedState || null,
+              metadata: { playerDemandCount: demandCount },
+              extraMetadata: {
+                extractionMethod: 'mailto',
+                playerDemandCount: demandCount,
+              },
+            })
+          ).catch(() => null);
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        demandRecorded: true,
+        demandCount,
       });
     }
 

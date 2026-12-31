@@ -375,6 +375,27 @@ export default function PokerClubStartClient() {
       .filter(Boolean)
       .join(', ') || 'Local Metro Floor';
 
+  const selfServeProvisionHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('tier', 'club');
+    const resolvedVenueId = selectedVenue?.id;
+    if (resolvedVenueId !== undefined && resolvedVenueId !== null && String(resolvedVenueId).trim()) {
+      params.set('venue_id', String(resolvedVenueId).trim());
+    }
+    const resolvedOrg = (selectedVenue?.name || customClubName || '').trim();
+    if (resolvedOrg) params.set('org', resolvedOrg);
+    const resolvedCity = (selectedVenue?.city || city || '').trim();
+    if (resolvedCity) params.set('city', resolvedCity);
+    const resolvedState = (selectedVenue?.state || stateCode || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(resolvedState)) params.set('state', resolvedState);
+    const nTables = Number(tableCount);
+    if (Number.isFinite(nTables) && nTables >= 1) {
+      params.set('tables', String(Math.min(300, Math.round(nTables))));
+    }
+    if (outreachToken) params.set('outreach', outreachToken);
+    return `/commander/register?${params.toString()}`;
+  }, [selectedVenue, customClubName, city, stateCode, tableCount, outreachToken]);
+
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
     try {
@@ -965,6 +986,26 @@ export default function PokerClubStartClient() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             <a
+              href={selfServeProvisionHref}
+              data-testid="poker-club-self-serve-provision-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 16px',
+                borderRadius: '10px',
+                background: '#1877F2',
+                border: '1px solid #38bdf8',
+                color: '#f8fafc',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                textDecoration: 'none',
+              }}
+            >
+              Provision My Live Club Commander Room Now
+            </a>
+            <a
               href="/commander/demo"
               style={{
                 display: 'inline-flex',
@@ -982,6 +1023,26 @@ export default function PokerClubStartClient() {
             >
               Launch 24/7 Live Club JAQK Sample Floor
             </a>
+            <Link
+              href="/tools/poker-room-roi-calculator"
+              data-testid="poker-club-roi-calculator-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                background: '#0c192e',
+                color: '#10b981',
+                fontWeight: 800,
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              Calculate Per-Table Software Savings
+            </Link>
             <Link
               href="/club-commander/demo"
               style={{

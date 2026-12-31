@@ -258,10 +258,26 @@ async function growthEventRemindersHandler(req, res) {
   const startedMs = Date.now();
   try {
     const dryRun = req.query?.dry === '1';
-    const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, { dryRun });
+    const hasOutreachRunner =
+      typeof growthLifecycle.runAutonomousLeadOutreachAndFollowups === 'function';
+    const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, {
+      dryRun,
+      skipAutonomousOutreach: hasOutreachRunner,
+    });
+    let outreachSummary = summary.autonomousOutreach || null;
+    if (!summary.heldQuietHours && hasOutreachRunner) {
+      outreachSummary = await growthLifecycle
+        .runAutonomousLeadOutreachAndFollowups(supabase, { dryRun })
+        .catch(() => summary.autonomousOutreach || null);
+    }
     if (!dryRun && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
       await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
     }
+    const autoTouch1SentCount = Number(outreachSummary?.touch1SentCount || 0);
+    const autoTouch2SentCount = Number(outreachSummary?.touch2SentCount || 0);
+    const autoTouch3SentCount = Number(outreachSummary?.touch3SentCount || 0);
+    const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
+    const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dryRun) {
@@ -285,14 +301,23 @@ async function growthEventRemindersHandler(req, res) {
           nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
           nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
           guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
-          demoFollowupSentCount: Number(summary.autonomousOutreach?.demoFollowupSentCount || 0),
+          dormantReactivationsSent,
+          autoTouch1SentCount,
+          autoTouch2SentCount,
+          autoTouch3SentCount,
+          demoFollowupSentCount,
         },
       });
     }
     return res.status(summary.ok ? 200 : 500).json({
       success: summary.ok,
       ...summary,
-      demoFollowupSentCount: Number(summary.autonomousOutreach?.demoFollowupSentCount || 0),
+      ...(outreachSummary ? { autonomousOutreach: outreachSummary } : {}),
+      dormantReactivationsSent,
+      autoTouch1SentCount,
+      autoTouch2SentCount,
+      autoTouch3SentCount,
+      demoFollowupSentCount,
     });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -349,6 +374,18 @@ async function growthHarvesterHandler(req, res) {
         summary.autonomousScrape?.series?.pdfEmailsExtractedCount ??
         0
     );
+    const domainSearchRescuedCount = Number(
+      summary.autonomousScrape?.domainSearchRescuedCount ??
+        summary.autonomousScrape?.domainSearchRescue?.rescuedCount ??
+        summary.autonomousScrape?.venues?.domainSearchRescuedCount ??
+        0
+    );
+    const autoTouch3SentCount = Number(
+      summary.autonomousOutreach?.touch3SentCount || 0
+    );
+    const deliverabilityCircuitState =
+      summary.autonomousOutreach?.deliverabilityCircuit?.state ||
+      (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'paused_high_bounce' : 'healthy');
     const demoFollowupSentCount = Number(
       summary.autonomousOutreach?.demoFollowupSentCount || 0
     );
@@ -389,8 +426,11 @@ async function growthHarvesterHandler(req, res) {
           facebookRescuedCount,
           healedCorruptedWebsitesCount,
           pdfEmailsExtractedCount,
+          domainSearchRescuedCount,
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
+          autoTouch3SentCount,
+          deliverabilityCircuitState,
           demoFollowupSentCount,
         },
       });
@@ -404,6 +444,9 @@ async function growthHarvesterHandler(req, res) {
       facebookRescuedCount,
       healedCorruptedWebsitesCount,
       pdfEmailsExtractedCount,
+      domainSearchRescuedCount,
+      autoTouch3SentCount,
+      deliverabilityCircuitState,
       demoFollowupSentCount,
     });
   } catch (err) {
