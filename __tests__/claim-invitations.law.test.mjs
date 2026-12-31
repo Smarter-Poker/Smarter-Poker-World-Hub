@@ -122,6 +122,16 @@ test('an invitation leaves from the outreach domain with a private link, one opt
   assert.equal(new Set(db.issued.map((i) => i.p_input.requestId + i.p_input.hash)).size, 1);
 });
 
+test('an invitation leaves before the cold email that was queued ahead of it', async () => {
+  const cold = Array.from({ length: 45 }, (_, i) => ({ id: 'cold' + i, dedupe_key: `email:info@cold${i}.test`, prospect_email: `info@cold${i}.test`,
+    organization_name: 'Cold ' + i, prospect_name: 'Cold ' + i, website_url: `https://cold${i}.test/`, recipient_domain: `cold${i}.test`, vertical: 'poker_clubs',
+    source_type: 'poker_venue_website', tracking_token: 'ao_' + String(i).padStart(28, '0'), metadata: { extractionMethod: 'mailto' },
+    outreach_status: 'queued', touch_count: 0, touch1_sent_at: null, created_at: new Date(NOW - 864e5 + i).toISOString() }));
+  const { sent } = await send(world({ venues: [venue(1)], contacts: { 1: published(1) }, queue: cold }));
+  assert.equal([sent[0].to].flat()[0], 'info@room1.test');
+  assert.equal(sent.length, 10, 'and the day keeps its limit');
+});
+
 test('a claimed or changed listing is never reminded, and an unreadable answer waits', async () => {
   for (const [error, status] of [[{ code: 'PT409' }, 'skipped'], [{ code: '08006' }, 'queued']]) {
     const db = world({ venues: [venue(1)], contacts: { 1: published(1) }, issue: error });

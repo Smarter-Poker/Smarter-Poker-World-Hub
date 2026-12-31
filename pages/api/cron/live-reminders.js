@@ -19,6 +19,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
+import { runReplyProbe } from '../../../src/lib/growth/replyProbe.mjs';
 import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,
@@ -442,6 +443,7 @@ async function growthHarvesterHandler(req, res) {
       summary.autonomousOutreach?.clickedFollowupSentCount || 0
     );
     if (!dry) {
+      const replies = await runReplyProbe(supabase).catch(() => ({ state: null }));
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
         status: summary.ok ? 'success' : 'error',
         durationMs,
@@ -486,7 +488,12 @@ async function growthHarvesterHandler(req, res) {
           autoTouch3SentCount,
           deliverabilityCircuitState,
           claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
-          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
+          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason
+            || summary.autonomousOutreach?.claimInvitations?.error
+            || (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'bounce_guard' : null),
+          outreachDailyCap: summary.autonomousOutreach?.pausedByCircuitBreaker ? 0 : summary.autonomousOutreach?.maxDailySends ?? null,
+          outreachSentLast24h: summary.autonomousOutreach?.dailySentCount ?? null,
+          replyPath: replies.state,
           demoFollowupSentCount,
           clickedFollowupSentCount,
         },

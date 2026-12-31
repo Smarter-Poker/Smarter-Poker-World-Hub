@@ -32,7 +32,7 @@ import {
     upsertScrapedLeadAndEnqueueOutreach,
     verifyEmailDomainMxRecords,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { outreachSender, outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
+import { outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -208,9 +208,12 @@ export default async function handler(req, res) {
     const type = String(event?.type || '');
     if (type === 'email.received' || type === 'inbound.email') {
         try {
+            const inbound = await withInboundBody(event);
+            const probe = await recordReplyProbe(createClient(), inbound);
+            if (probe) return res.status(200).json({ ok: true, type, ...probe });
             const inboundSummary = await handleInboundGrowthEmailReply(
                 createClient(),
-                await withInboundBody(event),
+                inbound,
                 new Date().toISOString()
             );
             return res.status(200).json({ ok: true, type, ...inboundSummary });
