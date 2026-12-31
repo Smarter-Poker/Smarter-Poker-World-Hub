@@ -22,18 +22,21 @@ test('an uploaded logo is asked for at the size it is shown', () => {
   for (const width of [64, 128, 256]) assert.ok(sizes.includes(width), `${width}`);
 });
 
-test('no icon sits in a heavy metal frame, and every icon is small', async () => {
+test('no icon sits in a heavy metal frame or is a flat drawing, and every icon is small', () => {
   // Dan, 2026-12-31: "every single bulky icon needs to be fully replaced".
   const styles = fs.readdirSync(new URL('src/styles/worlds/', root)).filter((name) => name.endsWith('.css'))
     .map((name) => read(`src/styles/worlds/${name}`)).join('\n');
   assert.doesNotMatch(styles, /painted-controls-v1\/icon-/);
   const retired = fs.readdirSync(new URL('public/images/pnm-console/painted-controls-v1/', root)).filter((name) => /^icon-/.test(name));
   assert.deepEqual(retired, []);
-  const { APPROVED, ICONS } = await import('../scripts/art/render-smarterdesign-icons.mjs');
+  // The first replacements were vector drawings. Dan: "generic and not dynamic premium icons".
+  assert.equal(fs.existsSync(new URL('scripts/art/render-smarterdesign-icons.mjs', root)), false);
+  const studio = read('scripts/art/render-smarterdesign-icons.py');
+  assert.match(studio, /bpy\.ops\.render\.render/);
   const used = new Set([...styles.matchAll(/smarterdesign\/icons\/([a-z-]+)\.webp/g)].map((match) => match[1]));
   assert.ok(used.size >= 20);
   for (const icon of used) {
-    assert.ok(ICONS[icon] || APPROVED[icon], `${icon} is drawn by scripts/art/render-smarterdesign-icons.mjs`);
+    assert.match(studio, new RegExp(`'${icon}': `), `${icon} is made by scripts/art/render-smarterdesign-icons.py`);
     const size = fs.statSync(new URL(`public/images/smarterdesign/icons/${icon}.webp`, root)).size;
     assert.ok(size < 20_000, `${icon} is ${size} bytes`);
   }
