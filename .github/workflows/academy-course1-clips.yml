@@ -100,6 +100,8 @@ jobs:
 
       - name: List clips to record
         id: plan
+        # pipefail: a plan that crashed read as "none to do" and the run went green.
+        shell: bash
         env:
           REQUESTED: ${{ github.event.inputs.clips }}
         run: |

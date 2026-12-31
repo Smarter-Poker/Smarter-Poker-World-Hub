@@ -15,7 +15,7 @@
  *   hashString         deterministic 32-bit string hash (stable "random" picks)
  *   useThrottledRefresh  one visibility-driven refetch, deduped to 60s
  */
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, AlertTriangle, RefreshCw, LogIn, Inbox } from 'lucide-react';

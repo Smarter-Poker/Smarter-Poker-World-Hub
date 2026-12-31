@@ -73,6 +73,13 @@ export default async function handler(req, res) {
       const first = await Promise.resolve(db.rpc('hub_first_game', { p_user_id: session.user.id })).catch(() => null);
       if (first?.data) data.firstGame = first.data;
     }
+    // With nothing else to show there, a player who has really used something is asked
+    // to review it. The Hub asks only when it can show the box, so a day the player
+    // never saw is not counted as one of the three.
+    if (req.query?.review === '1' && data.club && !data.seat && !data.entered && !data.firstGame && !(Number(data.requests?.toMe) > 0)) {
+      const invite = await Promise.resolve(db.rpc('fn_product_review_invite', { p_user: session.user.id })).catch(() => null);
+      if (typeof invite?.data === 'string') data.reviewInvite = invite.data;
+    }
     data.live = Object.fromEntries(await activity);
     return res.status(200).json(data);
   } catch {

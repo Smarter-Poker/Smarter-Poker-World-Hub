@@ -439,5 +439,5 @@ test('a player with chips is offered one game they can afford, and always has a 
   await expect(page.getByRole('button', { name: 'Join The Waiting List' })).toBeVisible();
   answer = { club: { id: 'c1' } };
   await page.goto('/hub/take-a-seat');
-  await expect.poll(() => arena.at(-1)).toBe('/hub/club-arena/?welcome=chips');
+  await expect.poll(() => arena.at(-1)).toBe('/hub/club-arena/?welcome=chips&lobby=1');
 });
