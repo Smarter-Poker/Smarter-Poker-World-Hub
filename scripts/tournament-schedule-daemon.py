@@ -203,6 +203,8 @@ def _admitted_schedule_venue_type(venue: dict) -> bool:
         return lions_host(venue)
     if venue.get("id") in OHIO_ROOMS:
         return ohio_room(venue)
+    if pnm_club_calendars.club_for(venue):
+        return True
     if vtype == "charity" and _venue_has_pokeratlas_room_url(venue):
         return True
     return vtype not in SKIP_TYPES

@@ -32,3 +32,12 @@ test('every club whose calendar the collector reads also links players to it', (
     assert.equal(operatorCalendar({ id: Number(id), website: 'https://other.example/' }), null);
   }
 });
+
+test('a tournament whose game the club does not state is never called No Limit Hold\'em', () => {
+  const page = read('pages/hub/venues/[id].js');
+  assert.doesNotMatch(page, /(?:\|\||:) 'No Limit Hold\\'em/);
+  assert.match(page, /s\.game_type \? formatGameType\(s\.game_type\) : 'Game Not Listed'/);
+  for (const file of ['DailyTournamentsPanel.jsx', 'DailyTournamentsTabPanel.jsx']) {
+    assert.doesNotMatch(read('src/components/poker-near-me/' + file), /if \(!raw\) return 'NLH'/, file);
+  }
+});
