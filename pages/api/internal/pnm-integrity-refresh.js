@@ -66,7 +66,7 @@ async function handler(req, res) {
     // Proves daily that an invited venue can still claim its listing. Every row it
     // writes is undone, and no invitation is sent on a day this fails.
     const claims = await checkClaimPath(getSupabase());
-    const down = discoveryDown(discovery) || (!claims.ok && claims.step !== 'not_installed');
+    const down = discoveryDown(discovery) || !claims.ok;
     return res.status(down ? 503 : 200).json({
       ok: !down,
       claims,

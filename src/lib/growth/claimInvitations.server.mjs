@@ -36,7 +36,7 @@ function proofFor(rowId, env = process.env) {
 export async function checkClaimPath(db) {
   try {
     const { data, error } = await db.rpc('organizer_invite_canary', { p_actor: ISSUER, p_user: PROBE });
-    if (error) return { ok: false, step: error.code === 'PGRST202' ? 'not_installed' : 'database', error: String(error.message || error).slice(0, 200) };
+    if (error) return { ok: false, step: 'database', error: String(error.message || error).slice(0, 200) };
     return data?.ok === true ? { ok: true } : { ok: false, step: data?.step || 'unknown', error: data?.error || 'No answer' };
   } catch (error) {
     return { ok: false, step: 'database', error: String(error?.message || error).slice(0, 200) };

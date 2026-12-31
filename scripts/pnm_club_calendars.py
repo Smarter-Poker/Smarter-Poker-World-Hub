@@ -32,6 +32,9 @@ HORIZON_DAYS = 60
 # id: name, city, state, website host, reader, feed address, page proof.
 # Every address is written here. No address is ever taken from a page.
 CLUBS = {
+    2807: dict(name="The Reserve Poker Club", city="Toledo", state="OH", host="thereservepoker.com",
+               zone="America/New_York", reader="cardopz", feed="https://thereserve.cardopz.com/",
+               proof=("The Reserve", "5115 Glendale Ave, Toledo, OH 43614", "(419) 279-8830")),
     3717: dict(name="Suits Social Club", city="Brownsville", state="TX", host="suitssocialclub.app",
                zone="America/Chicago", reader="club_events",
                feed="https://suitssocialclub.app/api/club-events"),

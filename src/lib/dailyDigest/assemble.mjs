@@ -144,7 +144,6 @@ export async function loadHomeGames(sb, day, retry = {}) {
 export async function loadInvitations(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'organizer_invite_funnel', { p_day: day }, retry);
-        if (error?.code === 'PGRST202') return null;
         return error ? { error: error.message } : (data || { error: 'Report unavailable' });
     } catch (err) { return { error: String(err?.message || err) }; }
 }

@@ -20,3 +20,8 @@ What was wrong, why, and what now stops it coming back.
 - **The review queue never emptied.** A chip collectors' catalogue lists clubs that
   made chips, not clubs that are open. Reviewed names with no proof either way are
   parked for 60 days (`HELD_ROOMS`) and return at once if another directory lists them.
+- **A tournament with no stated game was printed as "No Limit Hold'em".** A Crazy
+  Pineapple event was one of them. The page now says "Game Not Listed". Pinned by
+  the same law test.
+- **The Reserve (Toledo) had only undated weekly rows, so it showed none.** Its
+  dated CardOpz calendar is read now.
