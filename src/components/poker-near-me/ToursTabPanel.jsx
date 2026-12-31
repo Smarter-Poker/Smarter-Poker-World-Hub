@@ -83,6 +83,7 @@ export default function ToursTabPanel({
     toggleFavorite,
     router,
     openVenueModal,
+    areaPrompt = null,
 }) {
     let tourStateVal = filters.hubTourState || 'all';
     // Guard against literal string 'undefined' persisting from a buggy state
@@ -147,7 +148,7 @@ export default function ToursTabPanel({
                 <span className="results-count">Upcoming Dates First · All Tours Retained</span>
             </div>
             </PokerNearMePanelShell>
-            {filteredTours.length === 0 ? (
+            {filteredTours.length === 0 && areaPrompt ? areaPrompt : filteredTours.length === 0 ? (
                 <div className="empty-state">
                     <p>No Matching Tours</p>
                     <p style={{ fontSize: 13, opacity: 0.5, marginTop: 4 }}>{tourStateVal !== 'all' ? 'Try adjusting your filters.' : 'Check back soon for poker tour schedules.'}</p>

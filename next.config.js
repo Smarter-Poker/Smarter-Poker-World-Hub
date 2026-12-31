@@ -5053,6 +5053,14 @@ const nextConfig = {
           destination: '/tools/who-wins-calculator',
         },
         {
+          source: '/tools/poker-room-roi-calculator',
+          destination: '/club-commander/poker-room-roi-calculator',
+        },
+        {
+          source: '/tools/poker-room-roi-calculator.md',
+          destination: '/club-commander/poker-room-roi-calculator?format=md',
+        },
+        {
           source: '/api/commander/home-games/groups/:id/posts',
           destination: '/api/home-games/groups/:id/posts',
         },

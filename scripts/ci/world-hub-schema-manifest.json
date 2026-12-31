@@ -6455,7 +6455,12 @@
         "updated_at",
         "venue_id",
         "vertical",
-        "website_url"
+        "website_url",
+        "touch3_sent_at",
+        "concierge_auto_replied_at",
+        "subject_variant",
+        "trial_provisioned_at",
+        "provisioned_venue_id"
       ]
     },
     "growth_captured_leads": {
@@ -6514,7 +6519,10 @@
         "vendor_rfp_matched_at",
         "vendor_rfp_requested",
         "vertical",
-        "whale_score"
+        "whale_score",
+        "dormant_reactivation_sent_at",
+        "trial_provisioned_at",
+        "provisioned_venue_id"
       ]
     },
     "growth_charity_events": {
@@ -10270,7 +10278,8 @@
         "website",
         "website_discovery_attempted_at",
         "website_health_status",
-        "zip"
+        "zip",
+        "domain_search_attempted_at"
       ]
     },
     "post_briefs": {

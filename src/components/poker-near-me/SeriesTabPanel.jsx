@@ -226,6 +226,7 @@ export default function SeriesTabPanel({
     toggleFavorite,
     router,
     openVenueModal,
+    areaPrompt = null,
 }) {
     const seriesStateVal = filters.hubSeriesState || 'all';
     let filteredSeries = orderDiscoverySchedules(series);
@@ -267,7 +268,7 @@ export default function SeriesTabPanel({
             </div>
             </PokerNearMePanelShell>
 
-            {filteredSeries.length === 0 ? (
+            {filteredSeries.length === 0 && areaPrompt ? areaPrompt : filteredSeries.length === 0 ? (
                 <div className="empty-state">
                     <p>No Matching Series</p>
                     <p style={{ fontSize: 13, opacity: 0.5, marginTop: 4 }}>{seriesStateVal !== 'all' ? 'Try adjusting your filters.' : 'Check back soon for poker series.'}</p>

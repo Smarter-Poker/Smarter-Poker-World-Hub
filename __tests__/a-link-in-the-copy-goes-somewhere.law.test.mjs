@@ -80,6 +80,7 @@ const SERVED_ELSEWHERE = new Set([
   '/hub/club-arena/replay',
   '/commander/demo',     // Club Commander 24/7 Club JAQK live sample launcher, proxied by vercel.json rewrite to commander.smarter.poker
   '/commander/login',    // Club Commander operator sign-in page, proxied by vercel.json rewrite to commander.smarter.poker
+  '/commander/register', // Club Commander self-serve room registration page, proxied by vercel.json rewrite to commander.smarter.poker; fetched live 2026-12-31 (200 text/html)
   '/legal/privacy',      // 308 to /privacy
   '/legal/terms',        // 308 to /terms
   '/profile',            // 308 to /hub/profile

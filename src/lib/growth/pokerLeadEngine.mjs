@@ -122,9 +122,27 @@ export const ALLOWED_OUTREACH_SOURCE_TYPES = Object.freeze([
   'charitable_gaming_supplier',
   'inbound_referral',
   'facebook_page_rescue',
+  'domain_search_rescue',
+  'player_demand_trigger',
 ]);
 
-export const CURRENT_OUTREACH_EXTRACTOR_VERSION = 14;
+export const ALLOWED_OUTREACH_STATUSES = Object.freeze([
+  'queued',
+  'sending',
+  'touch1_sent',
+  'touch2_sent',
+  'touch3_sent',
+  'clicked',
+  'replied',
+  'claimed',
+  'converted',
+  'bounced',
+  'unsubscribed',
+  'skipped',
+  'failed',
+]);
+
+export const CURRENT_OUTREACH_EXTRACTOR_VERSION = 15;
 
 const AGGREGATOR_PUBLISHER_ORG_NAMES = new Set([
   'yahoo',
@@ -5801,4 +5819,341 @@ export function isSyntheticDeliverabilityProbeEmail(rawEmail) {
     return true;
   }
   return false;
+}
+
+const DISQUALIFIED_EXACT_NON_PROSPECT_DOMAINS = Object.freeze([
+  'houston.com',
+  'san.com',
+  'sanmar.com',
+  'timeout.com',
+  'tripadvisor.com',
+  'yelp.com',
+  'chamberofcommerce.com',
+  'bbb.org',
+  'wikipedia.org',
+  'mapquest.com',
+]);
+
+const DISQUALIFIED_VISIT_TOURISM_DOMAIN_RE =
+  /^(?:[a-z0-9-]+\.)*visit[a-z0-9-]+\.(?:com|org|net)$/i;
+
+const DISQUALIFIED_MEGA_COMPETITOR_DOMAIN_RE =
+  /(?:^|\.)(?:pokerstars(?:live)?|ggpoker|wsop|wpt|betmgm|partypoker|888poker|acrpoker|americascardroom|ignitioncasino|bovada|DraftKings|FanDuel)\.(?:com|net|org|eu|lv|tv)$/i;
+
+const DISQUALIFIED_MEGA_COMPETITOR_ORG_PREFIX_RE =
+  /^(?:PokerStars(?:\s|$)|GGPoker\b|BetMGM\b|PartyPoker\b|888poker\b)/i;
+
+const DISQUALIFIED_MUNICIPAL_ORG_RE =
+  /(?:^|\b)(?:egovernment\b|city\s+of\s+[a-z0-9]|county\s+of\s+[a-z0-9]|department\s+of\s+[a-z0-9])/i;
+
+const DISQUALIFIED_MUNICIPAL_EMAIL_LOCAL_RE =
+  /^(?:egovernment|economic[-_.]?development)(?:$|[-_.+])/i;
+
+const DISQUALIFIED_NON_PROSPECT_ORG_TITLE_RE =
+  /\b(?:things to do|places to eat|visitors? bureau|convention\s*(?:&|and)\s*visitors|wholesale apparel|bags and caps|straight arrow news)\b/i;
+
+function normalizeProspectCheckHostname(rawValue) {
+  const raw = String(rawValue || '').trim();
+  if (!raw) return '';
+  if (raw.includes('@') && !raw.includes('://')) {
+    const afterAt = raw.slice(raw.lastIndexOf('@') + 1).split(/[/?#\s]/)[0];
+    return afterAt.toLowerCase().replace(/^\[|\]$/g, '').replace(/^www\./, '').replace(/\.+$/, '');
+  }
+  try {
+    const withScheme = /^https?:\/\//i.test(raw)
+      ? raw
+      : raw.startsWith('//')
+        ? `https:${raw}`
+        : `https://${raw}`;
+    const parsed = new URL(withScheme);
+    return parsed.hostname
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, '')
+      .replace(/^www\./, '')
+      .replace(/\.+$/, '');
+  } catch {
+    return raw
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '')
+      .replace(/:\d+$/, '')
+      .replace(/^\[|\]$/g, '')
+      .replace(/^www\./, '')
+      .replace(/\.+$/, '')
+      .trim();
+  }
+}
+
+/**
+ * Strictly disqualifies government (.gov/.mil), non-campus .edu, municipal inboxes/orgs,
+ * city tourism bureaus (visit*.com|org|net), travel/news/retail aggregators, wholesale
+ * apparel distributors (sanmar.com), and global online poker mega-competitors.
+ */
+export function isDisqualifiedOutreachDomainOrOrg(input = {}) {
+  const opts =
+    typeof input === 'string'
+      ? input.includes('@') && !input.includes('://')
+        ? { email: input }
+        : /^https?:\/\//i.test(input)
+          ? { url: input }
+          : { domain: input }
+      : input && typeof input === 'object'
+        ? input
+        : {};
+
+  const {
+    domain = '',
+    url = '',
+    organizationName = '',
+    vertical = '',
+    email = '',
+  } = opts;
+
+  const cleanVertical = String(vertical || '').trim().toLowerCase();
+  const cleanEmail = String(email || '')
+    .trim()
+    .replace(/^mailto:/i, '')
+    .split(/[?#]/)[0]
+    .toLowerCase();
+
+  const candidateHosts = new Set();
+  for (const rawCandidate of [domain, url, cleanEmail]) {
+    const host = normalizeProspectCheckHostname(rawCandidate);
+    if (host && host.includes('.')) {
+      candidateHosts.add(host);
+    }
+  }
+
+  for (const host of candidateHosts) {
+    if (/(?:^|\.)(?:gov|mil)(?:\.[a-z]{2})?$/i.test(host)) {
+      return true;
+    }
+    if (cleanVertical !== 'college_corporate' && /(?:^|\.)edu(?:\.[a-z]{2})?$/i.test(host)) {
+      return true;
+    }
+    if (/\begovernment\b/i.test(host)) {
+      return true;
+    }
+    if (DISQUALIFIED_VISIT_TOURISM_DOMAIN_RE.test(host)) {
+      return true;
+    }
+    for (const blocked of DISQUALIFIED_EXACT_NON_PROSPECT_DOMAINS) {
+      if (host === blocked || host.endsWith(`.${blocked}`)) {
+        return true;
+      }
+    }
+    if (DISQUALIFIED_MEGA_COMPETITOR_DOMAIN_RE.test(host)) {
+      return true;
+    }
+  }
+
+  if (url && /\begovernment\b/i.test(String(url))) {
+    return true;
+  }
+
+  if (cleanEmail) {
+    const localPart = cleanEmail.includes('@')
+      ? cleanEmail.slice(0, cleanEmail.indexOf('@'))
+      : cleanEmail;
+    if (
+      DISQUALIFIED_MUNICIPAL_EMAIL_LOCAL_RE.test(localPart) ||
+      localPart.includes('egovernment') ||
+      cleanEmail.startsWith('economicdevelopment@')
+    ) {
+      return true;
+    }
+  }
+
+  const cleanOrg = String(organizationName || '').trim();
+  if (cleanOrg) {
+    if (DISQUALIFIED_MUNICIPAL_ORG_RE.test(cleanOrg)) {
+      return true;
+    }
+    if (DISQUALIFIED_NON_PROSPECT_ORG_TITLE_RE.test(cleanOrg)) {
+      return true;
+    }
+    if (DISQUALIFIED_MEGA_COMPETITOR_ORG_PREFIX_RE.test(cleanOrg)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+const COMMERCIAL_CORE_POKER_SIGNAL_RE =
+  /\b(?:poker|hold\s*['\u2019]?em|holdem|omaha|plo|nlh|no[- ]limit|card\s*(?:room|club|house)|cardroom|cardhouse|social\s*(?:card\s*)?club|casino\s*(?:night|nights|party|parties|rental|rentals|event|events)|monte\s*carlo\s*(?:night|party|event)?|millionaire\s*party|charitable\s+gam(?:ing|bling)|blind\s*(?:timer|clock|structure|schedule)|freeroll|bad\s*beat|buy[- ]?in)\b/i;
+
+const COMMERCIAL_CHARITY_SIGNAL_RE =
+  /(?:501\s*\(\s*c\s*\)\s*\(\s*(?:3|4|7|8|10|19)\s*\)|\b(?:501c3|501c|nonprofit|non-profit|not-for-profit|charit(?:y|able)|fundrais(?:er|ing)|gala|elks(?:\s+lodge)?|rotary(?:\s+(?:club|foundation|international))?|knights\s+of\s+columbus|vfw|american\s+legion|lions\s+club|fraternal|moose\s+lodge|eagles\s+lodge)\b)/i;
+
+const COMMERCIAL_VENDOR_EQUIPMENT_SIGNAL_RE =
+  /\b(?:casino\s+(?:equipment|supplies|tables?|rentals?|part(?:y|ies)|events?|nights?)|gaming\s+(?:tables?|equipment|supplies|rentals?|chips)|poker\s+(?:tables?|chips|supplies|rentals?)|dealer\s+rentals?|blackjack\s+tables?|roulette\s+(?:wheels?|tables?)|craps\s+tables?|charitable\s+gaming)\b/i;
+
+const COMMERCIAL_BAR_LEAGUE_SIGNAL_RE =
+  /\b(?:bar\s+poker|pub\s+poker|tavern\s+poker|free\s+poker\s+league|poker\s+league|pub\s+league|bar\s+league)\b/i;
+
+const COMMERCIAL_INDUSTRIAL_FALSE_POSITIVE_RE =
+  /\b(?:manufacturing|cnc\s+machining|machining|industrial\s+valves?|foundry|metal\s+stamping|injection\s+molding|concrete\s+foundation|foundation\s+repair|wholesale\s+apparel|screen\s+printing\s+apparel|movie\s+theat(?:er|re)s?|box\s+office\s+showtimes?)\b/i;
+
+function extractProspectSignalsTextFromHtml(rawHtml) {
+  const html = String(rawHtml || '').slice(0, 240_000);
+  if (!html.trim()) return '';
+  const chunks = [];
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (titleMatch && titleMatch[1]) {
+    chunks.push(cleanXmlOrHtmlToPlainText(titleMatch[1]));
+  }
+  const metaRe =
+    /<meta\b[^>]*?(?:name|property)\s*=\s*["'](?:description|og:title|og:description|og:site_name|keywords)["'][^>]*?\bcontent\s*=\s*["']([^"']{1,400})["']/gi;
+  let mm;
+  while ((mm = metaRe.exec(html)) !== null && chunks.length < 10) {
+    chunks.push(mm[1]);
+  }
+  const ldRe = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  while ((mm = ldRe.exec(html)) !== null && chunks.length < 14) {
+    const ldSlice = String(mm[1] || '').slice(0, 12_000);
+    const fieldRe = /"(?:name|description|@type)"\s*:\s*"([^"]{2,300})"/gi;
+    let fm;
+    while ((fm = fieldRe.exec(ldSlice)) !== null) {
+      chunks.push(fm[1]);
+    }
+  }
+  chunks.push(cleanXmlOrHtmlToPlainText(html));
+  return chunks.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Verifies that scraped HTML contains genuine poker, card-room, casino-night rental,
+ * tournament, league, charity/501(c)(3)/fraternal, or gaming-equipment signals
+ * appropriate to `vertical`, while rejecting tourism, general news, municipal,
+ * industrial machining, and non-poker retail/apparel pages.
+ */
+export function hasCommercialProspectPageSignals(html = '', vertical = '') {
+  const visible = extractProspectSignalsTextFromHtml(html);
+  if (!visible) return false;
+  if (isAgilePlanningPokerNoise(visible)) return false;
+  if (DISQUALIFIED_NON_PROSPECT_ORG_TITLE_RE.test(visible)) return false;
+
+  const sanitized = visible
+    .replace(
+      /\brotary\s+(?:valves?|actuators?|switches?|pumps?|encoders?|cutters?|tools?|drills?|kilns?|press(?:es)?|machines?|machining)\b/gi,
+      ' '
+    )
+    .replace(/\b(?:concrete|slab|basement|structural)\s+foundations?\b/gi, ' ')
+    .replace(/\bfoundation\s+(?:repair|waterproofing|crack|drilling)\b/gi, ' ');
+
+  if (
+    /\b(?:city\s+council|municipal\s+code|egovernment|economic\s+development\s+department|public\s+works\s+department)\b/i.test(
+      sanitized
+    ) &&
+    !COMMERCIAL_CORE_POKER_SIGNAL_RE.test(sanitized)
+  ) {
+    return false;
+  }
+
+  const hasIndustrialNoise = COMMERCIAL_INDUSTRIAL_FALSE_POSITIVE_RE.test(visible);
+  const cleanVertical = String(vertical || '').trim().toLowerCase();
+
+  if (hasIndustrialNoise) {
+    if (cleanVertical === 'charities') {
+      return (
+        COMMERCIAL_CORE_POKER_SIGNAL_RE.test(sanitized) ||
+        /\b(?:501\s*\(\s*c\s*\)\s*\(\s*3\s*\)|501c3|nonprofit|charity|fundraiser|elks\s+lodge|knights\s+of\s+columbus|vfw|american\s+legion)\b/i.test(
+          sanitized
+        )
+      );
+    }
+    return COMMERCIAL_CORE_POKER_SIGNAL_RE.test(sanitized);
+  }
+
+  if (COMMERCIAL_CORE_POKER_SIGNAL_RE.test(sanitized)) {
+    return true;
+  }
+
+  if (cleanVertical === 'charities') {
+    return COMMERCIAL_CHARITY_SIGNAL_RE.test(sanitized);
+  }
+
+  if (cleanVertical === 'casino_vendors') {
+    return COMMERCIAL_VENDOR_EQUIPMENT_SIGNAL_RE.test(sanitized);
+  }
+
+  if (cleanVertical === 'bar_leagues') {
+    return (
+      COMMERCIAL_BAR_LEAGUE_SIGNAL_RE.test(sanitized) ||
+      (/\b(?:bar|pub|tavern|brewery)\b/i.test(sanitized) &&
+        /\b(?:tournament|league|standings|leaderboard|texas|cards)\b/i.test(sanitized))
+    );
+  }
+
+  if (cleanVertical === 'college_corporate') {
+    return (
+      /\b(?:student\s+organization|university|college|campus|collegiate|team\s+building|corporate\s+event)\b/i.test(
+        sanitized
+      ) && /\b(?:poker|cards?|casino|tournament|gaming)\b/i.test(sanitized)
+    );
+  }
+
+  if (cleanVertical === 'poker_clubs') {
+    return /\b(?:casino|resort\s*(?:&|and)\s*casino|gaming\s+(?:floor|room|commission)|table\s+games)\b/i.test(
+      sanitized
+    );
+  }
+
+  if (!cleanVertical) {
+    return (
+      COMMERCIAL_VENDOR_EQUIPMENT_SIGNAL_RE.test(sanitized) ||
+      COMMERCIAL_BAR_LEAGUE_SIGNAL_RE.test(sanitized) ||
+      (/\b(?:casino|resort\s*(?:&|and)\s*casino)\b/i.test(sanitized) &&
+        /\b(?:gaming|table\s+games|tournaments?|slots|players?\s+club)\b/i.test(sanitized)) ||
+      (COMMERCIAL_CHARITY_SIGNAL_RE.test(sanitized) &&
+        /\b(?:tournament|casino|cards?|event|night|gala|fundrais(?:er|ing))\b/i.test(sanitized))
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Scores pre-event Tournament Director buying-window priority relative to `referenceDate`:
+ *  - Tier 3: 14..60 days ahead (prime TD software buying & structure-locking window)
+ *  - Tier 2: 1..13 days ahead (urgent upcoming series)
+ *  - Tier 1: 61..150 days ahead (early horizon planning)
+ *  - Tier 0: unknown, past/today (<= 0 days), or distant (> 150 days)
+ */
+export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = new Date()) {
+  const raw = String(startDateStr ?? '').trim();
+  if (!raw) return 0;
+
+  const ref = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  if (Number.isNaN(ref.getTime())) return 0;
+  const refUtcMidnight = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate());
+
+  let startUtcMidnight = NaN;
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (ymdMatch) {
+    startUtcMidnight = Date.UTC(
+      Number(ymdMatch[1]),
+      Number(ymdMatch[2]) - 1,
+      Number(ymdMatch[3])
+    );
+  } else {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      startUtcMidnight = Date.UTC(
+        parsed.getUTCFullYear(),
+        parsed.getUTCMonth(),
+        parsed.getUTCDate()
+      );
+    }
+  }
+
+  if (!Number.isFinite(startUtcMidnight)) return 0;
+  const daysAhead = Math.round((startUtcMidnight - refUtcMidnight) / 86_400_000);
+
+  if (daysAhead >= 14 && daysAhead <= 60) return 3;
+  if (daysAhead >= 1 && daysAhead <= 13) return 2;
+  if (daysAhead >= 61 && daysAhead <= 150) return 1;
+  return 0;
 }

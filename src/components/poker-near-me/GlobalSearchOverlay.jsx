@@ -1252,7 +1252,7 @@ export default function GlobalSearchOverlay({
     // A distance or "near me" narrows the player's selected area and never
     // expands it. A named state replaces it: "series in Florida" typed in
     // Chicago is a question about Florida (2026-12-30: it found nothing while
-    // nine Florida series were published).
+    // seven Florida series were published).
     const hasCenter = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng)
       && !!(userLocation.lat || userLocation.lng);
     const searchRadius = intent.miles == null ? radius : Math.min(Number(radius) || 150,intent.miles,150);

@@ -13,6 +13,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { OWNER_USER_ID } from '../acquisition/ownerNewUserAlert.mjs';
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
+export { CANONICAL_POSTAL_ADDRESS };
 import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { isPushConfigured, sendWebPush } from '../push/web-push.js';
@@ -89,6 +90,7 @@ import {
   toDbSocialSourceKind,
   verifyVerbatimQuotes,
 } from './pokerLeadEngine.mjs';
+import * as pokerLeadEngine from './pokerLeadEngine.mjs';
 import {
   issueEventCloneToken,
   issueGrowthUnsubscribeToken,
@@ -117,6 +119,7 @@ export {
   getClubJaqkPublicSandboxSnapshot,
   harvestPublicCreatorYoutubeLeads,
   harvestPublicNewsOrganizerLeads,
+  isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
   isNewsOrAggregatorUrl,
   isSafePublicCrawlUrl,
@@ -127,6 +130,7 @@ export {
   runClubJaqk24x7FloorHeartbeatFromHub,
   selectHourlyMetroQueryShard,
   sendGrowthCaptureReceipt,
+  sendTransactionalEmail,
   upsertScrapedLeadAndEnqueueOutreach,
   verifyEmailDomainMxRecords,
   verifyEventCloneToken,
@@ -851,6 +855,288 @@ const PUBLIC_POKER_RSS_FEEDS = Object.freeze([
 const HARVEST_RELEVANCE_RE =
   /\b(poker|holdem|hold'em|plo|omaha|event|clock|timer|club|rsvp|waitlist|tournament|fundraiser|charity|bar\s*league|home\s*game|bankroll|odds|equity)\b/i;
 
+const ARCTIC_SHIFT_REDDIT_FALLBACK_URL =
+  'https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=poker&query=home+game+OR+poker+club+OR+charity&limit=25&sort=desc';
+
+export async function harvestPublicRedditLeads({
+  fetchImpl = globalThis.fetch,
+  referenceDate = new Date(),
+  venueIndex = null,
+  seenKey = null,
+} = {}) {
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const nowIso = refDate.toISOString();
+  const localSeen = seenKey instanceof Set ? seenKey : new Set();
+  const leads = [];
+  const telemetry = createEmptySourceMetric();
+  const redditStartMs = Date.now();
+  const redditOauthToken = await exchangeRedditClientCredentialsToken(fetchImpl, 4000);
+  const redditHeaders = redditOauthToken ? { Authorization: `Bearer ${redditOauthToken}` } : {};
+
+  const redditPayloads = await Promise.all(
+    REDDIT_HARVEST_FEEDS.map(async (feed) => {
+      const baseHost = redditOauthToken ? 'https://oauth.reddit.com' : 'https://www.reddit.com';
+      const searchPath = redditOauthToken ? 'search' : 'search.json';
+      const url = `${baseHost}/r/${encodeURIComponent(feed.subreddit)}/${searchPath}?q=${encodeURIComponent(feed.query)}&restrict_sr=1&sort=new&t=week&limit=8`;
+      const meta = await fetchJsonWithMeta(fetchImpl, url, {
+        timeoutMs: 4000,
+        headers: redditHeaders,
+      });
+      return { feed, meta };
+    })
+  );
+
+  let redditAnyOk = false;
+  let redditAny403 = false;
+  let redditAny429 = false;
+  let redditFirstError = null;
+  let redditLastStatus = null;
+  let usedArcticShiftFallback = false;
+
+  const ingestRedditPostObject = (post, { subreddit = 'poker', defaultVertical = 'home_games', whyFit = 'Hourly Reddit r/poker match', searchQuery = 'reddit:r/poker' } = {}) => {
+    if (!post || typeof post !== 'object') return false;
+    const author = String(post.author || '').trim();
+    if (!author || author === '[deleted]' || author.toLowerCase() === 'automoderator') return false;
+    const rawText = [post.title, post.selftext].filter(Boolean).join(' ').trim().slice(0, 4000);
+    if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) return false;
+    const cleanPostId = String(post.id || '').trim();
+    const rawPermalink =
+      typeof post.permalink === 'string' && post.permalink.trim()
+        ? post.permalink.startsWith('http')
+          ? post.permalink.trim()
+          : post.permalink.startsWith('/')
+            ? `https://www.reddit.com${post.permalink}`
+            : `https://www.reddit.com/${post.permalink}`
+        : typeof post.url === 'string' && post.url.includes('reddit.com/r/')
+          ? post.url.trim()
+          : cleanPostId
+            ? `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/comments/${encodeURIComponent(cleanPostId)}/`
+            : '';
+    const postUrl = sanitizeHttpUrl(rawPermalink, 500);
+    if (!postUrl) return false;
+
+    const span = extractFirstRelevantVerbatimSpan(rawText);
+    if (!span) return false;
+    const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+    if (!quoteCheck.ok) return false;
+
+    const normalizedHandle = normalizeHandle(author);
+    const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
+    if (localSeen.has(dedupKey)) return false;
+    localSeen.add(dedupKey);
+
+    const vertical = inferHarvestVertical(rawText, defaultVertical);
+    const redditPublishedAt = Number.isFinite(Number(post.created_utc))
+      ? new Date(Number(post.created_utc) * 1000)
+      : null;
+    const { whaleScore, leadTier } = scoreSocialLead({
+      vertical,
+      rawText,
+      quoteProblem: quoteCheck.verified.problem,
+      publishedAt: redditPublishedAt,
+      referenceDate: refDate,
+    });
+    const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
+    const refCode = generateRefCode();
+    const drafted = draftLeadMessages({
+      vertical,
+      language: 'en',
+      quoteProblem: quoteCheck.verified.problem,
+      refCode,
+    });
+
+    leads.push(
+      buildSocialDbInsertRow(
+        {
+          ref_code: refCode,
+          vertical,
+          language: 'en',
+          platform: 'reddit',
+          source_kind: 'post',
+          author_handle: author.slice(0, 120),
+          normalized_handle: normalizedHandle,
+          author_url: sanitizeHttpUrl(`https://www.reddit.com/user/${encodeURIComponent(author)}`, 300),
+          post_url: postUrl,
+          raw_text: rawText,
+          published_at: redditPublishedAt,
+          reference_date: refDate,
+          quote_problem: quoteCheck.verified.problem,
+          quote_wish: [],
+          quote_objection: [],
+          why_fit: whyFit,
+          whale_score: whaleScore,
+          lead_tier: leadTier,
+          event_month: eventMonth,
+          next_anniversary_remind_at: nextAnniversaryRemindAt,
+          search_query: searchQuery,
+          public_keyword_reply: drafted.publicKeywordReply,
+          outreach_message: drafted.outreachMessage,
+          prebuilt_asset_path: drafted.prebuilt_asset_path || drafted.prebuiltAssetPath,
+        },
+        venueIndex
+      )
+    );
+    telemetry.accepted += 1;
+    return true;
+  };
+
+  for (const { feed, meta } of redditPayloads) {
+    if (meta.httpStatus !== null) redditLastStatus = meta.httpStatus;
+    if (meta.ok) redditAnyOk = true;
+    else if (meta.status === 'blocked_403' || meta.httpStatus === 403) redditAny403 = true;
+    else if (meta.httpStatus === 429) redditAny429 = true;
+    else if (meta.error && !redditFirstError) redditFirstError = meta.error;
+
+    const children = Array.isArray(meta.json?.data?.children) ? meta.json.data.children : [];
+    telemetry.fetched += children.length;
+
+    for (const child of children) {
+      ingestRedditPostObject(child?.data, {
+        subreddit: feed.subreddit,
+        defaultVertical: feed.defaultVertical,
+        whyFit: `Hourly Reddit r/${feed.subreddit} match for "${feed.query}"`,
+        searchQuery: feed.query,
+      });
+    }
+  }
+
+  // Graceful Reddit RSS fallback when unauthenticated JSON was blocked
+  if (!redditAnyOk && !redditOauthToken) {
+    const rssFallback = await fetchTextWithMeta(fetchImpl, 'https://www.reddit.com/r/poker/new/.rss', {
+      timeoutMs: 4000,
+    });
+    if (rssFallback.httpStatus === 403) redditAny403 = true;
+    if (rssFallback.httpStatus === 429) redditAny429 = true;
+    if (rssFallback.ok && rssFallback.text) {
+      const rssEntries = parseRssOrAtomItems(rssFallback.text);
+      if (rssEntries.length > 0) {
+        redditAnyOk = true;
+        redditLastStatus = rssFallback.httpStatus || 200;
+        telemetry.fetched += rssEntries.length;
+        for (const item of rssEntries) {
+          const rawText = [item.title, item.description].filter(Boolean).join('. ').trim().slice(0, 4000);
+          if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+          const postUrl = sanitizeHttpUrl(item.link, 500);
+          if (!postUrl) continue;
+          const span = extractFirstRelevantVerbatimSpan(rawText);
+          if (!span) continue;
+          const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+          if (!quoteCheck.ok) continue;
+          const author = String(item.author || 'reddit_poker_host').replace(/^\/?u\//i, '').trim().slice(0, 120) || 'reddit_poker_host';
+          const normalizedHandle = normalizeHandle(author);
+          const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
+          if (localSeen.has(dedupKey)) continue;
+          localSeen.add(dedupKey);
+
+          const vertical = inferHarvestVertical(rawText, 'home_games');
+          const { whaleScore, leadTier } = scoreSocialLead({
+            vertical,
+            rawText,
+            quoteProblem: quoteCheck.verified.problem,
+            publishedAt: item.pubDate || null,
+            referenceDate: refDate,
+          });
+          const refCode = generateRefCode();
+          const drafted = draftLeadMessages({
+            vertical,
+            language: 'en',
+            quoteProblem: quoteCheck.verified.problem,
+            refCode,
+          });
+          leads.push(
+            buildSocialDbInsertRow(
+              {
+                ref_code: refCode,
+                vertical,
+                language: 'en',
+                platform: 'reddit',
+                source_kind: 'post',
+                author_handle: author,
+                normalized_handle: normalizedHandle,
+                author_url: null,
+                post_url: postUrl,
+                raw_text: rawText,
+                published_at: item.pubDate || null,
+                reference_date: refDate,
+                quote_problem: quoteCheck.verified.problem,
+                quote_wish: [],
+                quote_objection: [],
+                why_fit: 'Hourly Reddit r/poker RSS match',
+                whale_score: whaleScore,
+                lead_tier: leadTier,
+                search_query: 'reddit_rss:r/poker',
+                public_keyword_reply: drafted.publicKeywordReply,
+                outreach_message: drafted.outreachMessage,
+                prebuilt_asset_path: drafted.prebuiltAssetPath,
+              },
+              venueIndex
+            )
+          );
+          telemetry.accepted += 1;
+        }
+      }
+    }
+  }
+
+  // Cloud Datacenter 403/429 Fallback -> Arctic-Shift public read-only Reddit mirror (3.5s timeout, fail-open)
+  if (!redditAnyOk && (redditAny403 || redditAny429 || redditLastStatus === 403 || redditLastStatus === 429)) {
+    const arcticMeta = await fetchJsonWithMeta(fetchImpl, ARCTIC_SHIFT_REDDIT_FALLBACK_URL, {
+      timeoutMs: 3500,
+    });
+    if (arcticMeta.ok && arcticMeta.json) {
+      const rawItems = Array.isArray(arcticMeta.json?.data)
+        ? arcticMeta.json.data
+        : Array.isArray(arcticMeta.json?.data?.children)
+          ? arcticMeta.json.data.children.map((c) => c?.data || c)
+          : Array.isArray(arcticMeta.json?.posts)
+            ? arcticMeta.json.posts
+            : Array.isArray(arcticMeta.json)
+              ? arcticMeta.json
+              : [];
+      usedArcticShiftFallback = true;
+      redditAnyOk = true;
+      redditLastStatus = arcticMeta.httpStatus || 200;
+      telemetry.fetched += rawItems.length;
+      for (const rawItem of rawItems) {
+        const post =
+          rawItem?.data && typeof rawItem.data === 'object' && !rawItem.title
+            ? rawItem.data
+            : rawItem;
+        ingestRedditPostObject(post, {
+          subreddit: String(post?.subreddit || 'poker'),
+          defaultVertical: 'home_games',
+          whyFit: 'Arctic-Shift Reddit r/poker mirror match for organizer intent',
+          searchQuery: 'arctic_shift:r/poker',
+        });
+      }
+    }
+  }
+
+  telemetry.durationMs = Date.now() - redditStartMs;
+  telemetry.count = telemetry.accepted;
+  telemetry.yield = telemetry.accepted;
+  telemetry.httpStatus = redditLastStatus;
+  telemetry.status = redditAnyOk ? 'ok' : redditAny403 ? 'blocked_403' : 'error';
+  telemetry.lastSuccessAt = redditAnyOk ? nowIso : null;
+  telemetry.error = redditAnyOk
+    ? null
+    : redditAny403
+      ? 'reddit_datacenter_403'
+      : redditFirstError || 'reddit_unavailable';
+  telemetry.zeroYieldAnomaly = telemetry.status !== 'ok' || telemetry.fetched === 0;
+  if (usedArcticShiftFallback) {
+    telemetry.fallbackSource = 'arctic_shift';
+  }
+
+  return {
+    ok: redditAnyOk,
+    leads,
+    candidates: leads,
+    telemetry,
+    usedArcticShiftFallback,
+  };
+}
+
 const EXPLICIT_POKER_TERM_RE =
   /\b(poker|holdem|hold'em|plo|omaha|texas\s*hold|card\s*room|card\s*game|casino\s*night|blind\s*(?:clock|timer|level))\b/i;
 
@@ -1372,209 +1658,15 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     youtube_creators: createEmptySourceMetric(),
   };
 
-  // 1) Reddit OAuth + graceful public JSON / RSS fallback (4s bounded timeout)
-  const redditStartMs = Date.now();
-  const redditOauthToken = await exchangeRedditClientCredentialsToken(fetchImpl, 4000);
-  const redditHeaders = redditOauthToken ? { Authorization: `Bearer ${redditOauthToken}` } : {};
-
-  const redditPayloads = await Promise.all(
-    REDDIT_HARVEST_FEEDS.map(async (feed) => {
-      const baseHost = redditOauthToken ? 'https://oauth.reddit.com' : 'https://www.reddit.com';
-      const searchPath = redditOauthToken ? 'search' : 'search.json';
-      const url = `${baseHost}/r/${encodeURIComponent(feed.subreddit)}/${searchPath}?q=${encodeURIComponent(feed.query)}&restrict_sr=1&sort=new&t=week&limit=8`;
-      const meta = await fetchJsonWithMeta(fetchImpl, url, {
-        timeoutMs: 4000,
-        headers: redditHeaders,
-      });
-      return { feed, meta };
-    })
-  );
-
-  let redditAnyOk = false;
-  let redditAny403 = false;
-  let redditFirstError = null;
-  let redditLastStatus = null;
-
-  for (const { feed, meta } of redditPayloads) {
-    if (meta.httpStatus !== null) redditLastStatus = meta.httpStatus;
-    if (meta.ok) redditAnyOk = true;
-    else if (meta.status === 'blocked_403') redditAny403 = true;
-    else if (meta.error && !redditFirstError) redditFirstError = meta.error;
-
-    const children = Array.isArray(meta.json?.data?.children) ? meta.json.data.children : [];
-    sourceTelemetry.reddit.fetched += children.length;
-
-    for (const child of children) {
-      const post = child?.data;
-      if (!post || typeof post !== 'object') continue;
-      const author = String(post.author || '').trim();
-      if (!author || author === '[deleted]' || author.toLowerCase() === 'automoderator') continue;
-      const rawText = [post.title, post.selftext].filter(Boolean).join(' ').trim().slice(0, 4000);
-      if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
-      const cleanPostId = String(post.id || '').trim();
-      const permalink =
-        typeof post.permalink === 'string' && post.permalink.startsWith('/')
-          ? `https://www.reddit.com${post.permalink}`
-          : cleanPostId
-            ? `https://www.reddit.com/r/${encodeURIComponent(feed.subreddit)}/comments/${encodeURIComponent(cleanPostId)}/`
-            : '';
-      const postUrl = sanitizeHttpUrl(permalink, 500);
-      if (!postUrl) continue;
-
-      const span = extractFirstRelevantVerbatimSpan(rawText);
-      if (!span) continue;
-      const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
-      if (!quoteCheck.ok) continue;
-
-      const normalizedHandle = normalizeHandle(author);
-      const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
-      if (seenKey.has(dedupKey)) continue;
-      seenKey.add(dedupKey);
-
-      const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
-      const redditPublishedAt = Number.isFinite(Number(post.created_utc))
-        ? new Date(Number(post.created_utc) * 1000)
-        : null;
-      const { whaleScore, leadTier } = scoreSocialLead({
-        vertical,
-        rawText,
-        quoteProblem: quoteCheck.verified.problem,
-        publishedAt: redditPublishedAt,
-        referenceDate: refDate,
-      });
-      const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
-      const refCode = generateRefCode();
-      const drafted = draftLeadMessages({
-        vertical,
-        language: 'en',
-        quoteProblem: quoteCheck.verified.problem,
-        refCode,
-      });
-
-      candidates.push(
-        buildSocialDbInsertRow(
-          {
-            ref_code: refCode,
-            vertical,
-            language: 'en',
-            platform: 'reddit',
-            source_kind: 'post',
-            author_handle: author.slice(0, 120),
-            normalized_handle: normalizedHandle,
-            author_url: sanitizeHttpUrl(`https://www.reddit.com/user/${encodeURIComponent(author)}`, 300),
-            post_url: postUrl,
-            raw_text: rawText,
-            published_at: redditPublishedAt,
-            reference_date: refDate,
-            quote_problem: quoteCheck.verified.problem,
-            quote_wish: [],
-            quote_objection: [],
-            why_fit: `Hourly Reddit r/${feed.subreddit} match for "${feed.query}"`,
-            whale_score: whaleScore,
-            lead_tier: leadTier,
-            event_month: eventMonth,
-            next_anniversary_remind_at: nextAnniversaryRemindAt,
-            search_query: feed.query,
-            public_keyword_reply: drafted.publicKeywordReply,
-            outreach_message: drafted.outreachMessage,
-            prebuilt_asset_path: drafted.prebuilt_asset_path || drafted.prebuiltAssetPath,
-          },
-          venueIndex
-        )
-      );
-      sourceTelemetry.reddit.accepted += 1;
-    }
-  }
-
-  // Graceful Reddit RSS fallback when unauthenticated JSON was blocked
-  if (!redditAnyOk && !redditOauthToken) {
-    const rssFallback = await fetchTextWithMeta(fetchImpl, 'https://www.reddit.com/r/poker/new/.rss', {
-      timeoutMs: 4000,
-    });
-    if (rssFallback.ok && rssFallback.text) {
-      const rssEntries = parseRssOrAtomItems(rssFallback.text);
-      if (rssEntries.length > 0) {
-        redditAnyOk = true;
-        redditLastStatus = rssFallback.httpStatus || 200;
-        sourceTelemetry.reddit.fetched += rssEntries.length;
-        for (const item of rssEntries) {
-          const rawText = [item.title, item.description].filter(Boolean).join('. ').trim().slice(0, 4000);
-          if (!rawText || isAgilePlanningPokerNoise(rawText) || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
-          const postUrl = sanitizeHttpUrl(item.link, 500);
-          if (!postUrl) continue;
-          const span = extractFirstRelevantVerbatimSpan(rawText);
-          if (!span) continue;
-          const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
-          if (!quoteCheck.ok) continue;
-          const author = String(item.author || 'reddit_poker_host').replace(/^\/?u\//i, '').trim().slice(0, 120) || 'reddit_poker_host';
-          const normalizedHandle = normalizeHandle(author);
-          const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
-          if (seenKey.has(dedupKey)) continue;
-          seenKey.add(dedupKey);
-
-          const vertical = inferHarvestVertical(rawText, 'home_games');
-          const { whaleScore, leadTier } = scoreSocialLead({
-            vertical,
-            rawText,
-            quoteProblem: quoteCheck.verified.problem,
-            publishedAt: item.pubDate || null,
-            referenceDate: refDate,
-          });
-          const refCode = generateRefCode();
-          const drafted = draftLeadMessages({
-            vertical,
-            language: 'en',
-            quoteProblem: quoteCheck.verified.problem,
-            refCode,
-          });
-          candidates.push(
-            buildSocialDbInsertRow(
-              {
-                ref_code: refCode,
-                vertical,
-                language: 'en',
-                platform: 'reddit',
-                source_kind: 'post',
-                author_handle: author,
-                normalized_handle: normalizedHandle,
-                author_url: null,
-                post_url: postUrl,
-                raw_text: rawText,
-                published_at: item.pubDate || null,
-                reference_date: refDate,
-                quote_problem: quoteCheck.verified.problem,
-                quote_wish: [],
-                quote_objection: [],
-                why_fit: 'Hourly Reddit r/poker RSS match',
-                whale_score: whaleScore,
-                lead_tier: leadTier,
-                search_query: 'reddit_rss:r/poker',
-                public_keyword_reply: drafted.publicKeywordReply,
-                outreach_message: drafted.outreachMessage,
-                prebuilt_asset_path: drafted.prebuiltAssetPath,
-              },
-              venueIndex
-            )
-          );
-          sourceTelemetry.reddit.accepted += 1;
-        }
-      }
-    }
-  }
-
-  sourceTelemetry.reddit.durationMs = Date.now() - redditStartMs;
-  sourceTelemetry.reddit.count = sourceTelemetry.reddit.accepted;
-  sourceTelemetry.reddit.yield = sourceTelemetry.reddit.accepted;
-  sourceTelemetry.reddit.httpStatus = redditLastStatus;
-  sourceTelemetry.reddit.status = redditAnyOk ? 'ok' : redditAny403 ? 'blocked_403' : 'error';
-  sourceTelemetry.reddit.lastSuccessAt = redditAnyOk ? nowIso : null;
-  sourceTelemetry.reddit.error = redditAnyOk
-    ? null
-    : redditAny403
-      ? 'reddit_datacenter_403'
-      : redditFirstError || 'reddit_unavailable';
-  sourceTelemetry.reddit.zeroYieldAnomaly =
-    sourceTelemetry.reddit.status !== 'ok' || sourceTelemetry.reddit.fetched === 0;
+  // 1) Reddit OAuth + graceful public JSON / RSS / Arctic-Shift 403/429 mirror fallback
+  const redditHarvest = await harvestPublicRedditLeads({
+    fetchImpl,
+    referenceDate: refDate,
+    venueIndex,
+    seenKey,
+  });
+  candidates.push(...redditHarvest.leads);
+  sourceTelemetry.reddit = redditHarvest.telemetry;
 
   // 2) Parallel Cloud-Safe Harvesters: App Store (with apps.apple.com serialized-server-data fallback) + Poker.StackExchange + Hacker News Algolia + Public Poker RSS + Paced News/Creator Feeds
   const [
@@ -2407,9 +2499,10 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
   try {
     autonomousScrape = await runAutonomousMultiSourceLeadScraper(supabase, {
       referenceDate: refDate,
-      venueBatchSize: 10,
+      venueBatchSize: 16,
       socialBatchSize: 10,
       webDiscoveryBatchSize: 5,
+      deadlineMs: 38000,
       fetchImpl,
       dryRun: isDry,
     });
@@ -2419,6 +2512,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       referenceDate: refDate,
       maxTouch1: 15,
       maxTouch2: 8,
+      maxTouch3: 6,
       fetchImpl,
     });
   } catch (autoErr) {
@@ -2816,6 +2910,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     bellOk: Boolean(notifyRes?.ok),
   };
 }
+
+export const runGrowthLeadHarvester = runHourlyPublicLeadHarvesterAndDigest;
 
 export async function runCloudSocialHarvester(supabaseOrOptions, maybeOptions = {}) {
   if (supabaseOrOptions && typeof supabaseOrOptions.from === 'function') {
@@ -6233,6 +6329,7 @@ export async function notifyOwnerOnInboundGrowthReply(
     notifyFn = null,
     queueRows = null,
     nowIso = null,
+    skipReferralEnqueue = false,
   } = {}
 ) {
   try {
@@ -6394,6 +6491,7 @@ export async function notifyOwnerOnInboundGrowthReply(
     // Automatically enqueue referred decision-maker when attributable & valid (#12)
     let referralQueued = false;
     if (
+      !skipReferralEnqueue &&
       replyIntent === 'referral' &&
       referredEmail &&
       !isSyntheticDeliverabilityProbeEmail(referredEmail) &&
@@ -6637,12 +6735,96 @@ async function sendPreAnniversaryCloneDripMessage(
   return { emailSent: Boolean(mailRes?.ok), cloneUrl };
 }
 
+async function sendDormantHostReactivationMessage(
+  supabase,
+  host,
+  { fetchImpl = globalThis.fetch } = {}
+) {
+  if (!host || isScrapedColdLead(host)) return { emailSent: false };
+  const cleanEmail =
+    typeof host.email === 'string' && host.email.trim().includes('@')
+      ? host.email.trim().toLowerCase()
+      : null;
+  if (!cleanEmail) return { emailSent: false };
+  if (await isContactSuppressed(supabase, cleanEmail, host.phone_e164)) {
+    return { emailSent: false, suppressed: true };
+  }
+  const code = String(host.table_code || '').trim().toUpperCase();
+  if (!code) return { emailSent: false };
+
+  const projected = projectCapturedLeadRow(host);
+  const cfg = VERTICAL_CONFIG[projected.vertical] || VERTICAL_CONFIG.home_games;
+  const rolloverToken = issueHostRolloverToken({ leadId: host.id, tableCode: code });
+  const startPath = projected.vertical === 'bar_leagues' ? '/start/bar-league' : '/start/home-game';
+  const rolloverUrl = rolloverToken
+    ? buildPublicUrl(
+        `${startPath}?rollover=${encodeURIComponent(rolloverToken)}&code=${encodeURIComponent(code)}`
+      )
+    : buildPublicUrl(`${startPath}?rebook=${encodeURIComponent(code)}`);
+  const tvClockUrl = buildPublicUrl(`/tv/${encodeURIComponent(code)}`);
+  const resolvedKey =
+    (typeof host.contact_key === 'string' && host.contact_key.trim()) || `email:${cleanEmail}`;
+  const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey, `email:${cleanEmail}`);
+  const hostName =
+    host.display_name && String(host.display_name).trim()
+      ? sanitizeDashes(String(host.display_name).trim().slice(0, 80))
+      : 'Host';
+  const eventLabel = sanitizeDashes(
+    String(host.organization_name || host.tool_config?.eventTitle || cfg.label).trim()
+  ).slice(0, 100);
+
+  const subject = sanitizeDashes(
+    `Ready For Your Next ${eventLabel} Night? 1-Tap Roster & TV Clock (${code}) - Smarter.Poker`
+  );
+  const html = [
+    '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
+    '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">1-TAP HOST TABLE ROLLOVER</div>',
+    `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Spin Up Your Next ${escapeHtml(eventLabel)} (${escapeHtml(code)})</h1>`,
+    `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(hostName)}, your saved blind structure, player roster, and Smart TV clock for table ${escapeHtml(code)} are ready whenever your next game runs. Tap below to roll over your next game date in one click or open your live TV blind timer.</p>`,
+    '<div style="margin:0 0 20px;">',
+    `<a href="${escapeHtml(rolloverUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">1-Tap Schedule Next Game</a>`,
+    `<a href="${escapeHtml(tvClockUrl)}" style="display:inline-block;padding:12px 18px;margin:0 0 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Smart TV Clock (${escapeHtml(code)})</a>`,
+    '</div>',
+    '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+    `One-time reactivation note for saved table ${escapeHtml(code)}. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+    '</p>',
+    '</div>',
+  ].join('');
+  const text = [
+    'SMARTER.POKER 1-TAP HOST TABLE ROLLOVER',
+    `${eventLabel} (Table ${code})`,
+    '',
+    `Hi ${hostName}, roll over your next game night or launch your Smart TV clock in one tap:`,
+    `- 1-Tap Schedule Next Game: ${rolloverUrl}`,
+    `- Open Smart TV Clock: ${tvClockUrl}`,
+    '',
+    `One-Click Unsubscribe: ${unsubscribeUrl}`,
+    FOOTER_POSTAL_LINE,
+  ].join('\n');
+
+  const mailRes = await sendTransactionalEmail({
+    to: cleanEmail,
+    subject,
+    html,
+    text,
+    idempotencyKey: `growth-dormant-reactivation-21d-${host.id}`,
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    fetchImpl,
+  });
+
+  return { emailSent: Boolean(mailRes?.ok), rolloverUrl, tvClockUrl };
+}
+
 export async function runGrowthEventLifecycle(
   supabase,
   {
     dryRun = false,
     now = new Date(),
     fetchImpl = globalThis.fetch,
+    skipAutonomousOutreach = false,
   } = {}
 ) {
   if (!supabase || typeof supabase.from !== 'function') {
@@ -6674,6 +6856,8 @@ export async function runGrowthEventLifecycle(
       guestRecapEmailsSent: 0,
       preAnniversaryCandidates: 0,
       preAnniversaryCloneEmailsSent: 0,
+      dormantReactivationCandidates: 0,
+      dormantReactivationsSent: 0,
     };
   }
 
@@ -6705,6 +6889,7 @@ export async function runGrowthEventLifecycle(
     plus43Iso.slice(5, 10),
   ]);
   const preAnnivMaxPastDateIso = addCalendarDaysIso(todayIso, -250);
+  const dormant21dCutoffIso = new Date(refDate.getTime() - 21 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
     { data: rollcallRows, error: rollErr },
@@ -6714,6 +6899,7 @@ export async function runGrowthEventLifecycle(
     nurtureD7Res,
     guestByDateRes,
     preAnniversaryRes,
+    dormantHostsRes,
     circuitBreaker,
   ] = await Promise.all([
     supabase
@@ -6815,6 +7001,36 @@ export async function runGrowthEventLifecycle(
           .order('event_date', { ascending: false })
           .limit(80)
       )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select(
+            'id, table_code, parent_table_code, vertical, role_type, email, phone_e164, contact_key, display_name, organization_name, converted_user_id, triage_status, roster_quarantined_at, dormant_reactivation_sent_at, tool_config, created_at, updated_at'
+          )
+          .is('parent_table_code', null)
+          // in-list: bounded 2 opted-in host verticals (home_games + bar_leagues)
+          .in('vertical', ['home_games', 'bar_leagues'])
+          .is('dormant_reactivation_sent_at', null)
+          .lte('updated_at', dormant21dCutoffIso)
+          .order('updated_at', { ascending: true })
+          .limit(30)
+      )
+      .then(async (res) => {
+        if (!res?.error) return res;
+        return supabase
+          .from('growth_captured_leads')
+          .select(
+            'id, table_code, parent_table_code, vertical, role_type, email, phone_e164, contact_key, display_name, organization_name, converted_user_id, triage_status, roster_quarantined_at, tool_config, created_at, updated_at'
+          )
+          .is('parent_table_code', null)
+          // in-list: bounded 2 opted-in host verticals (home_games + bar_leagues)
+          .in('vertical', ['home_games', 'bar_leagues'])
+          .lte('updated_at', dormant21dCutoffIso)
+          .order('updated_at', { ascending: true })
+          .limit(30);
+      })
       .catch(() => ({ data: [], error: null })),
     checkGrowthDeliverabilityCircuitBreaker(supabase, { referenceDate: refDate }),
   ]);
@@ -6984,6 +7200,51 @@ export async function runGrowthEventLifecycle(
         })
         .slice(0, 20);
 
+  // Phase 15: +21-Day Dormant Host Reactivation (strictly real opted-in home_games / bar_leagues, NEVER autoScraped cold leads!)
+  const dormant21dCutoffMs = refDate.getTime() - 21 * 24 * 60 * 60 * 1000;
+  const eligibleDormantHosts = coldNurturesPaused
+    ? []
+    : (
+        !dormantHostsRes?.error && Array.isArray(dormantHostsRes?.data)
+          ? dormantHostsRes.data
+          : []
+      )
+        .filter((lead) => {
+          if (!lead?.id || !lead?.table_code || lead.parent_table_code || lead.roster_quarantined_at) {
+            return false;
+          }
+          if (!(!isScrapedColdLead(lead))) return false;
+          if (!['home_games', 'bar_leagues'].includes(String(lead.vertical || '').trim())) {
+            return false;
+          }
+          if (typeof lead.email !== 'string' || !lead.email.trim().includes('@')) return false;
+          if (lead.dormant_reactivation_sent_at != null || lead.tool_config?.dormantReactivationSentAt) {
+            return false;
+          }
+          const cleanRole = String(lead.role_type || '').trim().toLowerCase();
+          if (NON_ORGANIZER_RECOVERY_ROLES.has(cleanRole)) return false;
+          if (lead.triage_status === 'suppressed' || lead.tool_config?.triageStatus === 'suppressed') {
+            return false;
+          }
+          if (lead.tool_config?.isSyntheticProbe === true || isSyntheticGrowthRecord(lead)) {
+            return false;
+          }
+          const lastActivityIso = lead.updated_at || lead.created_at || null;
+          if (!lastActivityIso) return false;
+          const lastActivityMs = Date.parse(String(lastActivityIso));
+          if (!Number.isFinite(lastActivityMs) || lastActivityMs > dormant21dCutoffMs) {
+            return false;
+          }
+          return !isSyntheticOrInternalLeadContact({
+            email: lead.email,
+            displayName: lead.display_name,
+            organizationName: lead.organization_name,
+            userId: lead.converted_user_id,
+            ownerUserId: OWNER_USER_ID,
+          });
+        })
+        .slice(0, 15);
+
   const guestMap = new Map();
   for (const g of !guestByDateRes?.error && Array.isArray(guestByDateRes?.data) ? guestByDateRes.data : []) {
     if (
@@ -7056,6 +7317,8 @@ export async function runGrowthEventLifecycle(
       guestRecapCandidates: eligibleGuestRecaps.length,
       preAnniversaryCandidates: eligiblePreAnniversary.length,
       preAnniversaryCloneEmailsSent: 0,
+      dormantReactivationCandidates: eligibleDormantHosts.length,
+      dormantReactivationsSent: 0,
       rollcallEmailsSent: 0,
       rollcallSmsSent: 0,
       recapEmailsSent: 0,
@@ -7324,17 +7587,88 @@ export async function runGrowthEventLifecycle(
     }
   }
 
+  let dormantReactivationsSent = 0;
+  for (const host of eligibleDormantHosts) {
+    if (Date.now() >= deadlineMs) {
+      deadlineReached = true;
+      break;
+    }
+    if (isScrapedColdLead(host)) continue;
+    const prevTc =
+      host.tool_config && typeof host.tool_config === 'object' && !Array.isArray(host.tool_config)
+        ? host.tool_config
+        : {};
+    const nextTc = {
+      ...prevTc,
+      dormantReactivationSentAt: nowIso,
+    };
+    let claimed = null;
+    let claimErr = null;
+    try {
+      let claimQ = supabase
+        .from('growth_captured_leads')
+        .update({
+          dormant_reactivation_sent_at: nowIso,
+          tool_config: nextTc,
+          updated_at: nowIso,
+        })
+        .eq('id', host.id);
+      if (typeof claimQ?.is === 'function') {
+        claimQ = claimQ.is('dormant_reactivation_sent_at', null);
+      }
+      const res = await claimQ.select('id');
+      claimed = res?.data;
+      claimErr = res?.error;
+    } catch (e) {
+      claimErr = e;
+    }
+    if (claimErr) {
+      const fallbackRes = await Promise.resolve(
+        supabase
+          .from('growth_captured_leads')
+          .update({ tool_config: nextTc, updated_at: nowIso })
+          .eq('id', host.id)
+          .select('id')
+      ).catch((e) => ({ data: null, error: e }));
+      claimed = fallbackRes?.data;
+      claimErr = fallbackRes?.error;
+    }
+    if (claimErr || !Array.isArray(claimed) || claimed.length === 0) continue;
+
+    const sent = await sendDormantHostReactivationMessage(supabase, host, { fetchImpl });
+    if (sent.emailSent) {
+      dormantReactivationsSent += 1;
+    } else if (!sent.suppressed) {
+      const rollbackTc = { ...prevTc };
+      delete rollbackTc.dormantReactivationSentAt;
+      await Promise.resolve(
+        supabase
+          .from('growth_captured_leads')
+          .update({
+            dormant_reactivation_sent_at: null,
+            tool_config: rollbackTc,
+            updated_at: nowIso,
+          })
+          .eq('id', host.id)
+          .select('id')
+      ).catch(() => null);
+    }
+  }
+
   // Phase 11 #27: 24/7 Club JAQK floor heartbeat (best-effort, non-blocking)
   await runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
 
-  // Phase 12: Zero-human-intervention Touch-1 & Day-4 Touch-2 outreach dispatch
-  const autonomousOutreach = await runAutonomousLeadOutreachAndFollowups(supabase, {
-    dryRun,
-    referenceDate: refDate,
-    maxTouch1: 12,
-    maxTouch2: 8,
-    fetchImpl,
-  }).catch(() => ({ ok: false, touch1SentCount: 0, touch2SentCount: 0 }));
+  // Phase 12/15: Zero-human-intervention Touch-1, Day-4 Touch-2 & +10d Touch-3 outreach dispatch
+  const autonomousOutreach = skipAutonomousOutreach
+    ? null
+    : await runAutonomousLeadOutreachAndFollowups(supabase, {
+        dryRun,
+        referenceDate: refDate,
+        maxTouch1: 12,
+        maxTouch2: 8,
+        maxTouch3: 6,
+        fetchImpl,
+      }).catch(() => ({ ok: false, touch1SentCount: 0, touch2SentCount: 0, touch3SentCount: 0 }));
 
   try {
     const q = supabase.from('cron_health_log');
@@ -7368,6 +7702,8 @@ export async function runGrowthEventLifecycle(
             guestRecapEmailsSent,
             preAnniversaryCandidates: eligiblePreAnniversary.length,
             preAnniversaryCloneEmailsSent,
+            dormantReactivationCandidates: eligibleDormantHosts.length,
+            dormantReactivationsSent,
           },
         },
         { onConflict: 'cron_name' }
@@ -7404,7 +7740,9 @@ export async function runGrowthEventLifecycle(
     guestRecapEmailsSent,
     preAnniversaryCandidates: eligiblePreAnniversary.length,
     preAnniversaryCloneEmailsSent,
-    autonomousOutreach,
+    dormantReactivationCandidates: eligibleDormantHosts.length,
+    dormantReactivationsSent,
+    ...(autonomousOutreach ? { autonomousOutreach } : {}),
   };
 }
 
@@ -7471,7 +7809,7 @@ function appendOutreachTokenToDestination(destinationUrl, trackingToken) {
   return destPath;
 }
 
-function buildTrackedOutreachClickUrl(trackingToken, destinationUrl) {
+export function buildTrackedOutreachClickUrl(trackingToken, destinationUrl) {
   const destPath = appendOutreachTokenToDestination(destinationUrl, trackingToken);
   return `${SITE_ORIGIN}/api/growth/capture?outreach=${encodeURIComponent(
     String(trackingToken || '')
@@ -8469,6 +8807,245 @@ function buildJaqkMirrorDestinationUrl(row, org, pokerTables) {
   return `${SITE_ORIGIN}/start/poker-club?${params.toString()}`;
 }
 
+const DISQUALIFIED_NON_PROSPECT_EXACT_DOMAINS = new Set([
+  'houston.com',
+  'san.com',
+  'sanmar.com',
+  'timeout.com',
+  'wsop.com',
+  'wpt.com',
+]);
+
+function normalizeCandidateProspectDomain(rawInput) {
+  const raw = String(rawInput || '').trim().toLowerCase();
+  if (!raw) return '';
+  let host = raw;
+  if (raw.includes('@') && !raw.includes('://')) {
+    host = raw.slice(raw.lastIndexOf('@') + 1);
+  } else if (raw.includes('://')) {
+    try {
+      host = new URL(raw).hostname.toLowerCase();
+    } catch {
+      host = '';
+    }
+  } else if (raw.includes('/')) {
+    try {
+      host = new URL(`https://${raw}`).hostname.toLowerCase();
+    } catch {
+      host = raw.split('/')[0];
+    }
+  }
+  return host.replace(/\.+$/, '').replace(/^www\./, '').trim();
+}
+
+function isDisqualifiedDomainToken(domain) {
+  if (!domain || !domain.includes('.')) return false;
+  if (
+    domain.endsWith('.gov') ||
+    domain.endsWith('.mil') ||
+    /\.gov\.[a-z]{2,}$/.test(domain) ||
+    /\.mil\.[a-z]{2,}$/.test(domain)
+  ) {
+    return true;
+  }
+  for (const exact of DISQUALIFIED_NON_PROSPECT_EXACT_DOMAINS) {
+    if (domain === exact || domain.endsWith(`.${exact}`)) return true;
+  }
+  const labels = domain.split('.');
+  const tld = labels[labels.length - 1];
+  const registrableSecondLevel = labels.length >= 2 ? labels[labels.length - 2] : '';
+  if ((tld === 'com' || tld === 'org') && registrableSecondLevel.startsWith('visit')) {
+    return true;
+  }
+  if (
+    /(?:^|\.)(?:pokerstars|ggpoker|betmgm|partypoker|888poker)[a-z0-9-]*\./.test(domain) ||
+    /^(?:pokerstars|ggpoker|betmgm|partypoker|888poker)[a-z0-9-]*\./.test(domain)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isDisqualifiedProspectBeforeSend(row) {
+  if (!row || typeof row !== 'object') return false;
+  const emailDom = normalizeCandidateProspectDomain(row.prospect_email || row.prospectEmail);
+  const recipDom = normalizeCandidateProspectDomain(row.recipient_domain || row.recipientDomain);
+  const siteDom = normalizeCandidateProspectDomain(row.website_url || row.websiteUrl);
+  const candidates = [emailDom, recipDom, siteDom].filter(Boolean);
+  for (const dom of candidates) {
+    if (isDisqualifiedDomainToken(dom)) return true;
+  }
+  const dynamicCheck = pokerLeadEngine?.isDisqualifiedOutreachDomainOrOrg;
+  if (typeof dynamicCheck === 'function') {
+    const orgName = String(row.organization_name || row.organizationName || row.prospect_name || '').trim();
+    try {
+      for (const dom of candidates) {
+        if (dynamicCheck(dom, orgName)) return true;
+      }
+      if (row.website_url && dynamicCheck(row.website_url, orgName)) return true;
+      if (
+        dynamicCheck({
+          email: row.prospect_email || '',
+          domain: emailDom || recipDom || siteDom,
+          websiteUrl: row.website_url || '',
+          organizationName: orgName,
+        })
+      ) {
+        return true;
+      }
+    } catch {
+      /* dynamic helper optional guard */
+    }
+  }
+  return false;
+}
+
+export function evaluateOutreachDeliverabilityCircuitBreaker(recentRows = [], baseDailyCap = 90) {
+  const safeBaseCap = Math.max(0, Math.floor(Number(baseDailyCap) || 90));
+  const SENT_STATUSES = new Set([
+    'touch1_sent',
+    'touch2_sent',
+    'touch3_sent',
+    'clicked',
+    'replied',
+    'claimed',
+    'converted',
+    'bounced',
+    'unsubscribed',
+  ]);
+  const sentList = (Array.isArray(recentRows) ? recentRows : []).filter((r) => {
+    if (!r || typeof r !== 'object') return false;
+    if (r.touch1_sent_at != null) return true;
+    if (r.touch1_sent_at === undefined) {
+      if (r.bounced === true) return true;
+      const st = String(r.outreach_status || '').trim().toLowerCase();
+      return SENT_STATUSES.has(st);
+    }
+    return false;
+  });
+  const sent7d = sentList.length;
+  const bounced7d = sentList.filter(
+    (r) => r.bounced === true || String(r.outreach_status || '').trim().toLowerCase() === 'bounced'
+  ).length;
+  const rawRate = sent7d > 0 ? bounced7d / sent7d : 0;
+  const bounceRate = sent7d > 0 ? Number(rawRate.toFixed(4)) : 0;
+
+  if (sent7d >= 20 && rawRate >= 0.05) {
+    return {
+      state: 'paused_high_bounce',
+      effectiveDailyCap: 0,
+      sent7d,
+      bounced7d,
+      bounceRate,
+    };
+  }
+  if (sent7d >= 20 && rawRate >= 0.03) {
+    return {
+      state: 'throttled',
+      effectiveDailyCap: Math.max(10, Math.floor(safeBaseCap / 2)),
+      sent7d,
+      bounced7d,
+      bounceRate,
+    };
+  }
+  return {
+    state: 'healthy',
+    effectiveDailyCap: safeBaseCap,
+    sent7d,
+    bounced7d,
+    bounceRate,
+  };
+}
+
+export function selectOutreachSubjectVariantBandit(historyRows = [], seedKey = '') {
+  const arms = ['a', 'b', 'c'];
+  const stats = {
+    a: { wins: 0, trials: 0, score: 1 / 3 },
+    b: { wins: 0, trials: 0, score: 1 / 3 },
+    c: { wins: 0, trials: 0, score: 1 / 3 },
+  };
+  const WIN_STATUSES = new Set(['replied', 'claimed', 'converted']);
+
+  for (const r of Array.isArray(historyRows) ? historyRows : []) {
+    if (!r || typeof r !== 'object') continue;
+    const v = String(r.subject_variant ?? r.subjectVariant ?? '').trim().toLowerCase();
+    if (!arms.includes(v)) continue;
+    const st = String(r.outreach_status || '').trim().toLowerCase();
+    if ((st === 'queued' || st === 'skipped') && r.touch1_sent_at == null) continue;
+    stats[v].trials += 1;
+    const isWin =
+      Number(r.human_click_count || 0) > 0 ||
+      Boolean(r.demo_launched_at) ||
+      WIN_STATUSES.has(st);
+    if (isWin) stats[v].wins += 1;
+  }
+
+  for (const v of arms) {
+    stats[v].score = (stats[v].wins + 1) / (stats[v].trials + 3);
+  }
+
+  const digest = createHash('sha256').update(String(seedKey ?? '')).digest();
+  const hExplore = digest.readUInt32BE(0);
+  const hTie = digest.readUInt32BE(4);
+  const rot = hTie % 3;
+  const orderedArms = [arms[rot], arms[(rot + 1) % 3], arms[(rot + 2) % 3]];
+  const shouldExplore = hExplore % 4 === 0;
+
+  if (shouldExplore) {
+    let bestArm = orderedArms[0];
+    let minTrials = stats[bestArm].trials;
+    for (let i = 1; i < orderedArms.length; i += 1) {
+      const cand = orderedArms[i];
+      if (stats[cand].trials < minTrials) {
+        minTrials = stats[cand].trials;
+        bestArm = cand;
+      }
+    }
+    return bestArm;
+  }
+
+  let bestArm = orderedArms[0];
+  let maxScore = stats[bestArm].score;
+  for (let i = 1; i < orderedArms.length; i += 1) {
+    const cand = orderedArms[i];
+    if (stats[cand].score - maxScore > 1e-12) {
+      maxScore = stats[cand].score;
+      bestArm = cand;
+    }
+  }
+  return bestArm;
+}
+
+function formatSeriesKickoffWindowLabel(rawSeriesStart, referenceDate = new Date()) {
+  const clean = String(rawSeriesStart || '').trim();
+  if (!clean) return null;
+  const startMs = /^\d{4}-\d{2}-\d{2}$/.test(clean)
+    ? Date.parse(`${clean}T12:00:00Z`)
+    : Date.parse(clean);
+  if (!Number.isFinite(startMs)) return null;
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const refMs = refDate.getTime();
+  if (!Number.isFinite(refMs)) return null;
+  const daysAhead = (startMs - refMs) / (24 * 60 * 60 * 1000);
+  if (daysAhead < 0.5 || daysAhead > 75.5) return null;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(startMs));
+}
+
+function buildSelfServeClubRegisterUrl(row, org, token) {
+  const params = new URLSearchParams({ tier: 'club' });
+  if (org && org !== 'Your Poker Room') params.set('org', org.slice(0, 80));
+  if (row?.city) params.set('city', String(row.city).trim().slice(0, 50));
+  if (row?.state) params.set('state', String(row.state).trim().slice(0, 16));
+  if (row?.venue_id) params.set('venueId', String(row.venue_id));
+  if (token) params.set('outreach', token);
+  return `${SITE_ORIGIN}/commander/register?${params.toString()}`;
+}
+
 export function buildAutonomousProspectOutreachEmail(
   row,
   {
@@ -8480,6 +9057,10 @@ export function buildAutonomousProspectOutreachEmail(
     pokerTables = null,
     localPlayerDemandCount = null,
     demoSurfacesExplored = null,
+    subjectVariant = null,
+    seriesStartDate = null,
+    referredByEmail = null,
+    referenceDate = null,
   } = {}
 ) {
   const effectiveTouch = touchNumber ?? row?.touchNumber ?? 1;
@@ -8538,6 +9119,36 @@ export function buildAutonomousProspectOutreachEmail(
       row?.demoUrl ||
       `${SITE_ORIGIN}/commander/demo`
   );
+  const selfServeRegisterUrl = buildSelfServeClubRegisterUrl(row, org, token);
+
+  const rawVariantInput =
+    (typeof subjectVariant === 'object' ? subjectVariant?.variant : subjectVariant) ??
+    row?.subject_variant ??
+    row?.subjectVariant ??
+    meta.subjectVariant ??
+    null;
+  const resolvedSubjectVariant = ['a', 'b', 'c'].includes(
+    String(rawVariantInput || '').trim().toLowerCase()
+  )
+    ? String(rawVariantInput).trim().toLowerCase()
+    : null;
+  const rawSeriesStart =
+    seriesStartDate ??
+    row?.seriesStartDate ??
+    meta.seriesStartDate ??
+    meta.start_date ??
+    null;
+  const formattedKickoffDate = formatSeriesKickoffWindowLabel(
+    rawSeriesStart,
+    referenceDate || new Date()
+  );
+  const rawReferredBy = sanitizeDashes(
+    String(referredByEmail ?? row?.referredByEmail ?? meta.referredByEmail ?? '')
+      .trim()
+      .toLowerCase()
+  );
+  const cleanReferredByEmail =
+    rawReferredBy && rawReferredBy.includes('@') ? rawReferredBy : null;
 
   let subject = '';
   let introLine = '';
@@ -8545,7 +9156,19 @@ export function buildAutonomousProspectOutreachEmail(
   let primaryCtaLabel = '';
   let primaryActionUrl = liveDemoClickUrl;
 
-  if (effectiveTouch === 'post_demo_followup' || effectiveTouch === 'demo_followup') {
+  if (effectiveTouch === 3) {
+    primaryActionUrl = liveDemoClickUrl;
+    primaryCtaLabel = `Open 24/7 Live Club JAQK Sample Floor For ${org}`;
+    subject = sanitizeDashes(
+      `Closing the loop for ${org}${locationLabel ? ` (${locationLabel})` : ''} - live floor sample`
+    );
+    const localActivityClause =
+      effDemandCount >= 3
+        ? `We currently have ${effDemandCount} local Smarter.Poker players around ${demandAreaLabel} checking room schedules, blind structures, and live waitlists.`
+        : `Local players${locationLabel ? ` around ${locationLabel}` : ''} use Smarter.Poker to check daily tournament structures, blind clocks, and live room waitlists before heading out.`;
+    introLine = `Sending one brief, zero-pressure final note so I never clutter your inbox at ${org}. ${localActivityClause}`;
+    valueLine = `Whenever the timing makes sense, our 24/7 interactive Club JAQK floor sample (live waitlist desk, Smart TV tournament clock, and cashier with zero login wall) stays open below, or you can activate a self-serve room account anytime.`;
+  } else if (effectiveTouch === 'post_demo_followup' || effectiveTouch === 'demo_followup') {
     const exploredLabels = formatExploredDemoSurfacesList(
       demoSurfacesExplored ?? row?.demo_surfaces_explored ?? row?.demoSurfacesExplored
     );
@@ -8688,13 +9311,57 @@ export function buildAutonomousProspectOutreachEmail(
     }
   }
 
+  if (effectiveTouch === 1 && resolvedSubjectVariant) {
+    if (resolvedSubjectVariant === 'a') {
+      subject = sanitizeDashes(
+        `${org}${locationLabel ? ` (${locationLabel})` : ''} - 24/7 live waitlist desk & Smart TV floor clock sample`
+      );
+    } else if (resolvedSubjectVariant === 'b') {
+      const demandOrTourney = effTournament
+        ? `${effTournament} & local player demand`
+        : effDemandCount >= 3
+          ? `${effDemandCount} local players checking schedules & waitlists`
+          : 'tournament schedules & local player demand';
+      subject = sanitizeDashes(
+        `${org}${locationLabel ? ` (${locationLabel})` : ''} - ${demandOrTourney}`
+      );
+    } else if (resolvedSubjectVariant === 'c') {
+      subject = sanitizeDashes(
+        `Quick question for ${org}${locationLabel ? ` (${locationLabel})` : ''}`
+      );
+    }
+  }
+
+  if (effectiveTouch === 1 && formattedKickoffDate) {
+    const lowerRest = /^I\b/.test(introLine)
+      ? introLine
+      : `${introLine.charAt(0).toLowerCase()}${introLine.slice(1)}`;
+    introLine = sanitizeDashes(
+      `Ahead of your upcoming kickoff on ${formattedKickoffDate}, ${lowerRest}`
+    );
+  }
+  if (effectiveTouch === 1 && cleanReferredByEmail) {
+    const lowerRest = /^I\b/.test(introLine)
+      ? introLine
+      : `${introLine.charAt(0).toLowerCase()}${introLine.slice(1)}`;
+    introLine = sanitizeDashes(
+      `Following up at ${cleanReferredByEmail}'s suggestion, ${lowerRest}`
+    );
+  }
+
+  const closingLine =
+    effectiveTouch === 3
+      ? 'No need to reply if now is not the right time - wishing your floor team and players great action ahead.'
+      : 'If you want us to pre-load your blind structure or room schedule, just reply to this email and I will take care of it personally.';
+
   const html = [
     '<div style="color:#111827;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;max-width:580px;margin:0 auto;padding:16px 12px;">',
     `<p style="margin:0 0 14px;">Hi ${escapeHtml(org)} Team,</p>`,
     `<p style="margin:0 0 14px;">${escapeHtml(introLine)}</p>`,
     `<p style="margin:0 0 16px;">${escapeHtml(valueLine)}</p>`,
-    `<p style="margin:0 0 16px;"><a href="${escapeHtml(primaryActionUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">${escapeHtml(primaryCtaLabel)}</a></p>`,
-    '<p style="margin:0 0 16px;">If you want us to pre-load your blind structure or room schedule, just reply to this email and I will take care of it personally.</p>',
+    `<p style="margin:0 0 10px;"><a href="${escapeHtml(primaryActionUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">${escapeHtml(primaryCtaLabel)}</a></p>`,
+    `<p style="margin:0 0 16px;font-size:14px;color:#374151;">Ready to set up your own room directly? <a href="${escapeHtml(selfServeRegisterUrl)}" style="color:#1d4ed8;text-decoration:underline;">Start Self-Serve Club Setup</a></p>`,
+    `<p style="margin:0 0 16px;">${escapeHtml(closingLine)}</p>`,
     '<p style="margin:0 0 22px;">Best,<br>Dan<br>Founder, Smarter.Poker</p>',
     '<p style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px;margin:18px 0 0;">',
     `Sent to public organizer contact ${escapeHtml(prospectEmail)}. <a href="${escapeHtml(effectiveUnsubUrl)}" style="color:#4b5563;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
@@ -8710,8 +9377,9 @@ export function buildAutonomousProspectOutreachEmail(
     stripHtmlToPlainText(valueLine),
     '',
     `${stripHtmlToPlainText(primaryCtaLabel)}: ${primaryActionUrl}`,
+    `Start Self-Serve Club Setup: ${selfServeRegisterUrl}`,
     '',
-    'If you want us to pre-load your blind structure or room schedule, just reply to this email and I will take care of it personally.',
+    closingLine,
     '',
     'Best,',
     'Dan',
@@ -8721,7 +9389,16 @@ export function buildAutonomousProspectOutreachEmail(
     FOOTER_POSTAL_LINE,
   ].join('\n');
 
-  return { subject, html, text, segment, primaryActionUrl, liveDemoClickUrl };
+  return {
+    subject,
+    html,
+    text,
+    segment,
+    primaryActionUrl,
+    liveDemoClickUrl,
+    selfServeRegisterUrl,
+    subjectVariant: resolvedSubjectVariant,
+  };
 }
 
 export const buildAutonomousOutreachEmail = buildAutonomousProspectOutreachEmail;
@@ -8730,7 +9407,7 @@ export const buildAutonomousOutreachEmailContent = buildAutonomousProspectOutrea
 /**
  * A lead the website crawler created. Nobody at that business signed up, so the
  * "finish your setup" recovery and Day 2 / Day 7 nurture emails are untrue for
- * them, and would lift the two email maximum of cold outreach to five.
+ * them, and would lift the cold outreach ceiling.
  */
 export function isScrapedColdLead(row) {
   return row?.tool_config?.autoScraped === true;
@@ -8740,7 +9417,7 @@ export function isScrapedColdLead(row) {
  * Opt-out answer for cold outreach only: true (opted out), false (not opted
  * out) or null (could not be read). Callers must not send on null.
  */
-async function readColdOutreachOptOut(supabase, email, phoneE164) {
+export async function readColdOutreachOptOut(supabase, email, phoneE164) {
   const lookups = [
     supabase
       .from('growth_suppressions')
@@ -8813,6 +9490,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     referenceDate = new Date(),
     maxTouch1 = 15,
     maxTouch2 = 8,
+    maxTouch3 = 6,
     maxDemoFollowups = 8,
     fetchImpl = globalThis.fetch,
     verifyMxImpl = null,
@@ -8825,6 +9503,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       error: 'Database Service Unavailable',
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
@@ -8834,6 +9513,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       pausedByEnv: true,
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
@@ -8842,8 +9522,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const nowMs = refDate.getTime();
   const nowIso = refDate.toISOString();
   const since24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+  const since7dIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
   const demoCutoffIso = since24hIso;
   const nextFollowupIso = new Date(nowMs + 4 * 24 * 60 * 60 * 1000).toISOString();
+  const nextTouch3Iso = new Date(nowMs + 10 * 24 * 60 * 60 * 1000).toISOString();
   const effectiveBypassWindow = Boolean(force || bypassWindow);
 
   // Broad outer window (07:00-22:00 CT, or any US outreach timezone currently 09:00-19:59 local)
@@ -8864,6 +9546,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       heldQuietHours: true,
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
@@ -8880,11 +9563,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
       circuitBreaker: breaker,
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
 
-  const maxDailySends = Math.max(
+  const baseDailyCap = Math.max(
     10,
     Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90)
   );
@@ -8911,69 +9595,118 @@ export async function runAutonomousLeadOutreachAndFollowups(
     }
   };
 
-  const t1ColsP14 =
-    'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, series_id, social_lead_id, captured_lead_id, city, state, prospect_timezone, prebuilt_asset_url, demo_url, outreach_status, touch_count, website_url, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata';
+  const t1ColsP15 =
+    'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, series_id, social_lead_id, captured_lead_id, city, state, prospect_timezone, prebuilt_asset_url, demo_url, outreach_status, touch_count, subject_variant, website_url, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata';
   const t1ColsP13 =
     'id, dedupe_key, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, venue_id, series_id, social_lead_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, website_url, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata';
-  const t2ColsP14 = `${t1ColsP14}, first_clicked_at, replied_at, next_touch_after`;
+  const t2ColsP15 = `${t1ColsP15}, first_clicked_at, replied_at, next_touch_after`;
   const t2ColsP13 = `${t1ColsP13}, first_clicked_at, replied_at, next_touch_after`;
-  const demoColsP14 = `${t1ColsP14}, demo_launched_at, demo_followup_sent_at, custom_mirror_requested_at, demo_surfaces_explored`;
+  const t3ColsP15 = `${t2ColsP15}, demo_launched_at, touch3_sent_at`;
+  const demoColsP14 = `${t1ColsP15}, demo_launched_at, demo_followup_sent_at, custom_mirror_requested_at, demo_surfaces_explored`;
 
-  const [touch1Res, touch2Res, demoFollowupRes, recentT1Res, recentT2Res, recentDemoRes] =
-    await Promise.all([
-      selectQueueWithFallback(t1ColsP14, t1ColsP13, (q) =>
-        q
-          .eq('outreach_status', 'queued')
-          .eq('touch_count', 0)
-          .order('created_at', { ascending: true })
-          .limit(Math.max(1, Math.min(40, (Number(maxTouch1) || 15) * 2)))
-      ),
-      selectQueueWithFallback(t2ColsP14, t2ColsP13, (q) =>
-        q
-          .eq('outreach_status', 'touch1_sent')
-          .eq('touch_count', 1)
+  const [
+    touch1Res,
+    touch2Res,
+    touch3Res,
+    demoFollowupRes,
+    recentT1Res,
+    recentT2Res,
+    recentT3Res,
+    recentDemoRes,
+    trailing7dRes,
+  ] = await Promise.all([
+    selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
+      q
+        .eq('outreach_status', 'queued')
+        .eq('touch_count', 0)
+        .order('created_at', { ascending: true })
+        .limit(Math.max(1, Math.min(40, (Number(maxTouch1) || 15) * 2)))
+    ),
+    selectQueueWithFallback(t2ColsP15, t2ColsP13, (q) =>
+      q
+        .eq('outreach_status', 'touch1_sent')
+        .eq('touch_count', 1)
+        .is('first_clicked_at', null)
+        .is('replied_at', null)
+        .lte('next_touch_after', nowIso)
+        .order('next_touch_after', { ascending: true })
+        .limit(Math.max(1, Math.min(30, (Number(maxTouch2) || 8) * 2)))
+    ),
+    selectQueueWithFallback(
+      t3ColsP15,
+      t2ColsP13,
+      (q) => {
+        let next = q
+          .eq('outreach_status', 'touch2_sent')
+          .eq('touch_count', 2)
           .is('first_clicked_at', null)
-          .is('replied_at', null)
-          .lte('next_touch_after', nowIso)
-          .order('next_touch_after', { ascending: true })
-          .limit(Math.max(1, Math.min(30, (Number(maxTouch2) || 8) * 2)))
-      ),
-      selectQueueWithFallback(demoColsP14, null, (q) => {
-        let next = q;
-        if (typeof next?.not === 'function') next = next.not('demo_launched_at', 'is', null);
-        if (typeof next?.is === 'function') {
-          next = next.is('demo_followup_sent_at', null).is('custom_mirror_requested_at', null);
-        }
-        if (typeof next?.lte === 'function') next = next.lte('demo_launched_at', demoCutoffIso);
+          .is('replied_at', null);
+        if (typeof next?.lte === 'function') next = next.lte('next_touch_after', nowIso);
         if (typeof next?.order === 'function') {
-          next = next.order('demo_launched_at', { ascending: true });
+          next = next.order('next_touch_after', { ascending: true });
         }
         return typeof next?.limit === 'function'
-          ? next.limit(Math.max(1, Math.min(20, (Number(maxDemoFollowups) || 8) * 2)))
+          ? next.limit(Math.max(1, Math.min(20, (Number(maxTouch3) || 6) * 2)))
           : next;
-      }),
-      Promise.resolve(
-        supabase
-          .from('growth_auto_outreach_queue')
-          .select('id, prospect_email, recipient_domain, touch1_sent_at')
-          .gte('touch1_sent_at', since24hIso)
-          .limit(250)
-      ).catch(() => ({ data: [], error: null })),
-      Promise.resolve(
-        supabase
-          .from('growth_auto_outreach_queue')
-          .select('id, prospect_email, recipient_domain, touch2_sent_at')
-          .gte('touch2_sent_at', since24hIso)
-          .limit(250)
-      ).catch(() => ({ data: [], error: null })),
-      Promise.resolve(
-        supabase
-          .from('growth_auto_outreach_queue')
-          .select('id, prospect_email, recipient_domain, demo_followup_sent_at')
-          .gte('demo_followup_sent_at', since24hIso)
-          .limit(150)
-      ).catch(() => ({ data: [], error: null })),
-    ]);
+      }
+    ),
+    selectQueueWithFallback(demoColsP14, null, (q) => {
+      let next = q;
+      if (typeof next?.not === 'function') next = next.not('demo_launched_at', 'is', null);
+      if (typeof next?.is === 'function') {
+        next = next.is('demo_followup_sent_at', null).is('custom_mirror_requested_at', null);
+      }
+      if (typeof next?.lte === 'function') next = next.lte('demo_launched_at', demoCutoffIso);
+      if (typeof next?.order === 'function') {
+        next = next.order('demo_launched_at', { ascending: true });
+      }
+      return typeof next?.limit === 'function'
+        ? next.limit(Math.max(1, Math.min(20, (Number(maxDemoFollowups) || 8) * 2)))
+        : next;
+    }),
+    Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, prospect_email, recipient_domain, touch1_sent_at')
+        .gte('touch1_sent_at', since24hIso)
+        .limit(250)
+    ).catch(() => ({ data: [], error: null })),
+    Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, prospect_email, recipient_domain, touch2_sent_at')
+        .gte('touch2_sent_at', since24hIso)
+        .limit(250)
+    ).catch(() => ({ data: [], error: null })),
+    Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, prospect_email, recipient_domain, touch3_sent_at')
+        .gte('touch3_sent_at', since24hIso)
+        .limit(150)
+    ).catch(() => ({ data: [], error: null })),
+    Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, prospect_email, recipient_domain, demo_followup_sent_at')
+        .gte('demo_followup_sent_at', since24hIso)
+        .limit(150)
+    ).catch(() => ({ data: [], error: null })),
+    selectQueueWithFallback(
+      'id, outreach_status, touch1_sent_at, subject_variant, human_click_count, demo_launched_at',
+      'id, outreach_status, touch1_sent_at, human_click_count, demo_launched_at',
+      (q) => q.gte('touch1_sent_at', since7dIso).limit(500)
+    ),
+  ]);
+
+  const trailing7dRows = (Array.isArray(trailing7dRes?.data) ? trailing7dRes.data : []).filter(
+    (r) => r?.touch1_sent_at != null && String(r.touch1_sent_at) >= since7dIso
+  );
+  const deliverabilityCircuit = evaluateOutreachDeliverabilityCircuitBreaker(
+    trailing7dRows,
+    baseDailyCap
+  );
+  const maxDailySends = deliverabilityCircuit.effectiveDailyCap;
 
   const TERMINAL_DEMO_STATUSES = new Set([
     'replied',
@@ -8994,6 +9727,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
       if (Number.isFinite(dueMs) && dueMs > nowMs) return false;
     }
     return true;
+  });
+  const rawTouch3Candidates = (Array.isArray(touch3Res?.data) ? touch3Res.data : []).filter((r) => {
+    if (!r || r.outreach_status !== 'touch2_sent' || Number(r.touch_count) !== 2) return false;
+    if (r.first_clicked_at || r.replied_at || r.demo_launched_at || r.touch3_sent_at) return false;
+    if (!r.next_touch_after) return false;
+    const dueMs = Date.parse(String(r.next_touch_after));
+    return Number.isFinite(dueMs) && dueMs <= nowMs;
   });
   const rawDemoFollowupCandidates = (
     Array.isArray(demoFollowupRes?.data) ? demoFollowupRes.data : []
@@ -9036,6 +9776,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
     rawTouch2Candidates,
     Math.max(1, Math.min(20, Number(maxTouch2) || 8))
   );
+  const touch3Candidates = filterAndPrioritizeByProspectClock(
+    rawTouch3Candidates,
+    Math.max(1, Math.min(6, Number(maxTouch3) || 6))
+  );
   const demoFollowupCandidates = filterAndPrioritizeByProspectClock(
     rawDemoFollowupCandidates,
     Math.max(1, Math.min(15, Number(maxDemoFollowups) || 8))
@@ -9047,16 +9791,23 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const sentTouch2Last24h = (Array.isArray(recentT2Res?.data) ? recentT2Res.data : []).filter(
     (r) => r?.touch2_sent_at && String(r.touch2_sent_at) >= since24hIso
   );
+  const sentTouch3Last24h = (Array.isArray(recentT3Res?.data) ? recentT3Res.data : []).filter(
+    (r) => r?.touch3_sent_at && String(r.touch3_sent_at) >= since24hIso
+  );
   const sentDemoFollowupLast24h = (
     Array.isArray(recentDemoRes?.data) ? recentDemoRes.data : []
   ).filter((r) => r?.demo_followup_sent_at && String(r.demo_followup_sent_at) >= since24hIso);
 
   let dailySentCount =
-    sentTouch1Last24h.length + sentTouch2Last24h.length + sentDemoFollowupLast24h.length;
+    sentTouch1Last24h.length +
+    sentTouch2Last24h.length +
+    sentTouch3Last24h.length +
+    sentDemoFollowupLast24h.length;
   const recentCorporateDomains = new Set();
   for (const recentRow of [
     ...sentTouch1Last24h,
     ...sentTouch2Last24h,
+    ...sentTouch3Last24h,
     ...sentDemoFollowupLast24h,
   ]) {
     const dom = extractRecipientDomainFromRow(
@@ -9074,12 +9825,31 @@ export async function runAutonomousLeadOutreachAndFollowups(
       dryRun: true,
       maxDailySends,
       dailySentCount,
+      deliverabilityCircuit,
       deferredTimezoneWindowCount,
       touch1QueuedCandidates: touch1Candidates.length,
       touch2DueCandidates: touch2Candidates.length,
+      touch3DueCandidates: touch3Candidates.length,
       demoFollowupDueCandidates: demoFollowupCandidates.length,
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
+      demoFollowupSentCount: 0,
+    };
+  }
+
+  if (deliverabilityCircuit.state === 'paused_high_bounce' || maxDailySends <= 0) {
+    return {
+      ok: true,
+      dryRun: false,
+      pausedByCircuitBreaker: true,
+      deliverabilityCircuit,
+      maxDailySends: 0,
+      dailySentCount,
+      deferredTimezoneWindowCount,
+      touch1SentCount: 0,
+      touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
@@ -9089,11 +9859,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
       ok: true,
       dryRun: false,
       dailyCapReached: true,
+      deliverabilityCircuit,
       maxDailySends,
       dailySentCount,
       deferredTimezoneWindowCount,
       touch1SentCount: 0,
       touch2SentCount: 0,
+      touch3SentCount: 0,
       demoFollowupSentCount: 0,
     };
   }
@@ -9101,12 +9873,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
   // Batch-load venue tournaments/stakes (#8) and metro player-demand proof (#13) only when candidates carry venue_id or city/state
   const candidateVenueIds = [
     ...new Set(
-      [...touch1Candidates, ...demoFollowupCandidates]
+      [...touch1Candidates, ...touch3Candidates, ...demoFollowupCandidates]
         .map((r) => Number(r?.venue_id))
         .filter((n) => Number.isInteger(n) && n > 0)
     ),
   ].slice(0, 50);
-  const candidateDemandLocs = touch1Candidates.filter(
+  const candidateDemandLocs = [...touch1Candidates, ...touch3Candidates].filter(
     (r) =>
       (r?.city || r?.state) &&
       ['poker_clubs', 'bar_leagues', 'casino_vendors'].includes(
@@ -9136,8 +9908,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   let touch1SentCount = 0;
   let touch2SentCount = 0;
+  let touch3SentCount = 0;
   let demoFollowupSentCount = 0;
   let skippedSuppressedCount = 0;
+  let skippedDisqualifiedCount = 0;
   let skippedMxInvalidCount = 0;
   let pacedDomainDeferredCount = 0;
   let optOutUnreadableCount = 0;
@@ -9149,6 +9923,24 @@ export async function runAutonomousLeadOutreachAndFollowups(
       if (dailySentCount >= maxDailySends) break;
 
       let cleanEmail = String(row?.prospect_email || '').trim().toLowerCase();
+      if (row?.id && isDisqualifiedProspectBeforeSend({ ...row, prospect_email: cleanEmail })) {
+        await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: 'skipped',
+              next_touch_after: null,
+              last_error: 'disqualified_non_prospect_domain',
+              updated_at: nowIso,
+            })
+            .eq('id', row.id)
+            .select('id')
+        ).catch(() => null);
+        skippedSuppressedCount += 1;
+        skippedDisqualifiedCount += 1;
+        continue;
+      }
+
       if (
         !row?.id ||
         !cleanEmail ||
@@ -9372,9 +10164,17 @@ export async function runAutonomousLeadOutreachAndFollowups(
           ? venuePersonalizationMap.get(row.venue_id) || null
           : null;
       const localDemand =
-        touchNumber === 1 && metroDemandMap && typeof metroDemandMap.resolveCount === 'function'
+        (touchNumber === 1 || touchNumber === 3) &&
+        metroDemandMap &&
+        typeof metroDemandMap.resolveCount === 'function'
           ? metroDemandMap.resolveCount(row.city, row.state)
           : 0;
+
+      const chosenSubjectVariant =
+        touchNumber === 1
+          ? row.subject_variant ||
+            selectOutreachSubjectVariantBandit(trailing7dRows, `${row.id}:${cleanEmail}`)
+          : null;
 
       const unsubUrl = buildGrowthUnsubscribeUrl(`email:${cleanEmail}`, `email:${cleanEmail}`);
       let content = null;
@@ -9412,6 +10212,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
             pokerTables: venuePers?.pokerTables ?? row?.metadata?.pokerTables ?? null,
             localPlayerDemandCount: localDemand >= 3 ? localDemand : 0,
             demoSurfacesExplored: row.demo_surfaces_explored || [],
+            subjectVariant: chosenSubjectVariant,
+            referenceDate: refDate,
           }
         );
       }
@@ -9462,25 +10264,49 @@ export async function runAutonomousLeadOutreachAndFollowups(
             touch: 'post_demo_followup',
           });
         } else {
-          const nextStatus = touchNumber === 1 ? 'touch1_sent' : 'touch2_sent';
-          await Promise.resolve(
+          const nextStatus =
+            touchNumber === 1
+              ? 'touch1_sent'
+              : touchNumber === 2
+                ? 'touch2_sent'
+                : 'touch3_sent';
+          const baseQueuePatch = {
+            outreach_status: nextStatus,
+            touch_count: touchNumber,
+            ...(recipientDomain ? { recipient_domain: recipientDomain } : {}),
+            ...(mxVerifiedStamp ? { mx_verified_at: mxVerifiedStamp } : {}),
+            ...(touchNumber === 1
+              ? { touch1_sent_at: nowIso, next_touch_after: nextFollowupIso }
+              : touchNumber === 2
+                ? { touch2_sent_at: nowIso, next_touch_after: nextTouch3Iso }
+                : { next_touch_after: null }),
+            resend_message_id: mailRes.id || null,
+            last_error: null,
+            updated_at: nowIso,
+          };
+          const extendedQueuePatch = {
+            ...baseQueuePatch,
+            ...(touchNumber === 1 && chosenSubjectVariant
+              ? { subject_variant: chosenSubjectVariant }
+              : {}),
+            ...(touchNumber === 3 ? { touch3_sent_at: nowIso } : {}),
+          };
+          const updPrimary = await Promise.resolve(
             supabase
               .from('growth_auto_outreach_queue')
-              .update({
-                outreach_status: nextStatus,
-                touch_count: touchNumber,
-                ...(recipientDomain ? { recipient_domain: recipientDomain } : {}),
-                ...(mxVerifiedStamp ? { mx_verified_at: mxVerifiedStamp } : {}),
-                ...(touchNumber === 1
-                  ? { touch1_sent_at: nowIso, next_touch_after: nextFollowupIso }
-                  : { touch2_sent_at: nowIso, next_touch_after: null }),
-                resend_message_id: mailRes.id || null,
-                last_error: null,
-                updated_at: nowIso,
-              })
+              .update(extendedQueuePatch)
               .eq('id', row.id)
               .select('id')
-          ).catch(() => null);
+          ).catch((e) => ({ error: e }));
+          if (updPrimary?.error) {
+            await Promise.resolve(
+              supabase
+                .from('growth_auto_outreach_queue')
+                .update(baseQueuePatch)
+                .eq('id', row.id)
+                .select('id')
+            ).catch(() => null);
+          }
 
           if (touchNumber === 1) {
             touch1SentCount += 1;
@@ -9490,6 +10316,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
               organizationName: row.organization_name,
               vertical: row.vertical,
               segment: content.segment,
+              subjectVariant: chosenSubjectVariant,
               touch: 1,
             });
             if (row.social_lead_id) {
@@ -9516,7 +10343,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
                   .select('id')
               ).catch(() => null);
             }
-          } else {
+          } else if (touchNumber === 2) {
             touch2SentCount += 1;
             sentEmails.push({
               queueId: row.id,
@@ -9525,6 +10352,16 @@ export async function runAutonomousLeadOutreachAndFollowups(
               vertical: row.vertical,
               segment: content.segment,
               touch: 2,
+            });
+          } else {
+            touch3SentCount += 1;
+            sentEmails.push({
+              queueId: row.id,
+              email: cleanEmail,
+              organizationName: row.organization_name,
+              vertical: row.vertical,
+              segment: content.segment,
+              touch: 3,
             });
           }
         }
@@ -9560,6 +10397,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   await dispatchBatch(demoFollowupCandidates, 'post_demo_followup', null);
   await dispatchBatch(touch1Candidates, 1, 'queued');
   await dispatchBatch(touch2Candidates, 2, 'touch1_sent');
+  await dispatchBatch(touch3Candidates, 3, 'touch2_sent');
 
   return {
     ok: true,
@@ -9567,14 +10405,18 @@ export async function runAutonomousLeadOutreachAndFollowups(
     dryRun: false,
     maxDailySends,
     dailySentCount,
+    deliverabilityCircuit,
     deferredTimezoneWindowCount,
     touch1CandidatesCount: touch1Candidates.length,
     touch2CandidatesCount: touch2Candidates.length,
+    touch3CandidatesCount: touch3Candidates.length,
     demoFollowupCandidatesCount: demoFollowupCandidates.length,
     touch1SentCount,
     touch2SentCount,
+    touch3SentCount,
     demoFollowupSentCount,
     skippedSuppressedCount,
+    skippedDisqualifiedCount,
     skippedMxInvalidCount,
     pacedDomainDeferredCount,
     optOutUnreadableCount,
