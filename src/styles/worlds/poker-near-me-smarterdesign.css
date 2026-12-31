@@ -1457,3 +1457,4 @@ body.world-poker-near-me nav.pnm-sub-tabs.pnm-sub-tabs > .pnm-sub-tab.pnm-sub-ta
     display: none !important;
   }
 }
+body.world-poker-near-me .more-tool-card .more-tool-arrow { transform: rotate(180deg); }
