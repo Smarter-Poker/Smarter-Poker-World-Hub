@@ -323,8 +323,13 @@ test('a waiting daily reward is claimed on the Poker Arena page', async ({ page 
   });
   await page.goto('/hub/club-arena/bonuses');
   const claim = page.getByRole('button', { name: 'Claim Today\u2019s Reward' }).first();
+  // The welcome screen is on each new browser. It is answered as in the Promotions and VIP menu checks.
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Enter Poker Arena' }), async enter => {
+    await page.getByRole('checkbox', { name: 'I Understand And Agree To These Terms' }).click();
+    await enter.click();
+  });
   await expect(claim).toBeEnabled({ timeout: 45_000 });
-  await claim.scrollIntoViewIfNeeded();
+  await claim.click({ trial: true });
   await page.screenshot({ path: info.outputPath('arena-reward.png') });
   await claim.click();
   await expect(page.getByRole('button', { name: /^Claimed/ }).first()).toBeVisible();
