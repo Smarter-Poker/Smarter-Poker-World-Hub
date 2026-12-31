@@ -7,7 +7,8 @@ import PaidHistory from './PaidHistory';
 // admin is reading gets a Balance Board / Outstanding toggle; tapping a club
 // on the board opens Outstanding narrowed to that club so it can be marked
 // paid there. Paid History sits under both views in every workspace.
-export default function InvoicesFolder({ clubId, clubName = '', userId = null, theme: C }) {
+// onInboxChanged reloads the inbox, which owns the red count on the Invoices tab.
+export default function InvoicesFolder({ clubId, clubName = '', userId = null, theme: C, onInboxChanged = null }) {
     const [isUnion, setIsUnion] = useState(false);
     const [boardAllowed, setBoardAllowed] = useState(true);
     const [view, setView] = useState('outstanding');
@@ -42,8 +43,9 @@ export default function InvoicesFolder({ clubId, clubName = '', userId = null, t
         <div hidden={shown !== 'outstanding'}>
             <OutstandingInvoices clubId={clubId} clubName={clubName} userId={userId} theme={C} onLoaded={onLoaded}
                 clubFilter={board ? clubFilter : null} onClearFilter={() => setClubFilter(null)}
-                onChanged={() => setRevision(n => n + 1)} refreshSignal={outstandingSignal} />
+                onChanged={() => { setRevision(n => n + 1); onInboxChanged?.(); }}
+                onRefresh={() => { setRevision(n => n + 1); onInboxChanged?.(); }} refreshSignal={outstandingSignal} />
         </div>
-        <PaidHistory clubId={clubId} theme={C} refreshSignal={revision} onChanged={() => { setRevision(n => n + 1); setOutstandingSignal(n => n + 1); }} />
+        <PaidHistory clubId={clubId} theme={C} refreshSignal={revision} onChanged={() => { setRevision(n => n + 1); setOutstandingSignal(n => n + 1); onInboxChanged?.(); }} />
     </div>;
 }

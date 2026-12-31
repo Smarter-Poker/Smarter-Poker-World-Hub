@@ -3890,7 +3890,8 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C}
+                        onInboxChanged={() => { loadConversationsRef.current?.(user.id, { invalidate: true }); refreshUnread?.(); }} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {depositInbox.filtered ? (
