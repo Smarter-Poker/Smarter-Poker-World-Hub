@@ -89,7 +89,8 @@ const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export async function decideLetters(db, { decision, ids, subject, text, words }, actor, now = new Date()) {
   const wanted = Array.isArray(ids) ? [...new Set(ids)].filter((id) => UUID.test(id)) : [];
   if (!UUID.test(actor || '') || !['approve', 'reject'].includes(decision) || !wanted.length || wanted.length > 200) return { ok: false, error: 'Choose At Least One Business.' };
-  const { data, error } = await db.from(TABLE).select(COLUMNS).in('id', wanted).limit(200); // in-list: at most 200 ids above
+  // in-list: at most 200 ids, checked on the line above
+  const { data, error } = await db.from(TABLE).select(COLUMNS).in('id', wanted).limit(200);
   if (error || !Array.isArray(data)) throw new Error(error?.message || 'Email drafts could not be read');
   const at = now.toISOString();
   const done = []; const refused = [];
