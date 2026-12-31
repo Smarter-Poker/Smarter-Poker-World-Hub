@@ -5,25 +5,28 @@
 // hours after it should have ended, including one nobody started. So:
 //   ran       - completed, and either a player was checked in or a table was started;
 //   cancelled - its date passed with the host's cancellation on it;
-//   unknown   - completed by the clock with no sign either way. Not counted at all.
-// A host with fewer than RELIABILITY_MINIMUM counted games shows nothing: no chip,
-// no "new host" mark, no zero.
+//   unknown   - completed by the clock with no sign either way. Never in the figure.
+// Cancellations always leave a record and played games only do when the host uses
+// check-in, so a count that ignored the unknowns judged a host who does not use it
+// on cancellations alone ("Ran 0 Of 6", 2026-12-30). A host therefore shows nothing
+// (no chip, no "new host" mark, no zero) until RELIABILITY_MINIMUM games are proven
+// played and at most one is unknown for every UNKNOWN_SHARE proven.
 import { fetchAllHomeGameDirectoryRows } from './geoDirectoryServer.mjs';
 
 export const RELIABILITY_MINIMUM = 5;
 export const RELIABILITY_WINDOW_DAYS = 365;
+const UNKNOWN_SHARE = 5;
 const DAY = 86400000;
 const BATCH = 100;
 
-export function reliabilitySummary(ran, cancelled) {
-  if (!Number.isInteger(ran) || !Number.isInteger(cancelled) || ran < 0 || cancelled < 0) return null;
-  const scheduled = ran + cancelled;
-  return scheduled >= RELIABILITY_MINIMUM ? { ran, scheduled } : null;
+export function reliabilitySummary(ran, cancelled, unknown) {
+  if (![ran, cancelled, unknown].every((count) => Number.isInteger(count) && count >= 0)) return null;
+  return ran >= RELIABILITY_MINIMUM && unknown * UNKNOWN_SHARE <= ran ? { ran, scheduled: ran + cancelled } : null;
 }
 
 export function reliabilityLabel(summary) {
   const valid = Number.isInteger(summary?.ran) && Number.isInteger(summary?.scheduled)
-    && summary.ran >= 0 && summary.ran <= summary.scheduled && summary.scheduled >= RELIABILITY_MINIMUM;
+    && summary.ran >= RELIABILITY_MINIMUM && summary.ran <= summary.scheduled;
   return valid ? `Ran ${summary.ran} Of ${summary.scheduled} Scheduled Games` : '';
 }
 
@@ -69,8 +72,9 @@ export async function readHostReliability(db, groupIds, now = Date.now()) {
   const out = new Map();
   for (const id of total.keys()) {
     const mine = counted.filter((game) => String(game.group_id) === id);
-    const summary = reliabilitySummary(mine.filter((game) => played.has(game.id)).length,
-      mine.filter((game) => game.status === 'cancelled').length);
+    const ran = mine.filter((game) => played.has(game.id)).length;
+    const cancelled = mine.filter((game) => game.status === 'cancelled').length;
+    const summary = reliabilitySummary(ran, cancelled, mine.length - ran - cancelled);
     if (summary) out.set(id, summary);
   }
   return out;
