@@ -2935,6 +2935,7 @@ export default function DailyTournaments() {
                         padding-top: 12px;
                     }
                     .card-link {
+                        font-family: inherit;
                         flex: 1;
                         display: block;
                         text-align: center;
