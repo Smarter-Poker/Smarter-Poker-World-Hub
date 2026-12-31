@@ -4,7 +4,7 @@
  * Calculate which hands to stack off with at different SPR levels.
  * Shows commitment thresholds and hand categories.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 const SPR_RANGES = [
   {

@@ -16,7 +16,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import React, { useState, useMemo, useCallback, memo } from 'react';
+import React, { useState, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { calculateActionEVs } from '../../engines/EVCalculator';
 import { classifyMadeHand, classifyDraws } from '../../engines/HandStrengthEngine';
