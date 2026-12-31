@@ -69,7 +69,7 @@ export const EXEMPT_SELECTORS = Object.freeze([
 const INLINE_ALLOW = /pnm-sd-allow:\s*\S/;
 
 // All of it is retired. Its icons sat inside heavy metal frames (Dan, 2026-12-31:
-// every bulky icon replaced); icons now come from /images/smarterdesign/icons/.
+// every bulky icon replaced); icons now come from /images/smarterdesign/icons-v2/.
 const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\//g;
 export const BASELINE_PATH = 'scripts/ci/pnm-smarterdesign-css-baseline.json';
 
@@ -358,7 +358,7 @@ function selfTest() {
   assert(!rules.includes('banned-hue@4'), 'inline allow honoured: ' + rules);
   assert(rules.includes('retired-chassis@5'), 'retired chassis found: ' + rules);
   assert(rules.includes('banned-hue@6'), 'nested media rule found: ' + rules);
-  const icon = scanCss('.pnc-icon--x { background-image: url(/images/smarterdesign/icons/menu.webp); }', 'i.css');
+  const icon = scanCss('.pnc-icon--x { background-image: url(/images/smarterdesign/icons-v2/menu.webp); }', 'i.css');
   assert(icon.length === 0, 'frameless icons are allowed: ' + JSON.stringify(icon));
   const page = 'x\n<style jsx>{`\n  .g { color: #a855f7; }\n`}</style>\n';
   const blocks = styleBlocks(page);

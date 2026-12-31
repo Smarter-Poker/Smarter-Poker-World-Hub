@@ -20,3 +20,6 @@ premium icons", and he was right beside the approved art. They are now modelled 
 in polished steel with domed cobalt under studio light, by
 `scripts/art/render-smarterdesign-icons.py`, so another can be added in the same style. The style check now refuses the old art.
 Guard: `__tests__/pnm-pictures-are-sized-for-a-phone.law.test.mjs`.
+
+The set lives in `public/images/smarterdesign/icons-v2/`. Pictures are cached for 30 days,
+so the 3D set would not have reached anyone who had seen the flat one at the old address.
