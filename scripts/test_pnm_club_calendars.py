@@ -1,13 +1,18 @@
 """The clubs' own calendars: what is published is shown, and nothing else."""
-import importlib.util, json, os, sys, unittest
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
+
+import importlib.util
+import json
+import os
+import unittest
 from datetime import date
 from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import offline_test_network  # noqa: E402
-offline_test_network.install()
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "offline-test-key")
 import pnm_club_calendars as cal
 import local_scraper_runtime as runtime
