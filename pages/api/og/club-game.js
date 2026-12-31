@@ -1,6 +1,7 @@
 /**
  * OG Club Arena Table & Lightning Card
  * GET /api/og/club-game?kind=table|lightning&id=<uuid>
+ * GET /api/og/club-game?page=home|help|legal|tos|privacy|fair-gaming|promotions|promo-chips
  *
  * The 1200x630 preview image a messaging app shows for smarter.poker/g/<id>
  * and smarter.poker/l/<id>: game name, club, variant, stakes, buy-in range
@@ -8,12 +9,14 @@
  * Club Arena chassis. Reads fn_ca_table_share_preview or
  * fn_ca_lightning_share_preview by id only, so nobody can inject arbitrary
  * text into a smarter.poker image. Private, missing, or unavailable RPC IDs
- * render the clean generic Poker Arena card. Amounts are chips/diamonds,
+ * render the clean generic Poker Arena card. `page` draws one of Poker
+ * Arena's own public pages with the words arenaPageCard holds for that key
+ * (Club Arena src/lib/seo.ts names it per page). Amounts are chips/diamonds,
  * never a currency sign. Every JSX element MUST have display:'flex' for
  * Satori compatibility.
  */
 import { ImageResponse } from '@vercel/og';
-import { fitOgFactValue, fitOgSubtitle, fitOgTitle } from '../../../src/lib/sharedOgTypography';
+import { arenaPageCard, fitOgFactValue, fitOgSubtitle, fitOgTitle } from '../../../src/lib/sharedOgTypography';
 import {
     buyInRangeWords,
     gameVariantWords,
@@ -75,8 +78,9 @@ async function loadMetallicBackdrop(reqUrl) {
     return bg;
 }
 
-function Fact({ label, value }) {
-    const { text: valStr, fontSize: valueSize, singleLine } = fitOgFactValue(value);
+function Fact({ label, value, size, tall }) {
+    const { text: valStr, fontSize, singleLine } = fitOgFactValue(value);
+    const valueSize = size || fontSize;
     return (
         <div
             style={{
@@ -85,7 +89,7 @@ function Fact({ label, value }) {
                 justifyContent: 'center',
                 flex: 1,
                 minWidth: 0,
-                padding: '16px 18px',
+                padding: tall ? '32px 18px' : '16px 18px',
                 borderRadius: 16,
                 background: 'linear-gradient(180deg, rgba(16, 30, 48, 0.92) 0%, rgba(5, 11, 20, 0.96) 100%)',
                 borderTop: '2px solid rgba(196, 236, 255, 0.68)',
@@ -106,7 +110,7 @@ function Fact({ label, value }) {
                     fontWeight: 900,
                     color: '#ffffff',
                     marginTop: 8,
-                    lineHeight: singleLine ? 1.1 : 1.15,
+                    lineHeight: singleLine ? 1.36 : 1.2,
                     whiteSpace: singleLine ? 'nowrap' : 'normal',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -122,7 +126,10 @@ function Fact({ label, value }) {
 export default async function handler(req) {
     const { searchParams } = new URL(req.url);
     const kind = searchParams.get('kind') === 'lightning' ? 'lightning' : 'table';
-    const id = normalizeGameId(searchParams.get('id') || '');
+    const page = searchParams.has('page')
+        ? arenaPageCard(searchParams.get('page'), { fees: searchParams.get('fees'), wins: searchParams.get('wins') })
+        : null;
+    const id = page ? null : normalizeGameId(searchParams.get('id') || '');
 
     const [bgDataUrl, preview] = await Promise.all([
         loadMetallicBackdrop(req.url),
@@ -139,9 +146,11 @@ export default async function handler(req) {
 
     const isLightning = kind === 'lightning';
     const eyebrow = isLightning ? 'SMARTER.POKER  |  LIGHTNING POKER' : 'SMARTER.POKER  |  CLUB ARENA';
-    const badge = isLightning ? 'LIGHTNING' : 'CASH TABLE';
+    const badge = page ? page.badge : isLightning ? 'LIGHTNING' : 'CASH TABLE';
     const { text: title, fontSize: titleSize } = fitOgTitle(
-        preview
+        page
+            ? page.title
+            : preview
             ? preview.name
             : isLightning
               ? 'Club Arena Lightning Poker'
@@ -150,7 +159,9 @@ export default async function handler(req) {
     );
     const variant = preview ? gameVariantWords({ ...preview, kind }) : '';
     const { text: sub, fontSize: subSize } = fitOgSubtitle(
-        preview
+        page
+            ? page.subtitle
+            : preview
             ? [variant, preview.club].filter(Boolean).join('  |  ')
             : isLightning
               ? 'Fast-Fold Poker On Smarter.Poker'
@@ -161,7 +172,9 @@ export default async function handler(req) {
     const stakes = preview ? stakesWords(preview) : '';
     const buyIn = preview ? buyInRangeWords(preview) : '';
     const seats = preview ? seatsWords({ ...preview, kind }) : '';
-    const facts = preview
+    const facts = page
+        ? page.facts
+        : preview
         ? [
               stakes ? { label: 'STAKES', value: stakes } : null,
               buyIn ? { label: 'BUY-IN', value: buyIn } : null,
@@ -172,7 +185,11 @@ export default async function handler(req) {
     const fallbackBody = isLightning
         ? 'Instant New Hand On Every Fold'
         : "Live Hold'em, PLO And Mixed Tables";
-    const cta = preview
+    // One size for a page's row, so its three labels and values line up.
+    const pageValueSize = page ? Math.min(...facts.map(f => fitOgFactValue(f.value).fontSize)) : 0;
+    const cta = page
+        ? page.cta
+        : preview
         ? isLightning
             ? 'Tap To Play Lightning'
             : 'Tap To Join Table'
@@ -285,10 +302,9 @@ export default async function handler(req) {
                         <div
                             style={{
                                 display: 'flex',
-                                fontSize: titleSize,
+                                fontSize: Math.min(titleSize, 46),
                                 fontWeight: 900,
-                                marginTop: 8,
-                                lineHeight: 1.08,
+                                lineHeight: 1.3,
                                 color: '#ffffff',
                                 textShadow: '0 4px 14px rgba(0, 0, 0, 0.95)',
                                 whiteSpace: 'nowrap',
@@ -305,8 +321,7 @@ export default async function handler(req) {
                                 fontSize: subSize,
                                 fontWeight: 700,
                                 color: '#bcd6ec',
-                                marginTop: 6,
-                                lineHeight: 1.12,
+                                lineHeight: 1.36,
                                 textShadow: '0 2px 8px rgba(0, 0, 0, 0.95)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -338,7 +353,9 @@ export default async function handler(req) {
                             }}
                         >
                             {facts.length ? (
-                                facts.map(f => <Fact key={f.label} label={f.label} value={f.value} />)
+                                facts.map(f => (
+                                    <Fact key={`${f.label} ${f.value}`} label={f.label} value={f.value} size={pageValueSize} tall={Boolean(page)} />
+                                ))
                             ) : (
                                 <div
                                     style={{

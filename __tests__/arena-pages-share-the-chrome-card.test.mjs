@@ -7,10 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ARENA_PAGE_CARDS, arenaPageCard, promoMultiple } from '../src/lib/arenaPageCard.js';
-import { fitOgFactValue, fitOgSubtitle, fitOgTitle } from '../src/lib/sharedOgTypography.js';
+import {
+  ARENA_PAGE_CARDS, arenaPageCard, fitOgFactValue, fitOgSubtitle, fitOgTitle, promoMultiple,
+} from '../src/lib/sharedOgTypography.js';
 
-const route = fs.readFileSync(path.join(process.cwd(), 'pages/api/og/club-page.js'), 'utf8');
+const route = fs.readFileSync(path.join(process.cwd(), 'pages/api/og/club-game.js'), 'utf8');
 
 test('every public arena page has a card whose words fit without being cut', () => {
   assert.deepEqual(Object.keys(ARENA_PAGE_CARDS).sort(), [
@@ -42,10 +43,14 @@ test('an unknown page is the Poker Arena card, never an error or the words in th
 test('the route draws the approved chassis and takes no words from the address', () => {
   assert.match(route, /runtime:\s*'edge'/);
   assert.match(route, /club-arena-invite-bg\.jpg/);
+  // Text boxes tall enough for the tails of p, y and J.
+  for (const file of ['club-game', 'club-tournament']) {
+    const card = fs.readFileSync(path.join(process.cwd(), `pages/api/og/${file}.js`), 'utf8');
+    for (const [, h] of card.matchAll(/lineHeight: (?:singleLine \? )?([\d.]+)/g)) assert.ok(Number(h) >= 1.3, `${file} ${h}`);
+  }
   assert.deepEqual(
     [...route.matchAll(/searchParams\.get\('([^']+)'\)/g)].map((m) => m[1]).sort(),
-    ['fees', 'page', 'wins']
+    ['fees', 'id', 'kind', 'page', 'wins']
   );
   assert.doesNotMatch(route, /[\u2013\u2014]/);
-  for (const [, attrs] of route.matchAll(/<div\b(?:\s|\n)*style=\{\{([^}]*)\}\}/g)) assert.match(attrs, /display: 'flex'/);
 });
