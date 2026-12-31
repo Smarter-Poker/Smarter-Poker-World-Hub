@@ -1043,6 +1043,11 @@ test('Deliverable 6: Multi-turn AI closer, unified cross-channel suppression, ex
     assert.equal(remRes1.ok, true);
     assert.equal(remRes1.remindersSentCount, 1);
     assert.equal(reminderEmails.length, 1);
+    assert.match(
+      String(reminderEmails[0]?.headers?.['List-Unsubscribe'] || ''),
+      /\/api\/growth\/unsubscribe\?t=/,
+      'Setup-call reminder must use canonical ?t= unsubscribe URL via buildGrowthUnsubscribeUrl'
+    );
     assert.equal(reminderBells.length, 1);
     assert.ok(setupCallDb.tables.growth_captured_leads[0].tool_config.setupCallReminderSentAt);
 

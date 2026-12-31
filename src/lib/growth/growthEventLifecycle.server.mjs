@@ -13804,8 +13804,7 @@ export async function dispatchUpcomingSetupCallReminders(
     const cleanOrg = String(row.organization_name || 'Your Poker Room').trim().slice(0, 120);
     let sentAny = false;
     if (row.email && !(await isContactSuppressed(supabase, row.email, row.phone_e164 || null))) {
-      const unsubToken = issueGrowthUnsubscribeToken(row.contact_key || row.email);
-      const unsubUrl = buildPublicUrl(`/api/growth/unsubscribe?token=${encodeURIComponent(unsubToken)}`);
+      const unsubUrl = buildGrowthUnsubscribeUrl(row.contact_key || row.email, row.email);
       const safeOrgHtml = escapeHtml(cleanOrg);
       const safeSlotHtml = escapeHtml(slotLabel);
       const mailRes = await sendTransactionalEmail({

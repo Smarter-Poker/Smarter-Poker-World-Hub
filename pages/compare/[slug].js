@@ -186,7 +186,7 @@ export const B2B_DYNAMIC_COMPARE_PAGES = Object.freeze({
     description:
       'Compare Club Commander Flat-Rate Cloud Poker Room Software Against Bravo Poker Live Across Waitlists, Smart TV Clocks And Hardware.',
     summary: {
-      text: 'Card Rooms Comparing Club Commander Against Bravo Poker Live Weigh Published Flat-Rate Cloud Pricing ($199-$399 Monthly After A $1 First Month, Unlimited Tables And Smart TVs) Against Legacy Per-Table Hardware Contracts. Club Commander Runs On Standard iPads, Laptops And 4K Smart TVs With Instant Two-Way SMS/Push Waitlist Alerts And A 24/7 Live Sample Floor.',
+      text: 'Card Rooms Comparing Club Commander Against Bravo Poker Live Weigh Published Flat-Rate Cloud Pricing ($199-$299 Monthly After A $1 First Month, Unlimited Tables And Smart TVs) Against Legacy Per-Table Hardware Contracts. Club Commander Runs On Standard iPads, Laptops And 4K Smart TVs With Instant Two-Way SMS/Push Waitlist Alerts And A 24/7 Live Sample Floor.',
       sources: ['spCommanderPlans', 'spCommander', 'spHome'],
     },
     intro: {
@@ -203,7 +203,7 @@ export const B2B_DYNAMIC_COMPARE_PAGES = Object.freeze({
         heading: 'Key Operational Differences For Card Room Managers',
         bullets: [
           {
-            text: 'Transparent Flat-Rate Cloud Subscription: Club Commander Publishes $199-$399 Monthly Tiers With Zero Per-Table Add-On Fees And Zero Proprietary Server Racks.',
+            text: 'Transparent Flat-Rate Cloud Subscription: Club Commander Publishes $199-$299 Monthly Tiers With Zero Per-Table Add-On Fees And Zero Proprietary Server Racks.',
             sources: ['spCommanderPlans', 'spCommander'],
           },
           {
