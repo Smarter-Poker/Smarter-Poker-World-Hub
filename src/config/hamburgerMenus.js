@@ -465,7 +465,8 @@ export const MENU_CONFIGS = {
             createMenuItem.toggle(
                 'Active Status',
                 state.activeStatus !== false,
-                handlers.setActiveStatus
+                handlers.setActiveStatus,
+                'While Active Status is on, the owner and agents of a club you belong to can see that you are online and which area of Smarter.Poker you are in, and turning it off stops that.'
             ),
             createMenuItem.toggle(
                 'Message Sounds',
