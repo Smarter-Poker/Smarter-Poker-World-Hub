@@ -10,18 +10,23 @@ let client;
 // is logged and never reported as a failed payment.
 export async function readPaidInvoices(db, userId, invoiceIds) {
     try {
-        const { data: copies, error } = await db.from('accounting_invoice_deliveries')
-            .select('message_id').eq('recipient_id', userId).in('invoice_id', invoiceIds);
-        if (error) throw error;
-        const messageIds = (copies || []).map(copy => copy.message_id).filter(Boolean);
-        if (!messageIds.length) return;
-        const { data: messages, error: messageError } = await db.from('social_messages').select('id,conversation_id').in('id', messageIds);
-        if (messageError) throw messageError;
-        for (const message of messages || []) {
-            const { error: readError } = await db.rpc('fn_mark_messages_read_through', {
+        // One read per conversation, through the newest paid copy in it.
+        const newest = new Map();
+        for (let start = 0; start < invoiceIds.length; start += 100) {
+            const { data: copies, error } = await db.from('accounting_invoice_deliveries')
+                .select('message:social_messages(id,conversation_id,created_at)').eq('recipient_id', userId)
+                .in('invoice_id', invoiceIds.slice(start, start + 100));
+            if (error) throw error;
+            for (const { message } of copies || []) {
+                const known = message && newest.get(message.conversation_id);
+                if (message && (!known || Date.parse(message.created_at) > Date.parse(known.created_at))) newest.set(message.conversation_id, message);
+            }
+        }
+        for (const message of newest.values()) {
+            const { error } = await db.rpc('fn_mark_messages_read_through', {
                 p_conversation_id: message.conversation_id, p_user_id: userId, p_through_message_id: message.id,
             });
-            if (readError) throw readError;
+            if (error) throw error;
         }
     } catch (e) {
         console.warn('[messenger/receivables] paid invoice read receipt', e?.message || e);

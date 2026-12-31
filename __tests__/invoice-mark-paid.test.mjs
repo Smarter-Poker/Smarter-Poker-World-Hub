@@ -536,3 +536,20 @@ test('a club folder never offers Mark As Paid on a union invoice, even to a pers
         assert.equal(/Awaiting PokerMogul To Mark This Paid/.test(text(tree)), !isUnion);
     }
 });
+
+test('marking invoices paid reads the marker\'s own copies, once per conversation, and never fails the payment', async () => {
+    const { readPaidInvoices } = compile('../pages/api/messenger/receivables.js', () => ({}));
+    const lookups = []; const reads = [];
+    const copy = (id, conversation_id, created_at) => ({ message: { id, conversation_id, created_at } });
+    const db = {
+        from: () => { const q = { select: () => q, eq: (c, v) => { assert.deepEqual([c, v], ['recipient_id', 'me']); return q; },
+            in: async (c, ids) => { lookups.push(ids.length); return { data: lookups.length === 1
+                ? [copy('m1', 'c1', '2026-12-28T10:00:00Z'), copy('m2', 'c1', '2026-12-29T10:00:00Z'), { message: null }] : [copy('m3', 'c2', '2026-12-28T10:00:00Z')], error: null }; } }; return q; },
+        rpc: async (name, args) => { reads.push([name, args.p_conversation_id, args.p_through_message_id, args.p_user_id]); return { error: null }; },
+    };
+    await readPaidInvoices(db, 'me', Array.from({ length: 150 }, (_, i) => `i${i}`));
+    assert.deepEqual(lookups, [100, 50]);
+    assert.deepEqual(reads, [['fn_mark_messages_read_through', 'c1', 'm2', 'me'], ['fn_mark_messages_read_through', 'c2', 'm3', 'me']]);
+    const warn = console.warn; console.warn = () => {};
+    try { await readPaidInvoices({ from: () => { throw new Error('down'); } }, 'me', ['i1']); } finally { console.warn = warn; }
+});
