@@ -707,7 +707,7 @@ function SearchSkeletons() {
 export default function GlobalSearchOverlay({
   isOpen, onClose,
   searchQuery, onSearchChange,
-  allTours = [], allSeries = [],
+  allTours: pageTours = [], allSeries: pageSeries = [],
   searchHistory = [], onHistorySelect, accountId,
   cachedFetch, trackSearchEvent,
   locationLabel = '', center, radius = 50, rooms = [],
@@ -742,6 +742,8 @@ export default function GlobalSearchOverlay({
   const abortControllerRef = useRef(null);
   // Monotonic submit counter — only the newest submit may clear the loading flag
   const submitSeqRef = useRef(0);
+  const catalogRef = useRef(null);
+  const catalogReadRef = useRef(null);
   const savedSearchRef = useRef(null);
   // A11Y: dialog element (focus trap) + the control that had focus before opening
   const dialogRef = useRef(null);
@@ -963,8 +965,35 @@ export default function GlobalSearchOverlay({
     };
   }, [isOpen]);
 
+  // The search reads the published series and tours itself. Each page keeps its
+  // own list for its own panel: one is cut to the player's radius, the other is
+  // filtered by the typed sentence, so both hid series that exist (2026-12-30).
+  const loadCatalog = useCallback(() => {
+    if (catalogRef.current) return Promise.resolve(true);
+    if (!catalogReadRef.current) {
+      const readList = async (url, key) => {
+        const payload = cachedFetch ? await cachedFetch(url) : await fetch(url).then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        });
+        const rows = payload?.data || payload?.[key];
+        if (payload?.success === false || !Array.isArray(rows)) throw new Error('Catalog Unavailable');
+        return rows;
+      };
+      catalogReadRef.current = Promise.all([
+        readList('/api/poker/series?upcoming=true&limit=200', 'series'),
+        readList('/api/poker/tours?include_series=true', 'tours'),
+      ]).then(([series, tours]) => { catalogRef.current = { series, tours }; return true; })
+        .catch((error) => { console.warn('[GlobalSearch] Series and tours could not be read:', error); return false; })
+        .finally(() => { catalogReadRef.current = null; });
+    }
+    return catalogReadRef.current;
+  }, [cachedFetch]);
+  useEffect(() => { if (isOpen) loadCatalog(); }, [isOpen, loadCatalog]);
+
   // In-memory fuzzy match tours
   const matchTours = useCallback((q, limit = 8, miles = radius) => {
+    const allTours = catalogRef.current?.tours || pageTours;
     const candidates = localTours(allTours, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
@@ -981,10 +1010,11 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(t => t.item)
       .slice(0, limit);
-  }, [allTours, userLocation, radius, rooms]);
+  }, [pageTours, userLocation, radius, rooms]);
 
   // In-memory fuzzy match series
   const matchSeries = useCallback((q, limit = 8, miles = radius) => {
+    const allSeries = catalogRef.current?.series || pageSeries;
     const candidates = localEvents(allSeries, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
@@ -1002,7 +1032,7 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(s => s.item)
       .slice(0, limit);
-  }, [allSeries, userLocation, radius, rooms]);
+  }, [pageSeries, userLocation, radius, rooms]);
 
   // Handle typing — live suggestions for ALL types
   const handleInputChange = useCallback((e) => {
@@ -1410,6 +1440,8 @@ export default function GlobalSearchOverlay({
       }
     }
 
+    const catalogRead = constrainEvents || category === 'venues' || category === 'home-games' || await loadCatalog();
+
     if (!isCurrentSubmit()) return;
 
     // For tours/series, filter-only queries are not literal event names.
@@ -1490,9 +1522,14 @@ export default function GlobalSearchOverlay({
     const seriesCount = ['all', 'series', 'tournaments'].includes(category) ? matchedSeries.length : 0;
     // A room, tour or city the player named can be outside their area. Look
     // everywhere before answering "No Results Found", and say that we did.
-    if (area && !boundToArea && !saved && !readFailed && apiQuery.trim()
+    if (area && !boundToArea && !saved && !readFailed && catalogRead && apiQuery.trim()
         && venueCount + seriesCount + matchedTours.length + dailyCount === 0) {
       await handleSubmit(null, submittedRaw, { everywhere: true });
+      return;
+    }
+    // An unread list is not an empty one: offer Try Again, and record no gap.
+    if (!catalogRead && venueCount + seriesCount + matchedTours.length + dailyCount === 0) {
+      setSearchError(true); setIsLoading(false);
       return;
     }
     if (everywhere && venueCount + seriesCount + matchedTours.length + dailyCount > 0) setWidenedFrom(Number(radius) || null);
@@ -1552,7 +1589,7 @@ export default function GlobalSearchOverlay({
       window.dispatchEvent(new Event('pnm_recent_searches_updated'));
     } catch { /* Private browsing can restrict storage. Keep this session's list. */ }
 
-  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel, radius, recentScope, recentSearches]);
+  }, [localQuery, cachedFetch, matchTours, matchSeries, loadCatalog, userLocation, locationLabel, radius, recentScope, recentSearches]);
 
   const handleSuggestionClick = useCallback((s) => {
     setLocalQuery(s); onSearchChange?.(s); handleSubmit(null, s);

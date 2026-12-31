@@ -214,7 +214,7 @@ test('the actual submit callback refuses an older cached failure after a newer r
     cachedFetch: url => (/\/api\/poker\/(live-tables|daily-tournaments)/.test(url)
       ? Promise.resolve(url.includes('live-tables') ? { venues: [] } : { byTimeSlot: {} })
       : new Promise((resolve, reject) => pending.push({ url, resolve, reject }))),
-    matchTours: () => [], matchSeries: () => [], useCallback: fn => fn,
+    matchTours: () => [], matchSeries: () => [], loadCatalog: async () => true, useCallback: fn => fn,
     recentScope: ':account:test', recentSearches: [], setRecentSearches: () => {},
     ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
     viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
@@ -393,6 +393,11 @@ test('the actual submit callback refuses an older cached failure after a newer r
   await scope.submit(null, 'Bellagio near me');
   assert.ok(reads.every(p => p.get('radius') === '50'), 'near me is never widened');
   assert.equal(state.VenueResults.length, 0);
+  scope.loadCatalog = async () => false;
+  scope.cachedFetch = async () => ({ data: [], has_more: false });
+  await scope.submit(null, 'poker series in Florida');
+  assert.equal(state.SearchError, true, 'an unread series list is never reported as no results');
+  scope.loadCatalog = async () => true;
   scope.cachedFetch = areaRead; scope.matchSeries = areaSeries; scope.matchTours = areaTours;
   const beforeUnsupported = requests.length;
   await scope.submit(null, "What tournaments can I still register for within an hour's drive?");
@@ -481,7 +486,7 @@ test('search exhausts published result pages before stakes filtering and refuses
 
 test('filter-only queries search the full event collection before applying dates', () => {
   const src = read(SEARCH);
-  const scope = vm.createContext({ useCallback: fn => fn, allSeries: [{ id: 1, name: 'Venetian DeepStack', start_date: '2026-10-10' }], allTours: [{ id: 2 }], fuzzyMatchScore: () => 99 });
+  const scope = vm.createContext({ useCallback: fn => fn, catalogRef: { current: null }, pageSeries: [{ id: 1, name: 'Venetian DeepStack', start_date: '2026-10-10' }], pageTours: [{ id: 2 }], fuzzyMatchScore: () => 99 });
   Object.assign(scope, {localEvents, localTours, rooms: [], userLocation: null, radius: 50});
   vm.runInContext(src.slice(src.indexOf('const matchTours ='), src.indexOf('// Handle typing')) + ';this.matches={matchTours,matchSeries};', scope);
   assert.equal(scope.matches.matchSeries('', Infinity).length, 0);
@@ -491,14 +496,19 @@ test('filter-only queries search the full event collection before applying dates
   assert.equal(scope.matches.matchTours('', Infinity)[0].id, 2);
   scope.radius = 25;
   scope.userLocation = {lat:41.71,lng:-87.75};
-  scope.allSeries.push({id:3, latitude:41.72,longitude:-87.75});
+  scope.pageSeries.push({id:3, latitude:41.72,longitude:-87.75});
   const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
   const date = {start_date:tomorrow,end_date:tomorrow};
-  scope.allTours.push({id:4, stops:[{...date,latitude:41.73,longitude:-87.75},{...date,latitude:36,longitude:-115}]});
+  scope.pageTours.push({id:4, stops:[{...date,latitude:41.73,longitude:-87.75},{...date,latitude:36,longitude:-115}]});
   assert.deepEqual(Array.from(scope.matches.matchSeries('', Infinity), s => s.id), [3]);
   const matches = scope.matches.matchTours('', Infinity);
   assert.deepEqual(Array.from(matches, t => t.id), [4]);
   assert.equal(matches[0].stops.length, 1);
+  // The published list wins over the page's own narrowed one.
+  scope.catalogRef.current = { series: [{ id: 31, state: 'FL' }], tours: [{ id: 32 }] };
+  assert.deepEqual(Array.from(scope.matches.matchSeries('', Infinity, 'any'), s => s.id), [31]);
+  assert.deepEqual(Array.from(scope.matches.matchTours('', Infinity, 'any'), s => s.id), [32]);
+  assert.match(src, /readList\('\/api\/poker\/series\?upcoming=true&limit=200', 'series'\)/);
   assert.match(src, /const keyword = apiQuery \|\| '';/);
   const { parseNaturalLanguageQuery, tourMatchesDiscoveryFilters } = searchHelpers();
   assert.equal(parseNaturalLanguageQuery('tournaments tonight in Nevada').cleanQuery, '');
