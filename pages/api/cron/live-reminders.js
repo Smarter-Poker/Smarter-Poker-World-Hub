@@ -498,6 +498,7 @@ async function growthHarvesterHandler(req, res) {
             || (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'bounce_guard' : null),
           outreachDailyCap: summary.autonomousOutreach?.pausedByCircuitBreaker ? 0 : summary.autonomousOutreach?.maxDailySends ?? null,
           outreachSentLast24h: summary.autonomousOutreach?.dailySentCount ?? null,
+          outreachAwaitingApproval: summary.autonomousOutreach?.awaitingApprovalCount ?? null,
           replyPath: replies.state,
           demoFollowupSentCount,
           clickedFollowupSentCount,

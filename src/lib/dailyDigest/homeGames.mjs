@@ -25,7 +25,9 @@ export function invitationRows(digest) {
 /** On 2026-12-31 a bounce guard had stopped every invitation and no report said so. */
 function sendingRow(s) {
   if (!s) return [];
-  return [s.cap > 0
+  return [s.waiting > 0 && !(s.sent > 0)
+    ? ['Organizer Email', 'Waiting For You', 'No email leaves until you approve its wording and who gets it', false]
+    : s.cap > 0
     ? ['Organizer Email', 'On', `${int(s.sent)} sent in the last 24 hours, limit ${int(s.cap)}`, false]
     : ['Organizer Email', 'Stopped', 'The bounce guard is holding every invitation', true],
   ...(s.replies ? [s.replies === 'broken'

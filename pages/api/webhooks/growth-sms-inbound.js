@@ -834,7 +834,9 @@ export default async function handler(req, res) {
             }
           ).catch(() => null);
         }
-        if (closer.smsReplyDraft) {
+        // The owner was sent this draft above. It goes out only once automatic answers are approved.
+        const { AUTO_REPLIES_APPROVED } = await import('../../../src/lib/growth/outreachIdentity.mjs');
+        if (closer.smsReplyDraft && AUTO_REPLIES_APPROVED === true) {
           return sendTwiml(res, closer.smsReplyDraft);
         }
       }

@@ -309,7 +309,7 @@ test('Deliverable 1: Circuit breaker excludes skipped rows, throttles 1-2 bounce
     growth_auto_outreach_queue: freshSpikeRows.map((r, idx) => ({ id: `sp-${idx}`, ...r })),
   });
   await withEnv({ RESEND_BULK_API_KEY: 're_test', CRON_SECRET: 'sec' }, async () => {
-    const firstTick = await lifecycle.processAutonomousOutreachQueue(dbPaused, {
+    const firstTick = await lifecycle.processAutonomousOutreachQueue(dbPaused, { approval: () => true,
       referenceDate: refNow,
       fetchImpl: async () => Response.json({ id: 'msg-1' }),
     });
@@ -324,7 +324,7 @@ test('Deliverable 1: Circuit breaker excludes skipped rows, throttles 1-2 bounce
       title: 'Outreach Circuit Breaker Paused (24h Cooldown)',
       created_at: '2026-12-31T15:30:00Z',
     });
-    const secondTick = await lifecycle.processAutonomousOutreachQueue(dbPaused, {
+    const secondTick = await lifecycle.processAutonomousOutreachQueue(dbPaused, { approval: () => true,
       referenceDate: refNow,
       fetchImpl: async () => Response.json({ id: 'msg-2' }),
     });
@@ -473,7 +473,7 @@ test('Deliverable 2: Department-role local-parts, sports-media/affiliate domains
       GROWTH_CAPTURE_SECRET: 'capture-secret-123456',
     },
     async () => {
-      await lifecycle.processAutonomousOutreachQueue(queueDb, {
+      await lifecycle.processAutonomousOutreachQueue(queueDb, { approval: () => true,
         referenceDate: new Date('2026-12-31T16:30:00Z'),
         verifyMxImpl: async () => ({ valid: true }),
         fetchImpl: async (_url, init) => {
@@ -750,7 +750,7 @@ test('Deliverable 5: 30-min Demo/ROI recovery, 60d dead-lead resurrection, 7d ac
       GROWTH_CAPTURE_SECRET: 'capture-secret-123456',
     },
     async () => {
-      const outreachRes = await lifecycle.processAutonomousOutreachQueue(db, {
+      const outreachRes = await lifecycle.processAutonomousOutreachQueue(db, { approval: () => true,
         referenceDate: refNow,
         maxTouch1: 1, // Only 1 Touch 1 slot -> vertical yield allocator MUST pick highdemandcharity first!
         verifyMxImpl: async () => ({ valid: true }),
@@ -948,6 +948,8 @@ test('Deliverable 6: Multi-turn AI closer, unified cross-channel suppression, ex
   const wdDb = createInMemorySupabase({
     growth_auto_outreach_queue: Array.from({ length: 12 }, (_, i) => ({
       id: `q-stall-${i}`,
+      prospect_email: `info@stall${i}.test`,
+      metadata: { ownerApproval: { recipient: `info@stall${i}.test`, touches: [1], fingerprints: ['f'], at: '2026-12-31T09:00:00Z', words: 'approved' } },
       vertical: i % 2 === 0 ? 'charities' : 'poker_clubs',
       outreach_status: 'queued',
       subject_variant: 'b',

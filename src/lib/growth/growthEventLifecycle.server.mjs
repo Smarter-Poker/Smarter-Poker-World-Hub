@@ -122,6 +122,8 @@ import {
   listOutreachSendingDomains,
   outreachSender,
   selectOutreachSendingDomain,
+  emailFingerprint,
+  ownerApproved,
 } from './outreachIdentity.mjs';
 
 export {
@@ -5111,6 +5113,8 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
 }
 
 async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fetch } = {}) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(host)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail = typeof host.email === 'string' && host.email.trim() ? host.email.trim().toLowerCase() : null;
   const cleanPhone = typeof host.phone_e164 === 'string' && host.phone_e164.trim() ? host.phone_e164.trim() : null;
   if (!cleanEmail && !cleanPhone) return { emailSent: false, smsSent: false };
@@ -5295,6 +5299,8 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
 }
 
 async function sendStep1NurtureDripMessage(supabase, lead, dayStage, { fetchImpl = globalThis.fetch } = {}) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(lead)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail = typeof lead.email === 'string' && lead.email.trim() ? lead.email.trim().toLowerCase() : null;
   if (!cleanEmail) return { emailSent: false };
 
@@ -5439,6 +5445,8 @@ async function sendStep1AbandonedRecoveryNudge(
   lead,
   { fetchImpl = globalThis.fetch, refDate = new Date() } = {}
 ) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(lead)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail =
     typeof lead.email === 'string' && lead.email.trim().includes('@')
       ? lead.email.trim().toLowerCase()
@@ -7080,6 +7088,8 @@ async function sendPreAnniversaryCloneDripMessage(
   host,
   { annivYear, fetchImpl = globalThis.fetch } = {}
 ) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(host)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail =
     typeof host.email === 'string' && host.email.trim().includes('@')
       ? host.email.trim().toLowerCase()
@@ -10736,6 +10746,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
     fetchImpl = globalThis.fetch,
     verifyMxImpl = null,
     verifyMxFn = null,
+    // Only a test may pass another answer.
+    approval = ownerApproved,
   } = {}
 ) {
   if (!supabase || typeof supabase.from !== 'function') {
@@ -10857,6 +10869,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const resurrectionColsP18 = `${t1ColsP15}, touch3_sent_at, replied_at, trial_provisioned_at`;
 
   const [
+    approvedRes,
     invitationRes,
     touch1Res,
     touch2Res,
@@ -10873,6 +10886,15 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing7dRes,
     trailing30dYieldRes,
   ] = await Promise.all([
+    // Approved rows are read on their own, or drafts found earlier would hide them.
+    selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
+      q
+        .eq('outreach_status', 'queued')
+        .eq('touch_count', 0)
+        .not('metadata->ownerApproval', 'is', null)
+        .order('created_at', { ascending: true })
+        .limit(40)
+    ),
     // At most three a day join the queue, behind every cold email found before
     // them. Read on their own, or the oldest 30 rows would hide them for days.
     selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
@@ -11069,9 +11091,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   const rawTouch1Candidates = [
     ...new Map(
-      [...(invitationRes?.data || []), ...(touch1Res?.data || [])].map((row) => [row.id, row])
+      [...(approvedRes?.data || []), ...(invitationRes?.data || []), ...(touch1Res?.data || [])].map(
+        (row) => [row.id, row]
+      )
     ).values(),
   ];
+  const approvedTouch1Candidates = rawTouch1Candidates.filter((row) => approval(row, 1));
+  const draftsAwaitingApproval = rawTouch1Candidates.length - approvedTouch1Candidates.length;
   const rawTouch2Candidates = (Array.isArray(touch2Res?.data) ? touch2Res.data : []).filter((r) => {
     if (!r || r.outreach_status !== 'touch1_sent' || Number(r.touch_count) !== 1) return false;
     if (r.first_clicked_at || r.replied_at) return false;
@@ -11185,7 +11211,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   };
 
   const touch1Candidates = filterAndPrioritizeByProspectClock(
-    rawTouch1Candidates,
+    approvedTouch1Candidates,
     Math.max(1, Math.min(30, Number(maxTouch1) || 15)),
     { rankByYield: true }
   );
@@ -11404,6 +11430,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   let skippedMxInvalidCount = 0;
   let pacedDomainDeferredCount = 0;
   let optOutUnreadableCount = 0;
+  let awaitingApprovalCount = draftsAwaitingApproval;
   const sentEmails = [];
 
   const checkPreSendCandidateQuality = (candEmail, row) => {
@@ -11446,6 +11473,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
     for (const row of rows) {
       if (dailySentCount >= maxDailySends) break;
       if (isClickedFollowup && !(Number(row?.human_click_count || 0) >= 1)) continue;
+      if (!approval(row, touchNumber)) {
+        awaitingApprovalCount += 1;
+        continue;
+      }
 
       let cleanEmail = String(row?.prospect_email || '').trim().toLowerCase();
       if (
@@ -11850,6 +11881,26 @@ export async function runAutonomousLeadOutreachAndFollowups(
         );
       }
 
+      // What he read is what leaves. A changed word or a rotated address waits for him.
+      if (!approval({ ...row, prospect_email: cleanEmail }, touchNumber, emailFingerprint(content))) {
+        awaitingApprovalCount += 1;
+        const undo = isDemoFollowup
+          ? { demo_followup_sent_at: null }
+          : isClickedFollowup
+            ? { clicked_followup_sent_at: null, metadata: row.metadata }
+            : isResurrection60d
+              ? { metadata: row.metadata }
+              : { outreach_status: expectedStatus };
+        await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({ ...undo, last_error: 'owner_approval_required', updated_at: nowIso })
+            .eq('id', row.id)
+            .select('id')
+        ).catch(() => null);
+        continue;
+      }
+
       const idempSuffix = isDemoFollowup
         ? 'post-demo'
         : isClickedFollowup
@@ -12162,6 +12213,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     ok: true,
     claimInvitations,
     dryRun: false,
+    awaitingApprovalCount,
     maxDailySends,
     adaptiveWarmupCap,
     dailySentCount,
@@ -13537,7 +13589,7 @@ export async function runGrowthPipelineWatchdog(
     Promise.resolve(
       supabase
         .from('growth_auto_outreach_queue')
-        .select('id, outreach_status')
+        .select('id, outreach_status, prospect_email, metadata')
         .eq('outreach_status', 'queued')
         .limit(100)
     ).catch(() => ({ data: [] })),
@@ -13573,7 +13625,8 @@ export async function runGrowthPipelineWatchdog(
   ]);
 
   const queuedCount = (Array.isArray(queuedRes?.data) ? queuedRes.data : []).filter(
-    (r) => String(r?.outreach_status || 'queued').toLowerCase() === 'queued'
+    // Drafts waiting for the owner are not a stalled queue.
+    (r) => String(r?.outreach_status || 'queued').toLowerCase() === 'queued' && ownerApproved(r, 1)
   ).length;
   const sent18hT1 = (Array.isArray(sent18hT1Res?.data) ? sent18hT1Res.data : []).filter(
     (r) =>

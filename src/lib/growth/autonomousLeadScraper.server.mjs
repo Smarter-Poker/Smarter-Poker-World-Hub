@@ -449,6 +449,15 @@ export const BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS = Object.freeze([
   'donotreply',
   'do-not-reply',
   'mailer-daemon',
+  // Read on 2026-12-31 from casino pages as if they were the poker room.
+  'safeguarding',
+  'onlinecustomerservice',
+  'reservations',
+  'concierge',
+  'weddings',
+  'guestrelations',
+  'eventrequest',
+  'email',
 ]);
 
 const BLOCKED_DEPARTMENT_LOCAL_EXACT_SET = new Set(
@@ -4308,6 +4317,8 @@ export async function resolveMissingPokerVenueWebsites(
     .eq('is_active', true)
     .eq('commander_enabled', false)
     .eq('is_claimed', false)
+    .neq('venue_type', 'series')
+    .neq('venue_type', 'tour')
     .is('website', null)
     .neq('id', 1996)
     .order('website_discovery_attempted_at', { ascending: true, nullsFirst: true })
@@ -4323,6 +4334,8 @@ export async function resolveMissingPokerVenueWebsites(
       .eq('is_active', true)
       .eq('commander_enabled', false)
       .eq('is_claimed', false)
+      .neq('venue_type', 'series')
+      .neq('venue_type', 'tour')
       .is('website', null)
       .neq('id', 1996)
       .order('website_discovery_attempted_at', { ascending: true, nullsFirst: true })
@@ -4759,6 +4772,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
     let q = supabase
       .from('poker_venues')
       .select(cols)
+      // A tournament series or a tour is an event, not a business that answers mail.
+      .neq('venue_type', 'series')
+      .neq('venue_type', 'tour')
       .eq('is_active', true)
       .eq('commander_enabled', false)
       .eq('is_claimed', false)
@@ -5509,6 +5525,8 @@ export async function rescueNoEmailVenuesViaPublicDomainSearch(
       .eq('is_claimed', false)
       .eq('commander_enabled', false)
       .eq('is_suppressed', false)
+      .neq('venue_type', 'series')
+      .neq('venue_type', 'tour')
       .not('website', 'is', null)
       .is('email', null)
       .not('last_outreach_crawled_at', 'is', null)
@@ -6710,6 +6728,8 @@ export async function crawlUpcomingPokerSeriesForOutreach(
       )
         .trim()
         .slice(0, 140);
+      // The room that hosts the series is the business, so the row carries its name.
+      if (hostVenue?.name) orgName = String(hostVenue.name).trim().slice(0, 140);
 
       // Collect direct .pdf links from structure_pdf_url, schedule_pdf_url, and any .pdf website/scrape_url
       const seriesPdfUrls = [];
