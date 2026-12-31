@@ -1617,8 +1617,22 @@ test('Deliverable 5: Player-to-Host Bounty, ES/PT Localization (zero US city fal
       assert.match(receiptMail.html, /312/);
       assert.match(receiptMail.html, /64\.5/);
 
-      assert.ok(retentionDb.tables.commander_subscriptions[0].metadata.day5StalledRescueSentAt);
-      assert.ok(retentionDb.tables.commander_subscriptions[1].metadata.day21ValueReceiptSentAt);
+      assert.ok(
+        retentionDb.tables.notifications.some(
+          (n) =>
+            n.metadata?.kind === 'growth_trial_stalled_day5' &&
+            n.metadata?.subscriptionId === 'trial-stalled-5d' &&
+            n.metadata?.day5StalledRescueSentAt
+        )
+      );
+      assert.ok(
+        retentionDb.tables.notifications.some(
+          (n) =>
+            n.metadata?.kind === 'growth_trial_value_day21' &&
+            n.metadata?.subscriptionId === 'trial-active-21d' &&
+            n.metadata?.day21ValueReceiptSentAt
+        )
+      );
 
       // Second run is 100% idempotent
       const secondRun = await lifecycle.runCommanderTrialRetentionAutopilot(retentionDb, {

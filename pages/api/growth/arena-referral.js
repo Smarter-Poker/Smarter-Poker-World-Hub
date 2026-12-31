@@ -6,6 +6,7 @@
  * Bind and qualify are idempotent. Play chips are granted by the database.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -16,14 +17,9 @@ let _supabase = null;
 let _supabaseUrl = null;
 function getSupabase() {
     const currentUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
-    const currentKey = (
-        process.env.SUPABASE_SECRET_KEY ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        ''
-    ).trim();
+    const currentKey = requireServiceRoleKey('api/growth/arena-referral');
     if (!_supabase || _supabaseUrl !== currentUrl) {
-        _supabase = currentUrl && currentKey ? createClient(currentUrl, currentKey) : createClient();
+        _supabase = currentUrl ? createClient(currentUrl, currentKey) : createClient();
         _supabaseUrl = currentUrl;
     }
     return _supabase;
@@ -91,6 +87,7 @@ export default async function handler(req, res) {
         }
         return res.status(400).json({ ok: false, error: 'Unknown action' });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return undefined;
         try { reportApiError(err, req); } catch (_e) { console.warn('[growth] arena referral:', _e?.message || _e); }
         if (!res.headersSent) return res.status(500).json({ ok: false, error: 'Referral request failed' });
         return undefined;

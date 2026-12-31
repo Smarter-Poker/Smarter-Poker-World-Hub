@@ -15440,7 +15440,13 @@ export async function computeClosedLoopMrrAttribution(
     ]
       .map((e) => String(e || '').trim().toLowerCase())
       .filter((e) => e && e.includes('@'));
-    const subOrgName = sub.organization_name || sub.venue_name || sub.club_name || meta.organizationName || '';
+    const subOrgName =
+      sub.organization_name ||
+      sub.billing_name ||
+      sub.venue_name ||
+      sub.club_name ||
+      meta.organizationName ||
+      '';
     const subOrgKeys = [
       normalizeAttributionOrgMatchKey(subOrgName),
       normalizeOrganizationCooldownKey(subOrgName, sub.state || meta.state || '').split('|')[0],
@@ -15802,6 +15808,31 @@ export async function runCommanderTrialRetentionAutopilot(
     return empty;
   }
 
+  // Read existing retention receipts from notifications (commander_subscriptions stays 100% read-only)
+  const sentDay5Ids = new Set();
+  const sentDay21Ids = new Set();
+  try {
+    const notifRes = await Promise.resolve(
+      supabase
+        .from('notifications')
+        .select('id, data, metadata')
+        .eq('user_id', OWNER_USER_ID)
+        .eq('type', 'system')
+        .limit(500)
+    ).catch(() => ({ data: [] }));
+    for (const n of Array.isArray(notifRes?.data) ? notifRes.data : []) {
+      const nMeta = n?.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+      const nData = n?.data && typeof n.data === 'object' ? n.data : {};
+      const kind = String(nMeta.kind || nData.kind || '');
+      const sid = String(nMeta.subscriptionId || nData.subscriptionId || '').trim();
+      if (!sid) continue;
+      if (kind === 'growth_trial_stalled_day5') sentDay5Ids.add(sid);
+      if (kind === 'growth_trial_value_day21') sentDay21Ids.add(sid);
+    }
+  } catch {
+    // Fail-open on receipt scan
+  }
+
   let day5CandidatesCount = 0;
   let day21CandidatesCount = 0;
   let day5StalledRescuesSent = 0;
@@ -15854,6 +15885,7 @@ export async function runCommanderTrialRetentionAutopilot(
     let orgName = sanitizeDashes(
       String(
         sub.organization_name ||
+          sub.billing_name ||
           sub.venue_name ||
           sub.club_name ||
           meta.organizationName ||
@@ -15861,7 +15893,7 @@ export async function runCommanderTrialRetentionAutopilot(
       ).trim()
     );
     let pokerTables = Math.round(
-      Number(sub.poker_tables ?? sub.table_count ?? meta.pokerTables ?? 0) || 0
+      Number(sub.poker_tables ?? sub.max_tables ?? sub.table_count ?? meta.pokerTables ?? 0) || 0
     );
 
     if ((!cleanEmail || !orgName) && Number(sub.venue_id) > 0) {
@@ -15893,7 +15925,7 @@ export async function runCommanderTrialRetentionAutopilot(
     );
     const smsAlertsSent = Math.max(
       0,
-      Math.round(Number(sub.sms_alerts_sent ?? meta.smsAlertsSent ?? 0) || 0)
+      Math.round(Number(sub.sms_alerts_sent ?? sub.sms_used_this_month ?? meta.smsAlertsSent ?? 0) || 0)
     );
     const clockHoursRun = Math.max(
       0,
@@ -15904,9 +15936,16 @@ export async function runCommanderTrialRetentionAutopilot(
       Number(sub.live_activity_count ?? meta.liveActivityCount ?? 0) || 0
     );
     const totalActivity = playersSeated + smsAlertsSent + clockHoursRun + liveActivityCount;
+    const subIdKey = String(sub.id).trim();
 
     // 1) Day-5 Stalled-Trial Rescue (5..9 days after trial start, 0 live activity, not yet flagged)
-    if (elapsedDays >= 5 && elapsedDays <= 9 && totalActivity === 0 && !meta.day5StalledRescueSentAt) {
+    if (
+      elapsedDays >= 5 &&
+      elapsedDays <= 9 &&
+      totalActivity === 0 &&
+      !meta.day5StalledRescueSentAt &&
+      !sentDay5Ids.has(subIdKey)
+    ) {
       day5CandidatesCount += 1;
       if (dryRun) {
         items.push({
@@ -15997,15 +16036,22 @@ export async function runCommanderTrialRetentionAutopilot(
 
       if (emailDelivered || ownerBell?.ok) {
         if (emailDelivered) day5StalledRescuesSent += 1;
-        const nextMeta = {
-          ...meta,
-          day5StalledRescueSentAt: nowIso,
-        };
+        sentDay5Ids.add(subIdKey);
         await Promise.resolve(
           supabase
-            .from('commander_subscriptions')
-            .update({ metadata: nextMeta, updated_at: nowIso })
-            .eq('id', sub.id)
+            .from('notifications')
+            .insert({
+              user_id: OWNER_USER_ID,
+              type: 'system',
+              title: `Stalled $1 Commander Trial (Day ${Math.floor(elapsedDays)}): ${orgName}`,
+              message: `${orgName} Day-5 stalled-trial concierge rescue dispatched.`,
+              metadata: {
+                kind: 'growth_trial_stalled_day5',
+                subscriptionId: subIdKey,
+                day5StalledRescueSentAt: nowIso,
+              },
+              created_at: nowIso,
+            })
             .select('id')
         ).catch(() => null);
         items.push({
@@ -16020,7 +16066,13 @@ export async function runCommanderTrialRetentionAutopilot(
     }
 
     // 2) Day-21 Executive Value Receipt (21..26 days after trial start, > 0 activity, not yet sent)
-    if (elapsedDays >= 21 && elapsedDays <= 26 && totalActivity > 0 && !meta.day21ValueReceiptSentAt) {
+    if (
+      elapsedDays >= 21 &&
+      elapsedDays <= 26 &&
+      totalActivity > 0 &&
+      !meta.day21ValueReceiptSentAt &&
+      !sentDay21Ids.has(subIdKey)
+    ) {
       day21CandidatesCount += 1;
       const rawEstSavings = Number(
         meta.estimatedLegacyFeeSavingsDollars ?? sub.estimated_legacy_fee_savings_dollars ?? 0
@@ -16107,16 +16159,23 @@ export async function runCommanderTrialRetentionAutopilot(
         });
         if (mailRes?.ok) {
           day21ValueReceiptsSent += 1;
-          const nextMeta = {
-            ...meta,
-            day21ValueReceiptSentAt: nowIso,
-            day21ValueScorecard: valueScorecard,
-          };
+          sentDay21Ids.add(subIdKey);
           await Promise.resolve(
             supabase
-              .from('commander_subscriptions')
-              .update({ metadata: nextMeta, updated_at: nowIso })
-              .eq('id', sub.id)
+              .from('notifications')
+              .insert({
+                user_id: OWNER_USER_ID,
+                type: 'system',
+                title: `21-Day Value Receipt Sent: ${orgName}`,
+                message: `Sent 21-day Club Commander value scorecard to ${orgName}.`,
+                metadata: {
+                  kind: 'growth_trial_value_day21',
+                  subscriptionId: subIdKey,
+                  day21ValueReceiptSentAt: nowIso,
+                  day21ValueScorecard: valueScorecard,
+                },
+                created_at: nowIso,
+              })
               .select('id')
           ).catch(() => null);
           items.push({
