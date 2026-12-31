@@ -17,11 +17,14 @@ const ROLE = /^(?:info|hello|contact|contactus|office|admin|events?|inquiries|en
 function robotsPolicy(text) {
   const { rules, malformed } = readRobots(text, [BUSINESS_BOT.toLowerCase()]);
   if (malformed) throw Error('Invalid website crawl policy');
-  if (rules.some(({ name, value }) => name === 'request-rate' || (name === 'crawl-delay' && Number(value) !== 0))) {
+  // A short pause a website asks for is kept between every two requests. A longer
+  // one, or one stated as a rate, does not fit a visit, so the site is left alone.
+  const pauses = rules.filter(({ name }) => name === 'crawl-delay').map(({ value }) => Number(value));
+  if (rules.some(({ name }) => name === 'request-rate') || pauses.some(value => !(value >= 0 && value <= MAX_PAUSE_S))) {
     throw Error('Website requires paced access');
   }
   const refused = rules.filter(rule => rule.name === 'disallow').map(rule => decodeURI(rule.value));
-  return path => !refused.some(rule => matches(path, rule));
+  return { allowed: path => !refused.some(rule => matches(path, rule)), pause: Math.max(0, ...pauses) * 1000 };
 }
 
 // Which public pages may be read, best first: contact, the page registered for
@@ -46,6 +49,7 @@ function pageKind(path, label = '') {
 const MAX_PAGES = 8;
 const MAX_TOTAL_BYTES = 6 * 1024 * 1024;
 const MAX_VISIT_MS = 20000;
+const MAX_PAUSE_S = 10;
 
 function businessPhone(raw) {
   if (!/^\+?[\d() .-]{7,28}$/.test(raw)) return null;
@@ -131,6 +135,9 @@ function extract(html, url, add, links) {
     const target = new URL(href, url);
     if (target.protocol !== 'https:' || target.port || target.username || target.password) return;
     target.search = target.hash = '';
+    // A link to the website's own www or bare twin is a page of this website, and
+    // is kept under the address the directory lists.
+    if (target.hostname.replace(/^www\./, '') === domain) target.hostname = url.hostname;
     if (target.origin === url.origin) {
       const kind = pageKind(target.pathname, a.text());
       if (kind >= 0 && !/\bnofollow\b/i.test(a.attr('rel') || '')) links.set(target.href, Math.min(kind, links.get(target.href) ?? kind));
@@ -157,7 +164,8 @@ function extract(html, url, add, links) {
   return true;
 }
 
-export async function collectOrganizerContacts({ website, kind, type }) {
+const rest = ms => new Promise(done => setTimeout(done, ms));
+export async function collectOrganizerContacts({ website, kind, type }, wait = rest) {
   const eligible = kind === 'venue' ? VENUES.has(type) : ['lead', 'social'].includes(kind) && LEADS.has(type);
   if (!eligible) throw Error('Not a public business');
   const home = new URL(checkedSourceUrl(website));
@@ -165,8 +173,17 @@ export async function collectOrganizerContacts({ website, kind, type }) {
     throw Error('Business website required');
   }
   home.pathname = '/';
-  const allowed = robotsPolicy(await readBusinessPage(home.origin + '/robots.txt'));
-  if (!allowed('/')) throw Error('Website Disallows Collection');
+  // Rules belong to the host that answers. When the website serves its pages from
+  // its www or bare twin, that host's own rules are read before its page is used.
+  const rulesOf = async origin => {
+    const read = await readBusinessPage(origin + '/robots.txt');
+    const policy = robotsPolicy(read.text);
+    if (!policy.allowed('/')) throw Error('Website Disallows Collection');
+    return { ...policy, host: read.host };
+  };
+  const policies = [await rulesOf(home.origin)];
+  const allowed = path => policies.every(policy => policy.allowed(path));
+  const paced = async () => { const pause = Math.max(...policies.map(policy => policy.pause)); if (pause) await wait(pause); };
   const contacts = [], pages = [], links = new Map();
   function add(type, value, sourceUrl) {
     // Phones and profiles repeat on every page. They never crowd out an email.
@@ -175,7 +192,10 @@ export async function collectOrganizerContacts({ website, kind, type }) {
     }
   }
   const started = Date.now();
-  const html = await readBusinessPage(home.href);
+  await paced();
+  const front = await readBusinessPage(home.href);
+  if (front.host !== policies[0].host) policies.push(await rulesOf('https://' + front.host));
+  const html = front.text;
   let bytes = Buffer.byteLength(html);
   add('website', home.href, home.href);
   if (!extract(html, home, add, links)) throw Error('Website unavailable for collection');
@@ -190,7 +210,12 @@ export async function collectOrganizerContacts({ website, kind, type }) {
     // One page that is missing, moved or refuses collection says nothing about
     // the others, and must not discard what they published.
     let content;
-    try { content = await readBusinessPage(link); } catch { continue; }
+    await paced();
+    try {
+      const page = await readBusinessPage(link);
+      if (page.host !== front.host) continue;
+      content = page.text;
+    } catch { continue; }
     bytes += Buffer.byteLength(content);
     if (extract(content, new URL(link), add, new Map())) pages.push(link);
   }

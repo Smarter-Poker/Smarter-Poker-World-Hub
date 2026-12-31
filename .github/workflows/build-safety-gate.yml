@@ -563,7 +563,6 @@ jobs:
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
           __tests__/home-game-ad-prefill.test.mjs
-          __tests__/claim-invitations.law.test.mjs
           __tests__/home-game-local-interest.test.mjs
           __tests__/home-game-host-loop.test.mjs
           __tests__/home-game-one-listing-rule.law.test.mjs
@@ -2512,6 +2511,10 @@ jobs:
               node --test __tests__/home-game-review-stars-postgres.test.mjs
               node --test __tests__/home-game-evening-dates-postgres.test.mjs
               node --test __tests__/home-game-host-loop-postgres.test.mjs
+              node --test __tests__/home-game-listing-limits-postgres.test.mjs
+              node --test __tests__/home-game-host-figures-postgres.test.mjs
+              node --test __tests__/home-game-host-invites-postgres.test.mjs
+              node --test __tests__/home-game-subscription-defaults-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:
@@ -2523,7 +2526,7 @@ jobs:
             env:
               PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
               TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
 
           - name: Social Horse Real Name PostgreSQL 17 Contract
             env:

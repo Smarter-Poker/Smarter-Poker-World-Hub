@@ -22,6 +22,18 @@ export function invitationRows(digest) {
   return STEPS.map(([key, label]) => [label, int(f[key]), `${int(f[key + 'Total'])} in all`, false]);
 }
 
+/** Hosts for the digest day, with the seven days that end on it. Absent when the figures could not be read; the card above says so. */
+export function homeGameHostRows(digest) {
+  const h = digest && digest.home_games && !digest.home_games.error && digest.home_games.hosts;
+  if (!h) return [];
+  const row = (label, key, what) => [label, int(h[key]), `${int(h[`${key}Week`])} in the last 7 days. ${what}`, false];
+  return [
+    row('Hosts Signed Up', 'signedUp', 'Accepted the host terms for the first time'),
+    row('Listings Published', 'published', 'Home games made public for the first time'),
+    row('First Games Played', 'firstGames', 'Hosts whose first game with a checked-in or seated player was that day'),
+  ];
+}
+
 export function homeGamesRows(digest) {
   return [...figureRows(digest), ...invitationRows(digest)];
 }

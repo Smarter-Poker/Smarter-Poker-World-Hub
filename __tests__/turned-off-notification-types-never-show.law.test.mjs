@@ -60,12 +60,6 @@ const KNOWN_WORLD_HUB_ONLY = {
     micro_task_big_offer: 'micro_task_big_offer',
     // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
     lead_sms_reply: 'system',
-    // 2026-12-30: smarter_private.hg_notice, their only sender, reads the switch itself.
-    home_game_review: 'home_game_review',
-    home_game_review_prompt: 'home_game_review',
-    home_host_tips: 'home_host_tips',
-    home_local_demand: 'home_host_tips',
-    home_host_invite: 'home_host_tips',
 };
 
 test('every type the database function maps resolves to the same key in World Hub', () => {

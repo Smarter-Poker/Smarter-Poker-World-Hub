@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1012,
-  "liveVerifiedTableCount": 1012,
+  "tableCount": 1013,
+  "liveVerifiedTableCount": 1013,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -18273,6 +18273,14 @@
         "mx_reason",
         "mx_valid",
         "primary_exchange"
+      ]
+    },
+    "pnm_tournament_reminders": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "tournament_id",
+        "user_id"
       ]
     }
   }

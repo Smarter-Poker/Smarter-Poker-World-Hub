@@ -61,6 +61,7 @@ import LocationEnableModal from '../../src/components/ui/LocationEnableModal';
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap'), { ssr: false });
 import { MapErrorBoundary } from '../../src/components/poker-near-me/VenueMap';
 import HostHomeGameButton from '../../src/components/poker-near-me/HostHomeGameButton';
+import { HOME_GAME_CREATE } from '../../src/lib/home-games/signupIntent.mjs';
 import {
     PokerNearMeConsoleIcon,
     PokerNearMePanelShell,
@@ -822,7 +823,7 @@ export default function HomeGamesPage() {
                     <nav className="hgd-quick" aria-label="Home Game Shortcuts">
                         <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
                         <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
-                        <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : HOME_GAME_CREATE + '?from=poker_near_me'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host A Game'}</Link>
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>

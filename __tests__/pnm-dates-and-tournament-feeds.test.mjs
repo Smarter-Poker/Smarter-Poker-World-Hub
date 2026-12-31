@@ -478,6 +478,7 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/alertWindow.mjs': await import('../src/lib/poker-near-me/alertWindow.mjs'),
+    '../../../src/lib/poker-near-me/tournamentValue.mjs': await import('../src/lib/poker-near-me/tournamentValue.mjs'),
     '../../../src/lib/poker-near-me/localDiscovery.mjs': await import('../src/lib/poker-near-me/localDiscovery.mjs'),
     '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   });

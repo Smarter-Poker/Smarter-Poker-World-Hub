@@ -480,6 +480,7 @@ test('Events panel applies its filters to local rows, preserves radius on reset 
   new Function('require','module','exports',code)(name => {
     if (name.startsWith('react')) return require(name);
     if (name.startsWith('../../lib/poker-near-me/')) return require(name.replace('../../lib/', '../src/lib/'));
+    if (name === './TournamentValueBadges') return { TournamentReminderButton: () => null };
     if (name === './PokerNearMeConsole') return { PokerNearMePanelShell: ({children}) => children };
     return () => null;
   }, module, module.exports);

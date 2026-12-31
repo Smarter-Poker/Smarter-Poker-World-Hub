@@ -36,6 +36,10 @@
  * USAGE (from a workflow holding SUPABASE_SERVICE_ROLE_KEY):
  *   HOME_GAMES_QA_SETUP=1 node scripts/ci/home-games-qa-identity.mjs setup
  *   node scripts/ci/home-games-qa-identity.mjs mint-sessions <absolute file>
+ *   node scripts/ci/home-games-qa-identity.mjs host-loop-canary
+ * host-loop-canary asks the database to play the review request, the demand
+ * alert and the host invite for this pair and undo every row, so nothing is
+ * kept or sent (public.hg_host_loop_canary).
  * Pinned by __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs.
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -324,11 +328,27 @@ export async function setupHomeGamesQa({ admin, anon, createClient }) {
   };
 }
 
+/** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
+export async function runHostLoopCanary(admin) {
+  const ids = {};
+  for (const role of ['host', 'player']) {
+    const user = await findHomeGamesQaUser(admin, role);
+    if (!user) throw new Error(`fixture-missing: run the Home Games live check once with identity_setup (${role})`);
+    ids[role] = assertHomeGamesQaUser(user, role);
+  }
+  const group = await findQaGroup(admin, ids.host);
+  if (!group) throw new Error('fixture-missing: the QA group is absent; run with identity_setup');
+  const { data, error } = await admin.rpc('hg_host_loop_canary', { p_host: ids.host, p_player: ids.player, p_group: group.id });
+  if (error) throw new Error(`the host loop check was refused: ${error.message}`);
+  const steps = { review: 'the review request', demand: 'the local demand alert', invite: 'the host invite' };
+  return data?.ok === true ? { ok: true } : { ok: false, failure: `${steps[data?.step] || data?.step || 'the host loop check'}: ${data?.error || 'no answer'}` };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
   const command = process.argv[2];
   try {
-    assert.ok(['setup', 'mint-sessions'].includes(command), 'usage: setup | mint-sessions <absolute file>');
+    assert.ok(['setup', 'mint-sessions', 'host-loop-canary'].includes(command), 'usage: setup | mint-sessions <absolute file> | host-loop-canary');
     for (const key of ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) assert.ok(env[key]?.trim(), `${key} is required`);
     const { createClient } = await import('@supabase/supabase-js');
     const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
@@ -343,6 +363,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         fs.writeFileSync(path.join(dir, 'setup.json'), JSON.stringify(receipt), { mode: 0o600 });
       }
       console.log(JSON.stringify(receipt));
+    } else if (command === 'host-loop-canary') {
+      const report = await runHostLoopCanary(admin).catch((error) => ({ ok: false, failure: error.message }));
+      // The alert step reads this file; the passing game night is kept as it is.
+      if (!report.ok && env.HOME_GAMES_LIVE_REPORT) fs.writeFileSync(env.HOME_GAMES_LIVE_REPORT, JSON.stringify(report, null, 2));
+      assert.ok(report.ok, report.failure);
+      console.log(JSON.stringify(report));
     } else {
       const out = process.argv[3];
       assert.ok(out && path.isAbsolute(out), 'mint-sessions needs an absolute output file');

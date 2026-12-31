@@ -30,6 +30,9 @@ const NAMED_ELSEWHERE = [
   'a-server-route-hands-a-stranger-no-private-field.law.test.mjs',
   'social-pages-get-hides-the-owner-from-strangers.test.mjs',
   'join-notice-push-actions.test.mjs',
+  'claim-invitations.law.test.mjs',
+  'organizer-contacts.test.mjs',
+  'collector-home-games.test.mjs',
   'every-home-game-test-runs-in-ci.law.test.mjs',
 ];
 
