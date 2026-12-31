@@ -4212,7 +4212,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               && Array.isArray(venue.usual_tournaments) && venue.usual_tournaments.length > 0 && (
               <PokerNearMePanelShell as="section" id="usual-tournaments" className="tournaments-section venue-console-body">
                 <h2 className="section-title" style={{ margin: '0 0 8px' }}>Usual Weekly Tournaments</h2>
-                <p style={{ margin: '0 0 12px', color: '#fde68a', fontSize: '14px', fontWeight: 600 }}>
+                <p style={{ margin: '0 0 12px', color: '#7dd3fc', fontSize: '14px', fontWeight: 600 }}>
                   No Date Is Confirmed Yet. Call To Confirm Before You Go.
                 </p>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '8px' }}>
@@ -4221,7 +4221,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       <li key={row.day + row.start_time} style={{ padding: '10px 12px', border: '1px dashed rgba(148, 163, 184, 0.5)', borderRadius: '8px' }}>
                         <strong style={{ display: 'block', color: '#e2e8f0' }}>{'Usually ' + row.day + 's, ' + row.start_time}</strong>
                         <span style={{ display: 'block', color: '#cbd5e1' }}>
-                          {row.name}{row.buy_in > 0 ? ' - ' + formatMoney(row.buy_in) : row.buy_in === 0 ? ' - Free Entry' : ''}
+                          {row.name}{row.buy_in > 0 && !row.name.includes('$') ? ' - ' + formatMoney(row.buy_in) : row.buy_in === 0 ? ' - Free Entry' : ''}
                         </span>
                         <span style={{ display: 'block', color: '#94a3b8', fontSize: '12px' }}>
                           {row.weeks_seen ? 'Listed ' + row.weeks_seen + ' Of The Last 5 Weeks' : "From The Room's Website, Checked " + new Date(row.checked + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
