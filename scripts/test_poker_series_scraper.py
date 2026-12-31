@@ -2526,7 +2526,7 @@ class ReviewSourceTests(unittest.TestCase):
 
     def test_a_room_the_operator_denies_stays_out_until_the_decision_lapses(self):
         from datetime import date, timedelta
-        from pnm_review_sources import REJECTED_ROOMS, REJECTION_DAYS, lapsed_rejections, reviewed_keys
+        from pnm_review_sources import HELD_ROOMS, REJECTED_ROOMS, REJECTION_DAYS, lapsed_rejections, reviewed_keys
         reviewed = date.fromisoformat(REJECTED_ROOMS[0][0])
         key = ("https://pokeryeti.com/rooms/muckleshoot-casino-poker-room",
                *map(scraper._review_key, ("Muckleshoot Casino Resort", "Auburn", "WA")))
@@ -2540,8 +2540,23 @@ class ReviewSourceTests(unittest.TestCase):
         # A decision may name any source page in full; both kinds are held.
         held = {k[0] for k in reviewed_keys([], scraper._review_key, reviewed)}
         self.assertIn("https://chipguide.themogh.org/cg_chip2.php?id=CASFB", held)
-        self.assertEqual(len(held), len(REJECTED_ROOMS))
+        self.assertEqual(len(held), len(REJECTED_ROOMS) + len(HELD_ROOMS))
         self.assertTrue(all(url.count("https://") == 1 for url in held))
+
+    def test_an_unproven_name_is_parked_and_always_comes_back(self):
+        from datetime import date, timedelta
+        from pnm_review_sources import HELD_DAYS, HELD_ROOMS, held_keys, lapsed_rejections, reviewed_keys
+        reviewed = date.fromisoformat(HELD_ROOMS[0][0])
+        for _, name, city, state, url in HELD_ROOMS:
+            self.assertRegex(url, r"^https://")
+            key = (url, *map(scraper._review_key, (name, city, state)))
+            for days, parked in ((0, True), (HELD_DAYS, True), (HELD_DAYS + 1, False)):
+                day = reviewed + timedelta(days=days)
+                self.assertEqual(key in reviewed_keys([], scraper._review_key, day), parked)
+                self.assertEqual(key in lapsed_rejections(scraper._review_key, day), not parked)
+            other = ("https://pokeryeti.com/rooms/another-source", *key[1:])
+            self.assertNotIn(other, held_keys(scraper._review_key, reviewed))
+        self.assertEqual(len({r[1:4] for r in HELD_ROOMS}), len(HELD_ROOMS))
 
     def test_a_travelling_host_is_one_operator_in_every_town(self):
         from pnm_review_sources import reviewed_keys
