@@ -1,0 +1,58 @@
+/* Club Commander demo path (#SMARTERDESIGN): ink, steel, cobalt and ice blue.
+   Loaded by the components that write these classes. */
+.callout, .panel {
+  box-sizing: border-box; min-width: 0; margin: 0 0 20px; padding: 16px;
+  border: 1px solid rgba(148, 184, 224, 0.34); border-radius: 14px;
+  background: linear-gradient(180deg, #10263c 0%, #071524 100%);
+  box-shadow: inset 0 1px 0 rgba(214, 233, 255, 0.2), 0 8px 20px rgba(0, 0, 0, 0.35);
+  color: #e3edf8; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.callout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.words { flex: 1 1 260px; min-width: 0; }
+.words b { display: block; color: #f4f9ff; font-size: 17px; line-height: 1.3; }
+.words span { display: block; margin-top: 3px; color: #c9d9ea; font-size: 15px; line-height: 1.45; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.primary, .button {
+  display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto;
+  min-height: 48px; padding: 0 18px; box-sizing: border-box; text-align: center;
+  border: 1px solid rgba(190, 215, 242, 0.5); border-radius: 10px;
+  background: linear-gradient(180deg, #2a4058 0%, #13263a 100%);
+  box-shadow: inset 0 1px 0 rgba(230, 243, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+  color: #f4f9ff; font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.2;
+  text-decoration: none; cursor: pointer;
+}
+.primary { border-color: #8fcfff; background: linear-gradient(180deg, #2f7fd6 0%, #124a96 100%); }
+.primary:disabled { opacity: 0.6; cursor: default; }
+.primary:focus-visible, .button:focus-visible { outline: 3px solid #9fd8ff; outline-offset: 2px; }
+
+.panel { padding: 20px 16px; scroll-margin-top: 128px; }
+.panel h2 { margin: 0 0 6px; color: #f4f9ff; font-size: 23px; line-height: 1.25; }
+.lead { margin: 0 0 16px; color: #c9d9ea; font-size: 16px; line-height: 1.5; }
+.form { display: grid; gap: 14px; margin: 0; }
+.pair { display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; min-width: 0; margin: 0; color: #d6e6f7; font-size: 15px; font-weight: 700; }
+.field em { color: #a9bdd3; font-style: normal; font-weight: 400; }
+.field input, .field textarea {
+  width: 100%; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 12px;
+  border: 1px solid rgba(148, 184, 224, 0.5); border-radius: 10px;
+  background: #061322; color: #f4f9ff; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.4;
+}
+.field textarea { min-height: 96px; resize: vertical; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 3px solid #9fd8ff; outline-offset: 1px; }
+.field input[aria-invalid='true'] { border-color: #ef9aa5; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.note { margin: 0; color: #a9bdd3; font-size: 14px; line-height: 1.5; }
+.message { margin: 0 0 14px; padding: 14px; border: 1px solid #8fcfff; border-radius: 10px; background: #0b2a47; color: #f4f9ff; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.problem { composes: message; margin: 0; border-color: #ef9aa5; background: #35131b; }
+
+.quotes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.quotes figure { margin: 0; padding: 14px; border: 1px solid rgba(148, 184, 224, 0.28); border-radius: 10px; background: #0a1a2b; }
+.quotes blockquote { margin: 0 0 8px; color: #f4f9ff; font-size: 17px; line-height: 1.5; }
+.quotes figcaption { color: #b9cbe0; font-size: 15px; }
+
+@media (min-width: 700px) {
+  .callout, .panel { padding-left: 24px; padding-right: 24px; }
+  .panel { scroll-margin-top: 168px; }
+  .pair { grid-template-columns: 1fr 1fr; }
+  .form .actions > * { flex: 0 0 auto; }
+}

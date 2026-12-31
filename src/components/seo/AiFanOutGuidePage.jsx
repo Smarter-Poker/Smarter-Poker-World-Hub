@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
+import CommanderDemoCallout from '../commander/CommanderDemoCallout';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from './SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
@@ -157,6 +158,8 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           {' / '}
           <span>{guide.title}</span>
         </nav>
+
+        {guide.canonical.startsWith('/club-commander/') ? <CommanderDemoCallout /> : null}
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 22 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>

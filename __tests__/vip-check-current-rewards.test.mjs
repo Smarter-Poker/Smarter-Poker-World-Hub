@@ -33,8 +33,8 @@ function fixture() {
   const rows = {
     profiles: [{ ...account, id: user }], vip_subscriptions: [card],
     vip_renewal_promo_awards: [{ ...card, stripe_invoice_id: invoice.id, amount_paid_cents: 2000,
-      status: 'awarded', reversed_at: null, diamonds: 500, chips: 20, op_id: 'posted', stipend_reference_id: 'vip_renewal_in_latest' }],
-    chip_ledger: [{ correlation_id: 'posted', to_entity_id: user, to_type: 'player_wallet', amount: 20, status: 'posted', category: 'promo' }],
+      status: 'awarded', reversed_at: null, diamonds: 500, chips: 25, op_id: 'posted', stipend_reference_id: 'vip_renewal_in_latest' }],
+    chip_ledger: [{ correlation_id: 'posted', to_entity_id: user, to_type: 'player_wallet', amount: 25, status: 'posted', category: 'promo' }],
     diamond_transactions: [{ user_id: user, reference_id: 'vip_renewal_in_latest', transaction_type: 'vip_stipend', amount: 500 }],
   };
   const calls = [];
@@ -55,7 +55,7 @@ function fixture() {
       assert.equal(args.p_stripe_invoice_id, 'in_latest');
       assert.equal(args.p_period_end, iso(end));
       calls.push(args);
-      return { data: { success: true, status: 'already_awarded', amount: 20, diamonds: 500 } };
+      return { data: { success: true, status: 'already_awarded', amount: 25, diamonds: 500 } };
     },
   };
   return { db, rows, card, invoice, charges, sub, calls, check: () => checkCurrentVipRewards(db, stripe, user, start * 1000) };
@@ -83,7 +83,7 @@ paymentTest('only the exact active account, current period and captured invoice 
 paymentTest('expanded intent recovery uses the same invoice and both posted receipts across retries', async () => {
   const f = fixture();
   f.invoice.charge = null;
-  const verified = { status: 'verified', kind: 'renewal', chips: 20, diamonds: 500 };
+  const verified = { status: 'verified', kind: 'renewal', chips: 25, diamonds: 500 };
   assert.deepEqual(await f.check(), verified);
   assert.deepEqual(await f.check(), verified);
   assert.deepEqual(f.calls[0], f.calls[1]);

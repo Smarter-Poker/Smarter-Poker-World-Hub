@@ -70,7 +70,7 @@ test('Manage opens the existing card page from it, and Settings shows it in plac
 
 test('the notification: the amount, that access is off until the charge clears, and the card', () => {
   assert.equal(failed('in_1').message,
-    'Your $20 VIP Renewal Did Not Go Through. VIP Access From Your Card Is Off Until The Charge Clears. Update Your Card To Get VIP Back, With This Month\'s 20 Promo Chips And 500 Diamonds.');
+    'Your $20 VIP Renewal Did Not Go Through. VIP Access From Your Card Is Off Until The Charge Clears. Update Your Card To Get VIP Back, With This Month\'s 25 Promo Chips And 500 Diamonds.');
   assert.ok(failed('in_1').email.text.includes(copy.accessOff));
 });
 

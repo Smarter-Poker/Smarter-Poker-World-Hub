@@ -25,12 +25,13 @@
  *     chips for paid signups (public.fn_sp_vip_signup_promo_award, called by
  *     the Stripe webhook). The paid award is independent of the
  *     limited-time phone bonus and may only be claimed once per account.
- *   - Every paid renewal invoice: 20 promo chips from the Midway Union, once
+ *   - Every paid renewal invoice: 25 promo chips from the Midway Union, once
  *     per invoice (public.fn_sp_vip_renewal_promo_award), plus 500 Diamonds on the
  *     same invoice. The calendar stipend excludes these paid months.
  */
 
-// Immutable offer identifier. New economics require a new version. Historical
+// Immutable offer identifier. New signup economics require a new version. The
+// renewal gift is every member's (20 to 25 chips, 2026-12-31), so it did not. Historical
 // sessions without metadata predate the version and retain their original terms.
 export const VIP_MONTHLY_VERSION = 'monthly-usd-1-20-v1';
 export const VIP_SIGNUP_PROMO = Object.freeze({
@@ -38,7 +39,9 @@ export const VIP_SIGNUP_PROMO = Object.freeze({
   vipDays: 30,
   diamonds: 500,
   chips: 25,
-  renewalChips: 20,
+  // 25 since 2026-12-31 (Dan: "make all VIP renewals 25 chips, and 500 diamonds").
+  // The database pays it: public.fn_sp_vip_renewal_promo_award. No renewal had been paid at 20.
+  renewalChips: 25,
   renewalDiamonds: 500,
   phoneVipDays: 0,
   phoneDiamonds: 500,
@@ -64,14 +67,14 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   // Both, for marketing lines that name the two ways in.
   bothShort: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
   // The renewal perk.
-  renewalPerk: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-  renewalPerkShort: '20 Promo Chips + 500 Diamonds Each Renewal',
+  renewalPerk: '25 Promo Chips And 500 Diamonds Every Paid Renewal',
+  renewalPerkShort: '25 Promo Chips + 500 Diamonds Each Renewal',
   /* What the $1 buyer must know before paying (Dan, 2026-12-17: "user who
      sign up for the $1 vip need to know that the following month, they will
      be charged the $20, but they will receive 20 in promo chips, 500 diamonds
      and the one month vip for there $20 monthly vip card charge."). */
-  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime After The First 10 Days Of Activation.',
-  renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime After The First 10 Days Of Activation.',
+  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 25 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime After The First 10 Days Of Activation.',
+  renewalDisclosureShort: 'Then $20/Month With 25 Promo Chips, 500 Diamonds And VIP. Cancel Anytime After The First 10 Days Of Activation.',
   /* A member whose VIP is already running (a promotional grant; the phone
      verification month was retired on 2026-12-17) may still take the $1 signup. It adds no VIP
      time: the membership month restarts on the signup day (Dan, 2026-12-17). */

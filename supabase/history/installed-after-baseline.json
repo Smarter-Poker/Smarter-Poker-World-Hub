@@ -3901,6 +3901,18 @@
       "sha256": "f7e52bf93f466117d5a00f2744594d4f4144cfd029f9b718f162af7e66d63a74",
       "installedVersion": "20261231161405",
       "installedName": "signup_scorecard_says_who_invited_and_leaves_out_bonus_farms"
+    },
+    {
+      "path": "supabase/migrations/20261231174400_a_vip_renewal_receipt_says_25_chips.sql",
+      "sha256": "3e9798b56da78e35407e5745532e4d5867e629539d4154aa1494d81bb0b1e008",
+      "installedVersion": "20261231180417",
+      "installedName": "a_vip_renewal_receipt_says_25_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231174500_a_vip_renewal_pays_25_promo_chips.sql",
+      "sha256": "cca1d35ed19dea50f383c58fd4e52b3c1dc7dd51580570984300a46f210e269a",
+      "installedVersion": "20261231180540",
+      "installedName": "a_vip_renewal_pays_25_promo_chips"
     }
   ]
 }

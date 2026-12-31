@@ -2,7 +2,7 @@
  * A PAID RENEWAL IS NEVER LEFT WITHOUT ITS 20 PROMO CHIPS (2026-12-22).
  *
  * public.fn_sp_vip_renewal_promo_award records every paid $20 renewal in
- * `vip_renewal_promo_awards` and pays 500 Diamonds and 20 promo chips. The
+ * `vip_renewal_promo_awards` and pays 500 Diamonds and 25 promo chips. The
  * chips can be held back for a reason that passes by itself:
  *
  *   - `failed`        the Midway Union promo fund was short, or the cashier
@@ -31,6 +31,7 @@
  * The row asked longest ago goes first, so refusals that never end cannot use
  * up the run and hide a newer one.
  */
+import { VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 export const OWED_VIP_RENEWAL_STATUSES = Object.freeze([
   'failed', 'frozen', 'no_union_club', 'chip_dumping_disqualified',
 ]);
@@ -80,7 +81,7 @@ export async function redriveOwedVipRenewalChips(supabase, {
     }
     const status = String(result?.status || 'unknown');
     if (result?.success === true && ['awarded', 'already_awarded'].includes(status)
-        && Number(result.amount) === 20) {
+        && Number(result.amount) === VIP_SIGNUP_PROMO.renewalChips) {
       stats.paid += 1;
     } else {
       stats.stillOwed += 1;

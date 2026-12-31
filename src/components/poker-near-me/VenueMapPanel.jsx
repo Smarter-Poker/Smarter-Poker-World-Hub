@@ -9,6 +9,7 @@ import {
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
   resetPokerMapRuntime,
+  settleFullScreenMap,
 } from '../../lib/poker-near-me/mapRuntime';
 import { appendPokerMapBounds, isVenueWithinPokerMapBounds, pokerMapBoundsFromLeaflet } from '../../lib/poker-near-me/mapBounds';
 import { capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
@@ -140,8 +141,15 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     });
   }, []);
 
-  const handleMapLayoutChange = useCallback(() => {
+  const areaMovedRef = useRef(false);
+  const handleMapLayoutChange = useCallback((expanded) => {
     mapInstanceRef.current?.invalidateSize?.({ pan: false });
+    if (expanded) {
+      const points = activeVenuesRef.current.filter(isVenueMapEligible)
+        .map((venue) => toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng))
+        .filter(Boolean);
+      settleFullScreenMap(mapInstanceRef.current, points, { moved: areaMovedRef.current });
+    }
     scheduleKeyboardTargetSync();
   }, [scheduleKeyboardTargetSync]);
 
@@ -262,6 +270,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
       map.on('moveend', updateCoverage);
       map.on('zoomend', updateCoverage);
       map.on('dragend', () => {
+        areaMovedRef.current = true;
         updateCoverage();
         if (enableViewportSearch) setAreaSearchAvailable(true);
       });
@@ -626,7 +635,6 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         zoom={zoomLevel}
         ready={mapReady}
         clustering={clusteringAvailable && mappedVenueCount >= 20}
-        gps={!!userLocation}
         busy={areaSearchBusy}
         error={areaSearchError}
         areaSearchAvailable={enableViewportSearch && mapReady && (!viewportVenues || areaSearchAvailable)}

@@ -491,6 +491,7 @@ jobs:
           __tests__/collector-home-games.test.mjs
           __tests__/organizer-contacts.test.mjs
           __tests__/claim-invitations.law.test.mjs
+          __tests__/no-business-is-emailed-without-the-owners-approval.law.test.mjs
           __tests__/home-game-discovery-imports.test.mjs
           __tests__/home-game-discovery-engine.test.mjs
           __tests__/pnm-discovery-search-alerts-planner.test.mjs

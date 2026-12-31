@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -131,6 +132,8 @@ export default function ClubCommanderPtPage() {
             </Link>
           </div>
         </header>
+
+        <CommanderDemoCallout lang="pt" />
 
         <AiQuickAnswerBox
           label="Resposta Rapida: Club Commander Em Portugues (2027)"

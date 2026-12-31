@@ -3900,7 +3900,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue.length, 2);
 
     // Dispatch Touch 1 automatically during daytime hours
-    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -3917,7 +3917,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue[0].touch_count, 1);
 
     // Re-running immediately sends 0 duplicates (next_touch_after is +4 days)
-    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -4581,7 +4581,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
     reason: 'user_one_click_unsubscribe',
   });
   // An opt-out made seconds after sending is still an opt-out: nothing restores it.
-  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
+  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { approval: () => true, referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
   const optedOut = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
   assert.equal(optedOut.outreach_status, 'unsubscribed');
   assert.equal(p13Tables.growth_suppressions.some((s) => s.normalized_value === 'info@falseunsubclub.com'), true);

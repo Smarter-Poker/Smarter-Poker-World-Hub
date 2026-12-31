@@ -552,14 +552,14 @@ body.world-poker-near-me .pnm-map-dossier__identity-copy strong {
 body.world-poker-near-me .pnm-map-dossier__identity-copy > span {
   display: flex;
   min-width: 0;
-  gap: 5px;
+  flex-wrap: wrap; /* a long city keeps its state, and the distance drops below */
+  gap: 1px 8px;
   color: #9aa8b5;
   font-size: 12px;
   line-height: 1.15;
 }
 
 body.world-poker-near-me .pnm-map-dossier__distance {
-  margin-left: auto;
   white-space: nowrap;
 }
 

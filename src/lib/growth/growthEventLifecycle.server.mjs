@@ -122,7 +122,10 @@ import {
   listOutreachSendingDomains,
   outreachSender,
   selectOutreachSendingDomain,
+  emailFingerprint,
+  ownerApproved,
 } from './outreachIdentity.mjs';
+import { hasCommanderDemoRequest } from './commanderDemoRequest.mjs';
 
 export {
   BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS,
@@ -499,7 +502,7 @@ async function isContactSuppressed(supabase, email, phoneE164) {
   return false;
 }
 
-async function hasExistingWhaleAlertNotification(supabase, leadId, reason) {
+async function hasExistingWhaleAlertNotification(supabase, leadId, reason, requestId = null) {
   if (!supabase || typeof supabase.from !== 'function' || !leadId) return false;
   try {
     const { data, error } = await supabase
@@ -510,6 +513,8 @@ async function hasExistingWhaleAlertNotification(supabase, leadId, reason) {
         kind: 'growth_owner_whale_alert',
         leadId: String(leadId),
         reason: String(reason),
+        // The same room may ask for a demo again months later; each ask has its own notice.
+        ...(requestId ? { requestId: String(requestId) } : {}),
       })
       .limit(1);
     if (error) return false;
@@ -528,6 +533,7 @@ export async function sendInstantOwnerWhaleAlert(
     referenceDate = new Date(),
     notifyFn = null,
     fetchImpl = globalThis.fetch,
+    demoRequest = null,
   } = {}
 ) {
   try {
@@ -538,8 +544,8 @@ export async function sendInstantOwnerWhaleAlert(
     const lockJsonKey =
       reason === 'hot_return'
         ? 'reengageAlertedAt'
-        : reason === 'commander_demo'
-          ? 'demoRequestedAt'
+        : demoRequest || reason === 'commander_demo'
+          ? 'demoAlertedAt'
           : reason === 'club_jaqk_demo_launched'
             ? 'demoLaunchedAlertedAt'
             : reason === 'vendor_rfp'
@@ -569,7 +575,7 @@ export async function sendInstantOwnerWhaleAlert(
     }
 
     // Check notifications ledger first for duplicate protection
-    if (await hasExistingWhaleAlertNotification(supabase, leadRow.id, reason)) {
+    if (await hasExistingWhaleAlertNotification(supabase, leadRow.id, reason, (demoRequest?.noticeId || demoRequest?.id))) {
       return {
         ok: true,
         alerted: false,
@@ -662,6 +668,10 @@ export async function sendInstantOwnerWhaleAlert(
     const reasonBadge =
       reason === 'commander_demo'
         ? 'Commander Demo Request'
+        : reason === 'whisper_callback_requested'
+          ? 'Commander Callback Request'
+        : reason === 'setup_call_booked'
+          ? 'Commander Setup Call Request'
         : reason === 'club_jaqk_demo_launched'
           ? 'Club JAQK Live Demo Launched'
           : reason === 'vendor_rfp'
@@ -690,6 +700,18 @@ export async function sendInstantOwnerWhaleAlert(
         }`
       : null;
 
+    // Everything needed to call the room back, in the notice itself.
+    const demoLines = demoRequest
+      ? [
+          ['Name', demoRequest.name],
+          ['Phone', demoRequest.phone],
+          ['Email', demoRequest.email],
+          ['Tables', demoRequest.tables],
+          ['Asked From', demoRequest.source],
+          ['Message', demoRequest.message],
+        ].filter(([, value]) => value)
+      : [];
+
     const bellTitle = `${reasonBadge}: ${orgOrName} (Score ${whaleScore})`.slice(0, 120);
     const bellBody = [
       `Vertical: ${cfg.label}`,
@@ -699,13 +721,14 @@ export async function sendInstantOwnerWhaleAlert(
         : null,
       hydrated.expected_players ? `Players: ${hydrated.expected_players}` : null,
       hydrated.demo_preferred_window ? `Window: ${hydrated.demo_preferred_window}` : null,
+      ...demoLines.map(([label, value]) => `${label}: ${value}`),
       rfpSummaryLine,
     ]
       .filter(Boolean)
       .join(' | ')
       .slice(0, 480);
 
-    const leadDeepPath = `/admin/growth-leads?tab=captured&lead=${encodeURIComponent(String(hydrated.id))}`;
+    const leadDeepPath = `/admin/growth-leads?tab=${demoRequest ? 'demos' : 'captured'}&lead=${encodeURIComponent(String(hydrated.id))}`;
     const crmUrl = buildPublicUrl(leadDeepPath);
 
     const notifyRes = await deliverOwnerNotification(
@@ -716,7 +739,7 @@ export async function sendInstantOwnerWhaleAlert(
         title: bellTitle,
         body: bellBody || `Table ${hydrated.table_code || ''} ready in Growth Leads CRM.`,
         url: leadDeepPath,
-        tag: `growth-whale-${reason}-${hydrated.id}`,
+        tag: `growth-whale-${reason}-${(demoRequest?.noticeId || demoRequest?.id) || hydrated.id}`,
         data: {
           kind: 'growth_owner_whale_alert',
           source: 'growth-whale-alert',
@@ -725,6 +748,7 @@ export async function sendInstantOwnerWhaleAlert(
           vertical,
           whaleScore,
           reason: String(reason),
+          ...((demoRequest?.noticeId || demoRequest?.id) ? { requestId: String(demoRequest.noticeId || demoRequest.id) } : {}),
         },
       },
       notifyFn
@@ -769,6 +793,9 @@ export async function sendInstantOwnerWhaleAlert(
         locationText ? `<div><strong>Location:</strong> ${escapeHtml(locationText)}</div>` : '',
         hydrated.expected_players ? `<div><strong>Expected Players:</strong> ${escapeHtml(String(hydrated.expected_players))}</div>` : '',
         hydrated.demo_preferred_window ? `<div><strong>Preferred Demo Window:</strong> ${escapeHtml(hydrated.demo_preferred_window)}</div>` : '',
+        ...demoLines
+          .filter(([label]) => label !== 'Email' && label !== 'Phone')
+          .map(([label, value]) => `<div><strong>${label}:</strong> ${escapeHtml(String(value))}</div>`),
         rfpMatchInfo
           ? `<div><strong>RFP Provider Matches:</strong> ${Number(
               rfpMatchInfo.matchedVendorsCount || 0
@@ -802,6 +829,9 @@ export async function sendInstantOwnerWhaleAlert(
         leadPhone ? `Phone: ${leadPhone}` : '',
         locationText ? `Location: ${locationText}` : '',
         hydrated.demo_preferred_window ? `Preferred Demo Window: ${hydrated.demo_preferred_window}` : '',
+        ...demoLines
+          .filter(([label]) => label !== 'Email' && label !== 'Phone')
+          .map(([label, value]) => `${label}: ${sanitizeDashes(value)}`),
         rfpSummaryLine ? sanitizeDashes(rfpSummaryLine) : '',
         '',
         `Open Growth CRM: ${crmUrl}`,
@@ -821,7 +851,7 @@ export async function sendInstantOwnerWhaleAlert(
         subject,
         html,
         text,
-        idempotencyKey: `owner-whale-alert-${reason}-${hydrated.id}`,
+        idempotencyKey: `owner-whale-alert-${reason}-${(demoRequest?.noticeId || demoRequest?.id) || hydrated.id}`,
         fetchImpl,
       });
       emailSent = Boolean(mailRes?.ok);
@@ -843,7 +873,7 @@ export async function sendInstantOwnerWhaleAlert(
       const guard = await guardSmsSend(supabase, {
         phone: ownerContact.phoneE164,
         purpose: 'owner-whale-alert',
-        callerKey: `owner-whale:${reason}:${hydrated.id}`,
+        callerKey: `owner-whale:${reason}:${(demoRequest?.noticeId || demoRequest?.id) || hydrated.id}`,
       });
       if (guard && guard.ok === true) {
         const contactSnippet = hydrated.phone_e164 || hydrated.email || hydrated.table_code || '';
@@ -5111,6 +5141,8 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
 }
 
 async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fetch } = {}) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(host)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail = typeof host.email === 'string' && host.email.trim() ? host.email.trim().toLowerCase() : null;
   const cleanPhone = typeof host.phone_e164 === 'string' && host.phone_e164.trim() ? host.phone_e164.trim() : null;
   if (!cleanEmail && !cleanPhone) return { emailSent: false, smsSent: false };
@@ -5295,6 +5327,8 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
 }
 
 async function sendStep1NurtureDripMessage(supabase, lead, dayStage, { fetchImpl = globalThis.fetch } = {}) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(lead)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail = typeof lead.email === 'string' && lead.email.trim() ? lead.email.trim().toLowerCase() : null;
   if (!cleanEmail) return { emailSent: false };
 
@@ -5439,6 +5473,8 @@ async function sendStep1AbandonedRecoveryNudge(
   lead,
   { fetchImpl = globalThis.fetch, refDate = new Date() } = {}
 ) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(lead)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail =
     typeof lead.email === 'string' && lead.email.trim().includes('@')
       ? lead.email.trim().toLowerCase()
@@ -7080,6 +7116,8 @@ async function sendPreAnniversaryCloneDripMessage(
   host,
   { annivYear, fetchImpl = globalThis.fetch } = {}
 ) {
+  // A business the scraper found never asked for this.
+  if (isScrapedColdLead(host)) return { emailSent: false, smsSent: false, suppressed: true };
   const cleanEmail =
     typeof host.email === 'string' && host.email.trim().includes('@')
       ? host.email.trim().toLowerCase()
@@ -7526,6 +7564,8 @@ export async function runGrowthEventLifecycle(
         .filter((r) => {
           if (!r?.id || Number(r.step_completed) !== 1) return false;
           if (r.step1_recovery_sent_at || r.event_date || r.roster_quarantined_at) return false;
+          // Someone who asked for a demo is waiting for a person, not for a drip email.
+          if (hasCommanderDemoRequest(r)) return false;
           if (r.converted_user_id || r.parent_table_code) return false;
           if (isScrapedColdLead(r)) return false;
           if (r.vertical === 'online_players') return false;
@@ -7569,6 +7609,7 @@ export async function runGrowthEventLifecycle(
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
           !isScrapedColdLead(r) &&
+          !hasCommanderDemoRequest(r) &&
           !r?.tool_config?.nurtureD2SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           !isSyntheticGrowthRecord(r) &&
@@ -7587,6 +7628,7 @@ export async function runGrowthEventLifecycle(
           r.email.includes('@') &&
           !r?.roster_quarantined_at &&
           !isScrapedColdLead(r) &&
+          !hasCommanderDemoRequest(r) &&
           !r?.tool_config?.nurtureD7SentAt &&
           !r?.tool_config?.isSyntheticProbe &&
           r?.triage_status !== 'suppressed' &&
@@ -10736,6 +10778,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
     fetchImpl = globalThis.fetch,
     verifyMxImpl = null,
     verifyMxFn = null,
+    // Only a test may pass another answer.
+    approval = ownerApproved,
   } = {}
 ) {
   if (!supabase || typeof supabase.from !== 'function') {
@@ -10857,6 +10901,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const resurrectionColsP18 = `${t1ColsP15}, touch3_sent_at, replied_at, trial_provisioned_at`;
 
   const [
+    approvedRes,
     invitationRes,
     touch1Res,
     touch2Res,
@@ -10873,6 +10918,15 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing7dRes,
     trailing30dYieldRes,
   ] = await Promise.all([
+    // Approved rows are read on their own, or drafts found earlier would hide them.
+    selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
+      q
+        .eq('outreach_status', 'queued')
+        .eq('touch_count', 0)
+        .not('metadata->ownerApproval', 'is', null)
+        .order('created_at', { ascending: true })
+        .limit(40)
+    ),
     // At most three a day join the queue, behind every cold email found before
     // them. Read on their own, or the oldest 30 rows would hide them for days.
     selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
@@ -11069,9 +11123,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   const rawTouch1Candidates = [
     ...new Map(
-      [...(invitationRes?.data || []), ...(touch1Res?.data || [])].map((row) => [row.id, row])
+      [...(approvedRes?.data || []), ...(invitationRes?.data || []), ...(touch1Res?.data || [])].map(
+        (row) => [row.id, row]
+      )
     ).values(),
   ];
+  const approvedTouch1Candidates = rawTouch1Candidates.filter((row) => approval(row, 1));
+  const draftsAwaitingApproval = rawTouch1Candidates.length - approvedTouch1Candidates.length;
   const rawTouch2Candidates = (Array.isArray(touch2Res?.data) ? touch2Res.data : []).filter((r) => {
     if (!r || r.outreach_status !== 'touch1_sent' || Number(r.touch_count) !== 1) return false;
     if (r.first_clicked_at || r.replied_at) return false;
@@ -11185,7 +11243,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   };
 
   const touch1Candidates = filterAndPrioritizeByProspectClock(
-    rawTouch1Candidates,
+    approvedTouch1Candidates,
     Math.max(1, Math.min(30, Number(maxTouch1) || 15)),
     { rankByYield: true }
   );
@@ -11404,6 +11462,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   let skippedMxInvalidCount = 0;
   let pacedDomainDeferredCount = 0;
   let optOutUnreadableCount = 0;
+  let awaitingApprovalCount = draftsAwaitingApproval;
   const sentEmails = [];
 
   const checkPreSendCandidateQuality = (candEmail, row) => {
@@ -11446,6 +11505,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
     for (const row of rows) {
       if (dailySentCount >= maxDailySends) break;
       if (isClickedFollowup && !(Number(row?.human_click_count || 0) >= 1)) continue;
+      if (!approval(row, touchNumber)) {
+        awaitingApprovalCount += 1;
+        continue;
+      }
 
       let cleanEmail = String(row?.prospect_email || '').trim().toLowerCase();
       if (
@@ -11850,6 +11913,26 @@ export async function runAutonomousLeadOutreachAndFollowups(
         );
       }
 
+      // What he read is what leaves. A changed word or a rotated address waits for him.
+      if (!approval({ ...row, prospect_email: cleanEmail }, touchNumber, emailFingerprint(content))) {
+        awaitingApprovalCount += 1;
+        const undo = isDemoFollowup
+          ? { demo_followup_sent_at: null }
+          : isClickedFollowup
+            ? { clicked_followup_sent_at: null, metadata: row.metadata }
+            : isResurrection60d
+              ? { metadata: row.metadata }
+              : { outreach_status: expectedStatus };
+        await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({ ...undo, last_error: 'owner_approval_required', updated_at: nowIso })
+            .eq('id', row.id)
+            .select('id')
+        ).catch(() => null);
+        continue;
+      }
+
       const idempSuffix = isDemoFollowup
         ? 'post-demo'
         : isClickedFollowup
@@ -12162,6 +12245,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     ok: true,
     claimInvitations,
     dryRun: false,
+    awaitingApprovalCount,
     maxDailySends,
     adaptiveWarmupCap,
     dailySentCount,
@@ -13537,7 +13621,7 @@ export async function runGrowthPipelineWatchdog(
     Promise.resolve(
       supabase
         .from('growth_auto_outreach_queue')
-        .select('id, outreach_status')
+        .select('id, outreach_status, prospect_email, metadata')
         .eq('outreach_status', 'queued')
         .limit(100)
     ).catch(() => ({ data: [] })),
@@ -13573,7 +13657,8 @@ export async function runGrowthPipelineWatchdog(
   ]);
 
   const queuedCount = (Array.isArray(queuedRes?.data) ? queuedRes.data : []).filter(
-    (r) => String(r?.outreach_status || 'queued').toLowerCase() === 'queued'
+    // Drafts waiting for the owner are not a stalled queue.
+    (r) => String(r?.outreach_status || 'queued').toLowerCase() === 'queued' && ownerApproved(r, 1)
   ).length;
   const sent18hT1 = (Array.isArray(sent18hT1Res?.data) ? sent18hT1Res.data : []).filter(
     (r) =>
@@ -13907,12 +13992,13 @@ export async function notifyOwnerHotSetupAction(
     leadRow = null,
     reason = 'hot_setup_action',
     notifyFn = null,
+    demoRequest = null,
   } = {}
 ) {
   if (!adm || typeof adm.from !== 'function') return { ok: false };
   const cleanTitle = String(title || 'Hot Setup Callback Requested').slice(0, 120);
   const cleanBody = String(message || '').slice(0, 480);
-  await deliverOwnerNotification(
+  const bell = await deliverOwnerNotification(
     adm,
     {
       userId: OWNER_USER_ID,
@@ -13929,10 +14015,25 @@ export async function notifyOwnerHotSetupAction(
     },
     notifyFn
   );
+  let more = null;
   if (leadRow && typeof notifyOwnerOnHighValueLead === 'function' && !isSyntheticGrowthRecord(leadRow)) {
-    await Promise.resolve(notifyOwnerOnHighValueLead(adm, leadRow, { reason })).catch(() => null);
+    more = await Promise.resolve(
+      notifyOwnerOnHighValueLead(adm, leadRow, {
+        reason,
+        demoRequest,
+        // The bell for this request has just been rung; the email and text follow here.
+        ...(demoRequest ? { notifyFn: async () => ({ ok: false }) } : {}),
+      })
+    ).catch(() => null);
   }
-  return { ok: true };
+  // What actually went out, so a request whose notice failed can be shown as such.
+  return {
+    ok: true,
+    alerted: true,
+    bellOk: Boolean(bell?.ok || more?.bellOk),
+    emailSent: Boolean(more?.emailSent),
+    smsSent: Boolean(more?.smsSent),
+  };
 }
 
 export async function dispatchSetupCallBookingReceipt({
@@ -13957,9 +14058,9 @@ export async function dispatchSetupCallBookingReceipt({
   try {
     const mailRes = await sendTransactionalEmail({
       to: cleanTo,
-      subject: `Confirmed: 10-Min Club Commander Setup Call For ${cleanOrg}`,
-      text: `Your 10-Minute Club Commander Setup Call For ${cleanOrg} Is Confirmed For ${cleanSlot}.\n\nExplore Live Club JAQK Floor Preview Anytime: https://smarter.poker/commander/demo\n\n${FOOTER_POSTAL_LINE}`,
-      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#34d399;">10-Min Club Commander Setup Call Confirmed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Scheduled Window: <strong>${safeSlotHtml}</strong></p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
+      subject: `We Have Your Club Commander Setup Call Request For ${cleanOrg}`,
+      text: `We Have Your Request For A 10-Minute Club Commander Setup Call For ${cleanOrg}.\nTime You Asked For: ${cleanSlot}.\nWe Will Contact You To Confirm It.\n\nExplore Live Club JAQK Floor Preview Anytime: https://smarter.poker/commander/demo\n\n${FOOTER_POSTAL_LINE}`,
+      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#34d399;">We Have Your Setup Call Request</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Time You Asked For: <strong>${safeSlotHtml}</strong><br/>We Will Contact You To Confirm It.</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
       idempotencyKey,
       fetchImpl,
     });

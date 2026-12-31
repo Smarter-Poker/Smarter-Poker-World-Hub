@@ -485,7 +485,7 @@ never hidden." A member on a free VIP month (phone verification, a promotional
 grant) may still take the $1 first month (500 Diamonds and 25 chips). It adds
 no VIP time: their VIP end is the later of the two terms and the $20 renewal
 falls one month after the signup. Before paying they are told the next month
-is $20 and that every $20 charge includes 20 promo chips, 500 Diamonds and a
+is $20 and that every $20 charge includes 25 promo chips, 500 Diamonds and a
 month of VIP (`VIP_SIGNUP_PROMO_COPY.renewalDisclosure`).
 
 Never decide a $1 offer, a sign-up row or a "you are already a member" banner
