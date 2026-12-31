@@ -1,5 +1,9 @@
 import { collectOrganizerContacts } from './organizerContacts.mjs';
 
+// Why a website could not be read. Anything else is counted as Other.
+const REASONS = ['Website Address Moved','Website Refused The Visit','Website Disallows Collection','Website requires paced access',
+  'Invalid website crawl policy','Business website required','Website unavailable for collection','Unexpected Source Response',
+  'Source Request Failed','Source Too Large','Incomplete Source','Invalid Source URL','Invalid Source Host'];
 const failure = (status, error) => ({status, body:{success:false,error}});
 export async function contactOperation(db, actor, method, input, collect = collectOrganizerContacts) {
   const {kind, id} = input || {};
@@ -26,6 +30,8 @@ export async function contactOperation(db, actor, method, input, collect = colle
     return {status:200,body:{success:true,website,blocked,contacts,checkedAt}};
   } catch (e) {
     if (e?.code === 'PT429') return failure(429,'Wait ten minutes between checks.');
-    return failure(503,'Website check unavailable. Review saved contacts.');
+    const failed = failure(503,'Website check unavailable. Review saved contacts.');
+    // For the daily count only. A fixed phrase of our own, never a website's words.
+    return {...failed, reason: REASONS.includes(e?.message) ? e.message : 'Other'};
   }
 }

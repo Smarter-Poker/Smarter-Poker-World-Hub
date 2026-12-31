@@ -98,7 +98,7 @@ test('robots directives include folded bot groups, wildcards, anchors and percen
 test('robots failure, redirect, pacing request and wildcard denial stop before HTML', async t => {
   const fixtures = {};
   const requests = site(t, fixtures);
-  for (const policy of ['User-agent: *\rDisallow: /', 'User-agent: *\nCrawl-delay: 2',
+  for (const policy of ['User-agent: *\rDisallow: /', 'User-agent: *\nCrawl-delay: 30', 'User-agent: *\nCrawl-delay: soon', 'User-agent: *\nRequest-rate: 1/5',
     { status: 301, body: 'redirect' }, { status: 403, body: 'denied' }, { status: 503, body: 'error' },
     { complete: false, body: 'truncated' }, { mime: 'text/html', body: 'not robots' }]) {
     fixtures['/robots.txt'] = policy;
@@ -242,7 +242,7 @@ test('daily job reaches every unshared business weekly, isolates refusing websit
     if (method === 'POST') {
       assert.equal(input.action,'refresh');
       posted.push(id);
-      if (id === 28) return {status:503,body:{success:false}};
+      if (id === 28) return {status:503,body:{success:false},reason:'Website Address Moved'};
     }
     if (id === 35) throw Error('socket');
     return {status:200,body:{success:true,blocked:id === 42 ? 'Restricted' : null,
@@ -250,7 +250,7 @@ test('daily job reaches every unshared business weekly, isolates refusing websit
       checkedAt:id === 63 || id === 70 ? new Date(start-8*day).toISOString() : id === 49 ? new Date(start-2*day).toISOString() : id === 56 ? new Date(start-31*day).toISOString() : null}};
   };
   const first = await refreshDueContacts(db,{operate,clock:()=>start});
-  assert.deepEqual(first,{checked:149,current:2,skipped:1,unavailable:2,deferred:0});
+  assert.deepEqual(first,{checked:149,current:2,skipped:1,unavailable:2,deferred:0,reasons:{'Website Address Moved':1,Other:1}});
   assert.ok(posted.includes(56) && posted.includes(70) && ![7,14,21,35,42,49,63].some(id=>posted.includes(id)));
   for (let i=1;i<7;i++) await refreshDueContacts(db,{operate,clock:()=>start+i*day});
   assert.equal(new Set(posted).size,1100-7);
@@ -259,4 +259,84 @@ test('daily job reaches every unshared business weekly, isolates refusing websit
   const slow = await refreshDueContacts(db,{operate,clock:()=>{const now=time;time+=70000;return now;}});
   assert.equal(slow.deferred,154-6);
   await assert.rejects(refreshDueContacts({from:()=>{throw Error('Contact Schedule Unavailable')}}),/Unavailable/);
+});
+
+// 2026-12-31: 29 of 31 visits failed in one night and the job reported one number.
+// A website that answers on its www address and is listed by its bare one was
+// refused for the redirect, and a short pause between pages was read as a refusal.
+function hosts(t, fixtures) {
+  const requests = [];
+  t.mock.method(dns, 'lookup', (host, options, done) => done(null, [{ address: '93.184.216.34', family: 4 }]));
+  t.mock.method(https, 'get', (url, options, respond) => {
+    requests.push(url);
+    const req = new EventEmitter();
+    queueMicrotask(() => {
+      const row = fixtures[url] ?? { status: 404, body: 'missing' };
+      const stream = Readable.from([Buffer.from(row.body ?? (row.to === undefined ? row : 'moved'))]);
+      stream.statusCode = row.to !== undefined ? 301 : row.status || 200;
+      stream.complete = true;
+      stream.headers = { location: row.to, 'content-type': url.endsWith('/robots.txt') ? 'text/plain' : 'text/html' };
+      respond(stream);
+    });
+    return req;
+  });
+  return requests;
+}
+const bare = 'https://royalclub.example/';
+
+test('a website that answers on its own www address is read, and its contacts keep the listed address', async t => {
+  const requests = hosts(t, {
+    [bare + 'robots.txt']: { to: home + 'robots.txt' }, [home + 'robots.txt']: 'User-agent: *\nDisallow: /events',
+    [bare]: { to: home }, [home]: `<a href="${home}contact">Contact</a><a href="/events">Events</a>`,
+    [bare + 'contact']: { to: home + 'contact' }, [home + 'contact']: '<p>info@royalclub.example</p>',
+  });
+  const { contacts, pages } = await collectOrganizerContacts({ ...venue, website: bare });
+  assert.deepEqual(contacts.filter(c => c.type === 'email'), [{ type: 'email', value: 'info@royalclub.example', sourceUrl: bare + 'contact' }]);
+  assert.deepEqual(pages, [bare, bare + 'contact']);
+  assert.ok(contacts.every(c => c.sourceUrl.startsWith(bare)));
+  assert.ok(!requests.some(url => url.includes('/events')), 'the rules of the host that answers are kept');
+});
+
+test('when only the front page moves, the rules of the host that answers are read before its page is used', async t => {
+  hosts(t, { [bare + 'robots.txt']: '', [home + 'robots.txt']: 'User-agent: *\nDisallow: /', [bare]: { to: home }, [home]: '<p>info@royalclub.example</p>' });
+  await assert.rejects(collectOrganizerContacts({ ...venue, website: bare }), /Disallows/);
+});
+
+test('a redirect to any other host, path, port or scheme is refused and never followed', async t => {
+  for (const to of ['https://other.example/', home + 'lander', 'http://www.royalclub.example/', 'https://www.royalclub.example:8443/',
+    'https://www.www.royalclub.example/', 'https://user@www.royalclub.example/', home + '?from=bare', bare, '', 'not a url']) {
+    const requests = hosts(t, { [bare + 'robots.txt']: '', [bare]: { to } });
+    await assert.rejects(collectOrganizerContacts({ ...venue, website: bare }), /Website Address Moved/, to);
+    assert.deepEqual(requests, [bare + 'robots.txt', bare], to);
+    t.mock.restoreAll();
+  }
+  hosts(t, { [bare + 'robots.txt']: '', [bare]: { to: home }, [home]: { to: bare } });
+  await assert.rejects(collectOrganizerContacts({ ...venue, website: bare }), /Website Address Moved/);
+});
+
+test('a short pause a website asks for is kept before every page', async t => {
+  hosts(t, { [home + 'robots.txt']: 'User-agent: *\nCrawl-delay: 10', [home]: '<a href="/contact">Contact</a><a href="/about">About</a>',
+    [home + 'contact']: '<p>info@royalclub.example</p>', [home + 'about']: '<p>About</p>' });
+  let now = 1000;
+  const pauses = [];
+  t.mock.method(Date, 'now', () => now);
+  const { contacts, pages } = await collectOrganizerContacts(venue, async ms => { pauses.push(ms); now += ms + 1; });
+  assert.deepEqual(pauses, [10000, 10000]);
+  assert.deepEqual(pages, [home, home + 'contact']);
+  assert.ok(contacts.some(c => c.type === 'email'));
+});
+
+test('every way a website can refuse has a name of our own in the daily count', async () => {
+  const { contactOperation } = await import('../src/lib/poker-near-me/organizerContactServer.mjs');
+  const { readFileSync } = await import('node:fs');
+  const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const db = { rpc: async () => ({ data: { ...venue, requestId: 'lease', blocked: null } }) };
+  const why = async message => (await contactOperation(db, 'job', 'POST', { kind: 'venue', id: '3', action: 'refresh' }, async () => { throw Error(message); }));
+  const thrown = read('src/lib/poker-near-me/organizerContacts.mjs').matchAll(/throw Error\('([^']+)'\)/g);
+  for (const [, message] of thrown) if (message !== 'Not a public business') assert.equal((await why(message)).reason, message);
+  const source = read('src/lib/home-games/collectorSource.mjs');
+  for (const [, message] of source.slice(source.indexOf('async function readPublicSource')).matchAll(/Error\('([^']+)'\)/g)) assert.equal((await why(message)).reason, message);
+  const other = await why('<b>words from a website</b>');
+  assert.equal(other.reason, 'Other');
+  assert.equal(JSON.stringify(other.body).includes('words from'), false);
 });

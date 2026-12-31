@@ -60,6 +60,7 @@ async function handler(req, res) {
     let contacts;
     try {
       contacts = await refreshDueContacts(getSupabase());
+      console.log('[pnm-integrity-refresh] venue contacts', JSON.stringify(contacts));
     } catch {
       return res.status(503).json({ ok: false, discovery, ...result, error: 'Contact schedule unavailable' });
     }
