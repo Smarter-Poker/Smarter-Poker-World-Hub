@@ -1,5 +1,5 @@
 /**
- * Poker Arena's own pages share the forged-chrome card (2026-12-31).
+ * Poker Arena's own pages share the dynamic card (2026-12-31).
  * They kept one static September picture while tables, tournaments and
  * Lightning links had moved to the dynamic card.
  */
@@ -40,14 +40,11 @@ test('an unknown page is the Poker Arena card, never an error or the words in th
   }
 });
 
-test('the route draws the approved chassis and takes no words from the address', () => {
+test('the route draws the thin-rimmed backdrop, never the retired thick frame, and takes no words from the address', () => {
   assert.match(route, /runtime:\s*'edge'/);
-  assert.match(route, /club-arena-invite-bg\.jpg/);
-  // Text boxes tall enough for the tails of p, y and J.
-  for (const file of ['club-game', 'club-tournament']) {
-    const card = fs.readFileSync(path.join(process.cwd(), `pages/api/og/${file}.js`), 'utf8');
-    for (const [, h] of card.matchAll(/lineHeight: (?:singleLine \? )?([\d.]+)/g)) assert.ok(Number(h) >= 1.3, `${file} ${h}`);
-  }
+  assert.match(route, /club-arena-share-bg\.jpg/);
+  // Dan, 2026-12-31: "don't ever use these old images with the thick frames ever".
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'public/images/og/club-arena-invite-bg.jpg')), false);
   assert.deepEqual(
     [...route.matchAll(/searchParams\.get\('([^']+)'\)/g)].map((m) => m[1]).sort(),
     ['fees', 'id', 'kind', 'page', 'wins']

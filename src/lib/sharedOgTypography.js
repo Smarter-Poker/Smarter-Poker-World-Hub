@@ -2,10 +2,10 @@
  * Calibrated Satori typography helpers for 1200x630 Club Arena OG invite cards
  * (/api/og/club-tournament and /api/og/club-game).
  *
- * The forged-chrome backdrop (public/images/og/club-arena-invite-bg.jpg) gives:
- *   - Upper diamond-quilted header bay: y: 90..226 (height: 136px, width: 908px)
- *   - Machined chrome horizontal divider: y: 228..248
- *   - Lower smoked-glass stat bays: y: 266..534 (3 bays, ~250px inner width each)
+ * The thin-rimmed backdrop (public/images/og/club-arena-share-bg.jpg) gives:
+ *   - Header area: y: 90..226 (height: 136px, width: 908px)
+ *   - Gap under the header: y: 228..248
+ *   - Fact tiles: y: 266..534 (3 bays, ~250px inner width each)
  *
  * Every title, subtitle, and fact value is sanitized and sized by visual width
  * (accounting for wide uppercase letters like M/W) so long real-world names
@@ -102,7 +102,7 @@ export function fitOgFactValue(raw, fallback = '') {
  * The words on the share card of each public Poker Arena page
  * (/api/og/club-game?page=<key>), 2026-12-31.
  *
- * Tables, tournaments and Lightning links drew the forged-chrome card while
+ * Tables, tournaments and Lightning links drew the dynamic card while
  * the arena's own pages (landing, Help Center, legal pages, Promo Chip Rules)
  * still shared one static September picture, /images/og-poker-arena.jpg.
  *

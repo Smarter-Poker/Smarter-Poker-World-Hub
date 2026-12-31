@@ -4,7 +4,7 @@
  *
  * The 1200x630 preview image a messaging app shows for smarter.poker/t/<id>:
  * the event's name, its club, the game, buy-in, guarantee/stack and start rule
- * framed inside the 3D forged-chrome Smarter.Poker Club Arena chassis.
+ * on the thin-rimmed Smarter.Poker Club Arena backdrop.
  *
  * Spins and Sit & Go's start when full (never on a scheduled clock time), so
  * they render "When Full (N Players)" instead of a clock timestamp.
@@ -43,7 +43,7 @@ async function loadMetallicBackdrop(reqUrl) {
     if (!cachedBgPromise) {
         cachedBgPromise = (async () => {
             try {
-                const res = await fetch(new URL('../../../public/images/og/club-arena-invite-bg.jpg', import.meta.url));
+                const res = await fetch(new URL('../../../public/images/og/club-arena-share-bg.jpg', import.meta.url));
                 if (res.ok) {
                     const buf = await res.arrayBuffer();
                     if (buf.byteLength > 0) {
@@ -56,7 +56,7 @@ async function loadMetallicBackdrop(reqUrl) {
             if (reqUrl) {
                 try {
                     const origin = new URL(reqUrl).origin;
-                    const res = await fetch(`${origin}/images/og/club-arena-invite-bg.jpg`, {
+                    const res = await fetch(`${origin}/images/og/club-arena-share-bg.jpg`, {
                         signal: AbortSignal.timeout(2500),
                     });
                     if (res.ok) {
@@ -119,7 +119,7 @@ function Fact({ label, value }) {
                     fontWeight: 900,
                     color: '#ffffff',
                     marginTop: 8,
-                    lineHeight: singleLine ? 1.36 : 1.2,
+                    lineHeight: singleLine ? 1.1 : 1.15,
                     whiteSpace: singleLine ? 'nowrap' : 'normal',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -210,7 +210,7 @@ export default async function handler(req) {
                         paddingRight: 146,
                     }}
                 >
-                    {/* Upper diamond-quilted header bay (y: 90..226) */}
+                    {/* Header area (y: 90..226) */}
                     <div
                         style={{
                             display: 'flex',
@@ -275,9 +275,10 @@ export default async function handler(req) {
                         <div
                             style={{
                                 display: 'flex',
-                                fontSize: Math.min(titleSize, 46),
+                                fontSize: titleSize,
                                 fontWeight: 900,
-                                lineHeight: 1.3,
+                                marginTop: 8,
+                                lineHeight: 1.08,
                                 color: '#ffffff',
                                 textShadow: '0 4px 14px rgba(0, 0, 0, 0.95)',
                                 whiteSpace: 'nowrap',
@@ -294,7 +295,8 @@ export default async function handler(req) {
                                 fontSize: subSize,
                                 fontWeight: 700,
                                 color: '#bcd6ec',
-                                lineHeight: 1.36,
+                                marginTop: 6,
+                                lineHeight: 1.12,
                                 textShadow: '0 2px 8px rgba(0, 0, 0, 0.95)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -306,7 +308,7 @@ export default async function handler(req) {
                         </div>
                     </div>
 
-                    {/* Lower smoked-glass arena bay (y: 266..534) */}
+                    {/* Facts and call to action (y: 266..534) */}
                     <div
                         style={{
                             display: 'flex',

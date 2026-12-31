@@ -186,7 +186,7 @@ test('the image reads the stored facts by id and never takes words from the URL'
     assert.match(og, /readSharedTournament\(id\)/);
     assert.match(og, /normalizeTournamentId\(searchParams\.get\('id'\) \|\| ''\)/);
     assert.match(og, /tournamentOgFacts\(preview, now\)/);
-    assert.match(og, /club-arena-invite-bg\.jpg/);
+    assert.match(og, /club-arena-share-bg\.jpg/);
     assert.match(og, /fitOgTitle\(/);
     assert.match(og, /fitOgSubtitle\(/);
     assert.match(og, /fitOgFactValue\(/);
