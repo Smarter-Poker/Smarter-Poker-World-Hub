@@ -3799,6 +3799,12 @@
       "sha256": "eacf79efc1e3931aae434fb4733578a8db82481df1911644ef02e62f080d0703",
       "installedVersion": "20261231012832",
       "installedName": "pnm_room_websites_and_hours"
+    },
+    {
+      "path": "supabase/migrations/20261231011500_organizer_invitation_journey.sql",
+      "sha256": "d46a2765f0c2a27ab5c2c7fbd91d2313ded59e9e449a08db71da25a9f78f560d",
+      "installedVersion": "20261231034618",
+      "installedName": "organizer_invitation_journey"
     }
   ]
 }
