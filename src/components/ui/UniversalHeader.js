@@ -1708,7 +1708,9 @@ export default function UniversalHeader({
                    draws its scroll-edge blur about 40pt past the status bar with
                    no page-side switch, softening the top chrome rail. Icons added
                    without the override start the page below the status bar
-                   (inset 0) and the opaque fixed header removes the blur. So only
+                   (inset 0) and the opaque fixed header removes the blur, so there
+                   the header sits directly under the status bar with no pad
+                   (owner, 2026-12-30: the header goes higher). So only
                    when the inset is above 0 the black backing grows by the depth
                    of that band and the artwork starts under it; with inset 0 the
                    term is 0 and nothing moves. iOS and iPadOS only.
@@ -1719,9 +1721,9 @@ export default function UniversalHeader({
                         :root,
                         .approved-global-header,
                         .approved-global-header__clearance {
-                            --approved-header-safe-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000));
+                            --approved-header-safe-top: calc(env(safe-area-inset-top, 0px) + min(32px, env(safe-area-inset-top, 0px) * 1000));
                         }
-                        .approved-global-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
+                        .approved-global-header { padding-top: calc(env(safe-area-inset-top, 0px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
                     }
                 }
             `,
