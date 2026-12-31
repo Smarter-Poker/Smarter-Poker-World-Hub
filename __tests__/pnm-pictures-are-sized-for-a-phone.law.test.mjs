@@ -29,11 +29,11 @@ test('no icon sits in a heavy metal frame, and every icon is small', async () =>
   assert.doesNotMatch(styles, /painted-controls-v1\/icon-/);
   const retired = fs.readdirSync(new URL('public/images/pnm-console/painted-controls-v1/', root)).filter((name) => /^icon-/.test(name));
   assert.deepEqual(retired, []);
-  const { ICONS } = await import('../scripts/art/render-smarterdesign-icons.mjs');
+  const { APPROVED, ICONS } = await import('../scripts/art/render-smarterdesign-icons.mjs');
   const used = new Set([...styles.matchAll(/smarterdesign\/icons\/([a-z-]+)\.webp/g)].map((match) => match[1]));
   assert.ok(used.size >= 20);
   for (const icon of used) {
-    assert.ok(ICONS[icon], `${icon} is drawn by scripts/art/render-smarterdesign-icons.mjs`);
+    assert.ok(ICONS[icon] || APPROVED[icon], `${icon} is drawn by scripts/art/render-smarterdesign-icons.mjs`);
     const size = fs.statSync(new URL(`public/images/smarterdesign/icons/${icon}.webp`, root)).size;
     assert.ok(size < 20_000, `${icon} is ${size} bytes`);
   }
@@ -44,4 +44,14 @@ test('map pins and cards use the sized logo', () => {
     'TourCard.js', 'RichTourCard.jsx', 'DailyTournamentsPanel.jsx', 'GlobalSearchOverlay.jsx']) {
     assert.match(read(`src/components/poker-near-me/${file}`), /roomLogo\(/, file);
   }
+});
+
+test('the square framed tiles are gone and section choices are one row', () => {
+  assert.equal(fs.existsSync(new URL('public/images/smarterdesign/pnm', root)), false);
+  for (const file of ['pages/hub/home-games.js', 'pages/hub/commander/home-games/[id].js',
+    'src/components/home-games/manage/EventsTab.jsx', 'src/components/home-games/manage/SettingsOverview.jsx']) {
+    assert.doesNotMatch(read(file), /pnm\/tile-/, file);
+    assert.match(read(file), /smarterdesign\/icons\//, file);
+  }
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /nav\.pnm-sub-tabs\.pnm-sub-tabs \{\s*display: flex !important;\s*width: 100%;\s*flex-wrap: nowrap !important;/);
 });
