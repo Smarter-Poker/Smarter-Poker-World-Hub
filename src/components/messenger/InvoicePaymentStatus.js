@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import { PayableInvoiceView } from './AccountingInvoiceCard';
-import { submitMarkPaid } from '../../lib/invoiceDisplay.mjs';
+import PaymentReport from './PaymentReport';
+import { clubSideRow, submitMarkPaid } from '../../lib/invoiceDisplay.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const BLANK = { title: 'Invoice', details: [], receipts: [], payer_name: null, payee_name: null };
@@ -38,7 +39,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
     }, [invoiceId, reload]);
     if (state === 'superseded') return <div role="status">Replaced By A Corrected Weekly Invoice. Nothing Is Due On This Copy.</div>;
     if (!invoiceId) return fallback ? <PayableInvoiceView row={fallback} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content} /> : null;
-    const row = live || fallback || (state === 'loading' || state === 'error' ? BLANK : null);
+    const row = clubSideRow(live || fallback || (state === 'loading' || state === 'error' ? BLANK : null));
     if (!row) return null;
     const refresh = () => setReload(n => n + 1);
     const markPaid = async () => {
@@ -52,7 +53,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
         // Show the recorded state at once, then read the receipt back.
         setLive(current => {
             const base = current || row;
-            return { ...base, status: 'paid', paid: Math.round(((Number(base.paid) || 0) + (Number(base.remaining) || 0)) * 100) / 100, remaining: 0, can_mark_paid: false };
+            return { ...base, status: 'paid', paid: Math.round(((Number(base.paid) || 0) + (Number(base.remaining) || 0)) * 100) / 100, remaining: 0, can_mark_paid: false, payment_report: null };
         });
         quiet.current = true; refresh();
     };
@@ -74,6 +75,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
     return <><PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
         live={state === 'loading' || state === 'error' ? { state, retry: refresh } : null}
         renderReceipts={current => <InvoiceReceiptDetails key={current.id} row={current} request={receivablesRequest} onChanged={state === 'ready' && live ? refresh : null} />}
+        renderReport={current => <PaymentReport key={current.id} row={current} request={receivablesRequest} onChanged={state === 'ready' && live ? () => { quiet.current = true; refresh(); } : null} />}
         onMarkPaid={state === 'ready' && live && !carrying ? markPaid : null} />
         {state === 'ready' && live?.id === invoiceId && live.can_carry === true && live.remaining > 0 && live.remaining <= 100 &&
             <details style={{ padding: 12, color: C.text, background: C.card }}>

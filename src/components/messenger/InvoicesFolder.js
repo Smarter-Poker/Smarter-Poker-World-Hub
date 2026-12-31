@@ -46,6 +46,6 @@ export default function InvoicesFolder({ clubId, clubName = '', userId = null, t
                 onChanged={() => { setRevision(n => n + 1); onInboxChanged?.(); }}
                 onRefresh={() => { setRevision(n => n + 1); onInboxChanged?.(); }} refreshSignal={outstandingSignal} />
         </div>
-        <PaidHistory clubId={clubId} theme={C} refreshSignal={revision} onChanged={() => { setRevision(n => n + 1); setOutstandingSignal(n => n + 1); onInboxChanged?.(); }} />
+        <PaidHistory clubId={clubId} isUnion={isUnion} theme={C} refreshSignal={revision} onChanged={() => { setRevision(n => n + 1); setOutstandingSignal(n => n + 1); onInboxChanged?.(); }} />
     </div>;
 }

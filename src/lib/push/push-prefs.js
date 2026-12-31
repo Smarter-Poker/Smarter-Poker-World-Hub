@@ -288,6 +288,10 @@ const EVENT_ALIASES = {
     agent_weekly_statement: 'cashier',
     // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
     invoice_reminder: 'cashier',
+    // One payment on one invoice: reported by the billed side, corrected or not received by the issuer.
+    invoice_payment_reported: 'cashier',
+    invoice_payment_corrected: 'cashier',
+    invoice_payment_not_received: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //

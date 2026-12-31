@@ -12,7 +12,7 @@ import * as statement from '../src/lib/statementDisplay.mjs';
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
 const newest = name => {
-    const start = new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\s*\\(`, 'i');
+    const start = new RegExp(`CREATE (?:OR REPLACE )?FUNCTION public\\.${name}\\s*\\(`, 'i');
     for (const file of [...files].reverse()) {
         const sql = fs.readFileSync(new URL(file, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         const at = sql.search(start);
@@ -27,7 +27,12 @@ test('every door that marks an invoice paid asks who issued it', () => {
         assert.match(body, /fn_accounting_issuer_authority/, door);
         assert.doesNotMatch(body, /fn_accounting_receiving_authority/, door);
     }
-    assert.match(newest('fn_messenger_invoice_row'), /'can_mark_paid'[^\n]*fn_accounting_issuer_authority/);
+    const card = newest('fn_messenger_invoice_row');
+    assert.match(card, /v_issuer:=public\.fn_accounting_issuer_authority\(p_user,inv\.id\)/);
+    assert.match(card, /'can_mark_paid',v_open AND v_issuer,/);
+    assert.match(card, /v_correct:=v_issuer AND /);
+    for (const door of ['fn_accounting_correct_received_payment', 'fn_accounting_answer_payment_report']) assert.match(newest(door), /fn_accounting_issuer_authority/, door);
+    assert.match(newest('fn_accounting_report_payment'), /fn_accounting_payer_authority/);
     assert.doesNotMatch(newest('fn_accounting_issuer_authority'), /direction|parent_agent_id/);
 });
 
@@ -61,4 +66,31 @@ test('an agent statement names everyone inside a sub agent branch', () => {
         members: [{ user_id: 's', name: 'Sub', level: 2, rake: 40, rakeback: 0 }, { user_id: 'l', name: 'Leaf', level: 3, rake: 60, rakeback: 10, win_loss: 12 }] }] });
     assert.equal(branch.numbers, 'Lost 50.00 · Cash Rake 80.00 · Tournament Rake 20.00 · Agent Rakeback 5.00');
     assert.deepEqual(branch.members.map(m => [m.name, m.rake, m.numbers, m.level]), [['Sub', '40.00', null, 0], ['Leaf', '60.00', 'Won 12.00', 1]]);
+});
+
+test('a release-test identity never decides money in a real club', () => {
+    for (const gate of ['fn_accounting_issuer_authority', 'fn_accounting_payer_authority'])
+        assert.match(newest(gate), /NOT smarter_private\.test_identity_in_real_club\(p_user,i\.club_id\)/, gate);
+});
+
+test('an undo is its own ledger entry: no receipt is edited or removed, and an undone payment can be made again', () => {
+    const undo = newest('fn_accounting_correct_received_payment');
+    assert.doesNotMatch(undo, /(?:UPDATE|DELETE FROM) public\.accounting_received_payments/);
+    assert.match(undo, /INSERT INTO public\.accounting_received_payments/);
+    assert.match(newest('fn_accounting_record_received_payment'), /AND x\.amount>0/);
+    assert.match(newest('ca_union_set_statement_paid'), /x\.amount>0/);
+});
+
+test('a reported payment never changes a balance', () => {
+    assert.doesNotMatch(newest('fn_accounting_report_payment'), /UPDATE public\.(?:settlement_invoices|credit_invoices)|INSERT INTO public\.accounting_received_payments/);
+});
+
+// 2026-12-31: production refused the combined file, because table DDL in a message that names
+// members or clubs could queue every hand behind it. Tables and functions ship apart.
+test('invoice migrations keep table changes away from live tables', async () => {
+    const { liveNames } = await import('./home-game-migrations-pass-the-live-table-guard.law.test.mjs');
+    for (const file of fs.readdirSync('supabase/migrations').filter((f) => /^202612311(93028|94028)_/.test(f))) {
+        const r = liveNames(fs.readFileSync(`supabase/migrations/${file}`, 'utf8'));
+        assert.ok(!(r.guarded && r.named.length), `${file}: ${r.named.join(', ')}`);
+    }
 });
