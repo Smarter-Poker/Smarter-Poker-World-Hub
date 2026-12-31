@@ -4262,6 +4262,8 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
         id: 5001,
         name: 'shuffle512austinCardHouse',
         slug: 'shuffle-512-austin',
+        address: '512 E Riverside Dr, Suite 100',
+        phone: '(512) 555-0142',
         city: 'Austin',
         state: 'TX',
         website: null,
@@ -4591,7 +4593,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
       );
     }
     if (u.startsWith('https://shuffle512austin.com')) {
-      return new Response('<html><title>shuffle512austinCardHouse Austin TX</title><body>Poker Club</body></html>', {
+      return new Response('<html><title>shuffle512austinCardHouse Austin TX</title><body>Poker Club, 512 East Riverside Drive</body></html>', {
         status: 200,
         headers: { 'content-type': 'text/html' },
       });
