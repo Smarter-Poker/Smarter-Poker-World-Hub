@@ -206,7 +206,7 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
 
       # This step alone holds the service credential. It signs in without a
       # password and hands the browser step one session, nothing else.
