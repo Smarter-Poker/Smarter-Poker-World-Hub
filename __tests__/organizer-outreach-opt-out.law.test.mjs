@@ -15,7 +15,10 @@ const alerts = [];
 const inbound = (await loadModule('pages/api/webhooks/resend.js', {
   supabaseServerClient: { createClient: () => null }, svixSignature: { verifySvixSignature: () => true }, webhookReplay: { claimWebhookEventId: async () => ({}) },
   campaignTelemetry: { applyCampaignTelemetryEvent() {}, parseCampaignTelemetrySummary() {}, parseCampaignSectionClicks() {} },
-  utmAttribution: { classifyClickedEmailSection() {} }, growthEventLifecycle: {}, 'growthEventLifecycle.server': { ...lifecycle, notifyOwnerOnInboundGrowthReply: async (...a) => { alerts.push(a); return { alerted: true }; } },
+  utmAttribution: { classifyClickedEmailSection() {} }, growthEventLifecycle: {}, 'growthEventLifecycle.server': { ...lifecycle, notifyOwnerOnInboundGrowthReply: (sb, lead, entry, options) => {
+    alerts.push([sb, lead, entry, options]);
+    return lifecycle.notifyOwnerOnInboundGrowthReply(sb, lead, entry, { ...options, notifyFn: async () => ({ ok: true }), fetchImpl: async () => Response.json({ id: 'm' }) });
+  } },
   outreachIdentity: identity, resendAccount: await import('../src/lib/email/resendAccount.mjs'),
   pokerLeadEngine: { isSyntheticDeliverabilityProbeEmail: () => false },
 }, createRouteContext())).namespace;
