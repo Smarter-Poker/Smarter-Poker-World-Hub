@@ -92,8 +92,25 @@ export function statementStatusDisplay(statement) {
 
 // Rows for the Player / Rake / Rakeback table, in the stored order: your own
 // play first, then players and sub agents by rake.
+// A sub agent's row carries `members`: that sub agent and everyone under them.
+const winLossText = value => (!finite(value) ? null
+    : Number(value) < 0 ? `Lost ${formatStatementAmount(Math.abs(Number(value)))}`
+    : Number(value) > 0 ? `Won ${formatStatementAmount(value)}` : 'Even');
+
+function numbersText(line) {
+    return [
+        winLossText(line?.win_loss),
+        finite(line?.cash_rake) && Number(line.cash_rake) !== 0 ? `Cash Rake ${formatStatementAmount(line.cash_rake)}` : null,
+        finite(line?.tournament_rake) && Number(line.tournament_rake) !== 0 ? `Tournament Rake ${formatStatementAmount(line.tournament_rake)}` : null,
+        finite(line?.agent_rakeback) && Number(line.agent_rakeback) !== 0 ? `Agent Rakeback ${formatStatementAmount(line.agent_rakeback)}` : null,
+    ].filter(Boolean).join(' · ') || null;
+}
+
 export function statementRows(statement) {
-    const lines = Array.isArray(statement?.lines) ? statement.lines : [];
+    return rowsFrom(Array.isArray(statement?.lines) ? statement.lines : []);
+}
+
+function rowsFrom(lines) {
     return lines.map((line, index) => {
         const name = named(line?.name) || 'Player';
         const people = Number(line?.people) || 1;
@@ -108,6 +125,9 @@ export function statementRows(statement) {
             key: `${line?.user_id || 'line'}:${index}`,
             name: line?.kind === 'self' ? `${name} (Your Play)` : name,
             detail: detail || null,
+            numbers: numbersText(line),
+            level: Math.max(0, (Number(line?.level) || 2) - 2),
+            members: Array.isArray(line?.members) && line.members.length > 1 ? rowsFrom(line.members) : [],
             rake: formatStatementAmount(line?.rake),
             rakeback: formatStatementAmount(line?.rakeback),
         };
@@ -118,7 +138,12 @@ export function statementRows(statement) {
 export function statementTotals(statement) {
     const t = statement?.totals || {};
     const rows = [
+        [Number(t.win_loss) < 0 ? 'Players Lost' : 'Players Won', finite(t.win_loss) ? Math.abs(Number(t.win_loss)) : null],
+        ['Cash Rake', t.cash_rake],
+        ['Tournament Rake', t.tournament_rake],
         ['Total Rake', t.total_rake],
+        ['Rakeback On Your Own Play', t.own_play_commission],
+        ['Rakeback On Your Downline', t.downline_commission],
         ['Your Rakeback Earned', t.rakeback_earned],
         ['Passed To Sub Agents', t.passed_to_sub_agents],
         ['Players Rakeback Paid', t.players_rakeback_paid],

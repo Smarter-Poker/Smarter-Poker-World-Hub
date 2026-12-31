@@ -109,7 +109,7 @@ test('headline, confirm and awaiting lines say who owes whom in plain words', ()
     assert.equal(display.invoiceHeadline(row({ status: 'paid' })), 'PokerMogul Paid KINGS CLUB');
     assert.equal(display.invoiceHeadline(row({ payer_name: null })), null);
     assert.equal(display.invoiceConfirmLabel(row()), 'Confirm 1,234.50 Chips Received From PokerMogul');
-    assert.equal(display.invoiceAwaitingLabel(row()), 'Awaiting KINGS CLUB To Confirm Payment');
+    assert.equal(display.invoiceAwaitingLabel(row()), 'Awaiting KINGS CLUB To Mark This Paid');
     assert.equal(display.invoiceSubline(row()), 'CA-000123 · Week Mon Nov 23 To Sun Nov 29, 2026 · Due Wed Dec 2, 2:00 AM CST');
     assert.equal(display.canMarkInvoicePaid(row()), true);
     assert.equal(display.canMarkInvoicePaid(row({ can_mark_paid: false })), false);
@@ -230,7 +230,7 @@ test('the payable card reads at a glance for the receiver and offers Mark As Pai
 test('the payer sees who must confirm and no button', () => {
     const { PayableInvoiceView } = cardModule();
     const html = renderToStaticMarkup(React.createElement(PayableInvoiceView, { row: row({ can_mark_paid: false }), theme, onMarkPaid: async () => { throw new Error('never'); } }));
-    assert.match(html, /Awaiting KINGS CLUB To Confirm Payment/);
+    assert.match(html, /Awaiting KINGS CLUB To Mark This Paid/);
     assert.doesNotMatch(html, /<button/);
 });
 
@@ -319,7 +319,7 @@ const partialControlModule = (mock, receivablesRequest) => compile('../src/compo
 test('the Invoices folder lists every open invoice, marks one paid in two taps and leaves the payer row read-only', async () => {
     const { mock, render } = host();
     const requests = [];
-    const owed = [row({ kind: 'credit', calculation: { weekly_credit_basis: { version: 1, credit_line: 1500, agent_wallet_before_rakeback: 265.5 }, issued_amount: 1234.5 } }), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
+    const owed = [row({ kind: 'credit', calculation: { weekly_credit_basis: { version: 1, credit_line: 1500, agent_wallet_before_rakeback: 265.5 }, issued_amount: 1234.5 } }), row({ id: '33333333-3333-4333-8333-333333333333', number: 'CA-000124', kind: 'credit', payer_name: 'Lucky Agent', remaining: 40, owed: 100, paid: 60, status: 'partial' })];
     const owes = [row({ id: '44444444-4444-4444-8444-444444444444', number: 'CA-000125', payer_name: 'KINGS CLUB', payee_name: 'Midway Union', can_mark_paid: false, status: 'overdue' })];
     const receivablesRequest = async body => { requests.push(body); return body.action === 'outstanding'
         ? { ok: true, status: 200, data: { success: true, club: { id: CLUB, name: 'KINGS CLUB', is_union: false }, owed_to_club: owed, club_owes: owes, recently_paid: [], totals: { owed_to_club: 1274.5, club_owes: 1234.5 } } }
@@ -332,7 +332,7 @@ test('the Invoices folder lists every open invoice, marks one paid in two taps a
     let tree = render(element());
     const all = text(tree);
     for (const part of ['Outstanding Invoices', 'Owed To KINGS CLUB', '1,274.50 Chips', 'KINGS CLUB Owes', 'PokerMogul Owes KINGS CLUB',
-        'CA-000123 · Week Mon Nov 23 To Sun Nov 29, 2026 · Due Wed Dec 2, 2:00 AM CST', 'Paid 60.00 Of 100.00', 'Less Agent Wallet Before Rakeback', '265.50', 'Awaiting Midway Union To Confirm Payment', 'Mark All Paid (2)']) assert.ok(all.includes(part), part);
+        'CA-000123 · Week Mon Nov 23 To Sun Nov 29, 2026 · Due Wed Dec 2, 2:00 AM CST', 'Paid 60.00 Of 100.00', 'Less Agent Wallet Before Rakeback', '265.50', 'Awaiting Midway Union To Mark This Paid', 'Mark All Paid (2)']) assert.ok(all.includes(part), part);
     assert.equal(buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').length, 3, 'two rows and Mark All, none for the payer row');
     assert.equal(buttons(tree).filter(b => text(b) === 'Record Partial Payment').length, 2, 'only the receiving side can record a partial payment');
     const markRow = buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').find(b => text(b) === 'Mark As Paid');
@@ -468,4 +468,88 @@ test('small receivable can be carried only by explicit confirmation, never as a 
     render(element()); await settle();
     assert.match(text(render(element())), /50.00 Chips Carried/);
     assert.deepEqual(requests.filter(x => x.action !== 'status'), [{ action: 'carry_balance', invoiceId: row().id, expectedRemaining: 50 }]);
+});
+
+// Owner, 2026-12-31: "THE RED NOTIFICATION DOESN'T GO AWAY WHEN ITS READ OR
+// MARKED AS PAID AND THE REFRESH BUTTON SILENTLY FAILS."
+function outstandingPanel(mock, receivablesRequest) {
+    return compile('../src/components/messenger/OutstandingInvoices.js', name => name === 'react' ? mock
+        : name === './PartialInvoicePayment' ? partialControlModule(mock, receivablesRequest) : name === './AccountingInvoiceCard' ? cardModule(mock)
+        : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name)).default;
+}
+const emptyFolder = { success: true, club: { id: CLUB, name: 'KINGS CLUB', is_union: false }, owed_to_club: [], club_owes: [], recently_paid: [], totals: { owed_to_club: 0, club_owes: 0 } };
+
+test('Refresh says it is refreshing, then when it finished, and reloads the inbox that owns the red count', async () => {
+    const { mock, render } = host();
+    let answer; let inboxReloads = 0;
+    const Panel = outstandingPanel(mock, () => new Promise(resolve => { answer = () => resolve({ ok: true, status: 200, data: emptyFolder }); }));
+    const element = () => mock.createElement(Panel, { clubId: CLUB, theme, onRefresh: () => inboxReloads++ });
+    render(element()); answer(); await settle();
+    let tree = render(element());
+    assert.doesNotMatch(text(tree), /Updated/, 'opening the folder is not a refresh');
+    const done = press(tree, 'Refresh'); await settle();
+    assert.equal(inboxReloads, 1);
+    assert.match(text(render(element())), /Refreshing\.\.\./);
+    answer(); await done; await settle();
+    tree = render(element());
+    assert.match(text(tree), /Updated/);
+    assert.ok(buttons(tree).some(b => text(b) === 'Refresh'));
+});
+
+test('a Refresh that fails says so and offers Retry', async () => {
+    const { mock, render } = host();
+    let ok = true;
+    const Panel = outstandingPanel(mock, async () => ok ? { ok: true, status: 200, data: emptyFolder } : { ok: false, status: 503, data: null });
+    const element = () => mock.createElement(Panel, { clubId: CLUB, theme });
+    render(element()); await settle();
+    ok = false;
+    await press(render(element()), 'Refresh'); await settle();
+    const tree = render(element());
+    assert.match(text(tree), /Invoices Could Not Be Loaded\./);
+    assert.doesNotMatch(text(tree), /Updated/);
+    assert.ok(buttons(tree).some(b => text(b) === 'Retry'));
+});
+
+test('marking an invoice paid tells the folder, and the folder reloads the inbox', async () => {
+    const { mock, render } = host();
+    let changed = 0;
+    const Panel = outstandingPanel(mock, async body => ({ ok: true, status: 200, data: body.action === 'outstanding' ? { ...emptyFolder, owed_to_club: [row({ kind: 'credit' })] } : { success: true, payments: [] } }));
+    const element = () => mock.createElement(Panel, { clubId: CLUB, theme, onChanged: () => changed++ });
+    render(element()); await settle();
+    press(render(element()), 'mark-paid');
+    await press(render(element()), 'Confirm 1,234.50 Chips Received From PokerMogul'); await settle();
+    assert.equal(changed, 1);
+    const folder = fs.readFileSync(new URL('../src/components/messenger/InvoicesFolder.js', import.meta.url), 'utf8');
+    assert.equal(folder.match(/onInboxChanged\?\.\(\)/g).length, 3, 'mark paid, Refresh and Paid History each reload the inbox');
+    assert.match(fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8'), /onInboxChanged=\{\(\) => \{ loadConversationsRef\.current\?\.\(user\.id, \{ invalidate: true \}\); refreshUnread\?\.\(\); \}\}/);
+});
+
+test('a club folder never offers Mark As Paid on a union invoice, even to a person who also runs the union', async () => {
+    for (const [isUnion, expected] of [[false, 0], [true, 1]]) {
+        const { mock, render } = host();
+        const Panel = outstandingPanel(mock, async () => ({ ok: true, status: 200, data: { ...emptyFolder, club: { id: CLUB, name: 'KINGS CLUB', is_union: isUnion },
+            owed_to_club: [row({ issuer_name: 'PokerMogul' })] } }));
+        const element = () => mock.createElement(Panel, { clubId: CLUB, theme });
+        render(element()); await settle();
+        const tree = render(element());
+        assert.equal(buttons(tree).filter(b => b.props['data-invoice-action'] === 'mark-paid').length, expected);
+        assert.equal(/Awaiting PokerMogul To Mark This Paid/.test(text(tree)), !isUnion);
+    }
+});
+
+test('marking invoices paid reads the marker\'s own copies, once per conversation, and never fails the payment', async () => {
+    const { readPaidInvoices } = compile('../pages/api/messenger/receivables.js', () => ({}));
+    const lookups = []; const reads = [];
+    const copy = (id, conversation_id, created_at) => ({ message: { id, conversation_id, created_at } });
+    const db = {
+        from: () => { const q = { select: () => q, eq: (c, v) => { assert.deepEqual([c, v], ['recipient_id', 'me']); return q; },
+            in: async (c, ids) => { lookups.push(ids.length); return { data: lookups.length === 1
+                ? [copy('m1', 'c1', '2026-12-28T10:00:00Z'), copy('m2', 'c1', '2026-12-29T10:00:00Z'), { message: null }] : [copy('m3', 'c2', '2026-12-28T10:00:00Z')], error: null }; } }; return q; },
+        rpc: async (name, args) => { reads.push([name, args.p_conversation_id, args.p_through_message_id, args.p_user_id]); return { error: null }; },
+    };
+    await readPaidInvoices(db, 'me', Array.from({ length: 150 }, (_, i) => `i${i}`));
+    assert.deepEqual(lookups, [100, 50]);
+    assert.deepEqual(reads, [['fn_mark_messages_read_through', 'c1', 'm2', 'me'], ['fn_mark_messages_read_through', 'c2', 'm3', 'me']]);
+    const warn = console.warn; console.warn = () => {};
+    try { await readPaidInvoices({ from: () => { throw new Error('down'); } }, 'me', ['i1']); } finally { console.warn = warn; }
 });
