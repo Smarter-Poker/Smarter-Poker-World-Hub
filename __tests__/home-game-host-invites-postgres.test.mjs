@@ -91,8 +91,7 @@ before(async () => {
 after(() => {
   try { execFileSync(tool('pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', 'stop'], { env, stdio: 'pipe' }); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
-describe('host invitations', () => {
-beforeEach(() => sql(`DELETE FROM notifications; DELETE FROM hg_host_notices; DELETE FROM hg_setup_drafts; DELETE FROM commander_home_rsvps; DELETE FROM commander_home_games;
+  beforeEach(() => sql(`DELETE FROM notifications; DELETE FROM hg_host_notices; DELETE FROM hg_setup_drafts; DELETE FROM commander_home_rsvps; DELETE FROM commander_home_games;
   DELETE FROM commander_home_audit_log; DELETE FROM commander_home_members; DELETE FROM commander_home_groups; DELETE FROM notification_preferences`));
 
 test('each sign has its own words, the strongest is used, and it is one invitation ever', () => {
@@ -228,6 +227,5 @@ test('only the service sends, and nobody reads the rules', () => {
   assert.throws(() => as(person(), 'SELECT hg_send_host_invites()'), (e) => /permission denied/.test(String(e.stderr)));
   assert.equal(sql(`SELECT count(*) FROM pg_proc p CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r
     WHERE p.proname IN ('hg_closed_by_owner_at','hg_may_be_invited_to_host') AND has_function_privilege(r, p.oid, 'EXECUTE')`), '0');
-});
 });
 });
