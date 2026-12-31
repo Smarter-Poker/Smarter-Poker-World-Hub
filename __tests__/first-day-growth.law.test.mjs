@@ -104,13 +104,13 @@ const morning = new Date(2026, 11, 31, 9, 0);
 
 test('the review box shows only when nothing needs the player', () => {
   const invited = { club, nextEvent: event, reviewInvite: 'private-poker-clubs' };
-  assert.deepEqual(gamesStrip(invited, morning).side, { href: '/reviews/private-poker-clubs#write', title: 'Write A Review', detail: 'Tell Us What You Really Think' });
+  assert.deepEqual(gamesStrip(invited, morning).side, { href: '/reviews/private-poker-clubs#write', title: 'Write A Review', detail: 'How Are We Doing?' });
   assert.equal(gamesStrip({ ...invited, seat: { id: 't' } }, morning).side, undefined);
   assert.equal(gamesStrip({ ...invited, requests: { toMe: 2, clubId: 'c1' } }, morning).side.title, 'Cash Out Requests');
   assert.equal(gamesStrip({ ...invited, entered: { id: 'm', live: true } }, morning).main.title, 'Your Tournament');
   assert.equal(gamesStrip({ ...invited, firstGame: { id: 'g', kind: 'table', chips: 25 } }, morning).main.title, 'Take A Seat');
   for (const wrong of [null, 'x', '../admin']) assert.equal(gamesStrip({ ...invited, reviewInvite: wrong }, morning).side.title, 'Next Event');
-  for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngReview\|.+\ngReviewHint\|.+\n/);
+  for (const language of ['de', 'es', 'fr', 'pt']) assert.match(read(`src/lib/hub/translations/${language}.mjs`), /\ngReview\|.+\ngReviewHint\|.{1,19}\n/, 'half the strip on a phone fits 19 letters');
 });
 
 test('a day is spent on the question only when the Hub can show it', async () => {

@@ -249,7 +249,7 @@ gJoin|Entre no seu primeiro clube
 gJoinHint|Tem um código? Comece aqui
 gEvent|Próximo evento
 gReview|Escreva uma avaliação
-gReviewHint|Diga o que você realmente acha
+gReviewHint|O que você acha?
 gPage|Ver página
 gRoom|Ver sala
 gProfile|Ver perfil
