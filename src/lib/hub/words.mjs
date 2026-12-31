@@ -94,6 +94,8 @@ export const WORDS = Object.freeze({
   gJoin: 'Join Your First Club',
   gJoinHint: 'Have A Club Code? Start Here',
   gEvent: 'Next Event',
+  gReview: 'Write A Review',
+  gReviewHint: 'Tell Us What You Really Think',
   gPage: 'Visit Page',
   gRoom: 'Visit Room',
   gProfile: 'Visit Profile',

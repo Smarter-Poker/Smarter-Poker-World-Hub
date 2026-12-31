@@ -2,6 +2,7 @@
 // their own club with its live tables, or the way into a first club.
 import { countedAs } from './shortcuts.mjs';
 import { phrase } from './words.mjs';
+import { reviewPath, reviewProduct } from '../reviews/productReviews.mjs';
 
 const ARENA = '/hub/club-arena';
 const some = value => Math.max(0, Math.floor(Number(value)) || 0);
@@ -90,7 +91,9 @@ function automatic(games, now, speech, left) {
   // Inside the hour the tournament leads and the club moves over for it.
   if (entry && entry.minutes <= 60) return { kind: 'tournament', main: box(entry), side: waiting ?? home };
   const when = nextEvent?.id ? startsIn(nextEvent.startsAt, now, speech) : '';
-  const side = waiting ?? (entry && box(entry)) ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
+  const asked = reviewProduct(games.reviewInvite);
+  const review = asked && { href: `${reviewPath(asked.id)}#write`, title: say('gReview'), detail: say('gReviewHint') };
+  const side = waiting ?? (entry && box(entry)) ?? review ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
   return { kind: club?.id ? 'club' : 'join', main: home, ...(side ? { side } : {}) };
 }
 

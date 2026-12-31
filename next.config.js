@@ -2163,6 +2163,16 @@ const nextConfig = {
       // no smarter.poker address may say horses). Old bookmarks and links already
       // sent in messages keep working; the query string is carried over.
       { source: '/horses/:path*', destination: '/admin/:path*', permanent: true },
+      // Chips arrived: a game they can buy, not a lobby where most cost more than they
+      // hold (src/lib/firstStops.mjs). A club to join, the email notice and the lobby
+      // itself keep their own address.
+      {
+        source: '/hub/club-arena{/}?',
+        has: [{ type: 'query', key: 'welcome', value: 'chips' }],
+        missing: ['lobby', 'join', 'emailVerified'].map((key) => ({ type: 'query', key })),
+        destination: '/hub/take-a-seat',
+        permanent: false,
+      },
       // Pages merged into a page that answers the same search, and their .md twins
       ...buildMergedPageRedirects(),
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;

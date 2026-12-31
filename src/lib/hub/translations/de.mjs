@@ -248,6 +248,8 @@ gMyClub|Mein Club
 gJoin|Tritt deinem ersten Club bei
 gJoinHint|Clubcode? Hier starten
 gEvent|Nächstes Event
+gReview|Bewertung schreiben
+gReviewHint|Sag uns, was du wirklich denkst
 gPage|Seite öffnen
 gRoom|Raum öffnen
 gProfile|Profil öffnen
