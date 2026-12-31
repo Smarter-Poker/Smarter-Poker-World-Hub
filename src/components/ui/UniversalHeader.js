@@ -1250,7 +1250,7 @@ export default function UniversalHeader({
           onHub={() => router.push('/hub')}
           onProfile={goToProfile}
           onWallet={() => setIsWalletOpen(true)}
-          onVip={() => router.push('/hub/vip-membership')}
+          onVip={() => router.push('/hub/vip-membership/manage')}
           onMessages={() => router.push('/hub/messenger')}
           onNotifications={() => openOverlay('notifications')}
           avatarSrc={displayAvatar || '/default-avatar.png'}
