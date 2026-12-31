@@ -67,7 +67,7 @@ export const PUSH_TYPES = [
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
-    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
+    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for or starred as a favorite is about to begin' },
     // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
     // 30-minute call, sent only to players who have not entered tonight. Its own
     // default-on toggle so muting invites never mutes the start reminders of an
@@ -365,6 +365,9 @@ const EVENT_ALIASES = {
     tournament_cash: 'tournament_starting',
     tournament_reminder_15m: 'tournament_starting',
     tournament_reminder_2m: 'tournament_starting',
+    // A starred tournament, three minutes before it starts (2026-12-31). Same
+    // switch and the same quiet-hours standing as the registered reminders.
+    tournament_favorite_3m: 'tournament_starting',
     ticket_received: 'bonus',
     diamond_spin_settlement: 'cashier',
     chip_request: 'cashier',
