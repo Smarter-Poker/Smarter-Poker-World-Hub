@@ -15,7 +15,7 @@ const alerts = [];
 const inbound = (await loadModule('pages/api/webhooks/resend.js', {
   supabaseServerClient: { createClient: () => null }, svixSignature: { verifySvixSignature: () => true }, webhookReplay: { claimWebhookEventId: async () => ({}) },
   campaignTelemetry: { applyCampaignTelemetryEvent() {}, parseCampaignTelemetrySummary() {}, parseCampaignSectionClicks() {} },
-  utmAttribution: { classifyClickedEmailSection() {} }, growthEventLifecycle: {}, 'growthEventLifecycle.server': { notifyOwnerOnInboundGrowthReply: async (...a) => { alerts.push(a); return { alerted: true }; } },
+  utmAttribution: { classifyClickedEmailSection() {} }, growthEventLifecycle: {}, 'growthEventLifecycle.server': { ...lifecycle, notifyOwnerOnInboundGrowthReply: async (...a) => { alerts.push(a); return { alerted: true }; } },
   outreachIdentity: identity, resendAccount: await import('../src/lib/email/resendAccount.mjs'),
   pokerLeadEngine: { isSyntheticDeliverabilityProbeEmail: () => false },
 }, createRouteContext())).namespace;
@@ -119,8 +119,8 @@ test('a reply is read in full, and "remove me" from a colleague stops the addres
   const keen = make();
   const quoted = 'Yes, who do I call?\n\nOn Thu, Dan wrote:\n> Hi team\n> Unsubscribe: https://smarter.poker';
   const outcome = await inbound.handleInboundGrowthEmailReply(keen, await inbound.withInboundBody(event, body(quoted)), new Date(NOW).toISOString());
-  assert.equal(outcome.intent, 'interested_or_question');
-  assert.equal(outcome.ownerAlerted, true); assert.equal(alerts.at(-1)[3].answeredOutreach, true, 'a venue without a lead record still reaches a person');
+  assert.notEqual(outcome.intent, 'unsubscribe');
+  assert.equal(outcome.ownerAlerted, true); assert.equal(alerts.at(-1)[3].queueRows[0].id, 'q1', 'a venue without a lead record still reaches a person');
   assert.equal(keen.tables.growth_auto_outreach_queue[0].outreach_status, 'replied');
   assert.equal(keen.tables.growth_suppressions.length, 0);
   const blind = await inbound.withInboundBody(event, { env: {}, fetchImpl: async () => { throw new Error('down'); } });

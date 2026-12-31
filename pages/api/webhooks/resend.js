@@ -18,7 +18,12 @@ import {
     parseCampaignSectionClicks,
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
-import { notifyOwnerOnInboundGrowthReply } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+    buildSmartReplyDraftForIntent,
+    classifyInboundGrowthReplyIntent,
+    extractReferredDecisionMakerEmail,
+    notifyOwnerOnInboundGrowthReply,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -53,6 +58,9 @@ export {
     applyCampaignTelemetryEvent,
     classifyClickedEmailSection,
     classifyClickedEmailSection as classifyClickedSection,
+    classifyInboundGrowthReplyIntent,
+    extractReferredDecisionMakerEmail,
+    buildSmartReplyDraftForIntent,
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -444,11 +452,11 @@ function extractReplyPlusTableCode(toField) {
     return null;
 }
 
-function cleanInboundSnippet(eventData) {
+function cleanInboundBodyText(eventData, maxLen = 4000) {
     const rawText = String(
         withoutQuotedText(eventData?.text) ||
-        eventData?.snippet ||
         eventData?.body ||
+        eventData?.snippet ||
         eventData?.html ||
         ''
     );
@@ -456,30 +464,13 @@ function cleanInboundSnippet(eventData) {
         .replace(/<style[\s\S]*?<\/style>/gi, ' ')
         .replace(/<script[\s\S]*?<\/script>/gi, ' ')
         .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
+        .replace(/[ \t]+/g, ' ')
         .trim()
-        .slice(0, 500);
+        .slice(0, maxLen);
 }
 
-const INBOUND_UNSUBSCRIBE_NEGATION_RE = /\b(do\s+not|don'?t)\s+unsubscribe\b/i;
-const INBOUND_UNSUBSCRIBE_INTENT_RE =
-    /\b(unsubscribe|remove\s+me|stop\s+emailing|take\s+me\s+off|opt\s*[-]?out|do\s+not\s+contact|please\s+remove|stop\s+sending)\b/i;
-const INBOUND_AUTO_REPLY_INTENT_RE =
-    /\b(out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto[- ]?reply|vacation\s+response)\b/i;
-
-export function classifyInboundGrowthReplyIntent(subject = '', textOrSnippet = '') {
-    const combined = `${String(subject || '')} ${String(textOrSnippet || '')}`.trim();
-    if (!combined) return 'interested_or_question';
-    if (
-        INBOUND_UNSUBSCRIBE_INTENT_RE.test(combined) &&
-        !INBOUND_UNSUBSCRIBE_NEGATION_RE.test(combined)
-    ) {
-        return 'unsubscribe';
-    }
-    if (INBOUND_AUTO_REPLY_INTENT_RE.test(combined)) {
-        return 'auto_reply';
-    }
-    return 'interested_or_question';
+function cleanInboundSnippet(eventData) {
+    return cleanInboundBodyText(eventData, 2000).replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
 export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
@@ -491,15 +482,20 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     const tableCodeFromTo = extractReplyPlusTableCode(data.to || data.recipients);
     const outreachToken = outreachTokenFromRecipients(data.to || data.recipients);
     const subject = String(data.subject || '(No Subject)').trim().slice(0, 180);
-    const snippet = data.bodyUnavailable
-        ? 'The text of this reply could not be read. Open it in the Resend receiving log.'
-        : cleanInboundSnippet(data);
+    const unread = 'The text of this reply could not be read. Open it in the Resend receiving log.';
+    const fullBodyText = data.bodyUnavailable ? unread : cleanInboundBodyText(data, 4000);
+    const snippet = data.bodyUnavailable ? unread : cleanInboundSnippet(data);
 
     if (!fromEmail && !tableCodeFromTo) {
         return { matched: false, reason: 'missing_sender_and_table_code' };
     }
 
-    const replyIntent = classifyInboundGrowthReplyIntent(subject, snippet);
+    const replyIntent = classifyInboundGrowthReplyIntent(fullBodyText || snippet, subject, {
+        senderEmail: fromEmail,
+    });
+    const referredEmail = extractReferredDecisionMakerEmail(`${fullBodyText}\n${subject}`, {
+        senderEmail: fromEmail,
+    });
 
     let matchedLead = null;
     if (tableCodeFromTo) {
@@ -532,7 +528,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     if (outreachToken) {
         const { data: tokenRows } = await sb
             .from('growth_auto_outreach_queue')
-            .select('id, captured_lead_id, social_lead_id, prospect_email, organization_name, vertical, city, state')
+            .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
             .eq('tracking_token', outreachToken)
             .limit(1);
         matchedQueueRows = Array.isArray(tokenRows) ? tokenRows.filter((r) => r?.id) : [];
@@ -541,7 +537,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         try {
             const { data: qRows } = await sb
                 .from('growth_auto_outreach_queue')
-                .select('id, captured_lead_id, social_lead_id, prospect_email, organization_name, vertical, city, state')
+                .select('id, captured_lead_id, social_lead_id, prospect_email, venue_id, website_url, organization_name, vertical, city, state')
                 .ilike('prospect_email', exactEmailPattern(fromEmail))
                 .limit(5);
             matchedQueueRows = Array.isArray(qRows) ? qRows.filter((r) => r?.id) : [];
@@ -607,6 +603,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                         .from('growth_auto_outreach_queue')
                         .update({
                             outreach_status: 'unsubscribed',
+                            reply_intent: 'unsubscribe',
                             next_touch_after: null,
                             updated_at: nowIso,
                         })
@@ -651,6 +648,7 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
             const nextTc = {
                 ...existingTc,
                 triageStatus: 'suppressed',
+                lastReplyIntent: 'unsubscribe',
                 inboundEmailReplies: nextReplies,
             };
             await Promise.resolve(
@@ -701,7 +699,11 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
                 sb
                     .from('growth_captured_leads')
                     .update({
-                        tool_config: { ...existingTc, inboundEmailReplies: nextReplies },
+                        tool_config: {
+                            ...existingTc,
+                            lastReplyIntent: 'auto_reply',
+                            inboundEmailReplies: nextReplies,
+                        },
                         updated_at: nowIso,
                     })
                     .eq('id', matchedLead.id)
@@ -717,33 +719,48 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         };
     }
 
-    // Genuine interested reply or question: stamp `replied`, upgrade to `vip_starred`, and alert Dan
-    for (const qRow of matchedQueueRows) {
-        await Promise.resolve(
-            sb
-                .from('growth_auto_outreach_queue')
-                .update({
-                    outreach_status: 'replied',
-                    replied_at: nowIso,
-                    next_touch_after: null,
-                    updated_at: nowIso,
-                })
-                .eq('id', qRow.id)
-                .select('id')
-        ).catch(() => null);
-    }
+    const resolvedOrgName =
+        matchedLead?.organization_name ||
+        matchedQueueRows[0]?.organization_name ||
+        matchedLead?.display_name ||
+        '';
+    const smartReplyDraft = buildSmartReplyDraftForIntent({
+        intent: replyIntent,
+        organizationName: resolvedOrgName,
+        senderName: matchedLead?.display_name || '',
+        referredEmail,
+    });
 
     if (!matchedLead?.id) {
-        const [row] = matchedQueueRows;
-        if (!row) return { matched: false, intent: 'interested_or_question', reason: 'lead_not_found' };
-        // An invited venue has no captured lead yet. Its answer still needs a person.
-        const direct = await notifyOwnerOnInboundGrowthReply(
-            sb,
-            { id: row.id, organization_name: row.organization_name, vertical: row.vertical, city: row.city, state: row.state, email: row.prospect_email },
-            { from: fromEmail, subject, snippet, receivedAt: nowIso },
-            { answeredOutreach: true }
-        ).catch(() => ({ alerted: false }));
-        return { matched: true, intent: 'interested_or_question', queueId: row.id, ownerAlerted: Boolean(direct?.alerted) };
+        // An invited venue has no captured lead yet. Its answer still reaches a person.
+        let alerted = false;
+        if (matchedQueueRows.length > 0) {
+            const direct = await notifyOwnerOnInboundGrowthReply(
+                sb,
+                null,
+                {
+                    from: fromEmail,
+                    subject,
+                    text: fullBodyText,
+                    snippet,
+                    intent: replyIntent,
+                    referredEmail,
+                    smartReplyDraft,
+                    organizationName: resolvedOrgName,
+                    receivedAt: nowIso,
+                },
+                { queueRows: matchedQueueRows, nowIso }
+            ).catch(() => null);
+            alerted = Boolean(direct?.alerted);
+        }
+        return {
+            matched: matchedQueueRows.length > 0,
+            intent: replyIntent,
+            referredEmail: referredEmail || null,
+            smartReplyDraft,
+            ownerAlerted: alerted,
+            reason: 'lead_not_found',
+        };
     }
 
     const existingTc =
@@ -758,8 +775,11 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     const replyEntry = {
         from: fromEmail || String(data.from || '').trim().slice(0, 160),
         subject,
+        text: fullBodyText,
         snippet,
-        intent: 'interested_or_question',
+        intent: replyIntent,
+        ...(referredEmail ? { referredEmail } : {}),
+        ...(smartReplyDraft ? { smartReplyDraft } : {}),
         receivedAt: nowIso,
     };
     const nextReplies = [...prevReplies, replyEntry].slice(-25);
@@ -768,6 +788,9 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
     const nextTc = {
         ...existingTc,
         triageStatus: nextTriageStatus,
+        lastReplyIntent: replyIntent,
+        ...(smartReplyDraft ? { smartReplyDraft } : {}),
+        ...(referredEmail ? { referredManagerEmail: referredEmail } : {}),
         inboundEmailReplies: nextReplies,
     };
 
@@ -787,12 +810,14 @@ export async function handleInboundGrowthEmailReply(sb, event, nowIso) {
         sb,
         { ...matchedLead, triage_status: nextTriageStatus, tool_config: nextTc },
         replyEntry,
-        { answeredOutreach: matchedQueueRows.length > 0 }
+        { queueRows: matchedQueueRows, nowIso }
     ).catch(() => ({ alerted: false }));
 
     return {
         matched: true,
-        intent: 'interested_or_question',
+        intent: replyIntent,
+        referredEmail: referredEmail || null,
+        smartReplyDraft,
         leadId: matchedLead.id,
         tableCode: matchedLead.table_code || null,
         triageStatus: nextTriageStatus,
