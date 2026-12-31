@@ -329,6 +329,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
   const [galleryError, setGalleryError] = useState('');
   const [retry, setRetry] = useState(0);
   const revision = useRef(0);
+  const libraryRequest = useRef(0);
   useEffect(() => {
     if (openCreator) setShowCustomBuilder(true);
   }, [openCreator]);
@@ -363,13 +364,12 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
     setCustomAvatars(rows);
   }
 
+  // Only the newest question may answer. The list asked for before VIP was known
+  // also reads unlocks, so it finished last and locked a member's avatars.
   async function loadAvatars() {
-    try {
-      const data = await getAvailableAvatars(user?.id || null, 'all', isVip);
-      setAvatars(data);
-    } catch (error) {
-      setAvatars([]);
-    }
+    const request = ++libraryRequest.current;
+    const data = await getAvailableAvatars(user?.id || null, 'all', isVip).catch(() => []);
+    if (request === libraryRequest.current) setAvatars(data);
   }
 
   async function handleConfirmEquip(avatarObj, scope) {

@@ -16,6 +16,10 @@ itself was fixed first (#5308). This is the sweep for the same fault everywhere 
   next renewal, so members who renew by themselves were told VIP was ending. Card
   members who renew and Lifetime are left out, and an unread subscription list sends none.
 - The day 25 VIP email never asked whether the player already had VIP.
+- The avatar gallery asks for its list twice: once before VIP is known, once after. The
+  first also reads unlocks, so it could finish last and leave a member looking at locked
+  VIP avatars until a reload. Only the newest request may fill the list now.
+- The shared "Create Free Account" block under Hub pages carries the same pre-load mark.
 
 **Why avatars changed by themselves**
 
@@ -28,5 +32,6 @@ itself was fixed first (#5308). This is the sweep for the same fault everywhere 
 - A locked portrait asked "Where To Apply?" before refusing, an equipped one could not
   be used elsewhere, and a used free slot looked open again after a delete.
 
-Pinned by `__tests__/vip-is-never-sold-to-a-member-and-a-chosen-avatar-stays.law.test.mjs`
+Pinned by `__tests__/vip-is-never-sold-to-a-member-and-a-chosen-avatar-stays.law.test.mjs`,
+`__tests__/avatar-creator.test.mjs`
 and `__tests__/a-signed-in-player-is-never-shown-a-guest-offer.law.test.mjs`.
