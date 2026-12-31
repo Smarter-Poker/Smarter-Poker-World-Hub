@@ -3983,7 +3983,11 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
       mockRes
     );
     assert.equal(redirectStatus, 302);
-    assert.equal(redirectHeaders.Location, '/commander/demo');
+    assert.ok(
+      redirectHeaders.Location.startsWith('/commander/demo?') &&
+        redirectHeaders.Location.includes(`outreach=${encodeURIComponent(validToken)}`),
+      `Expected enriched /commander/demo redirect carrying outreach token, received: ${redirectHeaders.Location}`
+    );
     assert.equal(memTables.growth_auto_outreach_queue[0].outreach_status, 'clicked');
     assert.equal(memTables.growth_auto_outreach_queue[0].click_count, 1);
     assert.equal(Boolean(memTables.growth_auto_outreach_queue[0].first_clicked_at), true);
@@ -5404,4 +5408,159 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   assert.match(adminUi15, /auto-outreach-cohort-funnel/, 'AdminGrowthLeadsClient must render closed-loop cohort funnel');
   assert.match(adminUi15, /auto-outreach-subject-bandit/, 'AdminGrowthLeadsClient must render subject bandit stats');
   assert.match(adminUi15, /auto-outreach-deliverability-circuit/, 'AdminGrowthLeadsClient must render deliverability circuit badge');
+});
+
+test('Phase 16 Master Suite: Migration 20261231054000, Dynamic <=44s Harvester Budget, East-Coast :14/:44 Unblock, Cross-Subdomain Outreach Cookie & Enriched Redirect, +24h Clicked-But-Unconverted Follow-Up, Upcoming poker_series Date Filter & Host-Venue Email Bridge, cardgames.io Blocklist, 501(c)(3) vs Vendor Disambiguation & ROI/CRM UI Contracts', async () => {
+  // 1. Phase 16 Migration & Baseline Lineage Verification
+  const p16SqlPath = join(
+    process.cwd(),
+    'supabase/migrations/20261231054000_poker_growth_closing_yield_phase16.sql'
+  );
+  const p16Sql = readFileSync(p16SqlPath, 'utf8');
+  assert.match(p16Sql, /ADD COLUMN IF NOT EXISTS clicked_followup_sent_at timestamptz/);
+  assert.match(p16Sql, /ADD COLUMN IF NOT EXISTS auto_enrolled_drip_at timestamptz/);
+  assert.match(p16Sql, /ADD COLUMN IF NOT EXISTS last_schedule_verified_at timestamptz/);
+  assert.match(p16Sql, /'cardgames\.io'/);
+  const baseline16 = JSON.parse(
+    readFileSync(join(process.cwd(), 'supabase/history/installed-after-baseline.json'), 'utf8')
+  );
+  const baselineEntries = Array.isArray(baseline16)
+    ? baseline16
+    : baseline16.files || baseline16.migrations || [];
+  const p16Entry = baselineEntries.find(
+    (m) => m.installedVersion === '20261231054000' && m.installedName === 'poker_growth_closing_yield_phase16'
+  );
+  assert.ok(p16Entry, 'Phase 16 migration 20261231054000 must be recorded in installed-after-baseline.json');
+
+  // 2. Casual Browser-Game Domain Blocklist & 501(c)(3) vs Casino-Vendor Disambiguation
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  for (const casualDomain of ['cardgames.io', 'solitaired.com', '247freepoker.com', 'poki.com']) {
+    const check = engine.isDisqualifiedOutreachDomainOrOrg({
+      domain: casualDomain,
+      email: `support@${casualDomain}`,
+      organizationName: 'Spades Poker House Baytown',
+      vertical: 'poker_clubs',
+    });
+    assert.ok(check, `Casual browser-game domain ${casualDomain} must be disqualified from B2B outreach`);
+  }
+  assert.equal(
+    engine.resolveCommercialOrCharityVertical({
+      vertical: 'casino_vendors',
+      organizationName: 'Girls Haven Inc.',
+      text: 'Annual Charity Fundraiser Gala',
+    }),
+    'charities',
+    '501(c)(3) shelter/foundation without rental equipment signals must disambiguate to charities'
+  );
+  assert.equal(
+    engine.resolveCommercialOrCharityVertical({
+      vertical: 'casino_vendors',
+      organizationName: 'Ace Casino Party Rentals LLC',
+      text: 'Full-service casino night rental and poker table rental',
+    }),
+    'casino_vendors',
+    'Genuine casino party equipment suppliers must remain in casino_vendors'
+  );
+
+  // 3. Cross-Subdomain sp_jaqk_outreach Cookie & Enriched Redirect Destination
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const scraper = await import('../src/lib/growth/autonomousLeadScraper.server.mjs');
+  const { loadModule, createRouteContext } = await import('./helpers/api-route-vm.mjs');
+  const captureMod = await loadModule(
+    'pages/api/growth/capture.js',
+    {
+      apiSupabase: { getServiceSupabase: () => null },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError: () => {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': await import('../src/lib/growth/pokerLeadTokens.server.mjs'),
+      'growthReceiptDelivery.server': { sendGrowthCaptureReceipt: async () => ({ ok: true }) },
+      'growthEventLifecycle.server': lifecycle,
+      indexingService: { submitToIndexNow: async () => ({ ok: true }) },
+    },
+    createRouteContext()
+  );
+  assert.equal(typeof captureMod.namespace.enrichOutreachRedirectDestination, 'function');
+  const enrichedDemo = captureMod.namespace.enrichOutreachRedirectDestination(
+    'https://smarter.poker/commander/demo',
+    {
+      organization_name: 'Turlock Poker Room',
+      city: 'Turlock',
+      state: 'CA',
+      venue_id: 2450,
+      metadata: { pokerTables: 7 },
+    },
+    'ao_aabbccddeeff001122334455'
+  );
+  assert.match(enrichedDemo, /outreach=ao_aabbccddeeff001122334455/);
+  assert.match(enrichedDemo, /org=Turlock\+Poker\+Room/);
+  assert.match(enrichedDemo, /tables=7/);
+  assert.match(enrichedDemo, /venueId=2450/);
+
+  // 4. +24h Clicked-But-Unconverted Closing Follow-Up Email & /start/charity-poker Route Contract
+  const charityTouch1 = lifecycle.buildAutonomousOutreachEmail({
+    organizationName: 'Girls Haven Inc.',
+    city: 'Beaumont',
+    state: 'TX',
+    vertical: 'casino_vendors',
+    trackingToken: 'ao_11223344556677889900aabb',
+    touchNumber: 1,
+  });
+  assert.doesNotMatch(charityTouch1.html, /\/start\/charity(?:["'?&]|$)/, 'Must never emit 404 /start/charity route');
+
+  const clickedFollowupMail = lifecycle.buildAutonomousOutreachEmail({
+    organizationName: 'Turlock Poker Room',
+    city: 'Turlock',
+    state: 'CA',
+    vertical: 'poker_clubs',
+    trackingToken: 'ao_aabbccddeeff001122334455',
+    touchNumber: 'clicked_followup',
+    pokerTables: 7,
+  });
+  assert.match(clickedFollowupMail.html, /commander\/register\?[^"]*tier=club/);
+  assert.match(clickedFollowupMail.html, /club-commander\/poker-room-roi-calculator/);
+  assert.doesNotMatch(clickedFollowupMail.html, /[\u2013\u2014]/);
+  assert.doesNotMatch(clickedFollowupMail.text, /[\u2013\u2014]/);
+
+  // 5. Cron Source Contracts (:14/:44 Unblocked From CT Quiet-Hours & Duplicate JAQK Heartbeat Removed)
+  const cronSrc = readFileSync(join(process.cwd(), 'pages/api/cron/live-reminders.js'), 'utf8');
+  assert.doesNotMatch(
+    cronSrc,
+    /if\s*\(\s*!summary\.heldQuietHours\s*&&\s*hasOutreachRunner\s*\)/,
+    'growthEventRemindersHandler must not block East-Coast 09:00 AM EST outreach behind CT summary.heldQuietHours'
+  );
+  assert.match(cronSrc, /clickedFollowupSentCount/);
+
+  // 6. Upcoming poker_series Date Filter & Host-Venue Email Bridge Contract
+  const scraperSrc = readFileSync(
+    join(process.cwd(), 'src/lib/growth/autonomousLeadScraper.server.mjs'),
+    'utf8'
+  );
+  assert.match(scraperSrc, /\.gte\('end_date',\s*cutoffDateYmd\)/);
+  assert.match(scraperSrc, /host_venue_email/);
+  assert.equal(typeof scraper.crawlUpcomingPokerSeriesForOutreach, 'function');
+
+  // 7. Frontend Attribution, ROI Deep-Link & CRM High-Intent Clicked Priority Source Contracts
+  const clubStart16 = readFileSync(
+    join(process.cwd(), 'src/components/growth/clients/PokerClubStartClient.jsx'),
+    'utf8'
+  );
+  assert.match(clubStart16, /poker-club-jaqk-demo-link/);
+  assert.doesNotMatch(clubStart16, /href="\/commander\/demo"/);
+  assert.doesNotMatch(clubStart16, /11\.5px/);
+
+  const roiClient16 = readFileSync(
+    join(process.cwd(), 'src/components/growth/clients/PokerRoomRoiCalculatorClient.jsx'),
+    'utf8'
+  );
+  assert.match(roiClient16, /roi-prepared-for-badge/);
+  assert.match(roiClient16, /roi-copy-share-link-btn/);
+  assert.doesNotMatch(roiClient16, /[\u2013\u2014]/);
+
+  const adminUi16 = readFileSync(
+    join(process.cwd(), 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'),
+    'utf8'
+  );
+  assert.match(adminUi16, /auto-outreach-high-intent-clicked-filter/);
+  assert.match(adminUi16, /auto-outreach-copy-roi-link-btn/);
 });

@@ -265,7 +265,7 @@ async function growthEventRemindersHandler(req, res) {
       skipAutonomousOutreach: hasOutreachRunner,
     });
     let outreachSummary = summary.autonomousOutreach || null;
-    if (!summary.heldQuietHours && hasOutreachRunner) {
+    if (hasOutreachRunner) {
       outreachSummary = await growthLifecycle
         .runAutonomousLeadOutreachAndFollowups(supabase, { dryRun })
         .catch(() => summary.autonomousOutreach || null);
@@ -277,6 +277,7 @@ async function growthEventRemindersHandler(req, res) {
     const autoTouch2SentCount = Number(outreachSummary?.touch2SentCount || 0);
     const autoTouch3SentCount = Number(outreachSummary?.touch3SentCount || 0);
     const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
+    const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
     const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
@@ -306,6 +307,7 @@ async function growthEventRemindersHandler(req, res) {
           autoTouch2SentCount,
           autoTouch3SentCount,
           demoFollowupSentCount,
+          clickedFollowupSentCount,
         },
       });
     }
@@ -318,6 +320,7 @@ async function growthEventRemindersHandler(req, res) {
       autoTouch2SentCount,
       autoTouch3SentCount,
       demoFollowupSentCount,
+      clickedFollowupSentCount,
     });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -341,9 +344,6 @@ async function growthHarvesterHandler(req, res) {
   try {
     const dry = req.query?.dry === '1';
     const summary = await growthLifecycle.runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
-    if (!dry && typeof growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub === 'function') {
-      await growthLifecycle.runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
-    }
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     const tourRegistry =
@@ -388,6 +388,9 @@ async function growthHarvesterHandler(req, res) {
       (summary.autonomousOutreach?.pausedByCircuitBreaker ? 'paused_high_bounce' : 'healthy');
     const demoFollowupSentCount = Number(
       summary.autonomousOutreach?.demoFollowupSentCount || 0
+    );
+    const clickedFollowupSentCount = Number(
+      summary.autonomousOutreach?.clickedFollowupSentCount || 0
     );
     if (!dry) {
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
@@ -434,6 +437,7 @@ async function growthHarvesterHandler(req, res) {
           claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
           claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
           demoFollowupSentCount,
+          clickedFollowupSentCount,
         },
       });
     }
@@ -450,6 +454,7 @@ async function growthHarvesterHandler(req, res) {
       autoTouch3SentCount,
       deliverabilityCircuitState,
       demoFollowupSentCount,
+      clickedFollowupSentCount,
     });
   } catch (err) {
     console.error('[growth-lead-harvester]', err?.message || err);
