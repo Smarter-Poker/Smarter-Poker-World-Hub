@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import React, { useState } from 'react';
+import { DEMO_FORM_ID } from '../../../lib/growth/commanderDemoRequest.mjs';
+import styles from '../../commander/CommanderDemo.module.css';
 
 const LIVE_DEMO_SURFACES = [
   {
@@ -66,55 +67,11 @@ const SAMPLE_CREDENTIALS = [
   { key: 'pin', label: 'Floor Manager PIN', value: '1234' },
 ];
 
-export default function ClubCommanderLiveDemoClient({ initialTelemetry = null }) {
-  const mountedAtRef = useRef(Date.now());
+export default function ClubCommanderLiveDemoClient({ initialTelemetry = null, children = null }) {
   const [copiedKey, setCopiedKey] = useState('');
-  const [roomName, setRoomName] = useState('');
-  const [city, setCity] = useState('');
-  const [stateCode, setStateCode] = useState('');
-  const [tableCount, setTableCount] = useState('12');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [smsOptIn, setSmsOptIn] = useState(true);
-  const [honeypot, setHoneypot] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const [capturedResult, setCapturedResult] = useState(null);
 
-  const telemetry = useMemo(() => {
-    const raw = initialTelemetry && typeof initialTelemetry === 'object' ? initialTelemetry : {};
-    const runningCashGames =
-      Number.isFinite(Number(raw.runningCashGames)) && Number(raw.runningCashGames) > 0
-        ? Number(raw.runningCashGames)
-        : 6;
-    const activeTournaments =
-      Number.isFinite(Number(raw.activeTournaments)) && Number(raw.activeTournaments) > 0
-        ? Number(raw.activeTournaments)
-        : 1;
-    const tournamentLevelLabel =
-      typeof raw.tournamentLevelLabel === 'string' && raw.tournamentLevelLabel.trim()
-        ? raw.tournamentLevelLabel.trim()
-        : 'Level 4 Live';
-    const activeWaitlistPlayers =
-      Number.isFinite(Number(raw.activeWaitlistPlayers)) && Number(raw.activeWaitlistPlayers) >= 0
-        ? Number(raw.activeWaitlistPlayers)
-        : 14;
-    const floorTablesCount =
-      Number.isFinite(Number(raw.floorTablesCount)) && Number(raw.floorTablesCount) > 0
-        ? Number(raw.floorTablesCount)
-        : 22;
-    const gameBreakdown = Array.isArray(raw.cashGameStakes) && raw.cashGameStakes.length > 0
-      ? raw.cashGameStakes
-      : ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'];
-    return {
-      runningCashGames,
-      activeTournaments,
-      tournamentLevelLabel,
-      activeWaitlistPlayers,
-      floorTablesCount,
-      gameBreakdown,
-    };
-  }, [initialTelemetry]);
+  // Only what was read from the sample room this time. Nothing stands in for a failed read.
+  const telemetry = initialTelemetry;
 
   const handleCopyValue = async (key, text) => {
     try {
@@ -129,61 +86,6 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
       }
     } catch {
       /* ignore clipboard restrictions */
-    }
-  };
-
-  const handleDeployCapture = async (e) => {
-    e.preventDefault();
-    if (!email.trim() && !phone.trim()) {
-      setSubmitError('Enter A Work Email Address Or Mobile Phone Number To Request Deployment.');
-      return;
-    }
-    setSubmitting(true);
-    setSubmitError('');
-    try {
-      const res = await fetch('/api/growth/capture', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          step: 1,
-          vertical: 'poker_clubs',
-          roleType: 'club_manager',
-          organizationName: roomName.trim() || 'Prospective Card Room',
-          venueName: roomName.trim() || undefined,
-          city: city.trim() || undefined,
-          state: stateCode.trim().toUpperCase().slice(0, 2) || undefined,
-          tableCount: Math.max(1, Math.min(200, Number(tableCount) || 12)),
-          email: email.trim(),
-          phone: phone.trim(),
-          smsOptIn: Boolean(smsOptIn),
-          onlineOptIn: true,
-          honeypot,
-          website_url: honeypot,
-          elapsedMs: Math.max(1600, Date.now() - mountedAtRef.current),
-          utmSource: 'club_commander_demo',
-          utmMedium: 'club_jaqk_showcase',
-          utm_source: 'club_commander_demo',
-          utm_medium: 'club_jaqk_showcase',
-          landingPath: '/club-commander/demo',
-          toolConfig: {
-            commanderDemoRequested: true,
-            sampleShowcaseVenueId: 1996,
-            requestedTables: Math.max(1, Math.min(200, Number(tableCount) || 12)),
-          },
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.ok) {
-        setSubmitError(body?.error || 'Could Not Submit Room Deployment Request. Please Check Contact.');
-        return;
-      }
-      setCapturedResult({
-        tableCode: body.tableCode || 'PC-DEMO',
-      });
-    } catch {
-      setSubmitError('Network Error Submitting Deployment Request. Please Try Again.');
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -219,7 +121,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
               marginBottom: '10px',
             }}
           >
-            <span>24/7 Live Production Sandbox · Venue #1996</span>
+            <span>Sample Room, Open 24/7</span>
           </div>
 
           <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 900, color: '#f8fafc' }}>
@@ -231,7 +133,18 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
           </p>
         </div>
 
+        {/* PRIMARY 1-CLICK CTA */}
+        <div className={styles.actions}>
+          <a href="https://smarter.poker/commander/demo" data-testid="launch-club-jaqk-primary-cta" className={styles.primary}>
+            Open The Sample Room
+          </a>
+          <a href={`#${DEMO_FORM_ID}`} data-testid="ask-for-a-demo-cta" className={styles.button}>
+            Ask For A Demo
+          </a>
+        </div>
+
         {/* 4 LIVE REAL-TIME TELEMETRY COUNTERS */}
+        {telemetry ? (
         <div
           data-testid="club-jaqk-telemetry-grid"
           style={{
@@ -255,7 +168,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
               {`${telemetry.runningCashGames} Active`}
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
-              {telemetry.gameBreakdown.slice(0, 2).join(' · ')}
+              {telemetry.cashGameStakes.slice(0, 2).join(' · ')}
             </div>
           </div>
 
@@ -306,7 +219,7 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             }}
           >
             <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
-              22 Floor Tables
+              Floor
             </div>
             <div style={{ fontSize: '28px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
               {`${telemetry.floorTablesCount} Floor Tables`}
@@ -316,50 +229,10 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             </div>
           </div>
         </div>
-
-        {/* PRIMARY 1-CLICK CTA */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
-          <a
-            href="https://smarter.poker/commander/demo"
-            data-testid="launch-club-jaqk-primary-cta"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '50px',
-              padding: '0 24px',
-              borderRadius: '12px',
-              background: '#10b981',
-              color: '#04101d',
-              fontWeight: 900,
-              fontSize: '15.5px',
-              textDecoration: 'none',
-            }}
-          >
-            Launch Live Club JAQK Sample Dashboard Now
-          </a>
-
-          <Link
-            href="/start/poker-club"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '50px',
-              padding: '0 20px',
-              borderRadius: '12px',
-              border: '1px solid rgba(56, 189, 248, 0.48)',
-              background: '#1d4ed8',
-              color: '#f8fafc',
-              fontWeight: 800,
-              fontSize: '14.5px',
-              textDecoration: 'none',
-            }}
-          >
-            Check Waiting Player Demand In My City
-          </Link>
-        </div>
+        ) : null}
       </header>
+
+      {children}
 
       {/* DIRECT 1-CLICK SURFACE CARDS */}
       <section aria-label="1-Click Club JAQK Live Floor Surfaces">
@@ -541,244 +414,6 @@ export default function ClubCommanderLiveDemoClient({ initialTelemetry = null })
             </div>
           ))}
         </div>
-      </section>
-
-      {/* DEPLOY CLUB COMMANDER FOR MY POKER ROOM LEAD CAPTURE FORM */}
-      <section
-        aria-label="Deploy Club Commander For My Poker Room"
-        data-testid="deploy-commander-lead-form"
-        style={{
-          background: '#081526',
-          border: '1.5px solid rgba(56, 189, 248, 0.38)',
-          borderRadius: '16px',
-          padding: '22px',
-          display: 'grid',
-          gap: '14px',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
-            $1 First Month Onboarding · Zero Proprietary Hardware Lock-In
-          </div>
-          <h2 style={{ margin: '4px 0 6px', fontSize: '21px', fontWeight: 900, color: '#f8fafc' }}>
-            Deploy Club Commander For My Poker Room
-          </h2>
-          <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
-            Provision A Custom Floor Sandbox Mapped To Your Exact Table Count, Stake Offerings, And Local Waiting-Player Demand Signals.
-          </p>
-        </div>
-
-        {capturedResult ? (
-          <div
-            role="status"
-            style={{
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid #10b981',
-              borderRadius: '12px',
-              padding: '16px',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-            }}
-          >
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
-              {`Room Sandbox Provisioned (Floor Code: ${capturedResult.tableCode})! Our Card Room Onboarding Engineer Will Reach Out Shortly.`}
-            </div>
-            <Link
-              href={`/start/poker-club?code=${encodeURIComponent(capturedResult.tableCode)}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '44px',
-                padding: '0 16px',
-                borderRadius: '10px',
-                background: '#10b981',
-                color: '#04101d',
-                fontWeight: 900,
-                fontSize: '13.5px',
-                textDecoration: 'none',
-              }}
-            >
-              Open My Room Setup Kit
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleDeployCapture} style={{ display: 'grid', gap: '12px' }}>
-            <input
-              type="text"
-              name="website_url"
-              value={honeypot}
-              onChange={(e) => setHoneypot(e.target.value)}
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-              style={{ position: 'absolute', left: -9999, opacity: 0, width: 0, height: 0 }}
-            />
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
-                gap: '10px',
-              }}
-            >
-              <input
-                type="text"
-                value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
-                placeholder="Poker Room Or Club Name"
-                aria-label="Poker Room Or Club Name"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="City"
-                aria-label="Room City"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="text"
-                maxLength={2}
-                value={stateCode}
-                onChange={(e) => setStateCode(e.target.value.toUpperCase())}
-                placeholder="State (TX)"
-                aria-label="Room State Code"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={tableCount}
-                onChange={(e) => setTableCount(e.target.value)}
-                placeholder="Floor Tables"
-                aria-label="Number Of Floor Tables"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-                gap: '10px',
-              }}
-            >
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Operator Work Email"
-                aria-label="Operator Work Email"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Mobile Phone For Setup Link"
-                aria-label="Mobile Phone For Setup Link"
-                style={{
-                  minHeight: '46px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 184, 224, 0.3)',
-                  background: '#050d1a',
-                  color: '#f8fafc',
-                  padding: '0 14px',
-                  fontSize: '16px',
-                }}
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{
-                  minHeight: '46px',
-                  padding: '0 18px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: '#10b981',
-                  color: '#04101d',
-                  fontWeight: 900,
-                  fontSize: '14px',
-                  cursor: submitting ? 'wait' : 'pointer',
-                }}
-              >
-                {submitting ? 'Provisioning Room Kit...' : 'Deploy Club Commander For My Room'}
-              </button>
-            </div>
-
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                minHeight: '44px',
-                fontSize: '12.5px',
-                color: '#cbd5e1',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={smsOptIn}
-                onChange={(e) => setSmsOptIn(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#10b981' }}
-              />
-              <span>Text Me My Instant Room Sandbox Link And 15-Minute Walkthrough Confirmation (Reply STOP To Opt Out)</span>
-            </label>
-
-            {submitError ? (
-              <div role="alert" style={{ fontSize: '13px', fontWeight: 800, color: '#fca5a5' }}>
-                {submitError}
-              </div>
-            ) : null}
-          </form>
-        )}
       </section>
     </div>
   );

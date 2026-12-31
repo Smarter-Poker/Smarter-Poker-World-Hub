@@ -6,6 +6,7 @@ import Link from 'next/link';
 import shell from '../../src/components/tools/ToolPageShell.module.css';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import ReviewForm from '../../src/components/reviews/ReviewForm';
 import ReviewList from '../../src/components/reviews/ReviewList';
 import { OUTSIDE_REVIEW_LINKS, ratingLine, reviewJsonLd, reviewPath, reviewProduct } from '../../src/lib/reviews/productReviews.mjs';
@@ -55,6 +56,7 @@ export default function ProductReviewsPage({ productId, reviews, summary, unread
               {outside && <a href={outside.href} target="_blank" rel="noopener" className="sd-button">{outside.label}</a>}
             </div>
           </section>
+          {product.id === 'club-commander' && <CommanderDemoCallout />}
           {reviews.length > 0 && (
             <section aria-labelledby="reviews-title" className="sd-panel sd-tool-panel">
               <h2 id="reviews-title" className="sd-section-title">What Members Say</h2>

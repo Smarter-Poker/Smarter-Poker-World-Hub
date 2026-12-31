@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoForm from '../../src/components/commander/CommanderDemoForm';
+import CommanderRoomQuotes from '../../src/components/commander/CommanderRoomQuotes';
+import ClubCommanderLiveDemoClient from '../../src/components/growth/clients/ClubCommanderLiveDemoClient';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -26,33 +28,13 @@ const BLIND_LEVELS = [
   { level: 4, blinds: '500 / 1,000', ante: '1,000 BB Ante', minutes: 20 },
 ];
 
-const ClubCommanderLiveDemoClient = dynamic(
-  () => import('../../src/components/growth/clients/ClubCommanderLiveDemoClient'),
-  {
-    ssr: false,
-    loading: () => (
-      <section style={{ background: '#081526', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
-          Club JAQK - 24/7 Live Running Club Commander Sample Room
-        </h2>
-      </section>
-    ),
-  }
-);
-
 export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
-  let telemetry = {
-    runningCashGames: 6,
-    activeTournaments: 1,
-    tournamentLevelLabel: 'Level 4 Live',
-    activeWaitlistPlayers: 14,
-    floorTablesCount: 22,
-    cashGameStakes: ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'],
-  };
+  // The sample room's own numbers, or none: a failed read shows no numbers at all.
+  let telemetry = null;
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -66,26 +48,26 @@ export async function getServerSideProps({ req, res, query }) {
         adm.from('commander_waitlist').select('id, status').eq('venue_id', 1996).in('status', ['waiting', 'called']).limit(120),
         adm.from('commander_tables').select('id', { count: 'exact', head: true }).eq('venue_id', 1996),
       ]);
-      const games = !gamesRes.error && Array.isArray(gamesRes.data) ? gamesRes.data : [];
-      const tourns = !tournRes.error && Array.isArray(tournRes.data) ? tournRes.data : [];
-      const waits = !waitRes.error && Array.isArray(waitRes.data) ? waitRes.data : [];
-      const tblCount = !tablesRes.error && Number(tablesRes.count) > 0 ? Number(tablesRes.count) : 22;
-      const stakeCounts = new Map();
-      games.forEach((g) => {
-        const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim() || '1/3 NLH';
-        stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
-      });
-      const formattedStakes = [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`);
-      telemetry = {
-        runningCashGames: games.length > 0 ? games.length : 6,
-        activeTournaments: tourns.length > 0 ? tourns.length : 1,
-        tournamentLevelLabel: tourns[0]?.name ? `${String(tourns[0].name).slice(0, 28)} (${tourns[0].status === 'running' ? 'Running' : 'Reg Open'})` : 'Level 4 Live',
-        activeWaitlistPlayers: waits.length > 0 ? waits.length : 14,
-        floorTablesCount: tblCount,
-        cashGameStakes: formattedStakes.length > 0 ? formattedStakes : telemetry.cashGameStakes,
-      };
+      const answers = [gamesRes, tournRes, waitRes, tablesRes];
+      if (answers.every((r) => !r.error) && Number(tablesRes.count) > 0) {
+        const games = gamesRes.data || [];
+        const tourn = tournRes.data?.[0] || null;
+        const stakeCounts = new Map();
+        games.forEach((g) => {
+          const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim();
+          if (lbl) stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
+        });
+        telemetry = {
+          runningCashGames: games.length,
+          activeTournaments: (tournRes.data || []).length,
+          tournamentLevelLabel: tourn?.name ? `${String(tourn.name).slice(0, 28)} (${tourn.status === 'running' ? 'Running' : 'Reg Open'})` : 'None Right Now',
+          activeWaitlistPlayers: (waitRes.data || []).length,
+          floorTablesCount: Number(tablesRes.count),
+          cashGameStakes: [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`),
+        };
+      }
     } catch {
-      /* graceful offline fallback */
+      /* the page still opens, without numbers */
     }
   }
 
@@ -97,10 +79,13 @@ export async function getServerSideProps({ req, res, query }) {
       '',
       PAGE_DESC,
       '',
-      `- **Running Cash Games**: ${telemetry.runningCashGames}`,
-      `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
-      `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
-      `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ...(telemetry ? [
+        `- **Running Cash Games**: ${telemetry.runningCashGames}`,
+        `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
+        `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
+        `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ] : []),
+      `- **Ask For A Demo**: ${PAGE_URL}#ask-for-a-demo`,
       '- **1-Click Live Sample Dashboard**: https://smarter.poker/commander/demo',
       '- **Sample Login**: demo@clubjaqk.com / ClubJAQK247! / Manager PIN 1234',
     ].join('\n');
@@ -211,7 +196,10 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null }) {
           <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
 
-        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} />
+        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry}>
+          <CommanderDemoForm />
+          <CommanderRoomQuotes />
+        </ClubCommanderLiveDemoClient>
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>

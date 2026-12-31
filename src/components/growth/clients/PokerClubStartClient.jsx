@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import GrowthConversionBridge from '../GrowthConversionBridge';
+import CommanderDemoCallout from '../../commander/CommanderDemoCallout';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   normalizeGrowthLang,
@@ -688,7 +689,6 @@ export default function PokerClubStartClient() {
           toolConfig: {
             venueId: selectedVenue?.id || null,
             venueSlug: selectedVenue?.slug || prefillVenueSlug || null,
-            commanderDemoRequested: true,
             ...(outreachToken ? { outreachToken } : {}),
             ...(jaqkDemoSource ? { demoSource: 'jaqk' } : {}),
           },
@@ -802,9 +802,8 @@ export default function PokerClubStartClient() {
           tableCode: tableCode || undefined,
           vertical: 'poker_clubs',
           roleType: 'club_manager',
-          venueName: activeClubDisplayName,
-          organizationName: activeClubDisplayName,
-          venueSlug: selectedVenue?.slug || prefillVenueSlug || undefined,
+          roomName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
           city: selectedVenue?.city || city || undefined,
           state: selectedVenue?.state || stateCode || undefined,
           displayName: displayName || undefined,
@@ -818,15 +817,15 @@ export default function PokerClubStartClient() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        setDemoError(data.error || 'Could Not Schedule Demo Request. Try Saving Step 2 First.');
+      if (!res.ok || data.demoRequested !== true) {
+        setDemoError(data.error || 'Your Request Was Not Saved. Please Try Again.');
         return;
       }
       setDemoBookedMsg(
-        `15-Minute Founder Demo Requested For ${activeClubDisplayName} (${winObj.label}). Confirmation Sent!`
+        `Your Demo Request Is Saved For ${activeClubDisplayName} (${winObj.label}). We Will Contact You To Set The Time.`
       );
     } catch {
-      setDemoError('Network Error Requesting 15-Minute Founder Demo.');
+      setDemoError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setDemoLoading(false);
     }
@@ -932,6 +931,10 @@ export default function PokerClubStartClient() {
             </div>
           </div>
         </header>
+
+        <div style={{ marginTop: '18px' }}>
+          <CommanderDemoCallout lang={lang} />
+        </div>
 
         <section style={{ padding: '26px 0 18px' }}>
           {clonedBannerActive ? (
@@ -1253,6 +1256,7 @@ export default function PokerClubStartClient() {
                 aria-label="Search Poker Room Or City"
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   minHeight: '48px',
                   borderRadius: '12px',
                   border: '1px solid rgba(148, 184, 224, 0.28)',
@@ -2139,6 +2143,7 @@ export default function PokerClubStartClient() {
 
                   {demoBookedMsg ? (
                     <div
+                      role="status"
                       style={{
                         marginTop: '10px',
                         padding: '9px 12px',
