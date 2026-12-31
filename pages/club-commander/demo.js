@@ -8,6 +8,7 @@ import ClubCommanderLiveDemoClient from '../../src/components/growth/clients/Clu
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { COMMANDER_PLANS } from '../../src/lib/commanderPlans.mjs';
+import { estimateMetroActivePlayerDemand } from '../../src/lib/growth/structureSheetImporter.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
@@ -61,12 +62,20 @@ function humanizeSlugName(slug) {
     .join(' ');
 }
 
+export function normalizePreviewLang(rawLang) {
+  const clean = String(rawLang || '').trim().toLowerCase();
+  if (clean === 'es' || clean.startsWith('es-')) return 'es';
+  if (clean === 'pt' || clean.startsWith('pt-')) return 'pt';
+  return 'en';
+}
+
 export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
   const rawPreview = cleanPreviewParam(query?.preview, 100);
   const rawOrg = cleanPreviewParam(query?.org, 100);
   const rawCity = cleanPreviewParam(query?.city, 80);
   const rawState = cleanPreviewParam(query?.state, 16).toUpperCase();
   const rawOutreach = cleanPreviewParam(query?.outreach, 80);
+  const previewLang = normalizePreviewLang(query?.lang);
   const rawVenueId = cleanPreviewParam(
     String(query?.venue_id || query?.venueId || ''),
     32
@@ -111,6 +120,14 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
   const exampleMonthlyBill = resolvedTables * EXAMPLE_LEGACY_BILL.perTable + EXAMPLE_LEGACY_BILL.base;
   const clubPlanMonthly = COMMANDER_PLANS.club.cents / 100;
   const annualSoftwareSavings = Math.max(0, (exampleMonthlyBill - clubPlanMonthly) * 12);
+  const localDemand =
+    typeof estimateMetroActivePlayerDemand === 'function'
+      ? estimateMetroActivePlayerDemand({
+          city,
+          state,
+          tableCount: resolvedTables,
+        })
+      : null;
 
   return {
     venueId,
@@ -118,12 +135,14 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
     name: venueName,
     city: city || null,
     state: state || null,
+    lang: previewLang,
     pokerTables: resolvedTables,
     tablesKnown: Number(venueRow?.poker_tables) > 0 || rawTablesNum > 0,
     games: defaultGames,
     exampleBill: { ...EXAMPLE_LEGACY_BILL, monthly: exampleMonthlyBill, clubPlanMonthly },
     annualSoftwareSavings,
     totalEstimatedAnnualValue: annualSoftwareSavings,
+    localDemand,
     outreachToken: outreachToken || null,
   };
 }
@@ -211,6 +230,7 @@ export async function getServerSideProps({ req, res, query }) {
   // The sample room's own numbers, or none: a failed read shows no numbers at all.
   let telemetry = null;
   let previewVenue = buildPersonalizedPreviewModel(null, query);
+  const previewLang = normalizePreviewLang(query?.lang);
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -287,10 +307,20 @@ export async function getServerSideProps({ req, res, query }) {
     }
     res.setHeader('Vary', 'Accept');
   }
-  return { props: { initialTelemetry: telemetry, previewVenue: previewVenue || null } };
+  return {
+    props: {
+      initialTelemetry: telemetry,
+      previewVenue: previewVenue || null,
+      initialLang: previewLang,
+    },
+  };
 }
 
-export default function ClubCommanderDemoPage({ initialTelemetry = null, previewVenue = null }) {
+export default function ClubCommanderDemoPage({
+  initialTelemetry = null,
+  previewVenue = null,
+  initialLang = 'en',
+}) {
   const [waitlist, setWaitlist] = useState(INITIAL_WAITLIST);
   const [selectedStake, setSelectedStake] = useState('All Stakes');
   const [levelIdx, setLevelIdx] = useState(0);
@@ -380,7 +410,11 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
           <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
 
-        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} previewVenue={previewVenue}>
+        <ClubCommanderLiveDemoClient
+          initialTelemetry={initialTelemetry}
+          previewVenue={previewVenue}
+          initialLang={initialLang}
+        >
           <CommanderDemoForm preview={previewVenue} />
           <CommanderRoomQuotes />
         </ClubCommanderLiveDemoClient>
