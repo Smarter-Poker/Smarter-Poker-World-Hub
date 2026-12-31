@@ -20,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HEADERS = 'public/images/smarterdesign/headers';
-const TILES = 'public/images/smarterdesign/pnm';
+// The framed lobby tiles went on 2026-12-31 (Dan: no bulky icons); these replaced them.
+const ICONS = 'public/images/smarterdesign/icons';
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const list = (dir, re) => fs.readdirSync(path.join(ROOT, dir)).filter((n) => re.test(n)).sort();
 const size = (dir, name) => fs.statSync(path.join(ROOT, dir, name)).size;
@@ -31,7 +32,7 @@ const size = (dir, name) => fs.statSync(path.join(ROOT, dir, name)).size;
 const BUDGET = Object.freeze({
   scene: { each: 40_000, total: 390_000 },
   seal: { each: 15_500, total: 110_000 },
-  tile: { each: 20_500, total: 180_000 },
+  icon: { each: 8_000, total: 110_000 },
 });
 
 function checkSet(files, dir, budget, label) {
@@ -50,8 +51,8 @@ test('every Poker Near Me header scene and seal stays inside its byte ceiling', 
   checkSet(list(HEADERS, /^pnm-.*-seal\.(webp|avif|png|jpe?g)$/), HEADERS, BUDGET.seal, 'header seals');
 });
 
-test('every Poker Near Me lobby tile stays inside its byte ceiling', () => {
-  checkSet(list(TILES, /^tile-.*\.(webp|avif|png|jpe?g)$/), TILES, BUDGET.tile, 'lobby tiles');
+test('every Poker Near Me icon stays inside its byte ceiling', () => {
+  checkSet(list(ICONS, /\.(webp|avif|png|jpe?g)$/), ICONS, BUDGET.icon, 'icons');
 });
 
 test('every header route has its scene and seal, so a missing file is not a passing budget', () => {
@@ -73,7 +74,6 @@ test('the lobby loads one bounded sprite for all shortcuts instead of separate t
   assert.ok(grid, 'GRID_HOTSPOTS not found');
   const ids = [...grid[1].matchAll(/id:\s*'([a-z]+)'/g)].map((m) => m[1]);
   assert.ok(ids.length >= 8, `expected the twelve tiles, read ${ids.length}`);
-  for (const id of ids) assert.ok(fs.existsSync(path.join(ROOT, TILES, `tile-${id}.webp`)), `tile-${id}.webp is missing`);
   assert.match(src, /<DiscoveryArt index=\{index\}/);
   assert.doesNotMatch(src, /tile-.*\.webp/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');

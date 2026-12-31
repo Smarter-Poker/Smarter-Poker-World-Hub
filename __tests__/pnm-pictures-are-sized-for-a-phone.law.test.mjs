@@ -45,3 +45,13 @@ test('map pins and cards use the sized logo', () => {
     assert.match(read(`src/components/poker-near-me/${file}`), /roomLogo\(/, file);
   }
 });
+
+test('the square framed tiles are gone and section choices are one row', () => {
+  assert.equal(fs.existsSync(new URL('public/images/smarterdesign/pnm', root)), false);
+  for (const file of ['pages/hub/home-games.js', 'pages/hub/commander/home-games/[id].js',
+    'src/components/home-games/manage/EventsTab.jsx', 'src/components/home-games/manage/SettingsOverview.jsx']) {
+    assert.doesNotMatch(read(file), /pnm\/tile-/, file);
+    assert.match(read(file), /smarterdesign\/icons\//, file);
+  }
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /nav\.pnm-sub-tabs\.pnm-sub-tabs \{\s*display: flex !important;\s*width: 100%;\s*flex-wrap: nowrap !important;/);
+});
