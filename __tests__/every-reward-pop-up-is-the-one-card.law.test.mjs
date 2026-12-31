@@ -51,3 +51,10 @@ test('the card moves only for players who allow motion, and keeps the house colo
   for (const file of ['src/components/rewards/RewardPop.module.css', 'src/components/diamonds/CelebrationManager.tsx'])
     assert.doesNotMatch(read(file), /#ffd700|#8a2be2|#ff6b9d|gold|purple/i, file);
 });
+
+test('the reward keeps the height the stage gives it, whatever the page says about pictures', () => {
+  for (const picture of ['.object img,\n.mirror img', '.plinth img']) {
+    const rule = css.slice(css.indexOf(picture + ' {')).split('}')[0];
+    assert.match(rule, /height: 100% !important/, picture + ' would overflow on a phone and lose its reflection');
+  }
+});
