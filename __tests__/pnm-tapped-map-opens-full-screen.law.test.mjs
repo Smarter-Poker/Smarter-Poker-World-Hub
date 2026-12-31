@@ -53,7 +53,7 @@ test('on a touch screen the small map lets the page scroll and the full map pans
 });
 
 test('full screen shows every room, or the room that was tapped', () => {
-  const settle = run(pick(runtime, 'settleFullScreenMap'), 'settleFullScreenMap', { POKER_MAP_DETAIL_ZOOM: 11 });
+  const settle = run(pick(runtime, 'settleFullScreenMap'), 'settleFullScreenMap');
   const calls = [];
   const map = { invalidateSize() {}, hasLayer: () => true, getZoom: () => 9,
     setView: (...a) => calls.push(['view', ...a]), fitBounds: (...a) => calls.push(['fit', a[0]]) };
@@ -83,9 +83,12 @@ test('the place and the distance on a map card wrap instead of colliding', () =>
   assert.doesNotMatch(rule('.pnm-map-dossier__distance'), /margin-left: auto/);
 });
 
-test('a docked card sets its buttons two by two, and the count is not a bar', () => {
+test('the room card has one row of actions, a small close mark and a full-frame logo', () => {
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
-  assert.match(css, /\.pnm-docked \.pnm-map-dossier__actions \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  const rule = (tail) => css.split(`${tail} {`)[1].split('}')[0];
+  assert.match(rule('.pnm-map-dossier .pnm-map-dossier__actions'), /display: flex;\s*gap: 0;/);
+  assert.match(rule('.leaflet-popup .leaflet-popup-close-button'), /background-size: 22px 22px !important/);
+  assert.match(rule('.pnm-map-dossier .pnm-map-dossier__logo-machine img'), /position: static;[\s\S]*max-width: 114px;/);
   assert.match(css, /\.pnm-map-coverage--overlay:not\(:has\(button\)\) \{\s*width: auto !important/);
 });
 

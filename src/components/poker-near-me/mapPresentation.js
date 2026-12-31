@@ -152,11 +152,11 @@ export function truncatePokerMapLabel(name, maxLength = 22) {
   return `${short.slice(0, Math.max(1, maxLength - 1)).trim()}…`;
 }
 
-function venueLogo(venue) {
+function venueLogo(venue, width = 128) {
   // A tour badge, profile photograph or platform crest never identifies a room.
-  const host = roomLogo(venue?.host_venue_logo_url);
+  const host = roomLogo(venue?.host_venue_logo_url, width);
   if (venue?.tour_code || venue?.venue_type === 'tour_stop' || venue?.venue_type === 'poker_tour') return host || '';
-  return host || roomLogo(venue?.logo_url);
+  return host || roomLogo(venue?.logo_url, width);
 }
 
 function identityImage(logo, marker = false) {
@@ -320,7 +320,7 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const name = escapeHtml(venue?.name || 'Poker venue');
   const city = escapeHtml(venue?.city || '');
   const state = escapeHtml(venue?.state || '');
-  const logo = escapeHtml(venueLogo(venue));
+  const logo = escapeHtml(venueLogo(venue, 256));
   const room = venue?.live_data ? cashRoomView(venue.live_data) : null;
   const cashLabel = room ? cashGameCountLabel({...room,tables_running:room.totalTables}) : null;
   const modeledCash = isModeledCashGameData(room);
@@ -339,13 +339,13 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const restricted = venue?.is_private || venue?.is_home_game || venue?.address_redacted ||
     venue?.venue_type === 'home_game' || venue?.venueType === 'home_game' || venue?.is_social_page;
   const coords = restricted ? null : toLeafletLatLng(venue?.latitude ?? venue?.lat,venue?.longitude ?? venue?.lng);
-  const satellite = coords && !compact ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/@?api=1&amp;map_action=map&amp;center=${coords.join(',')}&amp;zoom=17&amp;basemap=satellite">Satellite View</a>` : '';
+  const satellite = coords && !compact ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/@?api=1&amp;map_action=map&amp;center=${coords.join(',')}&amp;zoom=17&amp;basemap=satellite" aria-label="Satellite View">Satellite</a>` : '';
   const phone = !restricted && venue?.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
   const driveLabel = Number.isFinite(venue?._distanceMi) ? formatDriveTime(venue._distanceMi) : '';
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${driveLabel ? ` · ${escapeHtml(driveLabel)}` : ''}</span>`
     : '';
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}" aria-label="View ${name} Details">Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
 }
 
@@ -357,7 +357,7 @@ export function buildPokerTourPopupHtml(venue, options = {}) {
   const stop = escapeHtml(venue?.stop_name || venue?.name || 'Tour Stop');
   const city = escapeHtml(venue?.city || '');
   const state = escapeHtml(venue?.state || '');
-  const logo = escapeHtml(venueLogo(venue));
+  const logo = escapeHtml(venueLogo(venue, 256));
   const tourPath = escapeHtml(`/hub/tours/${encodeURIComponent(venue?.tour_code || '')}`);
   const address = encodeURIComponent(`${venue?.city || ''}, ${venue?.state || ''}`);
   const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${code}</span><span class="pnm-map-dossier__signal pnm-map-dossier__signal--${venue?.is_running ? 'open' : 'upcoming'}">${venue?.is_running ? 'In Progress' : 'Upcoming'}</span></div><p class="pnm-map-dossier__stop">${stop}</p>${venue?.dates ? `<p class="pnm-map-dossier__dates">${escapeHtml(venue.dates)}</p>` : ''}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${tourPath}" data-title="${name}">View Tour</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button></div>`;
@@ -596,9 +596,9 @@ export function buildPokerClusterPickerPopupHtml(venues, options = {}) {
       ? `${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${formatDriveTime(venue._distanceMi) ? ` · ${escapeHtml(formatDriveTime(venue._distanceMi))}` : ''}`
       : '';
     const meta = [status, dist].filter(Boolean).join(' · ');
-    return `<button type="button" class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-url="${detailPath}" data-title="${name}" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;justify-content:flex-start;padding:6px 8px;">${logo ? `<img src="${logo}" data-pnm-fallback="logo" alt="" style="width:22px;height:22px;object-fit:contain;background:#fff;border-radius:4px;flex:none;" />` : ''}<span style="display:flex;flex-direction:column;min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>${meta ? `<span style="font-size:12px;opacity:0.85;">${meta}</span>` : ''}</span></button>`;
+    return `<button type="button" class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-url="${detailPath}" data-title="${name}" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;justify-content:flex-start;padding:6px 8px;">${logo ? `<img src="${logo}" data-pnm-fallback="logo" alt="" style="width:48px;height:32px;object-fit:contain;background:#fff;border-radius:6px;flex:none;" />` : ''}<span style="display:flex;flex-direction:column;min-width:0;flex:1;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>${meta ? `<span style="font-size:12px;opacity:0.85;">${meta}</span>` : ''}</span></button>`;
   }).join('');
-  const body = `<div class="pnm-map-dossier__identity"><div class="pnm-map-dossier__identity-copy"><strong>${list.length} Nearby Poker Rooms</strong><span>Select A Room Or Zoom In</span></div></div><div class="pnm-map-dossier__actions" style="flex-direction:column;gap:6px;margin-top:8px;">${rows}<button type="button" class="cluster-zoom-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" style="width:100%;">Zoom In To Map Pins</button></div>`;
+  const body = `<div class="pnm-map-dossier__identity"><div class="pnm-map-dossier__identity-copy"><strong>${list.length} Nearby Poker Rooms</strong><span>Select A Room Or Zoom In</span></div></div><div class="pnm-map-dossier__actions" style="flex-direction:column;margin-top:8px;">${rows}<button type="button" class="cluster-zoom-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" style="width:100%;">Zoom In To Map Pins</button></div>`;
   return paintedMapDossier(body, { accent: '#48c7ff', compact, kind: 'cluster-picker' });
 }
 
