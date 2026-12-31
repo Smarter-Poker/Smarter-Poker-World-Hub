@@ -3847,6 +3847,12 @@
       "sha256": "79802e7ece219df1cee89be751dd5609b9ad6d9c433d3a874e882d4fc32cafbd",
       "installedVersion": "20261231102123",
       "installedName": "pnm_reminder_says_the_price_once"
+    },
+    {
+      "path": "supabase/migrations/20261231104500_pnm_reminder_table_exact_access.sql",
+      "sha256": "9e57f828d1de82f228db3f7f456de2a664550bfe4e7be7a9da3b6f9a860d6591",
+      "installedVersion": "20261231102502",
+      "installedName": "pnm_reminder_table_exact_access"
     }
   ]
 }
