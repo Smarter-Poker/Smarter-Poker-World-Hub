@@ -1,6 +1,9 @@
-import { useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+
+const GlobalSearchOverlay = dynamic(() => import('./GlobalSearchOverlay'), { ssr: false });
 
 export function DiscoveryArt({ index }) {
   return <span className="pnm-art" aria-hidden="true" style={{
@@ -86,7 +89,13 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
   }));
 
   const directory = useRef(null);
-  return (
+  const [searchOpen, setSearchOpen] = useState(false);
+  // The Venues tabs and the lobby own a search already wired to the player's
+  // area and claim this event. Every other page opens the same search here.
+  const openSearch = useCallback(() => {
+    if (window.dispatchEvent(new Event('pnm:open-search', { cancelable: true }))) setSearchOpen(true);
+  }, []);
+  return (<>
     <nav className={'pnm-explore ' + consoleNavClassName(className)}
       aria-label="Poker Near Me" data-pnm-console-surface="family-navigation-v1">
       {[[0,4,'Nearby'],[3,5,'Map'],[5,9,'Events']].map(([idx, art, label]) => {
@@ -96,6 +105,9 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
           <DiscoveryArt index={art}/>{label}
         </Link>;
       })}
+      <button type="button" aria-label="Search Poker Near Me" aria-haspopup="dialog" onClick={openSearch}>
+        <DiscoveryArt index={14}/>Search
+      </button>
       <button type="button" aria-label="Explore Poker" aria-haspopup="dialog" onClick={() => directory.current?.showModal()}>
         <DiscoveryArt index={8}/>Explore
       </button>
@@ -114,5 +126,6 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
         </section>)}
       </dialog>
     </nav>
-  );
+    {searchOpen ? <GlobalSearchOverlay isOpen onClose={() => setSearchOpen(false)} /> : null}
+  </>);
 }
