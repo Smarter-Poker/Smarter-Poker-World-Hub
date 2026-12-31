@@ -66,7 +66,7 @@ export function invoiceTimeLabel(value) {
 
 export const invoiceDueLabel = invoiceTimeLabel;
 
-export const INVOICE_TONES = Object.freeze({ paid: '#31A24C', warning: '#D98E04', danger: '#E41E3F', muted: '#8A8D91' });
+export const INVOICE_TONES = Object.freeze({ paid: '#31A24C', warning: '#0084FF', danger: '#E41E3F', muted: '#8A8D91' });
 
 export function invoiceStatusDisplay(row) {
     const status = row?.status;
@@ -74,7 +74,7 @@ export function invoiceStatusDisplay(row) {
     if (status === 'disputed') return { key: 'disputed', label: 'Disputed', tone: 'danger' };
     if (row?.nothing_owed === true) return { key: 'nothing_owed', label: 'Nothing Owed', tone: 'muted' };
     if (status === 'paid') return { key: 'paid', label: 'Paid', tone: 'paid' };
-    if (status === 'overdue') return { key: 'overdue', label: 'Overdue', tone: 'warning' };
+    if (status === 'overdue') return { key: 'overdue', label: 'Overdue', tone: 'danger' };
     if (status === 'partial') return { key: 'partial', label: 'Partially Paid', tone: 'warning' };
     if (status === 'unpaid') return { key: 'unpaid', label: 'Unpaid', tone: 'warning' };
     return { key: 'unknown', label: 'Status Unavailable', tone: 'muted' };
@@ -437,7 +437,7 @@ export function balanceWeekLines(club) {
         if (report) lines.push({ key: 'report', text: report, tone: 'warning' });
     }
     const open = Number(agents?.open_count) || 0;
-    if (open > 0) lines.push({ key: 'agents', tone: Number(agents.overdue_count) > 0 ? 'warning' : 'muted',
+    if (open > 0) lines.push({ key: 'agents', tone: Number(agents.overdue_count) > 0 ? 'danger' : 'muted',
         text: `Agents Owe ${formatInvoiceAmount(agents.open_amount)} On ${open} ${open === 1 ? 'Bill' : 'Bills'}${Number(agents.overdue_count) > 0 ? ` · ${agents.overdue_count} Overdue` : ''}` });
     else if (Number(agents?.week_billed) > 0) lines.push({ key: 'agents', text: `Agent Bills Paid ${agents.week_paid} Of ${agents.week_billed}`, tone: 'muted' });
     const sent = Number(club?.statements_sent) || 0;

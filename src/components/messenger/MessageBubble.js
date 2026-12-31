@@ -1236,7 +1236,7 @@ export function MessageBubble({
                             ? 'transparent'
                             : isOwn
                                 ? C.ownBubble
-                                : (senderIsVip ? 'linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.03))' : C.otherBubble),
+                                : (senderIsVip ? 'linear-gradient(135deg, rgba(0, 132, 255, 0.08), rgba(0, 132, 255, 0.03))' : C.otherBubble),
                         border: isVisualMedia ? `1px solid ${C.border}` : undefined,
                         color: isOwn ? 'white' : C.text,
                         fontSize: 15,
@@ -1246,8 +1246,8 @@ export function MessageBubble({
                         wordBreak: 'break-word',
                         overflow: 'hidden',
                         ...(senderIsVip && !isOwn && !isVisualMedia ? {
-                            borderLeft: '3px solid #FFD700',
-                            boxShadow: '0 0 6px rgba(255,215,0,0.15)',
+                            borderLeft: '3px solid #0084FF',
+                            boxShadow: '0 0 6px rgba(0, 132, 255, 0.15)',
                         } : {}),
                     }}
                 >
@@ -1631,8 +1631,8 @@ export function MessageBubble({
                                                 <span style={{
                                                     padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800,
                                                     textTransform: 'uppercase',
-                                                    background: /high|critical/i.test(parsedBug.priority) ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.16)',
-                                                    color: /high|critical/i.test(parsedBug.priority) ? '#ef4444' : '#f59e0b',
+                                                    background: /high|critical/i.test(parsedBug.priority) ? 'rgba(239,68,68,0.16)' : 'rgba(0, 132, 255, 0.16)',
+                                                    color: /high|critical/i.test(parsedBug.priority) ? '#ef4444' : '#0084FF',
                                                 }}>{parsedBug.priority}</span>
                                             )}
                                             {parsedBug.reference && (
