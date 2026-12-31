@@ -18,6 +18,7 @@ import {
     assignAndBalanceMultiTableSeats,
     generateTableCode,
     inferVerticalFromTableCode,
+    toDbGrowthRoleType,
     toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
@@ -28,6 +29,69 @@ const CARRIER_INFO_WORDS = new Set(['HELP', 'INFO']);
 const GROWTH_SEAT_CMD_RE = /^(JOIN|IN|OUT)\s+((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})\b/i;
 const BARE_OUT_CMD_RE = /^OUT$/i;
 const BARE_TABLE_CODE_CMD_RE = /^((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})$/i;
+const ANY_TABLE_CODE_TOKEN_RE = /\b(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}\b/i;
+const NON_B2B_SMS_KEYWORDS = new Set([
+    'STOP',
+    'STOPALL',
+    'UNSUBSCRIBE',
+    'CANCEL',
+    'END',
+    'QUIT',
+    'OPTOUT',
+    'START',
+    'UNSTOP',
+    'YES',
+    'HELP',
+    'INFO',
+    'IN',
+    'OUT',
+    'JOIN',
+]);
+
+export function parseB2BOrganizerSmsKeyword(rawBody) {
+    const clean = String(rawBody ?? '').trim();
+    if (!clean) return null;
+    if (ANY_TABLE_CODE_TOKEN_RE.test(clean)) return null;
+
+    const leadingToken = (clean.replace(/^[^A-Za-z0-9]+/, '').split(/[\s,.:;!?-]+/)[0] || '').toUpperCase();
+    if (!leadingToken || NON_B2B_SMS_KEYWORDS.has(leadingToken)) return null;
+
+    if (['DEMO', 'JAQK', 'CLUB', 'COMMANDER', 'ROI'].includes(leadingToken)) {
+        const landingUrl =
+            leadingToken === 'ROI'
+                ? 'https://smarter.poker/club-commander/poker-room-roi-calculator'
+                : 'https://smarter.poker/commander/demo';
+        return {
+            keyword: leadingToken,
+            vertical: 'poker_clubs',
+            landingUrl,
+            replyMessage:
+                'Smarter.Poker Club Commander: Explore our 24/7 live Club JAQK poker floor sandbox (Staff PIN 1234): https://smarter.poker/commander/demo | Model your room software savings: https://smarter.poker/club-commander/poker-room-roi-calculator (Reply STOP to opt out)',
+        };
+    }
+
+    if (['CHARITY', 'GALA'].includes(leadingToken)) {
+        return {
+            keyword: leadingToken,
+            vertical: 'charities',
+            landingUrl: 'https://smarter.poker/start/charity-poker',
+            replyMessage:
+                'Smarter.Poker Charity Poker Night-In-A-Box: Launch your free 501(c)(3) Smart TV blind clock, QR seat draw & table-sponsor page: https://smarter.poker/start/charity-poker (Reply STOP to opt out)',
+        };
+    }
+
+    if (leadingToken === 'LEAGUE') {
+        return {
+            keyword: leadingToken,
+            vertical: 'bar_leagues',
+            landingUrl: 'https://smarter.poker/start/bar-league',
+            replyMessage:
+                'Smarter.Poker Bar Poker League Hub: Launch your free Smart TV blind timer, QR table check-ins & season point standings: https://smarter.poker/start/bar-league (Reply STOP to opt out)',
+        };
+    }
+
+    return null;
+}
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
 const DEFAULT_ADMIN_LEADS_FALLBACK = { url: '/admin/leads' };
@@ -577,6 +641,100 @@ export default async function handler(req, res) {
         }
 
         return sendTwimlResponse(res, twimlReplyMessage);
+    } else if (phone && parseB2BOrganizerSmsKeyword(params.Body)) {
+        const b2bIntent = parseB2BOrganizerSmsKeyword(params.Body);
+        const isSyntheticTestPhone = /^\+1555000\d*$/.test(phone);
+        try {
+            const sb = createClient();
+            const dbVertical = toDbGrowthVertical(b2bIntent.vertical);
+            const rawRole =
+                b2bIntent.vertical === 'poker_clubs'
+                    ? 'club_manager'
+                    : b2bIntent.vertical === 'charities'
+                      ? 'charity_organizer'
+                      : 'bar_league_director';
+            const dbRoleType = toDbGrowthRoleType(rawRole, dbVertical);
+            const contactKey = `phone:${phone}`;
+
+            const { data: existingRows } = await sb
+                .from('growth_captured_leads')
+                .select(
+                    'id, capture_token_hash, table_code, step_completed, triage_status, whale_score, tool_config'
+                )
+                .eq('vertical', dbVertical)
+                .eq('contact_key', contactKey)
+                .limit(1);
+            const existingLead = Array.isArray(existingRows) ? existingRows[0] || null : null;
+            const existingTc =
+                existingLead?.tool_config &&
+                typeof existingLead.tool_config === 'object' &&
+                !Array.isArray(existingLead.tool_config)
+                    ? existingLead.tool_config
+                    : {};
+            const nextTriage =
+                existingLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+            const nextWhaleScore = Math.max(93, Number(existingLead?.whale_score || 93));
+            const nextTc = {
+                ...existingTc,
+                ...(b2bIntent.vertical === 'bar_leagues' ? { verticalSubtype: 'bar_leagues' } : {}),
+                b2bSmsKeyword: b2bIntent.keyword,
+                b2bSmsReceivedAt: nowIso,
+                triageStatus: nextTriage,
+                whaleScore: nextWhaleScore,
+                ...(isSyntheticTestPhone ? { isSyntheticProbe: true } : {}),
+            };
+            const { tokenHash } = issueProgressiveCaptureToken(contactKey, dbVertical);
+            const landingPathname = new URL(b2bIntent.landingUrl).pathname;
+
+            const { data: savedRows } = await sb
+                .from('growth_captured_leads')
+                .upsert(
+                    {
+                        capture_token_hash: existingLead?.capture_token_hash || tokenHash,
+                        table_code:
+                            existingLead?.table_code || generateTableCode(b2bIntent.vertical),
+                        vertical: dbVertical,
+                        role_type: dbRoleType,
+                        phone_e164: phone,
+                        contact_key: contactKey,
+                        sms_opt_in: true,
+                        step_completed: Math.max(1, Number(existingLead?.step_completed || 1)),
+                        utm_source: 'twilio_b2b_sms',
+                        utm_medium: 'sms',
+                        utm_campaign: `b2b_keyword_${b2bIntent.keyword.toLowerCase()}`,
+                        triage_status: nextTriage,
+                        whale_score: nextWhaleScore,
+                        landing_path: landingPathname,
+                        tool_config: nextTc,
+                        updated_at: nowIso,
+                    },
+                    { onConflict: 'vertical,contact_key' }
+                )
+                .select(
+                    'id, table_code, vertical, role_type, phone_e164, whale_score, triage_status, tool_config'
+                )
+                .limit(1);
+            const savedLead = Array.isArray(savedRows) ? savedRows[0] || null : null;
+
+            if (!isSyntheticTestPhone && savedLead?.id) {
+                try {
+                    const { notifyOwnerOnHighValueLead, sendInstantOwnerWhaleAlert } = await import(
+                        '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+                    );
+                    const alertFn = notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+                    if (typeof alertFn === 'function') {
+                        await alertFn(sb, savedLead, {
+                            reason: 'twilio_b2b_sms_keyword',
+                        });
+                    }
+                } catch {
+                    /* best-effort owner B2B SMS keyword alert */
+                }
+            }
+        } catch (b2bErr) {
+            console.warn('[twilio-inbound] B2B keyword capture failed:', String(b2bErr?.message || b2bErr));
+        }
+        return sendTwimlResponse(res, b2bIntent.replyMessage);
     } else if (phone && !CARRIER_INFO_WORDS.has(keyword)) {
         // Real human SMS reply to Smarter.Poker's Twilio number (e.g. a lead
         // replying to an automated text): deliver directly into the owner's

@@ -5,6 +5,27 @@ import { useRouter } from 'next/router';
 const COMMANDER_FLAT_MONTHLY_USD = 299;
 const COMMANDER_CHARITY_MONTHLY_USD = 199;
 const OUTREACH_TOKEN_RE = /^ao_[0-9a-f]{16,64}$/i;
+const EMAIL_BASIC_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function readJaqkOutreachCookie() {
+  if (typeof document === 'undefined' || typeof document.cookie !== 'string') return '';
+  const parts = document.cookie.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx < 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key !== 'sp_jaqk_outreach') continue;
+    let rawVal = part.slice(eqIdx + 1).trim();
+    try {
+      rawVal = decodeURIComponent(rawVal);
+    } catch {
+      /* keep raw cookie value */
+    }
+    const cleaned = sanitizeTextParam(rawVal, 80);
+    if (OUTREACH_TOKEN_RE.test(cleaned)) return cleaned;
+  }
+  return '';
+}
 
 function clampInt(val, min, max, fallback) {
   const n = Number(val);
@@ -68,6 +89,14 @@ export default function PokerRoomRoiCalculatorClient() {
   const [tierMode, setTierMode] = useState('club');
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const copyResetTimerRef = useRef(null);
+  const roiTelemetryTimerRef = useRef(null);
+  const lastRecordedRoiKeyRef = useRef('');
+
+  const [ownerProposalOpen, setOwnerProposalOpen] = useState(false);
+  const [ownerProposalEmail, setOwnerProposalEmail] = useState('');
+  const [ownerProposalBusy, setOwnerProposalBusy] = useState(false);
+  const [ownerProposalError, setOwnerProposalError] = useState('');
+  const [ownerProposalSentEmail, setOwnerProposalSentEmail] = useState('');
 
   const [tables, setTables] = useState(14);
   const [dailyTournaments, setDailyTournaments] = useState(2);
@@ -111,13 +140,14 @@ export default function PokerRoomRoiCalculatorClient() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search || '');
+    const cookieOutreach = readJaqkOutreachCookie();
     applyHydratedParams({
       org: sp.get('org') || '',
       city: sp.get('city') || '',
       state: sp.get('state') || '',
       venueId: sp.get('venueId') || '',
       venue_id: sp.get('venue_id') || '',
-      outreach: sp.get('outreach') || '',
+      outreach: sp.get('outreach') || cookieOutreach || '',
       tier: sp.get('tier') || '',
       tables: sp.get('tables'),
       events: sp.get('events'),
@@ -162,6 +192,9 @@ export default function PokerRoomRoiCalculatorClient() {
       if (copyResetTimerRef.current) {
         clearTimeout(copyResetTimerRef.current);
       }
+      if (roiTelemetryTimerRef.current) {
+        clearTimeout(roiTelemetryTimerRef.current);
+      }
     };
   }, []);
 
@@ -171,10 +204,10 @@ export default function PokerRoomRoiCalculatorClient() {
     const candidate = sanitizeTextParam(stateCode, 2).toUpperCase();
     return /^[A-Z]{2}$/.test(candidate) ? candidate : '';
   }, [stateCode]);
-  const cleanOutreach = useMemo(
-    () => (OUTREACH_TOKEN_RE.test(outreachToken) ? outreachToken : ''),
-    [outreachToken]
-  );
+  const cleanOutreach = useMemo(() => {
+    if (OUTREACH_TOKEN_RE.test(outreachToken)) return outreachToken;
+    return readJaqkOutreachCookie();
+  }, [outreachToken]);
 
   const preparedForLabel = useMemo(() => {
     if (!cleanOrg) return '';
@@ -280,6 +313,95 @@ export default function PokerRoomRoiCalculatorClient() {
     copyResetTimerRef.current = setTimeout(() => {
       setCopiedShareLink(false);
     }, 2500);
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return undefined;
+    const activeOutreach = cleanOutreach || readJaqkOutreachCookie();
+    if (!activeOutreach && !cleanOrg) return undefined;
+
+    const dedupKey = `${tables}:${legacyPerTableFee}:${dailyTournaments}`;
+    if (lastRecordedRoiKeyRef.current === dedupKey) return undefined;
+
+    if (roiTelemetryTimerRef.current) {
+      clearTimeout(roiTelemetryTimerRef.current);
+    }
+    roiTelemetryTimerRef.current = setTimeout(() => {
+      if (lastRecordedRoiKeyRef.current === dedupKey) return;
+      lastRecordedRoiKeyRef.current = dedupKey;
+      fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'record_roi_calculation',
+          outreachToken: activeOutreach || undefined,
+          organizationName: cleanOrg || undefined,
+          city: cleanCity || undefined,
+          state: cleanState || undefined,
+          pokerTables: tables,
+          legacyMonthlyFee: legacyPerTableFee,
+          modeledAnnualSavingsDollars: metrics.annualSavings,
+        }),
+      }).catch(() => {
+        /* fail-soft non-blocking telemetry */
+      });
+    }, 1200);
+
+    return () => {
+      if (roiTelemetryTimerRef.current) {
+        clearTimeout(roiTelemetryTimerRef.current);
+      }
+    };
+  }, [
+    cleanOutreach,
+    cleanOrg,
+    cleanCity,
+    cleanState,
+    tables,
+    legacyPerTableFee,
+    dailyTournaments,
+    metrics.annualSavings,
+  ]);
+
+  const handleSendOwnerProposal = async (e) => {
+    e.preventDefault();
+    if (ownerProposalBusy) return;
+    const recipientEmail = sanitizeTextParam(ownerProposalEmail, 160).toLowerCase();
+    if (!EMAIL_BASIC_RE.test(recipientEmail)) {
+      setOwnerProposalError('Enter A Valid Owner Or Partner Email Address.');
+      return;
+    }
+    setOwnerProposalBusy(true);
+    setOwnerProposalError('');
+    const activeOutreach = cleanOutreach || readJaqkOutreachCookie();
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_commander_owner_proposal',
+          outreachToken: activeOutreach || undefined,
+          organizationName: cleanOrg || undefined,
+          city: cleanCity || undefined,
+          state: cleanState || undefined,
+          pokerTables: tables,
+          recipientEmail,
+          modeledAnnualSavingsDollars: metrics.annualSavings,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setOwnerProposalError(
+          body?.error || 'Unable To Send Owner Proposal Right Now. Please Try Again.'
+        );
+        return;
+      }
+      setOwnerProposalSentEmail(recipientEmail);
+    } catch {
+      setOwnerProposalError('Network Error Sending Owner Proposal.');
+    } finally {
+      setOwnerProposalBusy(false);
+    }
   };
 
   return (
@@ -792,6 +914,138 @@ export default function PokerRoomRoiCalculatorClient() {
               >
                 {copiedShareLink ? 'Copied ROI Link' : 'Copy Custom Room ROI Link'}
               </button>
+
+              <button
+                type="button"
+                data-testid="roi-open-owner-proposal-btn"
+                aria-expanded={ownerProposalOpen}
+                onClick={() => {
+                  setOwnerProposalOpen((prev) => !prev);
+                  setOwnerProposalError('');
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: ownerProposalOpen
+                    ? '1.5px solid #38bdf8'
+                    : '1px solid rgba(56, 189, 248, 0.42)',
+                  background: ownerProposalOpen ? 'rgba(56, 189, 248, 0.16)' : '#0c192e',
+                  color: '#38bdf8',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                Email Proposal To Owner
+              </button>
+
+              {ownerProposalSentEmail ? (
+                <div
+                  role="status"
+                  data-testid="roi-owner-proposal-sent-badge"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    border: '1px solid #10b981',
+                    color: '#34d399',
+                    fontSize: '13px',
+                    fontWeight: 800,
+                  }}
+                >
+                  <span>{`Proposal Sent - ${ownerProposalSentEmail}`}</span>
+                  <span style={{ color: '#f8fafc', fontSize: '12px', fontWeight: 700 }}>
+                    {`$${metrics.annualSavings.toLocaleString()}/Yr Savings Summary Included`}
+                  </span>
+                </div>
+              ) : null}
+
+              {ownerProposalOpen ? (
+                <form
+                  data-testid="roi-owner-proposal-form"
+                  onSubmit={handleSendOwnerProposal}
+                  style={{
+                    background: '#060d1a',
+                    border: '1px solid rgba(56, 189, 248, 0.38)',
+                    borderRadius: '12px',
+                    padding: '14px',
+                    display: 'grid',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#f8fafc' }}>
+                    Send 1-Page Executive ROI Summary &amp; Live Sandbox Links To Room Owner Or Partner
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                      gap: '8px',
+                    }}
+                  >
+                    <input
+                      type="email"
+                      required
+                      maxLength={160}
+                      data-testid="roi-owner-proposal-email-input"
+                      value={ownerProposalEmail}
+                      onChange={(e) => {
+                        setOwnerProposalEmail(e.target.value.slice(0, 160));
+                        if (ownerProposalError) setOwnerProposalError('');
+                      }}
+                      placeholder="owner@pokerroom.com"
+                      aria-label="Owner Or Partner Email Address"
+                      style={{
+                        width: '100%',
+                        minHeight: '44px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148, 184, 224, 0.32)',
+                        background: '#081121',
+                        color: '#f8fafc',
+                        padding: '0 12px',
+                        fontSize: '15px',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={ownerProposalBusy}
+                      data-testid="roi-send-owner-proposal-btn"
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 16px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                        cursor: ownerProposalBusy ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {ownerProposalBusy ? 'Sending Proposal...' : 'Send Proposal & ROI'}
+                    </button>
+                  </div>
+                  {ownerProposalError ? (
+                    <div
+                      role="alert"
+                      style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}
+                    >
+                      {ownerProposalError}
+                    </div>
+                  ) : null}
+                </form>
+              ) : null}
 
               <Link
                 href={claimRoomHref}

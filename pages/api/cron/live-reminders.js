@@ -260,10 +260,36 @@ async function growthEventRemindersHandler(req, res) {
     const dryRun = req.query?.dry === '1';
     const hasOutreachRunner =
       typeof growthLifecycle.runAutonomousLeadOutreachAndFollowups === 'function';
+    const microScrapeRunner =
+      typeof growthLifecycle.runMicroBatchLeadScraper === 'function'
+        ? growthLifecycle.runMicroBatchLeadScraper
+        : typeof growthLifecycle.runAutonomousLeadScraper === 'function'
+          ? growthLifecycle.runAutonomousLeadScraper
+          : typeof growthLifecycle.runAutonomousMultiSourceLeadScraper === 'function'
+            ? growthLifecycle.runAutonomousMultiSourceLeadScraper
+            : null;
     const summary = await growthLifecycle.runGrowthEventLifecycle(supabase, {
       dryRun,
       skipAutonomousOutreach: hasOutreachRunner,
     });
+    let microScrapeSummary = null;
+    if (microScrapeRunner) {
+      const microDeadlineMs = Math.min(18_000, Math.max(5_000, 44_000 - (Date.now() - startedMs)));
+      microScrapeSummary = await microScrapeRunner(supabase, {
+        dryRun,
+        deadlineMs: microDeadlineMs,
+        missingWebsiteBatchSize: 3,
+        venueBatchSize: 6,
+        domainSearchBatchSize: 4,
+        bounceRescueBatchSize: 3,
+        seriesBatchSize: 4,
+        tourRegistryBatchSize: 3,
+        socialBatchSize: 5,
+        proPublicaBatchSize: 2,
+        webDiscoveryBatchSize: 3,
+        barNetworkSupplierBatchSize: 2,
+      }).catch(() => null);
+    }
     let outreachSummary = summary.autonomousOutreach || null;
     if (hasOutreachRunner) {
       outreachSummary = await growthLifecycle
@@ -279,6 +305,10 @@ async function growthEventRemindersHandler(req, res) {
     const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
     const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
     const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
+    const microScrapeScannedCount = Number(microScrapeSummary?.totalScanned || 0);
+    const microScrapeEmailsExtracted = Number(microScrapeSummary?.totalEmailsExtracted || 0);
+    const microScrapeQueuedCount = Number(microScrapeSummary?.totalQueuedForOutreach || 0);
+    const microScrapeBounceRescuedCount = Number(microScrapeSummary?.bounceRescuedCount || 0);
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
     if (!dryRun) {
@@ -308,12 +338,17 @@ async function growthEventRemindersHandler(req, res) {
           autoTouch3SentCount,
           demoFollowupSentCount,
           clickedFollowupSentCount,
+          microScrapeScannedCount,
+          microScrapeEmailsExtracted,
+          microScrapeQueuedCount,
+          microScrapeBounceRescuedCount,
         },
       });
     }
     return res.status(summary.ok ? 200 : 500).json({
       success: summary.ok,
       ...summary,
+      ...(microScrapeSummary ? { microScrape: microScrapeSummary } : {}),
       ...(outreachSummary ? { autonomousOutreach: outreachSummary } : {}),
       dormantReactivationsSent,
       autoTouch1SentCount,
@@ -321,6 +356,10 @@ async function growthEventRemindersHandler(req, res) {
       autoTouch3SentCount,
       demoFollowupSentCount,
       clickedFollowupSentCount,
+      microScrapeScannedCount,
+      microScrapeEmailsExtracted,
+      microScrapeQueuedCount,
+      microScrapeBounceRescuedCount,
     });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
@@ -380,6 +419,16 @@ async function growthHarvesterHandler(req, res) {
         summary.autonomousScrape?.venues?.domainSearchRescuedCount ??
         0
     );
+    const bounceRescuedCount = Number(
+      summary.autonomousScrape?.bounceRescuedCount ??
+        summary.autonomousScrape?.bounceRescue?.rescuedCount ??
+        0
+    );
+    const contactPacketsPreparedCount = Number(
+      summary.autonomousScrape?.contactPacketsPreparedCount ??
+        summary.autonomousScrape?.domainSearch?.contactPacketsPreparedCount ??
+        0
+    );
     const autoTouch3SentCount = Number(
       summary.autonomousOutreach?.touch3SentCount || 0
     );
@@ -430,6 +479,8 @@ async function growthHarvesterHandler(req, res) {
           healedCorruptedWebsitesCount,
           pdfEmailsExtractedCount,
           domainSearchRescuedCount,
+          bounceRescuedCount,
+          contactPacketsPreparedCount,
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
           autoTouch3SentCount,
@@ -451,6 +502,8 @@ async function growthHarvesterHandler(req, res) {
       healedCorruptedWebsitesCount,
       pdfEmailsExtractedCount,
       domainSearchRescuedCount,
+      bounceRescuedCount,
+      contactPacketsPreparedCount,
       autoTouch3SentCount,
       deliverabilityCircuitState,
       demoFollowupSentCount,
