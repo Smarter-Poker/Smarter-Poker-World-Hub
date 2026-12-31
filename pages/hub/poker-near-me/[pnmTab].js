@@ -62,7 +62,7 @@ import toast from '../../../src/stores/toastStore';
 import { TUTORIAL_WILL_OPEN_EVENT } from '../../../src/tutorials';
 import DiscoveryStatusRail from '../../../src/components/poker-near-me/DiscoveryStatusRail';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
-import ChooseAreaPrompt from '../../../src/components/poker-near-me/ChooseAreaPrompt';
+import { ChooseAreaPrompt } from '../../../src/components/poker-near-me/DiscoveryNextSteps';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { FavLiveToast, TabErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import LazyPanel from '../../../src/components/poker-near-me/LazyPanel';
