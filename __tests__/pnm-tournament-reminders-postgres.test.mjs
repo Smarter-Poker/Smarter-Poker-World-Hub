@@ -14,6 +14,7 @@ import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261231101700_pnm_tournament_reminders.sql'), 'utf8');
+const wording = readFileSync(join(root, 'supabase/migrations/20261231103000_pnm_reminder_says_the_price_once.sql'), 'utf8');
 const follow = readFileSync(join(root, 'supabase/migrations/20261201152725_pnm_follow_alerts.sql'), 'utf8');
 const delivery = follow.slice(follow.indexOf('create or replace function public.pnm_follow_alert_allowed('),
   follow.indexOf('create or replace function public.pnm_follow_alert_money('));
@@ -62,6 +63,7 @@ test('tournament reminders go out once, on the room clock, and never late or mut
       insert into user_notification_preferences values ('00000000-0000-4000-8000-000000000002', false);
     `);
     sql(migration);
+    sql(wording);
 
     const due = (start, late, zone = 'America/Los_Angeles') => sql(
       `set timezone='UTC'; select starts_at||'|'||coalesce(closes_at::text,'-')||'|'||due_at from smarter_private.pnm_tournament_reminder_due('2027-01-05','${start}',${late ? `'${late}'` : 'null'},'${zone}') where due_at is not null`);
@@ -93,6 +95,11 @@ test('tournament reminders go out once, on the room clock, and never late or mut
     const plain = event(2, null); ask(p1, plain);
     assert.equal(run('2027-01-05 19:00:00+00'), 1);
     assert.match(sql("select message from notifications where title='Tournament Starts Soon'"), /At Lodge\. Starts At 2:00 PM\. Confirm With The Room\.$/);
+
+    const named = event(2, null);
+    sql(`update venue_daily_tournaments set tournament_name='$50 Friday Freezeout', buy_in=50 where id='${named}'`); ask(p1, named);
+    assert.equal(run('2027-01-05 19:00:00+00'), 1);
+    assert.equal(sql("select message like '$50 Friday Freezeout At Lodge.%' from notifications where message like '%Freezeout%'"), 't', 'the price is said once');
 
     for (const [id, at] of [[event(1, 'Until 4:10 PM'), '2027-01-06 00:10:00+00'], [event(1, 'Until 4:10 PM', ',false'), '2027-01-05 23:45:00+00'], [event(3, null), '2027-01-05 19:05:00+00']]) {
       ask(p1, id);
