@@ -89,7 +89,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
   const cityFaqs = [
     {
       q: `How Much Does Club Commander Cost For Poker Rooms In ${market.city}, ${market.stateCode}?`,
-      a: `Club Commander Plans Start At $29 A Month After 3 Months At $1 A Month With Zero Proprietary Server Purchases Or Per-Table Hardware Fees.`,
+      a: `Club Commander Is Free For Home Games. Plans For Rooms Start At $199 A Month After A $1 First Month With Zero Proprietary Server Purchases Or Per-Table Hardware Fees.`,
     },
     {
       q: `Does Club Commander Require Proprietary Casino Servers In ${market.city}?`,
@@ -111,7 +111,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '29', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '199', priceCurrency: 'USD' },
     },
     {
       '@context': 'https://schema.org',
@@ -281,7 +281,7 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
         <ClubCommanderSeoFooterKit
           canonicalPath={`/club-commander/cities/${market.slug}`}
           title={`Club Commander Poker Room Software In ${market.city}, ${market.stateCode}`}
-          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $29 A Month After 3 Months At $1 A Month.`}
+          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $199 A Month After A $1 First Month, And Free For Home Games.`}
           slug={`city-${market.slug}`}
           quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.city}, ${market.stateCode} (2027)`}
         />

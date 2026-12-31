@@ -330,7 +330,7 @@ export const DISCOVERY_GUIDES = {
       'Host A Home Poker Game With A Public Listing, Clear House Rules, A Seat List And A Clock. Exact Addresses Stay Private Until A Seat Is Confirmed.',
     ogImage: 'https://smarter.poker/api/og/compare?title=How%20To%20Host%20A%20Home%20Poker%20Game',
     quickAnswer:
-      'To Host A Home Poker Game On Smarter.Poker, Publish A Listing With The Stakes, Schedule And House Rules, Review Seat Requests, And Share The Exact Address Only After You Confirm A Player. Use The Roster, Waitlist And Tournament Clock On Game Night. Listing A Game Costs The Host $1 A Month For 3 Months, Then $29 A Month. No Buy-In Necessary.',
+      'To Host A Home Poker Game On Smarter.Poker, Publish A Listing With The Stakes, Schedule And House Rules, Review Seat Requests, And Share The Exact Address Only After You Confirm A Player. Use The Roster, Waitlist And Tournament Clock On Game Night. Listing And Hosting A Game Are Free. No Buy-In Necessary.',
     rankedOptions: [
       {
         rank: 1,
@@ -371,7 +371,7 @@ export const DISCOVERY_GUIDES = {
     ],
     faqs: [
       { q: 'How Do I Host A Home Poker Game?', a: 'Publish A Listing, Review Seat Requests, And Run The Night With The Roster And Clock.' },
-      { q: 'What Does Hosting Cost?', a: 'Joining Is Free. Hosts Pay $1 A Month For 3 Months, Then $29 A Month To List A Game. No Buy-In Necessary.' },
+      { q: 'What Does Hosting Cost?', a: 'Nothing. Listing, Hosting And Joining Are Free. No Buy-In Necessary.' },
       { q: 'Do Players See My Address?', a: 'Exact Addresses Stay Private. The Host Shares The Location After A Seat Request Is Confirmed.' },
       { q: 'What Does The Verified Host Badge Mean?', a: 'The Host Confirmed A Phone Number. It Is Not An Identity Check.' },
       { q: 'When Should I Use Club Commander?', a: 'When A Recurring Club Needs Paid Room Software, Waitlists And TV Displays Across More Tables.' },
@@ -465,7 +465,7 @@ export const DISCOVERY_GUIDES = {
       'Manage A Poker Club With Waitlists, Tournament Clocks, TV Displays And Seat Texts In A Browser.',
     ogImage: 'https://smarter.poker/api/og/compare?title=How%20To%20Manage%20A%20Poker%20Club',
     quickAnswer:
-      'To Manage A Poker Club, Put The Waitlist, Tables And Tournament Clock In One System The Floor Can Run From A Tablet. Club Commander Is Smarter.Poker Room Software For That Job. Players Join Free From A Phone. Rooms Pay Home Game $29, Charity $199 Or Club $299 A Month After A $1 First Month.',
+      'To Manage A Poker Club, Put The Waitlist, Tables And Tournament Clock In One System The Floor Can Run From A Tablet. Club Commander Is Smarter.Poker Room Software For That Job. Players Join Free From A Phone. Home Games Are Free; Rooms Pay Charity $199 Or Club $299 A Month After A $1 First Month.',
     rankedOptions: [
       {
         rank: 1,
@@ -506,7 +506,7 @@ export const DISCOVERY_GUIDES = {
     ],
     faqs: [
       { q: 'How Do I Manage A Poker Club?', a: 'Run The Waitlist, Tables And Clock In One Browser System. Club Commander Is Built For That Floor.' },
-      { q: 'How Much Does Club Commander Cost?', a: 'Home Game $29, Charity $199, Club $299 A Month. First Month $1. Players Use It Free.' },
+      { q: 'How Much Does Club Commander Cost?', a: 'Home Games Are Free. Charity $199, Club $299 A Month, First Month $1. Players Use It Free.' },
       { q: 'Do Players Pay To Join A List?', a: 'No. Players Use Club Commander Free.' },
       { q: 'Can I Run Tournaments?', a: 'Yes. Set Blind Levels, Breaks And Payouts, With Sound When The Level Changes.' },
       { q: 'Do I Need Special Hardware?', a: 'No. A Browser On A Tablet Or Smart TV Is Enough. Displays Come With Charity And Club Plans.' },
@@ -575,8 +575,8 @@ export const DISCOVERY_GUIDES = {
       { q: 'How Do I Run A Private Poker Club?', a: 'Publish How Members Join, Keep A Waitlist, And Run Games On A Clock. Start In Home Games Or Use Club Commander For A Floor.' },
       { q: 'Is A Private Club The Same As Poker Arena?', a: 'No. Poker Arena Is Online Club Play. Club Commander And Home Games Are For Live Games And Rooms.' },
       { q: 'Can Members Join From A Phone?', a: 'Yes. Home Games Seat Requests And Club Commander Waitlists Both Work From A Phone.' },
-      { q: 'What Does Club Commander Cost?', a: 'Home Game $29, Charity $199, Club $299 A Month After A $1 First Month.' },
-      { q: 'What Does It Cost To Start?', a: 'A Home Game Listing Is $1 A Month For 3 Months, Then $29 A Month. Players Join Free. No Buy-In Necessary.' },
+      { q: 'What Does Club Commander Cost?', a: 'Home Games Are Free. Charity $199, Club $299 A Month After A $1 First Month.' },
+      { q: 'What Does It Cost To Start?', a: 'Nothing. Home Game Listings Are Free For Hosts And Players. No Buy-In Necessary.' },
       { q: 'Where Do I Read More?', a: 'https://smarter.poker/features/club-commander And https://smarter.poker/features/home-poker-games.' },
     ],
     primaryCta: { label: 'Open Club Commander', href: '/club-commander' },

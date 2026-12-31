@@ -12,7 +12,7 @@ import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import useSignupReferral from '../../src/components/auth/useSignupReferral';
-import { HOME_GAME_HOST, HOME_GAME_PRICE, homeGameDestination } from '../../src/lib/home-games/signupIntent.mjs';
+import { HOME_GAME_CREATE, HOME_GAME_HOST, HOME_GAME_PRICE, homeGameDestination } from '../../src/lib/home-games/signupIntent.mjs';
 import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
@@ -707,6 +707,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     ? homeGameDestination(signupReturn)
     : null;
   const homeGameIntent = requestedGame && !linkedSignupReferral(router.query) ? requestedGame : null;
+  const wantsToHost = homeGameIntent === HOME_GAME_HOST || !!homeGameIntent?.startsWith(HOME_GAME_CREATE);
   const rawClubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
   const resolvedOfferFromQuery = normalizeKingsClubAdOffer(
     Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer,
@@ -2936,8 +2937,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
             if (homeGameIntent) {
               badge = 'Club Commander Home Games';
-              headline = homeGameIntent === HOME_GAME_HOST ? 'Host A Home Game' : 'Continue To Home Games';
-              subline = homeGameIntent === HOME_GAME_HOST ? HOME_GAME_PRICE : 'Maps Show A General Area Only. Contact The Host Directly For The Address.';
+              headline = wantsToHost ? 'Host A Home Game' : 'Continue To Home Games';
+              subline = wantsToHost ? HOME_GAME_PRICE : 'Maps Show A General Area Only. Contact The Host Directly For The Address.';
             } else if (key.includes('kings-club')) {
               badge = 'KINGS CLUB Access';
               headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';

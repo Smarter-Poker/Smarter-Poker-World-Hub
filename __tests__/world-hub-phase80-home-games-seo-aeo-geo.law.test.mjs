@@ -18,7 +18,7 @@ test('Phase 80 Law 1: HomeGameSeoFooterKit wires AEO, CRO, UnlockGate, 14-link m
   assert.ok(src.includes('data-testid="home-games-internal-mesh"'), 'missing home-games-internal-mesh');
   assert.ok(src.includes('/club-commander/home-game-and-league-software'), 'missing Club Commander Home Games link');
   assert.ok(src.includes('/club-commander/home-game-partners'), 'missing Home Games Partners link');
-  assert.ok(src.includes('$29 A Month After 3 Months At $1 A Month'), 'missing accurate Club Commander Home Game pricing');
+  assert.ok(src.includes('Club Commander Home Game Software (Free)') || src.includes('Club Commander Home Game Software Free'), 'missing accurate Club Commander Home Game pricing');
   const hrefMatches = src.match(/href:\s*'\/[^']+'/g) || [];
   assert.ok(hrefMatches.length >= 14, `expected >= 14 mesh links, got ${hrefMatches.length}`);
 });
@@ -31,7 +31,7 @@ test('Phase 80 Law 2: /club-commander/home-game-partners serves Markdown negotia
   assert.ok(src.includes('data-testid="home-game-badge-generator"'), 'missing badge generator');
   assert.ok(src.includes('https://smarter.poker/club-commander/home-game-and-league-software'), 'missing Club Commander Home Games backlink target');
   assert.ok(src.includes('https://smarter.poker/hub/home-games'), 'missing Home Games directory backlink target');
-  assert.ok(src.includes('$29 A Month After 3 Months At $1 A Month'), 'missing Club Commander pricing parity');
+  assert.ok(src.includes('Club Commander Home Game Software (Free)') || src.includes('Club Commander Home Game Software Free'), 'missing Club Commander pricing parity');
   assert.ok(src.includes('HomeGameSeoFooterKit'), 'missing HomeGameSeoFooterKit');
 });
 

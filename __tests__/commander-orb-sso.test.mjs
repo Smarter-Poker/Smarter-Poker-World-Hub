@@ -50,29 +50,25 @@ test('openClubCommander stays same-origin inside installed standalone/fullscreen
   assert.match(src, /if \(isInstalledStandalonePwa\(\)\)\s*\{\s*window\.location\.href = '\/commander\/login';\s*return;\s*\}/);
 });
 
-test('Home Games launch buttons route through resolveCommanderHref instead of hardcoding commander.smarter.poker', () => {
+test('every Host button and link opens the listing form on this site, never a Commander sign-up', () => {
+  // Hosting is free since 2026-12-31, so a host needs no Commander account first.
+  // A same-origin path also keeps an installed app inside its own window.
   for (const relPath of [
-    'src/components/poker-near-me/CreateHomeGame.jsx',
-    'src/components/poker-near-me/HostHomeGameButton.jsx',
     'pages/hub/social-pages/create.js',
-    'pages/hub/commander/home-games/index.js',
-  ]) {
-    const src = code(read(relPath));
-    assert.match(src, /resolveCommanderHref\(/, `${relPath} must use resolveCommanderHref`);
-    assert.doesNotMatch(src, /window\.location\.href\s*=\s*['"`]https:\/\/commander\.smarter\.poker/, `${relPath} must not hardcode commander.smarter.poker in window.location.href`);
-  }
-});
-
-test('Home Games static SEO pages intercept Commander links via handleCommanderLinkClick in standalone PWAs', () => {
-  const helperSrc = code(read('src/lib/commander/openClubCommander.js'));
-  assert.match(helperSrc, /export function handleCommanderLinkClick/);
-  for (const relPath of [
+    'pages/api/social/pages/index.js',
     'pages/hub/home-games/in/index.js',
     'pages/hub/home-games/in/[state]/index.js',
     'pages/hub/home-games/in/[state]/[city].js',
     'pages/hub/home-games/near-me.js',
+    'pages/club-commander/bar-poker-league-software.js',
+    'pages/club-commander/home-game-partners.js',
+    'pages/club-commander/home-game-templates.js',
   ]) {
     const src = code(read(relPath));
-    assert.match(src, /handleCommanderLinkClick\(/, `${relPath} must wire handleCommanderLinkClick for standalone PWA`);
+    assert.match(src, /['"]\/hub\/commander\/home-games\/create\?/, relPath);
+    assert.doesNotMatch(src, /commander\/register\?tier=home_game/, relPath);
+  }
+  for (const relPath of ['src/components/poker-near-me/CreateHomeGame.jsx', 'src/components/poker-near-me/HostHomeGameButton.jsx', 'pages/hub/commander/home-games/index.js']) {
+    assert.match(code(read(relPath)), /HOME_GAME_CREATE/, relPath);
   }
 });

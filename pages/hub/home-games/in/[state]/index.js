@@ -12,7 +12,6 @@
 //   - Breadcrumbs + neighbor-state suggestions for internal linking
 
 import { serviceRoleKeyOrNull } from '../../../../../src/lib/server/serviceRoleKey';
-import { handleCommanderLinkClick } from '../../../../../src/lib/commander/openClubCommander';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -642,7 +641,7 @@ export default function HomeGamesByState({
               ) : (
                 <>
                   No Public Home Games Have Been Listed In {stateName} Yet. If You Host A Home Game,{' '}
-                  List Yours Now For $1 A Month.
+                  List Yours Now, Free.
                 </>
               )}
             </p>
@@ -650,12 +649,11 @@ export default function HomeGamesByState({
               data-testid="state-home-games-direct-answer"
               className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
             >
-              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($29/Mo After 3 Months At $1/Mo).
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander (Free).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
-                href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
-                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                href="/hub/commander/home-games/create?from=club_commander"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {stateName} →
@@ -820,7 +818,7 @@ export default function HomeGamesByState({
             canonicalPath={`/hub/home-games/in/${stateSlug}`}
             title={`Poker Home Games In ${stateName}`}
             slug={`state-${stateSlug}`}
-            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Use Club Commander Home Game Software Free For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
           />
         </div>
       </main>

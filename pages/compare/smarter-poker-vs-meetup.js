@@ -10,7 +10,7 @@ Smarter.Poker provides a purpose-built poker home game and local league manageme
 
 | Capability | Smarter.Poker | Meetup |
 | :--- | :--- | :--- |
-| Host Organizer Pricing | $1 A Month For 3 Months, Then $29; Players Free | Recurring Monthly Organizer Fees |
+| Host Organizer Pricing | $0 For Hosts And Players | Recurring Monthly Organizer Fees |
 | TV Tournament Blind Clock | Built-In Full-Screen Clock With Live QR | Not Included |
 | Starting Chip Breakdown Calculator | Built-In Denomination And Stack Planner | Not Included |
 | Automated Two-Way SMS Seat Waitlist | Real-Time Seat Opening Alerts | Email Reminders Only |
@@ -55,7 +55,7 @@ export default function SmarterPokerVsMeetupPage() {
     title: 'Smarter.Poker Vs. Meetup Organizer Subscriptions',
     headers: ['Capability', 'Smarter.Poker', 'Meetup'],
     rows: [
-      ['Host Monthly Cost', '$1 A Month For 3 Months, Then $29', 'Paid Monthly Organizer Plans'],
+      ['Host Monthly Cost', '$0 For Hosts And Players', 'Paid Monthly Organizer Plans'],
       ['Tournament Blind Clock', 'Built-In Full-Screen TV Clock', 'None'],
       ['Chip Stack Calculator', 'Built-In Denomination Planner', 'None'],
       ['Seat Waitlist Alerts', 'Two-Way SMS Seat Notifications', 'Generic Calendar RSVPs'],
