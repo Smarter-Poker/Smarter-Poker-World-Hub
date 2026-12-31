@@ -42,7 +42,7 @@ test('every map opens on a tap unless a tap places a pin', () => {
 test('on a touch screen the small map lets the page scroll and the full map pans', () => {
   let state = 'false'; let observe; const calls = [];
   const window = { matchMedia: () => ({ matches: true }), MutationObserver: class { constructor(run) { observe = run; } observe() {} disconnect() {} } };
-  const follow = run(pick(runtime, 'followMapFrame'), 'followMapFrame', { window });
+  const follow = run(pick(runtime, 'isTouchMap') + ';' + pick(runtime, 'followMapFrame'), 'followMapFrame', { window });
   const map = { dragging: { enable: () => calls.push('on'), disable: () => calls.push('off') } };
   follow(map, { closest: () => ({ getAttribute: () => state }) });
   state = 'true'; observe();
@@ -87,4 +87,12 @@ test('a docked card sets its buttons two by two, and the count is not a bar', ()
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
   assert.match(css, /\.pnm-docked \.pnm-map-dossier__actions \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.pnm-map-coverage--overlay:not\(:has\(button\)\) \{\s*width: auto !important/);
+});
+
+test('on a phone the map never reopens at an old zoom, and its header clears the clock', () => {
+  const map = read('src/components/poker-near-me/VenueMap.jsx');
+  assert.match(map, /setCameraMoved, \{ restore: !isTouchMap\(\) \}/);
+  assert.match(map, /moved: cameraMovedRef\.current && !isTouchMap\(\)/);
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'),
+    /display-mode: standalone[\s\S]{0,140}pnm-map-surface--fullscreen \.pnm-map-surface__header \{\s*padding-top: calc\(env\(safe-area-inset-top/);
 });
