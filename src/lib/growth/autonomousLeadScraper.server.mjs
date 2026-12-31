@@ -4699,7 +4699,8 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           const healQuery = `"${String(venue.name || '').trim()}" "${venue.city || ''}" "${venue.state || ''}" poker`
             .replace(/\s+/g, ' ')
             .trim();
-          const healed = await discoverVerifiedPokerWebsiteViaBing({
+          // A city or state is enough to find a missing link, never to replace a saved one.
+          const healed = (venue.phone || venue.address) && await discoverVerifiedPokerWebsiteViaBing({
             query: healQuery,
             venue,
             excludeUrl: rawSite,
