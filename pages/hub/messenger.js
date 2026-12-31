@@ -776,7 +776,23 @@ function MessengerPage() {
         window.addEventListener('resize', check);
         window.visualViewport?.addEventListener('resize', check);
         window.visualViewport?.addEventListener('scroll', check);
+        // iOS scrolls the whole page to clear the keyboard and can leave it there
+        // when the keyboard closes. This page is exactly one screen tall on a
+        // phone, so any scroll left over is that, and taps land beside the buttons.
+        let settling = null;
+        const settle = () => {
+            clearTimeout(settling);
+            settling = setTimeout(() => {
+                const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
+                if (!typing && window.innerWidth < 768 && window.scrollY > 0) window.scrollTo(0, 0);
+            }, 300);
+        };
+        document.addEventListener('focusout', settle);
+        document.addEventListener('visibilitychange', settle);
         return () => {
+            clearTimeout(settling);
+            document.removeEventListener('focusout', settle);
+            document.removeEventListener('visibilitychange', settle);
             window.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('scroll', check);
@@ -3582,7 +3598,7 @@ function MessengerPage() {
                 jsonLd={MESSENGER_SCHEMA}
             />
             <Head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
                 <style dangerouslySetInnerHTML={{ __html: `
                     /* MOBILE-FIRST MESSENGER */
                     .messenger-page { 
@@ -3890,7 +3906,8 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C}
+                        onInboxChanged={() => { loadConversationsRef.current?.(user.id, { invalidate: true }); refreshUnread?.(); }} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {depositInbox.filtered ? (

@@ -31,6 +31,14 @@ export function AgentStatementView({ statement, theme: C, onEarlier = null, onLa
     const documentLine = statementDocumentLine(statement);
     const closed = statementClosedLabel(statement);
     const rate = statementRateLabel(statement);
+    const personRow = (row, indent = 0) => <div role="row" key={row.key} data-statement-row style={{ ...grid, padding: '7px 0', paddingLeft: indent, borderBottom: `1px solid ${C.border}` }}>
+        <span role="cell" style={{ minWidth: 0 }}>
+            <span style={{ display: 'block', fontWeight: 600 }}>{row.name}</span>
+            {row.detail && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.detail}</span>}
+            {row.numbers && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.numbers}</span>}
+        </span>
+        <span role="cell" style={num}>{row.rake}</span><span role="cell" style={num}>{row.rakeback}</span>
+    </div>;
     const nav = { background: 'transparent', border: `1px solid ${C.border}`, color: C.text, borderRadius: 8, padding: '8px 10px',
         fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, flex: '1 1 0', minWidth: 0 };
     return <article aria-label="Weekly Statement" data-agent-statement={available ? 'available' : statement.status || 'unavailable'}
@@ -49,13 +57,13 @@ export function AgentStatementView({ statement, theme: C, onEarlier = null, onLa
                 <div role="row" style={{ ...grid, paddingBottom: 6, borderBottom: `1px solid ${C.border}`, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, ...quiet }}>
                     <span role="columnheader">Player</span><span role="columnheader" style={num}>Rake</span><span role="columnheader" style={num}>Rakeback</span>
                 </div>
-                {statementRows(statement).map(row => <div role="row" key={row.key} data-statement-row style={{ ...grid, padding: '7px 0', borderBottom: `1px solid ${C.border}` }}>
-                    <span role="cell" style={{ minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: 600 }}>{row.name}</span>
-                        {row.detail && <span style={{ display: 'block', fontSize: 11, ...quiet }}>{row.detail}</span>}
-                    </span>
-                    <span role="cell" style={num}>{row.rake}</span><span role="cell" style={num}>{row.rakeback}</span>
-                </div>)}
+                {statementRows(statement).map(row => <React.Fragment key={row.key}>
+                    {personRow(row)}
+                    {row.members.length > 0 && <details data-statement-members={row.members.length} style={{ borderBottom: `1px solid ${C.border}` }}>
+                        <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 12, padding: '8px 0' }}>{`Everyone Under ${row.name} (${row.members.length})`}</summary>
+                        {row.members.map(member => personRow(member, 10 + member.level * 10))}
+                    </details>}
+                </React.Fragment>)}
                 {statementRows(statement).length === 0 && <div style={{ padding: '8px 0', ...quiet }}>No Players Played This Week.</div>}
             </div>
             <dl style={{ margin: '10px 0 0', fontSize: 13 }}>

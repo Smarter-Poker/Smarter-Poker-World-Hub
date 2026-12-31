@@ -3843,6 +3843,12 @@
       "installedName": "home_game_host_figures"
     },
     {
+      "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
+      "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
+      "installedVersion": "20261231171303",
+      "installedName": "only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh"
+    },
+    {
       "path": "supabase/migrations/20261231061200_home_game_subscription_default_prices.sql",
       "sha256": "e7e67227810a0ccd06925ba136ae8551049d6659244dff58df8f33b89b187d2a",
       "installedVersion": "20261231101810",

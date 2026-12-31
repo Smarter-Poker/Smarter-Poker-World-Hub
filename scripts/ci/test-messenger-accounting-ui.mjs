@@ -56,8 +56,9 @@ try {
  const click=async text=>{await page.waitForFunction(t=>[...document.querySelectorAll('button,summary')].some(e=>e.textContent.trim().toLowerCase()===t.toLowerCase()&&!e.disabled),{},text);await page.evaluate(t=>[...document.querySelectorAll('button,summary')].findLast(e=>e.textContent.trim().toLowerCase()===t.toLowerCase()&&!e.disabled).click(),text);};
  const text=t=>page.waitForFunction(v=>document.body.textContent.includes(v),{},t);
  await page.setViewport({width:360,height:800});await page.evaluate(()=>window.showFixture('payments'));
- await text('Owed To Fixture Club');await text('Fixture Club Owes');await text('Downline Agent 0 Owes Fixture Club');await text('Awaiting Fixture Union To Confirm Payment');await text('Due Wed Nov 18, 2:00 AM CST');await text('Week Mon Nov 9 To Sun Nov 15, 2026');
+ await text('Owed To Fixture Club');await text('Fixture Club Owes');await text('Downline Agent 0 Owes Fixture Club');await text('Awaiting Fixture Union To Mark This Paid');await text('Due Wed Nov 18, 2:00 AM CST');await text('Week Mon Nov 9 To Sun Nov 15, 2026');
  assert.equal(await page.$$eval('[data-invoice-action="mark-paid"]',items=>items.length),1,'The payer row offers no Mark As Paid button');
+ await click('Refresh');await page.waitForFunction(()=>/Updated/.test(document.querySelector('[data-invoices-refreshed]')?.textContent||''));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Outstanding invoices overflow a 360px phone');
  await click('Mark As Paid');failOnce=true;await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Connection Problem');
  assert.equal(records.length,1);await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Invoice TEST-0 Marked Paid.');

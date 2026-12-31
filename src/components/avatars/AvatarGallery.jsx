@@ -9,6 +9,7 @@ import { customPortraitStyle } from '../../lib/avatars/customPortraitStyle.mjs';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAvailableAvatars, getCustomAvatarGallery, deleteCustomAvatar } from '../../services/avatar-service';
 import CustomAvatarBuilder from './CustomAvatarBuilder';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
 import AvatarExamples from './AvatarExamples';
 import toast from '../../stores/toastStore';
 import SPImage from '../common/SPImage';
@@ -331,7 +332,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
   const revision = useRef(0);
   const libraryRequest = useRef(0);
   useEffect(() => {
-    if (openCreator) setShowCustomBuilder(true);
+    if (openCreator && CUSTOM_AVATAR_CREATION_OPEN) setShowCustomBuilder(true);
   }, [openCreator]);
 
   useEffect(() => {
@@ -402,11 +403,13 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
       setGalleryError('Choose another avatar first to remove this portrait.');
       return;
     }
-    if (vipKnown && !isVip) {
+    if (CUSTOM_AVATAR_CREATION_OPEN && vipKnown && !isVip) {
       playSound('error');
       toast.warning('Warning: You cannot create another custom avatar without upgrading to VIP.');
     }
-    if (confirm("Are you sure you want to delete this custom avatar?")) {
+    if (confirm(CUSTOM_AVATAR_CREATION_OPEN
+      ? "Are you sure you want to delete this custom avatar?"
+      : "Delete this avatar? New custom avatars cannot be created right now, so it cannot be replaced.")) {
       const result = await deleteCustomAvatar(user.id, avatarId);
       if (result.success) {
         updateGallery(prev => prev.filter(a => a.id !== avatarId));
@@ -417,7 +420,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
     }
   }
 
-  const maxCustomSlots = isVip ? 5 : removedPortrait ? 0 : 1;
+  const maxCustomSlots = !CUSTOM_AVATAR_CREATION_OPEN ? 0 : isVip ? 5 : removedPortrait ? 0 : 1;
   // A lapsed member keeps every saved portrait. Only new slots are gated.
   const customSlots = [...customAvatars, ...Array(Math.max(0, maxCustomSlots - customAvatars.length)).fill(null)];
 
@@ -815,14 +818,14 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
       <div className="top-layout">
         
         {/* LEFT SIDE: CUSTOM AVATARS */}
-        <div className="custom-avatars-side">
-            <h2 className="section-title">MY CUSTOM {isVip ? 'AVATARS' : 'AVATAR'}</h2>
+        {(CUSTOM_AVATAR_CREATION_OPEN || customAvatars.length > 0 || galleryError) && <div className="custom-avatars-side">
+            <h2 className="section-title">{CUSTOM_AVATAR_CREATION_OPEN ? `MY CUSTOM ${isVip ? 'AVATARS' : 'AVATAR'}` : 'MY SAVED AVATARS'}</h2>
             <p className="section-subtitle">
-              {customAvatars.length} Saved &bull; {isVip ? 'Five Reusable VIP Slots' : vipKnown ? 'VIP Includes Five Reusable Slots' : 'Checking Your Slots'}
+              {customAvatars.length} Saved{CUSTOM_AVATAR_CREATION_OPEN && <> &bull; {isVip ? 'Five Reusable VIP Slots' : vipKnown ? 'VIP Includes Five Reusable Slots' : 'Checking Your Slots'}</>}
             </p>
 
             {/* Only a server answer of "not VIP": an unknown answer shows nothing. */}
-            {user?.id && vipResolved && !isVip && <AvatarExamples onCreate={handleCreateNewCustom} />}
+            {CUSTOM_AVATAR_CREATION_OPEN && user?.id && vipResolved && !isVip && <AvatarExamples onCreate={handleCreateNewCustom} />}
 
             {galleryError && <p role="alert">{galleryError} <button className="sd-button" onClick={() => setRetry(n => n + 1)}>Try Again</button></p>}
             <div className="avatar-grid">
@@ -841,7 +844,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                     <button
                       onClick={(e) => handleDeleteCustomAvatar(e, customAvatar.id)}
                       className={`delete-avatar-btn ${vipKnown && !isVip ? 'free-tier' : ''}`}
-                      title={isVip || !vipKnown ? "Delete This Avatar" : "Delete Avatar (Warning: Cannot create another one without VIP)"}
+                      title={!CUSTOM_AVATAR_CREATION_OPEN || isVip || !vipKnown ? "Delete This Avatar" : "Delete Avatar (Warning: Cannot create another one without VIP)"}
                     >
                       X
                     </button>
@@ -883,11 +886,11 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                     </div>
                   );
                 })()}
-                <button onClick={handleCreateNewCustom} className="create-custom-btn">
+                {CUSTOM_AVATAR_CREATION_OPEN && <button onClick={handleCreateNewCustom} className="create-custom-btn">
                 {isVip ? 'Create VIP Avatar' : 'Create Custom Avatar'}
-                </button>
+                </button>}
             </div>
-        </div>
+        </div>}
 
         {/* RIGHT SIDE: CURRENT AVATAR */}
         <div className="current-avatar-side">

@@ -760,121 +760,42 @@ export default async function handler(req, res) {
         if (cleanReply) {
             try {
                 const sb = createClient();
-                const [{ hashPhoneForLeadMatch }, { sendSms }] = await Promise.all([
-                    import('../../../src/lib/meta/leadPhoneMatch.mjs'),
-                    import('../../../src/lib/dailyDigest/delivery.mjs'),
-                ]);
-                const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
-                const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
+                const { hashPhoneForLeadMatch } = await import('../../../src/lib/meta/leadPhoneMatch.mjs');
                 const phoneSha = hashPhoneForLeadMatch(phone);
                 const bucket15m = Math.floor(Date.now() / REPLY_DEDUPE_WINDOW_MS);
                 const rawSid = String(params.MessageSid || params.SmsSid || '').trim();
                 const dedupeKey = rawSid
                     ? `sms_inbound_reply:sid:${rawSid}`
                     : `sms_inbound_reply:${(phoneSha || phone).slice(0, 12)}:${bucket15m}`;
-                const phoneLast4 = phone.slice(-4);
 
-                // In-process dedupe for immediate Twilio webhook retries
+                // Lead/ad inbound SMS replies are intentionally NOT forwarded to the owner
+                // (no SMS forward, no Messenger DM, no bell notification). Only B2B organizer
+                // outreach threads (bar leagues / charities / poker rooms) are matched below;
+                // all player/lead/ad SMS replies silently return empty TwiML.
                 const nowMs = Date.now();
                 for (const [k, exp] of recentForwardedReplies.entries()) {
                     if (exp <= nowMs) recentForwardedReplies.delete(k);
                 }
-                const alreadyForwardedInMem = recentForwardedReplies.has(dedupeKey);
+                const alreadyHandledInMem = recentForwardedReplies.has(dedupeKey);
 
-                if (!alreadyForwardedInMem) {
+                if (!alreadyHandledInMem) {
                     recentForwardedReplies.set(dedupeKey, nowMs + REPLY_DEDUPE_WINDOW_MS);
 
-                    const [profRes, leadRes, growthLeadRes] = await Promise.all([
-                        sb
-                            .from('profiles')
-                            .select('id, username, display_name')
-                            // in-list: bounded to at most 3 phone representations for one handset
-                            .in('phone', candidates.slice(0, 3))
-                            .limit(5)
-                            .then((r) => r)
-                            .catch(() => ({ data: [] })),
-                        phoneSha
-                            ? sb
-                                .from('meta_lead_ads_intake')
-                                .select('leadgen_id, matched_user_id, offer_type')
-                                .eq('phone_sha256', phoneSha)
-                                .order('created_at', { ascending: false })
-                                .limit(1)
-                                .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
-                                .catch(() => ({ data: null }))
-                            : Promise.resolve({ data: null }),
-                        sb
-                            .from('growth_captured_leads')
-                            .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
-                            .eq('phone_e164', phone)
-                            .order('updated_at', { ascending: false })
-                            .limit(1)
-                            .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
-                            .catch(() => ({ data: null })),
-                    ]);
+                    const { data: growthLeadRows } = await sb
+                        .from('growth_captured_leads')
+                        .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
+                        .eq('phone_e164', phone)
+                        .order('updated_at', { ascending: false })
+                        .limit(1)
+                        .then((r) => r)
+                        .catch(() => ({ data: [] }));
+                    const growthLead = Array.isArray(growthLeadRows) ? growthLeadRows[0] || null : null;
 
-                    let prof = Array.isArray(profRes?.data) ? profRes.data[0] : null;
-                    const lead = leadRes?.data || null;
-                    const growthLead = growthLeadRes?.data || null;
-                    if (!prof && lead?.matched_user_id) {
-                        const { data: matchedRows } = await sb
-                            .from('profiles')
-                            .select('id, username, display_name')
-                            .eq('id', lead.matched_user_id)
-                            .limit(1)
-                            .then((r) => r)
-                            .catch(() => ({ data: [] }));
-                        const matchedProf = Array.isArray(matchedRows) ? matchedRows[0] : null;
-                        if (matchedProf?.id) prof = matchedProf;
-                    }
-
-                    // 1) Deliver directly into the owner's Smarter.Poker Messenger DM thread
-                    let dmAlreadyRecorded = false;
-                    if (prof?.id && prof.id !== OWNER_USER_ID) {
-                        try {
-                            const { data: convRes } = await sb.rpc('fn_get_or_create_conversation', {
-                                p_user_id: prof.id,
-                                p_other_user_id: OWNER_USER_ID,
-                                p_context_entity_id: null,
-                                p_context_entity_type: null,
-                            });
-                            const convId = convRes?.conversation_id || (typeof convRes === 'string' ? convRes : null);
-                            if (convId) {
-                                const { data: existingDm } = await sb
-                                    .from('social_messages')
-                                    .select('id')
-                                    .eq('conversation_id', convId)
-                                    .eq('media_metadata->>dedupe_key', dedupeKey)
-                                    .limit(1)
-                                    .then((r) => r)
-                                    .catch(() => ({ data: [] }));
-                                dmAlreadyRecorded = Array.isArray(existingDm) && existingDm.length > 0;
-                                if (!dmAlreadyRecorded) {
-                                    await sb.from('social_messages').insert({
-                                        conversation_id: convId,
-                                        sender_id: prof.id,
-                                        content: cleanReply,
-                                        media_metadata: {
-                                            source: 'twilio_inbound_sms_dm',
-                                            dedupe_key: dedupeKey,
-                                            from_phone_last4: phoneLast4,
-                                            ...(lead?.leadgen_id ? { leadgen_id: lead.leadgen_id } : {}),
-                                            ...(growthLead?.id ? { growth_lead_id: growthLead.id, table_code: growthLead.table_code || null } : {}),
-                                        },
-                                    });
-                                }
-                            }
-                        } catch (dmErr) {
-                            console.warn('[twilio-inbound] direct messenger delivery failed:', String(dmErr?.message || dmErr));
-                        }
-                    }
-
-                    // 2) Persist inbound SMS reply history + Multi-Turn AI Closer state onto matched growth_captured_leads / growth_auto_outreach_queue
+                    // Persist inbound SMS reply history + Multi-Turn AI Closer state onto matched B2B organizer outreach only
                     let b2bCloserSmsReply = '';
                     try {
                         const {
                             classifyAndDraftMultiTurnCloserReply,
-                            notifyOwnerOnInboundGrowthReply,
                         } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
                         const { data: qByPhoneRows } = await Promise.resolve(
                             sb
@@ -944,96 +865,11 @@ export default async function handler(req, res) {
                             ) {
                                 b2bCloserSmsReply = closer.smsReplyDraft;
                             }
-                            if (
-                                closer.requiresImmediateOwnerAlert &&
-                                typeof notifyOwnerOnInboundGrowthReply === 'function'
-                            ) {
-                                await notifyOwnerOnInboundGrowthReply(
-                                    sb,
-                                    growthLead || null,
-                                    {
-                                        from: phone,
-                                        subject: `SMS ${closer.intent}`,
-                                        text: cleanReply,
-                                        snippet: cleanReply,
-                                        intent: closer.intent,
-                                        smartReplyDraft: closer.replyDraft,
-                                        organizationName:
-                                            matchedQ?.organization_name ||
-                                            growthLead?.organization_name ||
-                                            '',
-                                        receivedAt: nowIso,
-                                    },
-                                    {
-                                        queueRows: matchedQ ? [matchedQ] : [],
-                                        nowIso,
-                                        skipReferralEnqueue: true,
-                                    }
-                                ).catch(() => null);
-                            }
                         }
                     } catch {
                         /* non-fatal multi-turn SMS closer enrichment */
                     }
 
-                    if (growthLead?.id && !dmAlreadyRecorded) {
-                        try {
-                            const existingTc =
-                                growthLead.tool_config &&
-                                typeof growthLead.tool_config === 'object' &&
-                                !Array.isArray(growthLead.tool_config)
-                                    ? growthLead.tool_config
-                                    : {};
-                            const prevReplies = Array.isArray(existingTc.inboundSmsReplies)
-                                ? existingTc.inboundSmsReplies.filter((entry) => entry && typeof entry === 'object')
-                                : [];
-                            const replySid = rawSid || dedupeKey;
-                            if (!prevReplies.some((entry) => entry.sid === replySid)) {
-                                const nextToolConfig = {
-                                    ...existingTc,
-                                    inboundSmsReplies: [
-                                        ...prevReplies,
-                                        {
-                                            sid: replySid,
-                                            from: phone,
-                                            body: cleanReply,
-                                            receivedAt: new Date().toISOString(),
-                                        },
-                                    ].slice(-25),
-                                };
-                                const { data: updGrowthRows, error: updGrowthErr } = await sb
-                                    .from('growth_captured_leads')
-                                    .update({
-                                        tool_config: nextToolConfig,
-                                        updated_at: new Date().toISOString(),
-                                    })
-                                    .eq('id', growthLead.id)
-                                    .select('id')
-                                    .limit(1);
-                                if (updGrowthErr) void updGrowthRows;
-                            }
-                        } catch (persistErr) {
-                            console.warn('[twilio-inbound] growth reply persistence failed:', String(persistErr?.message || persistErr));
-                        }
-                    }
-
-                    // 3) Forward directly via SMS to the owner's phone (loop-guarded)
-                    const ownerPhone = sendablePhone(
-                        process.env.OWNER_FORWARD_SMS_PHONE || process.env.ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE
-                    );
-                    if (!dmAlreadyRecorded && ownerPhone && ownerPhone !== phone && typeof sendSms === 'function') {
-                        const displayName = (prof?.display_name || '').trim();
-                        const uname = (prof?.username || '').trim();
-                        const growthLabel =
-                            growthLead?.organization_name ||
-                            growthLead?.display_name ||
-                            (growthLead?.table_code ? `Table ${growthLead.table_code}` : '');
-                        const senderLabel = displayName && uname && displayName.toLowerCase() !== uname.toLowerCase()
-                            ? `${displayName} (@${uname})`
-                            : (uname ? `@${uname}` : (displayName || growthLabel || `Player ${phone}`));
-                        const smsText = `SMS from ${senderLabel} (${phone}): ${cleanReply}`;
-                        await sendSms(smsText, { to: ownerPhone, sb, suppressionCheck: async () => false });
-                    }
                     if (b2bCloserSmsReply) {
                         return sendTwimlResponse(res, b2bCloserSmsReply);
                     }

@@ -5,12 +5,15 @@ import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/
 import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { generatePreview, hasPreviewSlot } from '../../../src/lib/avatars/avatarPreview.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { AVATAR_CREATION_OFF, CUSTOM_AVATAR_CREATION_OPEN } from '../../../src/content/product/passes.mjs';
 
 export const AVATAR_PROMPT_MAX = 500;
 export const config = { maxDuration: 60 };
 
 let client;
 export default async function handler(req, res) {
+  // Off before anything is read, charged or sent to the image model.
+  if (!CUSTOM_AVATAR_CREATION_OPEN) return res.status(503).json(AVATAR_CREATION_OFF);
   const fail = (status, error) => res.status(status).json({ success: false, error });
   try {
     if (!applyRateLimit(req, res, LIMITS.ai)) return;

@@ -144,17 +144,26 @@ export function canMarkInvoicePaid(row) {
         && !['paid', 'cancelled', 'disputed'].includes(row.status);
 }
 
+// Only the issuer marks an invoice paid (owner, 2026-12-31). When the issuer is
+// also the side that owes, it confirms what it paid, not what it received.
 export function invoiceConfirmLabel(row) {
     const payer = named(row?.payer_name);
+    const payee = named(row?.payee_name);
+    if (payer && payee && named(row?.issuer_name) === payer) return `Confirm ${formatInvoiceChips(row?.remaining)} Paid To ${payee}`;
     return `Confirm ${formatInvoiceChips(row?.remaining)} Received${payer ? ` From ${payer}` : ''}`;
 }
 
-export function invoiceAwaitingLabel(row) {
-    const payee = named(row?.payee_name);
-    return `Awaiting ${payee || 'The Receiver'} To Confirm Payment`;
+// A club's own folder never marks a union invoice paid, even for a person who
+// also runs the union: they mark it in the union's folder (owner, 2026-12-31).
+export function rowsForWorkspace(rows, isUnion) {
+    return isUnion ? rows : rows.map(row => row.kind === 'union' && row.can_mark_paid ? { ...row, can_mark_paid: false } : row);
 }
 
-// Shown to a payer who still owes and cannot mark the invoice paid themselves.
+export function invoiceAwaitingLabel(row) {
+    return `Awaiting ${named(row?.issuer_name) || named(row?.payee_name) || 'The Issuer'} To Mark This Paid`;
+}
+
+// Shown to anyone who can read an open invoice they did not issue.
 export function isAwaitingConfirmation(row) {
     const remaining = remainingAmount(row);
     return row?.can_mark_paid !== true && remaining !== null && remaining > 0
@@ -205,10 +214,24 @@ export function weeklyInvoiceCalculation(row) {
             line('Agent Top-Up At Issue', snapshot.issued_amount),
         ];
     } else if (row.kind === 'union' && collection?.version === 1) {
+        // Every stored number behind the amount. A figure an older invoice did
+        // not store is left out, never shown as zero.
+        const split = snapshot.weekly_player_results;
+        const rake = snapshot.weekly_rake;
+        const stored = (label, value) => (Number.isFinite(value) ? [line(label, value)] : []);
+        const result = (game, loss) => (Number.isFinite(loss) ? [line(`${game} Players ${loss < 0 ? 'Won' : 'Lost'}`, Math.abs(loss))] : []);
+        const promo = (label, value) => (value > 0 ? [line(label, value)] : []);
         lines = [
+            ...result('Cash Game', split?.cash_net_loss),
+            ...result('Tournament', split?.tournament_net_loss),
             signed(collection.player_win_loss, 'Players Won', 'Players Lost', 'Player Result'),
+            ...stored('Rake Generated', rake?.rake_generated),
+            ...stored('Union Fee Kept', rake?.union_fee_kept),
             line('Club Rakeback Credit', collection.rakeback_credit),
-            ...(collection.union_promo_credit > 0 ? [line('Union Promo Credit', collection.union_promo_credit)] : []),
+            ...promo('Promo Lost In Cash Games', collection.promo_cash),
+            ...promo('Promo Lost In Tournaments', collection.promo_event),
+            ...promo('Promo Used On Tournament Fees', collection.promo_fees),
+            ...promo('Union Promo Credit', collection.union_promo_credit),
             ...(collection.promo_credit_carried > 0 ? [line('Prior Balance Carried', collection.promo_credit_carried)] : []),
             signed(collection.net_before_advances, 'Due To Union Before Advances', 'Due To Club Before Advances', 'Due Before Advances'),
             signed(collection.prior_advance_to_union, 'Advance Paid To Union', 'Advance Paid To Club', 'Advance Payment'),
@@ -223,6 +246,12 @@ export function weeklyInvoiceCalculation(row) {
             results.sign_convention === 'positive_club_owes_union' && Number.isFinite(results.eco_charge)) {
             const eco = results.eco_charge;
             const label = eco > 0 ? 'ECO Charge To Club' : eco < 0 ? 'ECO Credit To Club' : 'ECO Adjustment';
+            for (const part of Array.isArray(snapshot.eco_components) ? snapshot.eco_components : []) {
+                if (!Number.isFinite(part?.amount) || part.amount === 0) continue;
+                const game = { cash: 'Cash Games', tournament: 'Tournaments', spin: 'Spins', sng: 'Sit And Gos', satellite: 'Satellites' }[part.activity] || 'Other Games';
+                const how = Number.isFinite(part.rate) && Number.isFinite(part.base) ? ` (${Math.round(part.rate * 1e6) / 1e4}% Of ${formatInvoiceAmount(part.base)})` : '';
+                lines.push(line(`ECO On ${game}${how}`, Math.abs(part.amount)));
+            }
             lines.push(line(`${label} (Excluded From Amount Due)`, Math.abs(eco)));
         }
     } else return null;
@@ -253,11 +282,13 @@ export function invoiceRowFromMeta(meta) {
         title: union ? 'Weekly Union Settlement' : 'Agent Wallet Top-Up',
         payer_name: payer,
         payee_name: payee,
+        issuer_name: union ? named(lines.union_name) : null,
         purpose: null,
         details,
         ...(lines.weekly_credit_basis?.version === 1 || lines.weekly_collection?.version === 1
             ? { calculation: { weekly_credit_basis: lines.weekly_credit_basis, weekly_collection: lines.weekly_collection,
-                weekly_player_results: lines.weekly_player_results, issued_amount: owed } } : {}),
+                weekly_player_results: lines.weekly_player_results, eco_components: lines.eco_components,
+                weekly_rake: { rake_generated: lines.rake_generated, union_fee_kept: lines.union_fee_kept }, issued_amount: owed } } : {}),
         period_start: lines.period_start || meta.period_start || null,
         period_end: lines.period_end || meta.period_end || null,
         due_at: meta.due_at || null,

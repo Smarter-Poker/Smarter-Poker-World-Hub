@@ -24,6 +24,7 @@ const AuthenticatorAppModal = dynamic(() => import('../../src/components/setting
 const CustomAvatarBuilder = dynamic(() => import('../../src/components/avatars/CustomAvatarBuilder'), { ssr: false });
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { customPortraitStyle } from '../../src/lib/avatars/customPortraitStyle.mjs';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../src/content/product/passes.mjs';
 import { getCustomAvatarGallery } from '../../src/services/avatar-service';
 
 // God-Mode Stack
@@ -1175,19 +1176,19 @@ export default function SettingsPage() {
                                     border: '1px solid rgba(24, 119, 242, 0.3)',
                                 }}>
                                     <h3 style={{ ...styles.cardTitle, color: '#1877F2', marginBottom: 8 }}>
-                                        Build Your Avatar
+                                        {CUSTOM_AVATAR_CREATION_OPEN ? 'Build Your Avatar' : 'Your Poker Avatar'}
                                     </h3>
                                     <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginBottom: 16 }}>
-                                        Create A Transparent Portrait For Your Poker Table
+                                        {CUSTOM_AVATAR_CREATION_OPEN ? 'Create A Transparent Portrait For Your Poker Table' : 'Choose Your Portrait For The Poker Table'}
                                     </p>
 
                                     {avatarError && <p role="alert">{avatarError}</p>}
-                                    {/* 5 Avatar Boxes */}
-                                    <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-                                        {[0, 1, 2, 3, 4].map((index) => {
+                                    {/* 5 Avatar Boxes; only the saved ones while creation is off. */}
+                                    <div style={{ display: 'flex', gap: 12, marginBottom: CUSTOM_AVATAR_CREATION_OPEN || customAvatars.length ? 20 : 0 }}>
+                                        {[0, 1, 2, 3, 4].filter((index) => CUSTOM_AVATAR_CREATION_OPEN || customAvatars[index]).map((index) => {
                                             const avatarData = customAvatars[index];
                                             const isActive = avatar && avatarData && avatar?.imageUrl === avatarData.image_url;
-                                            const canCreate = isVip ? customAvatars.length < 5 : customAvatars.length < 1;
+                                            const canCreate = !CUSTOM_AVATAR_CREATION_OPEN ? false : isVip ? customAvatars.length < 5 : customAvatars.length < 1;
 
                                             return (
                                                 <div
@@ -1270,7 +1271,7 @@ export default function SettingsPage() {
 
                                     {/* Equal-sized buttons */}
                                     <div style={{ display: 'flex', gap: 12 }}>
-                                        <button
+                                        {CUSTOM_AVATAR_CREATION_OPEN && <button
                                             onClick={() => setShowAvatarBuilder(true)}
                                             style={{
                                                 flex: 1,
@@ -1291,7 +1292,7 @@ export default function SettingsPage() {
                                             }}
                                         >
                                             Create Custom Avatar
-                                        </button>
+                                        </button>}
                                         <button
                                             onClick={() => router.push('/hub/avatars')}
                                             style={{
@@ -1317,7 +1318,7 @@ export default function SettingsPage() {
                                     </div>
 
                                     {/* VIP Upgrade Link for non-VIP users */}
-                                    {vipResolved && !isVip && (
+                                    {CUSTOM_AVATAR_CREATION_OPEN && vipResolved && !isVip && (
                                         <div style={{
                                             marginTop: 16,
                                             padding: '12px 16px',
@@ -2581,7 +2582,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Custom Avatar Builder Modal */}
-            {showAvatarBuilder && (
+            {CUSTOM_AVATAR_CREATION_OPEN && showAvatarBuilder && (
                 <CustomAvatarBuilder
                     onClose={() => setShowAvatarBuilder(false)}
                     onGalleryChange={setCustomAvatars}

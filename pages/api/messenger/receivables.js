@@ -4,6 +4,34 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cents = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1e12 && Math.abs(value * 100 - Math.round(value * 100)) < 0.0001;
 let client;
+
+// The person who marks an invoice paid has dealt with it, so their own copy of
+// it stops counting as unread. The payment is already recorded: a failure here
+// is logged and never reported as a failed payment.
+export async function readPaidInvoices(db, userId, invoiceIds) {
+    try {
+        // One read per conversation, through the newest paid copy in it.
+        const newest = new Map();
+        for (let start = 0; start < invoiceIds.length; start += 100) {
+            const { data: copies, error } = await db.from('accounting_invoice_deliveries')
+                .select('message:social_messages(id,conversation_id,created_at)').eq('recipient_id', userId)
+                .in('invoice_id', invoiceIds.slice(start, start + 100));
+            if (error) throw error;
+            for (const { message } of copies || []) {
+                const known = message && newest.get(message.conversation_id);
+                if (message && (!known || Date.parse(message.created_at) > Date.parse(known.created_at))) newest.set(message.conversation_id, message);
+            }
+        }
+        for (const message of newest.values()) {
+            const { error } = await db.rpc('fn_mark_messages_read_through', {
+                p_conversation_id: message.conversation_id, p_user_id: userId, p_through_message_id: message.id,
+            });
+            if (error) throw error;
+        }
+    } catch (e) {
+        console.warn('[messenger/receivables] paid invoice read receipt', e?.message || e);
+    }
+}
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -63,6 +91,7 @@ export default async function handler(req, res) {
             return res.status(status).json({ success: false, error: status === 503 ? 'Payment service unavailable. Keep this request and retry to check its outcome.' : error.message });
         }
         if (data?.success !== true) throw new Error('Invalid payment response');
+        if (action === 'mark_paid') await readPaidInvoices(client, user.id, items.map(i => i.invoice_id));
         return res.status(200).json(data);
     } catch (e) {
         console.warn('[messenger/receivables]', e.message);

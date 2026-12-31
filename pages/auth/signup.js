@@ -744,10 +744,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     || clubReferral?.hostUserId
     || (isKingsClubInvite ? '47965354-0e56-43ef-931c-ddaab82af765' : '')
   ).trim();
-  const hostSmsNumber = String(
-    (typeof process !== 'undefined' && process?.env?.NEXT_PUBLIC_CLUB_HOST_SMS_NUMBER)
-    || (isKingsClubInvite ? '+17088863172' : '')
-  ).replace(/[^+0-9]/g, '');
   const copyTimerRef = useRef(null);
   useEffect(() => () => { if (copyTimerRef.current) clearTimeout(copyTimerRef.current); }, []);
   const sendInviteFunnelBeacon = (stepName, providerName) => {
@@ -2774,28 +2770,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   const hostMessageText = clubPromo
                     ? clubPromo.smsBody(clubCompletion.alias)
                     : `Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias}!`;
-                  return (
-                    <>
-                      {hostDmRecipientId ? (
-                        <a
-                          className="club-invite-dm-btn"
-                          data-testid="club-invite-dm-btn"
-                          href={`/hub/messenger?recipientId=${encodeURIComponent(hostDmRecipientId)}&recipientName=${encodeURIComponent(hostDisplayName || hostShortName)}&draft=${encodeURIComponent(hostMessageText)}`}
-                        >
-                          Message {hostShortName} On Smarter.Poker
-                        </a>
-                      ) : null}
-                      {hostSmsNumber ? (
-                        <a
-                          className="club-invite-sms-btn"
-                          data-testid="club-invite-sms-btn"
-                          href={`sms:${hostSmsNumber}?&body=${encodeURIComponent(hostMessageText)}`}
-                        >
-                          Text {hostShortName} Directly
-                        </a>
-                      ) : null}
-                    </>
-                  );
+                  return hostDmRecipientId ? (
+                    <a
+                      className="club-invite-dm-btn"
+                      data-testid="club-invite-dm-btn"
+                      href={`/hub/messenger?recipientId=${encodeURIComponent(hostDmRecipientId)}&recipientName=${encodeURIComponent(hostDisplayName || hostShortName)}&draft=${encodeURIComponent(hostMessageText)}`}
+                    >
+                      Message {hostShortName} On Smarter.Poker
+                    </a>
+                  ) : null;
                 })()}
               </div>
             </div>

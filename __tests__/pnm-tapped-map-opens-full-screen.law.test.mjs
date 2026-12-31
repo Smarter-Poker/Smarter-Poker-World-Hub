@@ -65,7 +65,15 @@ test('full screen shows every room, or the room that was tapped', () => {
 });
 
 test('up close the blackout around the country steps aside', () => {
-  assert.match(read('src/components/poker-near-me/VenueMap.jsx'), /map\.getZoom\(\) >= 7 \? 'none' : ''/);
+  const map = read('src/components/poker-near-me/VenueMap.jsx');
+  assert.match(map, /map\.getZoom\(\) >= 7 \? 'none' : ''/);
+  assert.match(map, /pane\.style\.zIndex = '340'/, 'below the city names, which are at 350');
+  assert.match(read('src/lib/poker-near-me/mapRuntime.js'), /pane\.style\.zIndex = '350'/);
+});
+
+test('a map with no area chosen offers to choose one', () => {
+  assert.match(read('src/components/poker-near-me/MapTabPanel.jsx'), /onChooseArea=\{requestGpsLocation\}/);
+  assert.match(read('src/components/poker-near-me/MapCoverageReadout.jsx'), /onChooseArea && <button[^>]*onClick=\{onChooseArea\}/);
 });
 
 test('the place and the distance on a map card wrap instead of colliding', () => {
@@ -73,4 +81,10 @@ test('the place and the distance on a map card wrap instead of colliding', () =>
   const rule = (name) => css.split(`${name} {`)[1].split('}')[0];
   assert.match(rule('.pnm-map-dossier__identity-copy > span'), /flex-wrap: wrap/);
   assert.doesNotMatch(rule('.pnm-map-dossier__distance'), /margin-left: auto/);
+});
+
+test('a docked card sets its buttons two by two, and the count is not a bar', () => {
+  const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /\.pnm-docked \.pnm-map-dossier__actions \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.pnm-map-coverage--overlay:not\(:has\(button\)\) \{\s*width: auto !important/);
 });
