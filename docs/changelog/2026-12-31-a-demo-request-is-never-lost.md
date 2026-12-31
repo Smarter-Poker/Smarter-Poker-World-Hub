@@ -15,6 +15,8 @@ recorded, and several of the ways to ask could not have recorded one.
 | Most Club Commander pages led to "Claim Your Room", and the demo was the ninth button on the overview | - | "See The Demo" and "Ask For A Demo" near the top of every Club Commander page |
 | Tapping a link to a section of another page landed at the top of that page | The app shell scrolled every in-app page change to the top, after the browser had found the section | The shell lands on the named section |
 | The demo page showed 6 games and 14 waiting players when it could not read the sample room | Numbers stood in for a failed read | No numbers are shown |
+| "Call Me" and "Book A Setup Call" answered "Queued" and "Confirmed, Receipt Dispatched" even when nothing was saved or emailed | The save's error was never read, and the words were fixed | Both go through the same recorder. A failed save is an error, and the page says what was done |
+| A personal preview told a named room it would save thousands a year on "walkaways" | The figure was tables times a made-up number | Removed. The software cost is shown as a worked example with its assumption, and says it is not their bill |
 
 People who asked for a demo no longer get the automatic "finish your setup" emails.
 Quotes from real rooms have a place (`src/content/commander/roomQuotes.mjs`). It is empty,

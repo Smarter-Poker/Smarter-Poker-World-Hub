@@ -32,6 +32,7 @@ import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
 import { resolveCompareEditorialDesk } from '../../src/lib/seo/authorityLinkGraph.mjs';
 import { COMPARE_CSS } from '../../src/components/compare/CompareStyles';
 import {
+  CARRIED_COMPARISONS,
   CHECKED_LABEL,
   COMPARE_BASE,
   COMPARE_PAGES,
@@ -51,15 +52,174 @@ import {
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
 
-export async function getStaticPaths() {
+const B2B_COMMANDER_EXTRA_LINKS = Object.freeze([
+  {
+    href: '/club-commander/poker-room-roi-calculator',
+    label: 'Poker Room Software ROI & Per-Table Savings Calculator',
+  },
+  {
+    href: '/club-commander/demo',
+    label: 'Club Commander 24/7 Live Interactive Floor Demo',
+  },
+]);
+
+const B2B_ROOM_TABLE_COLUMNS = Object.freeze([
+  { key: 'maker', label: 'Maker' },
+  { key: 'pricing', label: 'Pricing' },
+  { key: 'waitlist', label: 'Waitlist' },
+  { key: 'alerts', label: 'Seat Alerts' },
+  { key: 'tournaments', label: 'Tournaments' },
+  { key: 'playerApp', label: 'Player App Or Display' },
+  { key: 'reporting', label: 'Reporting' },
+]);
+
+export const B2B_DYNAMIC_COMPARE_PAGES = Object.freeze({
+  'best-charity-poker-tournament-software': {
+    slug: 'best-charity-poker-tournament-software',
+    kind: 'best-of',
+    title: 'Best Charity Poker Tournament Software',
+    h1: 'Best Charity Poker Tournament Software In 2027',
+    description:
+      'Compare Charity Poker Tournament Clocks, Table-Sponsor Check-In Tools, Digital Waitlists And Flat-Rate Room Software On Smarter.Poker.',
+    summary: {
+      text: 'Charity Poker Galas And 501(c)(3) Fundraisers Need Overhead 4K Blind Clocks, Printable Table-Tent QR Check-Ins, Table-Sponsor Displays And Flat-Rate Pricing Without Per-Table Licensing Fees. Club Commander Publishes A $199 Monthly Charity Room Tier After A $1 First Month, While Smarter.Poker Also Includes Zero-Cost Event RSVP Pages And Play-Credit Warmup Tables In Poker Arena.',
+      sources: ['spCommanderPlans', 'spCommander', 'spPokerArena', 'spHome'],
+    },
+    intro: {
+      text: 'Every Cell Below Reads Published Product Pages From Smarter.Poker And Club Commander, With Unknown Fields Shown As Not Published. Organizers Can Benchmark Per-Table Fee Savings Or Test The Live 22-Table Sample Floor Before Event Night.',
+      sources: ['spCommander', 'spHome'],
+    },
+    table: {
+      caption: `Charity Poker Tournament Software Compared, ${CHECKED_LABEL}`,
+      products: ['clubCommander', 'tablecaptain', 'bravo'],
+      columns: B2B_ROOM_TABLE_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'What Charity Fundraiser Directors Compare First',
+        bullets: [
+          {
+            text: 'Published Flat-Rate Charity Pricing: Club Commander Lists $199 A Month For Charity Rooms After A $1 First Month, With Unlimited Tables And Overhead Smart TVs.',
+            sources: ['spCommanderPlans', 'spCommander'],
+          },
+          {
+            text: 'Digital Waitlists, Tournament Clocks And Mobile Check-In: Club Commander Lists SMS And Push Seat Alerts Plus Synced Tournament Clocks On Standard Tablets And TVs.',
+            sources: ['spCommander'],
+          },
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Can Charity Poker Organizers Test The Live Tournament Clock Before Event Night?',
+        a: {
+          text: 'Yes. Organizers Can Open The 24/7 Live Club JAQK Sample Floor Or Calculate Exact Per-Table Software Savings Online Before Registering.',
+          sources: ['spCommander', 'spHome'],
+        },
+      },
+    ],
+    related: ['smarter-poker-vs-pokeratlas', 'smarter-poker-vs-bravo-poker-live'],
+    productLinks: ['clubCommander'],
+    extraLinks: [
+      ...B2B_COMMANDER_EXTRA_LINKS,
+      { href: '/start/charity-poker', label: 'Free Charity Poker Gala & Table-Sponsor Setup Kit' },
+    ],
+    glossary: [],
+  },
+  'best-bar-poker-league-software': {
+    slug: 'best-bar-poker-league-software',
+    kind: 'best-of',
+    title: 'Best Bar Poker League Software In 2027',
+    h1: 'Best Bar Poker League Software In 2027',
+    description:
+      'Compare Bar And Pub Poker League Blind Clocks, QR Player Check-In Cards, Season Standings And Flat-Rate Room Software On Smarter.Poker.',
+    summary: {
+      text: 'Weeknight Bar, Brewery And Pub Poker Leagues Need Instant Smart-TV Blind Clocks, Smartphone QR Seat Check-In Without App Downloads, And Season Point Leaderboards. Club Commander Provides Season Leagues, Tournament Clocks And Free Home-Game Tier Access Alongside Flat-Rate Multi-Venue Club Operations, While Poker Arena Offers Free Browser Backup Tables Using Play Credits Only.',
+      sources: ['spCommanderPlans', 'spCommander', 'spPokerArena', 'spHome'],
+    },
+    intro: {
+      text: 'The Comparison Table Below Pulls Each Fact Directly From Published Product Documentation Linked Under Sources. Any Unstated Competitor Detail Is Marked Not Published Rather Than Estimated.',
+      sources: ['spCommander', 'spHome'],
+    },
+    table: {
+      caption: `Bar And Pub Poker League Software Compared, ${CHECKED_LABEL}`,
+      products: ['clubCommander', 'tablecaptain', 'bravo'],
+      columns: B2B_ROOM_TABLE_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Key Capabilities For Multi-Venue Pub And Bar Leagues',
+        bullets: [
+          {
+            text: 'Season Leagues And Mobile Check-In: Club Commander Lists Season Leagues, Desk And Phone Check-In, And Live Tournament Clocks Without Proprietary Display Hardware.',
+            sources: ['spCommander'],
+          },
+          {
+            text: 'Published Tier Pricing: Club Commander Lists Nothing For Home Games And Flat Monthly Tiers From $199 To $299 After A $1 First Month.',
+            sources: ['spCommanderPlans'],
+          },
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'How Do Bar League Directors Benchmark Multi-Table Software Costs?',
+        a: {
+          text: 'League Directors Can Model Monthly Per-Table Fee Savings In The Poker Room ROI Calculator And Test Live Tournament Clocks In The Club Commander Demo.',
+          sources: ['spCommander', 'spHome'],
+        },
+      },
+    ],
+    related: ['best-poker-club-apps', 'smarter-poker-vs-pokeratlas'],
+    productLinks: ['clubCommander'],
+    extraLinks: [
+      ...B2B_COMMANDER_EXTRA_LINKS,
+      { href: '/start/bar-league', label: 'Free Bar & Tavern Poker League Suite' },
+    ],
+    glossary: [],
+  },
+});
+
+export function resolveComparePageEntry(rawSlug) {
+  const cleanSlug = String(rawSlug || '').trim().toLowerCase();
+  if (!cleanSlug) return null;
+  const basePage =
+    getComparePage(cleanSlug) ||
+    B2B_DYNAMIC_COMPARE_PAGES[cleanSlug] ||
+    CARRIED_COMPARISONS.find((entry) => entry.slug === cleanSlug) ||
+    null;
+  if (!basePage) return null;
+
+  const vertical = resolveCompareVertical(cleanSlug);
+  const isB2bSurface =
+    vertical === 'poker_clubs' || vertical === 'charities' || vertical === 'bar_leagues';
+  if (!isB2bSurface) return basePage;
+
+  const existingExtra = Array.isArray(basePage.extraLinks) ? basePage.extraLinks : [];
+  const existingHrefs = new Set(existingExtra.map((item) => item.href));
+  const mergedExtraLinks = [
+    ...existingExtra,
+    ...B2B_COMMANDER_EXTRA_LINKS.filter((item) => !existingHrefs.has(item.href)),
+  ];
   return {
-    paths: COMPARE_PAGES.map((page) => ({ params: { slug: page.slug } })),
+    ...basePage,
+    extraLinks: mergedExtraLinks,
+  };
+}
+
+export async function getStaticPaths() {
+  const allSlugs = [
+    ...COMPARE_PAGES.map((page) => page.slug),
+    ...Object.keys(B2B_DYNAMIC_COMPARE_PAGES),
+  ];
+  return {
+    paths: [...new Set(allSlugs)].map((slug) => ({ params: { slug } })),
     fallback: false,
   };
 }
 
 export async function getStaticProps({ params }) {
-  const page = getComparePage(params.slug);
+  const page = resolveComparePageEntry(params.slug);
   if (!page) return { notFound: true };
   // ISR: the room count is re-read at most once an hour (venueStats).
   return { props: { slug: page.slug, venueStats: await getVenueStatsProps() }, revalidate: VENUE_STATS_REVALIDATE_S };
@@ -101,7 +261,12 @@ function resolveCompareVertical(rawSlug) {
 function ComparePage({ slug }) {
   // This page's room-count read (its venueStats prop, venueStatsContext).
   const roomLabel = useRoomLabel();
-  const page = getComparePage(slug);
+  const page = resolveComparePageEntry(slug);
+  const compareVertical = resolveCompareVertical(page.slug);
+  const isB2bCompare =
+    compareVertical === 'poker_clubs' ||
+    compareVertical === 'charities' ||
+    compareVertical === 'bar_leagues';
   const sources = pageSources(page);
   const related = relatedComparisons(page);
   const linkMesh = resolveCompareLinkMesh(page.slug);
@@ -281,8 +446,67 @@ function ComparePage({ slug }) {
             redirectPath={comparePath(page.slug)}
           />
 
+          {isB2bCompare ? (
+            <section
+              aria-label="Operator Per-Table ROI And Live Floor Demo"
+              data-testid="compare-b2b-roi-demo-strip"
+              style={{
+                margin: '22px 0',
+                padding: '18px 20px',
+                background: '#081526',
+                border: '1.5px solid #10b981',
+                borderRadius: 0,
+                display: 'grid',
+                gap: '10px',
+              }}
+            >
+              <div style={{ fontSize: 11.5, fontWeight: 900, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Club Commander Flat-Rate Economics &amp; 24/7 Floor Sandbox
+              </div>
+              <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#f8fafc' }}>
+                Benchmark Your Room's Per-Table Fee Savings Or Test Club JAQK Live
+              </h2>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link
+                  href="/club-commander/poker-room-roi-calculator"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: 44,
+                    padding: '0 16px',
+                    background: '#10b981',
+                    color: '#04101d',
+                    fontWeight: 900,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Open Poker Room ROI Calculator
+                </Link>
+                <Link
+                  href="/club-commander/demo"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: 44,
+                    padding: '0 16px',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Launch 24/7 Live Interactive Demo
+                </Link>
+              </div>
+            </section>
+          ) : null}
+
           <CompareGrowthBridgeSection
-            vertical={resolveCompareVertical(page.slug)}
+            vertical={compareVertical}
             slug={page.slug}
             title={page.h1}
             utmMedium="compare_bridge"

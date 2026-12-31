@@ -205,7 +205,86 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'growth-lead-ingest',
   'jaqk-demo-heartbeat',
   'live-reminders',
+  'growth-watchdog',
 ]);
+
+export const ALLOWED_EXPORT_SEGMENTS = new Set([
+  'all',
+  'auto_outreach',
+  'poker_clubs',
+  'charities',
+  'home_games',
+  'online_players',
+  'phone_only_dialer',
+  'trapped_fb_form',
+]);
+
+export function mapDeliverabilityCircuitStatusLabel(rawState) {
+  const s = String(rawState || 'healthy').trim().toLowerCase();
+  if (s === 'half_open' || s === 'half-open' || s === 'probe') return 'Half-Open Probe';
+  if (s === 'elevated' || s === 'throttled') return 'Throttled';
+  if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
+    return '24h Cooldown';
+  }
+  return 'Healthy';
+}
+
+export function splitMultiChannelNoEmailBuckets(multiChannelItems = [], autoOutreachItems = []) {
+  const phoneOnly = [];
+  const trappedFbForm = [];
+  const seenTrappedKeys = new Set();
+
+  for (const room of Array.isArray(multiChannelItems) ? multiChannelItems : []) {
+    if (!room || typeof room !== 'object') continue;
+    const hasPhone = Boolean(String(room.phone || '').trim());
+    const hasFbOrForm = Boolean(
+      String(room.contactFormUrl || '').trim() ||
+        String(room.facebookUrl || '').trim() ||
+        String(room.instagramUrl || '').trim()
+    );
+    if (hasPhone) {
+      phoneOnly.push(room);
+    }
+    if (hasFbOrForm) {
+      const k = `venue:${room.id}`;
+      seenTrappedKeys.add(k);
+      trappedFbForm.push(room);
+    }
+  }
+
+  for (const qItem of Array.isArray(autoOutreachItems) ? autoOutreachItems : []) {
+    if (!qItem || typeof qItem !== 'object') continue;
+    const hasEmail = Boolean(String(qItem.prospect_email || '').trim());
+    const isFbSource = String(qItem.source_type || '').toLowerCase() === 'facebook_page_rescue';
+    if (hasEmail && !isFbSource) continue;
+    const meta = qItem.metadata && typeof qItem.metadata === 'object' ? qItem.metadata : {};
+    const contactFormUrl = String(meta.contactFormUrl || meta.contact_form_url || '').trim() || null;
+    const facebookUrl = String(meta.facebookUrl || meta.facebook_url || qItem.source_url || '').trim() || null;
+    if (!contactFormUrl && !facebookUrl && !isFbSource) continue;
+    const k = qItem.venue_id ? `venue:${qItem.venue_id}` : `queue:${qItem.id}`;
+    if (seenTrappedKeys.has(k)) continue;
+    seenTrappedKeys.add(k);
+    trappedFbForm.push({
+      id: qItem.venue_id || qItem.id,
+      name: qItem.organization_name || qItem.prospect_name || 'Poker Room',
+      city: qItem.city || null,
+      state: qItem.state || null,
+      venueType: qItem.vertical || 'poker_clubs',
+      pokerTables: Number(meta.pokerTables || meta.tables || 0) || null,
+      phone: qItem.prospect_phone || null,
+      website: qItem.website_url || null,
+      contactFormUrl,
+      facebookUrl,
+      instagramUrl: null,
+      demoLink: qItem.demo_url || qItem.prebuilt_asset_url || null,
+    });
+  }
+
+  return {
+    phoneOnlyRooms: { totalCount: phoneOnly.length, items: phoneOnly },
+    trappedFbFormVenues: { totalCount: trappedFbForm.length, items: trappedFbForm },
+  };
+}
 
 const PHASE15_AUTO_OUTREACH_SELECT =
   'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, touch3_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, human_click_count, scanner_prefetch_count, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, custom_mirror_requested_at, trial_provisioned_at, provisioned_venue_id, concierge_auto_replied_at, subject_variant, prospect_timezone, referred_email, reply_intent, smart_reply_draft, replied_at, last_error, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata, created_at, updated_at';
@@ -1125,6 +1204,206 @@ function escapeCsvCell(raw) {
   return str;
 }
 
+const SEGMENT_CSV_HEADER =
+  'record_type,id,organization_name,contact_name,vertical,status,email,phone,city,state,tables,website_url,contact_form_url,facebook_url,preview_url,created_at';
+
+export function buildSegmentedCrmExportPayload(rows = [], format = 'csv', segment = 'all') {
+  const safeSegment = ALLOWED_EXPORT_SEGMENTS.has(segment) ? segment : 'all';
+  if (format === 'json') {
+    return {
+      contentType: 'application/json; charset=utf-8',
+      filename: `smarter-poker-growth-crm-${safeSegment}.json`,
+      body: JSON.stringify(
+        {
+          ok: true,
+          segment: safeSegment,
+          count: rows.length,
+          generatedAt: new Date().toISOString(),
+          rows,
+        },
+        null,
+        2
+      ),
+    };
+  }
+  const lines = [SEGMENT_CSV_HEADER];
+  for (const r of rows) {
+    const cells = [
+      r.record_type || '',
+      r.id || '',
+      r.organization_name || '',
+      r.contact_name || '',
+      r.vertical || '',
+      r.status || '',
+      r.email || '',
+      r.phone || '',
+      r.city || '',
+      r.state || '',
+      r.tables ?? '',
+      r.website_url || '',
+      r.contact_form_url || '',
+      r.facebook_url || '',
+      r.preview_url || '',
+      r.created_at || '',
+    ].map(escapeCsvCell);
+    lines.push(cells.join(','));
+  }
+  return {
+    contentType: 'text/csv; charset=utf-8',
+    filename: `smarter-poker-growth-crm-${safeSegment}.csv`,
+    body: `${lines.join('\r\n')}\r\n`,
+  };
+}
+
+async function exportSegmentedGrowthCrm(adm, res, format = 'csv', rawSegment = 'all') {
+  const cleanSegment = String(rawSegment || 'all').trim().toLowerCase() || 'all';
+  if (!ALLOWED_EXPORT_SEGMENTS.has(cleanSegment)) {
+    return res.status(400).json({
+      error: `Invalid segment "${cleanSegment}". Allowed segments: ${[...ALLOWED_EXPORT_SEGMENTS].join(', ')}`,
+    });
+  }
+
+  const verticalFilter = ['poker_clubs', 'charities', 'home_games', 'online_players'].includes(
+    cleanSegment
+  )
+    ? cleanSegment
+    : '';
+
+  const [capRes, autoOutreachSummary] = await Promise.all([
+    Promise.resolve()
+      .then(() => {
+        let q = adm
+          .from('growth_captured_leads')
+          .select(
+            'id, created_at, vertical, role_type, table_code, step_completed, display_name, organization_name, email, phone_e164, city, state, table_count, triage_status, whale_score, tool_config'
+          )
+          .order('created_at', { ascending: false })
+          .limit(1500);
+        if (verticalFilter) {
+          q = q.eq('vertical', toDbGrowthVertical(verticalFilter));
+        }
+        return q;
+      })
+      .catch(() => ({ data: [], error: null })),
+    loadAutonomousOutreachPipelineSummary(adm, { verticalFilter }),
+  ]);
+
+  const buckets = splitMultiChannelNoEmailBuckets(
+    autoOutreachSummary.multiChannelRooms?.items || [],
+    autoOutreachSummary.items || []
+  );
+
+  const exportRows = [];
+
+  if (cleanSegment === 'phone_only_dialer') {
+    for (const room of buckets.phoneOnlyRooms.items) {
+      exportRows.push({
+        record_type: 'phone_only_dialer',
+        id: String(room.id || ''),
+        organization_name: room.name || '',
+        contact_name: '',
+        vertical: 'poker_clubs',
+        status: 'unclaimed_phone_ready',
+        email: '',
+        phone: room.phone || '',
+        city: room.city || '',
+        state: room.state || '',
+        tables: room.pokerTables ?? '',
+        website_url: room.website || '',
+        contact_form_url: room.contactFormUrl || '',
+        facebook_url: room.facebookUrl || '',
+        preview_url: room.demoLink || `/preview/${encodeURIComponent(String(room.id || 'room'))}`,
+        created_at: '',
+      });
+    }
+  } else if (cleanSegment === 'trapped_fb_form') {
+    for (const room of buckets.trappedFbFormVenues.items) {
+      exportRows.push({
+        record_type: 'trapped_fb_form',
+        id: String(room.id || ''),
+        organization_name: room.name || '',
+        contact_name: '',
+        vertical: 'poker_clubs',
+        status: 'unclaimed_fb_or_form',
+        email: '',
+        phone: room.phone || '',
+        city: room.city || '',
+        state: room.state || '',
+        tables: room.pokerTables ?? '',
+        website_url: room.website || '',
+        contact_form_url: room.contactFormUrl || '',
+        facebook_url: room.facebookUrl || '',
+        preview_url: room.demoLink || `/preview/${encodeURIComponent(String(room.id || 'room'))}`,
+        created_at: '',
+      });
+    }
+  } else {
+    if (cleanSegment !== 'auto_outreach') {
+      for (const rawCap of Array.isArray(capRes?.data) ? capRes.data : []) {
+        const c = projectCapturedLeadRow(rawCap);
+        if (c.merged_into_lead_id) continue;
+        if (verticalFilter && c.vertical !== verticalFilter) continue;
+        exportRows.push({
+          record_type: 'captured_lead',
+          id: String(c.id || ''),
+          organization_name: c.organization_name || '',
+          contact_name: c.display_name || '',
+          vertical: c.vertical || '',
+          status: c.triage_status || 'new',
+          email: c.email || '',
+          phone: c.phone_e164 || '',
+          city: c.city || '',
+          state: c.state || '',
+          tables: c.table_count ?? '',
+          website_url: '',
+          contact_form_url: '',
+          facebook_url: '',
+          preview_url: c.organization_name
+            ? `/club-commander/demo?org=${encodeURIComponent(c.organization_name)}`
+            : '',
+          created_at: c.created_at || '',
+        });
+      }
+    }
+
+    if (
+      cleanSegment === 'all' ||
+      cleanSegment === 'auto_outreach' ||
+      cleanSegment === 'poker_clubs' ||
+      cleanSegment === 'charities'
+    ) {
+      for (const q of autoOutreachSummary.items || []) {
+        if (verticalFilter && q.vertical && q.vertical !== verticalFilter) continue;
+        const meta = q.metadata && typeof q.metadata === 'object' ? q.metadata : {};
+        exportRows.push({
+          record_type: 'auto_outreach',
+          id: String(q.id || ''),
+          organization_name: q.organization_name || '',
+          contact_name: q.prospect_name || '',
+          vertical: q.vertical || 'poker_clubs',
+          status: q.outreach_status || 'queued',
+          email: q.prospect_email || '',
+          phone: q.prospect_phone || '',
+          city: q.city || '',
+          state: q.state || '',
+          tables: meta.pokerTables ?? meta.roi_tables ?? '',
+          website_url: q.website_url || '',
+          contact_form_url: meta.contactFormUrl || meta.contact_form_url || '',
+          facebook_url: meta.facebookUrl || meta.facebook_url || '',
+          preview_url: q.demo_url || q.prebuilt_asset_url || '',
+          created_at: q.created_at || '',
+        });
+      }
+    }
+  }
+
+  const built = buildSegmentedCrmExportPayload(exportRows, format, cleanSegment);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', built.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${built.filename}"`);
+  return res.status(200).send(built.body);
+}
+
 const CAPTURED_CSV_HEADER =
   'id,created_at,vertical,table_code,step_completed,organizer_name,email,phone,city,state,whale_score,b2b_domain_tier,triage_status,demo_requested_at,dealer_referral_code,converted_user_id';
 
@@ -1524,7 +1803,11 @@ async function handler(req, res) {
   try {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-    const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const srKey = (
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      ''
+    ).trim();
     if (!url || !anonKey || !srKey) {
       return res.status(500).json({ error: 'Server Misconfigured (Missing Supabase Env)' });
     }
@@ -1536,8 +1819,17 @@ async function handler(req, res) {
 
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-    // ── GET: CSV Exports OR Dashboard Listing & Cohort Telemetry ──
+    // ── GET: CSV / JSON Segmented Exports OR Dashboard Listing & Cohort Telemetry ──
     if (req.method === 'GET') {
+      if (req.query.export === 'csv' || req.query.export === 'json') {
+        return await exportSegmentedGrowthCrm(
+          adm,
+          res,
+          req.query.export,
+          req.query.segment || req.query.vertical || 'all'
+        );
+      }
+
       if (req.query.export === 'captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, req.query.vertical || '');
       }
@@ -2245,10 +2537,24 @@ async function handler(req, res) {
         byPlatform: cohortAttributionByPlatform,
       };
 
-      // Phase 12 & Phase 13: Load Autonomous Scraper & Zero-Human-Intervention Auto-Outreach Telemetry
+      // Phase 12, Phase 13 & Phase 18: Load Autonomous Scraper, Auto-Outreach, Deliverability Circuit & Dialer/Rescue Queues
       const autoOutreachPipeline = await loadAutonomousOutreachPipelineSummary(adm, {
         verticalFilter: filterLogicalVert || '',
       });
+      const multiChannelBuckets = splitMultiChannelNoEmailBuckets(
+        autoOutreachPipeline.multiChannelRooms?.items || [],
+        autoOutreachPipeline.items || []
+      );
+      const deliverabilityCircuit = {
+        ...autoOutreachPipeline.deliverabilityCircuit,
+        statusLabel: mapDeliverabilityCircuitStatusLabel(
+          autoOutreachPipeline.deliverabilityCircuit?.state
+        ),
+      };
+      autoOutreachPipeline.deliverabilityCircuit = deliverabilityCircuit;
+      autoOutreachPipeline.phoneOnlyRooms = multiChannelBuckets.phoneOnlyRooms;
+      autoOutreachPipeline.trappedFbFormVenues = multiChannelBuckets.trappedFbFormVenues;
+
       const autonomousPipeline = {
         enabled: autoOutreachPipeline.stats.enabled,
         totalQueuedOrSent: autoOutreachPipeline.items.length,
@@ -2275,6 +2581,11 @@ async function handler(req, res) {
         autonomousPipeline,
         autoOutreachPipeline,
         autoOutreach: autoOutreachPipeline,
+        deliverabilityCircuit,
+        phoneOnlyRooms: multiChannelBuckets.phoneOnlyRooms,
+        trappedFbFormVenues: multiChannelBuckets.trappedFbFormVenues,
+        phoneOnlyRoomsCount: multiChannelBuckets.phoneOnlyRooms.totalCount,
+        trappedFbFormVenuesCount: multiChannelBuckets.trappedFbFormVenues.totalCount,
         cronHealth,
         cronHealthByJob,
         harvesterTelemetry,

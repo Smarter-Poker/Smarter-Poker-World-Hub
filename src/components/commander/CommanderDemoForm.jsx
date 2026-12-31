@@ -1,6 +1,7 @@
 /**
  * Ask For A Demo: the one form a room owner fills in. It checks with the same
- * rules the API uses, and says "saved" only when the API said so.
+ * rules the API uses, and says "saved" only when the API said so. A personal
+ * preview passes the room it was made for, so nobody types it again.
  */
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -23,11 +24,15 @@ function pageTheyCameFrom() {
   return DEMO_PAGE_PATH;
 }
 
-export default function CommanderDemoForm() {
+export default function CommanderDemoForm({ preview = null }) {
   const openedAt = useRef(0);
   const form = useRef(null);
   const panel = useRef(null);
-  const [draft, setDraft] = useState(EMPTY);
+  const [draft, setDraft] = useState(() => ({
+    ...EMPTY,
+    roomName: preview?.name || '',
+    tables: preview?.tablesKnown ? String(preview.pokerTables) : '',
+  }));
   const [trap, setTrap] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -59,6 +64,9 @@ export default function CommanderDemoForm() {
         body: JSON.stringify({
           action: 'request_commander_demo',
           ...draft,
+          city: preview?.city || undefined,
+          state: preview?.state || undefined,
+          outreachToken: preview?.outreachToken || new URLSearchParams(window.location.search).get('outreach') || undefined,
           source: pageTheyCameFrom(),
           website_url: trap,
           elapsedMs: Date.now() - openedAt.current,

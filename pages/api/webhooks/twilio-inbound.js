@@ -302,6 +302,21 @@ export default async function handler(req, res) {
                         )
                         .select('id');
                     if (gSupErr) void gSup;
+                    try {
+                        const { recordUnifiedGrowthSuppression } = await import(
+                            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+                        );
+                        if (typeof recordUnifiedGrowthSuppression === 'function') {
+                            await recordUnifiedGrowthSuppression(sb, {
+                                phoneE164: phone,
+                                channel: 'twilio_sms_stop',
+                                reason: 'sms_stop',
+                                nowIso,
+                            });
+                        }
+                    } catch {
+                        /* non-blocking unified cross-channel suppression */
+                    }
                 }
             } else {
                 const { data: gDel, error: gDelErr } = await sb
@@ -854,7 +869,113 @@ export default async function handler(req, res) {
                         }
                     }
 
-                    // 2) Persist inbound SMS reply history onto matched growth_captured_leads row
+                    // 2) Persist inbound SMS reply history + Multi-Turn AI Closer state onto matched growth_captured_leads / growth_auto_outreach_queue
+                    let b2bCloserSmsReply = '';
+                    try {
+                        const {
+                            classifyAndDraftMultiTurnCloserReply,
+                            notifyOwnerOnInboundGrowthReply,
+                        } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
+                        const { data: qByPhoneRows } = await Promise.resolve(
+                            sb
+                                .from('growth_auto_outreach_queue')
+                                .select('id, organization_name, vertical, city, state, tracking_token, metadata')
+                                .eq('prospect_phone', phone)
+                                .limit(1)
+                        ).catch(() => ({ data: [] }));
+                        const matchedQ = Array.isArray(qByPhoneRows) ? qByPhoneRows[0] || null : null;
+                        const isOrganizerLead =
+                            Boolean(matchedQ?.id) ||
+                            (growthLead?.id &&
+                                growthLead.vertical &&
+                                growthLead.vertical !== 'online_players');
+
+                        if (isOrganizerLead && typeof classifyAndDraftMultiTurnCloserReply === 'function') {
+                            const prevHistory = Array.isArray(matchedQ?.metadata?.conversation_history)
+                                ? matchedQ.metadata.conversation_history
+                                : Array.isArray(growthLead?.tool_config?.conversationHistory)
+                                    ? growthLead.tool_config.conversationHistory
+                                    : [];
+                            const closer = classifyAndDraftMultiTurnCloserReply({
+                                text: cleanReply,
+                                channel: 'sms',
+                                organizationName:
+                                    matchedQ?.organization_name ||
+                                    growthLead?.organization_name ||
+                                    growthLead?.display_name ||
+                                    '',
+                                senderName: growthLead?.display_name || '',
+                                existingHistory: prevHistory,
+                                metadata: matchedQ?.metadata || {},
+                                row: matchedQ,
+                                nowIso,
+                            });
+                            if (matchedQ?.id) {
+                                const prevMeta =
+                                    matchedQ.metadata &&
+                                    typeof matchedQ.metadata === 'object' &&
+                                    !Array.isArray(matchedQ.metadata)
+                                        ? matchedQ.metadata
+                                        : {};
+                                await Promise.resolve(
+                                    sb
+                                        .from('growth_auto_outreach_queue')
+                                        .update({
+                                            outreach_status: 'replied',
+                                            replied_at: nowIso,
+                                            reply_intent: closer.intent,
+                                            smart_reply_draft: closer.replyDraft,
+                                            metadata: {
+                                                ...prevMeta,
+                                                conversation_history: closer.conversationHistory,
+                                                last_closer_intent: closer.intent,
+                                            },
+                                            updated_at: nowIso,
+                                        })
+                                        .eq('id', matchedQ.id)
+                                        .select('id')
+                                ).catch(() => null);
+                            }
+                            if (
+                                closer.smsReplyDraft &&
+                                closer.intent !== 'general_interest' &&
+                                closer.intent !== 'unsubscribe' &&
+                                closer.intent !== 'auto_reply'
+                            ) {
+                                b2bCloserSmsReply = closer.smsReplyDraft;
+                            }
+                            if (
+                                closer.requiresImmediateOwnerAlert &&
+                                typeof notifyOwnerOnInboundGrowthReply === 'function'
+                            ) {
+                                await notifyOwnerOnInboundGrowthReply(
+                                    sb,
+                                    growthLead || null,
+                                    {
+                                        from: phone,
+                                        subject: `SMS ${closer.intent}`,
+                                        text: cleanReply,
+                                        snippet: cleanReply,
+                                        intent: closer.intent,
+                                        smartReplyDraft: closer.replyDraft,
+                                        organizationName:
+                                            matchedQ?.organization_name ||
+                                            growthLead?.organization_name ||
+                                            '',
+                                        receivedAt: nowIso,
+                                    },
+                                    {
+                                        queueRows: matchedQ ? [matchedQ] : [],
+                                        nowIso,
+                                        skipReferralEnqueue: true,
+                                    }
+                                ).catch(() => null);
+                            }
+                        }
+                    } catch {
+                        /* non-fatal multi-turn SMS closer enrichment */
+                    }
+
                     if (growthLead?.id && !dmAlreadyRecorded) {
                         try {
                             const existingTc =
@@ -912,6 +1033,9 @@ export default async function handler(req, res) {
                             : (uname ? `@${uname}` : (displayName || growthLabel || `Player ${phone}`));
                         const smsText = `SMS from ${senderLabel} (${phone}): ${cleanReply}`;
                         await sendSms(smsText, { to: ownerPhone, sb, suppressionCheck: async () => false });
+                    }
+                    if (b2bCloserSmsReply) {
+                        return sendTwimlResponse(res, b2bCloserSmsReply);
                     }
                 }
             } catch (err) {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 
 export default function UnclaimedVenueB2BClaimCard({
@@ -8,6 +8,7 @@ export default function UnclaimedVenueB2BClaimCard({
   city = '',
   state = '',
   pokerTables = 8,
+  initialPlayerRequestCount = null,
 }) {
   const mountedAtRef = useRef(Date.now());
   const [contactInput, setContactInput] = useState('');
@@ -17,11 +18,79 @@ export default function UnclaimedVenueB2BClaimCard({
   const [errorMsg, setErrorMsg] = useState('');
   const [claimResult, setClaimResult] = useState(null);
 
+  const [playerRequestCount, setPlayerRequestCount] = useState(
+    Number.isFinite(Number(initialPlayerRequestCount)) && Number(initialPlayerRequestCount) >= 0
+      ? Math.round(Number(initialPlayerRequestCount))
+      : 0
+  );
+  const [requestingWaitlist, setRequestingWaitlist] = useState(false);
+  const [playerRequestedDone, setPlayerRequestedDone] = useState(false);
+  const [playerDemandError, setPlayerDemandError] = useState('');
+
   const cleanName = String(venueName || '').trim();
   const cleanSlug = String(venueSlug || '').trim();
   const cleanCity = String(city || '').trim();
   const cleanState = String(state || '').trim().toUpperCase();
   const resolvedTableCount = Number(pokerTables) > 0 ? Math.round(Number(pokerTables)) : 8;
+
+  useEffect(() => {
+    if (initialPlayerRequestCount !== null && initialPlayerRequestCount !== undefined) return undefined;
+    if (!cleanSlug || typeof fetch !== 'function') return undefined;
+    let cancelled = false;
+    fetch(`/api/growth/venue-demand?venueSlug=${encodeURIComponent(cleanSlug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (cancelled || !body?.ok) return;
+        if (Number.isFinite(Number(body.playerRequestCount))) {
+          setPlayerRequestCount(Math.max(0, Math.round(Number(body.playerRequestCount))));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cleanSlug, initialPlayerRequestCount]);
+
+  const handleRequestLiveWaitlist = async () => {
+    if (requestingWaitlist || playerRequestedDone) return;
+    setRequestingWaitlist(true);
+    setPlayerDemandError('');
+    try {
+      const res = await fetch('/api/growth/venue-demand', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          venueId: venueId || undefined,
+          venueSlug: cleanSlug || (venueId ? `venue-${venueId}` : 'local-poker-room'),
+          venueName: cleanName || 'Listed Poker Room',
+          city: cleanCity || 'Local Area',
+          state: /^[A-Z]{2}$/.test(cleanState) ? cleanState : undefined,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Math.max(1600, Date.now() - mountedAtRef.current),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setPlayerDemandError(body?.error || 'Unable To Record Waitlist Request Right Now.');
+        return;
+      }
+      const nextCount = Number.isFinite(Number(body.playerRequestCount))
+        ? Math.max(1, Math.round(Number(body.playerRequestCount)))
+        : playerRequestCount + 1;
+      setPlayerRequestCount(nextCount);
+      setPlayerRequestedDone(true);
+    } catch {
+      setPlayerDemandError('Network Error Recording Player Waitlist Request.');
+    } finally {
+      setRequestingWaitlist(false);
+    }
+  };
+
+  const personalizedPreviewHref = useMemo(() => {
+    const slugOrId = cleanSlug || (venueId ? String(venueId) : '');
+    return slugOrId ? `/preview/${encodeURIComponent(slugOrId)}` : '/club-commander/demo';
+  }, [cleanSlug, venueId]);
 
   const fullClubSetupHref = useMemo(
     () =>
@@ -164,8 +233,9 @@ export default function UnclaimedVenueB2BClaimCard({
           </a>
 
           <Link
-            href="/club-commander/demo"
+            href={personalizedPreviewHref}
             prefetch={false}
+            data-testid="unclaimed-venue-personalized-preview-link"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -182,7 +252,7 @@ export default function UnclaimedVenueB2BClaimCard({
               whiteSpace: 'nowrap',
             }}
           >
-            Sample Floor Tour &amp; Logins
+            Preview Custom Room Floor
           </Link>
 
           <Link
@@ -207,6 +277,89 @@ export default function UnclaimedVenueB2BClaimCard({
           >
             Full Club Setup Kit
           </Link>
+        </div>
+      </div>
+
+      {/* PLAYER-DRIVEN DEMAND SIEGE BAR: 1-TAP LIVE WAITLIST REQUEST */}
+      <div
+        data-testid="unclaimed-venue-player-demand-bar"
+        style={{
+          background: '#060d1a',
+          border: '1px solid rgba(56, 189, 248, 0.36)',
+          borderRadius: '12px',
+          padding: '12px 14px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'grid', gap: '2px' }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#f8fafc' }}>
+            Play Here? Ask Management To Turn On Live Mobile Waitlists
+          </div>
+          <div
+            data-testid="unclaimed-venue-demand-counter"
+            style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}
+          >
+            {playerRequestCount > 0
+              ? `${playerRequestCount} Local Player${playerRequestCount === 1 ? '' : 's'} Requested Live Waitlist At ${cleanName || 'This Room'}`
+              : `Be The First Local Player To Request Live Mobile Waitlists At ${cleanName || 'This Room'}`}
+          </div>
+          {playerDemandError ? (
+            <div role="alert" style={{ fontSize: '12px', fontWeight: 800, color: '#fca5a5' }}>
+              {playerDemandError}
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            disabled={requestingWaitlist || playerRequestedDone}
+            onClick={handleRequestLiveWaitlist}
+            data-testid="request-live-waitlist-btn"
+            style={{
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '10px',
+              border: playerRequestedDone ? '1px solid #10b981' : 'none',
+              background: playerRequestedDone ? 'rgba(16, 185, 129, 0.18)' : '#38bdf8',
+              color: playerRequestedDone ? '#34d399' : '#060d1a',
+              fontWeight: 900,
+              fontSize: '13.5px',
+              cursor: requestingWaitlist ? 'wait' : playerRequestedDone ? 'default' : 'pointer',
+            }}
+          >
+            {playerRequestedDone
+              ? `Live Waitlist Requested (${playerRequestCount})`
+              : requestingWaitlist
+                ? 'Recording Request...'
+                : 'Request Live Waitlist At This Room'}
+          </button>
+
+          {playerRequestedDone ? (
+            <a
+              href="/hub/club-arena/?rescue=1&format=NLH&players=9&horses=1"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: '#0c192e',
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '12.5px',
+                textDecoration: 'none',
+              }}
+            >
+              Play Free Online While Waiting
+            </a>
+          ) : null}
         </div>
       </div>
 

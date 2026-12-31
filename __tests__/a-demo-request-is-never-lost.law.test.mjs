@@ -47,6 +47,7 @@ function memoryDb({ rows = [], fail = {} } = {}) {
         const same = table === TABLE
           && list.find((r) => r.vertical === q.patch.vertical && r.contact_key === q.patch.contact_key);
         if (same && q.op === 'insert') return { data: null, error: { code: '23505', message: 'duplicate' } };
+        if (same && q.keep) return { data: [], error: null };
         if (same) { Object.assign(same, structuredClone(q.patch)); return { data: [structuredClone(same)], error: null }; }
         const row = { id: `00000000-0000-4000-8000-${String(seq += 1).padStart(12, '0')}`, step_completed: 1, triage_status: 'new', ...structuredClone(q.patch) };
         list.push(row);
@@ -65,7 +66,7 @@ function memoryDb({ rows = [], fail = {} } = {}) {
     const api = {
       select: () => api,
       insert: (v) => { q.op = 'insert'; q.patch = v; return api; },
-      upsert: (v) => { q.op = 'upsert'; q.patch = v; return api; },
+      upsert: (v, o) => { q.op = 'upsert'; q.patch = v; q.keep = o?.ignoreDuplicates === true; return api; },
       update: (v) => { q.op = 'update'; q.patch = v; return api; },
       eq: (c, v) => { q.where.push((r) => cell(r, c) === v); return api; },
       neq: (c, v) => { q.where.push((r) => cell(r, c) !== v); return api; },
@@ -83,7 +84,7 @@ function memoryDb({ rows = [], fail = {} } = {}) {
   return { from, rpc: async () => ({ data: null, error: null }), tables, rows: list => tables[list || TABLE] };
 }
 
-async function loadRoute(db, sendInstantOwnerWhaleAlert, onLimit = () => true) {
+async function loadRoute(db, sendInstantOwnerWhaleAlert, onLimit = () => true, more = {}) {
   const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
   const route = await loadModule('pages/api/growth/capture.js', {
     apiSupabase: { getServiceSupabase: () => db },
@@ -92,7 +93,7 @@ async function loadRoute(db, sendInstantOwnerWhaleAlert, onLimit = () => true) {
     pokerLeadEngine: engine,
     'pokerLeadTokens.server': tokens,
     'growthReceiptDelivery.server': { sendGrowthCaptureReceipt: async () => ({}) },
-    'growthEventLifecycle.server': { broadcastTableWebPush: async () => {}, matchVendorRfpProvidersAndAlert: async () => ({}), sendInstantOwnerWhaleAlert },
+    'growthEventLifecycle.server': { broadcastTableWebPush: async () => {}, matchVendorRfpProvidersAndAlert: async () => ({}), sendInstantOwnerWhaleAlert, ...more },
     indexingService: { submitToIndexNow: async () => ({ ok: true }) },
     firstTouch: { parseFirstTouchCookie: () => null },
     serverAuth: { getServerUserWithFallback: async () => ({ user: null }) },
@@ -178,7 +179,7 @@ test('a room card that asks for a demo reports whether that request was saved', 
 });
 
 test('a failed save is an error, and nobody is told about a request that does not exist', async () => {
-  for (const fail of [{ [`${TABLE}:insert`]: true }, { [`${TABLE}:select`]: true }]) {
+  for (const fail of [{ [`${TABLE}:upsert`]: true }, { [`${TABLE}:select`]: true }]) {
     const { calls, send } = told();
     const res = await (await loadRoute(memoryDb({ fail }), send))(ASK);
     assert.equal(res.statusCode, 500);
@@ -320,6 +321,90 @@ test('the count is by page and by week, and an unread count is never a zero', as
   assert.match(read('pages/api/admin/growth-leads.js'), /loadCommanderDemoReport\(adm\)/);
 });
 
+const CALL_ASKS = [
+  [{ action: 'request_whisper_callback', phone: '(512) 555-0199', organizationName: 'Riverbend', tables: 10, source: '/club-commander/demo' }, 'callback'],
+  [{ action: 'book_setup_call', phone: '(512) 555-0199', organizationName: 'Riverbend', preferredSlot: 'Tomorrow 10:00 AM CT', source: '/start/poker-club' }, 'setup_call'],
+];
+
+test('"call me" and "book a setup call" are saved first, like any other demo request', async () => {
+  for (const [ask, kind] of CALL_ASKS) {
+    const automatic = [];
+    const more = (outcome) => ({
+      notifyOwnerHotSetupAction: async () => outcome,
+      initiateTwilioWhisperBridgeCall: async () => { automatic.push('call'); return { initiated: true }; },
+      dispatchSetupCallBookingReceipt: async () => { automatic.push('email'); return { sent: true }; },
+    });
+    // Saved, told, counted, and an existing room keeps its settings.
+    const host = { ...establishedHost(), contact_key: 'phone:+15125550199', phone_e164: '+15125550199' };
+    const db = memoryDb({ rows: [host] });
+    const res = await (await loadRoute(db, null, undefined, more({ ok: true, bellOk: true })))(ask);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const [row] = db.rows();
+    assert.deepEqual([...row.tool_config.demoRequests[0].kinds], [kind]);
+    assert.equal(row.tool_config.demoNotice.status, 'sent');
+    assert.deepEqual([row.organization_name, row.capture_token_hash, row.sms_opt_in], ['Riverbend Main Floor', 'keep-me', undefined]);
+
+    // A failed save is an error: no call, no email, no "queued".
+    automatic.length = 0;
+    const lost = await (await loadRoute(memoryDb({ fail: { [`${TABLE}:upsert`]: true } }), null, undefined, more({ ok: true, bellOk: true })))(ask);
+    assert.equal(lost.statusCode, 500);
+    assert.equal(lost.body.ok, false);
+    assert.deepEqual(automatic, []);
+
+    // A failed notice is kept as failed.
+    const quiet = memoryDb();
+    await (await loadRoute(quiet, null, undefined, more({ ok: true, bellOk: false })))(ask);
+    assert.equal(quiet.rows()[0].tool_config.demoNotice.status, 'failed');
+
+    // Opted out: saved and told, but nothing automatic.
+    automatic.length = 0;
+    const out = memoryDb();
+    out.tables.growth_suppressions = [{ id: 's', normalized_value: '+15125550199' }];
+    const answered = await (await loadRoute(out, null, undefined, more({ ok: true, bellOk: true })))(ask);
+    assert.equal(answered.statusCode, 200);
+    assert.equal(out.rows()[0].tool_config.demoRequests.length, 1);
+    assert.deepEqual(automatic, []);
+  }
+});
+
+test('asking for a call after asking for a demo tells the owner again, as one request', async () => {
+  const db = memoryDb();
+  const { calls, send } = told();
+  const bells = [];
+  const post = await loadRoute(db, send, undefined, { notifyOwnerHotSetupAction: async (_db, o) => { bells.push(o); return { ok: true, bellOk: true }; } });
+  await post({ ...ASK, email: '', phone: '(512) 555-0199' });
+  await post(CALL_ASKS[0][0]);
+  await post(CALL_ASKS[0][0]);
+  assert.equal(calls.length, 1);
+  assert.equal(bells.length, 1, 'the same ask twice rings once');
+  assert.equal(db.rows()[0].tool_config.demoRequests.length, 1);
+  assert.deepEqual([...db.rows()[0].tool_config.demoRequests[0].kinds], ['demo', 'callback']);
+});
+
+test('the real owner action reports which notices went out', async () => {
+  const db = memoryDb({ rows: [establishedHost()] });
+  const down = await lifecycle.notifyOwnerHotSetupAction(db, { title: 'T', leadRow: db.rows()[0], demoRequest: { id: 'x' }, notifyFn: async () => ({ ok: false }) });
+  assert.deepEqual([down.bellOk, down.emailSent, down.smsSent], [false, false, false]);
+  const up = await lifecycle.notifyOwnerHotSetupAction(db, { title: 'T', notifyFn: async () => ({ ok: true }) });
+  assert.equal(up.bellOk, true);
+});
+
+test('a setup call time is still ahead, and the words claim no more than was done', async () => {
+  const { setupCallSlots, callbackSavedText, setupCallSavedText } = await import('../src/lib/growth/commanderDemoRequest.mjs');
+  const today = (iso) => setupCallSlots(new Date(iso)).filter((s) => s.startsWith('Today'));
+  assert.equal(today('2026-12-31T16:00:00Z').length, 2);
+  assert.deepEqual(today('2026-12-31T21:00:00Z'), ['Today 4:30 PM CT']);
+  assert.deepEqual(today('2027-01-01T04:00:00Z'), []);
+  assert.doesNotMatch(callbackSavedText({ phone: '1', bridgeInitiated: false }), /Now|60 Seconds/);
+  assert.doesNotMatch(setupCallSavedText({ preferredSlot: 'S', receiptSent: false }), /Email|Confirmed/);
+  const clients = ['ClubCommanderLiveDemoClient', 'PokerClubStartClient', 'PokerRoomRoiCalculatorClient']
+    .map((n) => read(`src/components/growth/clients/${n}.jsx`));
+  for (const src of clients) assert.doesNotMatch(src, /Setup Call Confirmed|Receipt Dispatched|Prospective Poker Room/);
+  assert.doesNotMatch(clients[0], /Walkaway|Est\. |\/Yr/, 'no invented savings for a named room');
+  assert.match(clients[0], /Example, Not Your Bill/);
+  assert.doesNotMatch(read('pages/api/growth/capture.js'), /_testNowIso/, 'a visitor cannot move the clock past calling hours');
+});
+
 function pageFiles(dir) {
   return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (
     e.isDirectory() ? pageFiles(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []));
@@ -342,7 +427,7 @@ test('every Club Commander page leads to the demo and to the form', () => {
   assert.match(callout, /href=\{DEMO_PAGE_PATH\}/);
   assert.match(callout, /href=\{DEMO_FORM_HREF\}/);
   const demo = read('pages/club-commander/demo.js');
-  assert.match(demo, /<CommanderDemoForm \/>/);
+  assert.match(demo, /<CommanderDemoForm preview=/);
   assert.doesNotMatch(demo, /next\/dynamic/, 'the form is in the page itself, so a link to it lands on it');
   // The shell used to throw every in-app link to `/page#section` back to the top.
   assert.match(read('pages/_app.js'), /getElementById\(id\)[\s\S]{0,120}section\.scrollIntoView[\s\S]{0,200}setTimeout\(\(\) => requestAnimationFrame\(land\)/);

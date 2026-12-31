@@ -106,19 +106,29 @@ export function demoRequestsOf(row) {
   }];
 }
 
-/** The next tool_config after this request. Asking again within a day updates that request. */
-export function addDemoRequest(row, details, { id, now }) {
+/**
+ * The next tool_config after this request. Asking again within a day updates
+ * that request. `kind` is how they asked: 'demo', 'callback' or 'setup_call'.
+ */
+export function addDemoRequest(row, details, { id, now, kind = 'demo' }) {
   const before = demoRequestsOf(row);
   const last = before[before.length - 1] || null;
   const repeated = Boolean(last) && now.getTime() - Date.parse(last.at) < DEMO_REPEAT_WINDOW_MS;
   const filled = Object.fromEntries(Object.entries(details).filter(([, v]) => v !== null && v !== undefined));
+  const kindsBefore = repeated ? last.kinds || ['demo'] : [];
   const request = repeated
     ? { ...last, ...filled, source: last.source || details.source, askedAgainAt: now.toISOString() }
     : { ...details, id, at: now.toISOString() };
+  request.kinds = [...new Set([...kindsBefore, kind])];
   const kept = (repeated ? before.slice(0, -1) : before).concat(request).slice(-KEPT_REQUESTS);
   const tc = config(row);
-  // A notice that already went out is not sent twice; one that failed is tried again.
-  const noticeStands = repeated && tc.demoNotice?.status !== 'failed';
+  // A notice that already went out is not sent twice. One that failed is tried
+  // again, and so is one that is out of date: they now want a call, or another time.
+  const noticeStands = repeated
+    && tc.demoNotice?.status !== 'failed'
+    && kindsBefore.includes(kind)
+    && (request.preferredWindow || null) === (last.preferredWindow || null);
+  request.noticeId = noticeStands ? last.noticeId || last.id : id;
   return {
     request,
     repeated,
@@ -142,6 +152,27 @@ export function demoNoticeFrom(result, { requestId, now }) {
   const status = channels.length > 0 ? 'sent' : result?.skippedSyntheticOrInternal ? 'not_needed' : 'failed';
   return { status, channels, requestId, at: now.toISOString() };
 }
+
+/** Setup call times still ahead of us, by the clock in Central time. */
+const CALL_TIMES = [['2:00 PM', 14], ['4:30 PM', 16]];
+export function setupCallSlots(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return [
+    ...CALL_TIMES.filter(([, starts]) => hour < starts).map(([label]) => `Today ${label} CT`),
+    'Tomorrow 10:00 AM CT', 'Tomorrow 1:30 PM CT', 'Tomorrow 5:00 PM CT',
+  ];
+}
+
+/** What the page may say after a callback or a setup call was saved. */
+export function callbackSavedText({ phone, bridgeInitiated }) {
+  return bridgeInitiated
+    ? `Your Request Is Saved. We Are Ringing Our Setup Specialist Now, Who Will Be Connected To ${phone}.`
+    : `Your Request Is Saved. We Will Call You At ${phone}. We Call Between 9 AM And 9 PM Central.`;
+}
+export function setupCallSavedText({ preferredSlot, receiptSent }) {
+  return `Your Request Is Saved For ${preferredSlot}. We Will Contact You To Confirm The Time.${receiptSent ? ' We Emailed You A Copy.' : ''}`;
+}
+export const DEMO_KIND_LABELS = Object.freeze({ demo: 'Asked For A Demo', callback: 'Wants A Call Back', setup_call: 'Wants A Setup Call' });
 
 const NOTICE_WORDS = { bell: 'Bell', email: 'Email', text: 'Text' };
 export function demoNoticeLabel(notice) {
@@ -210,6 +241,7 @@ export function summarizeDemoRequests(rows, now = new Date(), { weeks = 8, sourc
       state: request.state || row.state || null,
       message: request.message || null,
       preferredWindow: request.preferredWindow || null,
+      kinds: request.kinds || ['demo'],
       triage: row.triage_status || 'new',
       notice: config(row).demoNotice?.requestId === request.id ? config(row).demoNotice : null,
     })),

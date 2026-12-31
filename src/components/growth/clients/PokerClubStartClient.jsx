@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { callbackSavedText, setupCallSavedText, setupCallSlots } from '../../../lib/growth/commanderDemoRequest.mjs';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import GrowthConversionBridge from '../GrowthConversionBridge';
@@ -94,6 +95,20 @@ export default function PokerClubStartClient() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoBookedMsg, setDemoBookedMsg] = useState('');
   const [demoError, setDemoError] = useState('');
+
+  // Phase 18: Instant 60-Second Whisper Callback & 10-Min Setup Call Controls
+  const [whisperOpen, setWhisperOpen] = useState(false);
+  const [whisperPhone, setWhisperPhone] = useState('');
+  const [whisperBusy, setWhisperBusy] = useState(false);
+  const [whisperError, setWhisperError] = useState('');
+  const [whisperDone, setWhisperDone] = useState(null);
+
+  const [setupCallOpen, setSetupCallOpen] = useState(false);
+  const [setupCallSlot, setSetupCallSlot] = useState('Tomorrow 10:00 AM CT');
+  const [setupCallContact, setSetupCallContact] = useState('');
+  const [setupCallBusy, setSetupCallBusy] = useState(false);
+  const [setupCallError, setSetupCallError] = useState('');
+  const [setupCallDone, setSetupCallDone] = useState(null);
   const [rebookCode, setRebookCode] = useState('');
   const [recurrenceRule, setRecurrenceRule] = useState('none');
   const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
@@ -831,6 +846,88 @@ export default function PokerClubStartClient() {
     }
   };
 
+  const handleRequestWhisperCallback = async (e) => {
+    e.preventDefault();
+    if (whisperBusy) return;
+    const rawPhone = (whisperPhone || phone).trim();
+    if (!rawPhone) {
+      setWhisperError('Enter A 10-Digit US Or Mobile Number For 60-Second Callback.');
+      return;
+    }
+    setWhisperBusy(true);
+    setWhisperError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_whisper_callback',
+          phone: rawPhone,
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
+          email: email.trim() || undefined,
+          city: (selectedVenue?.city || city.trim()) || undefined,
+          state: (selectedVenue?.state || stateCode.trim()) || undefined,
+          tables: Number(tableCount) > 0 ? Number(tableCount) : 10,
+          outreachToken: outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setWhisperError(body?.error || 'Could Not Queue Callback. Please Check Phone Number.');
+        return;
+      }
+      setWhisperDone({ bridgeInitiated: Boolean(body.bridgeInitiated), phone: rawPhone });
+    } catch {
+      setWhisperError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setWhisperBusy(false);
+    }
+  };
+
+  const handleBookTenMinSetupCall = async (e) => {
+    e.preventDefault();
+    if (setupCallBusy) return;
+    const rawContact = (setupCallContact || email || phone).trim();
+    if (!rawContact) {
+      setSetupCallError('Enter Work Email Or Mobile Phone To Confirm Your 10-Min Setup Call.');
+      return;
+    }
+    const isEm = rawContact.includes('@');
+    setSetupCallBusy(true);
+    setSetupCallError('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'book_setup_call',
+          organizationName: selectedVenue?.name || customClubName.trim() || undefined,
+          source: '/start/poker-club',
+          email: isEm ? rawContact : email.trim() || undefined,
+          phone: !isEm ? rawContact : phone.trim() || undefined,
+          preferredSlot: setupCallSlot,
+          city: (selectedVenue?.city || city.trim()) || undefined,
+          state: (selectedVenue?.state || stateCode.trim()) || undefined,
+          tables: Number(tableCount) > 0 ? Number(tableCount) : 10,
+          outreachToken: outreachToken || undefined,
+          honeypot,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setSetupCallError(body?.error || 'Could Not Book 10-Min Setup Call. Check Contact.');
+        return;
+      }
+      setSetupCallDone({ preferredSlot: body.preferredSlot || setupCallSlot, receiptSent: body.confirmationEmailSent === true });
+    } catch {
+      setSetupCallError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
+    } finally {
+      setSetupCallBusy(false);
+    }
+  };
+
   return (
     <>
       <GrowthConversionBridge />
@@ -1138,6 +1235,48 @@ export default function PokerClubStartClient() {
             >
               Calculate Per-Table Software Savings
             </Link>
+            <button
+              type="button"
+              data-testid="poker-club-book-10min-call-btn"
+              onClick={() => {
+                setSetupCallOpen((prev) => !prev);
+                setWhisperOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid #38bdf8',
+                background: setupCallOpen ? '#1d4ed8' : '#0c192e',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              Book 10-Min Setup Call
+            </button>
+            <button
+              type="button"
+              data-testid="poker-club-call-me-60s-btn"
+              onClick={() => {
+                setWhisperOpen((prev) => !prev);
+                setSetupCallOpen(false);
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid #10b981',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#34d399',
+                fontWeight: 900,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              Call Me In 60 Seconds
+            </button>
             <Link
               href="/club-commander/demo"
               style={{
@@ -1159,6 +1298,121 @@ export default function PokerClubStartClient() {
             </Link>
           </div>
         </div>
+
+        {whisperOpen ? (
+          <div
+            data-testid="poker-club-whisper-drawer"
+            style={{
+              background: '#081526',
+              border: '1.5px solid #10b981',
+              borderRadius: '14px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+            }}
+          >
+            {whisperDone ? (
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+                {callbackSavedText(whisperDone)}
+              </div>
+            ) : (
+              <form onSubmit={handleRequestWhisperCallback} style={{ display: 'grid', gap: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#34d399' }}>
+                  Instant 60-Second Setup Specialist Callback (9:00 AM To 8:00 PM CT)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                  <input
+                    type="tel"
+                    required
+                    value={whisperPhone}
+                    onChange={(e) => setWhisperPhone(e.target.value)}
+                    placeholder="Direct Mobile Phone (10-Digit US)"
+                    aria-label="Direct Mobile Phone For 60-Second Callback"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={whisperBusy}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                  >
+                    {whisperBusy ? 'Sending' : 'Call Me In 60 Seconds'}
+                  </button>
+                </div>
+                {whisperError ? (
+                  <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                    {whisperError}
+                  </div>
+                ) : null}
+              </form>
+            )}
+          </div>
+        ) : null}
+
+        {setupCallOpen ? (
+          <div
+            data-testid="poker-club-setup-call-drawer"
+            style={{
+              background: '#081526',
+              border: '1.5px solid #38bdf8',
+              borderRadius: '14px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+            }}
+          >
+            {setupCallDone ? (
+              <div role="status" style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399' }}>
+                {setupCallSavedText(setupCallDone)}
+              </div>
+            ) : (
+              <form onSubmit={handleBookTenMinSetupCall} style={{ display: 'grid', gap: '8px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {setupCallSlots().map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setSetupCallSlot(slot)}
+                      style={{
+                        minHeight: '36px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: setupCallSlot === slot ? '1.5px solid #38bdf8' : '1px solid rgba(148,184,224,0.3)',
+                        background: setupCallSlot === slot ? '#1d4ed8' : '#050d1a',
+                        color: '#f8fafc',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
+                  <input
+                    type="text"
+                    required
+                    value={setupCallContact}
+                    onChange={(e) => setSetupCallContact(e.target.value)}
+                    placeholder="Work Email Or Mobile Phone"
+                    aria-label="Work Email Or Mobile Phone For Setup Call"
+                    style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#050d1a', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={setupCallBusy}
+                    style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: setupCallBusy ? 'wait' : 'pointer' }}
+                  >
+                    {setupCallBusy ? 'Booking Slot...' : 'Confirm 10-Min Setup Call'}
+                  </button>
+                </div>
+                {setupCallError ? (
+                  <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                    {setupCallError}
+                  </div>
+                ) : null}
+              </form>
+            )}
+          </div>
+        ) : null}
 
         {/* REVERSE DEMAND SUMMARY BANNER */}
         <div

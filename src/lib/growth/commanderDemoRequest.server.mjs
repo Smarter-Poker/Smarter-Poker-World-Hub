@@ -14,7 +14,7 @@ import { addDemoRequest, demoNoticeFrom, summarizeDemoRequests } from './command
 const TABLE = 'growth_captured_leads';
 const VERTICAL = 'poker_clubs';
 const LEAD_COLUMNS =
-  'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, table_count, triage_status, landing_path, updated_at, tool_config';
+  'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, table_count, triage_status, whale_score, landing_path, updated_at, tool_config';
 const WRITE_ATTEMPTS = 4;
 const PAGE = 1000;
 const MAX_ROWS = 10000;
@@ -40,7 +40,7 @@ async function writeLead(adm, lead, patch) {
   return Boolean(data);
 }
 
-function newLead({ contact, details, toolConfig, synthetic, now }) {
+function newLead({ contact, details, toolConfig, synthetic, now, hot }) {
   const score = classifyB2BDomainAndScore({
     email: contact.email,
     vertical: VERTICAL,
@@ -49,6 +49,7 @@ function newLead({ contact, details, toolConfig, synthetic, now }) {
     tableCount: details.tables,
   });
   const iso = now.toISOString();
+  const whaleScore = Math.max(score.whaleScore, hot?.whaleScore || 0);
   return {
     capture_token_hash: issueProgressiveCaptureToken(contact.contactKey, VERTICAL).tokenHash,
     table_code: generateTableCode(VERTICAL),
@@ -62,15 +63,17 @@ function newLead({ contact, details, toolConfig, synthetic, now }) {
     city: details.city,
     state: details.state,
     table_count: details.tables,
-    whale_score: score.whaleScore,
+    whale_score: whaleScore,
+    ...(hot ? { triage_status: 'vip_starred' } : {}),
     landing_path: details.source,
     utm_source: 'commander_demo_request',
     tool_config: {
       ...toolConfig,
-      whaleScore: score.whaleScore,
+      whaleScore,
       b2bDomainTier: score.b2bDomainTier,
       emailDomain: score.emailDomain,
       triageStatus: 'new',
+      ...(hot ? { vip_starred: true, triageStatus: 'vip_starred', ...hot.toolConfig } : {}),
       ...(synthetic ? { isSyntheticProbe: true, hourlyDigestIncludedAt: iso } : {}),
     },
     created_at: iso,
@@ -78,25 +81,32 @@ function newLead({ contact, details, toolConfig, synthetic, now }) {
   };
 }
 
-function existingLeadPatch(lead, details, toolConfig, { synthetic, now }) {
+function existingLeadPatch(lead, asked, toolConfig, { synthetic, now, hot }) {
   const iso = now.toISOString();
   // This contact is unverified, so what a host already set on the row stays.
   // The typed details live on the request itself.
   const blanks = {};
-  if (!lead.organization_name && details.roomName) blanks.organization_name = details.roomName;
-  if (!lead.display_name && details.name) blanks.display_name = details.name;
-  if (!lead.city && details.city) blanks.city = details.city;
-  if (!lead.state && details.state) blanks.state = details.state;
-  if (!lead.table_count && details.tables) blanks.table_count = details.tables;
+  if (!lead.organization_name && asked.roomName) blanks.organization_name = asked.roomName;
+  if (!lead.display_name && asked.name) blanks.display_name = asked.name;
+  if (!lead.city && asked.city) blanks.city = asked.city;
+  if (!lead.state && asked.state) blanks.state = asked.state;
+  if (!lead.table_count && asked.tables) blanks.table_count = asked.tables;
+  if (!lead.email && asked.email) blanks.email = asked.email;
+  if (!lead.phone_e164 && asked.phone) blanks.phone_e164 = asked.phone;
   // A new ask puts an already handled lead back in the owner's queue.
   const reopen = ['contacted', 'snooze_7d', 'snoozed'].includes(lead.triage_status)
     || ['contacted', 'snooze_7d', 'snoozed'].includes(toolConfig.triageStatus);
+  const star = Boolean(hot) && lead.triage_status !== 'converted' && toolConfig.triageStatus !== 'converted';
   return {
     ...blanks,
     ...(reopen ? { triage_status: 'new' } : {}),
+    ...(star ? { triage_status: 'vip_starred' } : {}),
+    ...(hot ? { whale_score: Math.max(hot.whaleScore, Number(lead.whale_score) || 0) } : {}),
     tool_config: {
       ...toolConfig,
       ...(reopen ? { triageStatus: 'new', triageSnoozedUntil: null } : {}),
+      ...(hot ? { vip_starred: true, whaleScore: Math.max(hot.whaleScore, Number(toolConfig.whaleScore) || 0), ...hot.toolConfig } : {}),
+      ...(star ? { triageStatus: 'vip_starred' } : {}),
       ...(synthetic ? { isSyntheticProbe: true, hourlyDigestIncludedAt: iso } : {}),
     },
     updated_at: iso,
@@ -107,10 +117,11 @@ function existingLeadPatch(lead, details, toolConfig, { synthetic, now }) {
  * Saves the request on the asker's own row and tells the owner.
  * Throws when it could not be saved; never throws for a failed notice.
  * `contact` comes from validateAndNormalizeContact; `leadId` wins when the
- * caller has already proven which row is theirs.
+ * caller has already proven which row is theirs. `hot` stars someone who asked
+ * to be called: { whaleScore, toolConfig }.
  */
 export async function recordCommanderDemoRequest(adm, {
-  leadId = null, contact = null, details, synthetic = false, sendNotice, now = new Date(),
+  leadId = null, contact = null, details, kind = 'demo', hot = null, synthetic = false, sendNotice, now = new Date(),
 }) {
   const id = crypto.randomUUID();
   const asked = { ...details, email: contact?.email || null, phone: contact?.phoneE164 || null };
@@ -119,16 +130,21 @@ export async function recordCommanderDemoRequest(adm, {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS && !saved; attempt += 1) {
     const lead = await readLead(adm, { leadId, contactKey: contact?.contactKey });
     if (leadId && !lead) throw new Error('Demo Request Lead Was Not Found');
-    const next = addDemoRequest(lead || {}, asked, { id, now });
+    const next = addDemoRequest(lead || {}, asked, { id, now, kind });
     if (lead) {
-      const patch = existingLeadPatch(lead, details, next.toolConfig, { synthetic, now });
+      const patch = existingLeadPatch(lead, asked, next.toolConfig, { synthetic, now, hot });
       if (await writeLead(adm, lead, patch)) saved = { ...next, lead: { ...lead, ...patch } };
     } else {
-      const row = newLead({ contact, details, toolConfig: next.toolConfig, synthetic, now });
-      const { data, error } = await adm.from(TABLE).insert(row).select('id, table_code').maybeSingle();
-      if (!error && data) saved = { ...next, lead: { ...row, id: data.id, table_code: data.table_code } };
-      // 23505: the same contact was saved a moment ago. Read that row and add to it.
-      else if (error?.code !== '23505') throw new Error('Demo Request Could Not Be Saved');
+      const row = newLead({ contact, details, toolConfig: next.toolConfig, synthetic, now, hot });
+      const { data, error } = await adm
+        .from(TABLE)
+        .upsert(row, { onConflict: 'vertical,contact_key', ignoreDuplicates: true })
+        .select('id, table_code')
+        .maybeSingle();
+      // 23505 is a room code already in use: try again with another one.
+      if (error && error.code !== '23505') throw new Error('Demo Request Could Not Be Saved');
+      if (data) saved = { ...next, lead: { ...row, id: data.id, table_code: data.table_code } };
+      // No row and no error: the same contact was saved a moment ago. Read it and add to it.
     }
   }
   if (!saved) throw new Error('Demo Request Could Not Be Saved');

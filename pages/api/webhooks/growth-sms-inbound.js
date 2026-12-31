@@ -66,47 +66,64 @@ export function growthSmsCallbackUrl(req) {
   return `${proto}://${host}/api/webhooks/growth-sms-inbound`;
 }
 
-async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optingOut, params, nowIso }) {
+export async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optingOut, params, nowIso }) {
   try {
-    const smsKey = `sms:${fromPhone}`.toLowerCase();
-    const { data: subRows, error: subReadErr } = await adm
-      .from('newsletter_subscribers')
+    const digits10 = fromPhone.startsWith('+1') ? fromPhone.slice(2) : null;
+    const candidates = digits10 ? [fromPhone, digits10, `1${digits10}`] : [fromPhone];
+    const { data: matchedProfiles, error: profErr } = await adm
+      .from('profiles')
       .select('id')
-      .eq('email', smsKey)
+      // in-list: bounded max 3 phone formats for a single handset
+      .in('phone', candidates.slice(0, 3))
       .limit(20);
+    const profiles = !profErr && Array.isArray(matchedProfiles) ? matchedProfiles : [];
+    const ownerPhone = normalizePhoneE164(
+      String(process.env.OWNER_ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE).trim()
+    ) || DEFAULT_OWNER_SMS_PHONE;
+    const isOwnerHandset =
+      fromPhone === ownerPhone || profiles.some((p) => p?.id === OWNER_USER_ID);
 
-    const existingSubs = !subReadErr && Array.isArray(subRows) ? subRows : [];
-    if (existingSubs.length > 0) {
-      const { data: updSub, error: updSubErr } = await adm
+    if (!optingOut || !isOwnerHandset) {
+      const smsKey = `sms:${fromPhone}`.toLowerCase();
+      const { data: subRows, error: subReadErr } = await adm
         .from('newsletter_subscribers')
-        .update({
+        .select('id')
+        .eq('email', smsKey)
+        .limit(20);
+
+      const existingSubs = !subReadErr && Array.isArray(subRows) ? subRows : [];
+      if (existingSubs.length > 0) {
+        const { data: updSub, error: updSubErr } = await adm
+          .from('newsletter_subscribers')
+          .update({
+            is_active: !optingOut,
+            unsubscribed_at: optingOut ? nowIso : null,
+            source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+          })
+          // in-list: bounded max 20 sms:<phone> subscriber rows
+          .in(
+            'id',
+            existingSubs.map((r) => r.id).slice(0, 20)
+          )
+          .select('id');
+        if (updSubErr) void updSub;
+      } else {
+        const insertPayload = {
+          email: smsKey,
           is_active: !optingOut,
           unsubscribed_at: optingOut ? nowIso : null,
           source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-        })
-        // in-list: bounded max 20 sms:<phone> subscriber rows
-        .in(
-          'id',
-          existingSubs.map((r) => r.id).slice(0, 20)
-        )
-        .select('id');
-      if (updSubErr) void updSub;
-    } else {
-      const insertPayload = {
-        email: smsKey,
-        is_active: !optingOut,
-        unsubscribed_at: optingOut ? nowIso : null,
-        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-        ...(!optingOut ? { subscribed_at: nowIso } : {}),
-      };
-      const { data: insSub, error: insSubErr } = await adm
-        .from('newsletter_subscribers')
-        .insert(insertPayload)
-        .select('id');
-      if (insSubErr) void insSub;
+          ...(!optingOut ? { subscribed_at: nowIso } : {}),
+        };
+        const { data: insSub, error: insSubErr } = await adm
+          .from('newsletter_subscribers')
+          .insert(insertPayload)
+          .select('id');
+        if (insSubErr) void insSub;
+      }
     }
 
-    if (optingOut) {
+    if (optingOut && !isOwnerHandset) {
       const rawSid = String(params?.MessageSid || params?.SmsSid || '').trim();
       const stopSid = (
         rawSid
@@ -130,30 +147,20 @@ async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optingOut, p
       if (recErr) void recRow;
     }
 
-    const digits10 = fromPhone.startsWith('+1') ? fromPhone.slice(2) : null;
-    const candidates = digits10 ? [fromPhone, digits10, `1${digits10}`] : [fromPhone];
-    const { data: matchedProfiles, error: profErr } = await adm
-      .from('profiles')
-      .select('id')
-      // in-list: bounded max 3 phone formats for a single handset
-      .in('phone', candidates.slice(0, 3))
-      .limit(20);
-    if (!profErr && Array.isArray(matchedProfiles)) {
-      for (const p of matchedProfiles) {
-        if (!p?.id || p.id === OWNER_USER_ID) continue;
-        const { data: npRow, error: npErr } = await adm
-          .from('notification_preferences')
-          .upsert(
-            {
-              user_id: p.id,
-              sms_enabled: !optingOut,
-              updated_at: nowIso,
-            },
-            { onConflict: 'user_id' }
-          )
-          .select('user_id');
-        if (npErr) void npRow;
-      }
+    for (const p of profiles) {
+      if (!p?.id || (optingOut && p.id === OWNER_USER_ID)) continue;
+      const { data: npRow, error: npErr } = await adm
+        .from('notification_preferences')
+        .upsert(
+          {
+            user_id: p.id,
+            sms_enabled: !optingOut,
+            updated_at: nowIso,
+          },
+          { onConflict: 'user_id' }
+        )
+        .select('user_id');
+      if (npErr) void npRow;
     }
   } catch {
     /* non-fatal cross-table SMS opt mirror */
@@ -322,6 +329,21 @@ export default async function handler(req, res) {
           .maybeSingle();
         if (supErr || !supRow) {
           return res.status(500).json({ error: 'Could Not Record SMS Opt-Out Suppression.' });
+        }
+        try {
+          const { recordUnifiedGrowthSuppression } = await import(
+            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+          );
+          if (typeof recordUnifiedGrowthSuppression === 'function') {
+            await recordUnifiedGrowthSuppression(adm, {
+              phoneE164: fromPhone,
+              channel: 'growth_sms_stop',
+              reason: 'sms_stop',
+              nowIso,
+            });
+          }
+        } catch {
+          /* non-blocking unified cross-channel suppression */
         }
       }
 
@@ -660,6 +682,164 @@ export default async function handler(req, res) {
         res,
         `Seat Checked In (${seatBadge})! Open Live Pocket Blind Clock: ${scanLink} (Reply STOP to opt out)`
       );
+    }
+
+    // 4. B2B Organizer Stateful Multi-Turn AI Closer (when an invited/captured B2B organizer replies by SMS without a table code)
+    try {
+      const {
+        classifyAndDraftMultiTurnCloserReply,
+        notifyOwnerOnInboundGrowthReply,
+        parseB2BOrganizerSmsKeyword,
+      } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
+      const kwHit =
+        typeof parseB2BOrganizerSmsKeyword === 'function'
+          ? parseB2BOrganizerSmsKeyword(rawBody)
+          : null;
+      if (kwHit?.replyMessage) {
+        return sendTwiml(res, kwHit.replyMessage);
+      }
+
+      const [qRes, capRes] = await Promise.all([
+        Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .select('id, organization_name, vertical, city, state, tracking_token, metadata')
+            .eq('prospect_phone', fromPhone)
+            .limit(1)
+        ).catch(() => ({ data: [] })),
+        Promise.resolve(
+          adm
+            .from('growth_captured_leads')
+            .select('id, table_code, vertical, role_type, display_name, organization_name, tool_config')
+            .eq('phone_e164', fromPhone)
+            .is('parent_table_code', null)
+            .limit(1)
+        ).catch(() => ({ data: [] })),
+      ]);
+      const matchedQ = Array.isArray(qRes?.data) ? qRes.data[0] || null : null;
+      const matchedCap = Array.isArray(capRes?.data) ? capRes.data[0] || null : null;
+
+      if (
+        (matchedQ?.id || (matchedCap?.id && matchedCap.vertical !== 'online_players')) &&
+        typeof classifyAndDraftMultiTurnCloserReply === 'function'
+      ) {
+        const prevHistory = Array.isArray(matchedQ?.metadata?.conversation_history)
+          ? matchedQ.metadata.conversation_history
+          : Array.isArray(matchedCap?.tool_config?.conversationHistory)
+            ? matchedCap.tool_config.conversationHistory
+            : [];
+        const closer = classifyAndDraftMultiTurnCloserReply({
+          text: rawBody,
+          channel: 'sms',
+          organizationName:
+            matchedQ?.organization_name ||
+            matchedCap?.organization_name ||
+            matchedCap?.display_name ||
+            '',
+          senderName: matchedCap?.display_name || '',
+          existingHistory: prevHistory,
+          metadata: matchedQ?.metadata || {},
+          row: matchedQ,
+          nowIso,
+        });
+
+        if (closer.intent === 'unsubscribe') {
+          const { recordUnifiedGrowthSuppression } = await import(
+            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+          );
+          if (typeof recordUnifiedGrowthSuppression === 'function') {
+            await recordUnifiedGrowthSuppression(adm, {
+              phoneE164: fromPhone,
+              channel: 'growth_sms_reply_optout',
+              reason: 'sms_stop',
+              nowIso,
+            }).catch(() => null);
+          }
+          return sendTwiml(
+            res,
+            'Smarter.Poker: You have opted out of organizer and table alerts. No further messages will be sent.'
+          );
+        }
+
+        if (matchedQ?.id) {
+          const prevMeta =
+            matchedQ.metadata &&
+            typeof matchedQ.metadata === 'object' &&
+            !Array.isArray(matchedQ.metadata)
+              ? matchedQ.metadata
+              : {};
+          await Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .update({
+                outreach_status: 'replied',
+                replied_at: nowIso,
+                reply_intent: closer.intent,
+                smart_reply_draft: closer.replyDraft,
+                metadata: {
+                  ...prevMeta,
+                  conversation_history: closer.conversationHistory,
+                  last_closer_intent: closer.intent,
+                },
+                updated_at: nowIso,
+              })
+              .eq('id', matchedQ.id)
+              .select('id')
+          ).catch(() => null);
+        }
+        if (matchedCap?.id) {
+          const prevTc =
+            matchedCap.tool_config &&
+            typeof matchedCap.tool_config === 'object' &&
+            !Array.isArray(matchedCap.tool_config)
+              ? matchedCap.tool_config
+              : {};
+          await Promise.resolve(
+            adm
+              .from('growth_captured_leads')
+              .update({
+                tool_config: {
+                  ...prevTc,
+                  conversationHistory: closer.conversationHistory,
+                  lastReplyIntent: closer.intent,
+                },
+                updated_at: nowIso,
+              })
+              .eq('id', matchedCap.id)
+              .select('id')
+          ).catch(() => null);
+        }
+        if (
+          closer.requiresImmediateOwnerAlert &&
+          typeof notifyOwnerOnInboundGrowthReply === 'function'
+        ) {
+          await notifyOwnerOnInboundGrowthReply(
+            adm,
+            matchedCap || null,
+            {
+              from: fromPhone,
+              subject: `SMS ${closer.intent}`,
+              text: rawBody,
+              snippet: rawBody,
+              intent: closer.intent,
+              smartReplyDraft: closer.replyDraft,
+              organizationName:
+                matchedQ?.organization_name || matchedCap?.organization_name || '',
+              receivedAt: nowIso,
+            },
+            {
+              queueRows: matchedQ ? [matchedQ] : [],
+              nowIso,
+              skipReferralEnqueue: true,
+            }
+          ).catch(() => null);
+        }
+        if (closer.smsReplyDraft) {
+          return sendTwiml(res, closer.smsReplyDraft);
+        }
+      }
+    } catch {
+      /* fallback to standard table check-in instructions */
     }
 
     return sendTwiml(

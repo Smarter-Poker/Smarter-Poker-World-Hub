@@ -259,6 +259,12 @@ test('daily job reaches every unshared business weekly, isolates refusing websit
   const slow = await refreshDueContacts(db,{operate,clock:()=>{const now=time;time+=70000;return now;}});
   assert.equal(slow.deferred,154-6);
   await assert.rejects(refreshDueContacts({from:()=>{throw Error('Contact Schedule Unavailable')}}),/Unavailable/);
+  // Launch states are asked every night, first, and still only once a month after an address is found.
+  for (const id of [2,3,4]) venues[id-1].state = id === 4 ? 'TX' : 'IL';
+  posted.length = 0;
+  await refreshDueContacts(db,{operate,clock:()=>start});
+  assert.deepEqual(posted.slice(0,2).sort(),[2,3]);
+  assert.ok(!posted.includes(4));
 });
 
 // 2026-12-31: 29 of 31 visits failed in one night and the job reported one number.

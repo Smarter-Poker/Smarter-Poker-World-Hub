@@ -3,7 +3,7 @@
  * page they asked from, how many over time, and whether the owner was told.
  * A count that could not be read says so. It is never shown as zero.
  */
-import { DEMO_UNKNOWN_SOURCE, demoNoticeLabel } from '../../../lib/growth/commanderDemoRequest.mjs';
+import { DEMO_KIND_LABELS, DEMO_UNKNOWN_SOURCE, demoNoticeLabel } from '../../../lib/growth/commanderDemoRequest.mjs';
 import styles from './AdminDemoRequestsPanel.module.css';
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
@@ -71,6 +71,7 @@ export default function AdminDemoRequestsPanel({ report, loading, busyIds, highl
             </p>
             {r.message && <blockquote>{r.message}</blockquote>}
             <p className={styles.foot}>
+              <b>{r.kinds.map((k) => DEMO_KIND_LABELS[k]).filter(Boolean).join(', ')}</b>
               <span>From {sourceName(r.source)}</span>
               <span className={r.notice?.status === 'failed' ? styles.failed : undefined}>{demoNoticeLabel(r.notice)}</span>
               {r.askedAgainAt && <span>Asked Again {moment(r.askedAgainAt)}</span>}
