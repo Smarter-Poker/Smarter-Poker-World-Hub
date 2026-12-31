@@ -1,3 +1,4 @@
+import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
@@ -4421,7 +4422,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                              cannot reach. Every img-src violation left on this route
                              came from this one span. */
                           style={getVenueLogoUrl(venue)
-                            ? { backgroundImage: `url(${JSON.stringify(getVenueLogoUrl(venue)).slice(1, -1)})` }
+                            ? { backgroundImage: `url(${JSON.stringify(roomLogo(getVenueLogoUrl(venue), 256)).slice(1, -1)})` }
                             : undefined}
                           aria-hidden="true"
                         />

@@ -262,30 +262,30 @@ p.pnc-label {
   background-size: contain;
 }
 
-.pnc-icon--search { background-image: url('/images/pnm-console/painted-controls-v1/icon-search.png'); }
-.pnc-icon--location { background-image: url('/images/pnm-console/painted-controls-v1/icon-location.png'); }
-.pnc-icon--fullscreen { background-image: url('/images/pnm-console/painted-controls-v1/icon-fullscreen.png'); }
-.pnc-icon--back { background-image: url('/images/pnm-console/painted-controls-v1/icon-back.png'); }
-.pnc-icon--close { background-image: url('/images/pnm-console/painted-controls-v1/icon-close.png'); }
-.pnc-icon--saved { background-image: url('/images/pnm-console/painted-controls-v1/icon-saved.png'); }
-.pnc-icon--share { background-image: url('/images/pnm-console/painted-controls-v1/icon-share.png'); }
-.pnc-icon--phone { background-image: url('/images/pnm-console/painted-controls-v1/icon-phone.png'); }
-.pnc-icon--globe { background-image: url('/images/pnm-console/painted-controls-v1/icon-globe.png'); }
-.pnc-icon--directions { background-image: url('/images/pnm-console/painted-controls-v1/icon-directions.png'); }
-.pnc-icon--calendar { background-image: url('/images/pnm-console/painted-controls-v1/icon-calendar.png'); }
-.pnc-icon--home { background-image: url('/images/pnm-console/painted-controls-v1/icon-home.png'); }
-.pnc-icon--menu { background-image: url('/images/pnm-console/painted-controls-v1/icon-menu.png'); }
-.pnc-icon--edit { background-image: url('/images/pnm-console/painted-controls-v1/icon-edit.png'); }
-.pnc-icon--event-ticket { background-image: url('/images/pnm-console/painted-controls-v1/icon-event-ticket.png'); }
-.pnc-icon--live-games { background-image: url('/images/pnm-console/painted-controls-v1/icon-live-games.png'); }
-.pnc-icon--roadtrip { background-image: url('/images/pnm-console/painted-controls-v1/icon-roadtrip.png'); }
-.pnc-icon--trophy { background-image: url('/images/pnm-console/painted-controls-v1/icon-trophy.png'); }
-.pnc-icon--alert { background-image: url('/images/pnm-console/painted-controls-v1/icon-alert.png'); }
-.pnc-icon--filter { background-image: url('/images/pnm-console/painted-controls-v1/icon-filter.png'); }
-.pnc-icon--community { background-image: url('/images/pnm-console/painted-controls-v1/icon-community.png'); }
-.pnc-icon--info { background-image: url('/images/pnm-console/painted-controls-v1/icon-info.png'); }
-.pnc-icon--review { background-image: url('/images/pnm-console/painted-controls-v1/icon-review.png'); }
-.pnc-icon--more { background-image: url('/images/pnm-console/painted-controls-v1/icon-more.png'); }
+.pnc-icon--search { background-image: url('/images/pnm-console/painted-controls-v1/icon-search.webp'); }
+.pnc-icon--location { background-image: url('/images/pnm-console/painted-controls-v1/icon-location.webp'); }
+.pnc-icon--fullscreen { background-image: url('/images/pnm-console/painted-controls-v1/icon-fullscreen.webp'); }
+.pnc-icon--back { background-image: url('/images/pnm-console/painted-controls-v1/icon-back.webp'); }
+.pnc-icon--close { background-image: url('/images/pnm-console/painted-controls-v1/icon-close.webp'); }
+.pnc-icon--saved { background-image: url('/images/pnm-console/painted-controls-v1/icon-saved.webp'); }
+.pnc-icon--share { background-image: url('/images/pnm-console/painted-controls-v1/icon-share.webp'); }
+.pnc-icon--phone { background-image: url('/images/pnm-console/painted-controls-v1/icon-phone.webp'); }
+.pnc-icon--globe { background-image: url('/images/pnm-console/painted-controls-v1/icon-globe.webp'); }
+.pnc-icon--directions { background-image: url('/images/pnm-console/painted-controls-v1/icon-directions.webp'); }
+.pnc-icon--calendar { background-image: url('/images/pnm-console/painted-controls-v1/icon-calendar.webp'); }
+.pnc-icon--home { background-image: url('/images/pnm-console/painted-controls-v1/icon-home.webp'); }
+.pnc-icon--menu { background-image: url('/images/pnm-console/painted-controls-v1/icon-menu.webp'); }
+.pnc-icon--edit { background-image: url('/images/pnm-console/painted-controls-v1/icon-edit.webp'); }
+.pnc-icon--event-ticket { background-image: url('/images/pnm-console/painted-controls-v1/icon-event-ticket.webp'); }
+.pnc-icon--live-games { background-image: url('/images/pnm-console/painted-controls-v1/icon-live-games.webp'); }
+.pnc-icon--roadtrip { background-image: url('/images/pnm-console/painted-controls-v1/icon-roadtrip.webp'); }
+.pnc-icon--trophy { background-image: url('/images/pnm-console/painted-controls-v1/icon-trophy.webp'); }
+.pnc-icon--alert { background-image: url('/images/pnm-console/painted-controls-v1/icon-alert.webp'); }
+.pnc-icon--filter { background-image: url('/images/pnm-console/painted-controls-v1/icon-filter.webp'); }
+.pnc-icon--community { background-image: url('/images/pnm-console/painted-controls-v1/icon-community.webp'); }
+.pnc-icon--info { background-image: url('/images/pnm-console/painted-controls-v1/icon-info.webp'); }
+.pnc-icon--review { background-image: url('/images/pnm-console/painted-controls-v1/icon-review.webp'); }
+.pnc-icon--more { background-image: url('/images/pnm-console/painted-controls-v1/icon-more.webp'); }
 
 /* Compact result-panel chassis: three discrete, native-ratio raster slices. */
 .pnc-panel {

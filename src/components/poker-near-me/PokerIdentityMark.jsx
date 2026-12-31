@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 
 export default function PokerIdentityMark({
   src,
@@ -10,7 +11,7 @@ export default function PokerIdentityMark({
   priority = false,
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const safeSrc = safeImageUrl(src) || '';
+  const safeSrc = safeImageUrl(roomLogo(src, size > 44 ? 256 : 128)) || '';
   const showImage = Boolean(safeSrc) && !imageFailed;
 
   if (!showImage) return null;

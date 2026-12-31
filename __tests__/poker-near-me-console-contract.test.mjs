@@ -47,11 +47,12 @@ test('painted console masters retain exact native geometry and immutable hashes'
   assert.deepEqual([plates.width, plates.height], [1000, 277]);
 });
 
-// The runtime icon folder; PNM_ICON_DIR points the pictogram test at another
+// The full-size icons. The pages load small .webp copies of these from
+// public/images/pnm-console/painted-controls-v1/. PNM_ICON_DIR points the pictogram test at another
 // copy (for example the pre-2026-09-21 fixed-cell crops, which must fail it).
 const ICON_DIR = process.env.PNM_ICON_DIR
   ? resolve(process.env.PNM_ICON_DIR)
-  : fileURLToPath(new URL('public/images/pnm-console/painted-controls-v1/', root));
+  : fileURLToPath(new URL('docs/art/pnm-painted-icons/', root));
 
 // A minimal PNG decoder: 8-bit, non-interlaced, gray+alpha (4) or RGBA (6),
 // scanline filters 0-4. It returns the alpha plane and Rec. 601 luma.
@@ -275,7 +276,7 @@ test('console components keep master slices separate and live values in DOM zone
   assert.doesNotMatch(css, /aspect-ratio:\s*1000 \/ (?:348|72|277)/, 'no slice keeps the painted master geometry');
   assert.match(css, /\.pnc\[data-pnm-console='painted-chassis-v1'\] \{[^}]*chrome-readout\.webp/);
   // Artwork stays: every pictogram is still a painted icon holder.
-  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/pnm-console\/painted-controls-v1\/icon-search\.png'\); \}/);
+  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/pnm-console\/painted-controls-v1\/icon-search\.webp'\); \}/);
 });
 
 test('final Poker Near Me console layers load after legacy visual compatibility layers', () => {
@@ -309,7 +310,7 @@ test('Poker Near Me hamburger drawer uses complete painted controls without gene
   assert.match(menu, /data-pnm-console=.*painted-command-drawer-v1/);
   assert.match(menu, /sp-command-item-icon--\$\{pokerNearMeCommandIcon/);
   assert.doesNotMatch(menu, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
-  for (const asset of ['icon-menu.png', 'icon-edit.png', 'icon-close.png', 'chrome-row.webp', 'chrome-active-v2.webp']) {
+  for (const asset of ['icon-menu.webp', 'icon-edit.webp', 'icon-close.webp', 'chrome-row.webp', 'chrome-active-v2.webp']) {
     assert.match(css, new RegExp(asset.replace('.', '\\.')));
   }
   assert.match(css, /min-height:\s*44px/);

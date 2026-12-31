@@ -1,3 +1,4 @@
+import { roomLogo } from '../../lib/poker-near-me/roomLogo.mjs';
 import { localRows, cashRoomSearch, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchShared } from '../../lib/poker-near-me/sharedGet';
@@ -920,7 +921,7 @@ function LiveGamesFeed({
                             {/* Venue Logo — 54px premium */}
                             {v.logoUrl ? (
                                 <img 
-                                    src={v.logoUrl} alt="" loading="lazy"
+                                    src={roomLogo(v.logoUrl, 256)} alt="" loading="lazy"
                                     style={{ width: 54, height: 54, borderRadius: 10, objectFit: 'contain', flexShrink: 0, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.9)', padding: 4 }}
                                     onError={(e) => {
                                         const fallback = getVenueLogoFallback(v);
