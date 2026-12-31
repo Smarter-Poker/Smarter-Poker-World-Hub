@@ -71,6 +71,18 @@ export async function staffOperation(db, actor, method, input) {
     link: 'https://smarter.poker/hub/poker-near-me/claim-venue?organizer=' + data.id + '#proof=' + input.code });
 }
 
+// Before sign-in the private proof may show its own listing. It grants nothing.
+export async function organizerPreview(db, input) {
+  const hash = digest(input?.proof);
+  if (!uuid(input?.id) || !hash) return invalid();
+  const { data, error } = await db.rpc('organizer_invite_preview', { p_id: input.id, p_hash: hash });
+  if (error) return failure(error);
+  if (!data) return fail(403, 'This invitation was already used, replaced or has expired.');
+  if (data.id !== input.id || !kinds.has(data.kind) || !data.listing || !data.email) return unavailable();
+  const { id, kind, listing, expiresAt, email } = data;
+  return ok({ id, kind, listing, status: 'pending', expiresAt, email });
+}
+
 export async function organizerOperation(db, userId, input) {
   if (!uuid(userId)) return fail(401, 'Sign in to continue.');
   if (!uuid(input?.id) || !['preview', 'accept'].includes(input?.action)) return invalid();
