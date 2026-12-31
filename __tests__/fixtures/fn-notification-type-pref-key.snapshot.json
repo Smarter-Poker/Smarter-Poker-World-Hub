@@ -1,5 +1,5 @@
 {
-  "source": "Smarter-Software-PIQ/Smarter-Poker-Club-Arena supabase/migrations/20261231084438_home_game_review_and_hosting_alerts_obey_their_switches.sql, public.fn_notification_type_pref_key VALUES list",
+  "source": "Smarter-Software-PIQ/Smarter-Poker-Club-Arena supabase/migrations/20261231194241 (favorite tournament reminders), public.fn_notification_type_pref_key VALUES list",
   "captured": "2026-12-31",
   "map": {
     "academy_reminder": "academy_reminder",
@@ -161,6 +161,10 @@
     "time_bank_active": "seat_open",
     "tournament_blinding_off": "tournament_starting",
     "tournament_cash": "tournament_starting",
+    "tournament_favorite": "tournament_favorite",
+    "tournament_favorite_3m": "tournament_favorite",
+    "tournament_favorite_changed": "tournament_favorite",
+    "tournament_favorite_registered_3m": "tournament_starting",
     "tournament_reminder_15m": "tournament_starting",
     "tournament_reminder_2m": "tournament_starting",
     "tournament_resumed": "tournament_starting",

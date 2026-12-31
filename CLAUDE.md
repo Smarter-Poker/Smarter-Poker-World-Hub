@@ -1182,6 +1182,11 @@ GitHub's environment to execute:
   Read only. Pinned by `__tests__/the-app-is-compared-with-the-live-schema.law.test.mjs`.
   A fourth job, `player-actions` (2026-12-26), does what players save as two test
   players and only between them, then undoes it (issue label `player-actions-live`).
+  A fifth job, `favorite-reminders` (2026-12-31), reads the last two days of Club Arena's
+  `fn_tournament_favorite_reminder_report` and fails when reminders are stuck, failed or
+  were queued late (issue label `favorite-reminders-live`). Read only; a missing function
+  or an unreachable database is could-not-tell (exit 3), never a pass. Pinned by
+  `__tests__/favorite-reminders-live-check.law.test.mjs`.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the

@@ -36,7 +36,7 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // ---------------------------------------------------------------------------
 
 // Pinned against a checked-in snapshot of public.fn_notification_type_pref_key
-// (Club Arena migration 20261218015640). Not a live query: CI has no database
+// (Club Arena migration 20261231194241). Not a live query: CI has no database
 // identity for this suite. When Club Arena changes the function, refresh the
 // snapshot from its migration in the same PR that changes this map.
 const SNAPSHOT = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json')).map;
@@ -58,12 +58,6 @@ const KNOWN_WORLD_HUB_ONLY = {
     // 2026-12-25: the sender itself never writes to a player who switched it off.
     micro_task_reminder: 'micro_task_reminder',
     micro_task_big_offer: 'micro_task_big_offer',
-    // 2026-12-31: push only. The favorite reminders are queued straight into
-    // push_outbox and write no notifications row, so the database trigger never
-    // sees these types; the push gate reads this repository's map.
-    tournament_favorite: 'tournament_favorite',
-    tournament_favorite_3m: 'tournament_favorite',
-    tournament_favorite_registered_3m: 'tournament_starting',
     // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
     lead_sms_reply: 'system',
 };

@@ -377,6 +377,8 @@ const EVENT_ALIASES = {
     // WAITS_OVERNIGHT_TYPES: a player who starred a late event asked for it.
     tournament_favorite_registered_3m: 'tournament_starting',
     tournament_favorite_3m: 'tournament_favorite',
+    // A starred event was cancelled or moved: the same switch as the reminder.
+    tournament_favorite_changed: 'tournament_favorite',
     ticket_received: 'bonus',
     diamond_spin_settlement: 'cashier',
     chip_request: 'cashier',
