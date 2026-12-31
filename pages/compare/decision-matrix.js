@@ -118,7 +118,7 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/hub/commander',
     selectionCriteria: 'Zero Proprietary Hardware Lock-In, Two-Way Player SMS Seat Alerts, And Smart-TV Broadcast Clocks',
     quantitativeJustification:
-      'Runs On Standard iPads, Android Tablets, And Smart TVs At Published Monthly Plans (Home Game $29, Charity $199, Club $299; First Month $1).',
+      'Runs On Standard iPads, Android Tablets, And Smart TVs At Published Prices (Home Games Free; Charity $199 And Club $299 A Month, First Month $1).',
     runnerUp: runner(pokeratlas, 'roomPrice', 'roomSize'),
   },
   {

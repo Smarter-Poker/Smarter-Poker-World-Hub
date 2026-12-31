@@ -9521,8 +9521,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const payload = {
         product: 'Smarter.Poker Home Games & Club Commander Home Game Software',
         pricing: {
-          directoryListing: 'Free For Players; Hosts Pay $1 A Month For 3 Months, Then $29 A Month (Zero Rake, Zero Money Handling)',
-          clubCommanderPlans: 'Home Game $29, Charity $199, Club $299 A Month; First Month $1 (Home Game $1 A Month For 3 Months). Free For Players.',
+          directoryListing: 'Free For Hosts And Players (Zero Rake, Zero Money Handling)',
+          clubCommanderPlans: 'Home Game Free; Charity $199, Club $299 A Month, First Month $1. Free For Players.',
         },
         urls: {
           directory: `${base}/hub/home-games`,

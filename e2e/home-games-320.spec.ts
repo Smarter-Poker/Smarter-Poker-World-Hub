@@ -322,6 +322,18 @@ test('a game name typed before the page finishes loading is kept', async ({ brow
   await expect(page.getByText('Step 2 Of 6 · Describe', { exact: true })).toBeVisible();
 });
 
+test('a visitor with no account is asked for a free one before the form, and comes back to it', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/commander/home-games/create?city=Austin');
+  const back = encodeURIComponent('/hub/commander/home-games/create?city=Austin');
+  for (const [name, path] of [['Create Free Account', 'signup'], ['Sign In', 'login']]) {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await usable(link, name);
+    await expect(link).toHaveAttribute('href', `/auth/${path}?redirect=${back}`);
+  }
+  await expect(page.getByPlaceholder('Friday Night Poker Club')).toHaveCount(0);
+  await noSidewaysScroll(page, 'the free account step');
+});
+
 test('signing in keeps what the host typed, and signing out clears it', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
   const name = page.getByPlaceholder('Friday Night Poker Club');

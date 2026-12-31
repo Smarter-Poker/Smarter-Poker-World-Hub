@@ -57,6 +57,7 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
+import HostAccountFirst from '../../../../src/components/home-games/HostAccountFirst';
 import { hostPrefill } from '../../../../src/lib/home-games/localInterest.mjs';
 import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
@@ -96,6 +97,7 @@ export default function CreateHomeGamePage() {
   // The form starts over only when a signed-in account leaves. Learning who
   // the host is (nobody yet, then an account) keeps what they already typed.
   const [{owner,form},setSession]=useState(FIRST_SESSION);
+  const [checked,setChecked]=useState(false);
   useEffect(()=>{
     let active=true;
     let subscription;
@@ -106,7 +108,7 @@ export default function CreateHomeGamePage() {
     window.addEventListener('pageshow',sync);
     import('../../../../src/lib/supabase').then(({supabase})=>{
       if (!active) return;
-      subscription=supabase.auth.onAuthStateChange((_event,session)=>setOwner(session?.user?.id || null)).data.subscription;
+      subscription=supabase.auth.onAuthStateChange((_event,session)=>{setOwner(session?.user?.id || null);setChecked(true);}).data.subscription;
     }).catch(()=>{if (active) setOwner(null);});
     return ()=>{
       active=false;
@@ -115,6 +117,10 @@ export default function CreateHomeGamePage() {
       window.removeEventListener('pageshow',sync);
     };
   },[]);
+  // A visitor with no account would fill in every step and only then learn the
+  // form cannot be sent, so they get their free account first and come back here.
+  // Signing out part way (form > 0) keeps the form: they already have an account.
+  if (checked && !owner && !form) return <HostAccountFirst/>;
   return <SetupWizard key={form} owner={owner}/>;
 }
 
@@ -189,18 +195,6 @@ function SetupWizard({owner}) {
           setExistingGroupCount(0); // fall back to "new host" copy on error
         } else {
           setExistingGroupCount(count || 0);
-          // Listing a game is the Home Game plan, so every way to this page asks
-          // what the Host button asks. Only a confirmed no moves anybody: a
-          // failed check never turns a paying host away.
-          if (!count) {
-            const { getFreshAccessToken } = await import('../../../../src/lib/authUtils');
-            const { checkCommanderAccess, homeGameSignupPath } = await import('../../../../src/lib/home-games/signupIntent.mjs');
-            const { resolveCommanderHref } = await import('../../../../src/lib/commander/openClubCommander');
-            const token = await getFreshAccessToken();
-            const allowed = token ? await checkCommanderAccess(token) : null;
-            if (!cancelled && allowed === false)
-              window.location.replace(resolveCommanderHref(homeGameSignupPath(window.location.pathname + window.location.search)));
-          }
         }
       } catch (ex) {
         if (!cancelled) {
@@ -942,7 +936,7 @@ function SetupWizard({owner}) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="font-semibold text-white">
-                      Your Club Commander Home Games Host Account Is Active
+                      Listing Your Home Game Is Free
                     </h2>
                     {(() => {
                       const from = router?.query?.from;
@@ -964,9 +958,8 @@ function SetupWizard({owner}) {
                     })()}
                   </div>
                   <p className="text-sm text-[#A9BDD1] mt-1">
-                    Signup Complete. Let's Create Your First Home Game - These {WIZARD_STEPS.length} Steps Cover
-                    Your Group Details, Location, And Schedule. The Same Flow No Matter Where You
-                    Started.
+                    No Plan And No Card. These {WIZARD_STEPS.length} Steps Cover
+                    Your Group Details, Location, And Schedule.
                   </p>
                 </div>
               </div>

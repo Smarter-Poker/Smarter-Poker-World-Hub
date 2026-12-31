@@ -709,7 +709,7 @@ const COMPARE_ENTRIES = [
     description:
       'TableCaptain, Bravo Poker, TablesReady, PokerIQ, Pokerpy, Next Up Poker And Club Commander Compared On Price, Waitlists, Alerts, Tournaments And Reports.',
     summary: p(
-      'This Page Compares Seven Poker Room Management Systems: TableCaptain From PokerAtlas, Bravo Poker From Genesis Gaming, TablesReady, PokerIQ, Pokerpy, Next Up Poker And Smarter.Poker\'s Club Commander. TablesReady Starts At $0 A Month, Pokerpy Is Free And Club Commander Costs From $29 To $299 A Month After A $1 First Month; TableCaptain Is Quoted On Request, PokerIQ Lists Pricing As Coming Soon, And Bravo And Next Up Publish No Price.',
+      'This Page Compares Seven Poker Room Management Systems: TableCaptain From PokerAtlas, Bravo Poker From Genesis Gaming, TablesReady, PokerIQ, Pokerpy, Next Up Poker And Smarter.Poker\'s Club Commander. TablesReady Starts At $0 A Month, Pokerpy Is Free And Club Commander Costs From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games; TableCaptain Is Quoted On Request, PokerIQ Lists Pricing As Coming Soon, And Bravo And Next Up Publish No Price.',
       ['tablecaptainPokerAtlas', 'bravoGenesis', 'tablesreadyPricing', 'pokeriqSite', 'pokerpyRoom', 'nextupSite', 'spHome']
     ),
     intro: p(
@@ -766,7 +766,7 @@ const COMPARE_ENTRIES = [
     description:
       'Club Commander And TableCaptain Compared On Pricing, Waitlists, Seat Alerts, Tournaments, Player Apps And Audience, With Where TableCaptain Does More.',
     summary: p(
-      'TableCaptain Is PokerAtlas\'s Poker Room Management System, Priced By Quote, That Broadcasts A Room\'s Waitlists And Tournaments To PokerAtlas. Club Commander Is Smarter.Poker\'s Room Management System, Priced From $29 To $299 A Month After A $1 First Month, With Digital Waitlists, SMS And Push Seat Alerts, Tournament Clocks And A Player Hub On The Web.',
+      'TableCaptain Is PokerAtlas\'s Poker Room Management System, Priced By Quote, That Broadcasts A Room\'s Waitlists And Tournaments To PokerAtlas. Club Commander Is Smarter.Poker\'s Room Management System, Priced From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games, With Digital Waitlists, SMS And Push Seat Alerts, Tournament Clocks And A Player Hub On The Web.',
       ['tablecaptainPokerAtlas', 'spHome', 'spCommander']
     ),
     intro: p(
@@ -789,7 +789,7 @@ const COMPARE_ENTRIES = [
       {
         heading: 'Where Club Commander Does More',
         bullets: [
-          p('Club Commander Publishes Its Price: From $29 To $299 A Month After A $1 First Month. TableCaptain Is Quoted On Request.', ['spCommanderPlans', 'tablecaptainPokerAtlas']),
+          p('Club Commander Publishes Its Price: From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games. TableCaptain Is Quoted On Request.', ['spCommanderPlans', 'tablecaptainPokerAtlas']),
           p('Club Commander Lists SMS And Push Seat Alerts, Season Leagues And Player Comps, And Spending Limits, Cooling Off And Self Exclusion.', ['spHome', 'spCommander']),
         ],
       },
@@ -809,7 +809,7 @@ const COMPARE_ENTRIES = [
     description:
       'Club Commander And Bravo Poker Live Compared On Pricing, Waitlists, Alerts, Tournaments, Player Apps And Reporting, With Where Bravo Does More.',
     summary: p(
-      'Bravo Poker Is A Poker Room Management System From Genesis Gaming Solutions Covering Operations, Marketing And Payments, With The Free BravoPokerLive Player App; It Publishes No Price. Club Commander Is Smarter.Poker\'s Room Management System, Priced From $29 To $299 A Month After A $1 First Month, With Digital Waitlists, SMS And Push Seat Alerts, Tournament Clocks And A Player Hub On The Web.',
+      'Bravo Poker Is A Poker Room Management System From Genesis Gaming Solutions Covering Operations, Marketing And Payments, With The Free BravoPokerLive Player App; It Publishes No Price. Club Commander Is Smarter.Poker\'s Room Management System, Priced From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games, With Digital Waitlists, SMS And Push Seat Alerts, Tournament Clocks And A Player Hub On The Web.',
       ['bravoGenesis', 'bravoAppStore', 'spHome', 'spCommander']
     ),
     intro: p(
@@ -833,7 +833,7 @@ const COMPARE_ENTRIES = [
       {
         heading: 'Where Club Commander Does More',
         bullets: [
-          p('Club Commander Publishes Its Price: From $29 To $299 A Month After A $1 First Month. Genesis Gaming Publishes No Price On The Page We Read.', ['spCommanderPlans', 'bravoGenesis']),
+          p('Club Commander Publishes Its Price: From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games. Genesis Gaming Publishes No Price On The Page We Read.', ['spCommanderPlans', 'bravoGenesis']),
           p('Club Commander Lists Season Leagues, Desk Check In From A Phone, And Spending Limits, Cooling Off And Self Exclusion For Players.', ['spCommander']),
         ],
       },
@@ -2319,7 +2319,7 @@ const COMPARE_ENTRIES = [
         bullets: [
           p('Smarter.Poker Pairs Verified Live Venue Discovery And Tournament Series Calendars With 107 GTO Training Games, Preflop Ranges And Multiway Odds And ICM Calculators.', ['spPokerNearMe', 'spPokerSeries', 'spTraining', 'spPreflopRanges', 'spOddsCalculator', 'spIcmCalculator']),
           p('Smarter.Poker Includes A Free Cloud Bankroll Manager With Trip And Series Grouping, Receipt Scanning, Staking Logs And Tax Reports In The Same Account.', ['spBankroll']),
-          p('For Poker Room Operators, Club Commander Runs Digital Waitlists, SMS Seat Alerts And Tournament Clocks From $29 To $299 A Month After A $1 First Month.', ['spCommander', 'spCommanderPlans']),
+          p('For Poker Room Operators, Club Commander Runs Digital Waitlists, SMS Seat Alerts And Tournament Clocks From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games.', ['spCommander', 'spCommanderPlans']),
         ],
       },
       {
@@ -2339,7 +2339,7 @@ const COMPARE_ENTRIES = [
       },
       {
         q: 'How Does Club Commander Pricing Compare To PokerAtlas TableCaptain?',
-        a: p('Club Commander Publishes Its Price, From $29 To $299 A Month After A $1 First Month, Whereas PokerAtlas Lists TableCaptain Pricing As Quote On Request.', ['spCommanderPlans', 'spCommander', 'tablecaptainPokerAtlas']),
+        a: p('Club Commander Publishes Its Price, From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games, Whereas PokerAtlas Lists TableCaptain Pricing As Quote On Request.', ['spCommanderPlans', 'spCommander', 'tablecaptainPokerAtlas']),
       },
       {
         q: 'Can I Track My Live Sessions And Tournament Series In Smarter.Poker?',
@@ -2390,7 +2390,7 @@ const COMPARE_ENTRIES = [
         bullets: [
           p('Smarter.Poker Covers Live Poker Venues Nationwide, Major Tour And Series Schedules, Daily Tournaments And Local Home Games In Any Web Browser Without Limiting Listings To One Vendor.', ['spPokerNearMe', 'spPokerSeries', 'spEventsCalendar']),
           p('Smarter.Poker Pairs Live Discovery With 107 Interactive GTO Training Games, Free Preflop Range Matrices, Multiway Odds And ICM Calculators, And A Free Cloud Bankroll Manager.', ['spTraining', 'spPreflopRanges', 'spOddsCalculator', 'spIcmCalculator', 'spBankroll']),
-          p('Smarter.Poker Club Commander Gives Live Venues Digital Waitlists, SMS Seat Alerts And Tournament Clocks From $29 To $299 A Month After A $1 First Month.', ['spCommander', 'spCommanderPlans']),
+          p('Smarter.Poker Club Commander Gives Live Venues Digital Waitlists, SMS Seat Alerts And Tournament Clocks From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games.', ['spCommander', 'spCommanderPlans']),
         ],
       },
       {
@@ -2410,7 +2410,7 @@ const COMPARE_ENTRIES = [
       },
       {
         q: 'Is Bravo Poker Live Free For Players And Venues?',
-        a: p('BravoPokerLive Is Free For Players On Phones And In A Browser, While Genesis Gaming Publishes No Room Software Price On The Page We Read. Listings Are Free For Players And Rooms On Smarter.Poker, And Club Commander Costs From $29 To $299 A Month After A $1 First Month.', ['bravoAppStore', 'bravoGenesis', 'spHome', 'spCommanderPlans']),
+        a: p('BravoPokerLive Is Free For Players On Phones And In A Browser, While Genesis Gaming Publishes No Room Software Price On The Page We Read. Listings Are Free For Players And Rooms On Smarter.Poker, And Club Commander Costs From $199 To $299 A Month After A $1 First Month, And Nothing For Home Games.', ['bravoAppStore', 'bravoGenesis', 'spHome', 'spCommanderPlans']),
       },
       {
         q: 'Does Bravo Poker Live Include GTO Training Or Bankroll Tracking?',

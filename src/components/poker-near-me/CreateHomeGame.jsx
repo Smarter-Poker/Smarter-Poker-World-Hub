@@ -12,21 +12,15 @@
  * social_pages row via trg_autocreate_home_group_social_page.
  *
  * IMPORTANT: This component must NEVER insert into poker_venues with
- * venue_type='home_game', and must NEVER call /api/commander/home-games/groups
- * directly. The DB-level `ck_poker_venues_not_home_game` check constraint
- * will reject the former; the latter bypasses Club Commander activation
- * and is inconsistent with the rest of the system. Route users through
- * the wizard — that is the canonical path.
+ * venue_type='home_game' (ck_poker_venues_not_home_game refuses it) and must
+ * NEVER call /api/commander/home-games/groups directly. It opens the listing
+ * form, which is free and needs only a player account.
  */
-import React, { useRef, useState } from 'react';
-import { useRouter } from 'next/router';
-import { getAuthUser, getAccessToken } from '../../lib/authUtils';
-import { resolveCommanderHref } from '../../lib/commander/openClubCommander';
+import React from 'react';
+import Link from 'next/link';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../../lib/home-games/signupIntent.mjs';
+import { HOME_GAME_CREATE, HOME_GAME_OFFER } from '../../lib/home-games/signupIntent.mjs';
 import styles from './PokerNearMeHomeGameConsole.module.css';
-
-const WIZARD_PATH = '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate';
 
 const HOME_GAME_BENEFITS = [
   { icon: 'calendar', text: 'Set Your Schedule, One-Off Or Recurring' },
@@ -36,35 +30,6 @@ const HOME_GAME_BENEFITS = [
 ];
 
 export default function CreateHomeGame({ onCancel }) {
-  const router = useRouter();
-  const [checking, setChecking] = useState(false);
-
-  const [error,setError]=useState('');
-  const inFlight=useRef(false);
-  const handleStart = async () => {
-    if(inFlight.current) return;
-    inFlight.current=true;
-    setChecking(true);
-    setError('');
-    try {
-      const user=getAuthUser();
-      const token=getAccessToken();
-      if (!!user !== !!token) throw Error();
-      const access=await checkCommanderAccess(token);
-      if(access===null || token!==getAccessToken() || user?.id!==getAuthUser()?.id) throw Error();
-      if(access) {
-        await router.push('/hub/commander/home-games/create');
-        return;
-      }
-      window.location.href = resolveCommanderHref(WIZARD_PATH);
-    } catch {
-      setError('Could Not Verify Host Access. Check Your Sign-In And Try Again.');
-    } finally {
-      inFlight.current=false;
-      setChecking(false);
-    }
-  };
-
   return (
     <section
       className={`pnm-create-home-game-cta ${styles.createHomeGame}`}
@@ -77,7 +42,7 @@ export default function CreateHomeGame({ onCancel }) {
           List Your Home Game On Poker Near Me
         </h3>
         <p className={`hg-cta-subtitle ${styles.copy}`}>
-          Listing Your Game Needs A Club Commander Home Game Plan. Players Join Free.
+          Listing, Hosting And Joining A Home Game Are Free.
           <strong className={styles.hostOffer}>{HOME_GAME_OFFER}</strong>
         </p>
 
@@ -90,21 +55,15 @@ export default function CreateHomeGame({ onCancel }) {
           ))}
         </ul>
 
-        {error && <p role="alert">{error}</p>}
-        <div className={`hg-cta-actions ${styles.actionGroup}`} aria-busy={checking}>
-          <button
-            type="button"
-            onClick={handleStart}
-            disabled={checking}
-            className={`hg-cta-primary ${styles.paintedAction} ${styles.paintedActionPrimary}`}
-          >
-            <span aria-live="polite">{checking ? 'Checking Status' : 'Check Hosting Options'}</span>
-          </button>
+        <div className={`hg-cta-actions ${styles.actionGroup}`}>
+          <Link href={HOME_GAME_CREATE + '?from=poker_near_me'} prefetch={false}
+            className={`hg-cta-primary ${styles.paintedAction} ${styles.paintedActionPrimary}`}>
+            List Your Home Game
+          </Link>
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              disabled={checking}
               className={`hg-cta-secondary ${styles.paintedAction}`}
             >
               Maybe Later
@@ -113,7 +72,7 @@ export default function CreateHomeGame({ onCancel }) {
         </div>
 
         <p className={`hg-cta-fineprint ${styles.finePrint}`}>
-          Existing Hosts Can Continue With Their Current Account.
+          You Only Need A Free Player Account.
         </p>
       </div>
     </section>
