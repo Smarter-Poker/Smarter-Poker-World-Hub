@@ -16,7 +16,22 @@ import {
   STATE_CHARITY_GUIDES,
   getStateCharityGuide,
 } from '../../../lib/growth/stateCharityGuides.mjs';
+import {
+  convertImportedLevelsToClockBlinds,
+  parseTournamentStructureText,
+} from '../../../lib/growth/structureSheetImporter.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
+
+const SAMPLE_CHARITY_FLYER_TEXT = [
+  '$150 Buy-In - $25,000 Guaranteed',
+  '20,000 Starting Chips',
+  'Level 1: 100/200 (200) 20m',
+  'Level 2: 200/400 (400) 20m',
+  'Level 3: 300/600 (600) 20m',
+  'Break 15 min',
+  'Level 4: 500/1000 (1000) 20m',
+  '1st 50%, 2nd 30%, 3rd 20%',
+].join('\n');
 
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
@@ -98,6 +113,9 @@ export default function StartCharityPokerPage() {
   const [partnerCode, setPartnerCode] = useState('');
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
+  const [flyerImporterOpen, setFlyerImporterOpen] = useState(false);
+  const [flyerRawText, setFlyerRawText] = useState('');
+  const [importedStructureMeta, setImportedStructureMeta] = useState(null);
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -370,6 +388,51 @@ export default function StartCharityPokerPage() {
       ? hydratedBlindLevels
       : plan.blindLevels;
 
+  const parsedFlyerStructure = useMemo(
+    () => parseTournamentStructureText(flyerRawText),
+    [flyerRawText]
+  );
+
+  const handleApplyFlyerStructure = () => {
+    const clockLevels = convertImportedLevelsToClockBlinds(parsedFlyerStructure);
+    if (clockLevels.length === 0) return;
+    setHydratedBlindLevels(clockLevels);
+    setCurrentLevelIdx(0);
+    setSecondsLeft((clockLevels[0]?.minutes || parsedFlyerStructure.defaultLevelMinutes || 20) * 60);
+    if (parsedFlyerStructure.buyInDollars) {
+      setBuyIn(Math.min(5000, Math.max(20, Math.round(parsedFlyerStructure.buyInDollars))));
+    }
+    setImportedStructureMeta({
+      summaryLabel: parsedFlyerStructure.summaryLabel,
+      buyInDollars: parsedFlyerStructure.buyInDollars,
+      guaranteeDollars: parsedFlyerStructure.guaranteeDollars,
+      startingChips: parsedFlyerStructure.startingChips,
+      payoutPercentages: parsedFlyerStructure.payoutPercentages,
+      parsedLevelCount: parsedFlyerStructure.parsedLevelCount,
+    });
+    if (step1Done && tableCode && captureToken) {
+      fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          captureToken,
+          tableCode,
+          code: tableCode,
+          vertical: 'charities',
+          eventTitle: eventTitle.trim() || organizationName.trim() || 'Charity Poker Fundraiser',
+          currentLevel: 1,
+          current_level: 1,
+          remainingSeconds: (clockLevels[0]?.minutes || 20) * 60,
+          remaining_seconds: (clockLevels[0]?.minutes || 20) * 60,
+          isPaused: !clockRunning,
+          is_paused: !clockRunning,
+          blindStructure: clockLevels,
+          blind_structure: clockLevels,
+        }),
+      }).catch(() => {});
+    }
+  };
+
   // Local-only 1-second projector timer (zero network calls)
   useEffect(() => {
     if (!clockRunning) return undefined;
@@ -582,6 +645,7 @@ export default function StartCharityPokerPage() {
             durationHours,
             cobrandVendorName: cobrandVendorName || null,
             blindLevels: activeBlindLevels,
+            importedStructure: importedStructureMeta || null,
             requestVendorRfp,
             rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
             rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
@@ -614,7 +678,7 @@ export default function StartCharityPokerPage() {
         }
       }
       setCurrentLevelIdx(0);
-      setSecondsLeft((plan.blindLevels[0]?.minutes || 20) * 60);
+      setSecondsLeft((activeBlindLevels[0]?.minutes || 20) * 60);
       setStep1Done(true);
     } catch {
       setStep1Error(
@@ -1633,6 +1697,199 @@ export default function StartCharityPokerPage() {
                     style={{ width: '100%', minHeight: '48px', accentColor: '#00d4ff', cursor: 'pointer' }}
                   />
                 </div>
+              </div>
+
+              {/* INSTANT FLYER / BLIND SHEET IMPORTER (15-SEC AUTO-SETUP) */}
+              <div
+                data-testid="structure-flyer-importer-panel"
+                style={{
+                  marginTop: '18px',
+                  background: '#070b14',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      Instant Gala Structure Importer
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
+                      Paste Flyer Or Blind Sheet (15-Sec Auto-Setup)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-flyer-importer-btn"
+                    aria-expanded={flyerImporterOpen}
+                    onClick={() => setFlyerImporterOpen((v) => !v)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: flyerImporterOpen ? '#1d4ed8' : '#0c192e',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {flyerImporterOpen ? 'Hide Importer' : 'Open Flyer Importer'}
+                  </button>
+                </div>
+
+                {importedStructureMeta ? (
+                  <div
+                    role="status"
+                    data-testid="imported-structure-active-badge"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1px solid #10b981',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      color: '#34d399',
+                    }}
+                  >
+                    <span>{`Custom Structure Active: ${importedStructureMeta.summaryLabel}`}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHydratedBlindLevels(null);
+                        setImportedStructureMeta(null);
+                      }}
+                      style={{
+                        minHeight: '30px',
+                        padding: '0 10px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(148, 184, 224, 0.35)',
+                        background: '#070b14',
+                        color: '#cbd5e1',
+                        fontWeight: 700,
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                ) : null}
+
+                {flyerImporterOpen ? (
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                        Paste Any Charity Gala Flyer, TD Blind Sheet, Or CSV Schedule
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="load-sample-flyer-btn"
+                        onClick={() => setFlyerRawText(SAMPLE_CHARITY_FLYER_TEXT)}
+                        style={{
+                          minHeight: '32px',
+                          padding: '0 10px',
+                          borderRadius: '7px',
+                          border: '1px solid rgba(16, 185, 129, 0.45)',
+                          background: 'rgba(16, 185, 129, 0.14)',
+                          color: '#34d399',
+                          fontWeight: 800,
+                          fontSize: '12px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Load Sample Flyer
+                      </button>
+                    </div>
+
+                    <textarea
+                      rows={5}
+                      data-testid="flyer-importer-textarea"
+                      value={flyerRawText}
+                      onChange={(e) => setFlyerRawText(e.target.value)}
+                      placeholder={'$150 Buy-In\nLevel 1: 100/200 (200) 20m\n200 / 400 - 15 min\nBreak 10 min\n1st 50%, 2nd 30%, 3rd 20%'}
+                      aria-label="Paste Charity Tournament Flyer Or Blind Sheet"
+                      style={{
+                        width: '100%',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148, 184, 224, 0.3)',
+                        background: '#111827',
+                        color: '#f8fafc',
+                        padding: '10px 12px',
+                        fontSize: '13.5px',
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+
+                    {flyerRawText.trim() ? (
+                      <div
+                        data-testid="flyer-importer-preview"
+                        style={{
+                          background: '#111827',
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          borderRadius: '10px',
+                          padding: '10px 12px',
+                          display: 'grid',
+                          gap: '8px',
+                        }}
+                      >
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                          {parsedFlyerStructure.summaryLabel}
+                        </div>
+                        {parsedFlyerStructure.levels.length > 0 ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {parsedFlyerStructure.levels.slice(0, 8).map((item, idx) => (
+                              <span
+                                key={`ch-imp-${idx}`}
+                                style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '6px',
+                                  background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(16, 185, 129, 0.14)',
+                                  border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(16, 185, 129, 0.4)',
+                                  color: item.isBreak ? '#38bdf8' : '#e2e8f0',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {item.isBreak
+                                  ? `Break (${item.durationMinutes}m)`
+                                  : `L${item.level}: ${item.smallBlind}/${item.bigBlind}${item.bigBlindAnte ? ` (${item.bigBlindAnte})` : ''} ${item.durationMinutes}m`}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <button
+                          type="button"
+                          data-testid="apply-imported-structure-btn"
+                          disabled={parsedFlyerStructure.parsedLevelCount === 0}
+                          onClick={handleApplyFlyerStructure}
+                          style={{
+                            minHeight: '42px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: parsedFlyerStructure.parsedLevelCount > 0 ? '#10b981' : '#1e293b',
+                            color: parsedFlyerStructure.parsedLevelCount > 0 ? '#070b14' : '#64748b',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: parsedFlyerStructure.parsedLevelCount > 0 ? 'pointer' : 'not-allowed',
+                          }}
+                        >
+                          Apply Structure To Live 4K Clock
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               <div style={{ marginTop: '18px' }}>

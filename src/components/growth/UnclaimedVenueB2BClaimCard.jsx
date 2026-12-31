@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { estimateMetroActivePlayerDemand } from '../../lib/growth/structureSheetImporter.mjs';
 
 export default function UnclaimedVenueB2BClaimCard({
   venueId = null,
@@ -32,6 +33,15 @@ export default function UnclaimedVenueB2BClaimCard({
   const cleanCity = String(city || '').trim();
   const cleanState = String(state || '').trim().toUpperCase();
   const resolvedTableCount = Number(pokerTables) > 0 ? Math.round(Number(pokerTables)) : 8;
+  const localDemand = useMemo(
+    () =>
+      estimateMetroActivePlayerDemand({
+        city: cleanCity,
+        state: cleanState,
+        tableCount: resolvedTableCount,
+      }),
+    [cleanCity, cleanState, resolvedTableCount]
+  );
 
   useEffect(() => {
     if (initialPlayerRequestCount !== null && initialPlayerRequestCount !== undefined) return undefined;
@@ -252,7 +262,7 @@ export default function UnclaimedVenueB2BClaimCard({
               whiteSpace: 'nowrap',
             }}
           >
-            Preview Custom Room Floor
+            Manage This Room? Preview Your Live Floor
           </Link>
 
           <Link
@@ -278,6 +288,29 @@ export default function UnclaimedVenueB2BClaimCard({
             Full Club Setup Kit
           </Link>
         </div>
+      </div>
+
+      {/* HYPER-LOCAL 25-MILE DEMAND PROOF BANNER */}
+      <div
+        data-testid="unclaimed-venue-25mi-demand"
+        style={{
+          background: '#050d1a',
+          border: '1px solid rgba(16, 185, 129, 0.4)',
+          borderRadius: '12px',
+          padding: '10px 14px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+        }}
+      >
+        <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#e2e8f0' }}>
+          {localDemand.demandHeadline}
+        </span>
+        <span style={{ fontSize: '12px', fontWeight: 900, color: '#34d399' }}>
+          {`${localDemand.activePlayers25Mi.toLocaleString()} Active Players (25 Mi)`}
+        </span>
       </div>
 
       {/* PLAYER-DRIVEN DEMAND SIEGE BAR: 1-TAP LIVE WAITLIST REQUEST */}
@@ -320,6 +353,7 @@ export default function UnclaimedVenueB2BClaimCard({
             disabled={requestingWaitlist || playerRequestedDone}
             onClick={handleRequestLiveWaitlist}
             data-testid="request-live-waitlist-btn"
+            aria-label="Request Live Waitlist At This Room"
             style={{
               minHeight: '44px',
               padding: '0 16px',
@@ -333,10 +367,10 @@ export default function UnclaimedVenueB2BClaimCard({
             }}
           >
             {playerRequestedDone
-              ? `Live Waitlist Requested (${playerRequestCount})`
+              ? `Live Mobile Waitlists Requested (${playerRequestCount})`
               : requestingWaitlist
                 ? 'Recording Request...'
-                : 'Request Live Waitlist At This Room'}
+                : 'Request Live Mobile Waitlists At This Room'}
           </button>
 
           {playerRequestedDone ? (

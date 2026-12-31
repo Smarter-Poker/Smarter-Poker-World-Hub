@@ -60,6 +60,10 @@ const KNOWN_WORLD_HUB_ONLY = {
     micro_task_big_offer: 'micro_task_big_offer',
     // 2026-12-29: inbound SMS lead replies route to system alerts on World Hub.
     lead_sms_reply: 'system',
+    // 2026-12-31: one payment on one invoice. Club Arena's next map change adds them.
+    invoice_payment_reported: 'cashier',
+    invoice_payment_corrected: 'cashier',
+    invoice_payment_not_received: 'cashier',
 };
 
 test('every type the database function maps resolves to the same key in World Hub', () => {

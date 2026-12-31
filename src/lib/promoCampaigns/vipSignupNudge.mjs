@@ -52,6 +52,8 @@ const { priceUsd, chips, diamonds } = VIP_SIGNUP_PROMO;
 const TERMS = VIP_SIGNUP_PROMO_COPY.renewalDisclosure;
 
 export const vipNudgeKey = (userId) => `vip-signup-20m:${userId}`;
+/** Only rules out test accounts early. A Facebook player's profile can have no email while the login has one, so tellPlayer decides from the login. */
+const mayBePlayer = (profile) => !profile.email || isRealHumanSignup({ email: profile.email }, profile);
 const screenName = (username) => (username && !/^Player[0-9a-f]{8,}$/i.test(username) ? String(username).slice(0, 28) : null);
 const vipLink = (via) => `${VIP_PAGE}?entry=vip_nudge_${via}`;
 
@@ -217,7 +219,7 @@ export async function runVipSignupNudges(sb, { now = Date.now(), limit = 10, dea
         rows(sb.from('low_chip_notices').select('user_id').eq('stage', VIP_NUDGE_STAGE).in('user_id', ids.slice(0, 100)), 'low_chip_notices'),
     ]);
     const done = new Set(told.map((n) => n.user_id));
-    const waiting = people.filter((p) => !done.has(p.id) && isRealHumanSignup({ email: p.email }, p));
+    const waiting = people.filter((p) => !done.has(p.id) && mayBePlayer(p));
     return tellThem(sb, waiting, { ...tools, now, limit, deadline, justJoined: true });
 }
 
@@ -235,6 +237,6 @@ export async function runVipSignupSweep(sb, { now = Date.now(), limit = 10, dead
         pages(() => sb.from('email_preferences').select('user_id').not('unsubscribed_at', 'is', null).order('user_id'), 'email_preferences'),
     ]);
     const settled = new Set([...told, ...subscribed, ...off, ...unsubscribed].map((row) => row.user_id));
-    const waiting = people.filter((p) => !settled.has(p.id) && !/^deleted-/i.test(p.username || '') && isRealHumanSignup({ email: p.email }, p));
+    const waiting = people.filter((p) => !settled.has(p.id) && !/^deleted-/i.test(p.username || '') && mayBePlayer(p));
     return tellThem(sb, waiting, { ...tools, now, limit, deadline, justJoined: false });
 }

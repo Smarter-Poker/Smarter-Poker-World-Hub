@@ -105,6 +105,12 @@ import {
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
+import {
+    resolveExistingVerifiedPhoneOwner,
+    buildExistingAccountRecoveryHint,
+    recordDeviceSightingBeforeVerification,
+    isValidDeviceSightingUuid,
+} from '../../../src/lib/security/antiAbuseShadow.mjs';
 
 const GROWTH_PARTNER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,16}$/i;
 const GROWTH_SOURCE_REF_CODE_RE = /^lf_[a-z0-9_-]{4,40}$/i;
@@ -223,7 +229,7 @@ export default async function handler(req, res) {
       }
 
       try {
-          const { phone, countryCode, code } = req.body || {};
+          const { phone, countryCode, code, deviceId: rawBodyDeviceId } = req.body || {};
 
           // Loud breadcrumb if a client still ships userId in the body — it is
           // inert now, but it tells us which callers still need updating.
@@ -470,33 +476,58 @@ export default async function handler(req, res) {
           // The caller's own row is excluded so re-verifying your own number
           // is allowed (it pays nothing a second time, see below).
           // ═══════════════════════════════════════════════════════════════
-          const { data: duplicateProfiles, error: dupError } = await supabase
-              .from('profiles')
-              .select('id')
-              .eq('phone', cleanPhone)
-              .eq('phone_verified', true)
-              .neq('id', authedUserId)
-              .limit(1);
+          const dupCheck = await resolveExistingVerifiedPhoneOwner(supabase, {
+              cleanPhone,
+              authedUserId,
+          });
 
-          if (dupError) {
+          if (dupCheck.dbError) {
               // Fail CLOSED. A DB hiccup must not become a free pass around the
               // one control standing between us and mass account farming.
-              console.warn('[verify-otp] Duplicate-phone check failed:', dupError.message);
+              console.warn('[verify-otp] Duplicate-phone check failed:', dupCheck.dbError.message);
               return res.status(503).json({
                   success: false,
                   error: 'Unable to verify phone number right now. Please try again.'
               });
           }
 
-          if (duplicateProfiles && duplicateProfiles.length > 0) {
+          if (dupCheck.ownerId) {
               console.warn(
-                  `[verify-otp] Security block: ${authedUserId} tried to verify phone ${cleanPhone} already in use by another verified account.`
+                  `[verify-otp] Security block: ${authedUserId} tried to verify phone ${cleanPhone} already bound to verified account ${dupCheck.ownerId} (${dupCheck.source || 'profiles'}).`
               );
+              const existingAccount = await buildExistingAccountRecoveryHint(supabase, {
+                  ownerId: dupCheck.ownerId,
+                  ownerUsername: dupCheck.ownerUsername,
+              });
               return res.status(409).json({
                   success: false,
                   reason: 'phone_taken',
-                  error: 'This phone number is already registered to another verified account.'
+                  code: 'PHONE_BOUND_TO_EXISTING_ACCOUNT',
+                  error: 'This Phone Number Is Already Verified On Your Existing Smarter.Poker Account.',
+                  existingAccount,
               });
+          }
+
+          // ── Record browser device + public client IP sighting BEFORE updating
+          // profiles.phone_verified or invoking fn_ca_signup_bonus so World Hub
+          // verifiers never stall on fn_ca_free_signup_bonus_auto_deny's
+          // `device_sighting_required` check (blakeh 35h root-cause fix).
+          {
+              let candidateDeviceId = isValidDeviceSightingUuid(rawBodyDeviceId) ? rawBodyDeviceId : null;
+              if (!candidateDeviceId) {
+                  try {
+                      const { readDeviceIdFromRequest } = await import('../../../src/lib/acquisition/deviceIdCookie.mjs');
+                      candidateDeviceId = readDeviceIdFromRequest(req);
+                  } catch { /* optional cookie fallback */ }
+              }
+              if (candidateDeviceId) {
+                  await recordDeviceSightingBeforeVerification(supabase, {
+                      userId: authedUserId,
+                      deviceId: candidateDeviceId,
+                      headers: req.headers || {},
+                      remoteAddress: String(req.socket?.remoteAddress || ''),
+                  });
+              }
           }
 
           // ═══════════════════════════════════════════════════════════════

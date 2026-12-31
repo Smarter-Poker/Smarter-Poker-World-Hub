@@ -52,7 +52,7 @@ test('every map reader uses the guarded helper, not the raw column', () => {
     const src = read('src/components/poker-near-me/mapPresentation.js');
     assert.ok(!/escapeHtml\(venue\.logo_url\)/.test(src),
         'a raw logo_url must not be painted into Leaflet HTML');
-    assert.ok(src.split('escapeHtml(venueLogo(venue))').length - 1 >= 5,
+    assert.ok(src.split('escapeHtml(venueLogo(venue').length - 1 >= 5,
         'every icon and popup builder reads through venueLogo');
 });
 

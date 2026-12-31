@@ -26,7 +26,7 @@ const PeakActivityHeatmap = dynamic(() => import('./PeakActivityHeatmap'), { ssr
 
 const TOOL_CARDS = [
     { id: 'besttime', title: 'Best Time To Go', desc: 'Busiest Hours When Enough Qualified Observed History Is Available', icon: 'calendar' },
-    { id: 'roadtrip', title: 'Road Trip Planner', desc: 'Plan Multi-Stop Poker Road Trips Along Your Travel Route', icon: 'directions' },
+    { id: 'roadtrip', title: 'Road Trip Planner', desc: 'Plan Multi-Stop Poker Road Trips Along Your Travel Route', icon: 'roadtrip' },
     { id: 'social', title: 'Social Feed', desc: 'Connect With Players At Nearby Venues And Share Updates', icon: 'globe' },
     { id: 'alerts', title: 'Game Alerts', desc: 'Match Published Tournaments And Review Notification Availability', icon: 'saved' },
     { id: 'nearmenow', title: 'Near Me Now', desc: 'Instantly Find The Closest Poker Rooms To Your Location', icon: 'location' },
@@ -141,7 +141,7 @@ export default function MoreTabPanel({
                             <h3 className="more-tool-name">{tool.title}</h3>
                             <p className="more-tool-desc">{tool.desc}</p>
                         </div>
-                        <PokerNearMeConsoleIcon name="directions" className="more-tool-arrow" />
+                        <PokerNearMeConsoleIcon name="back" className="more-tool-arrow" />
                     </PokerNearMePanelShell>
                 ))}
             </div>

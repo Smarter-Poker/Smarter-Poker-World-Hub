@@ -1,12 +1,77 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { callbackSavedText, setupCallSavedText, setupCallSlots } from '../../../lib/growth/commanderDemoRequest.mjs';
+import { estimateMetroActivePlayerDemand } from '../../../lib/growth/structureSheetImporter.mjs';
 import { useRouter } from 'next/router';
 
 const COMMANDER_FLAT_MONTHLY_USD = 299;
 const COMMANDER_CHARITY_MONTHLY_USD = 199;
+const COMMANDER_FIRST_MONTH_USD = 1;
 const OUTREACH_TOKEN_RE = /^ao_[0-9a-f]{16,64}$/i;
 const EMAIL_BASIC_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function calculateRoiWithContractOverlap({
+  tables = 14,
+  dailyTournaments = 2,
+  legacyPerTableFee = 85,
+  legacyServerSupportMonthly = 180,
+  tierMode = 'club',
+  remainingContractMonths = 0,
+} = {}) {
+  const safeTables = clampInt(tables, 1, 120, 14);
+  const safeTournaments = clampInt(dailyTournaments, 0, 12, 2);
+  const safeLegacyFee = clampInt(legacyPerTableFee, 20, 250, 85);
+  const safeSupport = clampInt(legacyServerSupportMonthly, 0, 600, 180);
+  const overlapMonths = clampInt(remainingContractMonths, 0, 12, 0);
+
+  const commanderMonthly =
+    tierMode === 'charity' ? COMMANDER_CHARITY_MONTHLY_USD : COMMANDER_FLAT_MONTHLY_USD;
+  const legacyTableMonthly = safeTables * safeLegacyFee;
+  const legacyTournamentModuleMonthly = safeTournaments > 0 ? safeTournaments * 35 : 0;
+  const legacyTotalMonthly =
+    legacyTableMonthly + legacyTournamentModuleMonthly + safeSupport;
+
+  const legacyAnnual = legacyTotalMonthly * 12;
+  const commanderSteadyAnnual = commanderMonthly * 12;
+  // Year 1 reflects the published $1 First-Month Parallel Floor Trial + 11 months at $199 or $299
+  const commanderYear1Spend = COMMANDER_FIRST_MONTH_USD + commanderMonthly * 11;
+  const firstMonthPromoDiscount = Math.max(0, commanderMonthly - COMMANDER_FIRST_MONTH_USD);
+
+  const legacyOverlapCost = legacyTotalMonthly * overlapMonths;
+  const legacyReplacedMonthsYear1 = 12 - overlapMonths;
+  const legacyAvoidedYear1 = legacyTotalMonthly * legacyReplacedMonthsYear1;
+  const totalYear1TransitionSpend = legacyOverlapCost + commanderYear1Spend;
+  const rawNetYear1SavingsAfterOverlap = legacyAnnual - totalYear1TransitionSpend;
+  const netYear1SavingsAfterOverlap = Math.max(0, rawNetYear1SavingsAfterOverlap);
+
+  const monthlySavings = Math.max(0, legacyTotalMonthly - commanderMonthly);
+  const annualSavings = Math.max(0, legacyAnnual - commanderSteadyAnnual);
+  const threeYearSavings = netYear1SavingsAfterOverlap + annualSavings * 2;
+  const deskHoursRecoveredMonthly = Math.round(safeTables * 1.5 + safeTournaments * 12);
+
+  return {
+    commanderFirstMonthUsd: COMMANDER_FIRST_MONTH_USD,
+    commanderMonthly,
+    commanderAnnual: commanderSteadyAnnual,
+    commanderYear1Spend,
+    firstMonthPromoDiscount,
+    remainingContractMonths: overlapMonths,
+    legacyReplacedMonthsYear1,
+    legacyOverlapCost,
+    legacyAvoidedYear1,
+    totalYear1TransitionSpend,
+    rawNetYear1SavingsAfterOverlap,
+    netYear1SavingsAfterOverlap,
+    legacyTableMonthly,
+    legacyTournamentModuleMonthly,
+    legacyTotalMonthly,
+    legacyAnnual,
+    monthlySavings,
+    annualSavings,
+    threeYearSavings,
+    deskHoursRecoveredMonthly,
+  };
+}
 
 function readJaqkOutreachCookie() {
   if (typeof document === 'undefined' || typeof document.cookie !== 'string') return '';
@@ -116,6 +181,8 @@ export default function PokerRoomRoiCalculatorClient() {
   const [dailyTournaments, setDailyTournaments] = useState(2);
   const [legacyPerTableFee, setLegacyPerTableFee] = useState(85);
   const [legacyServerSupportMonthly, setLegacyServerSupportMonthly] = useState(180);
+  const [remainingContractMonths, setRemainingContractMonths] = useState(0);
+  const [showPrintableProposal, setShowPrintableProposal] = useState(false);
 
   const applyHydratedParams = useCallback((rawParams) => {
     if (!rawParams || typeof rawParams !== 'object') return;
@@ -149,6 +216,9 @@ export default function PokerRoomRoiCalculatorClient() {
     if (rawParams.fee !== undefined && rawParams.fee !== null && rawParams.fee !== '') {
       setLegacyPerTableFee(clampInt(rawParams.fee, 20, 250, 85));
     }
+    if (rawParams.overlap !== undefined && rawParams.overlap !== null && rawParams.overlap !== '') {
+      setRemainingContractMonths(clampInt(rawParams.overlap, 0, 12, 0));
+    }
   }, []);
 
   useEffect(() => {
@@ -167,6 +237,7 @@ export default function PokerRoomRoiCalculatorClient() {
       events: sp.get('events'),
       tournaments: sp.get('tournaments'),
       fee: sp.get('fee'),
+      overlap: sp.get('overlap'),
     });
   }, [applyHydratedParams]);
 
@@ -184,6 +255,7 @@ export default function PokerRoomRoiCalculatorClient() {
       events: router.query.events,
       tournaments: router.query.tournaments,
       fee: router.query.fee,
+      overlap: router.query.overlap,
     });
   }, [
     applyHydratedParams,
@@ -199,6 +271,7 @@ export default function PokerRoomRoiCalculatorClient() {
     router.query.events,
     router.query.tournaments,
     router.query.fee,
+    router.query.overlap,
   ]);
 
   useEffect(() => {
@@ -228,34 +301,35 @@ export default function PokerRoomRoiCalculatorClient() {
     return `Prepared For ${cleanOrg}${cleanCity ? ` (${cleanCity}${cleanState ? `, ${cleanState}` : ''})` : ''}`;
   }, [cleanOrg, cleanCity, cleanState]);
 
-  const metrics = useMemo(() => {
-    const commanderMonthly =
-      tierMode === 'charity' ? COMMANDER_CHARITY_MONTHLY_USD : COMMANDER_FLAT_MONTHLY_USD;
-    const legacyTableMonthly = tables * legacyPerTableFee;
-    const legacyTournamentModuleMonthly = dailyTournaments > 0 ? dailyTournaments * 35 : 0;
-    const legacyTotalMonthly =
-      legacyTableMonthly + legacyTournamentModuleMonthly + legacyServerSupportMonthly;
+  const metrics = useMemo(
+    () =>
+      calculateRoiWithContractOverlap({
+        tables,
+        dailyTournaments,
+        legacyPerTableFee,
+        legacyServerSupportMonthly,
+        tierMode,
+        remainingContractMonths,
+      }),
+    [
+      tables,
+      dailyTournaments,
+      legacyPerTableFee,
+      legacyServerSupportMonthly,
+      tierMode,
+      remainingContractMonths,
+    ]
+  );
 
-    const legacyAnnual = legacyTotalMonthly * 12;
-    const commanderAnnual = commanderMonthly * 12;
-    const monthlySavings = Math.max(0, legacyTotalMonthly - commanderMonthly);
-    const annualSavings = Math.max(0, legacyAnnual - commanderAnnual);
-    const threeYearSavings = annualSavings * 3;
-    const deskHoursRecoveredMonthly = Math.round(tables * 1.5 + dailyTournaments * 12);
-
-    return {
-      commanderMonthly,
-      commanderAnnual,
-      legacyTableMonthly,
-      legacyTournamentModuleMonthly,
-      legacyTotalMonthly,
-      legacyAnnual,
-      monthlySavings,
-      annualSavings,
-      threeYearSavings,
-      deskHoursRecoveredMonthly,
-    };
-  }, [tables, dailyTournaments, legacyPerTableFee, legacyServerSupportMonthly, tierMode]);
+  const localDemand = useMemo(
+    () =>
+      estimateMetroActivePlayerDemand({
+        city: cleanCity,
+        state: cleanState,
+        tableCount: tables,
+      }),
+    [cleanCity, cleanState, tables]
+  );
 
   const selfServeTrialHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -300,6 +374,7 @@ export default function PokerRoomRoiCalculatorClient() {
     params.set('tables', String(tables));
     params.set('events', String(dailyTournaments));
     params.set('fee', String(legacyPerTableFee));
+    if (remainingContractMonths > 0) params.set('overlap', String(remainingContractMonths));
     if (tierMode === 'charity') params.set('tier', 'charity');
     if (cleanOrg) params.set('org', cleanOrg);
     if (cleanCity) params.set('city', cleanCity);
@@ -311,6 +386,7 @@ export default function PokerRoomRoiCalculatorClient() {
     tables,
     dailyTournaments,
     legacyPerTableFee,
+    remainingContractMonths,
     tierMode,
     cleanOrg,
     cleanCity,
@@ -488,6 +564,8 @@ export default function PokerRoomRoiCalculatorClient() {
           pokerTables: tables,
           recipientEmail,
           modeledAnnualSavingsDollars: metrics.annualSavings,
+          remainingContractMonths,
+          netYear1SavingsAfterOverlapDollars: metrics.netYear1SavingsAfterOverlap,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -771,6 +849,42 @@ export default function PokerRoomRoiCalculatorClient() {
             </div>
 
             <div
+              data-testid="roi-contract-overlap-control"
+              style={{
+                background: '#060d1a',
+                border: '1px solid rgba(56, 189, 248, 0.36)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px', gap: '8px' }}>
+                <label htmlFor="roi-contract-overlap-slider" style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc' }}>
+                  Remaining Months On Current Legacy Contract (0 - 12)
+                </label>
+                <span data-testid="roi-contract-overlap-value" style={{ fontSize: '17px', fontWeight: 900, color: '#38bdf8', whiteSpace: 'nowrap' }}>
+                  {`${remainingContractMonths} ${remainingContractMonths === 1 ? 'Month' : 'Months'}`}
+                </span>
+              </div>
+              <input
+                id="roi-contract-overlap-slider"
+                data-testid="roi-contract-overlap-slider"
+                type="range"
+                min={0}
+                max={12}
+                step={1}
+                value={remainingContractMonths}
+                onChange={(e) => setRemainingContractMonths(clampInt(e.target.value, 0, 12, 0))}
+                aria-label="Remaining Months On Current Legacy Contract"
+                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8', marginTop: '4px' }}>
+                <span>0 Mo (Month-To-Month)</span>
+                <span>6 Mo Overlap</span>
+                <span>12 Mo Locked</span>
+              </div>
+            </div>
+
+            <div
               style={{
                 borderTop: '1px solid rgba(148, 184, 224, 0.2)',
                 paddingTop: '14px',
@@ -864,16 +978,60 @@ export default function PokerRoomRoiCalculatorClient() {
               }}
             >
               <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
-                Projected Annual Room Software Savings
+                {remainingContractMonths > 0
+                  ? `Net Year-1 Savings After ${remainingContractMonths}-Month Legacy Contract Overlap`
+                  : 'Net Year-1 Room Software Savings (Includes $1 First Month)'}
               </div>
               <div
                 data-testid="roi-annual-savings-amount"
                 style={{ fontSize: 'clamp(32px, 5vw, 44px)', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}
               >
-                {`$${metrics.annualSavings.toLocaleString()} / Year`}
+                {`$${metrics.netYear1SavingsAfterOverlap.toLocaleString()} / Year 1`}
               </div>
               <div style={{ fontSize: '13.5px', color: '#cbd5e1', marginTop: '6px' }}>
-                {`$${metrics.threeYearSavings.toLocaleString()} Saved Over 36 Months · Est. ${metrics.deskHoursRecoveredMonthly} Brush Desk Hours Recovered Monthly`}
+                {`Year 2+ Steady Savings: $${metrics.annualSavings.toLocaleString()}/Yr · 36-Month Net: $${metrics.threeYearSavings.toLocaleString()} · Est. ${metrics.deskHoursRecoveredMonthly} Brush Desk Hours Recovered Monthly`}
+              </div>
+            </div>
+
+            <div
+              data-testid="roi-first-month-parallel-banner"
+              style={{
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'grid',
+                gap: '4px',
+              }}
+            >
+              <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                $1 First-Month Parallel Floor Trial
+              </div>
+              <div style={{ fontSize: '13px', color: '#e2e8f0', lineHeight: 1.45 }}>
+                {`Test Waitlist TVs And 4K Blind Clocks Alongside Your Current System For $1 In Month 1, Then $${metrics.commanderMonthly}/Mo Flat (${tierMode === 'charity' ? 'Charity $199' : 'Club $299'} Tier).${
+                  remainingContractMonths > 0
+                    ? ` Overlap Impact Modeled: ${remainingContractMonths} Legacy Months ($${metrics.legacyOverlapCost.toLocaleString()}) + $${metrics.commanderYear1Spend.toLocaleString()} Year-1 Commander Billing.`
+                    : ''
+                }`}
+              </div>
+            </div>
+
+            <div
+              data-testid="roi-local-demand-proof"
+              style={{
+                background: '#060d1a',
+                border: '1px solid rgba(56, 189, 248, 0.38)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'grid',
+                gap: '4px',
+              }}
+            >
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                Estimated Local Poker Reach Within 25 Miles
+              </div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#f8fafc' }}>
+                {localDemand.demandHeadline}
               </div>
             </div>
 
@@ -966,7 +1124,7 @@ export default function PokerRoomRoiCalculatorClient() {
                   textAlign: 'center',
                 }}
               >
-                Launch Free 14-Day Self-Serve Trial
+                {`Start $1 First-Month Parallel Floor Trial - Then $${metrics.commanderMonthly}/Mo`}
               </a>
 
               <a
@@ -1015,6 +1173,89 @@ export default function PokerRoomRoiCalculatorClient() {
               >
                 {copiedShareLink ? 'Copied ROI Link' : 'Copy Custom Room ROI Link'}
               </button>
+
+              <button
+                type="button"
+                data-testid="roi-print-owner-proposal-btn"
+                onClick={() => setShowPrintableProposal((v) => !v)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  background: showPrintableProposal ? 'rgba(16, 185, 129, 0.2)' : '#0c192e',
+                  color: '#34d399',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                {showPrintableProposal
+                  ? 'Hide Printable Owner Proposal Packet'
+                  : 'Open Printable Owner Proposal Packet'}
+              </button>
+
+              {showPrintableProposal ? (
+                <div
+                  data-testid="roi-printable-owner-proposal"
+                  style={{
+                    background: '#060d1a',
+                    border: '1.5px solid #10b981',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    display: 'grid',
+                    gap: '10px',
+                    fontSize: '13px',
+                    color: '#e2e8f0',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <strong style={{ fontSize: '14.5px', color: '#f8fafc' }}>
+                      {`1-Page Executive Owner Proposal: ${cleanOrg || 'Your Poker Room'}`}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                          window.print();
+                        }
+                      }}
+                      style={{
+                        minHeight: '34px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Print / Save PDF
+                    </button>
+                  </div>
+                  <div>
+                    {`Floor Footprint: ${tables} Tables · ${dailyTournaments} Daily Tournaments · Tier: ${tierMode === 'charity' ? 'Charity $199/Mo' : 'Club $299/Mo'} ($1 First Month)`}
+                  </div>
+                  <div>
+                    {`Current Legacy Annual Spend: $${metrics.legacyAnnual.toLocaleString()}/Yr ($${metrics.legacyTotalMonthly.toLocaleString()}/Mo)`}
+                  </div>
+                  <div>
+                    {`Remaining Legacy Contract Overlap: ${remainingContractMonths} Months ($${metrics.legacyOverlapCost.toLocaleString()} Overlap) · Year-1 Commander Billing: $${metrics.commanderYear1Spend.toLocaleString()}`}
+                  </div>
+                  <div style={{ fontWeight: 900, color: '#34d399' }}>
+                    {`Net Year-1 Savings After Transition Overlap: $${metrics.netYear1SavingsAfterOverlap.toLocaleString()} · Year-2+ Annual Savings: $${metrics.annualSavings.toLocaleString()}/Yr`}
+                  </div>
+                  <div style={{ color: '#7dd3fc', fontWeight: 700 }}>
+                    {localDemand.demandHeadline}
+                  </div>
+                </div>
+              ) : null}
 
               <button
                 type="button"

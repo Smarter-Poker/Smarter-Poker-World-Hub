@@ -3,6 +3,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cents = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1e12 && Math.abs(value * 100 - Math.round(value * 100)) < 0.0001;
+const centsOrZero = value => value === 0 || cents(value);
 let client;
 
 // The person who marks an invoice paid has dealt with it, so their own copy of
@@ -60,6 +61,28 @@ export default async function handler(req, res) {
             if (!Array.isArray(payments) || !payments.length || payments.length > 200 || payments.some(p => !p || !UUID.test(p.invoice_id || '') || !UUID.test(p.operation_id || '') || !cents(p.amount) || !cents(p.expected_remaining) || typeof p.reference !== 'string' || !p.reference.trim() || p.reference.length > 256))
                 return res.status(400).json({ success: false, error: 'Enter a valid payment amount and reference' });
             rpc = 'fn_accounting_record_received_batch'; args = { p_user: user.id, p_items: payments };
+        } else if (action === 'correct_receipt') {
+            // Undo (0) or correct a recorded payment. Only the issuer; the first
+            // entry is kept and the correction is its own entry with a reason.
+            const { receiptId, operationId, expectedAmount, expectedRemaining, correctedAmount, reason } = req.body;
+            if (![invoiceId, receiptId, operationId].every(id => UUID.test(id || '')) || ![expectedAmount, expectedRemaining, correctedAmount].every(centsOrZero)
+                || typeof reason !== 'string' || !reason.trim() || reason.length > 256)
+                return res.status(400).json({ success: false, error: 'Enter the correct amount and a reason' });
+            rpc = 'fn_accounting_correct_received_payment';
+            args = { p_user: user.id, p_invoice: invoiceId, p_receipt: receiptId, p_operation: operationId, p_expected_amount: expectedAmount,
+                p_expected_remaining: expectedRemaining, p_corrected_amount: correctedAmount, p_reason: reason.trim() };
+        } else if (action === 'report_payment') {
+            // The billed side says it sent a payment. The balance never changes here.
+            const { operationId, amount, note = null } = req.body;
+            if (!UUID.test(invoiceId || '') || !UUID.test(operationId || '') || !cents(amount) || (note !== null && (typeof note !== 'string' || note.length > 256)))
+                return res.status(400).json({ success: false, error: 'Enter the amount you sent' });
+            rpc = 'fn_accounting_report_payment';
+            args = { p_user: user.id, p_invoice: invoiceId, p_operation: operationId, p_amount: amount, p_note: note };
+        } else if (action === 'answer_report') {
+            // The issuer says a reported payment has not arrived.
+            const { reportId } = req.body;
+            if (!UUID.test(invoiceId || '') || !UUID.test(reportId || '')) return res.status(400).json({ success: false, error: 'Invalid payment report' });
+            rpc = 'fn_accounting_answer_payment_report'; args = { p_user: user.id, p_invoice: invoiceId, p_report: reportId };
         } else if (action === 'outstanding') {
             // Every open invoice for this workspace, all weeks, oldest due first.
             if (!UUID.test(clubId || '')) return res.status(400).json({ success: false, error: 'Invalid invoice request' });

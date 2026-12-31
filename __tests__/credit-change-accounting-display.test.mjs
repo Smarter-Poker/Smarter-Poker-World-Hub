@@ -1,4 +1,5 @@
 // Source-authored coverage; execute only through the protected native catalog.
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ function compile(path, load, processValue, exportName = 'default') {
             target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', 'process', code)(load, module, module.exports, processValue);
+    new Function('require', 'module', 'exports', 'process', code)(withInvoiceParts(load), module, module.exports, processValue);
     return module.exports[exportName];
 }
 const Card = compile('../src/components/messenger/AccountingInvoiceCard.js',

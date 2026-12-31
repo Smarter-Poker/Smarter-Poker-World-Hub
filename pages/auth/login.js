@@ -68,6 +68,10 @@ import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
 import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
+import {
+  ACCOUNT_RECOVERY_HINT_STORAGE_KEY,
+  describeExistingAccountSignInCallout,
+} from '../../src/lib/auth/activeSignupSessionGuard.mjs';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -146,6 +150,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   const [rememberMe, setRememberMe] = useState(true); // Default to checked
   const [existingUser, setExistingUser] = useState(null); // Track if already signed in
   const [oauthLoading, setOauthLoading] = useState(''); // Google OAuth loading state
+  const [recoveryHint, setRecoveryHint] = useState(null);
   const commanderClaimDestRef = useRef(null);
   const clubInviteDestRef = useRef(null);
 
@@ -274,8 +279,18 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   // no copy at all, which is why a Facebook failure started from the signup
   // page was still completely unrecorded.
 
-  // Load remembered email on mount
+  // Load remembered email + optional post-OTP account recovery hint on mount
   useEffect(() => {
+    try {
+      const rawHint = sessionStorage.getItem(ACCOUNT_RECOVERY_HINT_STORAGE_KEY);
+      if (rawHint) {
+        sessionStorage.removeItem(ACCOUNT_RECOVERY_HINT_STORAGE_KEY);
+        const parsedHint = JSON.parse(rawHint);
+        if (parsedHint && typeof parsedHint === 'object') {
+          setRecoveryHint(parsedHint);
+        }
+      }
+    } catch { /* storage may be unavailable */ }
     try {
       const prefill = sessionStorage.getItem('login_email_prefill');
       if (prefill) { setEmail(prefill); sessionStorage.removeItem('login_email_prefill'); return; }
@@ -823,6 +838,41 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
       </Head>
       <BridgeAuthShell title={loginClubName ? `Sign In For ${loginClubName}` : 'Welcome Back'}>
         <AuthEntryChoices current="login" query={router.query} />
+        {(() => {
+          const rawProviderHint = Array.isArray(router.query?.provider_hint)
+            ? router.query.provider_hint[0]
+            : router.query?.provider_hint;
+          const cleanProviderHint = typeof rawProviderHint === 'string'
+            && ['facebook', 'google', 'apple', 'email'].includes(rawProviderHint.trim().toLowerCase())
+            ? rawProviderHint.trim().toLowerCase()
+            : '';
+          if (!recoveryHint && !cleanProviderHint) return null;
+          const hintAccount = recoveryHint || { providers: [cleanProviderHint] };
+          const callout = typeof describeExistingAccountSignInCallout === 'function'
+            ? describeExistingAccountSignInCallout(hintAccount)
+            : 'Sign In To Your Existing Smarter.Poker Account';
+          return (
+            <div
+              role="status"
+              data-testid="login-provider-hint-banner"
+              style={{
+                marginBottom: 14,
+                padding: '12px 14px',
+                borderRadius: 10,
+                background: 'rgba(14, 116, 144, 0.22)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                color: '#e0f2fe',
+                fontSize: 13.5,
+                lineHeight: 1.45,
+              }}
+            >
+              <strong style={{ display: 'block', color: '#7dd3fc', marginBottom: 4 }}>
+                {hintAccount.handle ? `Sign In To ${hintAccount.handle}` : 'Sign In To Your Verified Account'}
+              </strong>
+              <span>{callout}</span>
+            </div>
+          );
+        })()}
         {existingUser ? (
           <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
             <p className="bridge-foot">Signed In As <strong>{existingUser}</strong></p>

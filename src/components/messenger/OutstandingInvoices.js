@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceCalculation, InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
-import { INVOICE_TONES, balanceUpdatedLabel, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
+import { INVOICE_TONES, balanceUpdatedLabel, canMarkInvoicePaid, clubDataHref, invoiceComparison, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
     invoiceHeadline, invoiceStatusDisplay, invoiceViewerHeadline, invoiceSubline, weeklyInvoiceCalculation, isAwaitingConfirmation, rowsForClub, rowsForWorkspace, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
+import PaymentReport from './PaymentReport';
+import WeekComparison from './WeekComparison';
+import DocumentActions from './DocumentActions';
+import { invoiceDocument } from '../../lib/accountingDocument.mjs';
 import PartialInvoicePayment from './PartialInvoicePayment';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
@@ -20,7 +24,9 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
         </div>
         <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{[row.title, invoiceSubline(row)].filter(Boolean).join(' · ')}</div>
         {calculation && <InvoiceCalculation lines={calculation} theme={C} />}
+        <WeekComparison lines={invoiceComparison(row)} theme={C} />
         {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
+        {!settled && <PaymentReport key={row.id} row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />}
         <InvoiceReceiptDetails row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
             {invoiceStatusDisplay(row).label !== viewerHeadline && <InvoiceStatusPill row={row} />}
@@ -29,7 +35,11 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
                 <PartialInvoicePayment row={row} theme={C} disabled={busy} onChanged={onChanged} />
             </div> : !settled && isAwaitingConfirmation(row) ? <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, textAlign: 'right' }}>{invoiceAwaitingLabel(row)}</span> : null}
         </div>
-        {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ display: 'inline-block', marginTop: 8, color: C.blue }}>Ask About This Invoice</a>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8, fontSize: 13 }}>
+            {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ color: C.blue }}>Ask About This Invoice</a>}
+            {clubDataHref(row.club_id, row.period_start, row.period_end) && <a data-invoice-action="club-data" href={clubDataHref(row.club_id, row.period_start, row.period_end)} style={{ color: C.blue }}>Players And Games</a>}
+            <DocumentActions theme={C} load={() => invoiceDocument(row)} />
+        </div>
     </li>;
 }
 
@@ -114,7 +124,7 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
     const isUnion = data?.club?.is_union === true;
     const owed = rowsForWorkspace(rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId), isUnion);
     const owes = rowsForWorkspace(rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId), isUnion);
-    const paid = rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId);
+    const paid = rowsForWorkspace(rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId), isUnion);
     const payees = [...new Set(owed.map(row => row.payee_name).filter(Boolean))];
     const owedName = data?.club?.is_union && payees.length === 1 ? payees[0] : name;
     const link = { background: 'transparent', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 13, padding: 4 };
