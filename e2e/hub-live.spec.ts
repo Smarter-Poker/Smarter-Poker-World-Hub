@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pastTheTerms, readsTheTerms } from '../scripts/qualification/promotionsLiveExpectations.mjs';
 
 // Signed in as an isolated ordinary player, on the published site. It opens
 // and reads; it never joins, registers, buys, saves or spends a first visit.
@@ -314,6 +315,11 @@ test('a waiting daily reward is claimed on the Poker Arena page', async ({ page 
     expect(real.program, 'the published page is on the daily program').toBe('daily_v1');
     now = { ...real, eligible: true, claimed: false, receipt: null, choices: real.choices?.length ? real.choices : [real.calendar.items[real.calendar.slot - 1]] };
     return route.fulfill({ json: now });
+  });
+  // The terms are answered here, as in the Promotions check: the test player never signs them.
+  await page.route(url => readsTheTerms(url.href), async route => {
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, json: pastTheTerms(await answer.json()) });
   });
   await page.goto('/hub/club-arena/bonuses');
   const claim = page.getByRole('button', { name: 'Claim Today\u2019s Reward' }).first();
