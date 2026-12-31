@@ -19,8 +19,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
-import { runReplyProbe } from '../../../src/lib/growth/replyProbe.mjs';
-import { sendApprovedLetters } from '../../../src/lib/growth/approvedLetters.mjs';
+import { runReplyProbe, sendApprovedLetters } from '../../../src/lib/growth/replyProbe.mjs';
 import * as growthLifecycle from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
   ALLOWED_SOCIAL_SOURCE_KINDS,

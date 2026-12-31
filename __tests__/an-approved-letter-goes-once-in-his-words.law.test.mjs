@@ -1,7 +1,7 @@
 // LAW: a letter leaves once, to the person and in the words the owner approved (2026-12-31).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendApprovedLetters, LETTER } from '../src/lib/growth/approvedLetters.mjs';
+import { sendApprovedLetters, LETTER } from '../src/lib/growth/replyProbe.mjs';
 import { emailFingerprint, outreachTokenFromRecipients } from '../src/lib/growth/outreachIdentity.mjs';
 
 const env = { RESEND_API_KEY: 're_a', RESEND_BULK_API_KEY: 're_b' };
