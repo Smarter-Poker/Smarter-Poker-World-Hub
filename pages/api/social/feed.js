@@ -552,7 +552,7 @@ export async function readSafePostWindow(offset, limit, options = {}) {
                 }
             }
             homePageFlags = await homeGamePagePublicFlags(mirroredPages, (ids) => {
-                const groupParams = new URLSearchParams({ select: 'id,is_active,is_private', id: `in.(${ids.join(',')})` });
+                const groupParams = new URLSearchParams({ select: 'id,is_active,is_private,inactivity_hidden_sent_at', id: `in.(${ids.join(',')})` });
                 return supaFetch(`/commander_home_groups?${groupParams}`);
             });
         }

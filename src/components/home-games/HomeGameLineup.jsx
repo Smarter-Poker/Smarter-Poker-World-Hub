@@ -10,6 +10,7 @@ import {calendarFile} from '../../lib/home-games/playerSchedule.mjs';
 import { PlayerTicket, HostCommand, policies } from './GameNightControls';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import HomeAlertPreferences from './HomeAlertPreferences';
+import ImHere from './ImHere';
 import GameNightSafety from './GameNightSafety';
 import useHomeLocale, { LanguageSwitch } from './useHomeLocale';
 import HomeGamesSeatReservation, { claimLineupSeat } from './HomeGamesSeatReservation';
@@ -459,8 +460,11 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       } else {
         const {data,error} = action === 'share'
           ? await supabase.rpc('hg_set_seat_visibility', {p_seat:input.reservation,p_shared:input.shared})
+          : action === 'not_here'
+          ? await supabase.rpc('hg_undo_arrival',{p_game:game.id,p_reservation:input.reservation || null,p_member:input.member || null})
           : await supabase.rpc('hg_lineup_action',{p_game:game.id,p_action:action,p_input:input});
         if (error) throw error;
+        if (action==='not_here') setMessage('Check-In Removed.');
         if (action==='cmd_challenge') setMessage('Reconfirmation Requested For '+data.changed+' Seats.');
         else if (action==='cmd_policy') setMessage('Seat Policy Updated.');
         else if (action==='layout') setMessage('Table Layout Saved.');
@@ -527,6 +531,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {['accept','decline'].includes(intent) && <p role="status">{!offered || expired ? 'This Offer Is No Longer Available.' : 'Review The Current Seat Offer Below Before You '+(intent==='accept'?'Accept.':'Decline.')}</p>}
       {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV} gameNight={gameNight}/>}
       {host && gameNight && <LevelTools groupId={groupId} timer={timer} entries={game.coming} showTV={showTV}/>}
+      {(own || game.response==='yes') && <ImHere gameId={game.id} starts={game.starts} here={own?.arrival || game.here} blocked={offline} asked={intent==='here'} locale={locale} onDone={refresh}/>}
       <PlayerTicket arrival={intent==='eta'} game={game} own={own} act={act} confirm={confirm}/>
       <SeatSwapAndRollCall game={game} own={own} groupId={groupId} refresh={refresh} offline={offline}/>
       {!host && (own || game.response==='yes') && <GameNightSafety game={game} area={area} locale={locale}/>}
@@ -554,13 +559,11 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {own && !own.arrival && <>
         {own.expires && <p>Check In By {time(own.expires)} To Keep Your Seat.</p>}
         {own.late && <p>Running Late · Until {time(own.late)}</p>}
-        <div className={styles.row}>
-          <button type="button" onClick={() => act('checkin',{reservation:own.mine})}>Check In</button>
-          {!own.late && own.status === 'reserved' && <button type="button" onClick={() =>
-            confirm('Running Late?', 'Notify Your Host And Request A 15-Minute Extension. Available Once Per Reservation.', 'late', {reservation:own.mine}, 'Notify Host')}>Running Late</button>}
-        </div>
+        {!own.late && own.status === 'reserved' && <div className={styles.row}>
+          <button type="button" onClick={() =>
+            confirm('Running Late?', 'Notify Your Host And Request A 15-Minute Extension. Available Once Per Reservation.', 'late', {reservation:own.mine}, 'Notify Host')}>Running Late</button>
+        </div>}
       </>}
-      {own?.arrival && <p>Checked In · {time(own.arrival)}</p>}
       {picker && <button className={styles.action} type="button" aria-expanded={changing}
         onClick={() => { setChanging(!changing); refresh(); }}>
         {changing ? 'Close Seat Picker' : pickerOptions?.isHost ? 'Manage Seats And Start Tables' : own ? 'Manage My Seat' : 'Lock Up A Seat'}
@@ -616,7 +619,8 @@ function HostTools({game, groupId, targets, act, confirm, showTV, gameNight}) {
     <HostCommand game={game} groupId={groupId} act={act} confirm={confirm} showTV={showTV}/>
     {pending.length>0 && <details>
       <summary>Expected Players Without Seats · {pending.length}</summary>
-      {pending.map(p=><p key={p.member}>{p.name}{p.here?' · Checked In':''}</p>)}
+      {pending.map(p=><div className={styles.row} key={p.member}><span>{p.name}{p.here?' · Checked In':''}</span>
+        {p.here && <button type="button" onClick={()=>confirm('Not Here Yet?',p.name+' Goes Back To Expected.','not_here',{member:p.member},'Remove Check-In')}>Not Here Yet</button>}</div>)}
       {!canAssign ? <p>Direct Assignment Requires Open First-Come Reservations And A Clear Waiting List.</p> : <>
         {options.length>0 && <form onSubmit={e=>{
           e.preventDefault();
@@ -732,6 +736,8 @@ function HostTools({game, groupId, targets, act, confirm, showTV, gameNight}) {
         <div className={styles.row}>
           {seat.status==='seated' && <button type="button" onClick={()=>act(seat.away?'cmd_return':'cmd_break',{reservation})}>{seat.away?'End Break':'Start Break'}</button>}
           {!seat.arrival && !seat.guest && <button type="button" onClick={() => act('checkin',{reservation})}>Check In Player</button>}
+          {seat.arrival && !seat.guest && seat.status==='reserved' && <button type="button" onClick={() =>
+            confirm('Not Here Yet?', name + ' Goes Back To Expected. Their Check-In Deadline Applies Again.', 'not_here', {reservation}, 'Remove Check-In')}>Not Here Yet</button>}
           <button type="button" onClick={() => confirm('Release Seat?', 'Remove ' + name + ' From Table ' + t.number + ', Seat ' + seat.seat + ' And Cancel Their RSVP.', 'release', {reservation}, 'Release Seat')}>Release Seat</button>
         </div>
       </details>;

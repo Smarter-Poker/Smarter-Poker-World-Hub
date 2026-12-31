@@ -149,7 +149,7 @@ test('saved/profile mirrors inherit current Home Game privacy and fail closed on
         if (table === 'social_interactions') return queryResult({ data: posts.map(post => ({ post_id: post.id })), error: null });
         if (table === 'social_posts') return queryResult({ data: posts, error: null });
         if (table === 'social_pages') return queryResult({ data: [{ id: pageId, page_type: 'home_game', is_public: decision !== 'unlisted', linked_entity_type: 'home_group', linked_entity_id: 'group' }], error: null });
-        if (table === 'commander_home_groups') return queryResult({ data: decision === 'missing' ? [] : [{ id: 'group', is_active: decision !== 'inactive', is_private: decision === 'private' }], error: decision === 'unavailable' ? { message: 'Unavailable authority' } : null });
+        if (table === 'commander_home_groups') return queryResult({ data: decision === 'missing' ? [] : [{ id: 'group', is_active: decision !== 'inactive', is_private: decision === 'private', inactivity_hidden_sent_at: null }], error: decision === 'unavailable' ? { message: 'Unavailable authority' } : null });
         throw new Error(`Unexpected privacy table ${table}`);
       } };
       const routeSource = process.env.HG_MIRROR_BEFORE === '1'

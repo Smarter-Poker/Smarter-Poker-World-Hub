@@ -9,6 +9,7 @@ import { customPortraitStyle } from '../../lib/avatars/customPortraitStyle.mjs';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAvailableAvatars, getCustomAvatarGallery, deleteCustomAvatar } from '../../services/avatar-service';
 import CustomAvatarBuilder from './CustomAvatarBuilder';
+import AvatarExamples from './AvatarExamples';
 import toast from '../../stores/toastStore';
 import SPImage from '../common/SPImage';
 
@@ -305,7 +306,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
 
 // --- MAIN GALLERY ---
 export default function AvatarGallery({ onSelect, openCreator = false }) {
-  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip } = useAvatar();
+  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip, vipResolved } = useAvatar();
 
   const [customAvatars, setCustomAvatars] = useState([]);
   const [showCustomBuilder, setShowCustomBuilder] = useState(false);
@@ -807,6 +808,9 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
             <p className="section-subtitle">
               {customAvatars.length} Saved &bull; {isVip ? 'Five Reusable VIP Slots' : 'VIP Includes Five Reusable Slots'}
             </p>
+
+            {/* Only a server answer of "not VIP": an unknown answer shows nothing. */}
+            {user?.id && vipResolved && !isVip && <AvatarExamples onCreate={handleCreateNewCustom} />}
 
             {galleryError && <p role="alert">{galleryError} <button className="sd-button" onClick={() => setRetry(n => n + 1)}>Try Again</button></p>}
             <div className="avatar-grid">

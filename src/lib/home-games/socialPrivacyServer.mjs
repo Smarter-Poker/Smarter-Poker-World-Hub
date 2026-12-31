@@ -1,3 +1,4 @@
+import { isGroupPubliclyVisible } from './locationUtils.js';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 
 export function isHomeGameSocialPage(page) {
@@ -6,6 +7,7 @@ export function isHomeGameSocialPage(page) {
 
 // Recheck the authoritative group, not a cached public bit on an old post or
 // mirror. A missing link/group is not proof of public Home Games visibility.
+// readGroups selects id, is_active, is_private and inactivity_hidden_sent_at.
 export async function homeGamePagePublicFlags(pages, readGroups) {
   const groupIds = [...new Set((pages || [])
     .filter(isHomeGameSocialPage)
@@ -15,7 +17,7 @@ export async function homeGamePagePublicFlags(pages, readGroups) {
   return new Map((pages || []).map((page) => {
     if (!isHomeGameSocialPage(page)) return [page.id, true];
     const group = byId.get(String(page.linked_entity_id));
-    return [page.id, !homeListingHidden(page) && group?.is_active === true && group?.is_private === false];
+    return [page.id, !homeListingHidden(page) && group?.is_active === true && group.is_private === false && isGroupPubliclyVisible(group)];
   }));
 }
 
@@ -25,6 +27,8 @@ export async function homeGameSocialWriteAccess(supabase, page, userId) {
     .select('id, owner_id, is_active, is_private').eq('id', page.linked_entity_id).maybeSingle();
   if (error) throw error;
   if (!group || group.is_active !== true) return { homeGame: true, allowed: false, public: false };
+  // What a post is saved as, not whether it is listed now: a listing hidden for
+  // inactivity can come back, and its posts must come back with it.
   const isPublic = !homeListingHidden(page) && group.is_private === false;
   if (!userId) return { homeGame: true, allowed: false, staff: false, public: isPublic };
   if (group.owner_id === userId) return { homeGame: true, allowed: true, staff: true, public: isPublic };

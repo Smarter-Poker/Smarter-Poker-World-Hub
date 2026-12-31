@@ -39,7 +39,8 @@ test('the listing refusal shows the wording to remove', () => {
 test('a refused join shows the trust message instead of the raw code', () => {
   assert.equal(homeGameJoinOutcome({ success: false, error: 'AGE_CONFIRMATION_REQUIRED' }).message,
     trustErrorMessage('AGE_CONFIRMATION_REQUIRED'));
-  assert.equal(homeGameJoinOutcome({ success: false, error: 'BANNED' }).message, 'BANNED');
+  // 2026-12-30: a code without its own sentence is still words, never the code.
+  assert.match(homeGameJoinOutcome({ success: false, error: 'BANNED' }).message, /^That Is Not Available To You/);
 });
 
 test('report topics match the database check', () => {

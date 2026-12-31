@@ -113,8 +113,8 @@ export async function getServerSideProps({ params, req, res, query }) {
   const matching = (pages || []).filter(p => cityTitleToSlug(p.location_city) === citySlug);
   if (matching.length === 0) return { notFound: true };
 
-  // Enrich with group data. is_active / is_private / last_activity_at /
-  // created_at / visibility_override_until drive isGroupPubliclyVisible().
+  // Enrich with group data. is_active / is_private /
+  // inactivity_hidden_sent_at drive isGroupPubliclyVisible().
   const groupIds = matching.map(p => p.linked_entity_id).filter(Boolean);
   let groupMap = {};
   if (groupIds.length > 0) {
@@ -126,7 +126,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       // __NEXT_DATA__ in the HTML, so selecting them published raw home
       // coordinates on a page built specifically to be crawled and cached.
       // Do not re-add them.
-      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, timezone, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, timezone, is_active, is_private, inactivity_hidden_sent_at')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) {
       console.warn(`[home-games/in/${stateCode}/${citySlug}] group fetch failed:`, groupResult.error?.message || 'incomplete response');

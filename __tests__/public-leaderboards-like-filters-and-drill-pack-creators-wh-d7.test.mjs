@@ -350,7 +350,7 @@ test('restricted: the public venue listing does not publish home game host accou
     const end = source.indexOf('// NOTE: the former `findDailyTournaments`', start);
     assert.ok(start > 0 && end > start);
     const projection = await import('../src/lib/home-games/publicVenueProjection.mjs');
-    const group = { id: '22222222-2222-4222-8222-222222222222', name: 'Kitchen Table', city: 'Oak Park', state: 'IL', latitude: 41.9, longitude: -87.8, owner_id: A, settings: {}, is_active: true, is_private: false };
+    const group = { id: '22222222-2222-4222-8222-222222222222', name: 'Kitchen Table', city: 'Oak Park', state: 'IL', latitude: 41.9, longitude: -87.8, owner_id: A, settings: {}, is_active: true, inactivity_hidden_sent_at: null, is_private: false };
     const db = {
         from(table) {
             const q = new Proxy({}, {

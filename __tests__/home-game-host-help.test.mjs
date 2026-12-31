@@ -37,8 +37,9 @@ test('listing: co-host cannot read it, private, paused, inactive, listed', () =>
   assert.equal(diagnose('listing', { groupId: g, owner: true, listing: { private: true } }).status, 'action');
   assert.match(diagnose('listing', { groupId: g, owner: true, listing: { private: false, listed: false } }).finding, /Paused/);
   const stale = diagnose('listing', { groupId: g, owner: true, listing: { private: false, listed: true, fresh: false } });
-  assert.match(stale.finding, new RegExp(DISCOVERY_INACTIVE_DAYS + ' Days'));
-  assert.equal(DISCOVERY_INACTIVE_DAYS, 45, 'matches hg_listing: 45 days');
+  assert.match(stale.finding, new RegExp(DISCOVERY_INACTIVE_DAYS + ' Quiet Days'));
+  assert.equal(DISCOVERY_INACTIVE_DAYS, 60, 'matches fn_home_group_stale_sweep: 60 days');
+  assert.equal(stale.fix.label, 'List It Again');
   assert.equal(diagnose('listing', { groupId: g, owner: true, listing: { private: false, listed: true, fresh: true } }).status, 'ok');
 });
 
@@ -84,7 +85,7 @@ test('host help uses current controls and distinguishes a closed event from a fu
   assert.equal(hostTopics('unrecognized question').length,0);
   assert.equal(diagnose('handoff',{groupId:g, owner:true, coHosts:2}).fix.href,'/hub/commander/home-games/group-1/manage?tab=settings#transfer-group');
   assert.equal(diagnose('reserve',{groupId:g,game:{...game,rsvp_closed:true},openTables:1}).status,'action');
-  assert.match(diagnose('listing',{groupId:g,listing:{listed:true,fresh:false}}).fix.href,/tab=settings&action=announce/);
+  assert.match(diagnose('listing',{groupId:g,listing:{listed:true,fresh:false}}).fix.href,/group-1\/manage$/);
 });
 
 describe('Host preparation and game night guidance', () => {

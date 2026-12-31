@@ -187,7 +187,7 @@ export const REWARDS = {
     key: 'daily_v1_checkin',
     label: 'Daily Check-In',
     description:
-      'Visit World Hub Or Check In At Club Arena Each Day. The Weekly Streak Pays 5, 5, 10, 10, 15, 15 Then 40 Diamonds, And VIP Members Earn Double. A Missed Day Starts The Week Again.',
+      'Claim Your Check-In Once A Day In World Hub Or Club Arena. The Weekly Streak Pays 5, 5, 10, 10, 15, 15 Then 40 Diamonds, And VIP Members Earn Double. A Missed Day Starts The Week Again. Members Without A Club Are Paid When They Visit World Hub.',
     diamonds: 5,
     maxDiamonds: 80,
     scaling: {
@@ -195,7 +195,7 @@ export const REWARDS = {
       timezone: REWARD_TIMEZONE,
       ladder: [5, 5, 10, 10, 15, 15, 40],
       vipLadder: [10, 10, 20, 20, 30, 30, 80],
-      note: 'Day Of The Weekly Streak: Consecutive America/Chicago Dates With A World Hub Visit Or A Club Arena Check-In. Server-computed only.',
+      note: 'Day Of The Weekly Streak: Consecutive America/Chicago Dates With A Claimed Check-In, Or A Paid World Hub Visit For A Member Without A Club. Server-computed only.',
     },
     maxPerDay: 1,
     category: 'daily',

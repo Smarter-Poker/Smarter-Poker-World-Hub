@@ -1039,7 +1039,7 @@ export async function buildHomeGameUrls() {
       const { data: groups } = await supabase
         .from('commander_home_groups')
         .select(
-          'id, is_active, is_private, last_activity_at, created_at, visibility_override_until'
+          'id, is_active, is_private, inactivity_hidden_sent_at'
         )
         .in('id', groupIds.slice(i, i + CHUNK));
       for (const g of groups || []) {

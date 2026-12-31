@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { VipClubClaim } from '../vip/VipClubClaim';
 
 import styles from './CheckoutStatusPanel.module.css';
@@ -8,6 +9,17 @@ import { checkoutReceiptHref } from '../../lib/store/checkoutReconciliation';
 import { formatUsdCents } from '../../lib/store/formatStoreMoney.mjs';
 
 import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+
+// The creator opens over the receipt, never on another page, and it asks the
+// server for access itself. A shopper who never opens it never downloads it.
+const AvatarCreator = dynamic(() => import('../avatars/AvatarSelectorModal'), { ssr: false });
+
+/** A receipt the server verified for this shopper's own VIP, delivered now. */
+export function offersVipAvatar(state) {
+  const receipt = state?.receipt;
+  if (receipt?.orderSource !== 'vip') return false; // Monthly and Lifetime.
+  return receipt.vipSignup ? !!receipt.vipSignup.vipThrough : state.status === 'complete';
+}
 
 const COPY = {
   refunded: {
@@ -74,6 +86,7 @@ function amountLabel(receipt) {
 }
 export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
   const panelRef = useRef(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!state?.status) return undefined;
@@ -160,6 +173,11 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
           <div className={styles.actions}>
             {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone</Link>}
             {vip?.action === 'club' && <VipClubClaim accountId={receipt.accountId} className={styles.primaryAction} />}
+            {offersVipAvatar(state) && (
+              <button type="button" className={styles.primaryAction} onClick={() => setCreating(true)}>
+                Create Your VIP Avatar
+              </button>
+            )}
             {vip?.vipThrough && <Link href="/hub/vip-membership/manage" className={styles.secondaryAction}>Manage VIP</Link>}
             {['complete', 'review'].includes(state.status) && receiptHref && (
               <Link href={receiptHref} className={styles.primaryAction}>
@@ -183,6 +201,7 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
           </div>
         )}
       </div>
+      {creating && <AvatarCreator isOpen startCreating onClose={() => setCreating(false)} />}
       {state.status !== 'verifying' && (
         <button
           type="button"

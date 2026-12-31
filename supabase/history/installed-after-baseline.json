@@ -3811,6 +3811,12 @@
       "sha256": "29e17fba0243c435a014cb55be3ae9f71a7556d9eb1ce1845662e3883ca94cfe",
       "installedVersion": "20261231034822",
       "installedName": "poker_growth_handsfree_autonomy_phase15"
+    },
+    {
+      "path": "supabase/migrations/20261231010000_home_game_host_loop.sql",
+      "sha256": "7470bdb7d2237ec794723d91d41c9975a7d736d8150e632ab300229c547fe64c",
+      "installedVersion": "20261231040742",
+      "installedName": "home_game_host_loop"
     }
   ]
 }

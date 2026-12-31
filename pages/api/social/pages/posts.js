@@ -166,7 +166,7 @@ export default async function handler(req, res) {
               if ((pageData || []).some(isHomeGameSocialPage)) res.setHeader('Cache-Control', 'private, no-store');
               const publicFlags = await homeGamePagePublicFlags(pageData, async (ids) => {
                   const { data: groups, error: groupError } = await getSupabase().from('commander_home_groups')
-                      .select('id, is_active, is_private').in('id', ids);
+                      .select('id, is_active, is_private, inactivity_hidden_sent_at').in('id', ids);
                   if (groupError) throw groupError;
                   return groups;
               });

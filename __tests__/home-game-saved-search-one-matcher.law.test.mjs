@@ -105,9 +105,9 @@ test('discovery is decided in one place, and the server never calls its own endp
   // either side of a block with the viewer, by the rule the alert sweep uses too.
   assert.match(route, /const visible = await withoutBlockedHosts\(db, await optionalViewerId\(req, db\), result\.body\.groups\);/);
   assert.match(read(SWEEP), /const groups = await withoutBlockedHosts\(db, claim\.owner_id, listed\.groups\);/);
-  assert.doesNotMatch(route, /\.from\(|jitterCoord|HOME_GROUP_INACTIVITY_DAYS/, 'the route holds no discovery rule of its own');
+  assert.doesNotMatch(route, /\.from\(|jitterCoord|inactivity_hidden_sent_at/, 'the route holds no discovery rule of its own');
   const core = read(CORE);
-  for (const rule of [/\.eq\('is_active', true\)/, /\.eq\('is_private', false\)/, /HOME_GROUP_INACTIVITY_DAYS = 45/, /function jitterCoord\(/,
+  for (const rule of [/\.eq\('is_active', true\)/, /\.eq\('is_private', false\)/, /\.is\('inactivity_hidden_sent_at', null\)/, /function jitterCoord\(/,
     /readVerifiedHosts\(supabase, groupIds\)/, /addPublicHomeGameSeatCounts\(supabase, /, /matchesListingFilters\(g\.amenities, listingFilter\)/,
     /if \(homeListingHidden\(p\)\) unlistedGroups\.add/]) assert.match(core, rule);
   assert.match(read('src/lib/home-games/publicVenueProjection.mjs'), /page\?\.is_public !== true \|\| page\.home_listing\?\.paused === true/);

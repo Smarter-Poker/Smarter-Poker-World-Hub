@@ -180,7 +180,7 @@ test('Public venue privacy, Commander bridge parity, live-tables totals, promoti
 
   assert.match(bridge, /isListedRoom\(v\)/);
   assert.match(bridge, /roundApproxCoord\(/);
-  assert.match(bridge, /inactivityCutoffMs/);
+  assert.match(bridge, /isGroupPubliclyVisible\(g\)/);
   assert.match(bridge, /linked_entity_type', 'home_group'/);
 
   assert.match(liveTables, /for \(const vd of mergedBaseVenues\)/);

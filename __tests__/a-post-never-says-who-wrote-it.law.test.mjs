@@ -684,12 +684,12 @@ test('/api/social/post fails a changed video closed on any authority or lookup f
 
 test('/api/social/post checks current Home Game parent after RLS-visible mirror read', async () => {
   const pageId = '00000000-0000-4000-8000-000000000456';
-  for (const decision of ['private', 'unlisted', 'inactive', 'missing', 'unavailable', 'public', 'orphan']) {
+  for (const decision of ['private', 'unlisted', 'inactive', 'quiet', 'missing', 'unavailable', 'public', 'orphan']) {
     const { mod, calls } = loadPostRoute({
       visibleRow: { id: POST_ID, author_id: 'a', content: 'Formerly public mirror' },
       notes: { source_page_id: decision === 'orphan' ? undefined : pageId, page_type: 'home_game', page_name: 'Host' },
       mirrorPages: [{ id: pageId, page_type: 'home_game', is_public: decision !== 'unlisted', linked_entity_type: 'home_group', linked_entity_id: 'group' }],
-      mirrorGroups: decision === 'missing' ? [] : [{ id: 'group', is_active: decision !== 'inactive', is_private: decision === 'private' }],
+      mirrorGroups: decision === 'missing' ? [] : [{ id: 'group', is_active: decision !== 'inactive', is_private: decision === 'private', inactivity_hidden_sent_at: decision === 'quiet' ? '2026-12-01' : null }],
       mirrorError: decision === 'unavailable' ? { message: 'Private Authority Detail' } : null,
     });
     const res = fakeRes();
