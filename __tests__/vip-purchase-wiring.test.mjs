@@ -202,8 +202,9 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 // Exercise the page's real event handler with isolated provider boundaries.
 // The API/Stripe lifecycle has separate executable marketplace tests; these
 // checks protect the UI-to-request-to-navigation connection reshaped here.
-function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, vipProduct = null, entry = null } = {}) {
+function checkoutHarness({ signedIn = true, responseOkay = true, responseSequence = null, replaceRequestId = null, vipProduct = null, entry = null } = {}) {
   const requests = [], destinations = [], messages = [], events = [];
+  let lookupCalls = 0;
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
   let callIndex = 0;
@@ -214,6 +215,7 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     VIP_CHECKOUT_AUTO_RETRY_DELAY_MS: 1,
     shouldAutoRetryVipCheckout,
     waitForCheckoutRetry,
+    findVipCheckout: () => { lookupCalls += 1; },
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
@@ -248,12 +250,12 @@ function checkoutHarness({ signedIn = true, responseOkay = true, responseSequenc
     normalizeVerifiedCheckoutSession: () => ({ sessionId: 'cs_test_session', url: 'https://checkout.stripe.com/c/pay/isolated-fixture' }),
     leaveForCheckout: (href) => { destinations.push(href); return true; },
     checkoutRequestReplacementRequired: () => false,
-    replaceCommerceRequestId: () => { throw new Error('Must Preserve Protected Request'); },
+    replaceCommerceRequestId: replaceRequestId || (() => { throw new Error('Must Preserve Protected Request'); }),
     console: { warn: () => {} },
   };
   const source = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
   const handler = new Function(...Object.keys(dependencies), `${source}; return startStripeCheckout;`)(...Object.values(dependencies));
-  return { handler, requests, destinations, messages, processingRef, events };
+  return { handler, requests, destinations, messages, processingRef, events, getLookupCalls: () => lookupCalls };
 }
 
 test('the Sign Up For VIP surface a checkout came from rides on its started event (2026-12-17)', async () => {
@@ -311,6 +313,36 @@ test('transient retryable 503 auto-retries once with the same checkout request i
   assert.equal(recovered.requests[1].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
   assert.equal(recovered.destinations.length, 1);
   assert.equal(recovered.messages.length, 0);
+});
+
+test('409 CHECKOUT_EXPIRED rotates request id and retries once seamlessly without an error toast', async () => {
+  const rotated = checkoutHarness({
+    replaceRequestId: ({ expectedRequestId }) => {
+      assert.equal(expectedRequestId, 'fixed-protected-request');
+      return 'rotated-fresh-request';
+    },
+    responseSequence: [
+      { ok: false, status: 409, body: { success: false, error: { code: 'CHECKOUT_EXPIRED', message: 'Expired.' } } },
+      { ok: true, status: 200, body: { success: true } },
+    ],
+  });
+  await rotated.handler({ id: 'vip-monthly', oneTime: false, interval: 'month' });
+  assert.equal(rotated.requests.length, 2, 'must retry once with rotated request id');
+  assert.equal(rotated.requests[0].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+  assert.equal(rotated.requests[1].headers['X-Checkout-Request-ID'], 'rotated-fresh-request');
+  assert.equal(rotated.destinations.length, 1);
+  assert.equal(rotated.messages.length, 0);
+});
+
+test('409 SUBSCRIPTION_CHECKOUT_EXISTS triggers findVipCheckout after releasing processingRef so Resume Checkout loads', async () => {
+  const conflict = checkoutHarness({
+    responseSequence: [
+      { ok: false, status: 409, body: { success: false, error: { code: 'SUBSCRIPTION_CHECKOUT_EXISTS', message: 'A VIP subscription checkout is already open for this account.' } } },
+    ],
+  });
+  await conflict.handler({ id: 'vip-monthly', oneTime: false, interval: 'month' });
+  assert.equal(conflict.processingRef.current, false);
+  assert.equal(conflict.getLookupCalls(), 1, 'must invoke findVipCheckout to surface Resume Checkout');
 });
 
 

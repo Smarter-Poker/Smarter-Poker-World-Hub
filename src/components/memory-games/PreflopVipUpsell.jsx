@@ -152,6 +152,19 @@ export default function PreflopVipUpsell({
         response = await requestCheckout();
         result = await response.json().catch(() => null);
       }
+      if (
+        (!response.ok || !result?.success) &&
+        response.status === 409 &&
+        result?.error?.code === 'CHECKOUT_EXPIRED' &&
+        checkoutRequestId
+      ) {
+        checkoutRequestId = replaceCommerceRequestId({
+          ...commerceIntent,
+          expectedRequestId: checkoutRequestId,
+        });
+        response = await requestCheckout();
+        result = await response.json().catch(() => null);
+      }
       if (!response.ok || !result?.success) {
         const checkoutError = new Error(
           result?.error?.message || `Request Failed (${response.status})`
@@ -201,6 +214,7 @@ export default function PreflopVipUpsell({
         return;
       }
       if (!requestController.signal.aborted && [
+        'SUBSCRIPTION_CHECKOUT_EXISTS',
         'VIP_INTRO_CHANGE_PAYMENT',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
       ].includes(error?.code)) {

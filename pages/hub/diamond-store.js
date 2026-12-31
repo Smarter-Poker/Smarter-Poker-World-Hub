@@ -2074,6 +2074,7 @@ export default function DiamondStorePage({
     let commerceIntent = null;
     let checkoutRequestId = null;
     setBusyPackageId(pkg.id);
+    let shouldLookupOpenCheckout = false;
     setStoreProcessing(true);
     try {
       // Refresh immediately before payment. If an operator repriced,
@@ -2318,6 +2319,7 @@ export default function DiamondStorePage({
       vipCardAttemptRef.current === attemptId &&
       activeStoreAccountRef.current === expectedAccountId &&
       getAuthUser()?.id === expectedAccountId;
+    let shouldLookupOpenCheckout = false;
     setStoreProcessing(true);
     try {
       const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
@@ -2367,6 +2369,22 @@ export default function DiamondStorePage({
       if (!attemptIsCurrent()) return;
       if ((!response.ok || !data?.success) && shouldAutoRetryVipCheckout(response.status, data)) {
         await waitForCheckoutRetry(VIP_CHECKOUT_AUTO_RETRY_DELAY_MS, controller.signal);
+        if (!attemptIsCurrent()) return;
+        response = await requestCheckout();
+        data = await response.json().catch(() => null);
+        if (!attemptIsCurrent()) return;
+      }
+      if (
+        (!response.ok || !data?.success) &&
+        !resume &&
+        response.status === 409 &&
+        data?.error?.code === 'CHECKOUT_EXPIRED' &&
+        checkoutRequestId
+      ) {
+        checkoutRequestId = replaceCommerceRequestId({
+          ...commerceIntent,
+          expectedRequestId: checkoutRequestId,
+        });
         if (!attemptIsCurrent()) return;
         response = await requestCheckout();
         data = await response.json().catch(() => null);
@@ -2443,6 +2461,9 @@ export default function DiamondStorePage({
         // so the label and the next confirmation match what the server charges.
         vipIntro.refresh();
       }
+      if (error?.code === 'SUBSCRIPTION_CHECKOUT_EXISTS' && !resume) {
+        shouldLookupOpenCheckout = true;
+      }
       console.warn('VIP subscription error:', error);
       captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription' });
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
@@ -2450,6 +2471,9 @@ export default function DiamondStorePage({
       if (vipCardAbortRef.current === controller) {
         vipCardAbortRef.current = null;
         setStoreProcessing(false);
+        if (shouldLookupOpenCheckout && attemptIsCurrent()) {
+          void findVipCheckout();
+        }
       }
     }
   };
