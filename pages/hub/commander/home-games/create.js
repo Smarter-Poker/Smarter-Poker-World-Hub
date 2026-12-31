@@ -120,7 +120,8 @@ export default function CreateHomeGamePage() {
   },[]);
   // A visitor with no account would fill in every step and only then learn the
   // form cannot be sent, so they get their free account first and come back here.
-  if (checked && !owner) return <HostAccountFirst/>;
+  // Signing out part way (form > 0) keeps the form: they already have an account.
+  if (checked && !owner && !form) return <HostAccountFirst/>;
   return <SetupWizard key={form} owner={owner}/>;
 }
 
