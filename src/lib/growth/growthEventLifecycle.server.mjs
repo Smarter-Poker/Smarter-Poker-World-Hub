@@ -2596,7 +2596,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
         : Math.max(12000, Math.min(26000, 44000 - elapsedBeforeScrapeMs));
     autonomousScrape = await runAutonomousMultiSourceLeadScraper(supabase, {
       referenceDate: refDate,
-      venueBatchSize: 16,
+      venueBatchSize: 24,
       socialBatchSize: 10,
       webDiscoveryBatchSize: 5,
       deadlineMs: dynamicScraperDeadlineMs,
