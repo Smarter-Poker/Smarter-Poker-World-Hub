@@ -59,6 +59,7 @@ import {
   verifyEmailDomainMxRecords,
   verifyPreSendOutreachMailbox,
   verifyRecipientDomainMx,
+  websiteWasProved,
 } from './autonomousLeadScraper.server.mjs';
 import {
   AGILE_PLANNING_POKER_NOISE_RE,
@@ -5963,20 +5964,24 @@ export async function checkGrowthDeliverabilityCircuitBreaker(
           .then(() =>
             supabase
               .from('growth_captured_leads')
-              .select('id', { count: 'exact', head: true })
+              .select('id, email')
               .gt('bounce_count', 0)
               .gte('updated_at', since24hIso)
+              .limit(500)
           )
-          .catch(() => ({ count: 0, error: null })),
+          .catch(() => ({ data: [], error: null })),
         Promise.resolve()
           .then(() =>
             supabase
               .from('growth_auto_outreach_queue')
-              .select('id', { count: 'exact', head: true })
+              .select('id, prospect_email')
               .eq('outreach_status', 'bounced')
-              .gte('updated_at', since24hIso)
+              // The send, not updated_at: the rescue job touches a bounced row every
+              // half hour, so by updated_at one bounce would never grow old.
+              .gte('touch1_sent_at', since24hIso)
+              .limit(500)
           )
-          .catch(() => ({ count: 0, error: null })),
+          .catch(() => ({ data: [], error: null })),
         Promise.resolve()
           .then(() =>
             supabase
@@ -6011,9 +6016,13 @@ export async function checkGrowthDeliverabilityCircuitBreaker(
           .catch(() => ({ count: 0, error: null })),
       ]);
 
-    const bounces24h =
-      Math.max(0, Number(leadBouncesRes?.count || 0)) +
-      Math.max(0, Number(outreachBouncesRes?.count || 0));
+    // A bounced organizer is a row in both tables. Counted twice, two bounces on
+    // 2026-12-30 read as three and stopped every email.
+    const bounces24h = new Set(
+      [...(leadBouncesRes?.data || []), ...(outreachBouncesRes?.data || [])].map(
+        (row) => String(row.email || row.prospect_email || row.id).trim().toLowerCase()
+      )
+    ).size;
     const quarantinedTables24h = Math.max(0, Number(quarantinedRes?.count || 0));
     const sampleSends24h =
       Math.max(0, Number(receiptsRes?.count || 0)) +
@@ -9457,20 +9466,7 @@ export function evaluateOutreachDeliverabilityCircuitBreaker(
   const rawRate = sent7d > 0 ? bounced7d / sent7d : 0;
   const bounceRate = sent7d > 0 ? Number(rawRate.toFixed(4)) : 0;
 
-  // Hard pause requires ALL THREE: sent7d >= 30, bounced7d >= 3, AND rawRate >= 0.05.
-  // If 24h have passed with zero new bounces (bounces24h === 0), enter half_open_probe
-  // so verified clean sends automatically recover the 7-day rolling window!
-  if (sent7d >= 30 && bounced7d >= 3 && rawRate >= 0.05) {
-    if (bounces24h === 0) {
-      return {
-        state: 'half_open_probe',
-        effectiveDailyCap: Math.max(5, Math.floor(safeBaseCap * 0.25)),
-        sent7d,
-        bounced7d,
-        bounces24h,
-        bounceRate,
-      };
-    }
+  if (sent7d >= 20 && rawRate >= 0.05) {
     return {
       state: 'paused_high_bounce',
       effectiveDailyCap: 0,
@@ -9481,11 +9477,7 @@ export function evaluateOutreachDeliverabilityCircuitBreaker(
     };
   }
 
-  // Throttle (NEVER 0 on 1-2 bounces!) when elevated bounce rate is detected.
-  if (
-    (bounced7d >= 2 && sent7d >= 20 && rawRate >= 0.03) ||
-    (bounced7d >= 1 && sent7d >= 20 && rawRate >= 0.03)
-  ) {
+  if (sent7d >= 20 && rawRate >= 0.03) {
     return {
       state: 'throttled',
       effectiveDailyCap: Math.max(10, Math.floor(safeBaseCap / 2)),
@@ -9504,6 +9496,34 @@ export function evaluateOutreachDeliverabilityCircuitBreaker(
     bounces24h,
     bounceRate,
   };
+}
+
+export const OUTREACH_TRIAL_DAILY_CAP = 10;
+const OUTREACH_TRIAL_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * How many a day while the bounce guard is closed. A guard that stops everything
+ * can never see a good email, so on 2026-12-31 one bounce in 20 would have held
+ * all outreach for seven days. Twelve hours after the last address that bounced,
+ * a small trial goes out. Another bounce closes it again.
+ */
+export function outreachTrialCap(recentRows = [], nowMs = Date.now()) {
+  const last = Math.max(
+    0,
+    ...(Array.isArray(recentRows) ? recentRows : [])
+      .filter((r) => String(r?.outreach_status || '').toLowerCase() === 'bounced' || /bounce/i.test(String(r?.last_error || '')))
+      .map((r) => Date.parse(r.touch1_sent_at) || nowMs)
+  );
+  return nowMs - last >= OUTREACH_TRIAL_AFTER_MS ? OUTREACH_TRIAL_DAILY_CAP : 0;
+}
+
+/** A sending domain earns its volume: at most double the day before, never under the trial size. */
+export function outreachRampCap(recentRows = [], nowMs = Date.now()) {
+  const dayBefore = (Array.isArray(recentRows) ? recentRows : []).filter((r) => {
+    const age = nowMs - Date.parse(r?.touch1_sent_at);
+    return age >= 24 * 60 * 60 * 1000 && age < 48 * 60 * 60 * 1000;
+  }).length;
+  return Math.max(OUTREACH_TRIAL_DAILY_CAP, dayBefore * 2);
 }
 
 export function computeAdaptiveOutreachWarmupDailyCap(recentRows = [], baseDailyCap = 90) {
@@ -9572,7 +9592,7 @@ export function computeAdaptiveOutreachWarmupDailyCap(recentRows = [], baseDaily
   const humanClickRate = delivered > 0 ? humanClicks / delivered : 0;
   void humanClickRate;
 
-  if ((sent >= 30 && bounced >= 3 && bounceRate >= 0.05) || (sent > 0 && complaintRate >= 0.002)) {
+  if ((sent >= 20 && bounceRate >= 0.05) || (sent > 0 && complaintRate >= 0.002)) {
     return 0;
   }
   if (sent < 15) {
@@ -10837,6 +10857,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const resurrectionColsP18 = `${t1ColsP15}, touch3_sent_at, replied_at, trial_provisioned_at`;
 
   const [
+    invitationRes,
     touch1Res,
     touch2Res,
     touch3Res,
@@ -10852,6 +10873,16 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing7dRes,
     trailing30dYieldRes,
   ] = await Promise.all([
+    // At most three a day join the queue, behind every cold email found before
+    // them. Read on their own, or the oldest 30 rows would hide them for days.
+    selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
+      q
+        .eq('outreach_status', 'queued')
+        .eq('touch_count', 0)
+        .not('metadata->claim', 'is', null)
+        .order('created_at', { ascending: true })
+        .limit(10)
+    ),
     selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
       q
         .eq('outreach_status', 'queued')
@@ -11009,16 +11040,22 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing7dRows,
     baseDailyCap
   );
-  const maxDailySends =
-    deliverabilityCircuit.state === 'paused_high_bounce'
-      ? 0
-      : deliverabilityCircuit.state === 'half_open_probe'
-        ? deliverabilityCircuit.effectiveDailyCap
-        : deliverabilityCircuit.state === 'throttled'
-          ? adaptiveWarmupCap <= 0
-            ? 0
-            : Math.min(deliverabilityCircuit.effectiveDailyCap, adaptiveWarmupCap)
-          : adaptiveWarmupCap;
+  // A spam complaint sets the adaptive cap to 0 on its own. No trial reopens that.
+  const complained = trailing7dRows.some((r) =>
+    /complain/i.test(String(r.last_error || '')) || r.metadata?.spamComplaintAt || r.metadata?.complained
+  );
+  const held = deliverabilityCircuit.state === 'paused_high_bounce' || adaptiveWarmupCap <= 0;
+  const maxDailySends = complained
+    ? 0
+    : held
+      ? outreachTrialCap(trailing7dRows, nowMs)
+      : deliverabilityCircuit.state === 'throttled'
+        ? Math.min(
+            deliverabilityCircuit.effectiveDailyCap,
+            adaptiveWarmupCap,
+            outreachRampCap(trailing7dRows, nowMs)
+          )
+        : Math.min(adaptiveWarmupCap, outreachRampCap(trailing7dRows, nowMs));
 
   const TERMINAL_DEMO_STATUSES = new Set([
     'replied',
@@ -11030,7 +11067,11 @@ export async function runAutonomousLeadOutreachAndFollowups(
     'sending',
   ]);
 
-  const rawTouch1Candidates = Array.isArray(touch1Res?.data) ? touch1Res.data : [];
+  const rawTouch1Candidates = [
+    ...new Map(
+      [...(invitationRes?.data || []), ...(touch1Res?.data || [])].map((row) => [row.id, row])
+    ).values(),
+  ];
   const rawTouch2Candidates = (Array.isArray(touch2Res?.data) ? touch2Res.data : []).filter((r) => {
     if (!r || r.outreach_status !== 'touch1_sent' || Number(r.touch_count) !== 1) return false;
     if (r.first_clicked_at || r.replied_at) return false;
@@ -11134,6 +11175,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
       eligibleWithClock.push({ row, isPrimeMorning: win.isPrimeMorning, yieldScore, idx });
     }
     eligibleWithClock.sort((a, b) => {
+      const invited = Number(Boolean(b.row.metadata?.claim)) - Number(Boolean(a.row.metadata?.claim));
+      if (invited) return invited;
       if (a.isPrimeMorning !== b.isPrimeMorning) return a.isPrimeMorning ? -1 : 1;
       if (rankByYield && b.yieldScore !== a.yieldScore) return b.yieldScore - a.yieldScore;
       return a.idx - b.idx;
@@ -11227,7 +11270,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     };
   }
 
-  if (deliverabilityCircuit.state === 'paused_high_bounce' || maxDailySends <= 0) {
+  if (maxDailySends <= 0) {
     let ownerAlertSent = false;
     if (!dryRun && deliverabilityCircuit.state === 'paused_high_bounce') {
       try {
@@ -11252,9 +11295,9 @@ export async function runAutonomousLeadOutreachAndFollowups(
             userId: OWNER_USER_ID,
             type: 'system',
             title: 'Outreach Circuit Breaker Paused (24h Cooldown)',
-            body: `Autonomous outreach paused for 24h cooldown after ${deliverabilityCircuit.bounced7d} bounces across ${deliverabilityCircuit.sent7d} sends (${(
+            body: `Autonomous outreach paused after ${deliverabilityCircuit.bounced7d} bounces across ${deliverabilityCircuit.sent7d} sends (${(
               deliverabilityCircuit.bounceRate * 100
-            ).toFixed(1)}%, ${deliverabilityCircuit.bounces24h} in last 24h). Auto-recovery probe resumes once 24h pass with 0 new bounces.`,
+            ).toFixed(1)}%, ${deliverabilityCircuit.bounces24h} in last 24h). Automatic 12h recovery trial resumes once 12h pass since the last bounce.`,
             url: '/admin/growth-leads?tab=outreach',
             tag: `growth-outreach-cb-paused-${nowIso.slice(0, 10)}`,
             data: {
@@ -11274,6 +11317,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     }
     return {
       ok: true,
+      claimInvitations,
       dryRun: false,
       pausedByCircuitBreaker: true,
       ownerAlertSent,
@@ -11293,6 +11337,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   if (dailySentCount >= maxDailySends) {
     return {
       ok: true,
+      claimInvitations,
       dryRun: false,
       dailyCapReached: true,
       deliverabilityCircuit,
@@ -11363,6 +11408,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   const checkPreSendCandidateQuality = (candEmail, row) => {
     if (!candEmail || !row?.id) return false;
+    if (!websiteWasProved(row)) return false;
     if (isBlockedSportsMediaOrAffiliateDomain(candEmail)) return false;
     if (row.website_url && isBlockedSportsMediaOrAffiliateDomain(row.website_url)) return false;
     if (row.recipient_domain && isBlockedSportsMediaOrAffiliateDomain(row.recipient_domain)) {
@@ -11427,7 +11473,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
       if (!checkPreSendCandidateQuality(cleanEmail, row)) {
         let rotatedQualityAlt = null;
-        if (touchNumber === 1 && Array.isArray(row?.alternate_emails)) {
+        if (touchNumber === 1 && websiteWasProved(row) && Array.isArray(row?.alternate_emails)) {
           for (const rawAlt of row.alternate_emails.slice(0, 5)) {
             const candAlt = String(rawAlt || '').trim().toLowerCase();
             if (!candAlt || candAlt === cleanEmail) continue;

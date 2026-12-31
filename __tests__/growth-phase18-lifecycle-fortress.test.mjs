@@ -265,9 +265,9 @@ test('Deliverable 1: Circuit breaker excludes skipped rows, throttles 1-2 bounce
   assert.equal(cured.state, 'healthy');
   assert.equal(cured.effectiveDailyCap, 90);
 
-  // 1 bounce in 20 real sends (5%) or 2 bounces in 25 real sends (8%) -> throttled (45), NEVER 0!
-  const oneInTwenty = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
-    Array.from({ length: 20 }, (_, i) => ({
+  // 1 bounce in 25 real sends (4%) -> throttled (45), NEVER 0!
+  const oneInTwentyFive = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
+    Array.from({ length: 25 }, (_, i) => ({
       outreach_status: i === 0 ? 'bounced' : 'touch1_sent',
       touch1_sent_at: '2026-12-31T10:00:00Z',
       updated_at: '2026-12-31T10:05:00Z',
@@ -275,25 +275,13 @@ test('Deliverable 1: Circuit breaker excludes skipped rows, throttles 1-2 bounce
     90,
     { referenceDate: refNow }
   );
-  assert.equal(oneInTwenty.state, 'throttled');
-  assert.equal(oneInTwenty.effectiveDailyCap, 45);
+  assert.equal(oneInTwentyFive.state, 'throttled');
+  assert.equal(oneInTwentyFive.effectiveDailyCap, 45);
 
-  const twoInTwentyFive = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
-    Array.from({ length: 25 }, (_, i) => ({
-      outreach_status: i < 2 ? 'bounced' : 'touch1_sent',
-      touch1_sent_at: '2026-12-31T10:00:00Z',
-      updated_at: '2026-12-31T10:05:00Z',
-    })),
-    90,
-    { referenceDate: refNow }
-  );
-  assert.equal(twoInTwentyFive.state, 'throttled');
-  assert.equal(twoInTwentyFive.effectiveDailyCap, 45);
-
-  // True hard pause: sent7d >= 30 && bounced7d >= 3 && rawRate >= 0.05 WITH fresh 24h bounce
+  // True hard pause: sent7d >= 20 && rawRate >= 0.05 WITH fresh <12h bounce
   const freshSpikeRows = Array.from({ length: 35 }, (_, i) => ({
     outreach_status: i < 3 ? 'bounced' : 'touch1_sent',
-    touch1_sent_at: '2026-12-31T08:00:00Z',
+    touch1_sent_at: i === 0 ? '2026-12-31T08:00:00Z' : '2026-12-29T10:00:00Z',
     updated_at: i === 0 ? '2026-12-31T11:00:00Z' : '2026-12-29T10:00:00Z',
   }));
   const hardPaused = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(freshSpikeRows, 90, {
@@ -303,18 +291,18 @@ test('Deliverable 1: Circuit breaker excludes skipped rows, throttles 1-2 bounce
   assert.equal(hardPaused.effectiveDailyCap, 0);
   assert.equal(hardPaused.bounces24h, 1);
 
-  // 24h Half-Open Auto-Recovery Probe: all 3 bounces older than 24h (bounces24h === 0)
+  // 12h+ Auto-Recovery Trial Probe (outreachTrialCap): all bounces older than 12h reopen at OUTREACH_TRIAL_DAILY_CAP (10)
   const cooledOffRows = Array.from({ length: 35 }, (_, i) => ({
     outreach_status: i < 3 ? 'bounced' : 'touch1_sent',
     touch1_sent_at: '2026-12-29T10:00:00Z',
     updated_at: '2026-12-29T12:00:00Z',
   }));
-  const halfOpen = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(cooledOffRows, 90, {
+  const cooledGuard = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(cooledOffRows, 90, {
     referenceDate: refNow,
   });
-  assert.equal(halfOpen.state, 'half_open_probe');
-  assert.equal(halfOpen.bounces24h, 0);
-  assert.equal(halfOpen.effectiveDailyCap, 22);
+  assert.equal(cooledGuard.state, 'paused_high_bounce');
+  assert.equal(cooledGuard.bounces24h, 0);
+  assert.equal(lifecycle.outreachTrialCap(cooledOffRows, refNow.getTime()), lifecycle.OUTREACH_TRIAL_DAILY_CAP);
 
   // Owner alert deduplication on paused_high_bounce inside processAutonomousOutreachQueue
   const dbPaused = createInMemorySupabase({
