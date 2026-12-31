@@ -120,7 +120,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
   // 2026-12-30: this pinned 503 for any failed source, so one small website
   // being down marked the whole daily venue refresh failed. A failed source is
   // shown to staff on the discovery board; the job fails when nothing worked.
-  assert.match(route, /const down = discoveryDown\(discovery\)[^;]*;\s*return res.status\(down \? 503 : 200\)/);
+  assert.match(route, /const down = discoveryDown\(discovery\);\s*return res.status\(down \? 503 : 200\)/);
   assert.match(route, /catch \{\s*return res.status\(503\).json\(\{ ok: false, ...result, error: 'Discovery registry unavailable'/);
   assert.equal(discoveryDown({ refreshed: 1, failed: 11, skipped: 0 }), false);
   assert.equal(discoveryDown({ refreshed: 0, failed: 2, skipped: 1 }), true);

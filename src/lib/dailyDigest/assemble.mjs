@@ -140,15 +140,6 @@ export async function loadHomeGames(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
-/** Organizer invitations (organizer_invite_funnel): invited, claimed, set up, first game scheduled and played. */
-export async function loadInvitations(sb, day, retry = {}) {
-    try {
-        const { data, error } = await rpcWithRetry(sb, 'organizer_invite_funnel', { p_day: day }, retry);
-        if (error?.code === 'PGRST202') return null;
-        return error ? { error: error.message } : (data || { error: 'Report unavailable' });
-    } catch (err) { return { error: String(err?.message || err) }; }
-}
-
 export async function loadDailyResults(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_daily_results', { p_day: day }, retry);
@@ -1463,7 +1454,6 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
     const trivia = await loadTrivia(sb, day, withBudget);
     const homeGames = await loadHomeGames(sb, day, withBudget);
-    const invitations = await loadInvitations(sb, day, withBudget);
     const hubStuck = await loadHubStuck(sb, day);
     const searchGrowth = await loadSearchGrowth(sb, day);
     if (digest && playerTotals) digest.player_totals = playerTotals;
@@ -1475,7 +1465,6 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.daily_results = dailyResults;
     if (digest) digest.trivia = trivia;
     if (digest) digest.home_games = homeGames;
-    if (digest) digest.organizer_invitations = invitations;
     if (digest) digest.hub_stuck = hubStuck;
     if (digest && searchGrowth) digest.search_growth = searchGrowth;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one

@@ -19,7 +19,7 @@ import {
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
 import { notifyOwnerOnInboundGrowthReply } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { outreachTokenFromRecipients } from '../../../src/lib/growth/claimInvitations.server.mjs';
+import { outreachTokenFromRecipients } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 

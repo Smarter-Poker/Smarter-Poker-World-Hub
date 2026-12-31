@@ -98,9 +98,7 @@ import {
   verifyHostRolloverToken,
 } from './pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from './growthReceiptDelivery.server.mjs';
-import {
-  buildClaimInvitationEmail, outreachSender, prepareClaimInvitation, queueClaimInvitations,
-} from './claimInvitations.server.mjs';
+import { outreachSender } from './outreachIdentity.mjs';
 
 export {
   CLUB_JAQK_VENUE_ID,
@@ -7604,7 +7602,7 @@ async function readColdOutreachOptOut(supabase, email, phoneE164) {
 
 /**
  * True when this venue was already contacted through another row, or the same
- * business domain was invited to claim a listing. null when it cannot be read.
+ * business domain holds a claim invitation. null when it cannot be read.
  */
 async function hasOutreachHistory(supabase, row, recipientDomain) {
   const domain =
@@ -7691,13 +7689,6 @@ export async function runAutonomousLeadOutreachAndFollowups(
     10,
     Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90)
   );
-
-  // Launch-area venue claims join the same queue, so they share every rule below.
-  let claimInvitations = null;
-  if (!dryRun) {
-    claimInvitations = await queueClaimInvitations(supabase, { now: refDate.getTime() })
-      .catch((error) => ({ queued: 0, reason: 'unavailable', error: String(error?.message || error).slice(0, 160) }));
-  }
 
   const [touch1Res, touch2Res, recentT1Res, recentT2Res] = await Promise.all([
     Promise.resolve(
@@ -8002,36 +7993,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
       }
 
       const unsubUrl = buildGrowthUnsubscribeUrl(`email:${cleanEmail}`, `email:${cleanEmail}`);
-      let content = null;
-      if (row.metadata?.claim) {
-        const invitation = await prepareClaimInvitation(supabase, { ...row, prospect_email: cleanEmail })
-          .catch(() => ({ state: 'later' }));
-        if (invitation.state !== 'ready') {
-          await Promise.resolve(
-            supabase
-              .from('growth_auto_outreach_queue')
-              .update({
-                outreach_status: invitation.state === 'later' ? expectedStatus : 'skipped',
-                ...(invitation.state === 'later' ? {} : { next_touch_after: null }),
-                last_error: `claim_invitation_${invitation.state}`,
-                updated_at: nowIso,
-              })
-              .eq('id', row.id)
-              .eq('outreach_status', 'sending')
-              .select('id')
-          ).catch(() => null);
-          continue;
-        }
-        content = buildClaimInvitationEmail(
-          { ...row, prospect_email: cleanEmail },
-          { touchNumber, link: invitation.link, unsubUrl, postalLine: FOOTER_POSTAL_LINE }
-        );
-      } else {
-        content = buildAutonomousProspectOutreachEmail(
-          { ...row, prospect_email: cleanEmail },
-          { touchNumber, unsubUrl }
-        );
-      }
+      const content = buildAutonomousProspectOutreachEmail(
+        { ...row, prospect_email: cleanEmail },
+        { touchNumber, unsubUrl }
+      );
 
       const mailRes = await sendTransactionalEmail({
         to: cleanEmail,
@@ -8142,7 +8107,6 @@ export async function runAutonomousLeadOutreachAndFollowups(
     dryRun: false,
     maxDailySends,
     dailySentCount,
-    claimInvitations,
     touch1CandidatesCount: touch1Candidates.length,
     touch2CandidatesCount: touch2Candidates.length,
     touch1SentCount,

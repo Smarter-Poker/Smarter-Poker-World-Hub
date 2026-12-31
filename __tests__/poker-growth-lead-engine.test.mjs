@@ -58,7 +58,7 @@ import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
 
 const REPO_ROOT = process.cwd();
 
-const claimInvitationDeps = await import('../src/lib/growth/claimInvitations.server.mjs');
+const outreachIdentityDeps = await import('../src/lib/growth/outreachIdentity.mjs');
 const resendAccountDeps = await import('../src/lib/email/resendAccount.mjs');
 
 test('pokerLeadEngine: supports all 8 acquisition verticals and tri-lingual hooks', () => {
@@ -1316,7 +1316,7 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
-      'claimInvitations.server': claimInvitationDeps,
+      outreachIdentity: outreachIdentityDeps,
       resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       homeGameSolvers,
@@ -1696,7 +1696,7 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
-      'claimInvitations.server': claimInvitationDeps,
+      outreachIdentity: outreachIdentityDeps,
       resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       homeGameSolvers,
@@ -2351,7 +2351,7 @@ test('Phase 7 End-to-End Notifications, Links, Wiring & Forensic Root-Cause Hard
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
-      'claimInvitations.server': claimInvitationDeps,
+      outreachIdentity: outreachIdentityDeps,
       resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       'growthReceiptDelivery.server': {
@@ -3935,7 +3935,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
         pokerLeadEngine: engine,
         'pokerLeadTokens.server': tokens,
         'growthReceiptDelivery.server': receipt,
-        'claimInvitations.server': claimInvitationDeps,
+        outreachIdentity: outreachIdentityDeps,
         resendAccount: resendAccountDeps,
         'growthEventLifecycle.server': lifecycle,
         indexingService: { submitToIndexNow: async () => ({ ok: true }) },
@@ -4476,7 +4476,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
       'growthReceiptDelivery.server': receipt,
-      'claimInvitations.server': claimInvitationDeps,
+      outreachIdentity: outreachIdentityDeps,
       resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       indexingService: { submitToIndexNow: async () => ({ ok: true }) },
@@ -4650,7 +4650,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
         parseCampaignSectionClicks: () => ({}),
       },
       utmAttribution: { classifyClickedEmailSection: () => 'cta' },
-      'claimInvitations.server': claimInvitationDeps,
+      outreachIdentity: outreachIdentityDeps,
       resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       pokerLeadEngine: engine,

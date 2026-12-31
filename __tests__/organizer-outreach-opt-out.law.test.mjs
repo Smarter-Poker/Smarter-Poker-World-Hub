@@ -2,22 +2,21 @@
 //
 // Hon-Dah Casino pressed Unsubscribe within a minute of an email. A routine decided
 // that must have been a mail scanner, deleted the opt-out and scheduled the next
-// email. Claim invitations now share that queue and sender, so these rules hold for
-// every organizer email the platform sends.
+// email. These rules hold for every organizer email the platform sends.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { createRouteContext, loadModule } from './helpers/api-route-vm.mjs';
 
-const claims = await import('../src/lib/growth/claimInvitations.server.mjs');
+const identity = await import('../src/lib/growth/outreachIdentity.mjs');
 const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
 const alerts = [];
 const inbound = (await loadModule('pages/api/webhooks/resend.js', {
   supabaseServerClient: { createClient: () => null }, svixSignature: { verifySvixSignature: () => true }, webhookReplay: { claimWebhookEventId: async () => ({}) },
   campaignTelemetry: { applyCampaignTelemetryEvent() {}, parseCampaignTelemetrySummary() {}, parseCampaignSectionClicks() {} },
   utmAttribution: { classifyClickedEmailSection() {} }, growthEventLifecycle: {}, 'growthEventLifecycle.server': { notifyOwnerOnInboundGrowthReply: async (...a) => { alerts.push(a); return { alerted: true }; } },
-  'claimInvitations.server': claims, resendAccount: await import('../src/lib/email/resendAccount.mjs'),
+  outreachIdentity: identity, resendAccount: await import('../src/lib/email/resendAccount.mjs'),
   pokerLeadEngine: { isSyntheticDeliverabilityProbeEmail: () => false },
 }, createRouteContext())).namespace;
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -66,9 +65,6 @@ function world({ venues = [], contacts = {}, queue = [], suppressions = [], cana
   };
   return db;
 }
-const venue = (id, over = {}) => ({ id, name: 'Room ' + id, city: 'Joliet', state: 'IL', venue_type: 'poker_club', website: `https://room${id}.test/`, slug: 'room-' + id,
-  is_active: true, canonical_venue_id: null, retired_at: null, claimed_by: null, home_group_id: null, ...over });
-const published = (id) => [{ type: 'email', value: `info@room${id}.test`, sourceUrl: `https://room${id}.test/contact` }];
 async function withEnv(values, run) {
   const saved = Object.fromEntries(Object.keys(values).map((k) => [k, process.env[k]]));
   Object.assign(process.env, values);
@@ -78,69 +74,28 @@ const send = (db, sent = [], referenceDate = new Date(NOW)) => withEnv({ RESEND_
   result: await lifecycle.runAutonomousLeadOutreachAndFollowups(db, { referenceDate, verifyMxImpl: async () => ({ valid: true }),
     fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ id: 'm' + sent.length }); } }) }));
 
-test('only Chicago venues with an address on their own website are invited, three a day, once ever', async () => {
-  const venues = [venue(1), venue(2), venue(3), venue(4), venue(5), venue(6, { city: 'Austin', state: 'TX' }), venue(7, { city: 'Bloomington' })];
-  const contacts = Object.fromEntries([1, 2, 3, 5, 6, 7].map((id) => [id, published(id)]));
-  const db = world({ venues, contacts });
-  assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW }), { queued: 3 });
-  assert.deepEqual(db.tables.growth_auto_outreach_queue.map((r) => r.venue_id), [1, 2, 3]);
-  assert.equal((await claims.queueClaimInvitations(db, { now: NOW })).reason, 'daily_limit');
-  assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW + 864e5 }), { queued: 1 }, 'venue 4 publishes no address');
-  assert.equal((await claims.queueClaimInvitations(db, { now: NOW + 2 * 864e5 })).queued, 0);
-});
+const cold = (over = {}) => ({ id: 'cold', dedupe_key: 'email:poker@room1.test', prospect_email: 'poker@room1.test', organization_name: 'Room 1', prospect_name: 'Room 1',
+  website_url: 'https://room1.test/', venue_id: 1, vertical: 'poker_clubs', outreach_status: 'queued', touch_count: 0, metadata: { extractionMethod: 'mailto' }, tracking_token: 'ao_' + '1'.repeat(28), ...over });
 
-test('nothing is queued on a day the claim path fails', async () => {
-  for (const canary of [{ ok: false, step: 'accept', error: 'x' }, Object.assign(new Error('gone'), { code: 'PGRST202' })]) {
-    const db = world({ venues: [venue(1)], contacts: { 1: published(1) }, canary });
-    const outcome = await claims.queueClaimInvitations(db, { now: NOW });
-    assert.equal(outcome.queued, 0); assert.equal(outcome.reason, 'claim_path_failed');
-    assert.equal(db.tables.growth_auto_outreach_queue.length, 0);
-  }
-});
-
-test('an invitation leaves from the outreach domain with a private link, one opt-out and its own reply address', async () => {
-  const db = world({ venues: [venue(1)], contacts: { 1: published(1) } });
+test('organizer mail leaves from its own domain, and each email has its own reply address', async () => {
+  const db = world({ queue: [cold()] });
   const { sent } = await send(db);
   assert.equal(sent.length, 1);
-  const [mail] = sent; const [row] = db.tables.growth_auto_outreach_queue;
-  assert.equal(mail.from, 'Dan at Smarter.Poker <dan@outreach.smarter.poker>');
-  assert.equal(claims.outreachTokenFromRecipients(mail.reply_to), row.tracking_token);
-  assert.match(mail.headers['List-Unsubscribe'], /unsubscribe\?t=/);
-  assert.match(mail.subject, /Room 1/);
-  const link = new URL(mail.text.match(/https:\/\/smarter\.poker\/api\/growth\/capture\S+/)[0]);
-  assert.equal(link.searchParams.get('dest'), '/hub/poker-near-me/claim-venue?organizer=' + row.id);
-  assert.match(link.hash, /^#proof=[0-9a-f]{64}$/);
-  assert.ok(!link.search.includes(link.hash.slice(7)), 'the proof never reaches a server log');
-  assert.equal(row.outreach_status, 'touch1_sent');
-  // The reminder carries the same link, and it is the last one.
-  const again = await send(db, [], new Date(NOW + 4 * 864e5 + 6e4));
-  assert.equal(again.sent.length, 1); assert.ok(again.sent[0].text.includes(link.hash)); assert.match(again.sent[0].subject, /^Reminder/);
-  assert.equal((await send(db, [], new Date(NOW + 9 * 864e5))).sent.length, 0);
-  assert.equal(new Set(db.issued.map((i) => i.p_input.requestId + i.p_input.hash)).size, 1);
+  assert.equal(sent[0].from, 'Dan at Smarter.Poker <dan@outreach.smarter.poker>');
+  assert.equal(identity.outreachTokenFromRecipients([sent[0].reply_to]), 'ao_' + '1'.repeat(28));
+  assert.match(sent[0].headers['List-Unsubscribe'], /unsubscribe\?t=/);
+  assert.deepEqual(identity.outreachSender('ao_x', {}), { replyTo: 'organizers@smarter.poker' }, 'without that mail account nothing changes');
 });
 
-test('a claimed or changed listing is never reminded, and an unreadable answer waits', async () => {
-  for (const [error, status] of [[{ code: 'PT409' }, 'skipped'], [{ code: '08006' }, 'queued']]) {
-    const db = world({ venues: [venue(1)], contacts: { 1: published(1) }, issue: error });
-    assert.equal((await send(db)).sent.length, 0);
-    assert.equal(db.tables.growth_auto_outreach_queue[0].outreach_status, status);
-  }
+test('a venue is introduced once, whatever address was found for it', async () => {
+  const second = cold({ id: 'second', dedupe_key: 'email:info@room1.test', prospect_email: 'info@room1.test', tracking_token: 'ao_' + '2'.repeat(28) });
+  const db = world({ queue: [cold({ touch_count: 1, outreach_status: 'touch2_sent' }), second] });
+  assert.equal((await send(db)).sent.length, 0);
+  assert.equal(second.outreach_status, 'skipped');
 });
 
-test('a venue is introduced once: no cold email after an invitation, and no invitation after a cold email', async () => {
-  const cold = { id: 'cold', dedupe_key: 'email:poker@room1.test', prospect_email: 'poker@room1.test', organization_name: 'Room 1', prospect_name: 'Room 1', website_url: 'https://room1.test/',
-    venue_id: null, vertical: 'poker_clubs', outreach_status: 'queued', touch_count: 0, metadata: { extractionMethod: 'mailto' }, tracking_token: 'ao_' + '1'.repeat(28), created_at: new Date(NOW + 864e5).toISOString() };
-  const db = world({ venues: [venue(1)], contacts: { 1: published(1) } });
-  await send(db);
-  db.tables.growth_auto_outreach_queue.push(cold);
-  assert.equal((await send(db, [], new Date(NOW + 2 * 864e5))).sent.length, 0);
-  assert.equal(cold.outreach_status, 'skipped');
-  const contacted = world({ venues: [venue(1)], contacts: { 1: published(1) }, queue: [{ ...cold, venue_id: 1, touch_count: 1, outreach_status: 'touch2_sent' }] });
-  assert.equal((await claims.queueClaimInvitations(contacted, { now: NOW })).queued, 0);
-});
-
-test('an opt-out is permanent: no code deletes one, and an opted-out venue is never invited', async () => {
-  const db = world({ venues: [venue(1)], contacts: { 1: published(1) }, suppressions: [{ suppression_type: 'email', normalized_value: 'info@room1.test' }] });
+test('an opt-out is permanent: no code deletes one, and an opted-out business is never written to', async () => {
+  const db = world({ queue: [cold()], suppressions: [{ suppression_type: 'email', normalized_value: 'poker@room1.test' }] });
   assert.equal((await send(db)).sent.length, 0);
   const files = readdirSync(new URL('../', import.meta.url), { recursive: true }).filter((f) => /^(src|pages)\/.*\.(js|jsx|mjs)$/.test(f));
   assert.ok(files.length > 500);

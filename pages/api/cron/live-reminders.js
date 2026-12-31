@@ -349,8 +349,6 @@ async function growthHarvesterHandler(req, res) {
           ),
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
-          claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
-          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
         },
       });
     }

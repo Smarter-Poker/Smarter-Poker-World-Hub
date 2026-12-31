@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAuthUserId, getFreshAccessToken, useAuthUser } from '../../lib/authUtils';
 import {
-  lookAtOrganizerInvite, organizerAuthLinks, organizerDetails, organizerId, organizerProof,
-  organizerSsoUrl, readOrganizerInvite, registrationPath, rememberInvitedEmail,
+  organizerAuthLinks, organizerDetails, organizerId, organizerProof,
+  organizerSsoUrl, readOrganizerInvite, registrationPath,
 } from './organizerInviteClient.mjs';
 
 const linkClass = 'sd-button inline-flex items-center justify-center px-4 py-3';
@@ -42,27 +42,6 @@ function Listing({ invitation }) {
         </div>)}
     </dl>
   </header>;
-}
-
-function SignedOut({ id }) {
-  const [seen, setSeen] = useState(null);
-  useEffect(() => {
-    const op = new AbortController();
-    lookAtOrganizerInvite({ id, proof: organizerProof(id, window), signal: op.signal }).then(answer => {
-      if (op.signal.aborted || !answer) return;
-      rememberInvitedEmail(answer.email, window);
-      setSeen(answer);
-    });
-    return () => op.abort();
-  }, [id]);
-  return <section className="grid gap-4">
-    {seen ? <>
-      <Listing invitation={seen} />
-      <h2 className="text-xl font-bold">Is This Your Listing?</h2>
-      <p>Sign In Or Create A Free Account With {seen.email}. Then Add Your Name And Phone Number, And The Listing Is Yours.</p>
-    </> : <h1 className="text-2xl font-bold">Your Organizer Invitation</h1>}
-    <AccountLinks id={id} />
-  </section>;
 }
 
 function ContinueSetup({ id, invite, userId }) {
@@ -229,6 +208,9 @@ export default function OrganizerInvite({ invitationId }) {
     {!id ? <p role="alert">This Invitation Link Is Incomplete. Open The Original Link You Received.</p> :
       loading ? <p role="status">Checking Your Account...</p> : user?.id ?
         <InvitationSession key={id + ':' + user.id} id={id} userId={user.id} /> :
-        <SignedOut id={id} />}
+        <section className="grid gap-4">
+          <h1 className="text-2xl font-bold">Your Organizer Invitation</h1>
+          <AccountLinks id={id} />
+        </section>}
   </div>;
 }
