@@ -1335,8 +1335,16 @@ def _candidate_plan(
     now,
     force_audit,
     release_recovery=False,
+    reel_hidden=False,
 ):
-    """Return a stable priority tuple or a cooldown/complete skip reason."""
+    """Return a stable priority tuple or a cooldown/complete skip reason.
+
+    ``reel_hidden`` says the asset has a Reel that is private with nothing
+    holding it there. A failed check hides the Reel, and a later good check
+    marks only the catalog row verified. Such a Reel is not current: it is
+    verified and published again. Until 2026-12-31 it counted as current, stayed
+    hidden from players, and failed the run's own feed visibility proof.
+    """
     checked = _parse_timestamp(row.get('availability_checked_at'))
     published = _parse_timestamp(row.get('published_at'))
     checked_sort = checked.timestamp() if checked else 0
@@ -1353,12 +1361,17 @@ def _candidate_plan(
             str(row.get('id') or ''),
             'verifier_incident_recovery',
         )
-    if is_complete and caption_matches and _verification_is_fresh(row, now):
+    if (
+        is_complete
+        and caption_matches
+        and not reel_hidden
+        and _verification_is_fresh(row, now)
+    ):
         return 'already_current'
     if checked is None or checked > now + timedelta(minutes=5):
         return (1, newest_sort, str(row.get('id') or ''), 'never_checked')
     if status == 'verified':
-        if not is_complete or not caption_matches:
+        if not is_complete or not caption_matches or reel_hidden:
             return (2, newest_sort, str(row.get('id') or ''), 'publication_repair')
         return (3, checked_sort, str(row.get('id') or ''), 'stale_verified')
 
@@ -1528,7 +1541,7 @@ def _load_existing_publications():
     while True:
         rows = _select_page(
             'social_reels',
-            'id,source_asset_id,source_post_id,caption',
+            'id,source_asset_id,source_post_id,caption,is_public',
             {'origin_type': 'eq.video_library', 'source_asset_id': 'not.is.null'},
             'created_at.desc,id.asc',
             EXISTING_PAGE_SIZE,
@@ -2217,6 +2230,12 @@ def run_bridge(args):
                     or _failure_release_recovery_eligible(
                         failure_by_video_id.get(vid_id)
                     )
+                ),
+                reel_hidden=bool(
+                    current
+                    and current.get('is_public') is False
+                    and vid_id not in active_confirmed_ids
+                    and f'youtube:{vid_id}' not in held_keys
                 ),
             )
             if plan == 'already_current':

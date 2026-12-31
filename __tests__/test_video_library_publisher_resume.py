@@ -2456,6 +2456,60 @@ class VideoLibraryPublisherResumeTest(unittest.TestCase):
         self.assertEqual(stats['feed_visibility_failures'], 0)
         self.assertFalse(self.bridge._stats_require_nonzero_exit(stats))
 
+    def test_a_hidden_reel_of_a_good_video_is_published_again(self):
+        # 2026-12-31: a refresh marked the video verified while its Reel was
+        # still private from an earlier failed check.
+        asset = self._held_asset(datetime.now(timezone.utc).isoformat(), 'verified')
+        key = 'youtube:' + asset['youtube_video_id']
+        reel = {
+            'id': '33333333-3333-4333-8333-333333333333',
+            'source_post_id': '44444444-4444-4444-8444-444444444444',
+            'caption': asset['title'],
+        }
+        for is_public, held, blocked, publishes in (
+            (False, set(), False, True),
+            (True, set(), False, False),
+            (False, {key}, False, False),
+            (False, set(), True, False),
+        ):
+            with self.subTest(is_public=is_public, held=bool(held), blocked=blocked):
+                published = []
+                self._configure_ops07_run(
+                    [asset],
+                    {asset['youtube_video_id']: {'available': True, 'status': 'verified'}},
+                    visible_asset_ids=set(),
+                )
+                self.bridge._publish_row = lambda row, _author: published.append(row) or {
+                    'social_post_id': reel['source_post_id'],
+                    'social_reel_id': reel['id'],
+                    'was_created': False,
+                }
+                self.bridge._feed_visible_asset_ids = lambda _items: (
+                    {asset['id']} if published or is_public else set()
+                )
+                self.bridge._load_existing_publications = lambda: {
+                    asset['id']: {**reel, 'is_public': is_public}
+                }
+                self.bridge._load_reconciliation_held_keys = lambda: held
+                if blocked:
+                    self.bridge._load_embed_failure_rows = lambda: [{
+                        'video_id': asset['youtube_video_id'],
+                        'verification_status': 'confirmed',
+                        'resolved': False,
+                        'error_code': 150,
+                        'last_seen_at': datetime.now(timezone.utc).isoformat(),
+                        'last_verified_at': datetime.now(timezone.utc).isoformat(),
+                    }]
+                stats = self.bridge.run_bridge(self._arguments())
+                self.assertEqual(bool(published), publishes)
+                self.assertFalse(self.bridge._stats_require_nonzero_exit(stats))
+
+    def test_the_publication_inventory_reads_whether_the_reel_is_public(self):
+        selected = []
+        self.bridge._select_page = lambda table, select, *_rest: selected.append(select) or []
+        self.bridge._load_existing_publications()
+        self.assertIn('is_public', selected[0].split(','))
+
     def test_a_reel_not_held_still_fails_when_the_feed_cannot_show_it(self):
         asset = self._held_asset()
         self._configure_ops07_run(
