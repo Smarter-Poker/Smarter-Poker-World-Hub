@@ -3877,6 +3877,12 @@
       "sha256": "9e57f828d1de82f228db3f7f456de2a664550bfe4e7be7a9da3b6f9a860d6591",
       "installedVersion": "20261231102502",
       "installedName": "pnm_reminder_table_exact_access"
+    },
+    {
+      "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
+      "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
+      "installedVersion": "20261231171303",
+      "installedName": "only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh"
     }
   ]
 }
