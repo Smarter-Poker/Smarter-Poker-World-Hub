@@ -3419,6 +3419,44 @@ def persist_verified_room_hours(results: list, batch_id: str):
             log(f"  [ROOM HOURS ERR] venue {vid}: {type(exc).__name__}")
 
 
+def persist_room_slugs(results: list) -> int:
+    """Correct a saved PokerAtlas name that is not the name of the room's own page.
+
+    Ten rooms kept a name guessed from their title. Hours and closures are only
+    saved when the two agree, so Momo's stayed listed as open while its page,
+    read every night, said Temporarily Closed (2026-12-31). The page has already
+    passed the room identity check here.
+    """
+    global WRITE_FAILURES
+    saved = 0
+    for result in results:
+        vid, pair = result.get("vid"), result.get("room_slug")
+        if not pair or not isinstance(vid, int) or vid <= 0:
+            continue
+        old, slug = pair
+        guard = "is.null" if old is None else "eq." + urllib.parse.quote(str(old), safe="")
+        record = {"venue_id": vid, "confidence": 1,
+                  "reason": "pokeratlas_slug corrected to the room's own PokerAtlas page, which passed the room identity check.",
+                  "source_url": f"https://www.pokeratlas.com/poker-room/{slug}",
+                  "before_record": {"pokeratlas_slug": old}, "after_record": {"pokeratlas_slug": slug}}
+        try:
+            # The name first: a refused or lost correction leaves no history row.
+            for method, path, body in (
+                    ("PATCH", f"poker_venues?select=id&id=eq.{vid}&pokeratlas_slug={guard}", {"pokeratlas_slug": slug}),
+                    ("POST", "venue_directory_enrichment_log?select=venue_id", record)):
+                with urllib.request.urlopen(urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
+                        headers={**SB_HDRS, "Prefer": "return=representation"}), timeout=20) as response:
+                    if not json.loads(response.read() or b"[]"):
+                        raise ValueError("no row confirmed")
+            saved += 1
+            log(f"  [ROOM NAME] venue {vid}: {old} -> {slug}")
+        except Exception as exc:
+            WRITE_FAILURES += 1
+            log(f"  [ROOM NAME ERR] venue {vid}: {type(exc).__name__}")
+    return saved
+
+
 def pokeratlas_room_slug(url: str) -> str:
     match = re.search(r"/poker-room/([a-z0-9]+(?:-[a-z0-9]+)*)", str(url or ""), re.I)
     return match.group(1).lower() if match else "unknown"
@@ -5417,6 +5455,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 continue
             room_hours = {}
             slug = pokeratlas_room_slug(final_url)
+            if configured and slug != "unknown" and slug != venue.get("pokeratlas_slug"):
+                result["room_slug"] = (venue.get("pokeratlas_slug"), slug)
             if (configured and slug == venue.get("pokeratlas_slug")
                     and venue.get("venue_type") in ("casino", "poker_club", "poker_room", "charity")
                     and (pokeratlas_marks_room_closed(html) or missing_room_hours(venue) or (venue.get("hours")
@@ -5841,6 +5881,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
     persist_verified_room_hours(chunk_results, batch_id)
+    persist_room_slugs(chunk_results)
     persist_room_checks(chunk_results, batch_id)
     persist_schedule_windows(chunk_results, batch_id)
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
