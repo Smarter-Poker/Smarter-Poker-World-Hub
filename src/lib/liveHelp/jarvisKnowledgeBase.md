@@ -615,11 +615,9 @@ A: Try password reset, clear cache, use incognito mode, or check browser compati
 ## ═══════════════════════════════════════════════════════════════════════════
 
 ### Custom Avatar Builder
-    - ** AI - Powered **: Generate custom avatars using Grok AI
-- ** From Photo **: Upload your photo for AI transformation
-    - ** From Text **: Describe your ideal avatar
-        - ** Edit **: Modify existing avatars
-            - ** Access **: Profile → Build Avatar
+    - ** Status **: Not available right now. Players cannot create a custom avatar.
+    - ** Saved Avatars **: Custom avatars already saved still work and can be equipped.
+    - ** Instead **: Choose an avatar from the Avatar Library.
 
 ### Live Video Calling
     - ** Technology **: LiveKit Enterprise

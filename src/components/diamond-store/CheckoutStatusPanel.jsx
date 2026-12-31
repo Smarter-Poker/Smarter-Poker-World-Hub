@@ -8,6 +8,7 @@ import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { checkoutReceiptHref } from '../../lib/store/checkoutReconciliation';
 import { formatUsdCents } from '../../lib/store/formatStoreMoney.mjs';
 
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
 import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
 
 // The creator opens over the receipt, never on another page, and it asks the
@@ -15,7 +16,8 @@ import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
 const AvatarCreator = dynamic(() => import('../avatars/AvatarSelectorModal'), { ssr: false });
 
 /** A receipt the server verified for this shopper's own VIP, delivered now. */
-export function offersVipAvatar(state) {
+export function offersVipAvatar(state, open = CUSTOM_AVATAR_CREATION_OPEN) {
+  if (!open) return false;
   const receipt = state?.receipt;
   if (receipt?.orderSource !== 'vip') return false; // Monthly and Lifetime.
   return receipt.vipSignup ? !!receipt.vipSignup.vipThrough : state.status === 'complete';

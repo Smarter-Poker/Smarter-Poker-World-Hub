@@ -149,5 +149,5 @@ test('every screen sells VIP only on a known "not a member"', () => {
 test('a used free portrait slot stays used after a delete', () => {
   const gallery = read('src/components/avatars/AvatarGallery.jsx');
   assert.match(gallery, /includeDeleted: true/);
-  assert.match(gallery, /maxCustomSlots = isVip \? 5 : removedPortrait \? 0 : 1/);
+  assert.match(gallery, /maxCustomSlots = !CUSTOM_AVATAR_CREATION_OPEN \? 0 : isVip \? 5 : removedPortrait \? 0 : 1/);
 });
