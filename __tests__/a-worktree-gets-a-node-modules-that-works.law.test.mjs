@@ -105,7 +105,8 @@ test('it compares before it mutates anything', () => {
   // directly" in an error message above the handover, and matching that line
   // would fail this law on a script that still obeys it.
   const handover = SCRIPT.indexOf('AGENT_WORKSPACE_REEXEC=1 exec bash');
-  const worktreeAdd = SCRIPT.indexOf('worktree add -b');
+  // The tree may be cut with or without checking its files out.
+  const worktreeAdd = SCRIPT.search(/git -C "\$ROOT" worktree add /);
   assert.notEqual(handover, -1);
   assert.notEqual(worktreeAdd, -1);
   assert.ok(handover < worktreeAdd, 'the handover happens after the worktree is created');

@@ -967,7 +967,7 @@ export default function CommanderLayout({ children, title }) {
             onHub={() => router.push('/hub')}
             onProfile={() => router.push('/hub/profile')}
             onWallet={() => router.push('/hub/diamond-store')}
-            onVip={() => router.push('/hub/vip-membership')}
+            onVip={() => router.push('/hub/vip-membership/manage')}
             onMessages={() => router.push('/hub/messenger')}
             onNotifications={() => router.push('/hub/notifications')}
             avatarSrc={profileAvatar}

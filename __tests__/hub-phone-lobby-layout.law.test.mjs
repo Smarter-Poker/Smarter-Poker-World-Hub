@@ -15,6 +15,13 @@
  *   - "'explore all features' button should be added to the bottom, under the
  *     recently visited"
  *
+ * Dan, 2026-12-30, replacing the search and Explore placement above:
+ *   - the three cards are "the dynamic center piece", with Poker Arena small
+ *     enough that "you can actually see the two cards next to it"
+ *   - "only have the search bar", half height, at the absolute bottom, with
+ *     the icon and the words centred inside its frame
+ *   - the space goes to the four bottom cards
+ *
  * These are phone rules (under 768px wide). Wider screens keep their search
  * row, arrows and three flat entrances. The rendered result is measured in a
  * real browser by scripts/qualification/worldHubLayoutBrowser.mjs.
@@ -44,7 +51,7 @@ test('both neighbours are turned toward Arena, completely on screen, and never u
         const [arenaLeft, arenaRight] = screenEdges(deck, 0, width);
         assert.ok(Math.abs(arenaLeft + arenaRight) < 0.001, 'Arena is centred');
         assert.equal(portalPose(deck, 0, width).angle, 0, 'Arena faces the player');
-        assert.ok(deck.card * 1.5 <= height - 16 + 0.001, `the whole centre card fits a ${height}px stage`);
+        assert.ok(deck.card * 1.5 <= height - 8 + 0.001, `the whole centre card fits a ${height}px stage`);
         for (const side of [-1, 1]) {
             const [left, right] = screenEdges(deck, side, width);
             const pose = portalPose(deck, side, width);
@@ -54,6 +61,16 @@ test('both neighbours are turned toward Arena, completely on screen, and never u
             assert.equal(Math.sign(pose.angle), -side, 'each neighbour faces the centre');
             assert.ok(pose.scale < 1 && pose.scale >= 0.5, 'a neighbour is smaller than Arena but still readable');
         }
+    }
+});
+
+test('Arena is the centrepiece and its neighbours keep room to be seen', () => {
+    // Real phone stages: a Home Screen iPhone at 320, 393 and 430 wide.
+    for (const [width, height] of [[320, 329], [393, 429], [430, 495]]) {
+        const deck = portalDeck(width, height);
+        assert.ok(deck.card / width >= 0.5 && deck.card / width <= 0.57, 'Arena takes about half the width');
+        const [left, right] = screenEdges(deck, 1, width);
+        assert.ok((right - left) / width >= 0.19, 'a neighbour shows a fifth of the width');
     }
 });
 
@@ -87,28 +104,27 @@ test('phones have no arrows and no counter', () => {
     assert.match(carousel, /\.controls\s*\{\s*display: none;/);
 });
 
-test('Explore All Features is the last thing on a phone, under the recent row', () => {
+test('the search bar is the last thing on a phone and Explore All Features is gone', () => {
     const layout = phoneRules(read('src/world/WorldHubLayout.module.css'));
-    assert.match(layout, /--hub-recent-bottom: calc\(var\(--hub-explore-bottom\) \+ 56px\);/);
+    assert.match(layout, /--hub-tools-space: 0px;/, 'no row is held under the header');
+    assert.match(layout, /--hub-recent-bottom: calc\(var\(--hub-search-height\) \+ 6px\);/, 'the recent row sits on the search bar');
+    assert.match(layout, /--hub-recent-card-width: min\(110px, 14dvh, calc\(\(100vw - 25px\) \/ 4\)\);/, 'four cards run edge to edge');
+    assert.match(layout, /\[data-explaining=true\] \{ --hub-tools-space: 56px; \}/, "What's This? gets its row back while open");
     const tools = phoneRules(read('src/world/HubTools.module.css'));
-    assert.match(tools, /\.placed\s*\{\s*bottom: var\(--hub-explore-bottom\);/);
-    const hub = read('src/world/WorldHub.tsx');
-    assert.ok(hub.indexOf('<RecentWorldCards') < hub.indexOf('<ExploreButton onClick'), 'the button follows the recent row in the page');
-});
-
-test('the search bar sits directly under the global header, never inside it', () => {
-    // Dan, 2026-12-22, on a first version that put search in the header: "No I
-    // don't like it... put the search bar below the global header, this is the
-    // only place a search bar should be directly under the global header is on
-    // the world hub page."
+    assert.match(tools, /\.tools\s*\{\s*top: auto;\s*right: 0;\s*bottom: 0;\s*left: 0;/, 'locked to the bottom edge');
+    assert.match(tools, /\.views,\s*\.placed\s*\{\s*display: none;/, 'the views are in the menu and Explore is not repeated');
+    assert.match(tools, /min-height: 0 !important;/, 'the 44px control minimum cannot push the bar off the screen');
+    assert.match(phoneRules(read('src/world/HubCardGrid.module.css')), /\.grid \{ bottom: var\(--hub-search-height\); \}/, 'the list ends above the bar');
     for (const file of ['src/components/ui/ApprovedHeaderSurface.jsx', 'src/components/ui/approvedHeaderSkin.js', 'src/components/ui/UniversalHeader.js']) {
         assert.doesNotMatch(read(file), /sp-header-search|onSearch/, file + ' holds no search control');
     }
-    const tools = phoneRules(read('src/world/HubTools.module.css'));
-    assert.match(tools, /\.tools\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/, 'the search bar takes the whole row');
-    assert.match(tools, /\.views\s*\{\s*display: none;/, 'the view buttons are in the menu, not beside search');
-    assert.match(read('src/world/WorldHubLayout.module.css'), /--hub-tools-top: calc\(var\(--sp-header-height[^;]*\+ 8px\);/, 'the row starts right under the header');
-    assert.doesNotMatch(phoneRules(read('src/world/WorldHubLayout.module.css')), /--hub-tools-space/, 'a phone keeps the row reserved');
+});
+
+test('the page reaches the bottom of the screen under either kind of Home Screen icon', () => {
+    // Under an old icon iOS reports a dynamic height one status bar short (an
+    // empty band below the page); under a new one the large height is too tall.
+    assert.match(read('src/world/WorldHubLayout.module.css'),
+        /\(display-mode: standalone\) \{\s*\.shell \{ height: min\(100lvh, calc\(100dvh \+ env\(safe-area-inset-top, 0px\)\)\) !important; \}/);
 });
 
 test('on a phone Back and Hub are larger and sit level with the icons beside them', () => {
@@ -124,13 +140,14 @@ test('on a phone Back and Hub are larger and sit level with the icons beside the
     assert.doesNotMatch(skin, /\.sp-header-button \{[^}]*padding-bottom/);
 });
 
-test('the search words are centred on the bar and Explore matches it', () => {
-    // Dan, 2026-12-22: "CENTER THE WORDS SEARCH SMARTER.POKER IN THE SPACE
-    // PROVIDED" and match Explore All Features to the header and search.
+test('the glass and the words are centred together in the search bar', () => {
+    // Dan, 2026-12-30: "center the search icon and 'search smarter.poker'
+    // inside its frame".
     const tools = read('src/world/HubTools.module.css');
-    assert.match(tools, /\.search svg \{\s*position: absolute;\s*left: 12px;/, 'the glass takes no room from the words');
     assert.match(tools, /\.search \{\s*position: relative;\s*display: flex;\s*align-items: center;\s*justify-content: center;/);
-    assert.match(phoneRules(tools), /\.placed\s*\{[^}]*width: calc\(100vw - 24px\);/, 'Explore is as wide as the search bar');
+    const phone = phoneRules(tools);
+    assert.match(phone, /gap: 8px;\s*padding: 0 8px;/, 'equal room on both sides');
+    assert.match(phone, /\.search svg\s*\{\s*position: static;/, 'the glass sits beside the words');
     assert.doesNotMatch(tools, /chrome-active/);
 });
 

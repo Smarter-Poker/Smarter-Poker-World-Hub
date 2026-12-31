@@ -98,7 +98,7 @@ test('World Hub retains every approved action, live state and canonical menu own
   assert.match(header, /onCommandMenuOpenChange\?\.\(nextOpen\)/);
   assert.match(header, /isCommandMenuControlled/);
   assert.match(header, /onWallet=\{\(\) => setIsWalletOpen\(true\)\}/);
-  assert.match(header, /onVip=\{\(\) => router\.push\('\/hub\/vip-membership'\)\}/);
+  assert.match(header, /onVip=\{\(\) => router\.push\('\/hub\/vip-membership\/manage'\)\}/);
   assert.match(header, /onMessages=\{\(\) => router\.push\('\/hub\/messenger'\)\}/);
   assert.match(header, /onNotifications=\{\(\) => openOverlay\('notifications'\)\}/);
   assert.match(header, /`Open \$\{resolvedHeaderWorld\.label\} Command Menu`/);
@@ -155,7 +155,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
   assert.match(commander, /onBack=\{\(\) => router\.back\(\)\}/);
   for (const [prop, route] of [
     ['onHub', '/hub'], ['onProfile', '/hub/profile'],
-    ['onWallet', '/hub/diamond-store'], ['onVip', '/hub/vip-membership'],
+    ['onWallet', '/hub/diamond-store'], ['onVip', '/hub/vip-membership/manage'],
     ['onMessages', '/hub/messenger'], ['onNotifications', '/hub/notifications'],
   ]) {
     assert.ok(commander.includes(`${prop}={() => router.push('${route}')}`), `${prop} keeps ${route}`);

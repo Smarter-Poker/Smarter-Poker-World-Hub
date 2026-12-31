@@ -212,7 +212,7 @@ test('frontend PNM components reset cross-venue state, sort trends chronological
   assert.match(trends, /orderedHours/);
 
   const mobileBar = read('src/components/poker-near-me/VenueMobileActionBar.jsx');
-  assert.match(mobileBar, /flex-wrap:\s*wrap/);
+  assert.match(mobileBar, /grid-auto-columns:\s*minmax\(0, 1fr\)/);
   assert.doesNotMatch(mobileBar, /scrollbar-width:\s*none/);
   assert.match(mobileBar, /<Link href=\{bankrollHref\}/);
 

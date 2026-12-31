@@ -350,10 +350,8 @@ try {
       const recent = await page.locator('#hub-recent-worlds-heading').boundingBox();
       assert.ok(box.y + box.height <= recent.y, 'the strip stays above the recent cards');
       const explore = await page.locator('[data-hub-explore]').first().boundingBox();
-      if (explore && width < 768) {
-        const cards = await page.locator('[data-hub-recent-worlds]').boundingBox();
-        assert.ok(explore.y >= cards.y + cards.height, 'on a phone Explore All stays under the recent row');
-      } else if (explore) {
+      assert.equal(Boolean(explore), width >= 768 && height > 600, 'only wider screens show Explore All');
+      if (explore) {
         assert.ok(explore.y + explore.height <= box.y, 'Explore All stays above the strip');
         await page.waitForFunction(() => window.__hubLandingCards('webgl').length === 3);
         const art = await page.evaluate(() => window.__hubLandingCards('webgl'));
@@ -625,7 +623,8 @@ try {
       } else assert.equal(geometry.banner, null, 'dismissed guest banner leaves the layout');
       assert.ok(geometry.stage.bottom <= geometry.rail.y, 'carousel clears the recent row');
       assert.ok(geometry.rail.bottom <= viewport.height - 10, 'recent row clears bottom edge');
-      assert.ok(geometry.rail.x >= 10 && geometry.rail.right <= viewport.width - 10, 'all four recent cards fit horizontally');
+      const railMargin = viewport.width < 768 ? 4 : 10;
+      assert.ok(geometry.rail.x >= railMargin && geometry.rail.right <= viewport.width - railMargin, 'all four recent cards fit horizontally');
       assert.ok(parseFloat(geometry.headingSize) <= 12, 'recent heading stays small under global CSS');
       assert.ok(geometry.documentWidth <= viewport.width + 1, 'no horizontal page overflow');
       for (let i = 0; i < geometry.cards.length; i++) {
@@ -653,7 +652,7 @@ try {
           assert.ok(side.left >= 0 && side.right <= viewport.width, 'a turned neighbour is completely on screen');
           assert.ok(side.right <= arena.left + 1 || side.left >= arena.right - 1, 'a turned neighbour never sits under Arena');
           assert.ok(side.height / side.width > 1.7, 'a neighbour is turned toward Arena, not flat');
-          assert.ok(side.height < arena.height && side.height > arena.height * .6, 'a neighbour is smaller than Arena and still readable');
+          assert.ok(side.height < arena.height && side.height > arena.height * .5, 'a neighbour is smaller than Arena and still readable');
         }
         assert.ok(Math.abs((mainCards[0].left) - (viewport.width - mainCards[2].right)) < 2, 'the neighbours mirror each other');
       }
@@ -664,35 +663,38 @@ try {
       // Search, the view switch and Explore occupy their own space.
       const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
       const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
-      assert.equal(geometry.tools.length, phone ? 1 : 4, 'a phone keeps only the search bar under the header; the views are in the menu');
+      assert.equal(geometry.tools.length, phone ? 1 : 4, 'a phone keeps only the search bar; the views are in the menu');
       if (phone) {
-        // Owner, 2026-12-22: the search bar sits directly under the global
-        // header, and Back and Hub are larger and level with the icons.
+        // Owner, 2026-12-30: the search bar is the footer of the page, at the
+        // very bottom edge. Back and Hub are larger and level with the icons.
         const [search] = geometry.tools;
-        assert.ok(search.y - Math.max(geometry.header.bottom, geometry.banner?.bottom || 0) <= 12, 'the search bar sits directly under the header');
-        assert.ok(search.width >= viewport.width - 26, 'the search bar takes the whole row');
-        // Owner, 2026-12-22: icons only, a shorter header, words centred in
-        // the search bar, and one frame on header, search and Explore.
+        assert.ok(Math.abs(search.bottom - viewport.height) < 1, 'the search bar is locked to the bottom edge');
+        assert.ok(search.height <= 46, 'the search bar is about half the height the footer had');
+        assert.ok(search.y >= geometry.rail.bottom, 'the search bar sits under the recent row');
+        assert.ok(search.width >= viewport.width - 1, 'the search bar takes the whole width');
+        // Owner, 2026-12-30: the glass and the words are centred together
+        // inside the bar, which wears the header's frame.
         assert.ok(geometry.header.height <= 57, 'the header gave up the height its words used');
         const look = await page.evaluate(() => {
           const words = document.createRange();
           const bar = document.querySelector('[data-hub-tools] button');
           words.selectNodeContents(bar.querySelector('span'));
           const text = words.getBoundingClientRect();
+          const glass = bar.querySelector('svg').getBoundingClientRect();
           const box = bar.getBoundingClientRect();
           return {
-            offset: (text.left + text.right) / 2 - (box.left + box.right) / 2,
+            offset: (glass.left + text.right) / 2 - (box.left + box.right) / 2,
+            drop: Math.max(...[glass, text].map(item => Math.abs((item.top + item.bottom) / 2 - (box.top + box.bottom) / 2))),
             headerText: document.querySelector('[data-layout-test-header] .sp-header-frame').innerText.trim(),
-            frames: ['[data-layout-test-header] .sp-header-frame', '[data-hub-tools] button', '[data-hub-explore]'].map(key => {
+            frames: ['[data-layout-test-header] .sp-header-frame', '[data-hub-tools] button'].map(key => {
               const style = getComputedStyle(document.querySelector(key));
-              return [style.borderImageSource, style.borderImageWidth, style.borderTopWidth].join(' ');
+              return [style.borderImageSource, style.borderImageWidth].join(' ');
             }),
           };
         });
-        assert.ok(Math.abs(look.offset) <= 1, 'Search Smarter.Poker is centred in its bar');
+        assert.ok(Math.abs(look.offset) <= 1 && look.drop <= 1, 'the glass and Search Smarter.Poker are centred in their bar');
         assert.match(look.headerText, /^[\d+\s]*$/, 'the header shows no words, only unread counts');
-        assert.equal(new Set(look.frames).size, 1, 'header, search and Explore wear one frame: ' + look.frames.join(' | '));
-        for (const explore of geometry.explore) assert.ok(Math.abs(explore.width - search.width) < 1 && Math.abs(explore.height - search.height) < 1, 'Explore is the size of the search bar');
+        assert.equal(new Set(look.frames).size, 1, 'header and search wear one frame: ' + look.frames.join(' | '));
         assert.equal(await page.locator('[data-layout-test-header] input, [data-layout-test-header] [aria-label*="Search"]').count(), 0, 'the header holds no search control');
         const middle = item => item.y + item.height / 2;
         const iconLine = geometry.headerIcons.reduce((sum, icon) => sum + middle(icon), 0) / geometry.headerIcons.length;
@@ -706,13 +708,9 @@ try {
         assert.ok(geometry.headerButtons['Go Back'].x >= geometry.headerButtons['Open Hub Menu'].right, 'Back clears Menu');
         assert.ok(geometry.headerIcons.every(icon => icon.x >= geometry.headerButtons['Go To The Hub'].right), 'Hub clears the icons');
       }
-      assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
-      if (phone) for (const explore of geometry.explore) {
-        assert.ok(explore.y >= geometry.rail.bottom, 'on a phone Explore All Features sits under the recent row');
-        assert.ok(explore.bottom <= viewport.height - 10, 'Explore All Features clears the bottom edge');
-      }
+      assert.equal(geometry.explore.length, !phone && viewport.height > 600 ? 1 : 0, 'a phone has no Explore All Features');
       for (const control of [...geometry.tools, ...geometry.explore]) {
-        assert.ok(control.width >= 44 && control.height >= 44, 'hub tools keep full touch targets');
+        assert.ok(control.width >= 44 && control.height >= (phone ? 34 : 44), 'hub tools keep their touch targets');
         assert.ok(control.x >= 0 && control.right <= viewport.width, 'hub tools stay on screen');
         assert.equal(control.receivesPointer, true, 'hub tools receive pointer input');
         assert.ok(control.y >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'hub tools clear the header and guest banner');
@@ -792,7 +790,7 @@ try {
       }
 
       const directory = page.getByRole('dialog', { name: 'Explore All Features' });
-      await press(page.locator('[data-hub-explore]'));
+      await press(phone ? page.getByRole('button', { name: 'Search Smarter.Poker' }) : page.locator('[data-hub-explore]'));
       await directory.waitFor();
       assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
       assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
@@ -884,7 +882,7 @@ try {
       assert.deepEqual(shown.slice(0, 4), ['club-arena', 'poker-academy', 'training', 'personal-assistant']);
       const gridBox = await grid.boundingBox();
       const toolsBox = await page.locator('[data-hub-tools]').boundingBox();
-      assert.ok(gridBox.y >= toolsBox.y + toolsBox.height, 'the grid starts below the search row');
+      assert.ok(phone ? gridBox.y + gridBox.height <= toolsBox.y + 1 : gridBox.y >= toolsBox.y + toolsBox.height, 'the grid and the search bar never overlap');
       await page.screenshot({ path: join(evidence, casePrefix + '-grid.png') });
       const last = grid.locator('[data-hub-grid-card]').last();
       await last.scrollIntoViewIfNeeded();
