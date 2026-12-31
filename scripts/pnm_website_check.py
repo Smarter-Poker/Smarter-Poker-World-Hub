@@ -44,15 +44,23 @@ def headline(page: str) -> str:
     return re.sub(r"\s+", " ", " ".join(" ".join(p) if isinstance(p, tuple) else p for p in parts)).strip()
 
 
+# A lapsed club address bought by an online gambling review site keeps the club's
+# name on the page, so only its title gives it away.
+AFFILIATE = re.compile(
+    r"\b(?:best|top|legal|real[- ]money)\b[^|]{0,30}\bonline (?:poker|casinos?|gambling|slots?)\b(?: (?:sites?|rooms?|casinos?|for\b|in\b)|s\b)", re.I)
+
+
 # GoDaddy's parked page is an empty page that sends the browser to /lander.
 PARKED_REDIRECT = re.compile(r"""location(?:\.href)?\s*=\s*["']/lander["']""")
 
 
 def hazard(page: str) -> str | None:
-    """'gambling_spam', 'for_sale' or None. Only the page's own claim counts."""
+    """'gambling_spam', 'gambling_affiliate', 'for_sale' or None. Only the page's own claim counts."""
     said = headline(page)
     if len(str(page or "")) < 2000 and PARKED_REDIRECT.search(str(page)):
         return "for_sale"
+    if AFFILIATE.search(said):
+        return "gambling_affiliate"
     if len(set(m.group(0).lower() for m in FOREIGN_GAMBLING.finditer(said))) >= 1 and not re.search(r"\bpoker\b", said, re.I):
         return "gambling_spam"
     body = re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", str(page or ""))
@@ -148,7 +156,8 @@ def history(row: dict, kind: str, value: str) -> dict:
         why = "redirects to this address, whose page names the room and shows its phone or street address"
         after = {"website": value}
     else:
-        why = {"gambling_spam": "now shows foreign gambling content", "for_sale": "is parked, suspended or for sale"}[value]
+        why = {"gambling_spam": "now shows foreign gambling content",
+               "gambling_affiliate": "is now an online gambling review site", "for_sale": "is parked, suspended or for sale"}[value]
         after = {"website": None, "finding": value}
     return {"venue_id": row["id"], "source_url": value if kind == "moved" else row["website"], "confidence": 0.95,
             "reason": f"Weekly website check: the saved website {why}, on two separate reads.",
