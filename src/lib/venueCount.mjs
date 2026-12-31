@@ -73,7 +73,7 @@
  * (3479), the listed row for the same room at 7800 Kingery Hwy, Willowbrook
  * that already carries its PokerAtlas page: lowered first, as
  * docs/runbooks/pnm-local-collectors.md orders it.
- * The 2026-12-30 live read after the directory sweep counted 519 rooms, 32 in Nevada and 177 with verification dates.
+ * The 2026-12-30 live read after the directory sweep counted 520 rooms, 32 in Nevada and 178 with verification dates.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -85,7 +85,7 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 519;
+export const VERIFIED_LISTED_VENUES = 520;
 
 /** Date (UTC) the snapshot was read. */
 export const VENUE_COUNT_VERIFIED_AT = '2026-12-30';
@@ -141,7 +141,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 177;
+export const VERIFIED_VENUE_COUNT = 178;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -157,7 +157,7 @@ export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 65, CO: 7, CT: 2, DE: 2, FL: 28, GA: 1, IA: 5, IL: 12,
   IN: 8, KS: 3, KY: 8, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
   MS: 8, MT: 25, NC: 5, ND: 3, NE: 1, NH: 12, NJ: 3, NM: 3, NV: 32, NY: 7,
-  OH: 20, OK: 10, OR: 21, PA: 11, RI: 1, SD: 5, TX: 95, VA: 5, WA: 38, WI: 3,
+  OH: 21, OK: 10, OR: 21, PA: 11, RI: 1, SD: 5, TX: 95, VA: 5, WA: 38, WI: 3,
   WV: 3, WY: 1,
 });
 
