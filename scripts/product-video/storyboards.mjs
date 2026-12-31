@@ -56,7 +56,6 @@ export const STORYBOARDS = Object.freeze({
       scene('Lock Up Your Seat', 'Reserved In Your Name', 'Tap an open seat and lock it up. It is now reserved for you.', ['table', 'lock', 'locked'], { seconds: 7 }),
       scene('Game Night Mode', "The Host's View Of The Night", 'The host sees who is confirmed, how many seats are open and who has checked in.', ['desk'], { seconds: 7 }),
       scene('Check Players In', 'Move A Seat Or Release It', 'When a player arrives, the host checks them in, and the table shows they are here.', ['controls', 'host-table', 'desk-after'], { seconds: 9 }),
-      scene('Free For Hosts And Players', 'smarter.poker/hub/home-games', 'Listing, hosting and joining are free. Smarter.Poker takes no rake and handles no money.', ['locked'], { seconds: 8, link: true }),
     ],
   },
 });

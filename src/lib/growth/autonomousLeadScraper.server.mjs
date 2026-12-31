@@ -51,6 +51,7 @@ import {
   normalizeHandle,
   normalizePhoneE164,
   normalizeUsStateCode,
+  resolveCommercialOrCharityVertical,
   resolveProspectTimezoneFromState,
   sanitizeHttpUrl,
   scorePreEventBuyingWindowPriority,
@@ -67,6 +68,7 @@ export {
   hasCommercialProspectPageSignals,
   isAggregatorPublisherOrgName,
   isDisqualifiedOutreachDomainOrOrg,
+  resolveCommercialOrCharityVertical,
   resolveProspectTimezoneFromState,
   scorePreEventBuyingWindowPriority,
 };
@@ -1097,12 +1099,13 @@ export function isAttributableOutreachEmail(
     method !== 'cfemail' &&
     method !== 'pdf_structure' &&
     method !== 'facebook_page_rescue' &&
-    method !== 'domain_search_rescue'
+    method !== 'domain_search_rescue' &&
+    method !== 'host_venue_email'
   ) {
     return false;
   }
   if (PERSONAL_MAILBOX_DOMAINS.has(domain)) {
-    return method === 'mailto' || method === 'cfemail';
+    return method === 'mailto' || method === 'cfemail' || method === 'host_venue_email';
   }
 
   const role = local.split(/[._-]/)[0];
@@ -1459,6 +1462,14 @@ const PARKED_OR_OFF_TOPIC_HOSTS = Object.freeze([
   'regmovies.com',
   'fandango.com',
   'imdb.com',
+  'cardgames.io',
+  'solitaired.com',
+  '247freepoker.com',
+  'arkadium.com',
+  'poki.com',
+  'crazygames.com',
+  'miniclip.com',
+  'pogo.com',
 ]);
 
 const OFF_TOPIC_ENTERTAINMENT_OR_RETAIL_RE =
@@ -2761,7 +2772,9 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   if (
     !isAttributableOutreachEmail(cleanEmail, {
       websiteUrl,
-      organizationName,
+      organizationName: [organizationName, extraMetadata?.hostVenueName]
+        .filter(Boolean)
+        .join(' '),
       sourceMethod: extraMetadata?.extractionMethod,
     })
   ) {
@@ -2774,12 +2787,23 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     organizationName || prospectName || '',
     websiteUrl || sourceUrl || ''
   );
+  const earlySignalsText = [
+    extraMetadata?.discoveryQuery || '',
+    earlyHtml ? extractVisibleTextAndMetaFromHtml(earlyHtml).slice(0, 4000) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const resolvedInputVertical = resolveCommercialOrCharityVertical({
+    vertical,
+    organizationName: earlyResolvedOrg || organizationName || prospectName || '',
+    text: earlySignalsText,
+  });
   if (
     isDisqualifiedOutreachDomainOrOrg({
       domain: cleanEmail.split('@')[1] || '',
       url: websiteUrl || sourceUrl || '',
       organizationName: earlyResolvedOrg,
-      vertical,
+      vertical: resolvedInputVertical,
       email: cleanEmail,
     })
   ) {
@@ -2807,10 +2831,14 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   }
 
   const recipientDomain = cleanEmail.split('@')[1] || null;
-  const safeSourceType = ALLOWED_OUTREACH_SOURCE_TYPES.includes(sourceType)
-    ? sourceType
+  const dbVertical = toDbGrowthVertical(resolvedInputVertical);
+  const rawSourceType =
+    dbVertical === 'charities' && sourceType === 'vendor_website'
+      ? 'charity_event_website'
+      : sourceType;
+  const safeSourceType = ALLOWED_OUTREACH_SOURCE_TYPES.includes(rawSourceType)
+    ? rawSourceType
     : 'public_web_scrape';
-  const dbVertical = toDbGrowthVertical(vertical);
   const roleByVertical = {
     poker_clubs: 'club_manager',
     charities: 'charity_organizer',
@@ -4652,33 +4680,38 @@ export async function crawlUpcomingPokerSeriesForOutreach(
 
   const safeBatch = Math.max(1, Math.min(20, Number(batchSize) || 5));
   const fetchPoolLimit = Math.max(30, safeBatch * 6);
-  let seriesResult = await supabase
-    .from('poker_series')
-    .select(
-      'id, series_uid, series_name, tour, tour_code, venue_id, venue_name, city, state, start_date, end_date, website, source_url, structure_pdf_url, schedule_pdf_url, is_suppressed, contact_email, last_outreach_crawled_at, outreach_extractor_version'
-    )
-    .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
-    .order('start_date', { ascending: true })
-    .limit(fetchPoolLimit);
+  const nowMs = Date.parse(nowIso);
+  const cutoffMs = Number.isFinite(nowMs) ? nowMs - 30 * 24 * 60 * 60 * 1000 : 0;
+  const cutoffDateYmd = new Date(cutoffMs || Date.now() - 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+
+  const buildSeriesQuery = (cols) => {
+    let q = supabase.from('poker_series').select(cols);
+    if (typeof q?.eq === 'function') q = q.eq('is_suppressed', false);
+    if (typeof q?.gte === 'function') q = q.gte('end_date', cutoffDateYmd);
+    if (typeof q?.order === 'function') {
+      q = q
+        .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
+        .order('start_date', { ascending: true });
+    }
+    return typeof q?.limit === 'function' ? q.limit(fetchPoolLimit) : q;
+  };
+
+  let seriesResult = await buildSeriesQuery(
+    'id, series_uid, series_name, tour, tour_code, venue_id, venue_name, city, state, start_date, end_date, website, source_url, structure_pdf_url, schedule_pdf_url, is_suppressed, contact_email, last_outreach_crawled_at, outreach_extractor_version'
+  );
 
   if (seriesResult?.error) {
-    seriesResult = await supabase
-      .from('poker_series')
-      .select(
-        'id, series_uid, series_name, tour, venue_name, venue_id, city, state, start_date, end_date, website, source_url, is_suppressed, last_outreach_crawled_at, contact_email'
-      )
-      .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
-      .order('start_date', { ascending: true })
-      .limit(fetchPoolLimit);
+    seriesResult = await buildSeriesQuery(
+      'id, series_uid, series_name, tour, venue_name, venue_id, city, state, start_date, end_date, website, source_url, is_suppressed, last_outreach_crawled_at, contact_email'
+    );
   }
 
   const { data: rows, error } = seriesResult || {};
   if (error || !Array.isArray(rows) || rows.length === 0) {
     return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
   }
-
-  const nowMs = Date.parse(nowIso);
-  const cutoffMs = Number.isFinite(nowMs) ? nowMs - 30 * 24 * 60 * 60 * 1000 : 0;
 
   const eligiblePool = [];
   const skippedUncrawledIds = [];
@@ -4781,10 +4814,17 @@ export async function crawlUpcomingPokerSeriesForOutreach(
 
   if (seriesVenueIds.length > 0) {
     try {
-      const { data: hostVenues } = await supabase
+      let hvRes = await supabase
         .from('poker_venues')
-        .select('id, name, website, city, state')
+        .select('id, name, website, email, is_claimed, commander_enabled, city, state')
         .in('id', seriesVenueIds.slice(0, 25));
+      if (hvRes?.error) {
+        hvRes = await supabase
+          .from('poker_venues')
+          .select('id, name, website, city, state')
+          .in('id', seriesVenueIds.slice(0, 25));
+      }
+      const hostVenues = hvRes?.data;
       if (Array.isArray(hostVenues)) {
         for (const hv of hostVenues) {
           if (hv?.id != null) hostVenueById.set(Number(hv.id), hv);
@@ -5007,6 +5047,79 @@ export async function crawlUpcomingPokerSeriesForOutreach(
         }
       }
 
+      // Fallback verified contact bridge from unclaimed host `poker_venues.email` when HTML/PDF crawl yields 0 emails
+      const hostVenue =
+        series.venue_id != null ? hostVenueById.get(Number(series.venue_id)) || null : null;
+      if (
+        !crawled?.primaryEmail &&
+        hostVenue &&
+        hostVenue.is_claimed !== true &&
+        hostVenue.commander_enabled !== true &&
+        typeof hostVenue.email === 'string' &&
+        hostVenue.email.trim()
+      ) {
+        const candidateVenueEmail = hostVenue.email.trim().toLowerCase();
+        const venueSiteUrl =
+          normalizeNonBlockedCrawlCandidateUrl(hostVenue.website) ||
+          chosenTargetUrl ||
+          (candidateVenueEmail.includes('@')
+            ? `https://${candidateVenueEmail.split('@')[1]}`
+            : null);
+        const isEligibleVenueFallback =
+          Boolean(venueSiteUrl) &&
+          isEligibleScrapedOutreachEmail(candidateVenueEmail, { sourceMethod: 'mailto' }) &&
+          !isDisqualifiedOutreachDomainOrOrg({
+            url: venueSiteUrl,
+            organizationName: hostVenue.name || orgName,
+            vertical: 'poker_clubs',
+            email: candidateVenueEmail,
+          }) &&
+          !isDisqualifiedOutreachDomainOrOrg({
+            url: venueSiteUrl,
+            organizationName: orgName,
+            vertical: 'poker_clubs',
+            email: candidateVenueEmail,
+          }) &&
+          (isAttributableOutreachEmail(candidateVenueEmail, {
+            websiteUrl: venueSiteUrl,
+            organizationName: hostVenue.name || orgName,
+            sourceMethod: 'host_venue_email',
+          }) ||
+            (chosenTargetUrl &&
+              isAttributableOutreachEmail(candidateVenueEmail, {
+                websiteUrl: chosenTargetUrl,
+                organizationName: [orgName, hostVenue.name].filter(Boolean).join(' '),
+                sourceMethod: 'host_venue_email',
+              })));
+
+        if (isEligibleVenueFallback) {
+          let mxOk = true;
+          if (dnsResolver !== null || !isMockedFetchImpl(fetchImpl)) {
+            const mx = await verifyEmailDomainMxRecords(candidateVenueEmail, {
+              dnsResolver,
+              adm: supabase,
+            });
+            mxOk = mx.valid !== false;
+          }
+          if (mxOk) {
+            chosenTargetUrl = normalizeNonBlockedCrawlCandidateUrl(hostVenue.website) || chosenTargetUrl || venueSiteUrl;
+            resolutionSource = resolutionSource || 'host_venue_email';
+            crawled = {
+              ...(crawled || {}),
+              ok: true,
+              finalUrl: chosenTargetUrl,
+              primaryEmail: candidateVenueEmail,
+              primaryEmailMethod: 'host_venue_email',
+              alternateEmails: crawled?.alternateEmails || [],
+              mxVerified: true,
+              city: series.city || hostVenue.city || crawled?.city || null,
+              state: series.state || hostVenue.state || crawled?.state || null,
+              hostVenueName: hostVenue.name || null,
+            };
+          }
+        }
+      }
+
       return { series, orgName, targetUrl: chosenTargetUrl, resolutionSource, crawled };
     })
   );
@@ -5083,6 +5196,7 @@ export async function crawlUpcomingPokerSeriesForOutreach(
         buyingWindowTier,
         resolutionSource,
         extractionMethod: crawled.primaryEmailMethod || 'website',
+        ...(crawled.hostVenueName ? { hostVenueName: crawled.hostVenueName } : {}),
       },
       nowIso,
     });
@@ -5860,7 +5974,26 @@ export async function crawlHarvestedLeadsForDirectContacts(
 
       if (!email) continue;
 
-      const resolvedVertical = isCreatorRow ? 'creators' : row.vertical || 'charities';
+      const candidateOrgFromLead =
+        extractOrganizationTitleFromLead(row.raw_text || '', row.author_handle || '') ||
+        (!isAggregatorPublisherOrgName(row.author_handle) ? row.author_handle : '') ||
+        '';
+      const orgTitle = isCreatorRow
+        ? candidateOrgFromLead || 'Poker Creator'
+        : resolveTrueOrganizationNameFromHtml(
+            homepageHtml || '',
+            candidateOrgFromLead,
+            orgWebsite || row.post_url
+          );
+
+      const rawVertical = isCreatorRow ? 'creators' : row.vertical || 'charities';
+      const resolvedVertical = resolveCommercialOrCharityVertical({
+        vertical: rawVertical,
+        organizationName: orgTitle,
+        text: `${row.raw_text || ''} ${
+          homepageHtml ? extractVisibleTextAndMetaFromHtml(homepageHtml).slice(0, 2000) : ''
+        }`,
+      });
       const sourceTypeByVert = {
         charities: 'charity_event_website',
         bar_leagues: 'league_website',
@@ -5873,18 +6006,6 @@ export async function crawlHarvestedLeadsForDirectContacts(
         : isEventListingHost || row.platform === 'meetup' || row.platform === 'eventbrite'
           ? 'meetup_event_website'
           : sourceTypeByVert[resolvedVertical] || 'social_lead_website';
-
-      const candidateOrgFromLead =
-        extractOrganizationTitleFromLead(row.raw_text || '', row.author_handle || '') ||
-        (!isAggregatorPublisherOrgName(row.author_handle) ? row.author_handle : '') ||
-        '';
-      const orgTitle = isCreatorRow
-        ? candidateOrgFromLead || 'Poker Creator'
-        : resolveTrueOrganizationNameFromHtml(
-            homepageHtml || '',
-            candidateOrgFromLead,
-            orgWebsite || row.post_url
-          );
 
       if (
         isDisqualifiedOutreachDomainOrOrg({
@@ -6359,18 +6480,27 @@ export async function discoverDirectWebOrganizerWebsites(
       rawTitleSegment,
       resolvedSiteUrl
     );
+    const effectiveVertical = resolveCommercialOrCharityVertical({
+      vertical: target.vertical,
+      organizationName: orgName,
+      text: `${target.title || ''} ${target.snippet || ''} ${
+        crawled.homepageHtml
+          ? extractVisibleTextAndMetaFromHtml(crawled.homepageHtml).slice(0, 2000)
+          : ''
+      }`,
+    });
 
     if (
       isDisqualifiedOutreachDomainOrOrg({
         url: resolvedSiteUrl,
         organizationName: orgName,
-        vertical: target.vertical,
+        vertical: effectiveVertical,
         email: crawled.primaryEmail,
       })
     ) {
       continue;
     }
-    if (!hasCommercialProspectPageSignals(crawled.homepageHtml || '', target.vertical)) {
+    if (!hasCommercialProspectPageSignals(crawled.homepageHtml || '', effectiveVertical)) {
       continue;
     }
     emailsExtracted += 1;
@@ -6381,7 +6511,7 @@ export async function discoverDirectWebOrganizerWebsites(
         organizationName: orgName,
         email: crawled.primaryEmail,
         alternateEmails: crawled.alternateEmails || [],
-        vertical: target.vertical,
+        vertical: effectiveVertical,
         sourceType: target.sourceType,
         dryRun: true,
       });
@@ -6402,7 +6532,7 @@ export async function discoverDirectWebOrganizerWebsites(
         .join(' - ')
         .slice(0, 1800);
       const prebuiltPath = buildPersonalizedStartAssetPath({
-        vertical: target.vertical,
+        vertical: effectiveVertical,
         organizationName: orgName,
         city: crawled.city || target.metro?.city || '',
         state: crawled.state || target.metro?.state || '',
@@ -6418,7 +6548,7 @@ export async function discoverDirectWebOrganizerWebsites(
         .upsert(
           {
             ref_code: refCode,
-            vertical: toDbGrowthVertical(target.vertical),
+            vertical: toDbGrowthVertical(effectiveVertical),
             language: 'en',
             platform: platformForDb,
             source_kind:
@@ -6461,7 +6591,7 @@ export async function discoverDirectWebOrganizerWebsites(
       phoneE164: crawled.phoneE164,
       prospectName: orgName,
       organizationName: orgName,
-      vertical: target.vertical,
+      vertical: effectiveVertical,
       sourceType: target.sourceType || 'public_web_scrape',
       sourceUrl: target.url,
       websiteUrl: resolvedSiteUrl,
@@ -6635,6 +6765,26 @@ export async function discoverBarLeagueNetworksAndCharitableSuppliers(
       rawTitleSeg,
       resolvedSiteUrl
     );
+    const effectiveVertical = resolveCommercialOrCharityVertical({
+      vertical: target.vertical,
+      organizationName: orgName,
+      text: `${target.title || ''} ${target.snippet || ''} ${
+        crawled.homepageHtml
+          ? extractVisibleTextAndMetaFromHtml(crawled.homepageHtml).slice(0, 2000)
+          : ''
+      }`,
+    });
+    if (
+      isDisqualifiedOutreachDomainOrOrg({
+        url: resolvedSiteUrl,
+        organizationName: orgName,
+        vertical: effectiveVertical,
+        email: crawled.primaryEmail,
+      })
+    ) {
+      emailsExtracted -= 1;
+      continue;
+    }
     const resolvedState = normalizeUsStateCode(crawled.state || target.state);
 
     if (dryRun) {
@@ -6643,7 +6793,7 @@ export async function discoverBarLeagueNetworksAndCharitableSuppliers(
         organizationName: orgName,
         email: crawled.primaryEmail,
         alternateEmails: crawled.alternateEmails || [],
-        vertical: target.vertical,
+        vertical: effectiveVertical,
         sourceType: target.sourceType,
         state: resolvedState,
         dryRun: true,
@@ -6659,7 +6809,7 @@ export async function discoverBarLeagueNetworksAndCharitableSuppliers(
       phoneE164: crawled.phoneE164 || null,
       prospectName: orgName,
       organizationName: orgName,
-      vertical: target.vertical,
+      vertical: effectiveVertical,
       sourceType: target.sourceType,
       sourceUrl: target.url,
       websiteUrl: resolvedSiteUrl,

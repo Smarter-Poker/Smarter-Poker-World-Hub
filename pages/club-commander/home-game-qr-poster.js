@@ -29,7 +29,7 @@ const POSTER_FAQS = [
   },
   {
     q: 'Is The Printable Table Tent Free For Home Game Hosts?',
-    a: 'Yes. The Printable Poster Tool And Listing Your Home Game In The Directory Are Free For Hosts And Players. Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month).',
+    a: 'Yes. The Printable Poster Tool Is Free For Hosts And Players. Recurring Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month).',
   },
 ];
 
@@ -54,7 +54,7 @@ export async function getServerSideProps({ req, res, query }) {
       '## Related Home Game Host Tools',
       '- Home Game Partner Badges: https://smarter.poker/club-commander/home-game-partners',
       '- Printable Rules & Invite Templates: https://smarter.poker/club-commander/home-game-templates',
-      '- Club Commander Home Game Software ($49 A Month After A $1 First Month): https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month): https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -453,7 +453,7 @@ export default function HomeGameQrPosterPage() {
           canonicalPath="/club-commander/home-game-qr-poster"
           title={PAGE_TITLE}
           slug="home-game-qr-poster"
-          summary="Print A Free 1-Page Home Poker Game Table Tent Or Bar League Wall Poster With Your Smarter.Poker Seat Request Link. Upgrade Recurring Games To Club Commander Home Game Software ($49 A Month After A $1 First Month)."
+          summary="Print A Free 1-Page Home Poker Game Table Tent Or Bar League Wall Poster With Your Smarter.Poker Seat Request Link. Upgrade Recurring Games To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month)."
         />
       </main>
     </div>

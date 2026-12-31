@@ -2592,6 +2592,7 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
             mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", side_effect=retire, return_value=True),
             mock.patch.object(DAEMON, "run_enrichment_pass", return_value=None),
+            mock.patch.object(DAEMON, "run_website_check", return_value={}),
             mock.patch.object(DAEMON, "log"),
             mock.patch.object(DAEMON.time, "sleep"),
             mock.patch.object(DAEMON.ShutdownGuard, "install"),
@@ -3123,6 +3124,51 @@ class PokerRoomHoursTests(unittest.TestCase):
                        page.replace("11388", "0000", 1), page.replace("Monday", "Sunday"),
                        self.page(["All Day"] * 6), self.page(["Closed"] * 7)]:
             self.assertNotIn("hours", DAEMON.pokeratlas_room_hours(broken))
+
+    def closed_page(self):
+        page = self.page(["4:00pm - 2:00am"] * 7)
+        page = DAEMON.re.sub(r'(<a href="#" id="venue-open-hours-\d+">)[^<]*', r'\1 Temporarily Closed (All Day) ', page)
+        return page  # the saved Lodge page already carries the closed header
+
+    def test_a_closure_notice_is_read_only_when_the_room_page_states_it_twice(self):
+        self.assertTrue(DAEMON.pokeratlas_marks_room_closed(self.closed_page()))
+        self.assertEqual(DAEMON.pokeratlas_room_hours(self.closed_page())["hours"], DAEMON.CLOSED_ROOM_HOURS)
+        for page in (self.page(["4:00pm - 2:00am"] * 7),
+                     self.closed_page().replace("venue-header temporarily-closed", "venue-header")):
+            self.assertFalse(DAEMON.pokeratlas_marks_room_closed(page))
+
+    def _save_hours(self, proof, old):
+        proof = dict(proof, slug="example", source_url="https://www.pokeratlas.com/poker-room/example/tournaments",
+                     html_hash="a" * 64)
+        sent = []
+
+        def answer(request, timeout=0):
+            sent.append(json.loads(request.data))
+            reply = mock.MagicMock()
+            reply.__enter__.return_value.status = 200
+            reply.__enter__.return_value.read.return_value = json.dumps([{"id": 42, **sent[-1]}]).encode()
+            return reply
+        with mock.patch.object(DAEMON.urllib.request, "urlopen", side_effect=answer), \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True), \
+                mock.patch.object(DAEMON, "same_hours_publisher", return_value=False), \
+                mock.patch.object(DAEMON, "log"):
+            DAEMON.persist_verified_room_hours([{"vid": 42, "room_hours": proof, "original_room_hours": old}], "batch")
+        return sent
+
+    def test_a_closure_replaces_anyones_opening_hours_and_a_reopening_undoes_it(self):
+        blank = {"hours_weekday": None, "hours_weekend": None}
+        closed = DAEMON.pokeratlas_room_hours(self.closed_page())
+        label = DAEMON.CLOSED_ROOM_HOURS
+        for hours in ("24/7", "Wed-Fri 2pm-2am, Sat-Tue Closed"):
+            self.assertEqual(self._save_hours(closed, {"hours": hours, **blank}), [{"hours": label}])
+        for note in (label, "Reported closed since November 12, 2026 (call before you go)",
+                     "Temporarily closed while it relocates (call before you go)"):
+            self.assertEqual(self._save_hours(closed, {"hours": note, **blank}), [], note)
+        opened = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
+        self.assertEqual(self._save_hours(opened, {"hours": label, **blank}), [{"hours": "Daily 4pm-2am"}])
+        self.assertEqual(self._save_hours({"days": {}, "room_key": "9"}, {"hours": label, **blank}), [{"hours": None}])
+        self.assertEqual(self._save_hours(opened, {"hours": "Daily 1pm-3am", **blank}), [],
+                         "ordinary hours still belong to whoever wrote them")
 
     def test_only_identity_checked_configured_room_gets_proof_and_existing_data_wins(self):
         venue = {"id":1969, "name":"Lodge Poker Club", "city":"Austin", "state":"TX",

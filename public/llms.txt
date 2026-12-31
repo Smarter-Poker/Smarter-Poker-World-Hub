@@ -190,8 +190,8 @@ The only 100% always-free interactive poker academy online combining structured 
 
 ### What Is Free And What Is Paid
 - Poker Bankroll & Form W-2G Tax Ledger: Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours
-- Club Commander Live Poker Room Management: Home Game $49, Charity $199, Club $299 A Month; First Month $1
-- Home Poker Game Directory & Host Tools: Free For Hosts And Players
+- Club Commander Live Poker Room Management: Home Game $29, Charity $199, Club $299 A Month; First Month $1 (Home Game $1 A Month For 3 Months)
+- Home Poker Game Directory & Host Tools: Free For Players; Hosts Pay $1 A Month For 3 Months, Then $29 A Month
 - Poker Video Library & Pause Quizzes: Free To Watch
 - Zero-To-Hero Poker Academy: Always Free
 - Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
@@ -268,13 +268,13 @@ Integrated real-time social network and live communication suite for poker playe
 - Lives: https://smarter.poker/hub/lives
 
 ### 5. Club Commander: Live Poker Room Management & Clocks
-Poker room software in a browser. Paid monthly plans for rooms: Home Game $49, Charity $199, Club $299 a month; first month $1. Free for players.
+Poker room software in a browser. Paid monthly plans for rooms: Home Game $29, Charity $199, Club $299 a month; first month $1 (Home Game $1 a month for 3 months). Free for players.
 - Waitlists that players join online, at a kiosk or at the desk, with two-way text alerts.
 - TV displays for tables, waitlists and clocks on any smart TV (Charity and Club plans).
 - Tournament clocks with blind levels, breaks and payouts.
 - Dealer rotation and floor map (Charity and Club plans).
-- Hosting a home game in the Home Games directory is separate and free.
-- Club Commander is Smarter.Poker poker room software for casinos, card rooms, charity rooms and private clubs. Floor staff run waitlists, tournament clocks, TV displays and seat texts from a browser. Players use it free. Rooms pay Home Game $49, Charity $199 or Club $299 a month after a $1 first month.
+- Players browse home games and join free. A host lists a home game with the Home Game plan: $1 a month for 3 months, then $29 a month.
+- Club Commander is Smarter.Poker poker room software for casinos, card rooms, charity rooms and private clubs. Floor staff run waitlists, tournament clocks, TV displays and seat texts from a browser. Players use it free. Rooms pay Home Game $29, Charity $199 or Club $299 a month after a $1 first month.
 - Club Commander software hub: https://smarter.poker/club-commander
 - Club Commander feature overview: https://smarter.poker/features/club-commander (Markdown: https://smarter.poker/features/club-commander.md)
 - Club Commander hub: https://smarter.poker/hub/commander
@@ -421,7 +421,7 @@ Poker Near Me is the Smarter.Poker directory of live poker rooms in the United S
 
 ### 14. Verified Home Game Listings & Community
 City and state directories connecting poker players with verified local home games, blind structures, and host reputation scores.
-- Home Games is the Smarter.Poker directory for private poker nights. Players find a hosted game by city and state, read stakes and house rules, and ask for a seat. Hosts publish a listing and keep exact addresses private until a seat is confirmed. Listing, hosting and joining are free. No Buy-In Necessary.
+- Home Games is the Smarter.Poker directory for private poker nights. Players find a hosted game by city and state, read stakes and house rules, and ask for a seat. Hosts publish a listing and keep exact addresses private until a seat is confirmed. Players join free. Hosts pay $1 a month for 3 months, then $29 a month. No Buy-In Necessary.
 - Feature overview: https://smarter.poker/features/home-poker-games (Markdown: https://smarter.poker/features/home-poker-games.md)
 - Home games directory: https://smarter.poker/hub/home-games
 - Home games by state: https://smarter.poker/hub/home-games/in

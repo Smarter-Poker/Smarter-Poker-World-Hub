@@ -452,7 +452,7 @@ export default function HomeGamesByState({
     ? `The Poker Home Games Directory For ${stateName} Is Temporarily Unavailable. Please Try Again Shortly.`
     : games.length > 0
     ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Across ${cities.length} ${cities.length === 1 ? 'City' : 'Cities'}.`
-    : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game 100% Free And Get Discovered By Local Players.`;
+    : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game And Get Discovered By Local Players.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}`;
   const stateFaqs = [
@@ -466,7 +466,7 @@ export default function HomeGamesByState({
     },
     {
       question: `What Free Tools Can Home Game Hosts In ${stateName} Use?`,
-      answer: `Hosts In ${stateName} Can List Their Club Free On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
+      answer: `Hosts In ${stateName} Can List Their Club On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
     },
   ];
 
@@ -596,7 +596,7 @@ export default function HomeGamesByState({
                   name: `What Free Tools Can Home Game Hosts In ${stateName} Use?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Hosts In ${stateName} Can List Their Club Free On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
+                    text: `Hosts In ${stateName} Can List Their Club On Smarter.Poker And Use Our Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) At The Table.`,
                   },
                 },
               ],
@@ -642,7 +642,7 @@ export default function HomeGamesByState({
               ) : (
                 <>
                   No Public Home Games Have Been Listed In {stateName} Yet. If You Host A Home Game,{' '}
-                  List Yours Now - It Is 100% Free.
+                  List Yours Now For $1 A Month.
                 </>
               )}
             </p>
@@ -650,7 +650,7 @@ export default function HomeGamesByState({
               data-testid="state-home-games-direct-answer"
               className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
             >
-              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Publicly Listed Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($29/Mo After 3 Months At $1/Mo).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
@@ -820,7 +820,7 @@ export default function HomeGamesByState({
             canonicalPath={`/hub/home-games/in/${stateSlug}`}
             title={`Poker Home Games In ${stateName}`}
             slug={`state-${stateSlug}`}
-            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
           />
         </div>
       </main>

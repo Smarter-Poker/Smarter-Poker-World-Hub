@@ -77,7 +77,7 @@ export default function CreateHomeGame({ onCancel }) {
           List Your Home Game On Poker Near Me
         </h3>
         <p className={`hg-cta-subtitle ${styles.copy}`}>
-          Directory Listings Are Free. Club Commander Hosting Requires Access.
+          Listing Your Game Needs A Club Commander Home Game Plan. Players Join Free.
           <strong className={styles.hostOffer}>{HOME_GAME_OFFER}</strong>
         </p>
 

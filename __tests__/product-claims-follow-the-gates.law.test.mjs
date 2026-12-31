@@ -208,7 +208,7 @@ const GATED = /gto (?:poker )?training|training games?|gto (?:games|drills|wizar
 /**
  * Files that may still make an absolute claim, because each one was read and the
  * claim is about something with no gate: the Academy, the calculators, venue and
- * tournament listings, freerolls, home game hosting, open data, or a competitor.
+ * tournament listings, freerolls, open data, or a competitor.
  * A new file fails until someone checks the gate and adds it. A stale entry
  * fails too, so the list only shrinks on its own.
  */
@@ -248,7 +248,6 @@ const CLEARED = new Set([
   'pages/glossary/index.js',
   'pages/hub/events-calendar.js',
   'pages/hub/home-games.js',
-  'pages/hub/home-games/in/[state]/index.js',
   'pages/hub/home-games/in/index.js',
   'pages/hub/poker-academy/lessons/[topic].js',
   'pages/hub/poker-academy/lingo.js',

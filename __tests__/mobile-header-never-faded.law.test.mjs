@@ -136,9 +136,12 @@ test('legacy translucent Home Screen installs keep the artwork below the native 
   };
   const hub = block(read('src/components/ui/UniversalHeader.js'));
   assert.match(hub, /@media \(display-mode: standalone\)/);
-  assert.match(hub, new RegExp(`--approved-header-safe-top:\\s*${clearance.source}`),
+  // Owner, 2026-12-30: the header starts exactly where the blur ends. A new
+  // icon has no blur and a zero inset, so there the Hub adds nothing at all.
+  const hubClearance = /calc\(env\(safe-area-inset-top, 0px\) \+ min\(32px, env\(safe-area-inset-top, 0px\) \* 1000\)\)/;
+  assert.match(hub, new RegExp(`--approved-header-safe-top:\\s*${hubClearance.source}`),
     'the spacer and the header must grow together');
-  assert.match(hub, new RegExp(`\\.approved-global-header\\s*\\{\\s*padding-top:\\s*${clearance.source}`));
+  assert.match(hub, new RegExp(`\\.approved-global-header\\s*\\{\\s*padding-top:\\s*${hubClearance.source}`));
   const commander = block(read('vendor/commander-shared/src/components/commander/shared/CommanderLayout.jsx'));
   assert.match(commander, /@media \(display-mode: standalone\)/);
   assert.match(commander, new RegExp(`\\.cmd-approved-header\\s*\\{\\s*padding-top:\\s*${clearance.source}`));

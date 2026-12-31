@@ -643,7 +643,7 @@ test('a guest returns to the selected room after login without sending private f
 test('hosting reuses Commander registration only for guests or confirmed non-subscribers', async () => {
   for (const user of [null, 'ana']) {
     const { env, view, click } = await openCommanderIndex({ user, access: false });
-    assert.match(view.text(), /\$1 First Month, Then \$49\/Month/);
+    assert.match(view.text(), /\$1\/Month For 3 Months, Then \$29\/Month/);
     await click('HOST GAME');
     const target = new URL(env.window.location.href);
     assert.equal(target.pathname, '/commander/register');

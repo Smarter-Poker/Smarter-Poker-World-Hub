@@ -62,7 +62,7 @@ Run Your Clock & Payouts Free: https://smarter.poker/tools/home-game-director`,
   4th Place: 13 Points | 5th Place: 10 Points | 6th Place: 8 Points
   7th Place: 6 Points  | 8th Place: 5 Points  | 9th Place: 4 Points
 - Championship Qualification: Top 9 Players By Season Points Qualify For The Season Finale Table.
-- Automate League Standings, QR Check-In & Smart TV Clocks With Club Commander Home Games ($49 A Month After A $1 First Month): https://smarter.poker/club-commander/home-game-and-league-software`,
+- Automate League Standings, QR Check-In & Smart TV Clocks With Club Commander Home Games ($29 A Month After 3 Months At $1 A Month): https://smarter.poker/club-commander/home-game-and-league-software`,
   },
   {
     id: 'chip-denoms',
@@ -99,7 +99,7 @@ How To Request A Seat:
 2. Tap "Request A Seat" To Join The Roster Or Waitlist.
 3. Contact The Host Directly For The Address, Even After Approval.
 
-Running Your Own Weekly Game? List It Free Or Upgrade To Club Commander Home Games: https://smarter.poker/club-commander/home-game-and-league-software`,
+Running Your Own Weekly Game? List It With Club Commander Home Games: https://smarter.poker/club-commander/home-game-and-league-software`,
   },
 ];
 
@@ -110,11 +110,11 @@ const TEMPLATE_FAQS = [
   },
   {
     q: 'How Do I Recruit Reliable Players For My Local Poker Home Game Safely?',
-    a: 'List Your Game Free In The Smarter.Poker Home Games Directory Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Players Must Contact The Host Directly For The Address.',
+    a: 'List Your Game In The Smarter.Poker Home Games Directory ($1 A Month For 3 Months, Then $29 A Month) Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Players Must Contact The Host Directly For The Address.',
   },
   {
     q: 'When Should A Home Game Upgrade To Club Commander Home Game Software?',
-    a: 'Once Your Weekly Game Or Bar Poker League Outgrows Spreadsheets And Group Texts, Club Commander Home Game Software ($49 A Month After A $1 First Month) Gives You Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, And Season Point Leaderboards.',
+    a: 'Once Your Weekly Game Or Bar Poker League Outgrows Spreadsheets And Group Texts, Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) Gives You Smart TV Tournament Clocks, Automated Seat Waitlists, QR Player Check-In, And Season Point Leaderboards.',
   },
 ];
 
@@ -144,7 +144,7 @@ export async function getServerSideProps({ req, res, query }) {
       '- Home Games Directory: https://smarter.poker/hub/home-games',
       '- Home Games By State: https://smarter.poker/hub/home-games/in',
       '- Home Game Partner Badges: https://smarter.poker/club-commander/home-game-partners',
-      '- Club Commander Home Game Software ($49 A Month After A $1 First Month): https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month): https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -269,7 +269,7 @@ export default function HomeGameTemplatesPage() {
           <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
             Five Ready-To-Use Templates For Home Poker Hosts And Bar Poker Leagues: House Rules, Cash Bank Ledger,
             Season League Points Formula, Chip Denomination Card, And Community Invite Scripts. Copy Any Sheet In One
-            Click, Print For Your Table, Or Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month).
+            Click, Print For Your Table, Or Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month).
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
@@ -344,7 +344,7 @@ export default function HomeGameTemplatesPage() {
               onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
-              List Your Home Game Free
+              List Your Home Game
             </Link>
             <Link
               href="/tools/home-game-director?players=9&buyin=20&levelMins=15"
@@ -407,7 +407,7 @@ export default function HomeGameTemplatesPage() {
           canonicalPath="/club-commander/home-game-templates"
           title={PAGE_TITLE}
           slug="home-game-templates"
-          summary="Copy-Paste And Printable Poker Home Game House Rules, Cash Bank Ledger, League Points Structure, Chip Breakdown Card, And Community Invite Scripts. List Your Home Game Free Or Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month)."
+          summary="Copy-Paste And Printable Poker Home Game House Rules, Cash Bank Ledger, League Points Structure, Chip Breakdown Card, And Community Invite Scripts. List Your Home Game With Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month)."
         />
       </main>
     </div>

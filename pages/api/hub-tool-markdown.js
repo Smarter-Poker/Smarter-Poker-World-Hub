@@ -923,7 +923,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/home-games/in': {
     title: 'Private Poker Home Games By State | Smarter.Poker Directory',
-    lead: 'State-By-State Directory Of Active, Publicly Listed Private Poker Home Games Across The United States. Browse Neighborhood Cash Games And Tournaments Or Host Your Own Game Free.',
+    lead: 'State-By-State Directory Of Active, Publicly Listed Private Poker Home Games Across The United States. Browse Neighborhood Cash Games And Tournaments Or Host Your Own Game.',
     sections: [
       {
         heading: 'How Home Game Discovery Works',

@@ -1,5 +1,4 @@
-/** These are the only explicitly equipped rewards intended for public profiles. */
-export const profileAccents = Object.freeze({
+const originals = {
   "cosmetic-crownframe": {
     art: "crownframe",
     slot: "frame",
@@ -20,6 +19,30 @@ export const profileAccents = Object.freeze({
     slot: "pin",
     label: "Position Compass Pin",
   },
+};
+
+/** The themes of each month's check-in set, in calendar order. Club Arena
+ *  (smarter_private.reward_month_sets) awards them; the catalog holds their art. */
+const months = [
+  "North Star", "Open Heart", "Lucky Club", "Spring Rain", "First Bloom", "High Sun",
+  "Summer Storm", "Deep Wave", "Summit", "Blue Flame", "Falling Leaf", "Evergreen",
+];
+const monthly = months.flatMap((theme, at) => {
+  const key = "m27" + String(at + 1).padStart(2, "0");
+  return ["frame", "badge", "pin"].map((slot) => [
+    "cosmetic-" + key + "-" + slot,
+    {
+      art: key + slot,
+      slot,
+      label: theme + " " + slot[0].toUpperCase() + slot.slice(1),
+    },
+  ]);
+});
+
+/** Only these can show. Card backs are worn at the table, not on a profile. */
+export const profileAccents = Object.freeze({
+  ...originals,
+  ...Object.fromEntries(monthly),
 });
 
 export function publicAccents(items) {

@@ -4706,7 +4706,9 @@ export function inferOrganizerHarvestVertical(rawText, defaultVertical = 'home_g
   };
 
   if (ALLOWED_VERTICALS.includes(defaultVertical) && verticalMatches[defaultVertical]) {
-    return defaultVertical;
+    return defaultVertical === 'casino_vendors'
+      ? resolveCommercialOrCharityVertical({ vertical: 'casino_vendors', text })
+      : defaultVertical;
   }
   for (const key of [
     'casino_vendors',
@@ -4716,7 +4718,11 @@ export function inferOrganizerHarvestVertical(rawText, defaultVertical = 'home_g
     'creators',
     'poker_clubs',
   ]) {
-    if (verticalMatches[key]) return key;
+    if (verticalMatches[key]) {
+      return key === 'casino_vendors'
+        ? resolveCommercialOrCharityVertical({ vertical: 'casino_vendors', text })
+        : key;
+    }
   }
   return ALLOWED_VERTICALS.includes(defaultVertical) ? defaultVertical : 'home_games';
 }
@@ -5832,6 +5838,14 @@ const DISQUALIFIED_EXACT_NON_PROSPECT_DOMAINS = Object.freeze([
   'bbb.org',
   'wikipedia.org',
   'mapquest.com',
+  'cardgames.io',
+  'solitaired.com',
+  '247freepoker.com',
+  'arkadium.com',
+  'poki.com',
+  'crazygames.com',
+  'miniclip.com',
+  'pogo.com',
 ]);
 
 const DISQUALIFIED_VISIT_TOURISM_DOMAIN_RE =
@@ -5979,6 +5993,38 @@ export function isDisqualifiedOutreachDomainOrOrg(input = {}) {
   }
 
   return false;
+}
+
+const PHILANTHROPIC_501C3_DISAMBIGUATION_RE =
+  /\b(?:girls?['\u2019]?\s+haven|haven|shelter|food\s+bank|humane\s+society|rotary|elks|lions\s+club|kiwanis|knights\s+of\s+columbus|vfw|american\s+legion|united\s+way|boys\s*(?:&|and)\s*girls|cancer\s+society|ymca|church|parish|synagogue|school\s+foundation|scholarship\s+fund|501c3)\b|501\s*\(\s*c\s*\)\s*\(\s*3\s*\)/i;
+
+const CASINO_RENTAL_SUPPLIER_DISAMBIGUATION_RE =
+  /\b(?:casino\s+part(?:y|ies)|casino\s+night\s+rentals?|poker\s+table\s+rentals?|casino\s+rentals?|gaming\s+equipment|event\s+rentals?|party\s+rentals?)\b/i;
+
+/**
+ * Disambiguates 501(c)(3) charities/lodges/shelters discovered under charitable-gaming
+ * supplier or casino-night searches so philanthropic non-rental organizers always
+ * receive the zero-cost Charity Poker Gala Clock & 501(c)(3) Sponsor Kit pitch.
+ */
+export function resolveCommercialOrCharityVertical({
+  vertical,
+  organizationName = '',
+  text = '',
+} = {}) {
+  if (vertical !== 'casino_vendors') {
+    return vertical;
+  }
+  const combined = `${String(organizationName || '')} ${String(text || '')}`.trim();
+  if (!combined) {
+    return vertical;
+  }
+  if (
+    PHILANTHROPIC_501C3_DISAMBIGUATION_RE.test(combined) &&
+    !CASINO_RENTAL_SUPPLIER_DISAMBIGUATION_RE.test(combined)
+  ) {
+    return 'charities';
+  }
+  return vertical;
 }
 
 const COMMERCIAL_CORE_POKER_SIGNAL_RE =

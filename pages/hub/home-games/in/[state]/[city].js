@@ -587,7 +587,7 @@ export default function HomeGamesByCity({
             canonicalPath={`/hub/home-games/in/${stateSlug}/${citySlug}`}
             title={`Poker Home Games In ${cityTitle}, ${stateCode}`}
             slug={`city-${stateSlug}-${citySlug}`}
-            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker Free For Hosts And Players. Local ${cityTitle} Hosts And Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
+            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker, Free For Players. Local ${cityTitle} Hosts And Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
           />
         </div>
       </main>

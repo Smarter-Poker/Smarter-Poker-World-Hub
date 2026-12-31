@@ -264,3 +264,31 @@ if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'work
     await expect(page.locator('iframe[title="Diamond Store"]')).toBeVisible();
   });
 }
+
+// December 30, 2026: a club member's visit was stamped, paid nothing, and the page never said a
+// reward was waiting. The reward is answered here in the browser, so no account is paid or stamped.
+test('a waiting daily reward is offered on the hub, and one tap claims it', async ({ page }, info) => {
+  const asked: { action?: string }[] = [];
+  const terms = { version: 4, streakDay: 3, ladder: [5, 5, 10, 10, 15, 15, 40], offer: 10, checkIn: null as unknown };
+  const club = { date: '2026-12-31', day: 4, claimed: false, item: 'arena-royal', diamonds: 10 };
+  const hub = { program: 'daily_v1', success: true, ok: true, lane: 'hub', date: club.date, day: 2, slot: 2, chapter: 1, claimed: true, receipt: { diamonds: 0 }, history: [], owned: [], equipped: [], terms, clubCheckIn: club };
+  await page.route('**/api/rewards/daily-login**', route => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : { action: 'status' };
+    asked.push(body);
+    if (body.action !== 'claim') return route.fulfill({ json: hub });
+    return route.fulfill({ json: { program: 'daily_v1', success: true, ok: true, clubCheckIn: { ...club, claimed: true }, terms: { ...terms, offer: 0, checkIn: { lane: 'arena', diamonds: 10, fundingReason: 'funded' } } } });
+  });
+  await openHub(page);
+  const card = page.getByRole('region', { name: "Today's Club Check-In" });
+  await expect(card).toContainText('Your Daily Reward Is Ready', { timeout: 30_000 });
+  await expect(card).toContainText('10 Diamonds And Royal Dealer Button');
+  const claim = card.getByRole('button', { name: "Claim Today's Reward" });
+  // The notice sits outside every page's own styles: on its first day it was drawn in a serif fallback.
+  for (const words of [card, claim]) await expect(words).toHaveCSS('font-family', /^Roboto, Arial, sans-serif$/);
+  const box = (await claim.boundingBox())!;
+  expect(box.x >= 0 && box.x + box.width <= page.viewportSize()!.width && box.height >= 44, 'the button is whole and big enough to tap').toBe(true);
+  await page.screenshot({ path: info.outputPath('daily-reward.png') });
+  await claim.click();
+  await expect(card).toContainText('Claimed For Today');
+  expect(asked.filter(body => body.action === 'claim')).toEqual([{ action: 'claim', lane: 'arena', date: club.date, item: club.item }]);
+});

@@ -11,7 +11,7 @@ export const POKER_NEAR_ME_INTRO =
   'Poker Near Me Is The Smarter.Poker Directory Of Live Poker Rooms In The United States. Players Use It To Find A Casino, Card Room Or Poker Club By State And City, Read The Cash Stakes And Tournament Times A Room Has Published, And Open Directions. Rooms Are Listed From The Live Directory. A City Page Appears Only When That Directory Holds At Least One Real Venue.';
 
 export const HOME_GAMES_INTRO =
-  'Home Games Is The Smarter.Poker Directory For Private Poker Nights. Players Use It To Find A Hosted Game By City And State, Read The Stakes And House Rules, And Ask For A Seat. Hosts Use It To Publish A Listing, Run A Waitlist And Keep Exact Addresses Private Until A Seat Is Confirmed. Listing, Hosting And Joining Are Free. No Buy-In Necessary On Smarter.Poker.';
+  'Home Games Is The Smarter.Poker Directory For Private Poker Nights. Players Use It To Find A Hosted Game By City And State, Read The Stakes And House Rules, And Ask For A Seat. Hosts Use It To Publish A Listing, Run A Waitlist And Keep Exact Addresses Private Until A Seat Is Confirmed. Players Join Free. Hosts Pay $1 A Month For 3 Months, Then $29 A Month. No Buy-In Necessary On Smarter.Poker.';
 
 export const CLUB_COMMANDER_INTRO =
   'Club Commander Is Smarter.Poker Poker Room Software For Casinos, Card Rooms, Charity Rooms And Private Clubs. Floor Staff Use It To Run Waitlists, Tournament Clocks, TV Displays And Seat Texts From A Browser. Players Use It Free To Join A List. Rooms Pay A Monthly Plan After A $1 First Month.';
@@ -58,7 +58,7 @@ export const HOME_GAMES_FAQS = [
   {
     question: 'How Do I Host A Home Poker Game?',
     answer:
-      'Create A Free Listing, Publish The Stakes, Schedule And House Rules, Then Review Seat Requests. Hosts Get A Roster, A Waitlist, A Tournament Clock And Blind Structures. Hosting In The Home Games Directory Is Free.',
+      'Create A Listing, Publish The Stakes, Schedule And House Rules, Then Review Seat Requests. Hosts Get A Roster, A Waitlist, A Tournament Clock And Blind Structures. Listing A Game Costs The Host $1 A Month For 3 Months, Then $29 A Month.',
   },
   {
     question: 'How Do I Find Safe Home Poker Games Near Me?',
@@ -68,7 +68,7 @@ export const HOME_GAMES_FAQS = [
   {
     question: 'Is There Any Fee To List Or Join A Home Game?',
     answer:
-      'No. Listing, Hosting And Joining Are Free. Smarter.Poker Takes No Rake And Handles No Money. No Buy-In Necessary.',
+      'Players Join Free. Hosts Pay $1 A Month For 3 Months, Then $29 A Month To List A Game. Smarter.Poker Takes No Rake And Handles No Money. No Buy-In Necessary.',
   },
   {
     question: 'Can Hosts Manage Waitlists And Blind Clocks On Smarter.Poker?',
@@ -76,9 +76,9 @@ export const HOME_GAMES_FAQS = [
       'Yes. Hosts Get A Roster, Seat Requests, A Waitlist, A Tournament Clock And Blind Structures. Players Get App Notifications.',
   },
   {
-    question: 'When Does A Host Need Club Commander Instead Of A Free Listing?',
+    question: 'What Does The Home Game Plan Include?',
     answer:
-      'A Free Home Games Listing Covers Discovery, Seat Requests And A Clock. Club Commander Is The Paid Room Software For Recurring Clubs That Need Waitlists, TV Displays And Text Alerts Across More Tables.',
+      'A Home Games Listing, Seat Requests, A Waitlist And A Clock For Up To Five Tables, At $1 A Month For 3 Months, Then $29 A Month. The Charity And Club Plans Add TV Displays And More Tables.',
   },
 ];
 
@@ -96,12 +96,12 @@ export const CLUB_COMMANDER_FAQS = [
   {
     question: 'How Much Does Club Commander Cost?',
     answer:
-      'Club Commander Is A Monthly Plan: Home Game $49, Charity $199, Club $299. The First Month Of Any Plan Is $1. Players Use It Free.',
+      'Club Commander Is A Monthly Plan: Home Game $29, Charity $199, Club $299. The First Month Of Any Plan Is $1, And Home Game Stays $1 A Month For The First 3 Months. Players Use It Free.',
   },
   {
     question: 'Can I Use Club Commander For A Home Game Or Private Club?',
     answer:
-      'Yes. The Home Game Plan Covers Up To Five Tables For $49 A Month, With The First Month At $1. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.',
+      'Yes. The Home Game Plan Covers Up To Five Tables For $29 A Month, With The First 3 Months At $1 A Month. It Includes Your Listing In The Home Games Directory.',
   },
   {
     question: 'Do I Need Special Hardware To Display Waitlists On A TV?',

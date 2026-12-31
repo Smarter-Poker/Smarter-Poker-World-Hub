@@ -134,14 +134,112 @@ function sanitizeAllowlistedOutreachDestination(rawDest, fallbackUrl = null) {
       const parsed = trimmed.startsWith('/')
         ? new URL(trimmed, 'https://smarter.poker')
         : new URL(trimmed);
-      if (parsed.origin !== 'https://smarter.poker') continue;
+      if (
+        parsed.origin !== 'https://smarter.poker' &&
+        parsed.origin !== 'https://www.smarter.poker' &&
+        parsed.origin !== 'https://commander.smarter.poker'
+      ) {
+        continue;
+      }
       if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/api/')) continue;
+      if (parsed.origin === 'https://commander.smarter.poker') {
+        return parsed.href;
+      }
       return `${parsed.pathname}${parsed.search}`;
     } catch {
       continue;
     }
   }
   return '/commander/demo';
+}
+
+export function enrichOutreachRedirectDestination(destUrl, qRow = null, outreachToken = '') {
+  if (typeof destUrl !== 'string' || !destUrl.trim()) {
+    return '/commander/demo';
+  }
+  const trimmed = destUrl.trim();
+  const isRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
+  let parsed;
+  try {
+    parsed = isRelative ? new URL(trimmed, 'https://smarter.poker') : new URL(trimmed);
+  } catch {
+    return trimmed;
+  }
+
+  if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/api/')) {
+    return trimmed;
+  }
+
+  if (isRelative) {
+    if (!/^\/(?:commander|start|club-commander)(?:\/|$)/i.test(parsed.pathname)) {
+      return trimmed;
+    }
+  } else {
+    const host = parsed.hostname.toLowerCase();
+    const isAllowlistedHost =
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      (host === 'smarter.poker' ||
+        host === 'www.smarter.poker' ||
+        host === 'commander.smarter.poker');
+    if (!isAllowlistedHost) {
+      return trimmed;
+    }
+  }
+
+  const meta =
+    qRow?.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+      ? qRow.metadata
+      : {};
+  const token = String(outreachToken || qRow?.tracking_token || '').trim();
+  const org = String(
+    qRow?.organization_name ||
+      qRow?.organizationName ||
+      meta.organizationName ||
+      meta.organization_name ||
+      ''
+  )
+    .trim()
+    .slice(0, 80);
+  const city = String(qRow?.city || meta.city || '')
+    .trim()
+    .slice(0, 50);
+  const state = String(qRow?.state || meta.state || '')
+    .trim()
+    .slice(0, 16);
+  const rawVenueId = qRow?.venue_id ?? qRow?.venueId ?? meta.venueId ?? meta.venue_id ?? null;
+  const cleanVenueId =
+    rawVenueId !== null && rawVenueId !== undefined ? String(rawVenueId).trim() : '';
+  const rawTables = Number(
+    qRow?.poker_tables ??
+      qRow?.pokerTables ??
+      qRow?.tables ??
+      meta.pokerTables ??
+      meta.poker_tables ??
+      meta.tables ??
+      meta.tableCount ??
+      0
+  );
+
+  if (org && !parsed.searchParams.get('org')) {
+    parsed.searchParams.set('org', org);
+  }
+  if (city && !parsed.searchParams.get('city')) {
+    parsed.searchParams.set('city', city);
+  }
+  if (state && !parsed.searchParams.get('state')) {
+    parsed.searchParams.set('state', state);
+  }
+  if (cleanVenueId && cleanVenueId !== '0' && !parsed.searchParams.get('venueId')) {
+    parsed.searchParams.set('venueId', cleanVenueId);
+  }
+  if (Number.isFinite(rawTables) && rawTables > 0 && !parsed.searchParams.get('tables')) {
+    parsed.searchParams.set('tables', String(Math.round(rawTables)));
+  }
+  if (token && !parsed.searchParams.get('outreach')) {
+    parsed.searchParams.set('outreach', token);
+  }
+
+  return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.href;
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NATIVE_CAPTURED_TRIAGE_STATUSES = [
@@ -575,7 +673,11 @@ export default async function handler(req, res) {
         res.writeHead(302, { Location: '/commander/demo' });
         return res.end();
       }
-      let redirectDest = sanitizeAllowlistedOutreachDestination(req.query?.dest, null);
+      let redirectDest = enrichOutreachRedirectDestination(
+        sanitizeAllowlistedOutreachDestination(req.query?.dest, null),
+        null,
+        rawOutreachToken
+      );
       try {
         const adm = getServiceSupabase();
         if (adm) {
@@ -590,9 +692,13 @@ export default async function handler(req, res) {
             .limit(1);
           const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
           if (qRow && isLikelyMailScannerClick(qRow)) {
-            redirectDest = sanitizeAllowlistedOutreachDestination(
-              req.query?.dest,
-              qRow.prebuilt_asset_url || qRow.demo_url
+            redirectDest = enrichOutreachRedirectDestination(
+              sanitizeAllowlistedOutreachDestination(
+                req.query?.dest,
+                qRow.prebuilt_asset_url || qRow.demo_url
+              ),
+              qRow,
+              rawOutreachToken
             );
             await Promise.resolve(
               adm
@@ -606,14 +712,24 @@ export default async function handler(req, res) {
                 .select('id')
             ).catch(() => null);
           } else if (qRow) {
-            redirectDest = sanitizeAllowlistedOutreachDestination(
-              req.query?.dest,
-              qRow.prebuilt_asset_url || qRow.demo_url
+            redirectDest = enrichOutreachRedirectDestination(
+              sanitizeAllowlistedOutreachDestination(
+                req.query?.dest,
+                qRow.prebuilt_asset_url || qRow.demo_url
+              ),
+              qRow,
+              rawOutreachToken
             );
             if (typeof res.setHeader === 'function') {
+              const reqHost = String(req.headers?.host || '')
+                .toLowerCase()
+                .replace(/:\d+$/, '');
+              const cookieDomainAttrs = reqHost.endsWith('smarter.poker')
+                ? '; Domain=.smarter.poker; Secure'
+                : '';
               res.setHeader(
                 'Set-Cookie',
-                `sp_jaqk_outreach=${encodeURIComponent(rawOutreachToken)}; Path=/; Max-Age=7200; SameSite=Lax`
+                `sp_jaqk_outreach=${encodeURIComponent(rawOutreachToken)}; Path=/; Max-Age=604800; SameSite=Lax${cookieDomainAttrs}`
               );
             }
 

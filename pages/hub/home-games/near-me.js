@@ -437,7 +437,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           home-games BreadcrumbList nominates as the "Home Games" node. */}
       <SEOHead
         title="Home Games Near Me"
-        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse And Host."
+        description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse."
         canonical="/hub/home-games/near-me"
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
@@ -869,7 +869,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
             slug="near-me"
-            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker, Free For Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($29 A Month After 3 Months At $1 A Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

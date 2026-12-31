@@ -70,7 +70,8 @@ export const PRODUCT_VIDEOS = Object.freeze([
     slug: 'home-poker-games',
     title: 'Home Poker Games Demo',
     description: 'See How A Player Reads A Home Game Listing And Locks Up A Seat, And How The Host Checks Players In From Game Night Mode. Shown With Sample Data.',
-    duration: 'PT50S',
+    duration: 'PT42S',
+    revision: 3,
     sample: true,
     pages: ['/features/home-poker-games'],
     transcript: [
@@ -80,7 +81,6 @@ export const PRODUCT_VIDEOS = Object.freeze([
       'Tap An Open Seat And Lock It Up. It Is Now Reserved For You.',
       'The Host Sees Who Is Confirmed, How Many Seats Are Open And Who Has Checked In.',
       'When A Player Arrives, The Host Checks Them In, And The Table Shows They Are Here.',
-      'Listing, Hosting And Joining Are Free. Smarter.Poker Takes No Rake And Handles No Money.',
     ],
   }),
 ]);

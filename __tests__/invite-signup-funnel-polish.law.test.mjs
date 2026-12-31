@@ -104,8 +104,9 @@ test('Law B: encrypted ?p= prefill tokens round-trip via AES-256-GCM, contain ze
     { now, ttlSeconds: 3600, secret }
   );
   assert.ok(typeof token === 'string' && token.length > 40);
-  // Zero plaintext PII inside the URL token
-  assert.doesNotMatch(token, /Jane|Doe|example|5125550199/i);
+  // Zero plaintext PII inside the URL token, as written or once decoded. Random
+  // text spells a three-letter name now and then, so only whole values count.
+  for (const text of [token, Buffer.from(token, 'base64url').toString('latin1')]) assert.doesNotMatch(text, /jane\.doe|example\.com|5125550199|firstName|lastName/i);
   assert.equal(hasPrefillParams({ p: token }), true);
   assert.equal(searchWithoutPrefill({ p: token, utm_source: 'sms' }), '?utm_source=sms');
 

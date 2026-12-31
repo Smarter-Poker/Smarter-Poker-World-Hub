@@ -23,7 +23,7 @@ import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/h
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../../../../src/lib/home-games/signupIntent.mjs';
+import { checkCommanderAccess, homeGameSignupPath, HOME_GAME_OFFER } from '../../../../src/lib/home-games/signupIntent.mjs';
 import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -33,7 +33,7 @@ import { resolveCommanderHref } from '../../../../src/lib/commander/openClubComm
 
 const HOME_GAMES = '/hub/commander/home-games';
 const loginFor = destination => '/auth/login?redirect=' + encodeURIComponent(destination);
-const REGISTER = '/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate';
+const REGISTER = homeGameSignupPath();
 
 // Only a room identifier may survive sign-in. Never send an invite code,
 // arbitrary return URL or automatic membership request through login.

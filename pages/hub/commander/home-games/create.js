@@ -189,6 +189,18 @@ function SetupWizard({owner}) {
           setExistingGroupCount(0); // fall back to "new host" copy on error
         } else {
           setExistingGroupCount(count || 0);
+          // Listing a game is the Home Game plan, so every way to this page asks
+          // what the Host button asks. Only a confirmed no moves anybody: a
+          // failed check never turns a paying host away.
+          if (!count) {
+            const { getFreshAccessToken } = await import('../../../../src/lib/authUtils');
+            const { checkCommanderAccess, homeGameSignupPath } = await import('../../../../src/lib/home-games/signupIntent.mjs');
+            const { resolveCommanderHref } = await import('../../../../src/lib/commander/openClubCommander');
+            const token = await getFreshAccessToken();
+            const allowed = token ? await checkCommanderAccess(token) : null;
+            if (!cancelled && allowed === false)
+              window.location.replace(resolveCommanderHref(homeGameSignupPath(window.location.pathname + window.location.search)));
+          }
         }
       } catch (ex) {
         if (!cancelled) {

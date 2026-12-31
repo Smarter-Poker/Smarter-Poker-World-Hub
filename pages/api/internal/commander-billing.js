@@ -8,7 +8,8 @@
  * browser: Commander checks the staff member's role before it asks.
  *
  * Body: { payload: '<json>' } where the JSON is one of
- *   { action: 'checkout', venue_id, tier, email?, customer_id?, first_month? }
+ *   { action: 'checkout', venue_id, tier, email?, customer_id?, first_month?,
+ *     success_url?, cancel_url? }   (our own hosts only)
  *       -> { ok, url, id }   a Stripe Checkout page for the plan
  *   { action: 'session', session_id }
  *       -> { ok, session }   what happened to a Checkout Session
@@ -49,6 +50,7 @@ export default async function handler(req, res) {
             case 'checkout': {
                 const out = await createCommanderCheckout(stripe, {
                     venueId: msg.venue_id, tier: msg.tier, email: msg.email, customerId: msg.customer_id, firstMonth: msg.first_month !== false,
+                    successUrl: msg.success_url, cancelUrl: msg.cancel_url,
                 });
                 if (out.error) return res.status(400).json({ ok: false, error: out.error });
                 return res.status(200).json({ ok: true, url: out.url, id: out.id });
