@@ -1212,7 +1212,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // require the resolved canonical venue.id, never the raw URL slug.
   const routeId = queryId || venueId;
   const bus = useTrainingBus();
-  const { hasAccess: isVip, guardAction, UpgradePopup } = useFeatureGate('poker_near_me');
+  const { hasAccess: isVip, loading: vipLoading, unverified: vipUnread, guardAction, UpgradePopup } = useFeatureGate('poker_near_me');
 
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
@@ -4823,7 +4823,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 Popular Times Heatmap
               </h3>
               
-              {!isVip ? (
+              {/* While the server has not said no, the heatmap shows its own loading line. */}
+              {!isVip && !vipLoading && !vipUnread ? (
                 <div style={{ position: 'relative' }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
                     <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />

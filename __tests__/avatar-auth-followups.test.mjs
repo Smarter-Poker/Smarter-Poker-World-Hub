@@ -36,9 +36,10 @@ function harness(automaticPlayerWrites = true) {
     throw new Error(`Unexpected import: ${name}`);
   };
   const module = { exports: {} };
+  const document = { documentElement: { toggleAttribute() {} } };
   const win = { addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name), dispatchEvent() {} };
   const storage = { getItem: key => store.get(key) || null, setItem: (key, v) => store.set(key, v), removeItem: key => store.delete(key) };
-  new Function('require', 'module', 'exports', 'fetch', 'setTimeout', 'clearTimeout', 'window', 'localStorage', 'CustomEvent', 'console', compile(source))(imports, module, module.exports, fetcher, timer, clear, win, storage, class { constructor(type, detail) { this.type = type; this.detail = detail; } }, { ...console, warn: (...args) => warnings.push(args) });
+  new Function('require', 'module', 'exports', 'fetch', 'setTimeout', 'clearTimeout', 'document', 'window', 'localStorage', 'CustomEvent', 'console', compile(source))(imports, module, module.exports, fetcher, timer, clear, document, win, storage, class { constructor(type, detail) { this.type = type; this.detail = detail; } }, { ...console, warn: (...args) => warnings.push(args) });
   function Consumer() { value = module.exports.useAvatar(); return null; }
   let view;
   act(() => { view = create(React.createElement(module.exports.AvatarProvider, { automaticPlayerWrites }, React.createElement(Consumer))); });

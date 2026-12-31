@@ -6,6 +6,7 @@
  */
 
 import Head from 'next/head';
+import { useAvatar } from '../../src/contexts/AvatarContext';
 import { invoiceQuestionHref } from '../../src/lib/invoiceDisplay.mjs';
 import { toggleMessageReaction } from '../../src/lib/messengerReactions.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -623,7 +624,9 @@ function MessengerPage() {
         return ids;
     };
     const deletionFlightsRef = useRef(new Set());
-    const [isVip, setIsVip] = useState(false); // VIP status for Jarvis daily limits
+    // Jarvis's daily limit applies only once the server has said "not VIP".
+    const { isVip, vipResolved } = useAvatar();
+    const jarvisLimited = vipResolved && !isVip;
     const { startCall: startAppCall } = useCall();
 
     // Hamburger Menu State
@@ -971,7 +974,6 @@ function MessengerPage() {
                         is_vip: prof.is_vip
                     });
                     authIdentityRef.current = authUser.id;
-                    setIsVip(!!prof.is_vip);
 
                     // Process friends
                     const friendsResp = friendsResult.status === 'fulfilled' ? friendsResult.value : {};
@@ -1284,7 +1286,6 @@ function MessengerPage() {
                 forwardOperationRef.current = null;
                 sendLockRef.current = null;
                 setFriends([]);
-                setIsVip(false);
             }
             if (!authUser) {
                 setUser(null);
@@ -1305,7 +1306,6 @@ function MessengerPage() {
                         .select('id, username, avatar_url, is_vip').eq('id', nextId).maybeSingle();
                     if (cancelled || sequence !== profileSequence || authIdentityRef.current !== nextId) return;
                     setUser(previous => previous?.id === nextId ? { ...previous, ...(profile || {}) } : previous);
-                    setIsVip(!!profile?.is_vip);
                 } catch (error) {
                     if (!cancelled && sequence === profileSequence) console.warn('[Messenger] Profile refresh failed:', error?.message || error);
                 }
@@ -2402,10 +2402,10 @@ function MessengerPage() {
             const usageKey = `jarvis_daily_usage_${today}`;
             const currentUsage = parseInt(localStorage.getItem(usageKey) || '0', 10);
 
-            if (!isVip && currentUsage >= JARVIS_DAILY_LIMIT) {
+            if (jarvisLimited && currentUsage >= JARVIS_DAILY_LIMIT) {
                 const limitMsg = {
                     id: `jarvis-limit-${Date.now()}`,
-                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/diamond-store)`,
+                    content: `⚡ You've used all ${JARVIS_DAILY_LIMIT} free Jarvis messages today. Upgrade to **VIP** for unlimited Jarvis AI access, advanced analytics, and more!\n\n👑 [Upgrade to VIP →](/hub/vip-membership/monthly)`,
                     created_at: new Date().toISOString(),
                     sender_id: 'jarvis',
                     profiles: { id: 'jarvis', username: 'jarvis', full_name: 'Jarvis', avatar_url: null },
@@ -2416,7 +2416,7 @@ function MessengerPage() {
             }
 
             // Increment daily usage for non-VIP
-            if (!isVip) {
+            if (jarvisLimited) {
                 localStorage.setItem(usageKey, String(currentUsage + 1));
             }
             const userMsg = {
