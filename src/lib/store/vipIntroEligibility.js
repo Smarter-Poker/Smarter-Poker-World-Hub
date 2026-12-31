@@ -162,6 +162,67 @@ function requestNetworkAddress(req) {
   return null;
 }
 
+function vipIntroCheckoutBuckets(userId, req) {
+  /* One scope and one set of limits: the $1 first month is the only
+     discounted first month there is. v3 (2026-12-30) follows the fix for
+     StripeIdempotencyError parameter-mismatch loops (expires_at drift inside
+     Stripe's 24h idempotency window), so affected accounts start clean. */
+  const scope = 'vip-intro-checkout-v3';
+  const limits = VIP_INTRO_CHECKOUT_LIMITS;
+  const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
+  const address = requestNetworkAddress(req);
+  if (address) {
+    const hash = createHash('sha256').update(`${scope}:${address}`).digest('hex');
+    buckets.push({
+      key: `store:${scope}:net:${hash}`,
+      ...limits.network,
+    });
+  }
+  return buckets;
+}
+
+/**
+ * Read-only pre-Stripe cap check against the durable `rate_limit_buckets`
+ * table for the current fixed UTC window (same window math as
+ * `check_rate_limit_strict`). Runs BEFORE `stripe.checkout.sessions.create` so
+ * accounts already at cap are refused without calling Stripe, while transient
+ * Stripe 5xx/timeouts never burn a slot because incrementing happens only after
+ * Stripe returns a live session.
+ *
+ *   'allowed'      both counters are strictly below their limits
+ *   'limited'      at least one counter is already at or above its limit
+ *   'unavailable'  the limiter could not be read; fail closed
+ */
+export async function checkVipIntroCheckoutAllowance(
+  supabase,
+  userId,
+  req,
+  nowMs = Date.now()
+) {
+  if (!supabase || typeof userId !== 'string' || !userId) return 'unavailable';
+  const buckets = vipIntroCheckoutBuckets(userId, req);
+  const windowSeconds = VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds;
+  const nowSec = Math.floor((Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000);
+  const windowStartIso = new Date(
+    Math.floor(nowSec / windowSeconds) * windowSeconds * 1000
+  ).toISOString();
+  try {
+    const { data, error } = await supabase
+      .from('rate_limit_buckets')
+      .select('bucket_key, request_count')
+      .in('bucket_key', buckets.map((b) => b.key))
+      .eq('window_start', windowStartIso);
+    if (error || !Array.isArray(data)) return 'unavailable';
+    const countsByKey = new Map(data.map((row) => [row.bucket_key, Number(row.request_count || 0)]));
+    for (const bucket of buckets) {
+      if ((countsByKey.get(bucket.key) || 0) >= bucket.max) return 'limited';
+    }
+    return 'allowed';
+  } catch (_error) {
+    return 'unavailable';
+  }
+}
+
 /**
  * Count one NEW $1 Checkout Session against this account and this network,
  * through the durable limiter (`check_rate_limit_strict`).
@@ -178,21 +239,7 @@ export async function consumeVipIntroCheckoutAllowance(
   req
 ) {
   if (!supabase || typeof userId !== 'string' || !userId) return 'unavailable';
-  /* One scope and one set of limits: the $1 first month is the only
-     discounted first month there is. v3 (2026-12-30) follows the fix for
-     StripeIdempotencyError parameter-mismatch loops (expires_at drift inside
-     Stripe's 24h idempotency window), so affected accounts start clean. */
-  const scope = 'vip-intro-checkout-v3';
-  const limits = VIP_INTRO_CHECKOUT_LIMITS;
-  const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
-  const address = requestNetworkAddress(req);
-  if (address) {
-    const hash = createHash('sha256').update(`${scope}:${address}`).digest('hex');
-    buckets.push({
-      key: `store:${scope}:net:${hash}`,
-      ...limits.network,
-    });
-  }
+  const buckets = vipIntroCheckoutBuckets(userId, req);
   let limited = false;
   for (const bucket of buckets) {
     let result;

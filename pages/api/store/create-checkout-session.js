@@ -37,6 +37,7 @@ import {
   vipIntroCheckoutRetryAfterSeconds,
 } from '../../../src/lib/store/vipCheckoutRetry.mjs';
 import {
+  checkVipIntroCheckoutAllowance,
   consumeVipIntroCheckoutAllowance,
   resolveVipIntroOffer,
 } from '../../../src/lib/store/vipIntroEligibility';
@@ -2734,16 +2735,15 @@ export default async function handler(req, res) {
           });
         }
 
-        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
-           for, so the number of NEW $1 Checkout Sessions one account (and one
-           network) may open in a day is bounded by the durable limiter.
-           This runs AFTER claim_vip_subscription_checkout succeeds and after
-           matchingSession recovery so 409 claim conflicts and duplicate-session
-           re-reads never burn a player's daily allowance when zero Stripe
-           sessions are opened. On refusal, release the claim immediately so
-           no initializing lease is left behind. */
+        /* CARD-TESTING LIMIT (PRE-STRIPE READ-ONLY CHECK). A $1 charge is what
+           stolen-card testers look for, so the number of NEW $1 Checkout
+           Sessions one account (and one network) may open in a day is bounded
+           by the durable limiter. Checking read-only here refuses capped
+           accounts before calling Stripe and releases the claim immediately;
+           incrementing happens ONLY after Stripe returns a live session so
+           transient Stripe 5xx/timeouts never burn a player's daily limit. */
         if (preparedCheckout.intro && !matchingSession) {
-          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          const allowance = await checkVipIntroCheckoutAllowance(getSupabase(), user.id, req);
           if (allowance !== 'allowed') {
             try {
               const { error: releaseError } = await getSupabase().rpc(
@@ -3562,6 +3562,16 @@ export default async function handler(req, res) {
           throw completionError || new Error('Subscription checkout claim could not be finalized');
         }
         subscriptionClaim = null;
+        if (preparedCheckout.intro) {
+          try {
+            await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          } catch (counterError) {
+            console.warn(
+              '[Checkout] Post-Stripe $1 VIP allowance increment failed:',
+              counterError?.message || counterError
+            );
+          }
+        }
       }
 
       // Persist the session immediately instead of waiting for payment.
