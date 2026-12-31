@@ -16,7 +16,7 @@
  *      260-345 degrees (violet, purple, magenta, pink) - with real saturation;
  *   3. a reference to the retired painted chassis: painted-panels-v1 and the
  *      painted-controls-v1 utility well. Its framed icons went on 2026-12-31 and are not
- *      exempt; icons come from /images/smarterdesign/icons. Those references
+ *      exempt; icons come from /images/smarterdesign/icons-v2. Those references
  *      still exist on main, so this one is a RATCHET: each file's count is
  *      recorded in scripts/ci/pnm-smarterdesign-css-baseline.json and may
  *      only go down. Lower the baseline in the same commit that removes one.
