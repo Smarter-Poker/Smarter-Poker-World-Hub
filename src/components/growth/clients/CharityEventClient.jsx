@@ -70,6 +70,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [guestSponsorBusy, setGuestSponsorBusy] = useState(false);
   const [guestSponsorErr, setGuestSponsorErr] = useState('');
   const [guestSponsorDone, setGuestSponsorDone] = useState(false);
+  const [promoKitOpen, setPromoKitOpen] = useState(true);
+  const [rsvpLinkCopied, setRsvpLinkCopied] = useState(false);
   const [liveClockMetrics, setLiveClockMetrics] = useState({
     qrScansTotal: 0,
     qrScansBySurface: {},
@@ -2281,6 +2283,197 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
 
                 {/* RIGHT: QR CHECK-IN, ONLINE WARMUP SATELLITE, GUEST SPONSOR INTAKE, AND BLIND STRUCTURE */}
                 <div style={{ display: 'grid', gap: '18px' }}>
+                  {/* PHASE 18: FREE CO-BRANDED CHARITY EVENT PROMO KIT */}
+                  <section
+                    aria-label="Free Charity Event Promo Kit"
+                    data-testid="charity-event-promo-kit"
+                    className="ce-no-print"
+                    style={{
+                      background: '#081526',
+                      border: '1.5px solid rgba(16, 185, 129, 0.5)',
+                      borderRadius: '18px',
+                      padding: '20px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                          Organizer Marketing &amp; Donor Promotion Suite
+                        </div>
+                        <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+                          Free Charity Event Promo Kit
+                        </h3>
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-expanded={promoKitOpen}
+                        data-testid="charity-promo-kit-toggle"
+                        onClick={() => setPromoKitOpen((prev) => !prev)}
+                        style={{
+                          minHeight: '40px',
+                          padding: '0 14px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#0c213b',
+                          color: '#38bdf8',
+                          fontWeight: 800,
+                          fontSize: '12.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {promoKitOpen ? 'Hide Promo Kit' : 'Open Promo Kit'}
+                      </button>
+                    </div>
+
+                    {promoKitOpen ? (
+                      <div style={{ display: 'grid', gap: '8px' }}>
+                        <a
+                          href={`/api/og/event-flyer?code=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}&format=story`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="charity-promo-story-flyer"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Download 9:16 Story Flyer PNG</span>
+                          <span style={{ color: '#38bdf8', fontSize: '12px' }}>1080x1920 PNG</span>
+                        </a>
+
+                        <a
+                          href={`/api/og/event-flyer?code=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}&format=poster`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="charity-promo-qr-poster"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Printable QR Sign-Up Poster</span>
+                          <span style={{ color: '#34d399', fontSize: '12px' }}>High-Res QR</span>
+                        </a>
+
+                        <Link
+                          href={
+                            eventData?.table_code
+                              ? `/table-tent/${encodeURIComponent(eventData.table_code)}`
+                              : '/tools/home-game-kit'
+                          }
+                          data-testid="charity-promo-table-tent-link"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            background: '#060d1a',
+                            border: '1px solid rgba(16, 185, 129, 0.4)',
+                            color: '#34d399',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          <span>Printable Table-Tent Sheet</span>
+                          <span style={{ color: '#cbd5e1', fontSize: '12px' }}>Single Or 4-Up</span>
+                        </Link>
+
+                        <button
+                          type="button"
+                          data-testid="charity-promo-copy-rsvp-btn"
+                          onClick={async () => {
+                            try {
+                              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                await navigator.clipboard.writeText(inviteLinks.publicUrl);
+                              }
+                              setRsvpLinkCopied(true);
+                              if (typeof window !== 'undefined') {
+                                window.setTimeout(() => setRsvpLinkCopied(false), 2600);
+                              }
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: rsvpLinkCopied ? '#10b981' : '#1d4ed8',
+                            color: rsvpLinkCopied ? '#060d1a' : '#f8fafc',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span>
+                            {rsvpLinkCopied
+                              ? 'Copied Player RSVP Funnel Link!'
+                              : 'Copy Player RSVP Funnel Link'}
+                          </span>
+                          <span style={{ fontSize: '12px' }}>1-Click Share</span>
+                        </button>
+
+                        <a
+                          href={`/hub/club-arena/?warmup=1&table=${encodeURIComponent(eventData?.table_code || 'CH-EVENT')}`}
+                          data-testid="charity-promo-club-arena-warmup-link"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 16px',
+                            borderRadius: '10px',
+                            background: '#10b981',
+                            color: '#060d1a',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Launch Club Arena Online Warmup Table
+                        </a>
+                      </div>
+                    ) : null}
+                  </section>
+
                   {/* YEAR-ROUND ONLINE WARMUP CLUB CARD (#12) */}
                   <section
                     data-testid="charity-year-round-warmup-card"

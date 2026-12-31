@@ -139,6 +139,7 @@ export default function StartHomeGamePage() {
   const [cobrandVendorName, setCobrandVendorName] = useState('');
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
+  const [hostRefCopied, setHostRefCopied] = useState(false);
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -4007,7 +4008,139 @@ export default function StartHomeGamePage() {
             </div>
           )}
 
-          
+          {/* PHASE 18: HOST-GET-HOST REFERRAL LADDER & RAINOUT ONLINE BRIDGE */}
+          <section
+            aria-label="Host-Get-Host Referral Ladder And Rainout Online Bridge"
+            data-testid="home-game-host-referral-and-rainout-bridge"
+            style={{
+              marginTop: '24px',
+              background: '#081526',
+              border: '1.5px solid rgba(56, 189, 248, 0.42)',
+              borderRadius: '18px',
+              padding: '22px',
+              display: 'grid',
+              gap: '14px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                Host-Get-Host Referral Ladder &amp; Instant Online Backup Table
+              </div>
+              <h2 style={{ margin: '4px 0 6px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
+                Invite Fellow Hosts For Pro Table Perks Or Move Tonight's Game Online
+              </h2>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                Share Your Tracked Host Link With Fellow Home-Game Organizers To Unlock Pro Host Perks At 1, 3, And 5 Referrals, Or Spin Up An Instant Online Table When Players Cancel.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+                gap: '10px',
+              }}
+            >
+              {[
+                { count: '1 Host Referral', reward: 'Custom Club-Branded 4K TV Clock Header' },
+                { count: '3 Host Referrals', reward: 'Multi-Table Balanced Seat Draw & League Badge' },
+                { count: '5 Host Referrals', reward: 'Pro Host VIP Toolkit & Private Club Arena Bridge' },
+              ].map((stepItem) => (
+                <div
+                  key={stepItem.count}
+                  style={{
+                    background: '#060d1a',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                  }}
+                >
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399' }}>{stepItem.count}</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc', marginTop: '3px' }}>
+                    {stepItem.reward}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <button
+                type="button"
+                data-testid="home-game-copy-host-referral-btn"
+                onClick={async () => {
+                  const activeHostCode = tableCode || 'HG-LIVE01';
+                  const refLink = `https://smarter.poker/start/home-game?ref=${encodeURIComponent(activeHostCode)}`;
+                  try {
+                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(refLink);
+                    }
+                    setHostRefCopied(true);
+                    if (typeof window !== 'undefined') {
+                      window.setTimeout(() => setHostRefCopied(false), 2400);
+                    }
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                style={{
+                  minHeight: '46px',
+                  padding: '0 16px',
+                  borderRadius: '11px',
+                  border: '1px solid #38bdf8',
+                  background: hostRefCopied ? '#10b981' : '#1d4ed8',
+                  color: hostRefCopied ? '#060d1a' : '#f8fafc',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {hostRefCopied
+                  ? 'Copied Host Referral Link!'
+                  : `Copy Host Referral Link (?ref=${tableCode || 'HG-LIVE01'})`}
+              </button>
+
+              <a
+                href={`/hub/club-arena/?rescue=1&auto=1&table=${encodeURIComponent(tableCode || 'HG-LIVE01')}`}
+                data-testid="home-game-rainout-online-bridge-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 18px',
+                  borderRadius: '11px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  textDecoration: 'none',
+                }}
+              >
+                Move Tonight's Game Online (Rainout / Mid-Week Table)
+              </a>
+
+              <Link
+                href={`/table-tent/${encodeURIComponent(tableCode || 'HG-LIVE01')}`}
+                data-testid="home-game-print-qr-tent-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 16px',
+                  borderRadius: '11px',
+                  border: '1px solid rgba(148, 184, 224, 0.36)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  textDecoration: 'none',
+                }}
+              >
+                Print QR Table Tent
+              </Link>
+            </div>
+          </section>
         </div>
       </div>
     </>

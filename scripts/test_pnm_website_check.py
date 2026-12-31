@@ -69,6 +69,16 @@ class WebsiteCheckTests(unittest.TestCase):
             self.assertEqual(self.run_check([page, page])[1], [(room()["id"], "for_sale")])
             self.assertEqual(self.run_check([page, ROOM])[1], [])
 
+    def test_an_online_gambling_review_site_is_recognised(self):
+        # 2026-12-31: a Dayton club's old address and a site saved for a Chico casino.
+        for title in ("Best Online Poker Sites for US Players (2026) | Real Money",
+                      "Best Online Casinos for Real Money 2026"):
+            page = f"<title>{title}</title><h1>Mad River Poker Room</h1>"
+            self.assertEqual(self.run_check([page, page])[1], [(room()["id"], "gambling_affiliate")])
+        for title in ("Best Poker Room In Tampa | Reserve Online", "Top Casino In Ohio - Book Online",
+                      "Play Free Online Poker | Rivers Casino", "Online Poker Waitlist | Room"):
+            self.assertIsNone(web.hazard(f"<title>{title}</title>"), title)
+
     def test_a_working_page_is_never_a_hazard(self):
         long_page = ROOM + "<p>" + "word " * 500 + "the old domain is for sale</p>"
         for page in (long_page, "<title>Casino And Slots | Winning Poker Room</title>",

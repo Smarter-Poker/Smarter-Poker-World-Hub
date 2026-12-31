@@ -5071,6 +5071,18 @@ const nextConfig = {
           destination: '/club-commander/poker-room-roi-calculator?format=md',
         },
         {
+          source: '/preview/:slug',
+          destination: '/club-commander/demo?preview=:slug',
+        },
+        {
+          source: '/partners',
+          destination: '/partner/join',
+        },
+        {
+          source: '/compare/:b2bSlug(best-charity-poker-tournament-software|best-bar-poker-league-software)',
+          destination: '/compare/:b2bSlug',
+        },
+        {
           source: '/api/commander/home-games/groups/:id/posts',
           destination: '/api/home-games/groups/:id/posts',
         },

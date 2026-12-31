@@ -62,6 +62,8 @@ import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptD
 import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
 
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+
 const {
   broadcastTableWebPush,
   matchVendorRfpProvidersAndAlert,
@@ -315,7 +317,132 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'smartReplyDraft',
   'referredManagerEmail',
   'warmupOrigin',
+  'vip_starred',
+  'bookedSetupSlot',
+  'setupCallBookedAt',
+  'whisperCallbackRequestedAt',
+  'callbackPhoneE164',
 ];
+
+export function extractOutreachCookieToken(req) {
+  const rawCookie = String(req?.headers?.cookie || req?.headers?.Cookie || '');
+  if (!rawCookie) return '';
+  for (const part of rawCookie.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() !== 'sp_jaqk_outreach') continue;
+    try {
+      const val = decodeURIComponent(part.slice(eq + 1).trim());
+      if (OUTREACH_TRACKING_TOKEN_RE.test(val)) return val;
+    } catch {
+      /* ignore malformed cookie */
+    }
+  }
+  return '';
+}
+
+export function normalizeUsCallbackPhoneE164(rawPhone) {
+  if (typeof rawPhone !== 'string') return null;
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return null;
+  if (/^\+[1-9]\d{9,14}$/.test(trimmed)) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10 && /^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) {
+    return `+1${digits}`;
+  }
+  if (digits.length === 11 && digits.startsWith('1') && /^[2-9]\d{2}[2-9]\d{6}$/.test(digits.slice(1))) {
+    return `+${digits}`;
+  }
+  return null;
+}
+
+export function getCentralHour(nowDate = new Date()) {
+  const targetDate =
+    nowDate && typeof nowDate.getTime === 'function' ? nowDate : new Date(nowDate || Date.now());
+  try {
+    const raw = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hour: 'numeric',
+      hour12: false,
+    }).format(targetDate);
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 12;
+    return parsed === 24 ? 0 : parsed;
+  } catch {
+    return targetDate.getUTCHours();
+  }
+}
+
+export function isCentralWhisperWindowOpen(nowDate = new Date()) {
+  const hour = getCentralHour(nowDate);
+  return hour >= 9 && hour <= 20;
+}
+
+export function initiateTwilioWhisperBridgeCall(options = {}) {
+  if (typeof growthLifecycleMod.initiateTwilioWhisperBridgeCall === 'function') {
+    return growthLifecycleMod.initiateTwilioWhisperBridgeCall(options);
+  }
+  return Promise.resolve({ initiated: false, reason: 'unavailable' });
+}
+
+async function findMatchingAutoOutreachRow(adm, { outreachToken = '', email = '' } = {}) {
+  if (!adm || typeof adm.from !== 'function') return null;
+  const cols =
+    'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, outreach_status, metadata';
+  const cleanTok = String(outreachToken || '').trim();
+  if (OUTREACH_TRACKING_TOKEN_RE.test(cleanTok)) {
+    try {
+      const { data: tokRows, error: tokErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(cols)
+        .eq('tracking_token', cleanTok)
+        .limit(1);
+      if (!tokErr && Array.isArray(tokRows) && tokRows[0]) return tokRows[0];
+    } catch {
+      /* continue to email lookup */
+    }
+  }
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (cleanEmail && cleanEmail.includes('@')) {
+    try {
+      const { data: emRows, error: emErr } = await adm
+        .from('growth_auto_outreach_queue')
+        .select(cols)
+        .eq('prospect_email', cleanEmail)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      if (!emErr && Array.isArray(emRows) && emRows[0]) return emRows[0];
+    } catch {
+      /* fail-soft */
+    }
+  }
+  return null;
+}
+
+async function dispatchDirectOwnerPushAndBell(
+  adm,
+  { title, message, link = '/admin/growth-leads?tab=captured', data = {}, leadRow = null, reason = 'hot_setup_action' } = {}
+) {
+  if (!adm || typeof adm.from !== 'function') return;
+  if (typeof growthLifecycleMod.notifyOwnerHotSetupAction === 'function') {
+    await Promise.resolve(
+      growthLifecycleMod.notifyOwnerHotSetupAction(adm, {
+        title,
+        message,
+        link,
+        data,
+        leadRow,
+        reason,
+      })
+    ).catch(() => null);
+    return;
+  }
+  const notifyHighValueFn =
+    growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+  if (leadRow && typeof notifyHighValueFn === 'function' && !isSyntheticGrowthRecord(leadRow)) {
+    await Promise.resolve(notifyHighValueFn(adm, leadRow, { reason })).catch(() => null);
+  }
+}
 
 async function isContactSuppressed(adm, { email = null, phoneE164 = null } = {}) {
   if (!adm || typeof adm.from !== 'function') return false;
@@ -1023,10 +1150,416 @@ export default async function handler(req, res) {
     const skipOwnerAlert = Boolean(body.skipOwnerAlert);
     const incomingCaptureToken = body.captureToken || body.leadToken || '';
 
-    // ── Action: Closed-Loop ROI Calculator Telemetry (`record_roi_calculation`) ──
-    if (body.action === 'record_roi_calculation') {
-      const rawTables = Number(body.pokerTables);
-      const rawSavings = Number(body.modeledAnnualSavingsDollars);
+    // ── Action: Instant Click-To-Call Whisper Bridge (`request_whisper_callback`) ──
+    if (body.action === 'request_whisper_callback') {
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const normalizedPhone = normalizeUsCallbackPhoneE164(
+        String(body.phoneE164 || body.phone || '')
+      );
+      if (!normalizedPhone) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid 10-Digit US Or E.164 Mobile Phone Number Is Required For Callback.',
+        });
+      }
+
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      if (!cleanOrg) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Organization Or Poker Room Name Is Required.',
+        });
+      }
+
+      let cleanEmail = null;
+      if (typeof body.email === 'string' && body.email.trim()) {
+        const emailCheck = validateAndNormalizeContact({ email: body.email });
+        if (!emailCheck.ok || !emailCheck.email) {
+          return res.status(400).json({
+            ok: false,
+            error: emailCheck.error || 'Enter A Valid Work Email Address.',
+            ...(emailCheck.suggestion ? { suggestion: emailCheck.suggestion } : {}),
+          });
+        }
+        cleanEmail = emailCheck.email;
+      }
+
+      if (await isContactSuppressed(adm, { email: cleanEmail, phoneE164: normalizedPhone })) {
+        return res.status(403).json({
+          ok: false,
+          error: 'This Contact Has Opted Out Of Communications.',
+        });
+      }
+
+      const tables = cleanInt(body.tables ?? body.pokerTables ?? body.tableCount, 1, 200);
+      const rawSavings = Number(body.modeledAnnualSavingsDollars ?? body.savingsDollars);
+      const savings =
+        Number.isFinite(rawSavings) && rawSavings > 0 && rawSavings <= 5000000
+          ? Math.round(rawSavings)
+          : tables
+            ? Math.max(1200, Math.max(0, tables * 85 + 250 - 299) * 12)
+            : null;
+      const cleanCity = cleanStr(body.city, 80);
+      const rawCbState = cleanStr(body.state, 16);
+      const cleanState = rawCbState ? rawCbState.toUpperCase() : null;
+      const rawOutreachTok =
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req);
+      const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
+      const nowDate =
+        body._testNowIso && Number.isFinite(Date.parse(String(body._testNowIso)))
+          ? new Date(String(body._testNowIso))
+          : new Date();
+      const nowIso = nowDate.toISOString();
+
+      const contactKey = cleanEmail ? `email:${cleanEmail}` : `phone:${normalizedPhone}`;
+      const { data: existingCbLead } = await adm
+        .from('growth_captured_leads')
+        .select(
+          'id, capture_token_hash, table_code, organization_name, email, phone_e164, city, state, table_count, triage_status, whale_score, utm_source, tool_config'
+        )
+        .eq('vertical', 'poker_clubs')
+        .eq('contact_key', contactKey)
+        .maybeSingle();
+
+      const { tokenHash } = issueProgressiveCaptureToken(contactKey, 'poker_clubs');
+      const tableCode = existingCbLead?.table_code || generateTableCode('poker_clubs');
+      const nextTriage =
+        existingCbLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+      const nextWhaleScore = Math.max(98, Number(existingCbLead?.whale_score || 98));
+      const prevTc =
+        existingCbLead?.tool_config &&
+        typeof existingCbLead.tool_config === 'object' &&
+        !Array.isArray(existingCbLead.tool_config)
+          ? existingCbLead.tool_config
+          : {};
+      const nextTc = {
+        ...prevTc,
+        vip_starred: true,
+        triageStatus: nextTriage,
+        whaleScore: nextWhaleScore,
+        whisperCallbackRequestedAt: nowIso,
+        callbackPhoneE164: normalizedPhone,
+        ...(savings ? { modeledAnnualSavingsDollars: savings } : {}),
+        ...(tables ? { modeledPokerTables: tables } : {}),
+        ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+      };
+
+      const { data: savedCbLead } = await adm
+        .from('growth_captured_leads')
+        .upsert(
+          {
+            capture_token_hash: existingCbLead?.capture_token_hash || tokenHash,
+            table_code: tableCode,
+            vertical: 'poker_clubs',
+            role_type: 'club_manager',
+            email: cleanEmail || existingCbLead?.email || null,
+            phone_e164: normalizedPhone,
+            contact_key: contactKey,
+            organization_name: cleanOrg,
+            city: cleanCity || existingCbLead?.city || null,
+            state: cleanState || existingCbLead?.state || null,
+            ...(tables ? { table_count: tables } : {}),
+            sms_opt_in: true,
+            online_opt_in: true,
+            triage_status: nextTriage,
+            whale_score: nextWhaleScore,
+            step_completed: 2,
+            utm_source: existingCbLead?.utm_source || 'whisper_callback_bridge',
+            tool_config: nextTc,
+            updated_at: nowIso,
+          },
+          { onConflict: 'vertical,contact_key' }
+        )
+        .select(
+          'id, table_code, vertical, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+        )
+        .maybeSingle();
+
+      const qRow = await findMatchingAutoOutreachRow(adm, {
+        outreachToken: rawOutreachTok,
+        email: cleanEmail || existingCbLead?.email || '',
+      });
+      if (qRow) {
+        const existingMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        const nextOutreachStatus =
+          qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: nextOutreachStatus,
+              next_touch_after: null,
+              prospect_phone: qRow.prospect_phone || normalizedPhone,
+              ...(savedCbLead?.id && !qRow.captured_lead_id
+                ? { captured_lead_id: savedCbLead.id }
+                : {}),
+              metadata: {
+                ...existingMeta,
+                whisper_callback_requested_at: nowIso,
+                callback_phone_e164: normalizedPhone,
+              },
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      if (!isSynthetic) {
+        const summaryMsg = [
+          `Org: ${cleanOrg}`,
+          `Phone: ${normalizedPhone}`,
+          tables ? `Tables: ${tables}` : null,
+          savings ? `Est. Savings: $${savings.toLocaleString()}/Yr` : null,
+        ]
+          .filter(Boolean)
+          .join(' | ');
+        await dispatchDirectOwnerPushAndBell(adm, {
+          title: 'Hot Setup Callback Requested',
+          message: summaryMsg,
+          data: {
+            organizationName: cleanOrg,
+            phoneE164: normalizedPhone,
+            tables: tables || null,
+            savingsDollars: savings || null,
+          },
+          leadRow: savedCbLead,
+          reason: 'whisper_callback_requested',
+        });
+      }
+
+      let bridgeInitiated = false;
+      if (!isSynthetic) {
+        const bridgeRes = await initiateTwilioWhisperBridgeCall({
+          organizationName: cleanOrg,
+          prospectPhoneE164: normalizedPhone,
+          tables,
+          env: process.env,
+          nowDate,
+        });
+        bridgeInitiated = Boolean(bridgeRes.initiated);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        callbackQueued: true,
+        bridgeInitiated,
+        phoneE164: normalizedPhone,
+      });
+    }
+
+    // ── Action: 1-Click 10-Min Setup Call Booking (`book_setup_call`) ──
+    if (body.action === 'book_setup_call') {
+      const botCheck = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!botCheck.ok) {
+        return res.status(400).json({ ok: false, error: botCheck.error, reason: botCheck.reason });
+      }
+
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      if (!cleanOrg) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Organization Or Poker Room Name Is Required.',
+        });
+      }
+
+      const preferredSlot = cleanStr(body.preferredSlot, 120);
+      if (!preferredSlot) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Preferred Setup Call Slot Is Required.',
+        });
+      }
+
+      const contact = validateAndNormalizeContact({
+        email: body.email,
+        phone: body.phoneE164 || body.phone,
+      });
+      if (!contact.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: contact.error || 'Enter A Valid Work Email Or Mobile Phone Number.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      if (await isContactSuppressed(adm, { email: contact.email, phoneE164: contact.phoneE164 })) {
+        return res.status(403).json({
+          ok: false,
+          error: 'This Contact Has Opted Out Of Communications.',
+        });
+      }
+
+      const tables = cleanInt(body.tables ?? body.pokerTables ?? body.tableCount, 1, 200);
+      const cleanCity = cleanStr(body.city, 80);
+      const rawBkState = cleanStr(body.state, 16);
+      const cleanState = rawBkState ? rawBkState.toUpperCase() : null;
+      const rawOutreachTok =
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req);
+      const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
+      const nowIso = new Date().toISOString();
+
+      const { data: existingBkLead } = await adm
+        .from('growth_captured_leads')
+        .select(
+          'id, capture_token_hash, table_code, organization_name, email, phone_e164, city, state, table_count, triage_status, whale_score, utm_source, tool_config'
+        )
+        .eq('vertical', 'poker_clubs')
+        .eq('contact_key', contact.contactKey)
+        .maybeSingle();
+
+      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
+      const tableCode = existingBkLead?.table_code || generateTableCode('poker_clubs');
+      const nextTriage =
+        existingBkLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+      const nextWhaleScore = Math.max(96, Number(existingBkLead?.whale_score || 96));
+      const prevTc =
+        existingBkLead?.tool_config &&
+        typeof existingBkLead.tool_config === 'object' &&
+        !Array.isArray(existingBkLead.tool_config)
+          ? existingBkLead.tool_config
+          : {};
+      const nextTc = {
+        ...prevTc,
+        vip_starred: true,
+        triageStatus: nextTriage,
+        whaleScore: nextWhaleScore,
+        bookedSetupSlot: preferredSlot,
+        setupCallBookedAt: nowIso,
+        ...(tables ? { modeledPokerTables: tables } : {}),
+        ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+      };
+
+      const { data: savedBkLead } = await adm
+        .from('growth_captured_leads')
+        .upsert(
+          {
+            capture_token_hash: existingBkLead?.capture_token_hash || tokenHash,
+            table_code: tableCode,
+            vertical: 'poker_clubs',
+            role_type: 'club_manager',
+            email: contact.email || existingBkLead?.email || null,
+            phone_e164: contact.phoneE164 || existingBkLead?.phone_e164 || null,
+            contact_key: contact.contactKey,
+            organization_name: cleanOrg,
+            city: cleanCity || existingBkLead?.city || null,
+            state: cleanState || existingBkLead?.state || null,
+            ...(tables ? { table_count: tables } : {}),
+            sms_opt_in: Boolean(contact.phoneE164),
+            online_opt_in: true,
+            triage_status: nextTriage,
+            whale_score: nextWhaleScore,
+            step_completed: 2,
+            utm_source: existingBkLead?.utm_source || 'setup_call_booking',
+            tool_config: nextTc,
+            updated_at: nowIso,
+          },
+          { onConflict: 'vertical,contact_key' }
+        )
+        .select(
+          'id, table_code, vertical, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+        )
+        .maybeSingle();
+
+      const qRow = await findMatchingAutoOutreachRow(adm, {
+        outreachToken: rawOutreachTok,
+        email: contact.email || existingBkLead?.email || '',
+      });
+      if (qRow) {
+        const existingMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        const nextOutreachStatus =
+          qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              outreach_status: nextOutreachStatus,
+              next_touch_after: null,
+              ...(savedBkLead?.id && !qRow.captured_lead_id
+                ? { captured_lead_id: savedBkLead.id }
+                : {}),
+              metadata: {
+                ...existingMeta,
+                booking_requested_at: nowIso,
+                booking_slot: preferredSlot,
+              },
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      let confirmationEmailSent = false;
+      if (
+        !isSynthetic &&
+        contact.email &&
+        typeof growthLifecycleMod.dispatchSetupCallBookingReceipt === 'function'
+      ) {
+        const mailRes = await Promise.resolve(
+          growthLifecycleMod.dispatchSetupCallBookingReceipt({
+            toEmail: contact.email,
+            contactKey: contact.contactKey,
+            organizationName: cleanOrg,
+            preferredSlot,
+          })
+        ).catch(() => null);
+        confirmationEmailSent = Boolean(mailRes && mailRes.sent);
+      }
+
+      if (!isSynthetic) {
+        await dispatchDirectOwnerPushAndBell(adm, {
+          title: '10-Min Setup Call Booked',
+          message: `Org: ${cleanOrg} | Slot: ${preferredSlot} | Contact: ${contact.email || contact.phoneE164 || ''}${tables ? ` | Tables: ${tables}` : ''}`,
+          data: {
+            organizationName: cleanOrg,
+            preferredSlot,
+            email: contact.email || null,
+            phoneE164: contact.phoneE164 || null,
+            tables: tables || null,
+          },
+          leadRow: savedBkLead,
+          reason: 'setup_call_booked',
+        });
+      }
+
+      return res.status(200).json({
+        ok: true,
+        bookingConfirmed: true,
+        preferredSlot,
+        confirmationEmailSent,
+      });
+    }
+
+    // ── Action: Closed-Loop ROI Calculator Telemetry (`record_roi_calculation` / `record_roi_engagement`) ──
+    if (body.action === 'record_roi_calculation' || body.action === 'record_roi_engagement') {
+      const rawTables = Number(body.pokerTables ?? body.tables);
+      const rawSavings = Number(
+        body.modeledAnnualSavingsDollars ??
+          body.estimatedAnnualSavingsDollars ??
+          body.roiAnnualSavingsDollars ??
+          body.annualSavingsDollars
+      );
       if (
         !Number.isFinite(rawTables) ||
         rawTables < 1 ||
@@ -1050,13 +1583,18 @@ export default async function handler(req, res) {
       const cleanCity = cleanStr(body.city, 80);
       const rawRoiState = cleanStr(body.state, 16);
       const cleanState = rawRoiState ? rawRoiState.toUpperCase() : null;
+      const cleanRoiEmail =
+        typeof body.email === 'string' && body.email.includes('@')
+          ? body.email.trim().toLowerCase()
+          : '';
       const isSynthetic = Boolean(body.isSyntheticProbe || skipOwnerAlert);
-      const rawOutreachTok = String(
-        body.outreachToken || body.outreach || body.trackingToken || ''
-      ).trim();
+      const rawOutreachTok =
+        String(body.outreachToken || body.outreach || body.trackingToken || '').trim() ||
+        extractOutreachCookieToken(req);
       const nowIso = new Date().toISOString();
 
-      if (STRICT_OUTREACH_TOKEN_RE.test(rawOutreachTok)) {
+      let qRow = null;
+      if (STRICT_OUTREACH_TOKEN_RE.test(rawOutreachTok) || OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
         const { data: qRows } = await adm
           .from('growth_auto_outreach_queue')
           .select(
@@ -1064,79 +1602,86 @@ export default async function handler(req, res) {
           )
           .eq('tracking_token', rawOutreachTok)
           .limit(1);
-        const qRow = Array.isArray(qRows) ? qRows[0] || null : null;
-        if (qRow) {
-          const existingMeta =
-            qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
-              ? qRow.metadata
-              : {};
-          const nextMeta = {
-            ...existingMeta,
-            roiCalculatedAt: nowIso,
-            modeledAnnualSavingsDollars: savings,
-            modeledPokerTables: tables,
-            ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
-            ...(isSynthetic ? { isSyntheticProbe: true } : {}),
-          };
-          await Promise.resolve(
-            adm
-              .from('growth_auto_outreach_queue')
-              .update({
-                metadata: nextMeta,
-                updated_at: nowIso,
-              })
-              .eq('id', qRow.id)
-              .select('id')
-          ).catch(() => null);
+        qRow = Array.isArray(qRows) ? qRows[0] || null : null;
+      }
+      if (!qRow && cleanRoiEmail) {
+        qRow = await findMatchingAutoOutreachRow(adm, { email: cleanRoiEmail });
+      }
 
-          if (qRow.captured_lead_id) {
-            const { data: capRows } = await adm
-              .from('growth_captured_leads')
-              .select(
-                'id, organization_name, city, state, table_count, whale_score, triage_status, tool_config'
-              )
-              .eq('id', qRow.captured_lead_id)
-              .limit(1);
-            const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
-            if (capLead) {
-              const existingTc =
-                capLead.tool_config &&
-                typeof capLead.tool_config === 'object' &&
-                !Array.isArray(capLead.tool_config)
-                  ? capLead.tool_config
-                  : {};
-              const nextScore = Math.max(Number(capLead.whale_score || 0), 94);
-              const nextTriage =
-                capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
-              const nextTc = {
-                ...existingTc,
-                roiCalculatedAt: nowIso,
-                modeledAnnualSavingsDollars: savings,
-                modeledPokerTables: tables,
-                ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
-                triageStatus: nextTriage,
-                whaleScore: nextScore,
-                ...(isSynthetic ? { isSyntheticProbe: true } : {}),
-              };
-              await Promise.resolve(
-                adm
-                  .from('growth_captured_leads')
-                  .update({
-                    triage_status: nextTriage,
-                    whale_score: nextScore,
-                    table_count: tables,
-                    ...(cleanOrg && !capLead.organization_name
-                      ? { organization_name: cleanOrg }
-                      : {}),
-                    ...(cleanCity && !capLead.city ? { city: cleanCity } : {}),
-                    ...(cleanState && !capLead.state ? { state: cleanState } : {}),
-                    tool_config: nextTc,
-                    updated_at: nowIso,
-                  })
-                  .eq('id', capLead.id)
-                  .select('id')
-              ).catch(() => null);
-            }
+      if (qRow) {
+        const existingMeta =
+          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
+            ? qRow.metadata
+            : {};
+        const nextMeta = {
+          ...existingMeta,
+          roiCalculatedAt: nowIso,
+          roi_calculated_at: nowIso,
+          modeledAnnualSavingsDollars: savings,
+          roi_annual_savings_dollars: savings,
+          modeledPokerTables: tables,
+          roi_tables: tables,
+          ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
+          ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+        };
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              metadata: nextMeta,
+              updated_at: nowIso,
+            })
+            .eq('id', qRow.id)
+            .select('id')
+        ).catch(() => null);
+
+        if (qRow.captured_lead_id) {
+          const { data: capRows } = await adm
+            .from('growth_captured_leads')
+            .select(
+              'id, organization_name, city, state, table_count, whale_score, triage_status, tool_config'
+            )
+            .eq('id', qRow.captured_lead_id)
+            .limit(1);
+          const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+          if (capLead) {
+            const existingTc =
+              capLead.tool_config &&
+              typeof capLead.tool_config === 'object' &&
+              !Array.isArray(capLead.tool_config)
+                ? capLead.tool_config
+                : {};
+            const nextScore = Math.max(Number(capLead.whale_score || 0), 94);
+            const nextTriage =
+              capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+            const nextTc = {
+              ...existingTc,
+              roiCalculatedAt: nowIso,
+              modeledAnnualSavingsDollars: savings,
+              modeledPokerTables: tables,
+              ...(fee !== null ? { modeledLegacyMonthlyFee: fee } : {}),
+              triageStatus: nextTriage,
+              whaleScore: nextScore,
+              ...(isSynthetic ? { isSyntheticProbe: true } : {}),
+            };
+            await Promise.resolve(
+              adm
+                .from('growth_captured_leads')
+                .update({
+                  triage_status: nextTriage,
+                  whale_score: nextScore,
+                  table_count: tables,
+                  ...(cleanOrg && !capLead.organization_name
+                    ? { organization_name: cleanOrg }
+                    : {}),
+                  ...(cleanCity && !capLead.city ? { city: cleanCity } : {}),
+                  ...(cleanState && !capLead.state ? { state: cleanState } : {}),
+                  tool_config: nextTc,
+                  updated_at: nowIso,
+                })
+                .eq('id', capLead.id)
+                .select('id')
+            ).catch(() => null);
           }
         }
       }
