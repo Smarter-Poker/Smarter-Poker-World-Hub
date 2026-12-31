@@ -1,8 +1,9 @@
 const VALID_LOCATION_STATES = new Set(['verified', 'border', 'approximate', 'unverified', 'missing', 'conflict']);
 
 export function isPublicCanonicalVenue(venue) {
-  return Boolean(venue && venue.is_active === true && venue.is_suppressed !== true
-    && venue.canonical_venue_id == null);
+  return Boolean(venue && venue.is_active === true && venue.is_suppressed !== true && venue.canonical_venue_id == null
+    // A Home Game group's Club Commander row; the rule is isHomeGroupVenue in listedRooms.mjs.
+    && venue.home_group_id == null && venue.venue_type !== 'home_group');
 }
 
 function coordinate(value) {
