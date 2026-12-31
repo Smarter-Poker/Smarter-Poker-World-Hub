@@ -34,7 +34,7 @@ import {
     upsertScrapedLeadAndEnqueueOutreach,
     verifyEmailDomainMxRecords,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
+import { AUTO_REPLIES_APPROVED, outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -960,6 +960,7 @@ export async function handleInboundGrowthEmailReply(
         (matchedQueueRows.every((r) => !r.concierge_auto_replied_at) ||
             priorAssistantTurns < 3);
     if (
+        AUTO_REPLIES_APPROVED === true &&
         (CONCIERGE_AUTO_REPLY_INTENTS.has(effectiveIntent) ||
             CONCIERGE_AUTO_REPLY_INTENTS.has(replyIntent)) &&
         !data.bodyUnavailable &&
