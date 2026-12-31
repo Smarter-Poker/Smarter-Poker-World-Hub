@@ -88,6 +88,34 @@ try {
         assert.equal(await calendar.isChecked(),false);
         assert.ok(await save.isDisabled());
       });
+      await check('paste an ad into a new listing without saving it',async()=>{
+        // Fills the real form on this device only. Any request that would create
+        // or change a group is refused here and fails the check.
+        const writes=[];
+        await page.route(url=>/\/api\/.*(?:home|group)/.test(url.pathname),route=>{
+          if(route.request().method()==='GET') return route.continue();
+          writes.push(route.request().method());
+          return route.abort();
+        });
+        await page.goto(SITE_ORIGIN+'/hub/commander/home-games/create',{waitUntil:'domcontentloaded'});
+        await page.getByText(/^Drafts Save On This Device/i).waitFor();
+        await page.getByRole('button',{name:/^Paste Your Ad Or Import A File$/i}).click();
+        const ad=page.getByLabel('Paste Your Ad');
+        await ad.fill('Every Sunday at 8 PM $2/$4 PLO 8-max. Call 312-555-0142.');
+        await page.getByRole('button',{name:/^Review Details$/i}).click();
+        await page.getByText(/^Left Out Of Your Listing/i).waitFor();
+        await page.getByRole('checkbox',{name:/Player Limit.*8/i}).waitFor();
+        await page.getByRole('button',{name:/^Use Selected Settings$/i}).click();
+        await page.getByText(/^Applied To Setup/i).waitFor();
+        const draft=await page.evaluate(()=>Object.keys(localStorage)
+          .filter(key=>key.startsWith('home-game-setup:')).map(key=>localStorage.getItem(key)).join());
+        assert.match(draft,/"max_players":8/);
+        assert.match(draft,/"game_type":"plo"/);
+        assert.doesNotMatch(draft,/555-0142/);
+        await page.getByRole('button',{name:/^Undo Import$/i}).click();
+        assert.deepEqual(writes,[]);
+        await page.unrouteAll({behavior:'ignoreErrors'});
+      });
     } else {
       // Only an explicit private walkthrough can write a message. Obtain
       // the thread from the actual room button. Never accept a recipient

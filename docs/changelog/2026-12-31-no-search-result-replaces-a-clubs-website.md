@@ -12,11 +12,10 @@ does not look like poker, and it still accepted a page that shared one word with
 the name. It runs three times an hour and overwrote good links with bad ones. The
 test read only the first step.
 
-**What changed.** The proof is now inside the search both steps use.
-`discoverVerifiedPokerWebsiteViaBing` returns nothing unless its caller supplies
-`isTheirs`, and refuses any page that fails it, so a future caller cannot forget.
-A room with no phone and no address keeps the link it has. The tournament series
-search has the same proof.
+**What changed.** The proof is now inside the search every step uses
+(`discoverVerifiedPokerWebsiteViaBing`, #5338, found in parallel). This change
+adds the case it left open: a room with no phone and no address on file keeps the
+link it has, because its city alone would have been accepted as proof.
 
 **Put back.** All seven rooms, from the directory copy of December 30, each with a
 history row in `venue_directory_enrichment_log`. Five unrelated links were removed
