@@ -205,6 +205,11 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'onlineWarmupClubUrl',
   'guestSponsorPledges',
   'isSyntheticProbe',
+  'customMirrorRequestedAt',
+  'lastReplyIntent',
+  'smartReplyDraft',
+  'referredManagerEmail',
+  'warmupOrigin',
 ];
 
 function cleanStr(val, max = 160) {
@@ -997,6 +1002,328 @@ export default async function handler(req, res) {
           pokerTables: meta.pokerTables || null,
           vertical: qRow.vertical || 'poker_clubs',
         },
+      });
+    }
+
+    // ── Action: Request Custom Club JAQK Mirror Room (#10a-hub) ──
+    if (body.action === 'request_custom_jaqk_mirror') {
+      const rawOutreachTok = String(
+        body.outreachToken || body.outreach || body.trackingToken || ''
+      ).trim();
+      const cleanOrg = cleanStr(body.organizationName, 140);
+      const cleanCity = cleanStr(body.city, 80);
+      const rawMirrorState = cleanStr(body.state, 32);
+      const cleanState = rawMirrorState ? rawMirrorState.toUpperCase() : null;
+      const cleanVenueId = cleanInt(body.venueId, 1, 100000000);
+      const cleanVenueSlug = cleanStr(body.venueSlug, 120);
+      const cleanPokerTables = cleanInt(body.pokerTables, 1, 2000);
+      const cleanNotes = cleanStr(body.notes, 500);
+      const nowIso = new Date().toISOString();
+      const hasContactInput = Boolean(
+        (typeof body.contactEmail === 'string' && body.contactEmail.trim()) ||
+          (typeof body.contactPhone === 'string' && body.contactPhone.trim())
+      );
+      const suppliedContact = hasContactInput
+        ? validateAndNormalizeContact({
+            email: body.contactEmail,
+            phone: body.contactPhone,
+          })
+        : null;
+
+      // Case A: Tracked Autonomous Outreach Prospect Token (`ao_...`)
+      if (OUTREACH_TRACKING_TOKEN_RE.test(rawOutreachTok)) {
+        const { data: qRows, error: qErr } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, venue_id, captured_lead_id, city, state, custom_mirror_requested_at, outreach_status, metadata'
+          )
+          .eq('tracking_token', rawOutreachTok)
+          .limit(1);
+        const qRow = !qErr && Array.isArray(qRows) ? qRows[0] || null : null;
+
+        if (qRow) {
+          const nextOutreachStatus =
+            qRow.outreach_status === 'converted' ? 'converted' : 'claimed';
+          await Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .update({
+                custom_mirror_requested_at: qRow.custom_mirror_requested_at || nowIso,
+                outreach_status: nextOutreachStatus,
+                next_touch_after: null,
+                updated_at: nowIso,
+              })
+              .eq('id', qRow.id)
+              .select('id')
+          ).catch(() => null);
+
+          let alertedViaCapturedLead = false;
+          if (qRow.captured_lead_id) {
+            try {
+              const { data: capRows } = await adm
+                .from('growth_captured_leads')
+                .select(
+                  'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, table_count, whale_score, triage_status, tool_config'
+                )
+                .eq('id', qRow.captured_lead_id)
+                .limit(1);
+              const capLead = Array.isArray(capRows) ? capRows[0] || null : null;
+              if (capLead) {
+                const prevTc =
+                  capLead.tool_config &&
+                  typeof capLead.tool_config === 'object' &&
+                  !Array.isArray(capLead.tool_config)
+                    ? capLead.tool_config
+                    : {};
+                const upgradedWhaleScore = Math.max(96, Number(capLead.whale_score || 90));
+                const nextTriage =
+                  capLead.triage_status === 'converted' ? 'converted' : 'vip_starred';
+                const nextTc = {
+                  ...prevTc,
+                  customMirrorRequestedAt: prevTc.customMirrorRequestedAt || nowIso,
+                  triageStatus: nextTriage,
+                  whaleScore: upgradedWhaleScore,
+                  ...(cleanVenueId ? { venueId: cleanVenueId, matchedVenueId: String(cleanVenueId) } : {}),
+                  ...(cleanVenueSlug ? { venueSlug: cleanVenueSlug } : {}),
+                  ...(cleanPokerTables ? { pokerTables: cleanPokerTables } : {}),
+                  ...(cleanNotes ? { customMirrorNotes: cleanNotes } : {}),
+                  ...(suppliedContact?.ok && suppliedContact.email
+                    ? { mirrorContactEmail: suppliedContact.email }
+                    : {}),
+                  ...(suppliedContact?.ok && suppliedContact.phoneE164
+                    ? { mirrorContactPhone: suppliedContact.phoneE164 }
+                    : {}),
+                };
+                const enrichedEmail =
+                  capLead.email || (suppliedContact?.ok ? suppliedContact.email : null);
+                const enrichedPhone =
+                  capLead.phone_e164 || (suppliedContact?.ok ? suppliedContact.phoneE164 : null);
+                const resolvedLeadOrg =
+                  cleanOrg || capLead.organization_name || qRow.organization_name || null;
+                const resolvedLeadCity = cleanCity || capLead.city || qRow.city || null;
+                const resolvedLeadState = cleanState || capLead.state || qRow.state || null;
+
+                await Promise.resolve(
+                  adm
+                    .from('growth_captured_leads')
+                    .update({
+                      whale_score: upgradedWhaleScore,
+                      triage_status: nextTriage,
+                      organization_name: resolvedLeadOrg,
+                      city: resolvedLeadCity,
+                      state: resolvedLeadState,
+                      ...(enrichedEmail ? { email: enrichedEmail } : {}),
+                      ...(enrichedPhone ? { phone_e164: enrichedPhone } : {}),
+                      ...(cleanPokerTables
+                        ? { table_count: cleanPokerTables }
+                        : {}),
+                      tool_config: nextTc,
+                      updated_at: nowIso,
+                    })
+                    .eq('id', capLead.id)
+                    .select('id')
+                ).catch(() => null);
+
+                alertedViaCapturedLead = true;
+                const notifyHighValueFn =
+                  growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+                if (
+                  !skipOwnerAlert &&
+                  typeof notifyHighValueFn === 'function' &&
+                  !isSyntheticGrowthRecord(capLead)
+                ) {
+                  await Promise.resolve(
+                    notifyHighValueFn(
+                      adm,
+                      {
+                        ...capLead,
+                        organization_name: resolvedLeadOrg,
+                        email: enrichedEmail,
+                        phone_e164: enrichedPhone,
+                        city: resolvedLeadCity,
+                        state: resolvedLeadState,
+                        whale_score: upgradedWhaleScore,
+                        tool_config: nextTc,
+                      },
+                      { reason: 'custom_jaqk_mirror_requested' }
+                    )
+                  ).catch(() => null);
+                }
+              }
+            } catch {
+              /* non-blocking captured lead enrichment */
+            }
+          }
+
+          if (!alertedViaCapturedLead && !skipOwnerAlert && !isSyntheticGrowthRecord(qRow)) {
+            const notifyHighValueFn =
+              growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+            if (typeof notifyHighValueFn === 'function') {
+              await Promise.resolve(
+                notifyHighValueFn(
+                  adm,
+                  {
+                    id: qRow.captured_lead_id || qRow.id,
+                    vertical: qRow.vertical || 'poker_clubs',
+                    organization_name: cleanOrg || qRow.organization_name || 'Poker Room',
+                    email:
+                      (suppliedContact?.ok ? suppliedContact.email : null) ||
+                      qRow.prospect_email ||
+                      null,
+                    phone_e164:
+                      (suppliedContact?.ok ? suppliedContact.phoneE164 : null) ||
+                      qRow.prospect_phone ||
+                      null,
+                    city: cleanCity || qRow.city || null,
+                    state: cleanState || qRow.state || null,
+                    whale_score: 96,
+                    tool_config: { customMirrorRequestedAt: nowIso },
+                  },
+                  { reason: 'custom_jaqk_mirror_requested' }
+                )
+              ).catch(() => null);
+            }
+          }
+
+          return res.status(200).json({
+            ok: true,
+            mirrorRequested: true,
+            mode: 'outreach_token',
+            organizationName: cleanOrg || qRow.organization_name || null,
+          });
+        }
+
+        if (!suppliedContact?.ok) {
+          return res
+            .status(404)
+            .json({ ok: false, error: 'Outreach Prospect Session Not Found.' });
+        }
+      }
+
+      // Case B: Organic / Direct Contact Custom Mirror Request
+      const contact =
+        suppliedContact ||
+        validateAndNormalizeContact({
+          email: body.contactEmail,
+          phone: body.contactPhone,
+        });
+      if (!contact.ok) {
+        return res.status(400).json({
+          ok: false,
+          error:
+            contact.error ||
+            'Provide A Valid Outreach Session Or Business Email / Phone Number.',
+          ...(contact.suggestion ? { suggestion: contact.suggestion } : {}),
+        });
+      }
+
+      const supChecks = [contact.email, contact.phoneE164].filter(Boolean);
+      if (supChecks.length > 0) {
+        const { data: supRows, error: supErr } = await adm
+          .from('growth_suppressions')
+          .select('id')
+          // in-list: bounded max 2 normalized email/phone values
+          .in('normalized_value', supChecks)
+          .limit(1);
+        if (supErr) {
+          return res
+            .status(500)
+            .json({ ok: false, error: 'Unable To Verify Contact Preferences.' });
+        }
+        if (Array.isArray(supRows) && supRows.length > 0) {
+          return res
+            .status(403)
+            .json({ ok: false, error: 'This Contact Has Opted Out Of Communications.' });
+        }
+      }
+
+      const { data: existingMirrorLead } = await adm
+        .from('growth_captured_leads')
+        .select(
+          'id, capture_token_hash, table_code, organization_name, email, phone_e164, city, state, step_completed, triage_status, whale_score, utm_source, tool_config'
+        )
+        .eq('vertical', 'poker_clubs')
+        .eq('contact_key', contact.contactKey)
+        .maybeSingle();
+
+      const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, 'poker_clubs');
+      const tableCode = existingMirrorLead?.table_code || generateTableCode('poker_clubs');
+      const resolvedOrg =
+        cleanOrg || existingMirrorLead?.organization_name || 'Poker Room Custom Mirror';
+      const nextTriage =
+        existingMirrorLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+      const nextWhaleScore = Math.max(95, Number(existingMirrorLead?.whale_score || 95));
+      const prevMirrorTc =
+        existingMirrorLead?.tool_config &&
+        typeof existingMirrorLead.tool_config === 'object' &&
+        !Array.isArray(existingMirrorLead.tool_config)
+          ? existingMirrorLead.tool_config
+          : {};
+      const nextMirrorTc = {
+        ...prevMirrorTc,
+        customMirrorRequestedAt: prevMirrorTc.customMirrorRequestedAt || nowIso,
+        triageStatus: nextTriage,
+        whaleScore: nextWhaleScore,
+        ...(cleanVenueId ? { venueId: cleanVenueId, matchedVenueId: String(cleanVenueId) } : {}),
+        ...(cleanVenueSlug ? { venueSlug: cleanVenueSlug } : {}),
+        ...(cleanPokerTables ? { pokerTables: cleanPokerTables } : {}),
+        ...(cleanNotes ? { customMirrorNotes: cleanNotes } : {}),
+        ...(skipOwnerAlert ? { isSyntheticProbe: true } : {}),
+      };
+
+      const mirrorLeadPayload = {
+        capture_token_hash: existingMirrorLead?.capture_token_hash || tokenHash,
+        table_code: tableCode,
+        vertical: 'poker_clubs',
+        role_type: 'club_manager',
+        email: contact.email || existingMirrorLead?.email || null,
+        phone_e164: contact.phoneE164 || existingMirrorLead?.phone_e164 || null,
+        contact_key: contact.contactKey,
+        organization_name: resolvedOrg,
+        city: cleanCity || existingMirrorLead?.city || null,
+        state: cleanState || existingMirrorLead?.state || null,
+        ...(cleanPokerTables ? { table_count: cleanPokerTables } : {}),
+        triage_status: nextTriage,
+        whale_score: nextWhaleScore,
+        step_completed: 2,
+        utm_source: existingMirrorLead?.utm_source || 'club_jaqk_custom_mirror',
+        tool_config: nextMirrorTc,
+        updated_at: nowIso,
+      };
+
+      const { data: savedMirrorLead, error: saveMirrorErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(mirrorLeadPayload, { onConflict: 'vertical,contact_key' })
+        .select(
+          'id, table_code, vertical, organization_name, email, phone_e164, city, state, whale_score, triage_status, tool_config'
+        )
+        .maybeSingle();
+
+      if (saveMirrorErr || !savedMirrorLead) {
+        return res
+          .status(500)
+          .json({ ok: false, error: 'Failed To Save Custom Club Mirror Request.' });
+      }
+
+      const notifyHighValueFn =
+        growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
+      if (
+        !skipOwnerAlert &&
+        typeof notifyHighValueFn === 'function' &&
+        !isSyntheticGrowthRecord(savedMirrorLead)
+      ) {
+        await Promise.resolve(
+          notifyHighValueFn(adm, savedMirrorLead, {
+            reason: 'custom_jaqk_mirror_requested',
+          })
+        ).catch(() => null);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        mirrorRequested: true,
+        mode: 'direct_contact',
+        organizationName: resolvedOrg,
       });
     }
 

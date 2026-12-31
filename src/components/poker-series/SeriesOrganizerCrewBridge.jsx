@@ -21,13 +21,36 @@ function buildSeriesBridgeHref(basePath, { campaign, surface, city, state }) {
   return `${basePath}?${params.toString()}`;
 }
 
+export function buildSeriesJaqkDemoHref({ org = '', city = '', state = '', venue = '', tables = null } = {}) {
+  const params = new URLSearchParams();
+  const cleanOrg = String(org || '').trim().slice(0, 140);
+  const cleanCity = String(city || '').trim().slice(0, 60);
+  const cleanState = String(state || '').trim().toUpperCase().slice(0, 2);
+  const cleanVenue = String(venue || '').trim().slice(0, 120);
+  const rawTables = Number(tables);
+
+  if (cleanOrg) params.set('org', cleanOrg);
+  if (cleanCity) params.set('city', cleanCity);
+  if (/^[A-Z]{2}$/.test(cleanState)) params.set('state', cleanState);
+  if (cleanVenue) params.set('venue', cleanVenue);
+  if (Number.isFinite(rawTables) && rawTables >= 1) {
+    params.set('tables', String(Math.min(300, Math.round(rawTables))));
+  }
+
+  const qs = params.toString();
+  return qs ? `/commander/demo?${qs}` : '/commander/demo';
+}
+
 export default function SeriesOrganizerCrewBridge({
   seriesSlug = '',
   seriesName = '',
   city = '',
   state = '',
+  tables = null,
   surface = 'series_bridge',
 } = {}) {
+  const cleanOrg = String(seriesName || '').trim().slice(0, 140);
+  const cleanVenue = String(seriesSlug || '').trim().slice(0, 120);
   const cleanCity = String(city || '').trim().slice(0, 60);
   const cleanState = String(state || '').trim().toUpperCase().slice(0, 2);
   const cleanSurface = sanitizeCampaignToken(surface) || 'series_bridge';
@@ -56,6 +79,18 @@ export default function SeriesOrganizerCrewBridge({
         state: cleanState,
       }),
     [cleanCampaign, cleanSurface, cleanCity, cleanState]
+  );
+
+  const jaqkDemoHref = useMemo(
+    () =>
+      buildSeriesJaqkDemoHref({
+        org: cleanOrg,
+        city: cleanCity,
+        state: cleanState,
+        venue: cleanVenue,
+        tables,
+      }),
+    [cleanOrg, cleanCity, cleanState, cleanVenue, tables]
   );
 
   return (
@@ -152,6 +187,26 @@ export default function SeriesOrganizerCrewBridge({
         >
           Plan Charity Or Satellite Side-Event
         </Link>
+        <a
+          href={jaqkDemoHref}
+          data-testid="series-try-jaqk-demo-link"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '44px',
+            padding: '0 16px',
+            background: 'rgba(14, 165, 233, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.5)',
+            borderRadius: 0,
+            color: '#e0f2fe',
+            fontSize: '13.5px',
+            fontWeight: 800,
+            textDecoration: 'none',
+          }}
+        >
+          Test Live 24/7 Sample Floor
+        </a>
       </div>
     </section>
   );

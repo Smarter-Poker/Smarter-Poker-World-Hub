@@ -28,9 +28,12 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import dnsPromises from 'node:dns/promises';
+import { inflateRawSync, inflateSync, unzipSync } from 'node:zlib';
 import {
   ALLOWED_OUTREACH_SOURCE_TYPES,
+  CURRENT_OUTREACH_EXTRACTOR_VERSION,
   US_POKER_METRO_ROTATION_SHARDS,
+  US_STATE_IANA_TIMEZONES,
   buildPersonalizedStartAssetPath,
   cleanXmlOrHtmlToPlainText,
   extractGeoFromPokerText,
@@ -38,19 +41,27 @@ import {
   generateRefCode,
   generateTableCode,
   inferOrganizerHarvestVertical,
+  isAggregatorPublisherOrgName,
   isAgilePlanningPokerNoise,
   isNonPokerHarvestNoise,
   isSyntheticOrInternalLeadContact,
   normalizeHandle,
   normalizePhoneE164,
   normalizeUsStateCode,
+  resolveProspectTimezoneFromState,
   sanitizeHttpUrl,
   selectHourlyMetroQueryShard,
   toDbGrowthRoleType,
   toDbGrowthVertical,
 } from './pokerLeadEngine.mjs';
 
-export { ALLOWED_OUTREACH_SOURCE_TYPES };
+export {
+  ALLOWED_OUTREACH_SOURCE_TYPES,
+  CURRENT_OUTREACH_EXTRACTOR_VERSION,
+  US_STATE_IANA_TIMEZONES,
+  isAggregatorPublisherOrgName,
+  resolveProspectTimezoneFromState,
+};
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const CRAWLER_USER_AGENT =
@@ -92,9 +103,6 @@ const NEWS_AND_AGGREGATOR_DOMAINS = Object.freeze([
   'pokergo.com',
   'highstakesdb.com',
   'anteupmagazine.com',
-  'worldpokertour.com',
-  'wpt.com',
-  'wsop.com',
   'hendonmob.com',
   'thehendonmob.com',
   'pokeratlas.com',
@@ -351,7 +359,108 @@ const LOW_PRIORITY_PR_MARKETING_PREFIXES = Object.freeze([
 ]);
 
 const CONTACT_SUBPAGE_PATH_RE =
-  /(?:\/|^)(?:contact(?:[-_]us)?|about(?:[-_]us)?|poker(?:[-_]room)?|tournaments?|events?|book(?:ing)?|host|charit(?:y|ies)|rentals?|locations?|connect)(?:\/|\.html?|$)/i;
+  /(?:\/|^)(?:contact(?:[-_]us)?|about(?:[-_]us)?|poker(?:[-_]room)?|tournaments?|privacy(?:[-_]policy)?|terms(?:[-_]of[-_](?:service|use))?|careers?|jobs?|memberships?|private[-_]events?|events?|book(?:ing)?|host|charit(?:y|ies)|rentals?|locations?|connect|staff|team|rules)(?:\/|\.html?|$)/i;
+
+const FALLBACK_SUBPAGE_PROBE_PATHS = Object.freeze([
+  '/contact',
+  '/contact-us',
+  '/about',
+  '/about-us',
+  '/poker',
+  '/tournaments',
+  '/membership',
+  '/private-events',
+  '/events',
+  '/privacy-policy',
+  '/privacy',
+  '/terms',
+  '/careers',
+  '/jobs',
+]);
+
+const TOURNAMENT_PDF_LINK_RE = /\.pdf(?:$|[?#])/i;
+const TOURNAMENT_PDF_HINT_RE =
+  /(?:structure|schedule|tournament|poker|series|blind|flyer|sheet|event|calendar|rules)/i;
+
+export const CHARITABLE_GAMING_SUPPLIER_STATES = Object.freeze([
+  'MI',
+  'IL',
+  'OH',
+  'IN',
+  'NH',
+  'MN',
+  'ND',
+  'VA',
+]);
+
+export const BAR_NETWORK_AND_CHARITABLE_SUPPLIER_QUERIES = Object.freeze([
+  {
+    query: '"bar poker league" "locations" "contact"',
+    vertical: 'bar_leagues',
+    sourceType: 'bar_league_network',
+    state: null,
+  },
+  {
+    query: '"pub poker league" "host a game"',
+    vertical: 'bar_leagues',
+    sourceType: 'bar_league_network',
+    state: null,
+  },
+  {
+    query: '"free poker league" "bars" "schedule"',
+    vertical: 'bar_leagues',
+    sourceType: 'bar_league_network',
+    state: null,
+  },
+  {
+    query: 'Michigan "millionaire party" poker supplier OR "charity poker" contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'MI',
+  },
+  {
+    query: 'Illinois "charitable games" poker night supplier OR operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'IL',
+  },
+  {
+    query: 'Ohio "monte carlo" OR "charity poker" festival tables supplier contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'OH',
+  },
+  {
+    query: 'Indiana "charity gaming" poker night festival supplier OR operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'IN',
+  },
+  {
+    query: 'New Hampshire "charitable gaming" poker room operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'NH',
+  },
+  {
+    query: 'Minnesota "bar poker" OR "charitable gambling" poker tournament operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'MN',
+  },
+  {
+    query: 'North Dakota "charitable gaming" poker tournament operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'ND',
+  },
+  {
+    query: 'Virginia "charitable gaming" texas holdem poker operator contact',
+    vertical: 'casino_vendors',
+    sourceType: 'charitable_gaming_supplier',
+    state: 'VA',
+  },
+]);
 
 export const DIRECT_WEB_DISCOVERY_TEMPLATES = Object.freeze([
   { vertical: 'charities', suffix: '"charity poker" tournament register contact', sourceType: 'public_web_scrape' },
@@ -429,8 +538,8 @@ const SKIPPED_SOCIAL_FORUM_PLATFORMS = new Set([
 ]);
 
 const MX_VERIFICATION_CACHE = new Map();
-const MX_CACHE_TTL_MS = 30 * 60 * 1000;
-const MX_CACHE_MAX_ENTRIES = 500;
+export const MX_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MX_CACHE_MAX_ENTRIES = 2000;
 
 function hostMatchesDomainList(hostname, domainList) {
   const h = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
@@ -655,25 +764,129 @@ function withDnsTimeout(promise, timeoutMs) {
   });
 }
 
-function cacheMxResult(domain, result) {
+function cacheMxResult(domain, result, currentMs = Date.now()) {
   if (MX_VERIFICATION_CACHE.size >= MX_CACHE_MAX_ENTRIES) {
     const oldestKey = MX_VERIFICATION_CACHE.keys().next().value;
     if (oldestKey !== undefined) MX_VERIFICATION_CACHE.delete(oldestKey);
   }
   MX_VERIFICATION_CACHE.set(domain, {
     result,
-    expiresAt: Date.now() + MX_CACHE_TTL_MS,
+    expiresAt: currentMs + MX_CACHE_TTL_MS,
   });
   return result;
 }
 
+function toDbMxCacheReason(jsReason, valid) {
+  switch (jsReason) {
+    case 'mx_verified':
+    case 'mx_ok':
+      return 'mx_ok';
+    case 'implicit_a_record':
+    case 'implicit_a_ok':
+      return 'implicit_a_ok';
+    case 'null_mx':
+    case 'rfc7505_null_mx':
+      return 'rfc7505_null_mx';
+    case 'no_mx_or_a':
+      return 'no_mx_or_a';
+    case 'nxdomain':
+    case 'dns_error':
+      return 'dns_error';
+    default:
+      return valid ? 'mx_ok' : 'unknown';
+  }
+}
+
+function fromDbMxCacheRow(row) {
+  const valid = Boolean(row.mx_valid);
+  const dbReason = String(row.mx_reason || '');
+  const exchange = typeof row.primary_exchange === 'string' && row.primary_exchange.trim()
+    ? row.primary_exchange.trim()
+    : null;
+  if (dbReason === 'mx_ok') {
+    return {
+      valid,
+      reason: 'mx_verified',
+      ...(exchange ? { mxHost: exchange } : {}),
+      cached: true,
+    };
+  }
+  if (dbReason === 'implicit_a_ok') {
+    return { valid, reason: 'implicit_a_record', cached: true };
+  }
+  if (dbReason === 'rfc7505_null_mx') {
+    return { valid: false, reason: 'null_mx', cached: true };
+  }
+  if (dbReason === 'no_mx_or_a') {
+    return { valid: false, reason: 'no_mx_or_a', cached: true };
+  }
+  if (dbReason === 'dns_error') {
+    return { valid, reason: valid ? 'dns_timeout_fail_soft' : 'nxdomain', cached: true };
+  }
+  return {
+    valid,
+    reason: valid ? 'mx_verified' : 'no_mx_or_a',
+    ...(exchange ? { mxHost: exchange } : {}),
+    cached: true,
+  };
+}
+
+async function readPersistentMxCache(adm, domain, currentMs) {
+  if (!adm || typeof adm.from !== 'function') return null;
+  try {
+    const { data, error } = await adm
+      .from('growth_mx_domain_cache')
+      .select('domain, mx_valid, mx_reason, primary_exchange, checked_at, expires_at')
+      .eq('domain', domain)
+      .limit(1);
+    if (error || !data) return null;
+    const row = Array.isArray(data) ? data[0] || null : data;
+    if (!row || row.domain !== domain || typeof row.mx_valid !== 'boolean') return null;
+    const expMs = Date.parse(String(row.expires_at || ''));
+    if (!Number.isFinite(expMs) || expMs <= currentMs) return null;
+    return fromDbMxCacheRow(row);
+  } catch {
+    return null;
+  }
+}
+
+async function writePersistentMxCache(adm, domain, result, currentMs) {
+  if (!adm || typeof adm.from !== 'function' || !result) return;
+  if (result.reason === 'dns_timeout_fail_soft') return;
+  const checkedAtIso = new Date(currentMs).toISOString();
+  const expiresAtIso = new Date(currentMs + MX_CACHE_TTL_MS).toISOString();
+  try {
+    await adm.from('growth_mx_domain_cache').upsert(
+      {
+        domain,
+        mx_valid: Boolean(result.valid),
+        mx_reason: toDbMxCacheReason(result.reason, result.valid),
+        primary_exchange: result.mxHost || null,
+        checked_at: checkedAtIso,
+        expires_at: expiresAtIso,
+      },
+      { onConflict: 'domain' }
+    );
+  } catch {
+    /* graceful compatibility with mock clients lacking growth_mx_domain_cache */
+  }
+}
+
 /**
  * Pre-send DNS `MX` + RFC 7505 Null-MX (`0 .`) + IPv4 `A`-record fallback verifier.
- * Caches domain results for 30 minutes (max 500 entries) ONLY when `dnsResolver === null`.
+ * Maintains a 7-day in-memory `Map` cache AND reads/upserts `public.growth_mx_domain_cache`
+ * when `adm` is supplied.
  */
 export async function verifyEmailDomainMxRecords(
   domainOrEmail,
-  { dnsResolver = null, timeoutMs = 1800 } = {}
+  {
+    resolver = null,
+    dnsResolver = null,
+    adm = null,
+    supabase = null,
+    nowMs = null,
+    timeoutMs = 1800,
+  } = {}
 ) {
   const raw = String(domainOrEmail || '')
     .trim()
@@ -712,55 +925,78 @@ export async function verifyEmailDomainMxRecords(
     }
   }
 
-  const useCache = dnsResolver === null;
-  if (useCache) {
-    const cached = MX_VERIFICATION_CACHE.get(domain);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
-    if (cached) MX_VERIFICATION_CACHE.delete(domain);
+  const activeResolver = resolver || dnsResolver || null;
+  const dbClient = adm || supabase || null;
+  const currentMs =
+    nowMs !== null && nowMs !== undefined && Number.isFinite(Number(nowMs))
+      ? Number(nowMs)
+      : Date.now();
 
-    if (KNOWN_LIVE_PERSONAL_MX_DOMAINS.has(domain)) {
-      return cacheMxResult(domain, {
-        valid: true,
-        reason: 'mx_verified',
-        mxHost: domain,
-      });
+  // 1. Check persistent 7-day Supabase `growth_mx_domain_cache` when `adm` is supplied
+  if (dbClient) {
+    const dbCached = await readPersistentMxCache(dbClient, domain, currentMs);
+    if (dbCached) {
+      cacheMxResult(domain, dbCached, currentMs);
+      return dbCached;
     }
   }
 
+  // 2. Check 7-day in-memory cache
+  const memCached = MX_VERIFICATION_CACHE.get(domain);
+  if (memCached && memCached.expiresAt > currentMs) {
+    return memCached.result;
+  }
+  if (memCached) MX_VERIFICATION_CACHE.delete(domain);
+
+  if (activeResolver === null && KNOWN_LIVE_PERSONAL_MX_DOMAINS.has(domain)) {
+    const personalRes = {
+      valid: true,
+      reason: 'mx_verified',
+      mxHost: domain,
+    };
+    cacheMxResult(domain, personalRes, currentMs);
+    if (dbClient) await writePersistentMxCache(dbClient, domain, personalRes, currentMs);
+    return personalRes;
+  }
+
+  const persistAndReturn = async (res) => {
+    if (res.reason !== 'dns_timeout_fail_soft') {
+      cacheMxResult(domain, res, currentMs);
+      if (dbClient) {
+        await writePersistentMxCache(dbClient, domain, res, currentMs);
+      }
+    }
+    return res;
+  };
+
   const resolveMxFn =
-    typeof dnsResolver?.resolveMx === 'function'
-      ? dnsResolver.resolveMx.bind(dnsResolver)
+    typeof activeResolver?.resolveMx === 'function'
+      ? activeResolver.resolveMx.bind(activeResolver)
       : dnsPromises.resolveMx;
   const resolve4Fn =
-    dnsResolver !== null
-      ? typeof dnsResolver?.resolve4 === 'function'
-        ? dnsResolver.resolve4.bind(dnsResolver)
+    activeResolver !== null
+      ? typeof activeResolver?.resolve4 === 'function'
+        ? activeResolver.resolve4.bind(activeResolver)
         : null
       : dnsPromises.resolve4;
 
   const tryImplicitIpv4Fallback = async () => {
     if (typeof resolve4Fn !== 'function') {
-      const res = { valid: false, reason: 'no_mx_or_a' };
-      return useCache ? cacheMxResult(domain, res) : res;
+      return await persistAndReturn({ valid: false, reason: 'no_mx_or_a' });
     }
     try {
       const ipv4List = await withDnsTimeout(resolve4Fn(domain), timeoutMs);
       if (Array.isArray(ipv4List) && ipv4List.some((ip) => isPublicIpv4Address(ip))) {
-        const res = { valid: true, reason: 'implicit_a_record' };
-        return useCache ? cacheMxResult(domain, res) : res;
+        return await persistAndReturn({ valid: true, reason: 'implicit_a_record' });
       }
-      const res = { valid: false, reason: 'no_mx_or_a' };
-      return useCache ? cacheMxResult(domain, res) : res;
+      return await persistAndReturn({ valid: false, reason: 'no_mx_or_a' });
     } catch (aErr) {
       const aCode = String(aErr?.code || '').toUpperCase();
       const aMsg = String(aErr?.message || '');
       if (aCode === 'ETIMEOUT' || aCode === 'TIMEOUT' || /timed?\s*out/i.test(aMsg)) {
         return { valid: true, reason: 'dns_timeout_fail_soft' };
       }
-      const res = { valid: false, reason: 'no_mx_or_a' };
-      return useCache ? cacheMxResult(domain, res) : res;
+      return await persistAndReturn({ valid: false, reason: 'no_mx_or_a' });
     }
   };
 
@@ -777,18 +1013,16 @@ export async function verifyEmailDomainMxRecords(
         entry.exchange.trim() !== '.'
     );
     if (nonNullExchanges.length === 0) {
-      const res = { valid: false, reason: 'null_mx' };
-      return useCache ? cacheMxResult(domain, res) : res;
+      return await persistAndReturn({ valid: false, reason: 'null_mx' });
     }
     const sorted = [...nonNullExchanges].sort(
       (a, b) => (Number(a.priority) || 0) - (Number(b.priority) || 0)
     );
-    const res = {
+    return await persistAndReturn({
       valid: true,
       reason: 'mx_verified',
       mxHost: String(sorted[0].exchange).trim(),
-    };
-    return useCache ? cacheMxResult(domain, res) : res;
+    });
   } catch (err) {
     const code = String(err?.code || '').toUpperCase();
     const msg = String(err?.message || '');
@@ -800,8 +1034,7 @@ export async function verifyEmailDomainMxRecords(
       code === 'EREFUSED' ||
       (code === 'ESERVFAIL' && /nxdomain/i.test(msg))
     ) {
-      const res = { valid: false, reason: 'nxdomain' };
-      return useCache ? cacheMxResult(domain, res) : res;
+      return await persistAndReturn({ valid: false, reason: 'nxdomain' });
     }
     if (code === 'ENODATA' || code === 'ENOATTR') {
       return await tryImplicitIpv4Fallback();
@@ -851,8 +1084,17 @@ export function isAttributableOutreachEmail(
   if (siteRoot === emailRoot) return true;
 
   const method = String(sourceMethod || '').replace(/^outbound_org_/, '');
-  if (method !== 'mailto' && method !== 'cfemail') return false;
-  if (PERSONAL_MAILBOX_DOMAINS.has(domain)) return true;
+  if (
+    method !== 'mailto' &&
+    method !== 'cfemail' &&
+    method !== 'pdf_structure' &&
+    method !== 'facebook_page_rescue'
+  ) {
+    return false;
+  }
+  if (PERSONAL_MAILBOX_DOMAINS.has(domain)) {
+    return method === 'mailto' || method === 'cfemail';
+  }
 
   const role = local.split(/[._-]/)[0];
   if (![...HIGH_VALUE_ROLE_PREFIXES, ...GENERAL_CONTACT_PREFIXES].includes(role)) return false;
@@ -875,6 +1117,12 @@ export function scoreCandidateEmail(email, { pageHost = '', sourceMethod = 'body
 
   if (sourceMethod === 'mailto' || sourceMethod === 'cfemail' || sourceMethod === 'jsonld') {
     score += 18;
+  } else if (
+    sourceMethod === 'json_script' ||
+    sourceMethod === 'pdf_structure' ||
+    sourceMethod === 'facebook_page_rescue'
+  ) {
+    score += 15;
   }
 
   if (LOW_PRIORITY_PR_MARKETING_PREFIXES.some((prefix) => matchesLocalPrefix(local, prefix))) {
@@ -890,10 +1138,435 @@ export function scoreCandidateEmail(email, { pageHost = '', sourceMethod = 'body
 
 function decodeBasicHtmlEntities(raw) {
   return String(raw || '')
-    .replace(/&#64;|&#x40;/gi, '@')
-    .replace(/&#46;|&#x2e;/gi, '.')
+    .replace(/&#64;|&#x0*40;/gi, '@')
+    .replace(/&#46;|&#x0*2e;/gi, '.')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&ndash;/gi, ' - ')
+    .replace(/&mdash;/gi, ' — ')
     .replace(/&amp;/gi, '&')
     .replace(/&nbsp;/gi, ' ');
+}
+
+function decodeJsonEscapedText(raw) {
+  return String(raw || '')
+    .replace(/\\u0040/gi, '@')
+    .replace(/\\x40/gi, '@')
+    .replace(/\\u002e/gi, '.')
+    .replace(/\\x2e/gi, '.')
+    .replace(/\\u002f/gi, '/')
+    .replace(/\\\//g, '/');
+}
+
+const DOMAIN_STEM_DICTIONARY_WORDS = Object.freeze([
+  'foundation',
+  'charitable',
+  'tournaments',
+  'tournament',
+  'millionaire',
+  'cardhouse',
+  'cardroom',
+  'pokerroom',
+  'community',
+  'veterans',
+  'brothers',
+  'knights',
+  'columbus',
+  'american',
+  'charity',
+  'nonprofit',
+  'rotary',
+  'legion',
+  'eagles',
+  'social',
+  'casino',
+  'gaming',
+  'series',
+  'classic',
+  'league',
+  'leagues',
+  'rentals',
+  'rental',
+  'events',
+  'lounge',
+  'tavern',
+  'center',
+  'centre',
+  'family',
+  'poker',
+  'cards',
+  'card',
+  'clubs',
+  'club',
+  'rooms',
+  'room',
+  'house',
+  'haven',
+  'lodge',
+  'lions',
+  'moose',
+  'elks',
+  'girls',
+  'boys',
+  'youth',
+  'kids',
+  'heart',
+  'hope',
+  'care',
+  'night',
+  'nights',
+  'kings',
+  'king',
+  'queens',
+  'queen',
+  'royal',
+  'flush',
+  'texas',
+  'austin',
+  'dallas',
+  'houston',
+  'lone',
+  'star',
+  'aces',
+  'ace',
+  'tour',
+  'pub',
+  'bar',
+]);
+
+function humanizeDomainStemToOrgName(websiteUrl) {
+  let host = '';
+  try {
+    host = new URL(String(websiteUrl || '').trim()).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    host = String(websiteUrl || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split('/')[0];
+  }
+  if (!host) return 'Poker Organizer';
+  const root = registrableDomainApprox(host);
+  let stem = String(root.split('.')[0] || '').trim();
+  if (!stem || isAggregatorPublisherOrgName(stem)) return 'Poker Organizer';
+
+  // Strip trailing corporate/entity suffixes like "inc", "llc", "corp", "ltd", "org" when base >= 5 chars
+  const strippedCorp = stem.replace(/(?:[-_])?(?:inc|llc|corp|ltd|org)$/i, '');
+  if (strippedCorp.length >= 5) {
+    stem = strippedCorp;
+  }
+
+  const rawChunks = stem
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([a-zA-Z])(\d+)/g, '$1 $2')
+    .replace(/(\d+)([a-zA-Z])/g, '$1 $2')
+    .split(/[-_\s]+/)
+    .filter(Boolean);
+
+  const segmentConcatenatedWord = (chunk) => {
+    const lower = chunk.toLowerCase();
+    if (lower.length <= 4) return [lower];
+    const memo = new Map();
+    const solve = (idx) => {
+      if (idx >= lower.length) return { matchedChars: 0, tokens: [] };
+      if (memo.has(idx)) return memo.get(idx);
+      let best = null;
+      for (const word of DOMAIN_STEM_DICTIONARY_WORDS) {
+        if (lower.startsWith(word, idx)) {
+          const rest = solve(idx + word.length);
+          const cand = {
+            matchedChars: word.length + rest.matchedChars,
+            tokens: [word, ...rest.tokens],
+          };
+          if (
+            !best ||
+            cand.matchedChars > best.matchedChars ||
+            (cand.matchedChars === best.matchedChars && cand.tokens.length < best.tokens.length)
+          ) {
+            best = cand;
+          }
+        }
+      }
+      // Advance 1 unmatched char fallback
+      const skip = solve(idx + 1);
+      const mergedSkipTokens =
+        skip.tokens.length > 0 && !DOMAIN_STEM_DICTIONARY_WORDS.includes(skip.tokens[0])
+          ? [lower[idx] + skip.tokens[0], ...skip.tokens.slice(1)]
+          : [lower[idx], ...skip.tokens];
+      const skipCand = {
+        matchedChars: skip.matchedChars,
+        tokens: mergedSkipTokens,
+      };
+      if (!best || skipCand.matchedChars > best.matchedChars) {
+        best = skipCand;
+      }
+      memo.set(idx, best);
+      return best;
+    };
+    const res = solve(0);
+    if (res.matchedChars >= Math.ceil(lower.length * 0.6) && res.tokens.every((t) => t.length >= 2)) {
+      return res.tokens;
+    }
+    return [lower];
+  };
+
+  const words = [];
+  for (const chunk of rawChunks) {
+    for (const seg of segmentConcatenatedWord(chunk)) {
+      if (seg) words.push(seg);
+    }
+  }
+
+  const titleCased = words
+    .map((w) => (/^\d+$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join(' ')
+    .trim();
+
+  return titleCased || 'Poker Organizer';
+}
+
+const GENERIC_PAGE_TITLE_SEGMENT_RE =
+  /^(?:home(?:\s+page)?|welcome|contact(?:\s+us)?|about(?:\s+us)?|index|untitled|official\s+(?:site|website)|poker(?:\s+organizer|\s+event\s+organizer)?|main\s+page|page\s+not\s+found|404)$/i;
+
+/**
+ * Resolves the true destination organization name from HTML (`og:site_name`,
+ * JSON-LD `Organization`/`NGO`/`LocalBusiness` `name`, cleaned `<title>`, or
+ * humanized domain stem) whenever `fallbackName` is missing or is a news/search
+ * aggregator publisher like `"Yahoo"`, `"MSN"`, `"Google News"`, or `"Eventbrite"`.
+ */
+export function resolveTrueOrganizationNameFromHtml(html, fallbackName = '', websiteUrl = '') {
+  const cleanCandidateName = (val) => {
+    const plain = decodeBasicHtmlEntities(cleanXmlOrHtmlToPlainText(String(val || '')))
+      .replace(/^welcome\s+to\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (
+      plain.length < 2 ||
+      plain.length > 140 ||
+      GENERIC_PAGE_TITLE_SEGMENT_RE.test(plain) ||
+      isAggregatorPublisherOrgName(plain) ||
+      /^https?:\/\//i.test(plain) ||
+      /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(plain)
+    ) {
+      return null;
+    }
+    return plain;
+  };
+
+  const validFallback = cleanCandidateName(fallbackName);
+  if (validFallback) return validFallback;
+
+  const sourceHtml = String(html || '').slice(0, 200_000);
+  if (sourceHtml) {
+    // 1. <meta property="og:site_name" content="...">
+    const ogPatterns = [
+      /<meta\b[^>]*?\bproperty\s*=\s*["']og:site_name["'][^>]*?\bcontent\s*=\s*["']([^"']{2,140})["']/i,
+      /<meta\b[^>]*?\bcontent\s*=\s*["']([^"']{2,140})["'][^>]*?\bproperty\s*=\s*["']og:site_name["']/i,
+      /<meta\b[^>]*?\bname\s*=\s*["']application-name["'][^>]*?\bcontent\s*=\s*["']([^"']{2,140})["']/i,
+    ];
+    for (const re of ogPatterns) {
+      const m = re.exec(sourceHtml);
+      if (m && m[1]) {
+        const cleaned = cleanCandidateName(m[1]);
+        if (cleaned) return cleaned;
+      }
+    }
+
+    // 2. JSON-LD Organization / NGO / LocalBusiness name
+    const ldRe = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    let lm;
+    while ((lm = ldRe.exec(sourceHtml)) !== null) {
+      const rawJson = String(lm[1] || '').trim();
+      if (!rawJson || rawJson.length > 80_000) continue;
+      try {
+        const parsed = JSON.parse(rawJson);
+        const nodes = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.['@graph'])
+            ? parsed['@graph']
+            : [parsed];
+        for (const node of nodes) {
+          if (!node || typeof node !== 'object') continue;
+          const types = [node['@type']].flat().map((t) => String(t || '').toLowerCase());
+          const isOrgType = types.some((t) =>
+            /(?:organization|ngo|nonprofit|localbusiness|entertainmentbusiness|casino|club|sportsactivitylocation|corporation|collegeoruniversity)/i.test(
+              t
+            )
+          );
+          if (isOrgType && typeof node.name === 'string') {
+            const cleaned = cleanCandidateName(node.name);
+            if (cleaned) return cleaned;
+          }
+        }
+      } catch {
+        const fallbackRe =
+          /"@type"\s*:\s*"(?:Organization|NGO|NonprofitOrganization|LocalBusiness|Casino|EntertainmentBusiness)"[\s\S]{0,400}?"name"\s*:\s*"([^"]{2,140})"/i.exec(
+            rawJson
+          );
+        if (fallbackRe && fallbackRe[1]) {
+          const cleaned = cleanCandidateName(decodeJsonEscapedText(fallbackRe[1]));
+          if (cleaned) return cleaned;
+        }
+      }
+    }
+
+    // 3. Cleaned <title> segments
+    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(sourceHtml);
+    if (titleMatch && titleMatch[1]) {
+      const rawTitle = decodeBasicHtmlEntities(cleanXmlOrHtmlToPlainText(titleMatch[1]));
+      const segments = rawTitle
+        .split(/\s*(?:\||[\u2013\u2014]|\s-\s|\s:\s|\u00b7|\/\/)\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const seg of segments) {
+        const cleaned = cleanCandidateName(seg);
+        if (cleaned) return cleaned;
+      }
+    }
+  }
+
+  // 4. Title-Cased domain stem fallback (`girlshaveninc.org` -> `"Girls Haven"`)
+  return humanizeDomainStemToOrgName(websiteUrl);
+}
+
+const POKER_VENUE_HOMEPAGE_SIGNAL_RE =
+  /\b(?:poker|hold\s*'?em|holdem|omaha|plo|nlh|card\s*(?:room|club|house)|social\s*club|casino|gaming|gambling|tournaments?|waitlist|jackpot|bad\s*beat|buy-?in|blinds?|freeroll|elks|rotary|legion|vfw|eagles|moose)\b/i;
+
+const PARKED_OR_FOR_SALE_DOMAIN_RE =
+  /\b(?:this\s+domain\s+(?:is\s+for\s+sale|may\s+be\s+for\s+sale|has\s+expired|is\s+parked)|domain\s+(?:is\s+)?for\s+sale|buy\s+this\s+domain|inquire\s+about\s+this\s+domain|hugedomains(?:\.com)?|sedoparking|sedo\.com|afternic(?:\.com)?|godaddy\s+domain\s+parking|parked\s+free,?\s+courtesy\s+of|dan\.com\/buy-domain|bodis\.com)\b/i;
+
+const PARKED_OR_OFF_TOPIC_HOSTS = Object.freeze([
+  'hugedomains.com',
+  'sedo.com',
+  'sedoparking.com',
+  'afternic.com',
+  'bodis.com',
+  'parkingcrew.net',
+  'harkins.com',
+  'amctheatres.com',
+  'cinemark.com',
+  'regmovies.com',
+  'fandango.com',
+  'imdb.com',
+]);
+
+const OFF_TOPIC_ENTERTAINMENT_OR_RETAIL_RE =
+  /\b(?:movie\s+theat(?:er|re)s?|showtimes?|imax|cinemas?|box\s+office|now\s+playing\s+movies|popcorn|movie\s+tickets?|film\s+ratings?|orthodontics|dental\s+clinic|auto\s+body|collision\s+repair|plumbing|hvac|womens?\s+apparel|mattress\s+store|pet\s+grooming)\b/i;
+
+function extractVisibleTextAndMetaFromHtml(rawHtml) {
+  const html = String(rawHtml || '').slice(0, 240_000);
+  if (!html) return '';
+  const metaChunks = [];
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (titleMatch && titleMatch[1]) {
+    metaChunks.push(cleanXmlOrHtmlToPlainText(titleMatch[1]));
+  }
+  const metaRe =
+    /<meta\b[^>]*?(?:name|property)\s*=\s*["'](?:description|og:title|og:description|og:site_name|keywords)["'][^>]*?\bcontent\s*=\s*["']([^"']{1,400})["']/gi;
+  let mm;
+  while ((mm = metaRe.exec(html)) !== null && metaChunks.length < 10) {
+    metaChunks.push(mm[1]);
+  }
+  const ldRe = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  while ((mm = ldRe.exec(html)) !== null && metaChunks.length < 14) {
+    const ldText = String(mm[1] || '').slice(0, 12_000);
+    const ldFieldsRe = /"(?:name|description|@type)"\s*:\s*"([^"]{2,300})"/gi;
+    let fm;
+    while ((fm = ldFieldsRe.exec(ldText)) !== null) {
+      metaChunks.push(fm[1]);
+    }
+  }
+  const stripped = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  return decodeBasicHtmlEntities(`${metaChunks.join(' ')} ${stripped}`)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Detects corrupted, dead/parked, or off-topic `poker_venues.website` pages
+ * (e.g. `harkins.com` movie theaters, `hugedomains` / `sedo` / `afternic` /
+ * `godaddy` parked domain landers, or recycled domains belonging to unrelated businesses).
+ */
+export function isLikelyValidPokerVenueHomepage(html, url = '', venueName = '') {
+  const rawHtml = String(html || '');
+  if (!rawHtml.trim()) return false;
+
+  let host = '';
+  try {
+    host = url ? new URL(String(url).trim()).hostname.toLowerCase() : '';
+  } catch {
+    host = '';
+  }
+
+  if (host && hostMatchesDomainList(host, PARKED_OR_OFF_TOPIC_HOSTS)) {
+    return false;
+  }
+  if (PARKED_OR_FOR_SALE_DOMAIN_RE.test(rawHtml)) {
+    return false;
+  }
+
+  if (rawHtml.trim().length <= 400) {
+    return true;
+  }
+
+  const visibleText = extractVisibleTextAndMetaFromHtml(rawHtml);
+  if (POKER_VENUE_HOMEPAGE_SIGNAL_RE.test(visibleText)) {
+    return true;
+  }
+
+  // Zero poker/card-room/casino/gaming/club/lodge signals on a >400-char page:
+  // reject when matching off-topic entertainment/retail signals OR lacking distinctive venue-name tokens.
+  if (OFF_TOPIC_ENTERTAINMENT_OR_RETAIL_RE.test(visibleText)) {
+    return false;
+  }
+
+  const tokens = extractDistinctiveVenueTokens(venueName);
+  if (tokens.length === 0) {
+    return false;
+  }
+  const visibleLower = visibleText.toLowerCase();
+  const hasDistinctiveTokenInPage = tokens.some((tok) => visibleLower.includes(tok));
+  return hasDistinctiveTokenInPage;
+}
+
+const NONPROFIT_OR_POKER_PAGE_SIGNAL_RE =
+  /(?:501\s*\(\s*c\s*\)\s*\(\s*(?:3|4|7|8|10|19)\s*\)|\b(?:501c3|501c|nonprofit|non-profit|not-for-profit|charity|charitable|foundation|donate|donations?|rotary|elks|knights\s+of\s+columbus|veterans?|vfw|american\s+legion|lions\s+club|fraternal|fundrais(?:er|ing)|gala|poker|casino\s+night|monte\s+carlo|millionaire\s+party|hold\s*'?em|holdem)\b)/i;
+
+const UNAMBIGUOUS_CHARITY_OR_POKER_OVERRIDE_RE =
+  /(?:501\s*\(\s*c\s*\)\s*\(\s*(?:3|4|7|8|10|19)\s*\)|\b(?:501c3|nonprofit|non-profit|not-for-profit|charity|charitable|donate|donations?|rotary\s+(?:club|international|foundation)|elks\s+lodge|knights\s+of\s+columbus|vfw|american\s+legion|lions\s+club|fundrais(?:er|ing)|poker|casino\s+night|monte\s+carlo|millionaire\s+party|hold\s*'?em|holdem)\b)/i;
+
+const INDUSTRIAL_COMMERCIAL_B2B_NOISE_RE =
+  /\b(?:manufacturing|cnc\s+machining|machining|industrial|valves?|foundry|metal\s+stamping|injection\s+molding|plumbing|hvac|auto\s+body|collision\s+repair|concrete\s+foundation|foundation\s+repair)\b/i;
+
+/**
+ * Semantic verification for ProPublica & web/news hops so fraternal/nonprofit
+ * names like `"Trumbull Rotary Foundation"` can NEVER match industrial sites
+ * like `trumbull-mfg.com` ("rotary valves / manufacturing").
+ */
+export function hasNonprofitOrPokerPageSignals(html, _orgName = '') {
+  const visible = extractVisibleTextAndMetaFromHtml(html);
+  if (!visible) return false;
+
+  // Neutralize industrial collocations like "rotary valves" or "concrete foundation"
+  const sanitized = visible
+    .replace(
+      /\brotary\s+(?:valves?|actuators?|switches?|pumps?|encoders?|cutters?|tools?|drills?|kilns?|press(?:es)?|machines?|machining)\b/gi,
+      ' '
+    )
+    .replace(/\b(?:concrete|slab|basement|structural)\s+foundations?\b/gi, ' ')
+    .replace(/\bfoundation\s+(?:repair|waterproofing|crack|drilling)\b/gi, ' ');
+
+  if (INDUSTRIAL_COMMERCIAL_B2B_NOISE_RE.test(visible)) {
+    return UNAMBIGUOUS_CHARITY_OR_POKER_OVERRIDE_RE.test(sanitized);
+  }
+
+  return NONPROFIT_OR_POKER_PAGE_SIGNAL_RE.test(sanitized);
 }
 
 function normalizePublicFacebookUrl(resolvedUrl) {
@@ -951,9 +1624,11 @@ function normalizePublicInstagramUrl(resolvedUrl) {
 /**
  * Extracts ranked verified outreach emails, US E.164 phone number, city/state,
  * social profile links (`facebookUrl`, `instagramUrl`), `contactFormUrl`,
- * and internal `/contact` or `/poker` subpage URLs from an organization HTML page.
+ * same-site tournament `.pdf` links (`pdfUrls`), and internal `/contact` or
+ * `/poker` subpage URLs from an organization HTML page (including SPA
+ * `__NEXT_DATA__` / inline `<script>` JSON blobs with `\u0040` / `\x40` escapes).
  */
-export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
+export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organizationName = '' } = {}) {
   const html = String(rawHtml || '').slice(0, 300_000);
   if (!html) {
     return {
@@ -967,6 +1642,7 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
       instagramUrl: null,
       contactFormUrl: null,
       contactSubpages: [],
+      pdfUrls: [],
       outboundOrgUrls: [],
     };
   }
@@ -981,14 +1657,23 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
   const candidateScores = new Map();
 
   const recordCandidate = (rawCandidate, sourceMethod) => {
-    const clean = String(rawCandidate || '')
+    const clean = decodeJsonEscapedText(String(rawCandidate || ''))
       .trim()
       .replace(/^mailto:/i, '')
       .split(/[?#]/)[0]
       .replace(/^[<('"[\s]+|[>)'"\],\s.;:]+$/g, '')
       .toLowerCase();
     if (!isEligibleScrapedOutreachEmail(clean, { pageHost, sourceMethod })) return;
-    if (parsedPage && !isAttributableOutreachEmail(clean, { websiteUrl: parsedPage.href, sourceMethod })) return;
+    if (
+      parsedPage &&
+      !isAttributableOutreachEmail(clean, {
+        websiteUrl: parsedPage.href,
+        organizationName,
+        sourceMethod,
+      })
+    ) {
+      return;
+    }
     const nextScore = scoreCandidateEmail(clean, { pageHost, sourceMethod });
     const prev = candidateScores.get(clean);
     if (!prev || nextScore > prev.score) {
@@ -996,9 +1681,9 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
     }
   };
 
-  // 1. mailto: links
-  const decodedHtml = decodeBasicHtmlEntities(html);
-  const mailtoRe = /href\s*=\s*["']\s*mailto:([^"'\s>?#]+)/gi;
+  // 1. mailto: links (including JSON-escaped mailto hrefs inside SPA payloads)
+  const decodedHtml = decodeJsonEscapedText(decodeBasicHtmlEntities(html));
+  const mailtoRe = /mailto:([^"'\s>?#\\]{5,160})/gi;
   let m;
   while ((m = mailtoRe.exec(decodedHtml)) !== null) {
     try {
@@ -1020,39 +1705,61 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
     if (decoded) recordCandidate(decoded, 'cfemail');
   }
 
-  // 3. JSON-LD Schema.org email / telephone / address / sameAs social URLs
+  // 3. JSON-LD Schema.org + SPA `__NEXT_DATA__` / inline `<script>` JSON blobs
   let jsonLdPhone = null;
   let jsonLdCity = null;
   let jsonLdState = null;
   let facebookUrl = null;
   let instagramUrl = null;
-  const ldRe = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  while ((m = ldRe.exec(html)) !== null) {
-    const block = String(m[1] || '').trim();
-    if (!block || block.length > 80_000) continue;
-    const ldEmailRe = /"email"\s*:\s*"([^"]{5,160})"/gi;
+  const scriptBlockRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let scriptCount = 0;
+  while ((m = scriptBlockRe.exec(html)) !== null && scriptCount < 40) {
+    scriptCount += 1;
+    const attrs = String(m[1] || '');
+    const rawBlock = String(m[2] || '').trim();
+    if (!rawBlock || rawBlock.length > 150_000) continue;
+    const isJsonLd = /application\/ld\+json/i.test(attrs);
+    const block = decodeJsonEscapedText(decodeBasicHtmlEntities(rawBlock));
+
+    const explicitJsonEmailRe =
+      /"(?:email|contactEmail|contact_email|pokerEmail|tournamentEmail|infoEmail|supportEmail|businessEmail|organizerEmail)"\s*:\s*"([^"\s]{5,160})"/gi;
     let em;
-    while ((em = ldEmailRe.exec(block)) !== null) {
-      recordCandidate(em[1], 'jsonld');
+    while ((em = explicitJsonEmailRe.exec(block)) !== null) {
+      recordCandidate(em[1], isJsonLd ? 'jsonld' : 'json_script');
     }
-    if (!jsonLdPhone) {
-      const telMatch = /"telephone"\s*:\s*"([^"]{7,32})"/i.exec(block);
-      if (telMatch) jsonLdPhone = normalizePhoneE164(telMatch[1]);
+
+    if (!isJsonLd && parsedPage) {
+      const quotedEmailRe =
+        /"([a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{3,120}\.[a-zA-Z]{2,10})"/g;
+      let qm;
+      let qCount = 0;
+      while ((qm = quotedEmailRe.exec(block)) !== null && qCount < 30) {
+        qCount += 1;
+        recordCandidate(qm[1], 'json_script');
+      }
     }
-    if (!jsonLdCity) {
-      const cityMatch = /"addressLocality"\s*:\s*"([^"]{2,60})"/i.exec(block);
-      if (cityMatch) jsonLdCity = cityMatch[1].trim();
-    }
-    if (!jsonLdState) {
-      const regionMatch = /"addressRegion"\s*:\s*"([^"]{2,32})"/i.exec(block);
-      if (regionMatch) jsonLdState = normalizeUsStateCode(regionMatch[1]);
-    }
-    const ldSocialRe = /"https?:\/\/(?:www\.|m\.)?(?:facebook\.com|fb\.com|instagram\.com)\/[^"\s]{2,180}"/gi;
-    let sm;
-    while ((sm = ldSocialRe.exec(block)) !== null) {
-      const rawSoc = sm[0].slice(1, -1);
-      if (!facebookUrl) facebookUrl = normalizePublicFacebookUrl(rawSoc);
-      if (!instagramUrl) instagramUrl = normalizePublicInstagramUrl(rawSoc);
+
+    if (isJsonLd || /__NEXT_DATA__|application\/json/i.test(attrs)) {
+      if (!jsonLdPhone) {
+        const telMatch = /"(?:telephone|phone|contactPhone)"\s*:\s*"([^"]{7,32})"/i.exec(block);
+        if (telMatch) jsonLdPhone = normalizePhoneE164(telMatch[1]);
+      }
+      if (!jsonLdCity) {
+        const cityMatch = /"addressLocality"\s*:\s*"([^"]{2,60})"/i.exec(block);
+        if (cityMatch) jsonLdCity = cityMatch[1].trim();
+      }
+      if (!jsonLdState) {
+        const regionMatch = /"addressRegion"\s*:\s*"([^"]{2,32})"/i.exec(block);
+        if (regionMatch) jsonLdState = normalizeUsStateCode(regionMatch[1]);
+      }
+      const ldSocialRe =
+        /"https?:\/\/(?:www\.|m\.)?(?:facebook\.com|fb\.com|instagram\.com)\/[^"\s]{2,180}"/gi;
+      let sm;
+      while ((sm = ldSocialRe.exec(block)) !== null) {
+        const rawSoc = sm[0].slice(1, -1);
+        if (!facebookUrl) facebookUrl = normalizePublicFacebookUrl(rawSoc);
+        if (!instagramUrl) instagramUrl = normalizePublicInstagramUrl(rawSoc);
+      }
     }
   }
 
@@ -1063,7 +1770,9 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
     .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
 
-  const strippedText = decodeBasicHtmlEntities(htmlNoScriptsOrComments.replace(/<[^>]+>/g, ' '))
+  const strippedText = decodeJsonEscapedText(
+    decodeBasicHtmlEntities(htmlNoScriptsOrComments.replace(/<[^>]+>/g, ' '))
+  )
     .replace(
       /\b([a-z0-9._%+-]{1,48})\s*(?:\[at\]|\(at\))\s*([a-z0-9.-]{2,80})\s*(?:\[dot\]|\(dot\)|\.)\s*([a-z]{2,10})\b/gi,
       '$1@$2.$3'
@@ -1099,14 +1808,16 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
   const city = jsonLdCity || geo?.city || null;
   const state = jsonLdState || geo?.state || null;
 
-  // 5. Discover social links, same-host `/contact` subpages, AND external organizer links
-  const contactSubpages = [];
+  // 5. Discover social links, same-host subpages, tournament/structure `.pdf` links, AND external organizer links
+  const rawSubpages = [];
+  const rawPdfUrls = [];
   const outboundOrgUrls = [];
   const seenSub = new Set();
+  const seenPdf = new Set();
   const seenExt = new Set();
   const linkRe = /<a\b[^>]*?\bhref\s*=\s*["']([^"'#\s]{2,400})["']/gi;
   let linkCount = 0;
-  while ((m = linkRe.exec(html)) !== null && linkCount < 180) {
+  while ((m = linkRe.exec(html)) !== null && linkCount < 220) {
     linkCount += 1;
     const rawHref = decodeBasicHtmlEntities(m[1]).trim();
     if (!rawHref || /^(?:mailto:|tel:|javascript:|data:)/i.test(rawHref)) continue;
@@ -1118,31 +1829,49 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
     }
 
     const targetHost = resolved.hostname.toLowerCase();
-    if (!facebookUrl && (targetHost === 'facebook.com' || targetHost.endsWith('.facebook.com') || targetHost === 'fb.com')) {
+    if (
+      !facebookUrl &&
+      (targetHost === 'facebook.com' ||
+        targetHost.endsWith('.facebook.com') ||
+        targetHost === 'fb.com')
+    ) {
       facebookUrl = normalizePublicFacebookUrl(resolved);
       continue;
     }
-    if (!instagramUrl && (targetHost === 'instagram.com' || targetHost.endsWith('.instagram.com'))) {
+    if (
+      !instagramUrl &&
+      (targetHost === 'instagram.com' || targetHost.endsWith('.instagram.com'))
+    ) {
       instagramUrl = normalizePublicInstagramUrl(resolved);
       continue;
     }
 
     if (!isSafePublicCrawlUrl(resolved.href)) continue;
-    if (ASSET_EXTENSION_RE.test(resolved.pathname)) continue;
 
-    if (
+    const isSameOrgDomain =
       parsedPage &&
       (targetHost === pageHost ||
-        registrableDomainApprox(targetHost) === registrableDomainApprox(pageHost))
-    ) {
+        registrableDomainApprox(targetHost) === registrableDomainApprox(pageHost));
+
+    if (isSameOrgDomain && TOURNAMENT_PDF_LINK_RE.test(resolved.pathname)) {
+      if (!seenPdf.has(resolved.href) && rawPdfUrls.length < 6) {
+        seenPdf.add(resolved.href);
+        rawPdfUrls.push(resolved.href);
+      }
+      continue;
+    }
+
+    if (ASSET_EXTENSION_RE.test(resolved.pathname)) continue;
+
+    if (isSameOrgDomain) {
       if (
         resolved.href !== parsedPage.href &&
         CONTACT_SUBPAGE_PATH_RE.test(resolved.pathname) &&
         !seenSub.has(resolved.href) &&
-        contactSubpages.length < 3
+        rawSubpages.length < 10
       ) {
         seenSub.add(resolved.href);
-        contactSubpages.push(resolved.href);
+        rawSubpages.push(resolved.href);
       }
     } else if (
       !hostMatchesDomainList(targetHost, NEWS_AND_AGGREGATOR_DOMAINS) &&
@@ -1155,6 +1884,33 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
       outboundOrgUrls.push(resolved.href);
     }
   }
+
+  const subpagePriority = (u) => {
+    try {
+      const p = new URL(u).pathname.toLowerCase();
+      if (/\/contact(?:[-_]us)?(?:\/|\.html?|$)/.test(p)) return 0;
+      if (/\/(?:poker(?:[-_]room)?|tournaments?)(?:\/|\.html?|$)/.test(p)) return 1;
+      if (/\/(?:about(?:[-_]us)?|memberships?|private[-_]events?|events?)(?:\/|\.html?|$)/.test(p))
+        return 2;
+      if (/\/(?:careers?|jobs?)(?:\/|\.html?|$)/.test(p)) return 3;
+      if (/\/(?:privacy(?:[-_]policy)?|terms)(?:\/|\.html?|$)/.test(p)) return 4;
+      return 5;
+    } catch {
+      return 6;
+    }
+  };
+
+  const contactSubpages = [...rawSubpages]
+    .sort((a, b) => subpagePriority(a) - subpagePriority(b))
+    .slice(0, 6);
+
+  const pdfUrls = [...rawPdfUrls]
+    .sort((a, b) => {
+      const aHint = TOURNAMENT_PDF_HINT_RE.test(a) ? 0 : 1;
+      const bHint = TOURNAMENT_PDF_HINT_RE.test(b) ? 0 : 1;
+      return aHint - bHint;
+    })
+    .slice(0, 4);
 
   let contactFormUrl = null;
   if (
@@ -1178,7 +1934,379 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '') {
     instagramUrl,
     contactFormUrl,
     contactSubpages,
+    pdfUrls,
     outboundOrgUrls,
+  };
+}
+
+const MAX_PDF_SCAN_BYTES = 524_288;
+
+function makePdfEmailArrayResult(emails, { ok = true, error = null } = {}) {
+  const arr = [...emails];
+  Object.defineProperties(arr, {
+    emails: { value: arr, enumerable: false },
+    primaryEmail: { value: arr[0] || null, enumerable: false },
+    ok: { value: Boolean(ok), enumerable: false },
+    error: { value: error, enumerable: false },
+  });
+  return arr;
+}
+
+function extractTextCandidatesFromPdfBytes(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) return '';
+  const capped = bytes.length > MAX_PDF_SCAN_BYTES ? bytes.subarray(0, MAX_PDF_SCAN_BYTES) : bytes;
+  const chunks = [];
+
+  const scanByteBuffer = (buf) => {
+    // 1. Printable ASCII pass
+    let ascii = '';
+    for (let i = 0; i < buf.length; i += 1) {
+      const b = buf[i];
+      ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : ' ';
+    }
+    // Unescape PDF URI `#40` -> `@`, parenthesized escapes, and join PDF `TJ` kerning runs `[(p) -15 (oker@club.com)]`
+    const normalizedAscii = decodeJsonEscapedText(decodeBasicHtmlEntities(ascii))
+      .replace(/#40/g, '@')
+      .replace(/#2[eE]/g, '.')
+      .replace(/\\([()])/g, '$1')
+      .replace(/\)\s*-?\d+(?:\.\d+)?\s*\(/g, '')
+      .replace(/\)\s*\(/g, '');
+    chunks.push(normalizedAscii);
+
+    // 2. UTF-16 null-byte stripped pass (handles UTF-16BE and UTF-16LE embedded strings)
+    let utf16Stripped = '';
+    for (let i = 0; i < buf.length; i += 1) {
+      const b = buf[i];
+      if (b === 0) continue;
+      utf16Stripped += b >= 32 && b <= 126 ? String.fromCharCode(b) : ' ';
+    }
+    chunks.push(decodeJsonEscapedText(decodeBasicHtmlEntities(utf16Stripped)));
+  };
+
+  scanByteBuffer(capped);
+
+  // 3. Bounded FlateDecode stream decompression for compressed structure/schedule PDFs
+  try {
+    const latin1 = Buffer.from(capped).toString('latin1');
+    const streamRe = /stream\r?\n([\s\S]{8,262144}?)\r?\nendstream/g;
+    let sm;
+    let decompressedCount = 0;
+    while ((sm = streamRe.exec(latin1)) !== null && decompressedCount < 4) {
+      const rawChunk = Buffer.from(sm[1], 'latin1');
+      let inflated = null;
+      for (const fn of [inflateSync, unzipSync, inflateRawSync]) {
+        try {
+          inflated = fn(rawChunk, { maxOutputLength: 262_144 });
+          if (inflated && inflated.length > 0) break;
+        } catch {
+          /* not a valid zlib/deflate stream */
+        }
+      }
+      if (inflated && inflated.length > 0) {
+        decompressedCount += 1;
+        scanByteBuffer(
+          new Uint8Array(inflated.buffer, inflated.byteOffset, inflated.byteLength)
+        );
+      }
+    }
+  } catch {
+    /* non-fatal stream scan */
+  }
+
+  return chunks.join(' ');
+}
+
+/**
+ * Fetches up to the first `524288` bytes (512 KB) of a public tournament/schedule
+ * `.pdf` URL, scans printable ASCII, UTF-16-stripped, and bounded Flate streams
+ * for email tokens, and returns ONLY emails passing `isAttributableOutreachEmail`
+ * with `sourceMethod: 'pdf_structure'`.
+ */
+export async function extractAttributableEmailsFromPdfUrl(
+  pdfUrl,
+  {
+    websiteUrl = '',
+    organizationName = '',
+    fetchImpl = globalThis.fetch,
+    timeoutMs = 3500,
+  } = {}
+) {
+  if (typeof fetchImpl !== 'function' || !isSafePublicCrawlUrl(pdfUrl)) {
+    return makePdfEmailArrayResult([], { ok: false, error: 'unsafe_or_invalid_pdf_url' });
+  }
+
+  const effectiveWebsiteUrl =
+    websiteUrl && isSafePublicCrawlUrl(websiteUrl) && !isNewsOrAggregatorUrl(websiteUrl)
+      ? websiteUrl
+      : !isNewsOrAggregatorUrl(pdfUrl)
+        ? pdfUrl
+        : '';
+  if (!effectiveWebsiteUrl) {
+    return makePdfEmailArrayResult([], { ok: false, error: 'missing_attributable_website_url' });
+  }
+
+  let currentUrl = String(pdfUrl).trim();
+  let pdfBytes = null;
+
+  for (let hop = 0; hop <= 3; hop += 1) {
+    if (!isSafePublicCrawlUrl(currentUrl)) {
+      return makePdfEmailArrayResult([], { ok: false, error: 'blocked_redirect_host' });
+    }
+    let resp;
+    try {
+      resp = await fetchImpl(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          Accept: 'application/pdf,application/octet-stream,*/*;q=0.8',
+          Range: `bytes=0-${MAX_PDF_SCAN_BYTES - 1}`,
+          'User-Agent': CRAWLER_USER_AGENT,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      return makePdfEmailArrayResult([], {
+        ok: false,
+        error: String(err?.name || err?.message || 'pdf_fetch_failed').slice(0, 80),
+      });
+    }
+
+    const status = Number(resp?.status || 0);
+    if (status >= 300 && status < 400) {
+      const loc = resp?.headers?.get?.('location') || '';
+      if (!loc) return makePdfEmailArrayResult([], { ok: false, error: 'empty_redirect' });
+      try {
+        currentUrl = new URL(loc, currentUrl).href;
+      } catch {
+        return makePdfEmailArrayResult([], { ok: false, error: 'bad_redirect_url' });
+      }
+      continue;
+    }
+
+    if (!resp?.ok && status !== 206) {
+      return makePdfEmailArrayResult([], { ok: false, error: `http_${status}` });
+    }
+
+    try {
+      if (resp?.body && typeof resp.body.getReader === 'function') {
+        const reader = resp.body.getReader();
+        const parts = [];
+        let total = 0;
+        while (total < MAX_PDF_SCAN_BYTES) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+          const remaining = MAX_PDF_SCAN_BYTES - total;
+          parts.push(chunk.length > remaining ? chunk.subarray(0, remaining) : chunk);
+          total += Math.min(chunk.length, remaining);
+          if (total >= MAX_PDF_SCAN_BYTES) {
+            await Promise.resolve(reader.cancel()).catch(() => null);
+            break;
+          }
+        }
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const p of parts) {
+          merged.set(p, offset);
+          offset += p.length;
+        }
+        pdfBytes = merged;
+      } else if (typeof resp.arrayBuffer === 'function') {
+        const ab = await resp.arrayBuffer();
+        const u8 = new Uint8Array(ab);
+        pdfBytes = u8.length > MAX_PDF_SCAN_BYTES ? u8.subarray(0, MAX_PDF_SCAN_BYTES) : u8;
+      } else if (typeof resp.text === 'function') {
+        const txt = await resp.text();
+        pdfBytes = new Uint8Array(Buffer.from(String(txt || '').slice(0, MAX_PDF_SCAN_BYTES), 'latin1'));
+      }
+    } catch {
+      return makePdfEmailArrayResult([], { ok: false, error: 'pdf_body_read_failed' });
+    }
+    break;
+  }
+
+  if (!pdfBytes || pdfBytes.length === 0) {
+    return makePdfEmailArrayResult([], { ok: false, error: 'empty_pdf_body' });
+  }
+
+  let siteHost = '';
+  try {
+    siteHost = new URL(effectiveWebsiteUrl).hostname.toLowerCase();
+  } catch {
+    siteHost = '';
+  }
+
+  const combinedText = extractTextCandidatesFromPdfBytes(pdfBytes);
+  const emailRe = /\b([a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{3,120}\.[a-zA-Z]{2,10})\b/g;
+  const scored = new Map();
+  let em;
+  let matchCount = 0;
+  while ((em = emailRe.exec(combinedText)) !== null && matchCount < 80) {
+    matchCount += 1;
+    const clean = em[1].trim().toLowerCase();
+    if (
+      !isAttributableOutreachEmail(clean, {
+        websiteUrl: effectiveWebsiteUrl,
+        organizationName,
+        sourceMethod: 'pdf_structure',
+      })
+    ) {
+      continue;
+    }
+    const score = scoreCandidateEmail(clean, { pageHost: siteHost, sourceMethod: 'pdf_structure' });
+    const prev = scored.get(clean);
+    if (!prev || score > prev.score) {
+      scored.set(clean, { email: clean, score });
+    }
+  }
+
+  const ranked = [...scored.values()].sort((a, b) => b.score - a.score).map((x) => x.email);
+  return makePdfEmailArrayResult(ranked, { ok: true });
+}
+
+/**
+ * Secondary Public Facebook Page Contact Rescue (`#6`).
+ * When a venue's primary website crawl yields `0` attributable emails and a
+ * `facebook.com/<slug>` URL is known, performs a bounded public fetch, decodes
+ * HTML entities & JSON `\u0040` escapes, and rescues ONLY emails passing
+ * `isAttributableOutreachEmail(..., { websiteUrl: venueWebsiteUrl, organizationName: venueName, sourceMethod: 'facebook_page_rescue' })`.
+ */
+export async function rescueVenueContactFromPublicFacebookPage(
+  facebookUrl,
+  {
+    venueWebsiteUrl = '',
+    venueName = '',
+    fetchImpl = globalThis.fetch,
+    timeoutMs = 3000,
+  } = {}
+) {
+  const normalizedFbUrl = normalizePublicFacebookUrl(facebookUrl);
+  if (!normalizedFbUrl || !isSafePublicCrawlUrl(normalizedFbUrl)) {
+    return {
+      ok: false,
+      facebookUrl: null,
+      finalUrl: null,
+      emails: [],
+      primaryEmail: null,
+      email: null,
+      alternateEmails: [],
+      sourceMethod: 'facebook_page_rescue',
+      error: 'invalid_facebook_page_url',
+    };
+  }
+
+  let venueHost = '';
+  try {
+    const parsedVenue = new URL(String(venueWebsiteUrl || '').trim());
+    if (
+      !isSafePublicCrawlUrl(parsedVenue.href) ||
+      isNewsOrAggregatorUrl(parsedVenue.href)
+    ) {
+      return {
+        ok: false,
+        facebookUrl: normalizedFbUrl,
+        finalUrl: null,
+        emails: [],
+        primaryEmail: null,
+        email: null,
+        alternateEmails: [],
+        sourceMethod: 'facebook_page_rescue',
+        error: 'missing_valid_venue_website_url',
+      };
+    }
+    venueHost = parsedVenue.hostname.toLowerCase();
+  } catch {
+    return {
+      ok: false,
+      facebookUrl: normalizedFbUrl,
+      finalUrl: null,
+      emails: [],
+      primaryEmail: null,
+      email: null,
+      alternateEmails: [],
+      sourceMethod: 'facebook_page_rescue',
+      error: 'missing_valid_venue_website_url',
+    };
+  }
+
+  const res = await fetchPublicOrgWebsiteSafe(normalizedFbUrl, { fetchImpl, timeoutMs });
+  if (!res.ok || !res.html) {
+    return {
+      ok: false,
+      facebookUrl: normalizedFbUrl,
+      finalUrl: res.finalUrl || normalizedFbUrl,
+      emails: [],
+      primaryEmail: null,
+      email: null,
+      alternateEmails: [],
+      sourceMethod: 'facebook_page_rescue',
+      error: res.error || 'facebook_fetch_failed',
+    };
+  }
+
+  const decoded = decodeJsonEscapedText(decodeBasicHtmlEntities(res.html));
+  const scored = new Map();
+  const consider = (rawCandidate) => {
+    let clean = String(rawCandidate || '')
+      .trim()
+      .replace(/^mailto:/i, '')
+      .split(/[?#]/)[0]
+      .replace(/^[<('"[\s]+|[>)'"\],\s.;:]+$/g, '')
+      .toLowerCase();
+    try {
+      clean = decodeURIComponent(clean).trim().toLowerCase();
+    } catch {
+      /* keep raw */
+    }
+    if (
+      !isAttributableOutreachEmail(clean, {
+        websiteUrl: venueWebsiteUrl,
+        organizationName: venueName,
+        sourceMethod: 'facebook_page_rescue',
+      })
+    ) {
+      return;
+    }
+    const score = scoreCandidateEmail(clean, {
+      pageHost: venueHost,
+      sourceMethod: 'facebook_page_rescue',
+    });
+    const prev = scored.get(clean);
+    if (!prev || score > prev.score) {
+      scored.set(clean, { email: clean, score });
+    }
+  };
+
+  const cfRe = /data-cfemail\s*=\s*["']([0-9a-fA-F]{10,200})["']/gi;
+  let cm;
+  while ((cm = cfRe.exec(res.html)) !== null) {
+    const cfEmail = decodeCloudflareEmailHex(cm[1]);
+    if (cfEmail) consider(cfEmail);
+  }
+
+  const mailtoRe = /mailto:([^"'\s>?#\\]{5,160})/gi;
+  while ((cm = mailtoRe.exec(decoded)) !== null) {
+    consider(cm[1]);
+  }
+
+  const tokenRe = /\b([a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{3,120}\.[a-zA-Z]{2,10})\b/g;
+  let count = 0;
+  while ((cm = tokenRe.exec(decoded)) !== null && count < 80) {
+    count += 1;
+    consider(cm[1]);
+  }
+
+  const emails = [...scored.values()].sort((a, b) => b.score - a.score).map((x) => x.email);
+  return {
+    ok: true,
+    facebookUrl: normalizedFbUrl,
+    finalUrl: res.finalUrl || normalizedFbUrl,
+    emails,
+    primaryEmail: emails[0] || null,
+    email: emails[0] || null,
+    alternateEmails: emails.slice(1, 5),
+    sourceMethod: 'facebook_page_rescue',
+    error: null,
   };
 }
 
@@ -1267,7 +2395,10 @@ export async function fetchPublicOrgWebsiteSafe(
   return { ok: false, status: 310, finalUrl: currentUrl, html: '', error: 'too_many_redirects' };
 }
 
-async function filterEmailsByMxValidity(scoredCandidates, { dnsResolver = null, fetchImpl = globalThis.fetch } = {}) {
+async function filterEmailsByMxValidity(
+  scoredCandidates,
+  { dnsResolver = null, fetchImpl = globalThis.fetch, adm = null } = {}
+) {
   const topCandidates = [...scoredCandidates]
     .sort((a, b) => b.score - a.score)
     .slice(0, 6);
@@ -1284,7 +2415,7 @@ async function filterEmailsByMxValidity(scoredCandidates, { dnsResolver = null, 
   ];
   await Promise.all(
     uniqueDomains.map(async (domain) => {
-      const check = await verifyEmailDomainMxRecords(domain, { dnsResolver });
+      const check = await verifyEmailDomainMxRecords(domain, { dnsResolver, adm });
       domainChecks.set(domain, check);
     })
   );
@@ -1297,16 +2428,19 @@ async function filterEmailsByMxValidity(scoredCandidates, { dnsResolver = null, 
 }
 
 /**
- * Crawls an organization website (homepage + up to 2 `/contact` or `/poker`
- * subpages when needed), ranks role inboxes (`poker@`/`info@` > `marketing@`),
- * verifies MX records (`verifyEmailDomainMxRecords`), and returns primary +
- * alternate emails alongside multi-channel social/form/phone contacts.
+ * Crawls an organization website (homepage + bounded `/contact`, `/about`,
+ * `/poker`, `/tournaments`, `/privacy-policy` subpages and up to 2 discovered
+ * tournament/structure `.pdf` sheets when needed), ranks role inboxes
+ * (`poker@`/`info@` > `marketing@`), verifies MX records (`verifyEmailDomainMxRecords`),
+ * and returns primary + alternate emails alongside multi-channel contacts.
  */
 export async function crawlWebsiteForVerifiedContacts(
   rawUrl,
   {
     fetchImpl = globalThis.fetch,
     dnsResolver = null,
+    adm = null,
+    organizationName = '',
     timeoutMs = 3000,
     followContactPages = true,
   } = {}
@@ -1315,6 +2449,8 @@ export async function crawlWebsiteForVerifiedContacts(
   if (!home.ok || !home.html) {
     return {
       ok: false,
+      httpStatus: home.status || 0,
+      homepageHtml: '',
       finalUrl: home.finalUrl || rawUrl,
       primaryEmail: null,
       primaryEmailMethod: null,
@@ -1328,12 +2464,14 @@ export async function crawlWebsiteForVerifiedContacts(
       instagramUrl: null,
       contactFormUrl: null,
       contactSubpages: [],
+      pdfUrls: [],
       outboundOrgUrls: [],
       error: home.error || 'homepage_unreachable',
     };
   }
 
-  const firstPass = extractContactsFromOrgHtml(home.html, home.finalUrl || rawUrl);
+  const effectiveSiteUrl = home.finalUrl || rawUrl;
+  const firstPass = extractContactsFromOrgHtml(home.html, effectiveSiteUrl, { organizationName });
   const candidateMap = new Map();
   for (const item of firstPass.scoredCandidates || []) {
     candidateMap.set(item.email, item);
@@ -1342,6 +2480,7 @@ export async function crawlWebsiteForVerifiedContacts(
   let validHomeCandidates = await filterEmailsByMxValidity([...candidateMap.values()], {
     dnsResolver,
     fetchImpl,
+    adm,
   });
 
   const bestHomeIsPenalizedPr =
@@ -1357,23 +2496,32 @@ export async function crawlWebsiteForVerifiedContacts(
   let facebookUrl = firstPass.facebookUrl;
   let instagramUrl = firstPass.instagramUrl;
   let contactFormUrl = firstPass.contactFormUrl;
+  const discoveredPdfs = [...(firstPass.pdfUrls || [])];
   const outboundOrgUrls = [...firstPass.outboundOrgUrls];
 
   if (shouldProbeSubpages) {
     const subTargets = [...firstPass.contactSubpages];
-    if (subTargets.length === 0 && home.finalUrl && !isNewsOrAggregatorUrl(home.finalUrl)) {
+    if (subTargets.length === 0 && effectiveSiteUrl && !isNewsOrAggregatorUrl(effectiveSiteUrl)) {
       try {
-        const u = new URL(home.finalUrl);
-        subTargets.push(new URL('/contact', u.origin).href);
+        const u = new URL(effectiveSiteUrl);
+        for (const fallbackPath of FALLBACK_SUBPAGE_PROBE_PATHS.slice(0, 5)) {
+          const candidateHref = new URL(fallbackPath, u.origin).href;
+          if (candidateHref !== u.href && !subTargets.includes(candidateHref)) {
+            subTargets.push(candidateHref);
+          }
+          if (subTargets.length >= 3) break;
+        }
       } catch {
         /* ignore */
       }
     }
 
-    for (const subUrl of subTargets.slice(0, 2)) {
-      const subRes = await fetchPublicOrgWebsiteSafe(subUrl, { fetchImpl, timeoutMs: 2600 });
+    for (const subUrl of subTargets.slice(0, 3)) {
+      const subRes = await fetchPublicOrgWebsiteSafe(subUrl, { fetchImpl, timeoutMs: 2500 });
       if (!subRes.ok || !subRes.html) continue;
-      const subExtracted = extractContactsFromOrgHtml(subRes.html, subRes.finalUrl || subUrl);
+      const subExtracted = extractContactsFromOrgHtml(subRes.html, subRes.finalUrl || subUrl, {
+        organizationName,
+      });
       for (const item of subExtracted.scoredCandidates || []) {
         const prev = candidateMap.get(item.email);
         if (!prev || item.score > prev.score) {
@@ -1388,17 +2536,63 @@ export async function crawlWebsiteForVerifiedContacts(
       if (subExtracted.contactFormUrl) {
         contactFormUrl = subExtracted.contactFormUrl;
       }
+      for (const pdf of subExtracted.pdfUrls || []) {
+        if (!discoveredPdfs.includes(pdf) && discoveredPdfs.length < 4) {
+          discoveredPdfs.push(pdf);
+        }
+      }
       for (const ext of subExtracted.outboundOrgUrls) {
         if (!outboundOrgUrls.includes(ext) && outboundOrgUrls.length < 6) {
           outboundOrgUrls.push(ext);
         }
       }
+      const hasStrongCandidate = [...candidateMap.values()].some(
+        (c) => !isPenalizedMarketingOrPrEmail(c.email)
+      );
+      if (hasStrongCandidate) break;
     }
 
     validHomeCandidates = await filterEmailsByMxValidity([...candidateMap.values()], {
       dnsResolver,
       fetchImpl,
+      adm,
     });
+  }
+
+  // Fallback to up to 2 discovered same-site tournament/structure `.pdf` sheets
+  if (followContactPages && validHomeCandidates.length === 0 && discoveredPdfs.length > 0) {
+    let siteHost = '';
+    try {
+      siteHost = new URL(effectiveSiteUrl).hostname.toLowerCase();
+    } catch {
+      siteHost = '';
+    }
+    for (const pdfUrl of discoveredPdfs.slice(0, 2)) {
+      const pdfEmails = await extractAttributableEmailsFromPdfUrl(pdfUrl, {
+        websiteUrl: effectiveSiteUrl,
+        organizationName,
+        fetchImpl,
+        timeoutMs: 2800,
+      });
+      for (const email of pdfEmails) {
+        const score = scoreCandidateEmail(email, {
+          pageHost: siteHost,
+          sourceMethod: 'pdf_structure',
+        });
+        const prev = candidateMap.get(email);
+        if (!prev || score > prev.score) {
+          candidateMap.set(email, { email, score, sourceMethod: 'pdf_structure' });
+        }
+      }
+      if (candidateMap.size > 0) break;
+    }
+    if (candidateMap.size > 0) {
+      validHomeCandidates = await filterEmailsByMxValidity([...candidateMap.values()], {
+        dnsResolver,
+        fetchImpl,
+        adm,
+      });
+    }
   }
 
   const allEligibleEmails = [...candidateMap.values()]
@@ -1410,7 +2604,9 @@ export async function crawlWebsiteForVerifiedContacts(
 
   return {
     ok: true,
-    finalUrl: home.finalUrl || rawUrl,
+    httpStatus: home.status || 200,
+    homepageHtml: home.html,
+    finalUrl: effectiveSiteUrl,
     emails: validEmails,
     allEligibleEmails,
     primaryEmail: primaryCandidate?.email || null,
@@ -1424,6 +2620,7 @@ export async function crawlWebsiteForVerifiedContacts(
     instagramUrl,
     contactFormUrl,
     contactSubpages: firstPass.contactSubpages,
+    pdfUrls: discoveredPdfs,
     outboundOrgUrls,
     error: null,
   };
@@ -1582,10 +2779,23 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     online_players: 'online_player',
   };
   const dbRoleType = toDbGrowthRoleType(roleByVertical[dbVertical] || 'host', dbVertical);
-  const cleanOrg = String(organizationName || prospectName || 'Poker Organizer').trim().slice(0, 140);
-  const cleanName = String(prospectName || cleanOrg).trim().slice(0, 120);
+  const { homepageHtml: transientHtml = '', ...persistedExtraMetadata } =
+    extraMetadata && typeof extraMetadata === 'object' ? extraMetadata : {};
+  const resolvedTrueOrg = resolveTrueOrganizationNameFromHtml(
+    transientHtml,
+    organizationName || prospectName || '',
+    websiteUrl || sourceUrl || ''
+  );
+  const cleanOrg = String(resolvedTrueOrg || 'Poker Organizer').trim().slice(0, 140);
+  const rawProspectCandidate = String(prospectName || '').trim();
+  const cleanName = (
+    rawProspectCandidate && !isAggregatorPublisherOrgName(rawProspectCandidate)
+      ? rawProspectCandidate
+      : cleanOrg
+  ).slice(0, 120);
   const cleanCity = city ? String(city).trim().slice(0, 80) : null;
   const cleanState = normalizeUsStateCode(state);
+  const prospectTimezone = resolveProspectTimezoneFromState(cleanState);
   const contactKey = `email:${cleanEmail}`;
 
   const normalizedVenueId =
@@ -1661,7 +2871,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
               ? { matchedVenueId: String(normalizedVenueId), matchedVenueName: cleanOrg }
               : {}),
             ...(normalizedSeriesId !== null ? { matchedSeriesId: String(normalizedSeriesId) } : {}),
-            ...extraMetadata,
+            ...persistedExtraMetadata,
           },
           updated_at: nowIso,
         })
@@ -1712,6 +2922,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
         captured_lead_id: capturedLeadId,
         city: cleanCity,
         state: cleanState,
+        prospect_timezone: prospectTimezone,
         prebuilt_asset_url: prebuiltAssetUrl,
         demo_url: demoUrl,
         outreach_status: 'queued',
@@ -1724,7 +2935,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           venueSlug: venueSlug || null,
           ...(contactFormUrl ? { contactFormUrl: sanitizeHttpUrl(contactFormUrl, 500) } : {}),
           ...(socialLinks && typeof socialLinks === 'object' ? { socialLinks } : {}),
-          ...extraMetadata,
+          ...persistedExtraMetadata,
         },
         updated_at: nowIso,
       },
@@ -1756,6 +2967,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     email: cleanEmail,
     alternateEmails: cleanAlternates,
     recipientDomain,
+    prospectTimezone,
     seriesId: normalizedSeriesId,
     vertical: dbVertical,
     organizationName: cleanOrg,
@@ -2140,11 +3352,165 @@ async function upsertPhoneOnlyVenueCapturedLead(
   }
 }
 
+async function safeUpdateTableWithPhase14Fallback(supabase, tableName, matchCol, matchVal, patch) {
+  try {
+    const { error } = await supabase
+      .from(tableName)
+      .update(patch)
+      .eq(matchCol, matchVal)
+      .select('id');
+    if (
+      error &&
+      (patch.outreach_extractor_version !== undefined ||
+        patch.website_health_status !== undefined)
+    ) {
+      const fallbackPatch = { ...patch };
+      delete fallbackPatch.outreach_extractor_version;
+      delete fallbackPatch.website_health_status;
+      if (Object.keys(fallbackPatch).length > 0) {
+        await supabase.from(tableName).update(fallbackPatch).eq(matchCol, matchVal).select('id');
+      }
+    }
+  } catch {
+    /* non-fatal update */
+  }
+}
+
+function normalizeNonBlockedCrawlCandidateUrl(rawCandidate) {
+  if (typeof rawCandidate !== 'string' || rawCandidate.trim().length < 5) return null;
+  let url = rawCandidate.trim();
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  if (!isSafePublicCrawlUrl(url) || isNewsOrAggregatorUrl(url)) return null;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (
+      hostMatchesDomainList(host, DIRECTORY_AGGREGATOR_DOMAINS) ||
+      hostMatchesDomainList(host, PARKED_OR_OFF_TOPIC_HOSTS)
+    ) {
+      return null;
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+async function discoverVerifiedPokerWebsiteViaBing({
+  query,
+  entityName = '',
+  excludeUrl = '',
+  fetchImpl = globalThis.fetch,
+}) {
+  if (typeof fetchImpl !== 'function' || !query) return null;
+  let excludeRoot = '';
+  try {
+    excludeRoot = excludeUrl
+      ? registrableDomainApprox(new URL(String(excludeUrl).trim()).hostname)
+      : '';
+  } catch {
+    excludeRoot = '';
+  }
+
+  const tokens = extractDistinctiveVenueTokens(entityName);
+  const rssUrl = `https://www.bing.com/search?format=rss&q=${encodeURIComponent(
+    String(query).replace(/\s+/g, ' ').trim()
+  )}`;
+
+  let candidates = [];
+  try {
+    const resp = await fetchImpl(rssUrl, {
+      headers: {
+        Accept: 'application/rss+xml,application/xml,text/xml,*/*;q=0.8',
+        'User-Agent': CRAWLER_USER_AGENT,
+      },
+      signal: AbortSignal.timeout(2800),
+    });
+    if (resp?.ok) {
+      const xml = await resp.text();
+      candidates = parseDuckDuckGoOrBingWebResults(xml, { allowEventHosts: false });
+    }
+  } catch {
+    return null;
+  }
+
+  for (const hit of candidates.slice(0, 3)) {
+    let originUrl = '';
+    let candHostFlat = '';
+    try {
+      const parsed = new URL(hit.url);
+      if (excludeRoot && registrableDomainApprox(parsed.hostname) === excludeRoot) {
+        continue;
+      }
+      if (hostMatchesDomainList(parsed.hostname, PARKED_OR_OFF_TOPIC_HOSTS)) {
+        continue;
+      }
+      originUrl = parsed.origin;
+      candHostFlat = parsed.hostname.toLowerCase().replace(/[^a-z0-9]/g, '');
+    } catch {
+      continue;
+    }
+
+    const probe = await fetchPublicOrgWebsiteSafe(hit.url, { fetchImpl, timeoutMs: 2600 });
+    if (!probe.ok || !probe.html) continue;
+
+    let finalOrigin = '';
+    let finalHostFlat = '';
+    try {
+      const finalU = new URL(probe.finalUrl || originUrl);
+      if (
+        hostMatchesDomainList(finalU.hostname, NEWS_AND_AGGREGATOR_DOMAINS) ||
+        hostMatchesDomainList(finalU.hostname, DIRECTORY_AGGREGATOR_DOMAINS) ||
+        hostMatchesDomainList(finalU.hostname, PARKED_OR_OFF_TOPIC_HOSTS) ||
+        (excludeRoot && registrableDomainApprox(finalU.hostname) === excludeRoot)
+      ) {
+        continue;
+      }
+      finalOrigin = finalU.origin;
+      finalHostFlat = finalU.hostname.toLowerCase().replace(/[^a-z0-9]/g, '');
+    } catch {
+      continue;
+    }
+
+    if (!isLikelyValidPokerVenueHomepage(probe.html, probe.finalUrl || finalOrigin, entityName)) {
+      continue;
+    }
+    const visibleText = extractVisibleTextAndMetaFromHtml(probe.html);
+    if (probe.html.trim().length > 400 && !POKER_VENUE_HOMEPAGE_SIGNAL_RE.test(visibleText)) {
+      continue;
+    }
+
+    if (tokens.length > 0) {
+      const rssTitleLower = String(hit.title || '').toLowerCase();
+      const htmlTitle = cleanXmlOrHtmlToPlainText(
+        (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(probe.html) || [])[1] || ''
+      ).toLowerCase();
+      const matchesToken = tokens.some(
+        (tok) =>
+          candHostFlat.includes(tok) ||
+          finalHostFlat.includes(tok) ||
+          rssTitleLower.includes(tok) ||
+          htmlTitle.includes(tok) ||
+          visibleText.toLowerCase().includes(tok)
+      );
+      if (!matchesToken) continue;
+    }
+
+    return {
+      originUrl: finalOrigin,
+      crawlUrl: probe.finalUrl || hit.url,
+    };
+  }
+
+  return null;
+}
+
 /**
  * PIPELINE 1: Priority-Tiered Autonomous Website Crawler for Unclaimed Active `poker_venues`.
- * Prioritizes standalone poker clubs / card rooms / social clubs (Tier 1) and charity
- * rooms (Tier 2) ahead of casinos (Tier 4), backfills `email`, `phone`, `contact_form_url`,
- * and `social_links`, captures phone/social-only clubs in CRM, and enqueues MX-verified outreach.
+ * - Auto-detects dead (`404`/`410`/DNS), parked, or off-topic websites (`isLikelyValidPokerVenueHomepage`),
+ *   stamps `website_health_status`, and self-heals via Bing RSS official-website discovery (`#3`).
+ * - Extracts contacts from SPA JSON, expanded subpages, `venue_daily_tournaments.structure_sheet_url`
+ *   `.pdf` sheets (`#2`), and secondary public Facebook pages (`#6`).
+ * - Stamps `outreach_extractor_version: 14` (`CURRENT_OUTREACH_EXTRACTOR_VERSION`).
  */
 export async function crawlUnclaimedPokerVenuesForOutreach(
   supabase,
@@ -2157,14 +3523,23 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
   } = {}
 ) {
   if (!supabase || typeof supabase.from !== 'function') {
-    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, phoneOnlyCapturedCount: 0, items: [] };
+    return {
+      scanned: 0,
+      emailsExtracted: 0,
+      queuedCount: 0,
+      phoneOnlyCapturedCount: 0,
+      healedWebsitesCount: 0,
+      facebookRescuedCount: 0,
+      pdfEmailsExtractedCount: 0,
+      items: [],
+    };
   }
 
   const safeBatch = Math.max(1, Math.min(25, Number(batchSize) || 10));
-  const { data: venues, error } = await supabase
+  let venuesResult = await supabase
     .from('poker_venues')
     .select(
-      'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source'
+      'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status'
     )
     .eq('is_active', true)
     .eq('commander_enabled', false)
@@ -2175,19 +3550,65 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
     .order('id', { ascending: true })
     .limit(Math.max(40, safeBatch * 4));
 
+  if (venuesResult?.error) {
+    venuesResult = await supabase
+      .from('poker_venues')
+      .select(
+        'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source'
+      )
+      .eq('is_active', true)
+      .eq('commander_enabled', false)
+      .eq('is_claimed', false)
+      .not('website', 'is', null)
+      .neq('id', 1996)
+      .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
+      .order('id', { ascending: true })
+      .limit(Math.max(40, safeBatch * 4));
+  }
+
+  const { data: venues, error } = venuesResult || {};
   if (error || !Array.isArray(venues)) {
-    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, phoneOnlyCapturedCount: 0, items: [] };
+    return {
+      scanned: 0,
+      emailsExtracted: 0,
+      queuedCount: 0,
+      phoneOnlyCapturedCount: 0,
+      healedWebsitesCount: 0,
+      facebookRescuedCount: 0,
+      pdfEmailsExtractedCount: 0,
+      items: [],
+    };
   }
 
   const eligibleVenues = venues
-    .filter(
-      (v) =>
-        v &&
-        v.is_suppressed !== true &&
-        typeof v.website === 'string' &&
-        v.website.trim().length > 4 &&
-        !/^zz\s+internal\s+qa/i.test(String(v.name || ''))
-    )
+    .filter((v) => {
+      if (
+        !v ||
+        v.is_suppressed === true ||
+        typeof v.website !== 'string' ||
+        v.website.trim().length <= 4 ||
+        /^zz\s+internal\s+qa/i.test(String(v.name || ''))
+      ) {
+        return false;
+      }
+      const prevVersion = Number(v.outreach_extractor_version || 0);
+      const hasSavedEmail = typeof v.email === 'string' && v.email.trim().length > 4;
+      if (
+        v.last_outreach_crawled_at &&
+        hasSavedEmail &&
+        prevVersion >= CURRENT_OUTREACH_EXTRACTOR_VERSION
+      ) {
+        return false;
+      }
+      if (
+        v.last_outreach_crawled_at &&
+        !hasSavedEmail &&
+        prevVersion >= CURRENT_OUTREACH_EXTRACTOR_VERSION
+      ) {
+        return false;
+      }
+      return true;
+    })
     .sort((a, b) => {
       const aCrawled = a.last_outreach_crawled_at ? 1 : 0;
       const bCrawled = b.last_outreach_crawled_at ? 1 : 0;
@@ -2198,10 +3619,45 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
     })
     .slice(0, safeBatch);
 
+  // Batch-load `venue_daily_tournaments.structure_sheet_url` PDFs for eligible venues
+  const structurePdfByVenueId = new Map();
+  const batchVenueIds = eligibleVenues
+    .map((v) => Number(v.id))
+    .filter((id) => Number.isFinite(id) && id > 0)
+    .slice(0, 25);
+  if (batchVenueIds.length > 0) {
+    try {
+      // in-list: bounded venue IDs capped at 25 for structure_sheet_url lookup
+      const { data: tourneyRows } = await supabase
+        .from('venue_daily_tournaments')
+        .select('venue_id, structure_sheet_url')
+        .in('venue_id', batchVenueIds)
+        .not('structure_sheet_url', 'is', null)
+        .limit(50);
+      if (Array.isArray(tourneyRows)) {
+        for (const tr of tourneyRows) {
+          const vid = Number(tr?.venue_id);
+          const sUrl = typeof tr?.structure_sheet_url === 'string' ? tr.structure_sheet_url.trim() : '';
+          if (!vid || !sUrl || !isSafePublicCrawlUrl(sUrl)) continue;
+          const list = structurePdfByVenueId.get(vid) || [];
+          if (!list.includes(sUrl) && list.length < 2) {
+            list.push(sUrl);
+            structurePdfByVenueId.set(vid, list);
+          }
+        }
+      }
+    } catch {
+      /* graceful fallback when mock DB lacks venue_daily_tournaments */
+    }
+  }
+
   let scanned = 0;
   let emailsExtracted = 0;
   let queuedCount = 0;
   let phoneOnlyCapturedCount = 0;
+  let healedWebsitesCount = 0;
+  let facebookRescuedCount = 0;
+  let pdfEmailsExtractedCount = 0;
   const items = [];
 
   for (let offset = 0; offset < eligibleVenues.length; offset += 5) {
@@ -2212,10 +3668,20 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
         if (!/^https?:\/\//i.test(rawSite)) {
           rawSite = `https://${rawSite}`;
         }
-        // A saved address keeps the way it was found. One this crawler saved
-        // before the attribution rule existed is checked again, not trusted.
+
+        let rawHost = '';
+        try {
+          rawHost = new URL(rawSite).hostname.toLowerCase();
+        } catch {
+          rawHost = '';
+        }
+        const isKnownOffTopicStoredHost = Boolean(
+          rawHost && hostMatchesDomainList(rawHost, PARKED_OR_OFF_TOPIC_HOSTS)
+        );
+
         const savedMethod = String(venue.outreach_email_source || '').replace(/^auto_crawler:/, '');
         const existingEmail =
+          !isKnownOffTopicStoredHost &&
           typeof venue.email === 'string' &&
           isEligibleScrapedOutreachEmail(venue.email, { sourceMethod: 'mailto' }) &&
           isAttributableOutreachEmail(venue.email, {
@@ -2225,17 +3691,28 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           })
             ? venue.email.trim().toLowerCase()
             : null;
-        const staleAutoEmail = Boolean(venue.email && venue.outreach_email_source && !existingEmail);
+        let staleAutoEmail = Boolean(venue.email && venue.outreach_email_source && !existingEmail);
 
         let validExistingEmail = existingEmail;
         if (validExistingEmail && (dnsResolver !== null || fetchImpl === globalThis.fetch)) {
-          const mxCheck = await verifyEmailDomainMxRecords(validExistingEmail, { dnsResolver });
+          const mxCheck = await verifyEmailDomainMxRecords(validExistingEmail, {
+            dnsResolver,
+            adm: supabase,
+          });
           if (!mxCheck.valid) validExistingEmail = null;
         }
 
-        const crawled = validExistingEmail
+        let activeSiteUrl = rawSite;
+        let healedWebsiteUrl = null;
+        let websiteHealthStatus = 'verified_poker';
+        let rescuedViaFacebook = false;
+        let extractedViaPdf = false;
+
+        let crawled = validExistingEmail
           ? {
               ok: true,
+              httpStatus: 200,
+              homepageHtml: '',
               finalUrl: rawSite,
               primaryEmail: validExistingEmail,
               primaryEmailMethod: savedMethod || 'mailto',
@@ -2246,19 +3723,208 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
               instagramUrl: null,
               contactFormUrl: venue.contact_form_url || null,
             }
-          : await crawlWebsiteForVerifiedContacts(rawSite, {
+          : isKnownOffTopicStoredHost
+            ? {
+                ok: false,
+                httpStatus: 200,
+                homepageHtml: '',
+                finalUrl: rawSite,
+                primaryEmail: null,
+                primaryEmailMethod: null,
+                alternateEmails: [],
+                mxVerified: false,
+                phoneE164: null,
+                facebookUrl: null,
+                instagramUrl: null,
+                contactFormUrl: null,
+              }
+            : await crawlWebsiteForVerifiedContacts(rawSite, {
+                fetchImpl,
+                dnsResolver,
+                adm: supabase,
+                organizationName: venue.name,
+                timeoutMs: 2800,
+                followContactPages: true,
+              });
+
+        const failedHttpOrDns = !validExistingEmail && !crawled.ok;
+        const failedHomepageValidity =
+          !validExistingEmail &&
+          (isKnownOffTopicStoredHost ||
+            (crawled.ok &&
+              !isLikelyValidPokerVenueHomepage(
+                crawled.homepageHtml,
+                crawled.finalUrl || rawSite,
+                venue.name
+              )));
+
+        if (failedHttpOrDns || failedHomepageValidity) {
+          const isParkedPage =
+            failedHttpOrDns || PARKED_OR_FOR_SALE_DOMAIN_RE.test(crawled.homepageHtml || '');
+          websiteHealthStatus = isParkedPage ? 'dead_or_parked' : 'healed_off_topic';
+          staleAutoEmail = Boolean(venue.email);
+          // Discard any contacts lifted from a dead/parked/off-topic homepage
+          crawled = {
+            ok: false,
+            httpStatus: crawled.httpStatus || 0,
+            homepageHtml: '',
+            finalUrl: rawSite,
+            primaryEmail: null,
+            primaryEmailMethod: null,
+            alternateEmails: [],
+            mxVerified: false,
+            phoneE164: null,
+            facebookUrl: null,
+            instagramUrl: null,
+            contactFormUrl: null,
+          };
+
+          // Immediate Bing RSS official-website self-heal (#3)
+          const healQuery = `"${String(venue.name || '').trim()}" "${venue.city || ''}" "${venue.state || ''}" poker`
+            .replace(/\s+/g, ' ')
+            .trim();
+          const healed = await discoverVerifiedPokerWebsiteViaBing({
+            query: healQuery,
+            entityName: venue.name,
+            excludeUrl: rawSite,
+            fetchImpl,
+          });
+          if (healed?.originUrl) {
+            healedWebsiteUrl = healed.originUrl;
+            activeSiteUrl = healed.originUrl;
+            websiteHealthStatus = 'verified_poker';
+            crawled = await crawlWebsiteForVerifiedContacts(healed.crawlUrl || healed.originUrl, {
               fetchImpl,
               dnsResolver,
+              adm: supabase,
+              organizationName: venue.name,
               timeoutMs: 2800,
               followContactPages: true,
             });
+          }
+        }
 
-        return { venue, rawSite, crawled, staleAutoEmail };
+        // Secondary PDF structure_sheet_url fallback (#2)
+        if (!crawled?.primaryEmail && websiteHealthStatus === 'verified_poker') {
+          const venuePdfUrls = structurePdfByVenueId.get(Number(venue.id)) || [];
+          let activeHost = '';
+          try {
+            activeHost = new URL(crawled?.finalUrl || activeSiteUrl).hostname.toLowerCase();
+          } catch {
+            activeHost = '';
+          }
+          for (const pdfUrl of venuePdfUrls.slice(0, 2)) {
+            const pdfEmails = await extractAttributableEmailsFromPdfUrl(pdfUrl, {
+              websiteUrl: crawled?.finalUrl || activeSiteUrl,
+              organizationName: venue.name,
+              fetchImpl,
+              timeoutMs: 2800,
+            });
+            if (pdfEmails.length > 0) {
+              const validPdf = await filterEmailsByMxValidity(
+                pdfEmails.map((email) => ({
+                  email,
+                  score: scoreCandidateEmail(email, {
+                    pageHost: activeHost,
+                    sourceMethod: 'pdf_structure',
+                  }),
+                  sourceMethod: 'pdf_structure',
+                })),
+                { dnsResolver, fetchImpl, adm: supabase }
+              );
+              if (validPdf.length > 0) {
+                crawled = {
+                  ...crawled,
+                  primaryEmail: validPdf[0].email,
+                  primaryEmailMethod: 'pdf_structure',
+                  alternateEmails: validPdf.slice(1, 5).map((c) => c.email),
+                  mxVerified: true,
+                };
+                extractedViaPdf = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // Secondary Public Facebook Page Contact Rescue (#6)
+        const existingSocialObj =
+          venue.social_links &&
+          typeof venue.social_links === 'object' &&
+          !Array.isArray(venue.social_links)
+            ? venue.social_links
+            : {};
+        const candidateFbUrl = crawled?.facebookUrl || existingSocialObj.facebook || null;
+        if (
+          !crawled?.primaryEmail &&
+          websiteHealthStatus === 'verified_poker' &&
+          candidateFbUrl
+        ) {
+          const fbRescued = await rescueVenueContactFromPublicFacebookPage(candidateFbUrl, {
+            venueWebsiteUrl: crawled?.finalUrl || activeSiteUrl,
+            venueName: venue.name,
+            fetchImpl,
+          });
+          if (fbRescued.emails.length > 0) {
+            let activeHost = '';
+            try {
+              activeHost = new URL(crawled?.finalUrl || activeSiteUrl).hostname.toLowerCase();
+            } catch {
+              activeHost = '';
+            }
+            const validFb = await filterEmailsByMxValidity(
+              fbRescued.emails.map((email) => ({
+                email,
+                score: scoreCandidateEmail(email, {
+                  pageHost: activeHost,
+                  sourceMethod: 'facebook_page_rescue',
+                }),
+                sourceMethod: 'facebook_page_rescue',
+              })),
+              { dnsResolver, fetchImpl, adm: supabase }
+            );
+            if (validFb.length > 0) {
+              crawled = {
+                ...crawled,
+                facebookUrl: fbRescued.facebookUrl || crawled?.facebookUrl || null,
+                primaryEmail: validFb[0].email,
+                primaryEmailMethod: 'facebook_page_rescue',
+                alternateEmails: validFb.slice(1, 5).map((c) => c.email),
+                mxVerified: true,
+              };
+              rescuedViaFacebook = true;
+            }
+          }
+        }
+
+        return {
+          venue,
+          rawSite: activeSiteUrl,
+          healedWebsiteUrl,
+          websiteHealthStatus,
+          rescuedViaFacebook,
+          extractedViaPdf,
+          crawled,
+          staleAutoEmail,
+        };
       })
     );
 
-    for (const { venue, rawSite, crawled, staleAutoEmail } of chunkResults) {
+    for (const {
+      venue,
+      rawSite,
+      healedWebsiteUrl,
+      websiteHealthStatus,
+      rescuedViaFacebook,
+      extractedViaPdf,
+      crawled,
+      staleAutoEmail,
+    } of chunkResults) {
       scanned += 1;
+      if (healedWebsiteUrl) healedWebsitesCount += 1;
+      if (rescuedViaFacebook) facebookRescuedCount += 1;
+      if (extractedViaPdf) pdfEmailsExtractedCount += 1;
+
       const foundEmail = crawled?.primaryEmail || null;
       const foundPhone = crawled?.phoneE164 || normalizePhoneE164(venue.phone || '') || null;
       const normalizedVenueType =
@@ -2279,6 +3945,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
       if (!dryRun) {
         const venuePatch = {
           last_outreach_crawled_at: nowIso,
+          outreach_extractor_version: CURRENT_OUTREACH_EXTRACTOR_VERSION,
+          website_health_status: websiteHealthStatus,
+          ...(healedWebsiteUrl ? { website: healedWebsiteUrl } : {}),
           ...(staleAutoEmail && !foundEmail ? { email: null, outreach_email_source: null } : {}),
           ...(foundEmail && (!venue.email || staleAutoEmail)
             ? {
@@ -2292,16 +3961,17 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
             : {}),
           ...(hasNewSocial ? { social_links: mergedSocialLinks } : {}),
         };
-        const { data: vUpd, error: vErr } = await supabase
-          .from('poker_venues')
-          .update(venuePatch)
-          .eq('id', venue.id)
-          .select('id');
-        if (vErr) void vUpd;
+        await safeUpdateTableWithPhase14Fallback(
+          supabase,
+          'poker_venues',
+          'id',
+          venue.id,
+          venuePatch
+        );
       }
 
       if (!foundEmail) {
-        if (!dryRun && foundPhone) {
+        if (!dryRun && foundPhone && websiteHealthStatus === 'verified_poker') {
           const capturedPhoneLead = await upsertPhoneOnlyVenueCapturedLead(supabase, {
             venue,
             foundPhone,
@@ -2318,6 +3988,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
       }
 
       emailsExtracted += 1;
+      const effectiveSourceType = rescuedViaFacebook
+        ? 'facebook_page_rescue'
+        : 'poker_venue_website';
 
       if (dryRun) {
         items.push({
@@ -2327,7 +4000,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           alternateEmails: crawled.alternateEmails || [],
           vertical: targetVertical,
           venueType: normalizedVenueType,
+          sourceType: effectiveSourceType,
           website: crawled.finalUrl || rawSite,
+          websiteHealthStatus,
           dryRun: true,
         });
         continue;
@@ -2343,8 +4018,10 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
         prospectName: `${venue.name} Poker Room`,
         organizationName: venue.name,
         vertical: targetVertical,
-        sourceType: 'poker_venue_website',
-        sourceUrl: crawled.finalUrl || rawSite,
+        sourceType: effectiveSourceType,
+        sourceUrl: rescuedViaFacebook
+          ? mergedSocialLinks.facebook || crawled.finalUrl || rawSite
+          : crawled.finalUrl || rawSite,
         websiteUrl: crawled.finalUrl || rawSite,
         venueId: venue.id,
         venueSlug: venue.slug || null,
@@ -2355,6 +4032,8 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           venueType: normalizedVenueType,
           pokerTables: Number(venue.poker_tables || 0) || null,
           extractionMethod: crawled.primaryEmailMethod || 'website',
+          websiteHealthStatus,
+          ...(healedWebsiteUrl ? { healedWebsiteUrl } : {}),
         },
         nowIso,
       });
@@ -2366,31 +4045,79 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
     }
   }
 
-  return { scanned, emailsExtracted, queuedCount, phoneOnlyCapturedCount, items };
+  return {
+    scanned,
+    emailsExtracted,
+    queuedCount,
+    phoneOnlyCapturedCount,
+    healedWebsitesCount,
+    facebookRescuedCount,
+    pdfEmailsExtractedCount,
+    items,
+  };
 }
 
-function pickSeriesCrawlUrl(series) {
-  for (const rawCandidate of [series?.website, series?.source_url]) {
-    if (typeof rawCandidate !== 'string' || rawCandidate.trim().length < 5) continue;
-    let url = rawCandidate.trim();
-    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
-    if (!isSafePublicCrawlUrl(url) || isNewsOrAggregatorUrl(url)) continue;
-    try {
-      const host = new URL(url).hostname.toLowerCase();
-      if (hostMatchesDomainList(host, DIRECTORY_AGGREGATOR_DOMAINS)) continue;
-      return url;
-    } catch {
-      continue;
-    }
+function normalizeTourLookupKey(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function loadTourRegistryIndexSafe(supabase) {
+  const byCode = new Map();
+  const byName = new Map();
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { byCode, byName };
   }
-  return null;
+  try {
+    const { data } = await supabase
+      .from('tour_source_registry')
+      .select('id, tour_code, tour_name, official_website, schedule_url, alternate_urls, is_active')
+      .eq('is_active', true)
+      .limit(120);
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!row) continue;
+        const codeKey = normalizeTourLookupKey(row.tour_code);
+        const nameKey = normalizeTourLookupKey(row.tour_name);
+        if (codeKey) byCode.set(codeKey, row);
+        if (nameKey) byName.set(nameKey, row);
+      }
+    }
+  } catch {
+    /* graceful fallback when mock DB lacks tour_source_registry */
+  }
+  return { byCode, byName };
+}
+
+function collectTourRegistryCandidateUrls(tourRow) {
+  if (!tourRow) return [];
+  const out = [];
+  const candidates = [
+    tourRow.official_website,
+    tourRow.schedule_url,
+    ...(Array.isArray(tourRow.alternate_urls) ? tourRow.alternate_urls : []),
+  ];
+  for (const raw of candidates) {
+    const valid = normalizeNonBlockedCrawlCandidateUrl(raw);
+    if (valid && !out.includes(valid)) {
+      out.push(valid);
+    }
+    if (out.length >= 3) break;
+  }
+  return out;
 }
 
 /**
- * PIPELINE 2: `public.poker_series` (`713` Series) Autonomous Contact Crawler.
- * Crawls upcoming & active tournament series official websites, stamps
- * `last_outreach_crawled_at` + `contact_email`, and enqueues verified series
- * directors with `sourceType: 'poker_series_website'` and `seriesId`.
+ * PIPELINE 2: `public.poker_series` Autonomous Contact Crawler (`#1`, `#2`, `#18`).
+ * Never crawls `pokeratlas.com` or `hendonmob.com` / `thehendonmob.com`; instead
+ * resolves official target URLs in strict priority order:
+ *   (a) `series.website` (if non-blocked),
+ *   (b) batch-loaded `public.tour_source_registry` match on `tour_code` / normalized `tour` name,
+ *   (c) batch-loaded `public.poker_venues` match on `venue_id` -> `venue.website`,
+ *   (d) Bing RSS official-website search for `"${series_name} ${venue_name || ''} poker"`.
+ * Also extracts attributable TD contacts from `structure_pdf_url` / `schedule_pdf_url`.
  */
 export async function crawlUpcomingPokerSeriesForOutreach(
   supabase,
@@ -2407,15 +4134,27 @@ export async function crawlUpcomingPokerSeriesForOutreach(
   }
 
   const safeBatch = Math.max(1, Math.min(20, Number(batchSize) || 5));
-  const { data: rows, error } = await supabase
+  let seriesResult = await supabase
     .from('poker_series')
     .select(
-      'id, series_uid, series_name, tour, venue_name, venue_id, city, state, start_date, end_date, website, source_url, is_suppressed, last_outreach_crawled_at, contact_email'
+      'id, series_uid, series_name, tour, tour_code, venue_id, venue_name, city, state, start_date, end_date, website, source_url, structure_pdf_url, schedule_pdf_url, is_suppressed, contact_email, last_outreach_crawled_at, outreach_extractor_version'
     )
     .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
     .order('start_date', { ascending: true })
     .limit(safeBatch * 3);
 
+  if (seriesResult?.error) {
+    seriesResult = await supabase
+      .from('poker_series')
+      .select(
+        'id, series_uid, series_name, tour, venue_name, venue_id, city, state, start_date, end_date, website, source_url, is_suppressed, last_outreach_crawled_at, contact_email'
+      )
+      .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
+      .order('start_date', { ascending: true })
+      .limit(safeBatch * 3);
+  }
+
+  const { data: rows, error } = seriesResult || {};
   if (error || !Array.isArray(rows) || rows.length === 0) {
     return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
   }
@@ -2423,13 +4162,21 @@ export async function crawlUpcomingPokerSeriesForOutreach(
   const nowMs = Date.parse(nowIso);
   const cutoffMs = Number.isFinite(nowMs) ? nowMs - 30 * 24 * 60 * 60 * 1000 : 0;
 
-  const eligible = [];
+  const candidateSeries = [];
   const skippedUncrawledIds = [];
 
   for (const s of rows) {
     if (!s || s.id == null) continue;
     if (s.is_suppressed === true) {
       if (!s.last_outreach_crawled_at) skippedUncrawledIds.push(s.id);
+      continue;
+    }
+    const prevVersion = Number(s.outreach_extractor_version || 0);
+    const hasContact = typeof s.contact_email === 'string' && s.contact_email.trim().length > 4;
+    if (
+      s.last_outreach_crawled_at &&
+      (hasContact || prevVersion >= CURRENT_OUTREACH_EXTRACTOR_VERSION)
+    ) {
       continue;
     }
     const endOrStart = s.end_date || s.start_date || null;
@@ -2440,13 +4187,8 @@ export async function crawlUpcomingPokerSeriesForOutreach(
         continue;
       }
     }
-    const targetUrl = pickSeriesCrawlUrl(s);
-    if (!targetUrl) {
-      if (!s.last_outreach_crawled_at) skippedUncrawledIds.push(s.id);
-      continue;
-    }
-    if (eligible.length < safeBatch) {
-      eligible.push({ series: s, targetUrl });
+    if (candidateSeries.length < safeBatch) {
+      candidateSeries.push(s);
     }
   }
 
@@ -2455,10 +4197,53 @@ export async function crawlUpcomingPokerSeriesForOutreach(
     await Promise.resolve(
       supabase
         .from('poker_series')
-        .update({ last_outreach_crawled_at: nowIso })
+        .update({
+          last_outreach_crawled_at: nowIso,
+          outreach_extractor_version: CURRENT_OUTREACH_EXTRACTOR_VERSION,
+        })
         .in('id', skippedUncrawledIds.slice(0, 25))
         .select('id')
-    ).catch(() => null);
+    ).catch(async () => {
+      // in-list: bounded fallback skipped series IDs capped at 25
+      await Promise.resolve(
+        supabase
+          .from('poker_series')
+          .update({ last_outreach_crawled_at: nowIso })
+          .in('id', skippedUncrawledIds.slice(0, 25))
+          .select('id')
+      ).catch(() => null);
+    });
+  }
+
+  if (candidateSeries.length === 0) {
+    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  // Batch-load `tour_source_registry` and host `poker_venues` once for the batch
+  const tourIndex = await loadTourRegistryIndexSafe(supabase);
+  const hostVenueById = new Map();
+  const seriesVenueIds = [
+    ...new Set(
+      candidateSeries
+        .map((s) => Number(s.venue_id))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    ),
+  ].slice(0, 25);
+
+  if (seriesVenueIds.length > 0) {
+    try {
+      const { data: hostVenues } = await supabase
+        .from('poker_venues')
+        .select('id, name, website, city, state')
+        .in('id', seriesVenueIds.slice(0, 25));
+      if (Array.isArray(hostVenues)) {
+        for (const hv of hostVenues) {
+          if (hv?.id != null) hostVenueById.set(Number(hv.id), hv);
+        }
+      }
+    } catch {
+      /* graceful fallback */
+    }
   }
 
   let scanned = 0;
@@ -2467,66 +4252,195 @@ export async function crawlUpcomingPokerSeriesForOutreach(
   const items = [];
 
   const crawledBatch = await Promise.all(
-    eligible.map(async ({ series, targetUrl }) => {
+    candidateSeries.map(async (series) => {
+      const orgName =
+        String(series.series_name || series.venue_name || 'Poker Tournament Series')
+          .trim()
+          .slice(0, 140);
+
+      // Resolve non-blocked target URLs in priority order: (a) -> (b) -> (c) -> (d)
+      const targetUrls = [];
+      let resolutionSource = null;
+
+      // (a) series.website (never PokerAtlas / Hendon Mob / news aggregator)
+      const directSeriesSite = normalizeNonBlockedCrawlCandidateUrl(series.website);
+      if (directSeriesSite) {
+        targetUrls.push(directSeriesSite);
+        resolutionSource = 'series_website';
+      }
+
+      // (b) tour_source_registry match on tour_code or normalized tour name
+      if (targetUrls.length === 0) {
+        const codeKey = normalizeTourLookupKey(series.tour_code || series.tour);
+        const nameKey = normalizeTourLookupKey(series.tour);
+        const matchedTour =
+          (codeKey && (tourIndex.byCode.get(codeKey) || tourIndex.byName.get(codeKey))) ||
+          (nameKey && (tourIndex.byName.get(nameKey) || tourIndex.byCode.get(nameKey))) ||
+          null;
+        const tourUrls = collectTourRegistryCandidateUrls(matchedTour);
+        if (tourUrls.length > 0) {
+          targetUrls.push(...tourUrls);
+          resolutionSource = 'tour_source_registry';
+        }
+      }
+
+      // (c) host poker_venues match on venue_id -> venue.website (plus non-blocked source_url if official)
+      if (targetUrls.length === 0 && series.venue_id != null) {
+        const hostVenue = hostVenueById.get(Number(series.venue_id));
+        const venueSite = normalizeNonBlockedCrawlCandidateUrl(hostVenue?.website);
+        if (venueSite) {
+          targetUrls.push(venueSite);
+          resolutionSource = 'host_venue_website';
+        }
+      }
+      if (targetUrls.length === 0) {
+        const cleanSourceUrl = normalizeNonBlockedCrawlCandidateUrl(series.source_url);
+        if (cleanSourceUrl) {
+          targetUrls.push(cleanSourceUrl);
+          resolutionSource = 'series_source_url';
+        }
+      }
+
+      // (d) Bing RSS official-website search for `"${series_name} ${venue_name || ''} poker"`
+      if (targetUrls.length === 0 && (series.series_name || series.venue_name)) {
+        const bingSeriesQuery = `"${String(series.series_name || '').trim()}" ${
+          series.venue_name || ''
+        } poker`
+          .replace(/\s+/g, ' ')
+          .trim();
+        const discovered = await discoverVerifiedPokerWebsiteViaBing({
+          query: bingSeriesQuery,
+          entityName: series.venue_name || series.series_name || '',
+          fetchImpl,
+        });
+        if (discovered?.crawlUrl || discovered?.originUrl) {
+          targetUrls.push(discovered.crawlUrl || discovered.originUrl);
+          resolutionSource = 'bing_rss_series_discovery';
+        }
+      }
+
+      const primaryTargetUrl = targetUrls[0] || null;
+
+      // Check existing contact_email attribution against resolved target URL
       const rawExisting =
+        primaryTargetUrl &&
         typeof series.contact_email === 'string' &&
-        isEligibleScrapedOutreachEmail(series.contact_email, { sourceMethod: 'mailto' })
+        isEligibleScrapedOutreachEmail(series.contact_email, { sourceMethod: 'mailto' }) &&
+        isAttributableOutreachEmail(series.contact_email, {
+          websiteUrl: primaryTargetUrl,
+          organizationName: orgName,
+          sourceMethod: 'mailto',
+        })
           ? series.contact_email.trim().toLowerCase()
           : null;
 
       let validExisting = rawExisting;
       if (validExisting && (dnsResolver !== null || fetchImpl === globalThis.fetch)) {
-        const mx = await verifyEmailDomainMxRecords(validExisting, { dnsResolver });
+        const mx = await verifyEmailDomainMxRecords(validExisting, {
+          dnsResolver,
+          adm: supabase,
+        });
         if (!mx.valid) validExisting = null;
       }
 
-      const crawled = validExisting
-        ? {
-            ok: true,
-            finalUrl: targetUrl,
-            primaryEmail: validExisting,
-            primaryEmailMethod: 'existing_db',
-            alternateEmails: [],
-            mxVerified: true,
-            phoneE164: null,
-            city: series.city || null,
-            state: series.state || null,
-          }
-        : await crawlWebsiteForVerifiedContacts(targetUrl, {
+      let crawled = null;
+      let chosenTargetUrl = primaryTargetUrl;
+
+      if (validExisting && primaryTargetUrl) {
+        crawled = {
+          ok: true,
+          finalUrl: primaryTargetUrl,
+          primaryEmail: validExisting,
+          primaryEmailMethod: 'existing_db',
+          alternateEmails: [],
+          mxVerified: true,
+          phoneE164: null,
+          city: series.city || null,
+          state: series.state || null,
+        };
+      } else {
+        for (const candidateUrl of targetUrls.slice(0, 2)) {
+          const attempt = await crawlWebsiteForVerifiedContacts(candidateUrl, {
             fetchImpl,
             dnsResolver,
+            adm: supabase,
+            organizationName: orgName,
             timeoutMs: 2800,
             followContactPages: true,
           });
+          chosenTargetUrl = attempt.finalUrl || candidateUrl;
+          crawled = attempt;
+          if (attempt.primaryEmail) break;
+        }
+      }
 
-      return { series, targetUrl, crawled };
+      // Check series structure_pdf_url / schedule_pdf_url if HTML crawl found 0 emails (#2)
+      if (!crawled?.primaryEmail && chosenTargetUrl) {
+        const seriesPdfs = [series.structure_pdf_url, series.schedule_pdf_url]
+          .map((u) => (typeof u === 'string' ? u.trim() : ''))
+          .filter((u) => u && isSafePublicCrawlUrl(u) && !isNewsOrAggregatorUrl(u));
+        let hostForScore = '';
+        try {
+          hostForScore = new URL(chosenTargetUrl).hostname.toLowerCase();
+        } catch {
+          hostForScore = '';
+        }
+        for (const pdfUrl of seriesPdfs.slice(0, 2)) {
+          const pdfEmails = await extractAttributableEmailsFromPdfUrl(pdfUrl, {
+            websiteUrl: chosenTargetUrl,
+            organizationName: orgName,
+            fetchImpl,
+            timeoutMs: 2800,
+          });
+          if (pdfEmails.length > 0) {
+            const validPdf = await filterEmailsByMxValidity(
+              pdfEmails.map((email) => ({
+                email,
+                score: scoreCandidateEmail(email, {
+                  pageHost: hostForScore,
+                  sourceMethod: 'pdf_structure',
+                }),
+                sourceMethod: 'pdf_structure',
+              })),
+              { dnsResolver, fetchImpl, adm: supabase }
+            );
+            if (validPdf.length > 0) {
+              crawled = {
+                ...(crawled || {}),
+                ok: true,
+                finalUrl: chosenTargetUrl,
+                primaryEmail: validPdf[0].email,
+                primaryEmailMethod: 'pdf_structure',
+                alternateEmails: validPdf.slice(1, 5).map((c) => c.email),
+                mxVerified: true,
+                city: series.city || crawled?.city || null,
+                state: series.state || crawled?.state || null,
+              };
+              break;
+            }
+          }
+        }
+      }
+
+      return { series, orgName, targetUrl: chosenTargetUrl, resolutionSource, crawled };
     })
   );
 
-  for (const { series, targetUrl, crawled } of crawledBatch) {
+  for (const { series, orgName, targetUrl, resolutionSource, crawled } of crawledBatch) {
     scanned += 1;
     const foundEmail = crawled?.primaryEmail || null;
 
     if (!dryRun) {
       const patch = {
         last_outreach_crawled_at: nowIso,
+        outreach_extractor_version: CURRENT_OUTREACH_EXTRACTOR_VERSION,
         ...(foundEmail && !series.contact_email ? { contact_email: foundEmail } : {}),
       };
-      const { data: sUpd, error: sErr } = await supabase
-        .from('poker_series')
-        .update(patch)
-        .eq('id', series.id)
-        .select('id');
-      if (sErr) void sUpd;
+      await safeUpdateTableWithPhase14Fallback(supabase, 'poker_series', 'id', series.id, patch);
     }
 
-    if (!foundEmail) continue;
+    if (!foundEmail || !targetUrl) continue;
     emailsExtracted += 1;
-
-    const orgName =
-      String(series.series_name || series.venue_name || 'Poker Tournament Series')
-        .trim()
-        .slice(0, 140);
 
     if (dryRun) {
       items.push({
@@ -2535,6 +4449,7 @@ export async function crawlUpcomingPokerSeriesForOutreach(
         email: foundEmail,
         alternateEmails: crawled.alternateEmails || [],
         website: crawled.finalUrl || targetUrl,
+        resolutionSource,
         dryRun: true,
       });
       continue;
@@ -2561,8 +4476,173 @@ export async function crawlUpcomingPokerSeriesForOutreach(
         venueType: 'series',
         seriesUid: series.series_uid || null,
         seriesName: series.series_name || null,
-        tour: series.tour || null,
+        tour: series.tour || series.tour_code || null,
         startDate: series.start_date || null,
+        resolutionSource,
+        extractionMethod: crawled.primaryEmailMethod || 'website',
+      },
+      nowIso,
+    });
+
+    if (enq.queued) {
+      queuedCount += 1;
+      items.push(enq);
+    }
+  }
+
+  return { scanned, emailsExtracted, queuedCount, items };
+}
+
+/**
+ * PIPELINE 2B: `public.tour_source_registry` Official Tour Contact Crawler (`#1`).
+ * Crawls active tour registry rows (`official_website`, `schedule_url`, `alternate_urls`)
+ * where `last_outreach_crawled_at IS NULL` or `(contact_email IS NULL AND outreach_extractor_version < 14)`,
+ * stamps `last_outreach_crawled_at`, `outreach_extractor_version: 14`, and `contact_email`,
+ * and queues attributable tour contacts with `sourceType: 'poker_tour_registry'`.
+ */
+export async function crawlPokerTourRegistryForOutreach(
+  supabase,
+  {
+    batchSize = 5,
+    fetchImpl = globalThis.fetch,
+    dnsResolver = null,
+    dryRun = false,
+    nowIso = new Date().toISOString(),
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  const safeBatch = Math.max(1, Math.min(20, Number(batchSize) || 5));
+  let tourResult;
+  try {
+    tourResult = await supabase
+      .from('tour_source_registry')
+      .select(
+        'id, tour_code, tour_name, tour_type, official_website, schedule_url, alternate_urls, headquarters, is_active, contact_email, last_outreach_crawled_at, outreach_extractor_version'
+      )
+      .eq('is_active', true)
+      .order('last_outreach_crawled_at', { ascending: true, nullsFirst: true })
+      .limit(Math.max(25, safeBatch * 4));
+  } catch {
+    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  if (tourResult?.error || !Array.isArray(tourResult?.data) || tourResult.data.length === 0) {
+    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  const eligibleTours = tourResult.data
+    .filter((row) => {
+      if (!row || row.id == null || row.is_active === false) return false;
+      const hasContact = typeof row.contact_email === 'string' && row.contact_email.trim().length > 4;
+      const prevVersion = Number(row.outreach_extractor_version || 0);
+      if (!row.last_outreach_crawled_at) return true;
+      return !hasContact && prevVersion < CURRENT_OUTREACH_EXTRACTOR_VERSION;
+    })
+    .slice(0, safeBatch);
+
+  if (eligibleTours.length === 0) {
+    return { scanned: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  let scanned = 0;
+  let emailsExtracted = 0;
+  let queuedCount = 0;
+  const items = [];
+
+  const crawledTours = await Promise.all(
+    eligibleTours.map(async (tourRow) => {
+      const orgName = String(tourRow.tour_name || tourRow.tour_code || 'Poker Tour')
+        .trim()
+        .slice(0, 140);
+      const urls = collectTourRegistryCandidateUrls(tourRow);
+      let crawled = null;
+      let targetUrl = urls[0] || null;
+
+      for (const candidateUrl of urls.slice(0, 2)) {
+        const res = await crawlWebsiteForVerifiedContacts(candidateUrl, {
+          fetchImpl,
+          dnsResolver,
+          adm: supabase,
+          organizationName: orgName,
+          timeoutMs: 2800,
+          followContactPages: true,
+        });
+        targetUrl = res.finalUrl || candidateUrl;
+        crawled = res;
+        if (res.primaryEmail) break;
+      }
+
+      return { tourRow, orgName, targetUrl, crawled };
+    })
+  );
+
+  for (const { tourRow, orgName, targetUrl, crawled } of crawledTours) {
+    scanned += 1;
+    const foundEmail = crawled?.primaryEmail || null;
+
+    if (!dryRun) {
+      const patch = {
+        last_outreach_crawled_at: nowIso,
+        outreach_extractor_version: CURRENT_OUTREACH_EXTRACTOR_VERSION,
+        ...(foundEmail && !tourRow.contact_email ? { contact_email: foundEmail } : {}),
+      };
+      await safeUpdateTableWithPhase14Fallback(
+        supabase,
+        'tour_source_registry',
+        'id',
+        tourRow.id,
+        patch
+      );
+    }
+
+    if (!foundEmail || !targetUrl) continue;
+    emailsExtracted += 1;
+
+    const tourType = String(tourRow.tour_type || '').toLowerCase();
+    const targetVertical =
+      tourType === 'charity'
+        ? 'charities'
+        : tourType === 'grassroots'
+          ? 'bar_leagues'
+          : 'poker_clubs';
+    const hqGeo = extractGeoFromPokerText(String(tourRow.headquarters || ''));
+
+    if (dryRun) {
+      items.push({
+        tourId: tourRow.id,
+        tourCode: tourRow.tour_code || null,
+        tourName: orgName,
+        email: foundEmail,
+        alternateEmails: crawled.alternateEmails || [],
+        website: crawled.finalUrl || targetUrl,
+        sourceType: 'poker_tour_registry',
+        dryRun: true,
+      });
+      continue;
+    }
+
+    const enq = await upsertScrapedLeadAndEnqueueOutreach(supabase, {
+      email: foundEmail,
+      alternateEmails: crawled.alternateEmails || [],
+      mxVerified: crawled.mxVerified !== false,
+      contactFormUrl: crawled.contactFormUrl || null,
+      phoneE164: crawled.phoneE164 || null,
+      prospectName: orgName,
+      organizationName: orgName,
+      vertical: targetVertical,
+      sourceType: 'poker_tour_registry',
+      sourceUrl: crawled.finalUrl || targetUrl,
+      websiteUrl: crawled.finalUrl || targetUrl,
+      city: crawled.city || hqGeo?.city || null,
+      state: crawled.state || hqGeo?.state || null,
+      whaleScore: 93,
+      extraMetadata: {
+        tourCode: tourRow.tour_code || null,
+        tourName: orgName,
+        tourType: tourRow.tour_type || null,
         extractionMethod: crawled.primaryEmailMethod || 'website',
       },
       nowIso,
@@ -2613,7 +4693,8 @@ function extractUrlsFromPlainText(rawText) {
  * - Extracts Creator contacts (`vertical === 'creators'`) from inline bio/description
  *   text, Linktree/bio-hub links, and external creator websites (`sourceType: 'creator_channel'`).
  * - Executes a Bing RSS organizer website hop when a `news.google.com` wrapper has
- *   empty `outboundOrgUrls` (`#4`).
+ *   empty `outboundOrgUrls` (`#4`), enforcing semantic nonprofit/poker page verification (`#5`)
+ *   and destination-website true organization name resolution (`#4`).
  */
 export async function crawlHarvestedLeadsForDirectContacts(
   supabase,
@@ -2729,12 +4810,17 @@ export async function crawlHarvestedLeadsForDirectContacts(
     const crawledBatch = await Promise.all(
       chunk.map(async ({ row, isCreatorRow, hasExternalAuthorUrl, inlineExtracted, inlineUrls, postHost }) => {
         const postUrl = row.post_url.trim();
+        const leadOrgHint = extractOrganizationTitleFromLead(
+          row.raw_text || '',
+          row.author_handle || ''
+        );
 
         // 1. Check inline `raw_text` email first (with MX verification!)
         if (inlineExtracted.scoredCandidates?.length > 0) {
           const validInline = await filterEmailsByMxValidity(inlineExtracted.scoredCandidates, {
             dnsResolver,
             fetchImpl,
+            adm: supabase,
           });
           if (validInline.length > 0) {
             return {
@@ -2746,6 +4832,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
               orgWebsite:
                 inlineUrls[0] ||
                 (hasExternalAuthorUrl ? row.author_url : !isNewsOrAggregatorUrl(postUrl) ? postUrl : null),
+              homepageHtml: '',
               city: row.city || inlineExtracted.city,
               state: row.state || inlineExtracted.state,
               method: 'inline_post_text',
@@ -2766,6 +4853,8 @@ export async function crawlHarvestedLeadsForDirectContacts(
             const creatorCrawl = await crawlWebsiteForVerifiedContacts(targetUrl, {
               fetchImpl,
               dnsResolver,
+              adm: supabase,
+              organizationName: leadOrgHint,
               timeoutMs: 2600,
               followContactPages: true,
             });
@@ -2777,6 +4866,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
                 mxVerified: creatorCrawl.mxVerified !== false,
                 phoneE164: creatorCrawl.phoneE164,
                 orgWebsite: creatorCrawl.finalUrl || targetUrl,
+                homepageHtml: creatorCrawl.homepageHtml || '',
                 city: row.city || creatorCrawl.city,
                 state: row.state || creatorCrawl.state,
                 method: `creator_${creatorCrawl.primaryEmailMethod || 'website'}`,
@@ -2798,6 +4888,8 @@ export async function crawlHarvestedLeadsForDirectContacts(
                 const hopCrawl = await crawlWebsiteForVerifiedContacts(hopUrl, {
                   fetchImpl,
                   dnsResolver,
+                  adm: supabase,
+                  organizationName: leadOrgHint,
                   timeoutMs: 2500,
                   followContactPages: true,
                 });
@@ -2809,6 +4901,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
                     mxVerified: hopCrawl.mxVerified !== false,
                     phoneE164: hopCrawl.phoneE164,
                     orgWebsite: hopCrawl.finalUrl || hopUrl,
+                    homepageHtml: hopCrawl.homepageHtml || '',
                     city: row.city || hopCrawl.city,
                     state: row.state || hopCrawl.state,
                     method: 'creator_biolink_hop',
@@ -2826,6 +4919,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
             mxVerified: false,
             phoneE164: null,
             orgWebsite: creatorTargets[0] || null,
+            homepageHtml: '',
             city: row.city || null,
             state: row.state || null,
             method: 'no_creator_email_found',
@@ -2857,6 +4951,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
               mxVerified: false,
               phoneE164: null,
               orgWebsite: null,
+              homepageHtml: '',
               city: row.city || null,
               state: row.state || null,
               method: 'skipped_forum_host',
@@ -2871,6 +4966,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
             mxVerified: false,
             phoneE164: null,
             orgWebsite: null,
+            homepageHtml: '',
             city: row.city || null,
             state: row.state || null,
             method: 'invalid_url',
@@ -2881,9 +4977,14 @@ export async function crawlHarvestedLeadsForDirectContacts(
         const firstCrawl = await crawlWebsiteForVerifiedContacts(candidateUrl, {
           fetchImpl,
           dnsResolver,
+          adm: supabase,
+          organizationName: leadOrgHint,
           timeoutMs: 2800,
           followContactPages: !isNewsOrAggregatorUrl(candidateUrl),
         });
+
+        const requiresCharityOrPokerSignal =
+          row.vertical === 'charities' || isNewsOrAggregatorUrl(postUrl);
 
         // 4. Hop from news article / Meetup / Eventbrite page to outbound organizer domain
         const isEventListingHost =
@@ -2903,10 +5004,16 @@ export async function crawlHarvestedLeadsForDirectContacts(
             const orgCrawl = await crawlWebsiteForVerifiedContacts(extOrgUrl, {
               fetchImpl,
               dnsResolver,
+              adm: supabase,
+              organizationName: leadOrgHint,
               timeoutMs: 2600,
               followContactPages: true,
             });
-            if (orgCrawl.primaryEmail) {
+            if (
+              orgCrawl.primaryEmail &&
+              (!requiresCharityOrPokerSignal ||
+                hasNonprofitOrPokerPageSignals(orgCrawl.homepageHtml, leadOrgHint))
+            ) {
               return {
                 row,
                 email: orgCrawl.primaryEmail,
@@ -2914,6 +5021,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
                 mxVerified: orgCrawl.mxVerified !== false,
                 phoneE164: orgCrawl.phoneE164,
                 orgWebsite: orgCrawl.finalUrl || extOrgUrl,
+                homepageHtml: orgCrawl.homepageHtml || '',
                 city: row.city || orgCrawl.city,
                 state: row.state || orgCrawl.state,
                 method: `outbound_org_${orgCrawl.primaryEmailMethod || 'website'}`,
@@ -2924,7 +5032,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
           }
         }
 
-        // 5. Google News JS/redirect wrapper fallback hop via 1 lightweight Bing RSS search (#4)
+        // 5. Google News JS/redirect wrapper fallback hop via 1 lightweight Bing RSS search (#4, #5)
         let candHostname = '';
         try {
           candHostname = new URL(candidateUrl).hostname.toLowerCase();
@@ -2935,10 +5043,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
           candHostname.endsWith('news.google.com') &&
           (!firstCrawl.outboundOrgUrls || firstCrawl.outboundOrgUrls.length === 0)
         ) {
-          const orgTitle = extractOrganizationTitleFromLead(
-            row.raw_text || '',
-            row.author_handle || ''
-          );
+          const orgTitle = leadOrgHint;
           if (orgTitle && typeof fetchImpl === 'function') {
             const bingHopQuery = `"${orgTitle}" ${row.city || ''} ${row.state || ''} poker`
               .replace(/\s+/g, ' ')
@@ -2961,10 +5066,15 @@ export async function crawlHarvestedLeadsForDirectContacts(
                   const orgCrawl = await crawlWebsiteForVerifiedContacts(hit.url, {
                     fetchImpl,
                     dnsResolver,
+                    adm: supabase,
+                    organizationName: orgTitle,
                     timeoutMs: 2600,
                     followContactPages: true,
                   });
-                  if (orgCrawl.primaryEmail) {
+                  if (
+                    orgCrawl.primaryEmail &&
+                    hasNonprofitOrPokerPageSignals(orgCrawl.homepageHtml, orgTitle)
+                  ) {
                     return {
                       row,
                       email: orgCrawl.primaryEmail,
@@ -2972,6 +5082,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
                       mxVerified: orgCrawl.mxVerified !== false,
                       phoneE164: orgCrawl.phoneE164,
                       orgWebsite: orgCrawl.finalUrl || hit.url,
+                      homepageHtml: orgCrawl.homepageHtml || '',
                       city: row.city || orgCrawl.city,
                       state: row.state || orgCrawl.state,
                       method: 'google_news_bing_org_hop',
@@ -2987,7 +5098,12 @@ export async function crawlHarvestedLeadsForDirectContacts(
           }
         }
 
-        if (firstCrawl.primaryEmail && !isNewsOrAggregatorUrl(firstCrawl.finalUrl || candidateUrl)) {
+        if (
+          firstCrawl.primaryEmail &&
+          !isNewsOrAggregatorUrl(firstCrawl.finalUrl || candidateUrl) &&
+          (!requiresCharityOrPokerSignal ||
+            hasNonprofitOrPokerPageSignals(firstCrawl.homepageHtml, leadOrgHint))
+        ) {
           return {
             row,
             email: firstCrawl.primaryEmail,
@@ -2995,6 +5111,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
             mxVerified: firstCrawl.mxVerified !== false,
             phoneE164: firstCrawl.phoneE164,
             orgWebsite: firstCrawl.finalUrl || candidateUrl,
+            homepageHtml: firstCrawl.homepageHtml || '',
             city: row.city || firstCrawl.city,
             state: row.state || firstCrawl.state,
             method: firstCrawl.primaryEmailMethod || 'direct_org_website',
@@ -3012,6 +5129,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
           orgWebsite: !isNewsOrAggregatorUrl(firstCrawl.finalUrl || candidateUrl)
             ? firstCrawl.finalUrl || candidateUrl
             : null,
+          homepageHtml: '',
           city: row.city || firstCrawl.city || null,
           state: row.state || firstCrawl.state || null,
           method: 'no_email_found',
@@ -3030,6 +5148,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
         mxVerified,
         phoneE164,
         orgWebsite,
+        homepageHtml,
         city,
         state,
         method,
@@ -3070,9 +5189,22 @@ export async function crawlHarvestedLeadsForDirectContacts(
           ? 'meetup_event_website'
           : sourceTypeByVert[resolvedVertical] || 'social_lead_website';
 
+      const candidateOrgFromLead =
+        extractOrganizationTitleFromLead(row.raw_text || '', row.author_handle || '') ||
+        (!isAggregatorPublisherOrgName(row.author_handle) ? row.author_handle : '') ||
+        '';
+      const orgTitle = isCreatorRow
+        ? candidateOrgFromLead || 'Poker Creator'
+        : resolveTrueOrganizationNameFromHtml(
+            homepageHtml || '',
+            candidateOrgFromLead,
+            orgWebsite || row.post_url
+          );
+
       if (dryRun) {
         items.push({
           socialLeadId: row.id,
+          organizationName: orgTitle,
           email,
           alternateEmails,
           vertical: resolvedVertical,
@@ -3083,11 +5215,6 @@ export async function crawlHarvestedLeadsForDirectContacts(
         });
         continue;
       }
-
-      const orgTitle =
-        extractOrganizationTitleFromLead(row.raw_text || '', row.author_handle || '') ||
-        row.author_handle ||
-        (isCreatorRow ? 'Poker Creator' : 'Poker Event Organizer');
 
       const enq = await upsertScrapedLeadAndEnqueueOutreach(supabase, {
         email,
@@ -3109,6 +5236,7 @@ export async function crawlHarvestedLeadsForDirectContacts(
           refCode: row.ref_code,
           nonprofitEin: row.nonprofit_ein || null,
           extractionMethod: method,
+          homepageHtml: homepageHtml || '',
         },
         nowIso,
       });
@@ -3130,12 +5258,12 @@ export async function crawlHarvestedLeadsForDirectContacts(
 }
 
 /**
- * PIPELINE 4: Active ProPublica IRS `501(c)(3)` & Fraternal Lodge Discovery (`#11`).
+ * PIPELINE 4: Active ProPublica IRS `501(c)(3)` & Fraternal Lodge Discovery (`#5`, `#11`).
  * Uses `selectHourlyMetroQueryShard(referenceDate, { shardsPerHour: 1 })` to select
  * the current US metro, queries ProPublica Nonprofits API v2 across fraternal &
  * charity poker lodge terms, matches poker/casino-night host organizations via
- * Bing RSS, crawls their official websites for MX-verified emails, and enqueues
- * with `sourceType: 'propublica_nonprofit'` and `vertical: 'charities'`.
+ * Bing RSS, enforces `hasNonprofitOrPokerPageSignals` so industrial lookalikes
+ * (`trumbull-mfg.com`) are rejected, and enqueues with `sourceType: 'propublica_nonprofit'`.
  */
 export async function discoverProPublicaCharityPokerOrganizers(
   supabase,
@@ -3246,9 +5374,14 @@ export async function discoverProPublicaCharityPokerOrganizers(
           const crawled = await crawlWebsiteForVerifiedContacts(hit.url, {
             fetchImpl,
             dnsResolver,
+            adm: supabase,
+            organizationName: cleanOrgName,
             timeoutMs: 2600,
             followContactPages: true,
           });
+          if (!hasNonprofitOrPokerPageSignals(crawled.homepageHtml, cleanOrgName)) {
+            continue;
+          }
           if (crawled.primaryEmail) {
             return { org, crawled, hit, bingQuery };
           }
@@ -3327,11 +5460,7 @@ export async function discoverProPublicaCharityPokerOrganizers(
 
 /**
  * PIPELINE 5: Direct Multi-Vertical Web & Meetup/Bar-League Organizer Discovery
- * across all 64 US Metros (`#17a`).
- * Queries zero-auth public web search feeds for standalone charity poker nights,
- * free bar poker leagues, home poker leagues, Meetup/Eventbrite tournament hosts,
- * poker clubs, campus clubs, and casino rental companies, unwraps external organizer
- * links, verifies MX records, and enqueues them hands-free.
+ * across all 64 US Metros (`#17a`, `#4`).
  */
 export async function discoverDirectWebOrganizerWebsites(
   supabase,
@@ -3432,6 +5561,7 @@ export async function discoverDirectWebOrganizerWebsites(
       let crawled = await crawlWebsiteForVerifiedContacts(target.url, {
         fetchImpl,
         dnsResolver,
+        adm: supabase,
         timeoutMs: 2800,
         followContactPages: !target.isEventPlatform,
       });
@@ -3447,6 +5577,7 @@ export async function discoverDirectWebOrganizerWebsites(
           const extCrawled = await crawlWebsiteForVerifiedContacts(extUrl, {
             fetchImpl,
             dnsResolver,
+            adm: supabase,
             timeoutMs: 2600,
             followContactPages: true,
           });
@@ -3467,12 +5598,15 @@ export async function discoverDirectWebOrganizerWebsites(
     emailsExtracted += 1;
 
     const resolvedSiteUrl = crawled.finalUrl || target.url;
-    const orgName =
-      cleanXmlOrHtmlToPlainText(target.title || '')
-        .split(/\s+[|-]\s+/)[0]
-        .trim()
-        .slice(0, 120) ||
-      new URL(resolvedSiteUrl).hostname.replace(/^www\./, '');
+    const rawTitleSegment = cleanXmlOrHtmlToPlainText(target.title || '')
+      .split(/\s+[|-]\s+/)[0]
+      .trim()
+      .slice(0, 120);
+    const orgName = resolveTrueOrganizationNameFromHtml(
+      crawled.homepageHtml || '',
+      rawTitleSegment,
+      resolvedSiteUrl
+    );
 
     if (dryRun) {
       items.push({
@@ -3571,6 +5705,7 @@ export async function discoverDirectWebOrganizerWebsites(
       extraMetadata: {
         discoveryQuery: target.query,
         extractionMethod: crawled.primaryEmailMethod || 'website',
+        homepageHtml: crawled.homepageHtml || '',
       },
       nowIso,
     });
@@ -3591,9 +5726,207 @@ export async function discoverDirectWebOrganizerWebsites(
 }
 
 /**
- * Orchestrates all 6 autonomous scraping, missing-website discovery, MX verification,
- * series/ProPublica/creator contact extraction, and outreach-enqueue pipelines
- * concurrently within a bounded time budget and returns unified telemetry.
+ * PIPELINE 6: Multi-Venue Bar-Poker Network & State Charitable-Gaming Supplier Discovery (`#11`).
+ * Rotates curated Bing RSS queries across multi-venue free bar-poker league networks
+ * (`"bar poker league" "locations" "contact"`, `"pub poker league" "host a game"`,
+ * `"free poker league" "bars" "schedule"`) and state charitable-gaming / millionaire-party /
+ * Monte Carlo suppliers across `MI, IL, OH, IN, NH, MN, ND, VA`, verifying
+ * `hasNonprofitOrPokerPageSignals` and enqueueing under `source_type: 'bar_league_network'`
+ * or `'charitable_gaming_supplier'`.
+ */
+export async function discoverBarLeagueNetworksAndCharitableSuppliers(
+  supabase,
+  {
+    referenceDate = new Date(),
+    maxSitesToCrawl = 4,
+    queries = null,
+    fetchImpl = globalThis.fetch,
+    dnsResolver = null,
+    dryRun = false,
+    nowIso,
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function' || typeof fetchImpl !== 'function') {
+    return { queriesRun: 0, sitesCrawled: 0, emailsExtracted: 0, queuedCount: 0, items: [] };
+  }
+
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const resolvedNowIso = typeof nowIso === 'string' && nowIso ? nowIso : refDate.toISOString();
+  const hourIndex = Math.floor(
+    (Number.isNaN(refDate.getTime()) ? 0 : refDate.getTime()) / (60 * 60 * 1000)
+  );
+
+  let selectedQueries;
+  if (Array.isArray(queries) && queries.length > 0) {
+    selectedQueries = queries;
+  } else {
+    const barTemplates = BAR_NETWORK_AND_CHARITABLE_SUPPLIER_QUERIES.filter(
+      (q) => q.sourceType === 'bar_league_network'
+    );
+    const supplierTemplates = BAR_NETWORK_AND_CHARITABLE_SUPPLIER_QUERIES.filter(
+      (q) => q.sourceType === 'charitable_gaming_supplier'
+    );
+    const barChoice =
+      barTemplates[((hourIndex % barTemplates.length) + barTemplates.length) % barTemplates.length];
+    const supplierChoice =
+      supplierTemplates[
+        ((hourIndex % supplierTemplates.length) + supplierTemplates.length) %
+          supplierTemplates.length
+      ];
+    selectedQueries = [barChoice, supplierChoice].filter(Boolean);
+  }
+
+  const discoveredTargets = [];
+  const seenOrigins = new Set();
+  let queriesRun = 0;
+
+  for (const spec of selectedQueries) {
+    if (!spec?.query) continue;
+    queriesRun += 1;
+    const rssUrl = `https://www.bing.com/search?format=rss&q=${encodeURIComponent(spec.query)}`;
+    try {
+      const resp = await fetchImpl(rssUrl, {
+        headers: {
+          Accept: 'application/rss+xml,application/xml,text/xml,*/*;q=0.8',
+          'User-Agent': CRAWLER_USER_AGENT,
+        },
+        signal: AbortSignal.timeout(2800),
+      });
+      if (!resp?.ok) continue;
+      const xml = await resp.text();
+      const hits = parseDuckDuckGoOrBingWebResults(xml, { allowEventHosts: false });
+      for (const hit of hits) {
+        let originKey = '';
+        try {
+          originKey = new URL(hit.url).origin;
+        } catch {
+          continue;
+        }
+        if (seenOrigins.has(originKey)) continue;
+        const combined = `${hit.title} ${hit.snippet}`;
+        if (
+          combined.trim() &&
+          (isAgilePlanningPokerNoise(combined) || isNonPokerHarvestNoise(combined))
+        ) {
+          continue;
+        }
+        seenOrigins.add(originKey);
+        discoveredTargets.push({
+          ...hit,
+          vertical: spec.vertical || 'bar_leagues',
+          sourceType:
+            spec.sourceType === 'charitable_gaming_supplier'
+              ? 'charitable_gaming_supplier'
+              : 'bar_league_network',
+          state: spec.state || null,
+          query: spec.query,
+        });
+      }
+    } catch {
+      /* non-fatal Bing RSS query */
+    }
+  }
+
+  const boundedTargets = discoveredTargets.slice(
+    0,
+    Math.max(1, Math.min(8, Number(maxSitesToCrawl) || 4))
+  );
+
+  let sitesCrawled = 0;
+  let emailsExtracted = 0;
+  let queuedCount = 0;
+  const items = [];
+
+  const crawledTargets = await Promise.all(
+    boundedTargets.map(async (target) => {
+      const crawled = await crawlWebsiteForVerifiedContacts(target.url, {
+        fetchImpl,
+        dnsResolver,
+        adm: supabase,
+        timeoutMs: 2800,
+        followContactPages: true,
+      });
+      return { target, crawled };
+    })
+  );
+
+  for (const { target, crawled } of crawledTargets) {
+    sitesCrawled += 1;
+    if (!crawled.primaryEmail) continue;
+    if (!hasNonprofitOrPokerPageSignals(crawled.homepageHtml, target.title || '')) {
+      continue;
+    }
+    emailsExtracted += 1;
+
+    const resolvedSiteUrl = crawled.finalUrl || target.url;
+    const rawTitleSeg = cleanXmlOrHtmlToPlainText(target.title || '')
+      .split(/\s+[|-]\s+/)[0]
+      .trim()
+      .slice(0, 120);
+    const orgName = resolveTrueOrganizationNameFromHtml(
+      crawled.homepageHtml || '',
+      rawTitleSeg,
+      resolvedSiteUrl
+    );
+    const resolvedState = normalizeUsStateCode(crawled.state || target.state);
+
+    if (dryRun) {
+      items.push({
+        url: resolvedSiteUrl,
+        organizationName: orgName,
+        email: crawled.primaryEmail,
+        alternateEmails: crawled.alternateEmails || [],
+        vertical: target.vertical,
+        sourceType: target.sourceType,
+        state: resolvedState,
+        dryRun: true,
+      });
+      continue;
+    }
+
+    const enq = await upsertScrapedLeadAndEnqueueOutreach(supabase, {
+      email: crawled.primaryEmail,
+      alternateEmails: crawled.alternateEmails || [],
+      mxVerified: crawled.mxVerified !== false,
+      contactFormUrl: crawled.contactFormUrl || null,
+      phoneE164: crawled.phoneE164 || null,
+      prospectName: orgName,
+      organizationName: orgName,
+      vertical: target.vertical,
+      sourceType: target.sourceType,
+      sourceUrl: target.url,
+      websiteUrl: resolvedSiteUrl,
+      city: crawled.city || null,
+      state: resolvedState,
+      whaleScore: target.sourceType === 'charitable_gaming_supplier' ? 94 : 91,
+      extraMetadata: {
+        discoveryQuery: target.query,
+        extractionMethod: crawled.primaryEmailMethod || 'website',
+        homepageHtml: crawled.homepageHtml || '',
+      },
+      nowIso: resolvedNowIso,
+    });
+
+    if (enq.queued) {
+      queuedCount += 1;
+      items.push(enq);
+    }
+  }
+
+  return {
+    queriesRun,
+    sitesCrawled,
+    emailsExtracted,
+    queuedCount,
+    items,
+  };
+}
+
+/**
+ * Orchestrates all autonomous scraping, missing-website discovery, self-healing,
+ * Facebook rescue, PDF structure sheet extraction, tour registry, bar-league network &
+ * state charitable-gaming supplier discovery, MX verification, and outreach-enqueue
+ * pipelines concurrently within a bounded time budget and returns unified telemetry.
  */
 export async function runAutonomousMultiSourceLeadScraper(
   supabase,
@@ -3602,9 +5935,11 @@ export async function runAutonomousMultiSourceLeadScraper(
     missingWebsiteBatchSize = 4,
     venueBatchSize = 10,
     seriesBatchSize = 5,
+    tourRegistryBatchSize = 4,
     socialBatchSize = 10,
     proPublicaBatchSize = 3,
     webDiscoveryBatchSize = 5,
+    barNetworkSupplierBatchSize = 4,
     fetchImpl = globalThis.fetch,
     dnsResolver = null,
     dryRun = false,
@@ -3637,6 +5972,9 @@ export async function runAutonomousMultiSourceLeadScraper(
       emailsExtracted: 0,
       queuedCount: 0,
       phoneOnlyCapturedCount: 0,
+      healedWebsitesCount: 0,
+      facebookRescuedCount: 0,
+      pdfEmailsExtractedCount: 0,
       items: [],
       error: String(err?.message || 'venue_crawl_failed').slice(0, 120),
     }));
@@ -3644,7 +5982,15 @@ export async function runAutonomousMultiSourceLeadScraper(
     return { missingRes, venuesCrawlRes };
   })();
 
-  const [venueLane, seriesRes, socialRes, proPublicaRes, webRes] = await Promise.all([
+  const [
+    venueLane,
+    seriesRes,
+    tourRegistryRes,
+    socialRes,
+    proPublicaRes,
+    webRes,
+    barNetworksAndSuppliersRes,
+  ] = await Promise.all([
     venueLanePromise,
     crawlUpcomingPokerSeriesForOutreach(supabase, {
       batchSize: seriesBatchSize,
@@ -3658,6 +6004,19 @@ export async function runAutonomousMultiSourceLeadScraper(
       queuedCount: 0,
       items: [],
       error: String(err?.message || 'series_crawl_failed').slice(0, 120),
+    })),
+    crawlPokerTourRegistryForOutreach(supabase, {
+      batchSize: tourRegistryBatchSize,
+      fetchImpl,
+      dnsResolver,
+      dryRun,
+      nowIso,
+    }).catch((err) => ({
+      scanned: 0,
+      emailsExtracted: 0,
+      queuedCount: 0,
+      items: [],
+      error: String(err?.message || 'tour_registry_crawl_failed').slice(0, 120),
     })),
     crawlHarvestedLeadsForDirectContacts(supabase, {
       batchSize: socialBatchSize,
@@ -3704,6 +6063,21 @@ export async function runAutonomousMultiSourceLeadScraper(
       items: [],
       error: String(err?.message || 'web_discovery_failed').slice(0, 120),
     })),
+    discoverBarLeagueNetworksAndCharitableSuppliers(supabase, {
+      referenceDate: refDate,
+      maxSitesToCrawl: barNetworkSupplierBatchSize,
+      fetchImpl,
+      dnsResolver,
+      dryRun,
+      nowIso,
+    }).catch((err) => ({
+      queriesRun: 0,
+      sitesCrawled: 0,
+      emailsExtracted: 0,
+      queuedCount: 0,
+      items: [],
+      error: String(err?.message || 'bar_network_supplier_discovery_failed').slice(0, 120),
+    })),
   ]);
 
   const { missingRes, venuesCrawlRes } = venueLane;
@@ -3712,30 +6086,42 @@ export async function runAutonomousMultiSourceLeadScraper(
     ok: true,
     dryRun: Boolean(dryRun),
     recordedAt: nowIso,
+    extractorVersion: CURRENT_OUTREACH_EXTRACTOR_VERSION,
     missingWebsitesResolved: Number(missingRes.resolvedCount || 0),
+    healedWebsitesCount: Number(venuesCrawlRes.healedWebsitesCount || 0),
+    facebookRescuedCount: Number(venuesCrawlRes.facebookRescuedCount || 0),
+    pdfEmailsExtractedCount: Number(venuesCrawlRes.pdfEmailsExtractedCount || 0),
     totalScanned:
       Number(venuesCrawlRes.scanned || 0) +
       Number(seriesRes.scanned || 0) +
+      Number(tourRegistryRes.scanned || 0) +
       Number(socialRes.scanned || 0) +
       Number(proPublicaRes.sitesCrawled || 0) +
-      Number(webRes.sitesCrawled || 0),
+      Number(webRes.sitesCrawled || 0) +
+      Number(barNetworksAndSuppliersRes.sitesCrawled || 0),
     totalEmailsExtracted:
       Number(venuesCrawlRes.emailsExtracted || 0) +
       Number(seriesRes.emailsExtracted || 0) +
+      Number(tourRegistryRes.emailsExtracted || 0) +
       Number(socialRes.emailsExtracted || 0) +
       Number(proPublicaRes.emailsExtracted || 0) +
-      Number(webRes.emailsExtracted || 0),
+      Number(webRes.emailsExtracted || 0) +
+      Number(barNetworksAndSuppliersRes.emailsExtracted || 0),
     totalQueuedForOutreach:
       Number(venuesCrawlRes.queuedCount || 0) +
       Number(seriesRes.queuedCount || 0) +
+      Number(tourRegistryRes.queuedCount || 0) +
       Number(socialRes.queuedCount || 0) +
       Number(proPublicaRes.queuedCount || 0) +
-      Number(webRes.queuedCount || 0),
+      Number(webRes.queuedCount || 0) +
+      Number(barNetworksAndSuppliersRes.queuedCount || 0),
     missingWebsites: missingRes,
     venues: venuesCrawlRes,
     series: seriesRes,
+    tourRegistry: tourRegistryRes,
     harvestedLeads: socialRes,
     proPublica: proPublicaRes,
     directWeb: webRes,
+    barNetworksAndSuppliers: barNetworksAndSuppliersRes,
   };
 }
