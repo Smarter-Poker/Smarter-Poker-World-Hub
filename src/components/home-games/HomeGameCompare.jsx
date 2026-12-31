@@ -6,6 +6,7 @@ import { tripStakeKey } from '../../lib/home-games/travelSearch.mjs';
 import { isoDateToLocalDate } from '../../lib/poker-near-me/pnmToday.mjs';
 
 export const COMPARE_LIMIT = 3;
+export const COMPARE_ANCHOR = 'compare-home-games';
 const NOT_LISTED = 'Not Listed';
 
 export function buyinLabel(row) {
@@ -36,7 +37,7 @@ export function compareFacts(row, distance = '') {
     ['Stakes', pair ? blindsLabel(pair) : titled(row.default_stakes)],
     ['Buy-In', buyinLabel(row)],
     ['Max Players', row.max_players ? String(row.max_players) : ''],
-    ['Usual Schedule', titled([row.frequency, row.typical_day].filter(Boolean).join(', '))],
+    ['Usual Schedule', titled([row.frequency, ...String(row.typical_day || '').split(',').map(day => day.trim())].filter(Boolean).join(', '))],
     ['Entry', row.requires_approval === true ? 'Host Approval' : row.requires_approval === false ? 'No Approval Required' : ''],
     ['Host Phone', hostVerified(row) ? 'Verified' : ''],
     ['Amenities', extras.join(', ')],
@@ -45,8 +46,11 @@ export function compareFacts(row, distance = '') {
 
 export default function HomeGameCompare({ rows, distanceOf, onOpen, onRemove, onClear }) {
   if (!rows.length) return null;
-  const facts = rows.map(row => compareFacts(row, distanceOf(row)));
-  return <section className="hgd-compare" aria-label="Compare Home Games">
+  // No distance to any of them means the player has not set an area, which is not
+  // something the listings left out, so that line is not shown at all.
+  const away = rows.map(row => distanceOf(row));
+  const facts = rows.map((row, i) => compareFacts(row, away[i]).filter(([label]) => label !== 'Distance' || away.some(Boolean)));
+  return <section id={COMPARE_ANCHOR} className="hgd-compare" aria-label="Compare Home Games">
     <header>
       <h2>Compare Games ({rows.length} Of {COMPARE_LIMIT})</h2>
       <button type="button" className="hgd-chip" onClick={onClear}>Clear Comparison</button>

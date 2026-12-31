@@ -294,6 +294,19 @@ test('below five known games nothing is said, on the listing or the page', async
   for (const none of [null, undefined, { ran: 4, scheduled: 4 }, { ran: 9, scheduled: 8 }]) assert.equal(html(none), '');
 });
 
+test('a host is never judged on cancellations while played games go unrecorded', async () => {
+  const say = async (options) => (await reliability.readHostReliability(world(options).db, ['g1'])).get('g1') || null;
+  const seen = (games) => games.map((g) => ({ id: 'r' + g.id, game_id: g.id, checked_in_at: 'x' }));
+  // The live listing that read "Ran 0 Of 6" beside "25 Hosted".
+  assert.equal(await say({ games: [...past(3, 'completed'), ...past(6, 'cancelled', 40)] }), null);
+  // Check-in used five times out of ten: the other five are unknown, so nothing is claimed.
+  const ten = past(10, 'completed');
+  assert.equal(await say({ games: [...ten, ...past(6, 'cancelled', 40)], rsvps: seen(ten.slice(0, 5)) }), null);
+  // Everything recorded: the cancellations are then fair, and shown.
+  assert.deepEqual(await say({ games: [...ten, ...past(6, 'cancelled', 40)], rsvps: seen(ten) }), { ran: 10, scheduled: 16 });
+  assert.equal(reliability.reliabilityLabel({ ran: 0, scheduled: 6 }), '');
+});
+
 test('discovery and the page answer the same record, and a history that cannot be read hides it without failing the list', async () => {
   const games = [...past(5, 'completed'), ...past(1, 'cancelled', 40)];
   const rsvps = games.slice(0, 5).map((g) => ({ id: 'r' + g.id, game_id: g.id, checked_in_at: 'x' }));
