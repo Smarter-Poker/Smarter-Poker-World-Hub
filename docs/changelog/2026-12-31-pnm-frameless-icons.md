@@ -5,8 +5,9 @@ design icon."
 
 The old set put a small symbol inside a heavy hexagon, box or ring of gunmetal. All 24
 are replaced across Poker Near Me, home games, tours, series, room pages, the calendar
-and the menu. In the new set the symbol is the icon: sculpted chrome with cobalt light
-and no frame. Together they are about 90 KB; the old ones were 4 MB.
+and the menu. In the new set the symbol is the icon, with no frame. Eleven are the
+approved chrome and cobalt artwork the Nearby page already uses; the plain controls,
+such as close, back and menu, are new. Together they are under 200 KB; the old ones were 4 MB.
 
 The square framed tiles in Home Games had the same look and are replaced too. The Daily,
 Tours, Series and Calendar choices were four stacked boxes and are now one slim row. On
