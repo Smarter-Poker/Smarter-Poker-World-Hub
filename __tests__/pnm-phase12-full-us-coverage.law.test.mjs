@@ -19,7 +19,7 @@ test('Phase 12 Law 1: daily-tournaments API sorts day=all by (event_date, start_
   assert.match(api, /slug:\s*t\.home_group_slug \?\? t\.slug \?\? null/);
 });
 
-test('Phase 12 Law 2: tournament-schedule-daemon.py uses real venue columns and retains Bravo URL handling, scans 250KB HTML, parses K-shorthand chips / Through Level N late reg / inline level minutes, and visits up to 15 detail pages', () => {
+test('Phase 12 Law 2: tournament-schedule-daemon.py uses real venue columns and retains Bravo URL handling, scans 250KB HTML, and stores late registration only as a clean time or level', () => {
   const daemon = readRepo('scripts/tournament-schedule-daemon.py');
   assert.match(daemon, /TOURN_KW\.search\(html\[:250000\]\)/);
   const fields = daemon.match(/SCHEDULE_VENUE_FIELDS = \(([\s\S]*?)\n\)/)?.[1];
@@ -28,8 +28,8 @@ test('Phase 12 Law 2: tournament-schedule-daemon.py uses real venue columns and 
   assert.equal(daemon.match(/select=\{SCHEDULE_VENUE_FIELDS\}/g)?.length, 3);
   assert.match(daemon, /venue\.get\("bravo_slug"\)/);
   assert.match(daemon, /venue\.get\("bravo_url"\)/);
-  assert.match(daemon, /Through\|End\\s\+of\|Until\|Start\\s\+of/);
-  assert.match(daemon, /unique_details\[:(?:15|25)\]/);
+  assert.match(daemon, /def clean_late_registration\(/, 'a late registration value is one clean time or level');
+  assert.match(daemon, /"late_registration": clean_late_registration\(late_reg\)/);
 });
 
 test('Phase 12 Law 3: scrape-targets-tournaments.json covers AR, DE, ME, and NE flagship rooms with zero duplicate slugs', () => {

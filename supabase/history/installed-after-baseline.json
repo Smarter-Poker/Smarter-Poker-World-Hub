@@ -3801,6 +3801,12 @@
       "installedName": "pnm_room_websites_and_hours"
     },
     {
+      "path": "supabase/migrations/20261231011500_organizer_invitation_journey.sql",
+      "sha256": "d46a2765f0c2a27ab5c2c7fbd91d2313ded59e9e449a08db71da25a9f78f560d",
+      "installedVersion": "20261231034618",
+      "installedName": "organizer_invitation_journey"
+    },
+    {
       "path": "supabase/migrations/20261231034822_poker_growth_handsfree_autonomy_phase15.sql",
       "sha256": "29e17fba0243c435a014cb55be3ae9f71a7556d9eb1ce1845662e3883ca94cfe",
       "installedVersion": "20261231034822",

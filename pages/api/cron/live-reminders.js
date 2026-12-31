@@ -431,6 +431,8 @@ async function growthHarvesterHandler(req, res) {
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
           autoTouch3SentCount,
           deliverabilityCircuitState,
+          claimInvitationsQueuedCount: Number(summary.autonomousOutreach?.claimInvitations?.queued || 0),
+          claimInvitationsHeld: summary.autonomousOutreach?.claimInvitations?.reason || null,
           demoFollowupSentCount,
         },
       });

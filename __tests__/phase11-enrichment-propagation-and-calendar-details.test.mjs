@@ -6,13 +6,13 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('scripts/tournament-schedule-daemon.py propagates exact-event detail enrichment across the full parent/child family', () => {
+test('scripts/tournament-schedule-daemon.py saves one event page to every date of that event', () => {
   const src = read('scripts/tournament-schedule-daemon.py');
-  assert.match(src, /family_id = matched_rec\.get\("parent_tournament_id"\) or matched_rec\.get\("id"\)/);
-  assert.match(src, /sib\.get\("id"\) == family_id/);
-  assert.match(src, /sib\.get\("parent_tournament_id"\) == family_id/);
-  assert.match(src, /for target_rec in target_recs:/);
-  assert.match(src, /sb_patch_exact_row\(\s*"venue_daily_tournaments",\s*target_rec\.get\("id"\),\s*patch,/);
+  // One event page answers for every saved date of that event, by event number,
+  // and for nothing else (2026-12-30; the name-matched family pass saved 0 rows).
+  assert.match(src, /slot = \(\*key, _clock_minutes\(row\.get\("start_time"\)\), row\.get\("buy_in"\)\)/);
+  assert.match(src, /for row in group:\s+if row\.get\("late_registration"\) != facts\["late_registration"\]:\s+save\(row\["id"\], facts\["late_registration"\]\)/);
+  assert.match(src, /sb_patch_exact_row\("venue_daily_tournaments", row_id, \{"late_registration": value\}\)/);
 });
 
 test('RichTourCard skips redundant per-card /api/poker/tours fetches when prefetchedTour or batched upcoming_series is provided', () => {

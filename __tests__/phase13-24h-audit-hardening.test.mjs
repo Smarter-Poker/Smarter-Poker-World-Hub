@@ -17,9 +17,8 @@
  *  5. `pages/api/poker/events-calendar.js` marks `sourceDegraded.series = true` on
  *     `tournament_series` failure/truncation, falls back to `s.main_event_buyin` during
  *     buy-in range filtering, and falls back `logo_url` to `venueInfo?.logo_url`.
- *  6. `scripts/tournament-schedule-daemon.py` propagates exact-event detail enrichment
- *     bidirectionally across the entire family (`parent -> children`, `child -> parent`,
- *     `child -> sibling children`).
+ *  6. `scripts/tournament-schedule-daemon.py` saves one event page to every date of that event
+ *     and to no other event.
  *  7. `pages/api/poker/completeness-health.js` excludes `is_suppressed = true` rows on
  *     `poker_venues` and `venue_daily_tournaments`, includes `end_date IS NULL AND
  *     start_date >= today` on `poker_series`, and counts `tournament_series`.
@@ -179,18 +178,13 @@ test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, fa
   assert.doesNotMatch(seriesEvent, /\bs\.logo_url/, 'series branding cannot stand in for the host venue');
 });
 
-test('6. scripts/tournament-schedule-daemon.py propagates exact-event enrichment bidirectionally across parent and children', () => {
+test('6. scripts/tournament-schedule-daemon.py saves one event page to every date of that event', () => {
   const src = read('scripts/tournament-schedule-daemon.py');
-  assert.match(
-    src,
-    /family_id = matched_rec\.get\("parent_tournament_id"\) or matched_rec\.get\("id"\)/,
-    'daemon must compute family_id from parent_tournament_id or id',
-  );
-  assert.match(
-    src,
-    /sib\.get\("id"\) == family_id\s+or sib\.get\("parent_tournament_id"\) == family_id/,
-    'daemon must match both parent (id == family_id) and all children (parent_tournament_id == family_id)',
-  );
+  // One event page answers for every saved date of that event, by event number,
+  // and for nothing else (2026-12-30; the name-matched family pass saved 0 rows).
+  assert.match(src, /slot = \(\*key, _clock_minutes\(row\.get\("start_time"\)\), row\.get\("buy_in"\)\)/);
+  assert.match(src, /for row in group:\s+if row\.get\("late_registration"\) != facts\["late_registration"\]:\s+save\(row\["id"\], facts\["late_registration"\]\)/);
+  assert.match(src, /sb_patch_exact_row\("venue_daily_tournaments", row_id, \{"late_registration": value\}\)/);
 });
 
 test('7. pages/api/poker/completeness-health.js excludes suppressed venues/dailies, handles null end_date series, and counts tournament_series', () => {
