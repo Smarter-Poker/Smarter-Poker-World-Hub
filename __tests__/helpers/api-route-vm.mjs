@@ -18,6 +18,7 @@ import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern
 import * as realListedPlayers from '../../src/lib/server/listedPlayers.mjs';
 import * as realCommanderDemoRequest from '../../src/lib/growth/commanderDemoRequest.mjs';
 import * as realCommanderDemoRequestServer from '../../src/lib/growth/commanderDemoRequest.server.mjs';
+import * as realAntiAbuseShadow from '../../src/lib/security/antiAbuseShadow.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -73,7 +74,8 @@ export async function loadModule(path, dependencies, context) {
             || (name === 'commanderDemoRequest' ? realCommanderDemoRequest : undefined)
             || (name === 'commanderDemoRequest.server' ? realCommanderDemoRequestServer : undefined)
             || (name === 'listedPlayers' ? realListedPlayers : undefined)
-            || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined);
+            || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
+            || (name === 'antiAbuseShadow' ? realAntiAbuseShadow : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

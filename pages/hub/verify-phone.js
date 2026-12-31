@@ -61,8 +61,15 @@ import { codeNotDeliveredMessage } from '../../src/lib/sms/codeDelivery.mjs';
 import {
     cleanPromoTokenShape,
     clearPendingPromoSignupToken,
+    getOrCreateClubArenaDeviceId,
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
+import {
+    ACCOUNT_RECOVERY_HINT_STORAGE_KEY,
+    buildSwitchToExistingAccountLoginHref,
+    describeExistingAccountSignInCallout,
+    formatRecoveryPhoneForCard,
+} from '../../src/lib/auth/activeSignupSessionGuard.mjs';
 
 const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
@@ -560,6 +567,8 @@ export default function VerifyPhonePage() {
 
     const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
     const [dupDeniedModal, setDupDeniedModal] = useState(null);
+    const [existingAccountRecovery, setExistingAccountRecovery] = useState(null);
+    const [switchingAccount, setSwitchingAccount] = useState(false);
 
     useEffect(() => {
         if (!alreadyVerified || !pendingAdOffer?.offerType || typeof authedFetch !== 'function') {
@@ -756,6 +765,9 @@ export default function VerifyPhonePage() {
             // authedFetch attaches the bearer token; verify-otp only pays the
             // 500 phone Diamonds on the authenticated path.
             const verifyPhone = sentPhone || normalizedPhone;
+            const deviceId = typeof getOrCreateClubArenaDeviceId === 'function'
+                ? getOrCreateClubArenaDeviceId()
+                : null;
             const res = await authedFetch('/api/sms/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -763,10 +775,25 @@ export default function VerifyPhonePage() {
                     phone: verifyPhone,
                     countryCode: countryCodeRef.current || '+1',
                     code,
+                    ...(deviceId ? { deviceId } : {}),
                 }),
             });
             if (res.status === 401) throw new Error('Your Session Expired. Please Sign In Again.');
             const data = await res.json().catch(() => ({}));
+            if (data.code === 'PHONE_BOUND_TO_EXISTING_ACCOUNT') {
+                deliveryWatch.current += 1;
+                clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+                setCode('');
+                setSentPhone('');
+                setStage('phone');
+                setCooldown(0);
+                setError('');
+                setExistingAccountRecovery({
+                    phone: verifyPhone,
+                    existingAccount: data.existingAccount || {},
+                });
+                return;
+            }
             if (data.reason === 'phone_taken') {
                 deliveryWatch.current += 1;
                 clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
@@ -847,6 +874,36 @@ export default function VerifyPhonePage() {
             setBusy(false);
         }
     }, [busy, code, sentPhone, normalizedPhone, user?.id, isWelcome, nextPath, choice]);
+
+    const handleSwitchToExistingAccount = useCallback(async () => {
+        if (switchingAccount) return;
+        setSwitchingAccount(true);
+        const existingAcct = existingAccountRecovery?.existingAccount || {};
+        try {
+            if (typeof sessionStorage !== 'undefined' && typeof ACCOUNT_RECOVERY_HINT_STORAGE_KEY === 'string') {
+                sessionStorage.setItem(
+                    ACCOUNT_RECOVERY_HINT_STORAGE_KEY,
+                    JSON.stringify({
+                        handle: existingAcct.handle || null,
+                        maskedEmail: existingAcct.maskedEmail || null,
+                        providers: Array.isArray(existingAcct.providers) ? existingAcct.providers : [],
+                    })
+                );
+            }
+        } catch { /* sessionStorage optional */ }
+        try {
+            clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+            await supabase.auth.signOut({ scope: 'local' });
+        } catch { /* sign-out best effort */ }
+        const loginHref = typeof buildSwitchToExistingAccountLoginHref === 'function'
+            ? buildSwitchToExistingAccountLoginHref({ existingAccount: existingAcct, nextPath })
+            : '/auth/login';
+        if (typeof window !== 'undefined') {
+            window.location.assign(loginHref);
+        } else {
+            router.replace(loginHref);
+        }
+    }, [switchingAccount, existingAccountRecovery, nextPath, router, user?.id]);
 
     const skip = useCallback(() => {
         if (busy) return;
@@ -1108,6 +1165,119 @@ export default function VerifyPhonePage() {
                 canonical="/hub/verify-phone"
                 noindex
             />
+            {existingAccountRecovery && (() => {
+                const existingAcct = existingAccountRecovery.existingAccount || {};
+                const formattedPhone = typeof formatRecoveryPhoneForCard === 'function'
+                    ? formatRecoveryPhoneForCard(existingAccountRecovery.phone)
+                    : (existingAccountRecovery.phone || 'Your Phone Number');
+                const handlePart = existingAcct.handle ? ` (${existingAcct.handle})` : '';
+                const providerCallout = typeof describeExistingAccountSignInCallout === 'function'
+                    ? describeExistingAccountSignInCallout(existingAcct)
+                    : 'Sign In To Your Existing Smarter.Poker Account';
+                return (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="verify-phone-account-recovery-title"
+                        data-testid="verify-phone-account-recovery-card"
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 9999,
+                            background: 'rgba(2, 6, 23, 0.86)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 16,
+                            boxSizing: 'border-box',
+                            fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: 'min(460px, 100%)',
+                                background: '#0f172a',
+                                border: '1.5px solid #38bdf8',
+                                borderRadius: 14,
+                                padding: 24,
+                                color: '#f8fafc',
+                                boxShadow: '0 24px 60px rgba(0,0,0,0.72)',
+                                textAlign: 'left',
+                            }}
+                        >
+                            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7dd3fc', marginBottom: 8 }}>
+                                Existing Account Found
+                            </div>
+                            <h2 id="verify-phone-account-recovery-title" style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: '#ffffff', lineHeight: 1.3 }}>
+                                Phone Already Verified On Your Existing Account
+                            </h2>
+                            <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.55, color: '#e2e8f0' }}>
+                                {`This phone number (${formattedPhone}) is already verified on your existing account${handlePart} — along with any chips or Diamonds on it.`}
+                            </p>
+                            <div
+                                data-testid="verify-phone-account-recovery-hint"
+                                style={{
+                                    margin: '0 0 18px',
+                                    padding: '12px 14px',
+                                    borderRadius: 10,
+                                    background: 'rgba(14, 116, 144, 0.22)',
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    color: '#dff4ff',
+                                    fontSize: 13.5,
+                                    fontWeight: 700,
+                                    lineHeight: 1.45,
+                                }}
+                            >
+                                {providerCallout}
+                            </div>
+                            <button
+                                type="button"
+                                data-testid="verify-phone-switch-existing-account"
+                                disabled={switchingAccount}
+                                onClick={handleSwitchToExistingAccount}
+                                style={{
+                                    width: '100%',
+                                    minHeight: 46,
+                                    padding: '12px 16px',
+                                    borderRadius: 10,
+                                    border: 0,
+                                    background: '#38bdf8',
+                                    color: '#06121f',
+                                    fontWeight: 800,
+                                    fontSize: 15,
+                                    cursor: switchingAccount ? 'wait' : 'pointer',
+                                }}
+                            >
+                                {switchingAccount ? 'Switching Accounts...' : 'Switch To My Existing Account'}
+                            </button>
+                            <button
+                                type="button"
+                                data-testid="verify-phone-use-different-number"
+                                disabled={switchingAccount}
+                                onClick={() => {
+                                    setExistingAccountRecovery(null);
+                                    setStage('phone');
+                                }}
+                                style={{
+                                    width: '100%',
+                                    marginTop: 10,
+                                    minHeight: 40,
+                                    padding: '9px 14px',
+                                    borderRadius: 10,
+                                    border: '1px solid #334155',
+                                    background: 'transparent',
+                                    color: '#cbd5e1',
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    cursor: switchingAccount ? 'not-allowed' : 'pointer',
+                                }}
+                            >
+                                Use A Different Phone Number
+                            </button>
+                        </div>
+                    </div>
+                );
+            })()}
             {dupDeniedModal && (
                 <div
                     role="dialog"
