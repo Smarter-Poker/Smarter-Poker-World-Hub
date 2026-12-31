@@ -1037,6 +1037,81 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 </div>
 
                         {/* ═══ RESULTS BAR ═══ */}
+                        <section
+                            data-testid="series-online-warmup-capture-bar"
+                            aria-label="Online Series Warmup Tables"
+                            style={{
+                                margin: '12px auto 14px',
+                                maxWidth: '1400px',
+                                width: '100%',
+                                padding: '0 20px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    background: 'linear-gradient(135deg, #09182c 0%, #0d2748 100%)',
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    borderRadius: '12px',
+                                    padding: '14px 18px',
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '12px',
+                                }}
+                            >
+                                <div style={{ minWidth: 0 }}>
+                                    <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#f8fafc' }}>
+                                        Preparing For Your Next Live Poker Series? Warm Up Online Right Now
+                                    </div>
+                                    <div style={{ fontSize: '12.5px', color: '#bae6fd', marginTop: '2px' }}>
+                                        Jump Into Instant Online Warmup Tables In Club Arena Or Subscribe To Local Series &amp; Freeroll Alerts.
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                                    <a
+                                        href="/hub/club-arena/?warmup=1&utm_source=hub_poker_series&utm_medium=warmup_bar&utm_campaign=online_player_warmup"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            minHeight: '44px',
+                                            padding: '0 16px',
+                                            borderRadius: '9px',
+                                            background: '#1d4ed8',
+                                            border: '1px solid #38bdf8',
+                                            color: '#ffffff',
+                                            fontSize: '13px',
+                                            fontWeight: 800,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        Play Online Warmup Tables Now
+                                    </a>
+                                    <Link
+                                        href="/start/play-online?utm_source=hub_poker_series&utm_medium=warmup_bar&utm_campaign=series_alerts"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            minHeight: '44px',
+                                            padding: '0 14px',
+                                            borderRadius: '9px',
+                                            background: 'rgba(15, 23, 42, 0.85)',
+                                            border: '1px solid rgba(56, 189, 248, 0.42)',
+                                            color: '#7dd3fc',
+                                            fontSize: '13px',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        Series &amp; Online Game Alerts
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+
                         <div className="tours-results-bar" style={{ margin: '0 auto', maxWidth: '1400px', width: '100%', padding: '0 20px', boxSizing: 'border-box' }}>
                             <div className="tours-results-count">
                                 <strong>{filteredSeries.length}</strong> {filteredSeries.length === 1 ? 'Series' : 'Series Found'}

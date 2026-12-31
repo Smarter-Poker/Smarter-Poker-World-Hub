@@ -285,10 +285,15 @@ async function growthEventRemindersHandler(req, res) {
           nurtureD2EmailsSent: Number(summary.nurtureD2EmailsSent || 0),
           nurtureD7EmailsSent: Number(summary.nurtureD7EmailsSent || 0),
           guestRecapEmailsSent: Number(summary.guestRecapEmailsSent || 0),
+          demoFollowupSentCount: Number(summary.autonomousOutreach?.demoFollowupSentCount || 0),
         },
       });
     }
-    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+    return res.status(summary.ok ? 200 : 500).json({
+      success: summary.ok,
+      ...summary,
+      demoFollowupSentCount: Number(summary.autonomousOutreach?.demoFollowupSentCount || 0),
+    });
   } catch (err) {
     console.error('[growth-event-reminders]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });
@@ -316,6 +321,37 @@ async function growthHarvesterHandler(req, res) {
     }
     const durationMs = Math.max(0, Date.now() - startedMs);
     const recordedAt = new Date().toISOString();
+    const tourRegistry =
+      summary.autonomousScrape?.tourRegistry ??
+      summary.autonomousScrape?.pokerTourRegistry ??
+      null;
+    const barNetworksAndSuppliers =
+      summary.autonomousScrape?.barNetworksAndSuppliers ??
+      summary.autonomousScrape?.barLeagueNetworksAndSuppliers ??
+      null;
+    const facebookRescuedCount = Number(
+      summary.autonomousScrape?.facebookRescuedCount ??
+        summary.autonomousScrape?.facebookRescue?.rescuedCount ??
+        summary.autonomousScrape?.venues?.facebookRescuedCount ??
+        0
+    );
+    const healedCorruptedWebsitesCount = Number(
+      summary.autonomousScrape?.healedWebsitesCount ??
+        summary.autonomousScrape?.healedCorruptedWebsitesCount ??
+        summary.autonomousScrape?.websiteHealth?.healedCount ??
+        summary.autonomousScrape?.venues?.healedWebsitesCount ??
+        summary.autonomousScrape?.venues?.healedCorruptedWebsitesCount ??
+        0
+    );
+    const pdfEmailsExtractedCount = Number(
+      summary.autonomousScrape?.pdfEmailsExtractedCount ??
+        summary.autonomousScrape?.venues?.pdfEmailsExtractedCount ??
+        summary.autonomousScrape?.series?.pdfEmailsExtractedCount ??
+        0
+    );
+    const demoFollowupSentCount = Number(
+      summary.autonomousOutreach?.demoFollowupSentCount || 0
+    );
     if (!dry) {
       await recordGrowthCronModeTelemetry('growth-lead-harvester', {
         status: summary.ok ? 'success' : 'error',
@@ -326,6 +362,7 @@ async function growthHarvesterHandler(req, res) {
           dryRun: dry,
           recordedAt,
           durationMs,
+          scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
           harvestedCount: Number(summary.harvestedCandidates || 0),
           upsertedCount: Number(summary.insertedSocialCount || 0),
           undigestedSocialCount: Number(summary.undigestedSocialCount || 0),
@@ -347,8 +384,14 @@ async function growthHarvesterHandler(req, res) {
               summary.autonomousScrape?.propublicaCharities?.queuedCount ||
               0
           ),
+          tourRegistry,
+          barNetworksAndSuppliers,
+          facebookRescuedCount,
+          healedCorruptedWebsitesCount,
+          pdfEmailsExtractedCount,
           autoTouch1SentCount: Number(summary.autonomousOutreach?.touch1SentCount || 0),
           autoTouch2SentCount: Number(summary.autonomousOutreach?.touch2SentCount || 0),
+          demoFollowupSentCount,
           autoHealedScannerUnsubsCount: Number(
             summary.autonomousOutreach?.healedFalseUnsubscribes ||
               summary.autonomousOutreach?.healedScannerUnsubsCount ||
@@ -357,7 +400,17 @@ async function growthHarvesterHandler(req, res) {
         },
       });
     }
-    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+    return res.status(summary.ok ? 200 : 500).json({
+      success: summary.ok,
+      ...summary,
+      scheduledDigestHoursCt: growthLifecycle.OWNER_LEAD_DIGEST_HOURS_CT,
+      tourRegistry,
+      barNetworksAndSuppliers,
+      facebookRescuedCount,
+      healedCorruptedWebsitesCount,
+      pdfEmailsExtractedCount,
+      demoFollowupSentCount,
+    });
   } catch (err) {
     console.error('[growth-lead-harvester]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });
@@ -942,12 +995,24 @@ async function growthIngestHandler(req, res) {
       const validContactFormUrl = item.contactFormUrl || item.contact_form_url
         ? ingestSanitizeHttpUrl(String(item.contactFormUrl || item.contact_form_url), 400)
         : null;
+      const rawProspectTimezone = String(
+        item.prospectTimezone || item.prospect_timezone || ''
+      )
+        .trim()
+        .slice(0, 64);
+      const resolvedProspectTimezone =
+        rawProspectTimezone && typeof growthLifecycle.resolveProspectIanaTimezone === 'function'
+          ? growthLifecycle.resolveProspectIanaTimezone(rawProspectTimezone)
+          : state && typeof growthLifecycle.resolveProspectIanaTimezone === 'function'
+            ? growthLifecycle.resolveProspectIanaTimezone(state)
+            : rawProspectTimezone || null;
       const extraSyncContactMeta = {
         alternateEmails: validAlternateEmails,
         phoneE164: /^\+1[2-9]\d{9}$/.test(rawPhoneE164) ? rawPhoneE164 : null,
         facebookUrl: validFacebookUrl,
         instagramUrl: validInstagramUrl,
         contactFormUrl: validContactFormUrl,
+        prospectTimezone: resolvedProspectTimezone,
       };
 
       dedupedUpserts.set(dedupeKey, {
@@ -1049,12 +1114,14 @@ async function growthIngestHandler(req, res) {
               socialLeadId: idByDedupe.get(dKey) || null,
               city: payload.city || null,
               state: payload.state || null,
+              prospectTimezone: syncMeta.prospectTimezone || null,
               prebuiltAssetPath: payload.prebuilt_asset_path || null,
               whaleScore: payload.whale_score || 82,
               extraMetadata: {
                 ...(syncMeta.facebookUrl ? { facebookUrl: syncMeta.facebookUrl } : {}),
                 ...(syncMeta.instagramUrl ? { instagramUrl: syncMeta.instagramUrl } : {}),
                 ...(syncMeta.contactFormUrl ? { contactFormUrl: syncMeta.contactFormUrl } : {}),
+                ...(syncMeta.prospectTimezone ? { prospectTimezone: syncMeta.prospectTimezone } : {}),
               },
               nowIso,
             })
