@@ -14,6 +14,7 @@ import InvoiceReminderCard from './InvoiceReminderCard';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
 import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmentSrc';
+import VipOfferCard, { isVipOfferMessage } from './VipOfferCard';
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl, shortLinkLabel } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
@@ -832,6 +833,7 @@ export function MessageBubble({
         if (metaBadge) setIncidentBadge(prev => (metaBadge.state === 'resolved' || !prev ? metaBadge : prev));
     }, [message?.media_metadata]);
     const isInvoice = message?.message_type === 'invoice';
+    const isVipOffer = isVipOfferMessage(message);
     const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
@@ -1228,9 +1230,9 @@ export function MessageBubble({
                     data-user-content
                     data-media-frame={isVisualMedia ? parsedVisualMedia.kind : undefined}
                     style={{
-                        padding: isInvoice || isVisualMedia ? 0 : '8px 12px',
+                        padding: isInvoice || isVipOffer || isVisualMedia ? 0 : '8px 12px',
                         borderRadius: isVisualMedia ? 14 : 18,
-                        background: isInvoice || isVisualMedia
+                        background: isInvoice || isVipOffer || isVisualMedia
                             ? 'transparent'
                             : isOwn
                                 ? C.ownBubble
@@ -1299,6 +1301,7 @@ export function MessageBubble({
                             return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} key="accounting-invoice" />;
                         }
+                        if (isVipOffer) return <VipOfferCard key="vip-offer" />;
                         // 48 hour nudge and 5 day flag for unpaid invoices.
                         const reminderMeta = invoiceReminderMessageMeta(message);
                         if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} key="invoice-reminder" />;

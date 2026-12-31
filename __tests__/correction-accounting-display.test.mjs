@@ -75,6 +75,7 @@ const Bubble = compile('../src/components/messenger/MessageBubble.js', name => {
     if (name === '../../lib/invoiceDisplay.mjs') return invoiceDisplay;
     if (name === '../../lib/messengerReactions.mjs') return messengerReactions;
     if (name === './InvoiceReminderCard') return { default: () => null, __esModule: true };
+    if (name === './VipOfferCard') return { default: () => null, isVipOfferMessage: () => false, __esModule: true };
     if (name === './ReliabilityIncidentControls') return { default: () => null, __esModule: true };
     if (name === './MediaViewer') return { default: () => null, ATTACHMENT_ATTRIBUTE: 'data-message-attachment', __esModule: true };
     return require(name);

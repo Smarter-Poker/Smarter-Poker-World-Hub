@@ -305,6 +305,7 @@ test('routed Bug Reports from Smarter.Poker Official render one-tap Copy Report 
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[spec]).MessageBubble;
 
     const html = renderToStaticMarkup(React.createElement(MessageBubble, {
@@ -856,6 +857,7 @@ test('Phase 2: real mobile browser pixel-budget and scroll-geometry law on 375x6
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[spec]).MessageBubble;
 
     const tallBugLines = Array.from({ length: 28 }, (_, idx) => `Diagnostic stack trace line ${idx + 1}: mobile scroll verification payload without clipping.`);
