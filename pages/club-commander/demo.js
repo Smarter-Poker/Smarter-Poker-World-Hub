@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoForm from '../../src/components/commander/CommanderDemoForm';
+import CommanderRoomQuotes from '../../src/components/commander/CommanderRoomQuotes';
+import ClubCommanderLiveDemoClient from '../../src/components/growth/clients/ClubCommanderLiveDemoClient';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
+import { COMMANDER_PLANS } from '../../src/lib/commanderPlans.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
@@ -26,19 +29,8 @@ const BLIND_LEVELS = [
   { level: 4, blinds: '500 / 1,000', ante: '1,000 BB Ante', minutes: 20 },
 ];
 
-const ClubCommanderLiveDemoClient = dynamic(
-  () => import('../../src/components/growth/clients/ClubCommanderLiveDemoClient'),
-  {
-    ssr: false,
-    loading: () => (
-      <section style={{ background: '#081526', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
-          Club JAQK - 24/7 Live Running Club Commander Sample Room
-        </h2>
-      </section>
-    ),
-  }
-);
+// An example of what per-table software can cost, used only to show the arithmetic.
+const EXAMPLE_LEGACY_BILL = { perTable: 85, base: 250 };
 
 function cleanPreviewParam(raw, maxLen = 100) {
   if (typeof raw !== 'string') return '';
@@ -114,8 +106,11 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
   const outreachToken = /^ao_[0-9a-f]{16,64}$/i.test(rawOutreach) ? rawOutreach : '';
 
   const defaultGames = ['1/2 NLH', '2/5 NLH', '1/2/5 PLO'];
-  const annualSoftwareSavings = Math.max(1200, Math.max(0, resolvedTables * 85 + 250 - 299) * 12);
-  const annualWalkawaySavings = Math.round(resolvedTables * 1450);
+  // Plain arithmetic on an example bill ($85 a table and $250 a month) against the
+  // Club plan. It is not this room's bill, and the page says so.
+  const exampleMonthlyBill = resolvedTables * EXAMPLE_LEGACY_BILL.perTable + EXAMPLE_LEGACY_BILL.base;
+  const clubPlanMonthly = COMMANDER_PLANS.club.cents / 100;
+  const annualSoftwareSavings = Math.max(0, (exampleMonthlyBill - clubPlanMonthly) * 12);
 
   return {
     venueId,
@@ -124,10 +119,11 @@ export function buildPersonalizedPreviewModel(venueRow = null, query = {}) {
     city: city || null,
     state: state || null,
     pokerTables: resolvedTables,
+    tablesKnown: Number(venueRow?.poker_tables) > 0 || rawTablesNum > 0,
     games: defaultGames,
+    exampleBill: { ...EXAMPLE_LEGACY_BILL, monthly: exampleMonthlyBill, clubPlanMonthly },
     annualSoftwareSavings,
-    annualWalkawaySavings,
-    totalEstimatedAnnualValue: annualSoftwareSavings + annualWalkawaySavings,
+    totalEstimatedAnnualValue: annualSoftwareSavings,
     outreachToken: outreachToken || null,
   };
 }
@@ -212,14 +208,8 @@ export async function getServerSideProps({ req, res, query }) {
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
 
-  let telemetry = {
-    runningCashGames: 6,
-    activeTournaments: 1,
-    tournamentLevelLabel: 'Level 4 Live',
-    activeWaitlistPlayers: 14,
-    floorTablesCount: 22,
-    cashGameStakes: ['1/3 NLH (3 Tables)', '2/5 NLH (2 Tables)', '2/5 PLO (1 Table)'],
-  };
+  // The sample room's own numbers, or none: a failed read shows no numbers at all.
+  let telemetry = null;
   let previewVenue = buildPersonalizedPreviewModel(null, query);
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -238,26 +228,26 @@ export async function getServerSideProps({ req, res, query }) {
       if (resolvedPreview) {
         previewVenue = resolvedPreview;
       }
-      const games = !gamesRes.error && Array.isArray(gamesRes.data) ? gamesRes.data : [];
-      const tourns = !tournRes.error && Array.isArray(tournRes.data) ? tournRes.data : [];
-      const waits = !waitRes.error && Array.isArray(waitRes.data) ? waitRes.data : [];
-      const tblCount = !tablesRes.error && Number(tablesRes.count) > 0 ? Number(tablesRes.count) : 22;
-      const stakeCounts = new Map();
-      games.forEach((g) => {
-        const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim() || '1/3 NLH';
-        stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
-      });
-      const formattedStakes = [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`);
-      telemetry = {
-        runningCashGames: games.length > 0 ? games.length : 6,
-        activeTournaments: tourns.length > 0 ? tourns.length : 1,
-        tournamentLevelLabel: tourns[0]?.name ? `${String(tourns[0].name).slice(0, 28)} (${tourns[0].status === 'running' ? 'Running' : 'Reg Open'})` : 'Level 4 Live',
-        activeWaitlistPlayers: waits.length > 0 ? waits.length : 14,
-        floorTablesCount: tblCount,
-        cashGameStakes: formattedStakes.length > 0 ? formattedStakes : telemetry.cashGameStakes,
-      };
+      const answers = [gamesRes, tournRes, waitRes, tablesRes];
+      if (answers.every((r) => !r.error) && Number(tablesRes.count) > 0) {
+        const games = gamesRes.data || [];
+        const tourn = tournRes.data?.[0] || null;
+        const stakeCounts = new Map();
+        games.forEach((g) => {
+          const lbl = [g.stakes, g.game_type].filter(Boolean).join(' ').trim();
+          if (lbl) stakeCounts.set(lbl, (stakeCounts.get(lbl) || 0) + 1);
+        });
+        telemetry = {
+          runningCashGames: games.length,
+          activeTournaments: (tournRes.data || []).length,
+          tournamentLevelLabel: tourn?.name ? `${String(tourn.name).slice(0, 28)} (${tourn.status === 'running' ? 'Running' : 'Reg Open'})` : 'None Right Now',
+          activeWaitlistPlayers: (waitRes.data || []).length,
+          floorTablesCount: Number(tablesRes.count),
+          cashGameStakes: [...stakeCounts.entries()].map(([k, cnt]) => `${k} (${cnt} ${cnt === 1 ? 'Table' : 'Tables'})`),
+        };
+      }
     } catch {
-      /* graceful offline fallback */
+      /* the page still opens, without numbers */
     }
   }
 
@@ -269,10 +259,13 @@ export async function getServerSideProps({ req, res, query }) {
       '',
       PAGE_DESC,
       '',
-      `- **Running Cash Games**: ${telemetry.runningCashGames}`,
-      `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
-      `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
-      `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ...(telemetry ? [
+        `- **Running Cash Games**: ${telemetry.runningCashGames}`,
+        `- **Live Tournament Status**: ${telemetry.tournamentLevelLabel}`,
+        `- **Active Waitlist Players**: ${telemetry.activeWaitlistPlayers}`,
+        `- **Floor Tables**: ${telemetry.floorTablesCount}`,
+      ] : []),
+      `- **Ask For A Demo**: ${PAGE_URL}#ask-for-a-demo`,
       '- **1-Click Live Sample Dashboard**: https://smarter.poker/commander/demo',
       '- **Sample Login**: demo@clubjaqk.com / ClubJAQK247! / Manager PIN 1234',
     ].join('\n');
@@ -387,7 +380,10 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
           <span>Club JAQK 24/7 Live Sample Floor</span>
         </nav>
 
-        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} previewVenue={previewVenue} />
+        <ClubCommanderLiveDemoClient initialTelemetry={initialTelemetry} previewVenue={previewVenue}>
+          <CommanderDemoForm preview={previewVenue} />
+          <CommanderRoomQuotes />
+        </ClubCommanderLiveDemoClient>
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>

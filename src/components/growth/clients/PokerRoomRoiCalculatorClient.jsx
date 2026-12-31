@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { callbackSavedText, setupCallSavedText, setupCallSlots } from '../../../lib/growth/commanderDemoRequest.mjs';
 import { useRouter } from 'next/router';
 
 const COMMANDER_FLAT_MONTHLY_USD = 299;
@@ -109,7 +110,7 @@ export default function PokerRoomRoiCalculatorClient() {
   const [setupCallContact, setSetupCallContact] = useState('');
   const [setupCallBusy, setSetupCallBusy] = useState(false);
   const [setupCallError, setSetupCallError] = useState('');
-  const [setupCallDone, setSetupCallDone] = useState('');
+  const [setupCallDone, setSetupCallDone] = useState(null);
 
   const [tables, setTables] = useState(14);
   const [dailyTournaments, setDailyTournaments] = useState(2);
@@ -399,7 +400,8 @@ export default function PokerRoomRoiCalculatorClient() {
         body: JSON.stringify({
           action: 'request_whisper_callback',
           phone: rawPhone,
-          organizationName: cleanOrg || 'Prospective Poker Room',
+          organizationName: cleanOrg || undefined,
+          source: '/club-commander/poker-room-roi-calculator',
           city: cleanCity || undefined,
           state: cleanState || undefined,
           tables,
@@ -414,7 +416,7 @@ export default function PokerRoomRoiCalculatorClient() {
       }
       setWhisperDone({ bridgeInitiated: Boolean(body.bridgeInitiated), phone: rawPhone });
     } catch {
-      setWhisperError('Network Error Requesting 60-Second Callback.');
+      setWhisperError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setWhisperBusy(false);
     }
@@ -438,7 +440,8 @@ export default function PokerRoomRoiCalculatorClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'book_setup_call',
-          organizationName: cleanOrg || 'Prospective Poker Room',
+          organizationName: cleanOrg || undefined,
+          source: '/club-commander/poker-room-roi-calculator',
           email: isEm ? rawContact : undefined,
           phone: !isEm ? rawContact : undefined,
           preferredSlot: setupCallSlot,
@@ -453,9 +456,9 @@ export default function PokerRoomRoiCalculatorClient() {
         setSetupCallError(body?.error || 'Could Not Book 10-Min Setup Call. Check Contact.');
         return;
       }
-      setSetupCallDone(body.preferredSlot || setupCallSlot);
+      setSetupCallDone({ preferredSlot: body.preferredSlot || setupCallSlot, receiptSent: body.confirmationEmailSent === true });
     } catch {
-      setSetupCallError('Network Error Booking 10-Min Setup Call.');
+      setSetupCallError('We Could Not Confirm Your Request Was Saved. Please Send It Again. Sending Twice Is Fine.');
     } finally {
       setSetupCallBusy(false);
     }
@@ -1193,7 +1196,7 @@ export default function PokerRoomRoiCalculatorClient() {
                     cursor: 'pointer',
                   }}
                 >
-                  Call Me In 60 Seconds
+                  Ask Us To Call You
                 </button>
               </div>
 
@@ -1212,10 +1215,8 @@ export default function PokerRoomRoiCalculatorClient() {
                       fontWeight: 800,
                     }}
                   >
-                    {whisperDone.bridgeInitiated
-                      ? `Dialing Setup Specialist Bridge To ${whisperDone.phone} Now!`
-                      : `Priority Setup Callback Queued For ${whisperDone.phone}!`}
-                  </div>
+                    {callbackSavedText(whisperDone)}
+              </div>
                 ) : (
                   <form
                     data-testid="roi-whisper-form"
@@ -1243,7 +1244,7 @@ export default function PokerRoomRoiCalculatorClient() {
                       disabled={whisperBusy}
                       style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
                     >
-                      {whisperBusy ? 'Connecting Specialist...' : 'Call Me In 60 Seconds'}
+                      {whisperBusy ? 'Sending' : 'Ask Us To Call You'}
                     </button>
                     {whisperError ? (
                       <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
@@ -1269,7 +1270,7 @@ export default function PokerRoomRoiCalculatorClient() {
                       fontWeight: 800,
                     }}
                   >
-                    {`10-Min Setup Call Confirmed For ${setupCallDone}!`}
+                    {setupCallSavedText(setupCallDone)}
                   </div>
                 ) : (
                   <form
@@ -1285,7 +1286,7 @@ export default function PokerRoomRoiCalculatorClient() {
                     }}
                   >
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {['Today 3:00 PM CT', 'Tomorrow 10:00 AM CT', 'Tomorrow 2:00 PM CT'].map((slot) => (
+                      {setupCallSlots().map((slot) => (
                         <button
                           key={slot}
                           type="button"
