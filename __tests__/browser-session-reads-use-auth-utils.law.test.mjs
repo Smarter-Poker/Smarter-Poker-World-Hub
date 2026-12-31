@@ -24,7 +24,6 @@ const EXISTING = [
   'src/lib/club-arena/apiClient.js',
   'src/lib/messengerPrefsSync.js',
   'src/lib/rewards/auth.js',
-  'src/lib/rewards/passportClient.js',
   'src/utils/authGuard.js',
 ];
 

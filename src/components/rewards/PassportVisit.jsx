@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ClubCheckIn from "./ClubCheckIn";
 import styles from "./Passport.module.css";
 import { useRouter } from "next/router";
 import { useAvatar } from "../../contexts/AvatarContext";
@@ -15,6 +16,7 @@ import {
   diamondsCopy,
   isPassportVisit,
   protectCopy,
+  readyToClaim,
   streakChoice,
 } from "../../lib/rewards/passportMember.mjs";
 
@@ -23,6 +25,7 @@ export default function PassportVisit() {
   const router = useRouter();
   const [notice, setNotice] = useState(null);
   const [choice, setChoice] = useState(null);
+  const [club, setClub] = useState(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const asked = useRef("");
@@ -32,6 +35,7 @@ export default function PassportVisit() {
   useEffect(() => {
     setNotice(null);
     setChoice(null);
+    setClub(null);
     setIssue("");
     asked.current = "";
     if (!user?.id || !qualifies || window.self !== window.top) return;
@@ -40,7 +44,7 @@ export default function PassportVisit() {
     let completed = "";
     async function visit() {
       if (!active || inFlight || document.visibilityState !== "visible") return;
-      const key = "sp:hub-passport:" + user.id;
+      const key = "sp:hub-passport:claim:" + user.id;
       const date = chicagoRewardDate();
       try {
         if (completed === date || window.sessionStorage.getItem(key) === date)
@@ -67,11 +71,17 @@ export default function PassportVisit() {
           );
           return;
         }
-        completed = date;
-        try {
-          window.sessionStorage.setItem(key, result.date || date);
-        } catch (_) {}
-        if (
+        // Whether a club check-in is waiting could not be read, so this visit is asked again.
+        if (!result.clubCheckInUnread) {
+          completed = date;
+          try {
+            window.sessionStorage.setItem(key, result.date || date);
+          } catch (_) {}
+        }
+        if (active && readyToClaim(result)) {
+          if (path !== "/hub/daily-rewards")
+            setClub({ id: user.id, state: result });
+        } else if (
           active &&
           result.program === "daily_v1" &&
           result.newVisit === true &&
@@ -134,7 +144,7 @@ export default function PassportVisit() {
       asked.current = "";
       setChoice(null);
       try {
-        window.sessionStorage.setItem("sp:hub-passport:" + id, result.date);
+        window.sessionStorage.setItem("sp:hub-passport:claim:" + id, result.date);
       } catch (_) {}
       setNotice({
         id,
@@ -181,6 +191,31 @@ export default function PassportVisit() {
             Start Again
           </button>
         </div>
+      </aside>
+    );
+  if (club && qualifies && club.id === user?.id)
+    return (
+      <aside className={styles.visitNotice} aria-label="Daily Reward">
+        <ClubCheckIn
+          compact
+          userId={club.id}
+          state={club.state}
+          onState={(state) => {
+            setClub(state.clubCheckIn ? { id: club.id, state } : null);
+            window.dispatchEvent(
+              new CustomEvent("sp:passport-updated", {
+                detail: { userId: club.id, state },
+              }),
+            );
+          }}
+        />
+        <button
+          aria-label="Dismiss Daily Reward"
+          type="button"
+          onClick={() => setClub(null)}
+        >
+          ×
+        </button>
       </aside>
     );
   if (!notice || !qualifies || notice.id !== user?.id) return null;

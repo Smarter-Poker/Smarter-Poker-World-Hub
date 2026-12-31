@@ -18,7 +18,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { passportAction, hasPassportMigration } from '../../../src/lib/rewards/passportMember.mjs';
+import { passportAction, hasPassportMigration, clubCheckIn, mayWaitForClaim } from '../../../src/lib/rewards/passportMember.mjs';
 import { safeAward } from '../../../src/lib/rewards/awardGuard';
 
 // ── Service-role client — award_diamonds_v2 is GRANTed to service_role ONLY ──
@@ -220,7 +220,11 @@ export default async function handler(req, res) {
     if (!action) return res.status(400).json({ success: false, error: 'Unknown Passport Action' });
     const item = req.body?.item;
     const rewardDate = req.body?.date;
-    const validItem = typeof item === 'string' && /^(?:cosmetic|shelf)-[a-z0-9-]{1,65}$/.test(item);
+    // Club members claim the Club Arena check-in from here too. It is the Arena's own claim, so its receipt is the same one.
+    const arena = req.method === 'POST' && req.body?.lane === 'arena';
+    if (arena && !['claim', 'protect'].includes(action)) return res.status(400).json({ success: false, error: 'Unknown Passport Action' });
+    const lane = arena ? 'arena' : 'hub';
+    const validItem = typeof item === 'string' && (arena ? /^[a-z]+-[a-z0-9-]{1,65}$/ : /^(?:cosmetic|shelf)-[a-z0-9-]{1,65}$/).test(item);
     if ((action === 'equip' && !validItem) || (action === 'claim' && (!validItem || typeof rewardDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rewardDate)))) {
         return res.status(400).json({ success: false, error: 'Choose An Available Item And Reward Date' });
     }
@@ -250,9 +254,9 @@ export default async function handler(req, res) {
     });
     // A streak shield is its own transaction. The price and the date it covers are the database's.
     const { data: passport, error: passportError } = action === 'protect' ? await member.rpc('fn_protect_my_streak', {
-        p_request_id: requestId, p_lane: 'hub'
+        p_request_id: requestId, p_lane: lane
     }) : await member.rpc('sp_daily_rewards_v1', {
-        p_lane: 'hub', p_action: action,
+        p_lane: lane, p_action: action,
         ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {}),
         ...((action === 'history' || legacyHistory) && before ? { p_day: before } : {}),
         ...(action === 'equip' ? { p_item: item } : {}),
@@ -264,6 +268,18 @@ export default async function handler(req, res) {
     }
     if (!passportError && passport?.program === 'daily_v1') {
         const success = passport.ok !== false;
+        if (arena) {
+            return res.status(success ? 200 : 409).json({
+                program: passport.program, success, ok: success, error: passport.error, date: passport.date,
+                clubCheckIn: clubCheckIn(passport), terms: passport.terms, protection: passport.protection
+            });
+        }
+        // Nothing has been paid today: ask whether a club check-in is waiting. A read that fails says so and is asked again.
+        if (success && ['status', 'visit', 'protect'].includes(action) && mayWaitForClaim(passport)) {
+            const { data: club, error: clubError } = await member.rpc('sp_daily_rewards_v1', { p_lane: 'arena', p_action: 'status' });
+            if (clubError) passport.clubCheckInUnread = true;
+            else passport.clubCheckIn = clubCheckIn(club);
+        }
         return res.status(success ? 200 : 409).json({ ...passport, success, awarded: 0, diamondsAwarded: 0 });
     }
     if (!passportError && passport?.program !== 'legacy') {
