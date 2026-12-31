@@ -39,6 +39,12 @@ function harness(env) {
     apiErrorHandler: { reportApiError() {} },
     apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
     supabaseServerClient: { createClient: () => db },
+    // The $1 VIP offer that rides the minute job; it is judged in vip-signup-nudge.law.test.mjs.
+    delivery: { sendBulkEmail() {}, sendSms() {} },
+    notify: { notify() {} },
+    promoLimit: { createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) },
+    vipSignupNudge: { runVipSignupNudges: async () => ({ failed: 0 }) },
+    vipIntroEligibility: { resolveVipIntroOffer() {} },
     resend: { Resend: class { constructor() { this.emails = { send: async (m) => { mail.push(m); return { id: 'mail-1' }; } }; } } },
     resendAccount: { resendApiKey: () => 'test-only', resendFrom: (from) => from },
     tierConfig: { COMMANDER_FREE_MODE: true, COMMANDER_FREE_TAGLINE: 'free' },

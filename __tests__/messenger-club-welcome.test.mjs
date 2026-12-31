@@ -40,7 +40,7 @@ test('retired club_owner second welcome and unknown purposes are rejected before
  await executeClubWelcomeRequest({...valid,messageKind:'downline'},async(name)=>{selected=name;return{data:{success:true,revision:1,content:valid.content,enabled:true}};});
  assert.equal(selected,'fn_save_club_welcome_message');
 });
-test('the cron dispatches only user-scheduled messages and never calls the retired owner welcome RPC', async () => {
+test('the cron dispatches scheduled messages, then the VIP offer, and never calls the retired owner welcome RPC', async () => {
     const vm = await import('node:vm');
     const { readFileSync } = await import('node:fs');
     const context = vm.createContext({
@@ -51,6 +51,8 @@ test('the cron dispatches only user-scheduled messages and never calls the retir
     const sent = { success: true, sent: 2, failed: 0 };
     const responses = {};
     const calls = [];
+    const offered = { due: 0, failed: 0 };
+    let nudge = () => offered;
     const db = { rpc(name) {
         calls.push(name);
         const response = responses[name];
@@ -65,7 +67,12 @@ test('the cron dispatches only user-scheduled messages and never calls the retir
     const { authorizedAlert } = await import('../src/lib/operationalAlerts.mjs');
     await module.link(name => name.includes('apiRateLimit') ? synthetic({ applyRateLimit: () => true, LIMITS: { write: {} } })
         : name.includes('operationalAlerts') ? synthetic({ authorizedAlert })
-        : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db }) : synthetic({ reportApiError() {} }));
+        : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db })
+        : name.includes('delivery') ? synthetic({ sendBulkEmail() {}, sendSms() {} })
+        : name.includes('promoLimit') ? synthetic({ createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) })
+        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge() })
+        : name.includes('vipIntroEligibility') ? synthetic({ resolveVipIntroOffer() {} })
+        : name.endsWith('/notify') ? synthetic({ notify() {} }) : synthetic({ reportApiError() {} }));
     await module.evaluate();
     async function invoke(token = 'isolated-cron') {
         calls.length = 0;
@@ -82,7 +89,7 @@ test('the cron dispatches only user-scheduled messages and never calls the retir
     const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
     const rejected = () => Promise.reject(new Error('Transport Unavailable'));
     for (const [scheduledResult, status, body] of [
-        [okScheduled, 200, sent],
+        [okScheduled, 200, { ...sent, vipNudges: offered }],
         [failure, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
         [new Error('Synchronous Transport Failure'), 500, { success: false, error: 'Internal server error' }],
         [rejected, 500, { success: false, error: 'Internal server error' }],
@@ -91,6 +98,10 @@ test('the cron dispatches only user-scheduled messages and never calls the retir
         assert.deepEqual(await invoke(), { status, body });
         assert.deepEqual(calls, [scheduled]);
     }
+    // A broken offer never turns the scheduled messages red.
+    responses[scheduled] = okScheduled;
+    nudge = () => { throw new Error('offer down'); };
+    assert.deepEqual(await invoke(), { status: 200, body: { ...sent, vipNudges: { error: 'not run' } } });
 });
 test('bounded local cache compression cannot change Vercel or development cache behavior',async()=>{
  const {readFileSync}=await import('node:fs');const {createRequire}=await import('node:module');const vm=await import('node:vm');
