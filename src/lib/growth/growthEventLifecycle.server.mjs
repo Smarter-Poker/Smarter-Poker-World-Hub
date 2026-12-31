@@ -28,6 +28,7 @@ import {
   getClubJaqkPublicSandboxSnapshot,
   runClubJaqk24x7FloorHeartbeatFromHub,
 } from './clubJaqkSandbox.server.mjs';
+import * as autonomousLeadScraperMod from './autonomousLeadScraper.server.mjs';
 import {
   crawlHarvestedLeadsForDirectContacts,
   crawlUnclaimedPokerVenuesForOutreach,
@@ -144,6 +145,33 @@ export {
 const SITE_ORIGIN = 'https://smarter.poker';
 const FOOTER_POSTAL_LINE = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
 const CHICAGO_TIMEZONE = 'America/Chicago';
+
+export const MICRO_BATCH_LEAD_SCRAPER_DEFAULTS = Object.freeze({
+  deadlineMs: 18000,
+  missingWebsiteBatchSize: 3,
+  venueBatchSize: 6,
+  domainSearchBatchSize: 4,
+  seriesBatchSize: 4,
+  tourRegistryBatchSize: 3,
+  socialBatchSize: 6,
+  proPublicaBatchSize: 1,
+  webDiscoveryBatchSize: 1,
+  barNetworkSupplierBatchSize: 1,
+  bounceRescueBatchSize: 2,
+});
+
+export const runAutonomousLeadScraper = runAutonomousMultiSourceLeadScraper;
+
+export async function runMicroBatchLeadScraper(supabase, options = {}) {
+  const runner =
+    typeof autonomousLeadScraperMod.runAutonomousLeadScraper === 'function'
+      ? autonomousLeadScraperMod.runAutonomousLeadScraper
+      : runAutonomousMultiSourceLeadScraper;
+  return await runner(supabase, {
+    ...MICRO_BATCH_LEAD_SCRAPER_DEFAULTS,
+    ...(options && typeof options === 'object' ? options : {}),
+  });
+}
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -2709,7 +2737,19 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     verifiedHumanClicks: 0,
     demoSessionsLaunched: 0,
     inboundReplies: 0,
+    humanClicksCount: 0,
+    demosExploredCount: 0,
+    roiModeledCount: 0,
+    ownerProposalsCount: 0,
+    trialsProvisionedCount: 0,
   }));
+  const closingVelocity = {
+    humanClicksCount: Number(autonomousScorecard.humanClicksCount || 0),
+    demosExploredCount: Number(autonomousScorecard.demosExploredCount || 0),
+    roiModeledCount: Number(autonomousScorecard.roiModeledCount || 0),
+    ownerProposalsCount: Number(autonomousScorecard.ownerProposalsCount || 0),
+    trialsProvisionedCount: Number(autonomousScorecard.trialsProvisionedCount || 0),
+  };
   const batchIdsSig = [
     ...emailedCaptured.map(({ raw }) => `c:${raw.id}`),
     ...emailedSocial.map(({ raw }) => `s:${raw.id}`),
@@ -2721,6 +2761,15 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     Number(autonomousOutreach?.touch1SentCount || 0) > 0
       ? `, ${Number(autonomousOutreach.touch1SentCount)} Auto-Contacted`
       : '';
+  const velocityDigestNote =
+    closingVelocity.humanClicksCount +
+      closingVelocity.demosExploredCount +
+      closingVelocity.roiModeledCount +
+      closingVelocity.ownerProposalsCount +
+      closingVelocity.trialsProvisionedCount >
+    0
+      ? ` | 24h Closing: ${closingVelocity.humanClicksCount} Click(s), ${closingVelocity.demosExploredCount} Demo(s), ${closingVelocity.roiModeledCount} ROI Model(s), ${closingVelocity.ownerProposalsCount} Proposal(s), ${closingVelocity.trialsProvisionedCount} Trial(s)`
+      : '';
 
   const digestCrmPath = `/admin/growth-leads?tab=${undigestedCaptured.length > 0 ? 'captured' : 'outreach'}`;
   const crmUrl = buildPublicUrl(digestCrmPath);
@@ -2730,7 +2779,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       userId: OWNER_USER_ID,
       type: 'system',
       title: `${slotTitlePrefix}: ${totalUndigested} New Poker Lead${totalUndigested === 1 ? '' : 's'}`,
-      body: `${undigestedCaptured.length} Inbound Funnel Lead(s), ${undigestedSocial.length} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s)${autoEmailedNote}.`,
+      body: `${undigestedCaptured.length} Inbound Funnel Lead(s), ${undigestedSocial.length} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s)${autoEmailedNote}${velocityDigestNote}.`,
       url: digestCrmPath,
       tag: `growth-lead-digest-${effectiveSlotKey}-${batchHash}`,
       data: {
@@ -2738,6 +2787,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
         digestSlotKey: effectiveSlotKey,
         undigestedCaptured: undigestedCaptured.length,
         undigestedSocial: undigestedSocial.length,
+        ...closingVelocity,
       },
     },
     notifyFn
@@ -2794,8 +2844,9 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     const subject = `${slotTitlePrefix} (${renderedCount} Ready) - Smarter.Poker`;
     const scorecardHtml = [
       '<div style="background:#081121;border:1px solid #1e3a5f;padding:10px 14px;margin:0 0 14px;font-size:12px;color:#cbd5e1;">',
-      '<div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">24h Autonomous Outreach Machine Scorecard</div>',
-      `<div>Sites Crawled: <strong>${Number(autonomousScorecard.websitesCrawled || 0)}</strong> | Emails Extracted: <strong>${Number(autonomousScorecard.emailsExtracted || 0)}</strong> | Auto-Emails Sent: <strong>${Number(autonomousScorecard.autoEmailsSent || 0)}</strong> | Verified Human Clicks: <strong>${Number(autonomousScorecard.verifiedHumanClicks || 0)}</strong> | Club JAQK Launches: <strong>${Number(autonomousScorecard.demoSessionsLaunched || 0)}</strong> | Inbound Replies: <strong>${Number(autonomousScorecard.inboundReplies || 0)}</strong></div>`,
+      '<div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">24h Autonomous Outreach &amp; Closing Velocity Scorecard</div>',
+      `<div>Sites Crawled: <strong>${Number(autonomousScorecard.websitesCrawled || 0)}</strong> | Emails Extracted: <strong>${Number(autonomousScorecard.emailsExtracted || 0)}</strong> | Auto-Emails Sent: <strong>${Number(autonomousScorecard.autoEmailsSent || 0)}</strong> | Inbound Replies: <strong>${Number(autonomousScorecard.inboundReplies || 0)}</strong></div>`,
+      `<div style="margin-top:4px;">Human Clicks: <strong>${closingVelocity.humanClicksCount}</strong> | Demos Explored: <strong>${closingVelocity.demosExploredCount}</strong> | ROI Modeled: <strong>${closingVelocity.roiModeledCount}</strong> | Owner Proposals: <strong>${closingVelocity.ownerProposalsCount}</strong> | Trials Provisioned: <strong>${closingVelocity.trialsProvisionedCount}</strong></div>`,
       '</div>',
     ].join('');
     const html = [
@@ -2815,7 +2866,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     const textLines = [
       `SMARTER.POKER ${slotTitlePrefix.toUpperCase()}`,
       `${renderedCount} Qualified Lead(s) Ready For Review`,
-      `24h Autonomous Outreach Machine: ${Number(autonomousScorecard.websitesCrawled || 0)} Sites Crawled | ${Number(autonomousScorecard.emailsExtracted || 0)} Emails Extracted | ${Number(autonomousScorecard.autoEmailsSent || 0)} Auto-Sent | ${Number(autonomousScorecard.verifiedHumanClicks || 0)} Verified Clicks | ${Number(autonomousScorecard.demoSessionsLaunched || 0)} JAQK Demo Launches | ${Number(autonomousScorecard.inboundReplies || 0)} Replies`,
+      `24h Autonomous Outreach Machine: ${Number(autonomousScorecard.websitesCrawled || 0)} Sites Crawled | ${Number(autonomousScorecard.emailsExtracted || 0)} Emails Extracted | ${Number(autonomousScorecard.autoEmailsSent || 0)} Auto-Sent | ${Number(autonomousScorecard.inboundReplies || 0)} Replies`,
+      `24h Closing Velocity: ${closingVelocity.humanClicksCount} Human Clicks | ${closingVelocity.demosExploredCount} Demos Explored | ${closingVelocity.roiModeledCount} ROI Modeled | ${closingVelocity.ownerProposalsCount} Owner Proposals | ${closingVelocity.trialsProvisionedCount} Trials Provisioned`,
       '',
       ...emailedCaptured.map(({ projected: c }) => {
         const triage = buildOwnerTriageActionUrls('captured', c.id);
@@ -2913,6 +2965,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     autonomousScrape,
     autonomousOutreach,
     autonomousScorecard,
+    closingVelocity,
+    ...closingVelocity,
     digestSent: Boolean(emailSent || notifyRes?.ok),
     emailSent,
     bellOk: Boolean(notifyRes?.ok),
@@ -5911,6 +5965,215 @@ export async function checkGrowthDeliverabilityCircuitBreaker(
   }
 }
 
+const SEEDED_CHARITY_BARE_PUBLISHER_NAMES = Object.freeze([
+  'virginia mercury',
+  'santa monica daily press',
+  'furniture today',
+  'the des moines register',
+  'des moines register',
+  'page six',
+  'pokernews',
+  'poker news',
+  'card player',
+  'cardplayer',
+  'msn',
+  'yahoo',
+  'yahoo news',
+  'yahoo sports',
+  'yahoo finance',
+  'google news',
+  'bing news',
+  'patch',
+  'pr newswire',
+  'business wire',
+  'globenewswire',
+  'associated press',
+  'ap news',
+  'reuters',
+  'usa today',
+  'new york post',
+  'los angeles times',
+  'chicago tribune',
+]);
+
+const SEEDED_CHARITY_PAST_RECAP_RE =
+  /\b(raised\s+(?:over\s+|more\s+than\s+|nearly\s+)?\$|break(?:s|ing)?\s+.*record|broke\s+.*record|post-event\s+recap|winners?\s+crowned|wrapped\s+up|last\s+night'?s\s+gala)\b/i;
+
+const SEEDED_CHARITY_GOSSIP_RE =
+  /\b(no-show|arrested|indicted|pleads?\s+guilty|mugshot|paparazzi)\b/i;
+
+function isBarePublisherOrNewsOutletLabel(rawLabel) {
+  const clean = sanitizeDashes(String(rawLabel || ''))
+    .toLowerCase()
+    .replace(/^the\s+/i, '')
+    .replace(/\.(?:com|org|net|io)$/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return false;
+  return SEEDED_CHARITY_BARE_PUBLISHER_NAMES.some((pub) => {
+    const normPub = pub.replace(/^the\s+/, '');
+    return clean === normPub;
+  });
+}
+
+function stripTrailingPublisherSuffix(rawText) {
+  let text = sanitizeDashes(String(rawText || ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return '';
+  for (let pass = 0; pass < 2; pass += 1) {
+    const splitMatch = /^(.{4,}?)\s+(?:-|\||:)\s+([A-Za-z0-9.'&\s]{2,48})$/.exec(text);
+    if (!splitMatch) break;
+    if (isBarePublisherOrNewsOutletLabel(splitMatch[2])) {
+      text = splitMatch[1].trim();
+    } else {
+      break;
+    }
+  }
+  return text;
+}
+
+function normalizeSeededCharityCity(rawCity) {
+  const clean = sanitizeDashes(String(rawCity || ''))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  if (!clean) return null;
+  if (clean.length >= 2 && clean === clean.toUpperCase() && /[A-Z]/.test(clean)) {
+    return clean.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
+  }
+  return clean;
+}
+
+function extractBeneficiaryOrgFromCharityTitle(cleanTitle) {
+  const t = String(cleanTitle || '').trim();
+  if (!t) return null;
+
+  const anteMatch = /^(Ante\s*4\s*Autism|Ante4Autism)\b/i.exec(t);
+  if (anteMatch) {
+    return anteMatch[1].replace(/\s+/g, '');
+  }
+
+  const supportsMatch =
+    /(?:^|\b)(?:Supports?|Benefit(?:s|ing)?|Benefitting)\s+([A-Z0-9][A-Za-z0-9'&.\s-]{2,64}?)(?:\s+(?:Annual|Charity\s+Poker|Casino\s+Night|Poker\s+Night|Poker\s+Tournament|Poker\s+Gala|Hold'?em|Fundraiser|Gala|With|At|Through|In)\b|$)/i.exec(
+      t
+    );
+  if (supportsMatch && !isBarePublisherOrNewsOutletLabel(supportsMatch[1])) {
+    return supportsMatch[1].replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+
+  const hostVerbMatch =
+    /^([A-Z0-9][A-Za-z0-9'&.\s]{2,64}?)\s+(?:Hosts?|Presents?|Announces?|Holds?|Schedules?|Launches?)\s+/i.exec(
+      t
+    );
+  if (hostVerbMatch && !isBarePublisherOrNewsOutletLabel(hostVerbMatch[1])) {
+    return hostVerbMatch[1].replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+
+  const leadingEventMatch =
+    /^([A-Z0-9][A-Za-z0-9'&.\s]{2,64}?)\s+(?:\d+(?:st|nd|rd|th)\s+)?(?:Annual\s+)?(?:Charity\s+Poker|Casino\s+Night|Poker\s+Tournament|Poker\s+Night|Poker\s+Gala|Texas\s+Hold'?em)/i.exec(
+      t
+    );
+  if (
+    leadingEventMatch &&
+    !/^(?:Supports?|Benefit(?:s|ing)?|Join|Play|Upcoming|Local)\b/i.test(leadingEventMatch[1]) &&
+    !isBarePublisherOrNewsOutletLabel(leadingEventMatch[1])
+  ) {
+    return leadingEventMatch[1].replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+
+  return null;
+}
+
+export function sanitizeSeededCharityListingCandidate({
+  title = '',
+  organizationName = '',
+  city = null,
+  state = null,
+  sourceUrl = null,
+} = {}) {
+  const rawTitle = sanitizeDashes(String(title || '')).replace(/\s+/g, ' ').trim();
+  const rawOrg = sanitizeDashes(String(organizationName || '')).replace(/\s+/g, ' ').trim();
+  const normalizedCity = normalizeSeededCharityCity(city);
+  const normalizedState =
+    normalizeUsStateCode(state) ||
+    (typeof state === 'string' && state.trim() ? state.trim().toUpperCase().slice(0, 16) : null);
+  const cleanSourceUrl = sourceUrl ? sanitizeHttpUrl(sourceUrl, 500) : null;
+
+  if (!rawTitle || isBarePublisherOrNewsOutletLabel(rawTitle)) {
+    return {
+      eligibleForPublicDirectory: false,
+      isAnnualGalaRecapLead: false,
+      rejectReason: 'bare_publisher_title',
+      title: rawTitle,
+      organizationName: isBarePublisherOrNewsOutletLabel(rawOrg) ? '' : rawOrg,
+      city: normalizedCity,
+      state: normalizedState,
+      sourceUrl: cleanSourceUrl,
+    };
+  }
+
+  const cleanTitle = stripTrailingPublisherSuffix(rawTitle).slice(0, 140);
+  if (!cleanTitle || cleanTitle.length < 6 || isBarePublisherOrNewsOutletLabel(cleanTitle)) {
+    return {
+      eligibleForPublicDirectory: false,
+      isAnnualGalaRecapLead: false,
+      rejectReason: 'bare_publisher_title',
+      title: cleanTitle,
+      organizationName: '',
+      city: normalizedCity,
+      state: normalizedState,
+      sourceUrl: cleanSourceUrl,
+    };
+  }
+
+  let cleanedOrg = stripTrailingPublisherSuffix(rawOrg).slice(0, 120);
+  if (!cleanedOrg || isBarePublisherOrNewsOutletLabel(cleanedOrg)) {
+    cleanedOrg =
+      extractBeneficiaryOrgFromCharityTitle(cleanTitle) ||
+      (normalizedCity ? `${normalizedCity} Charity Poker Fundraiser` : cleanTitle.slice(0, 120));
+  }
+
+  const combinedText = `${rawTitle} ${rawOrg}`;
+  if (SEEDED_CHARITY_GOSSIP_RE.test(combinedText)) {
+    return {
+      eligibleForPublicDirectory: false,
+      isAnnualGalaRecapLead: false,
+      rejectReason: 'non_event_gossip',
+      title: cleanTitle,
+      organizationName: cleanedOrg,
+      city: normalizedCity,
+      state: normalizedState,
+      sourceUrl: cleanSourceUrl,
+    };
+  }
+
+  if (SEEDED_CHARITY_PAST_RECAP_RE.test(combinedText)) {
+    return {
+      eligibleForPublicDirectory: false,
+      isAnnualGalaRecapLead: true,
+      rejectReason: 'past_event_recap',
+      title: cleanTitle,
+      organizationName: cleanedOrg,
+      city: normalizedCity,
+      state: normalizedState,
+      sourceUrl: cleanSourceUrl,
+    };
+  }
+
+  return {
+    eligibleForPublicDirectory: true,
+    isAnnualGalaRecapLead: false,
+    rejectReason: null,
+    title: cleanTitle,
+    organizationName: cleanedOrg,
+    city: normalizedCity,
+    state: normalizedState,
+    sourceUrl: cleanSourceUrl,
+  };
+}
+
 export async function promoteVerifiedPublicEventsFromSocialLeads(
   supabase,
   {
@@ -5949,7 +6212,7 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
     let q = supabase
       .from('growth_social_leads')
       .select(
-        'id, ref_code, vertical, platform, source_kind, author_handle, post_url, raw_text, whale_score, city, state, event_month, nonprofit_ein, nonprofit_revenue_dollars, status, admin_notes'
+        'id, ref_code, vertical, platform, source_kind, author_handle, post_url, extracted_website, raw_text, whale_score, city, state, event_month, nonprofit_ein, nonprofit_revenue_dollars, status, admin_notes'
       );
     if (explicitIds.length > 0) {
       // in-list: bounded max 50 socialLeadIds requested for unclaimed directory promotion
@@ -6012,12 +6275,63 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
       .trim()
       .slice(0, 120);
     const orgTitle = sanitizeDashes(extractedOrg || '').trim().slice(0, 120);
-    const eventTitle = (cleanHeadline.length >= 8 ? cleanHeadline : orgTitle).slice(0, 140);
+    const rawEventTitle = (cleanHeadline.length >= 8 ? cleanHeadline : orgTitle).slice(0, 140);
+
+    const sanitizedListing = sanitizeSeededCharityListingCandidate({
+      title: rawEventTitle,
+      organizationName: orgTitle,
+      city: cleanCity,
+      state: cleanState,
+      sourceUrl,
+    });
+
+    if (!sanitizedListing.eligibleForPublicDirectory) {
+      if (sanitizedListing.isAnnualGalaRecapLead && lead.id) {
+        const recapNotes = serializeSocialLeadMeta(lead.admin_notes, {
+          annualGalaRecap: true,
+          annualGalaRecapDetectedAt: nowIso,
+          ...(sanitizedListing.organizationName
+            ? { nonprofitName: sanitizedListing.organizationName }
+            : {}),
+        });
+        const recapPatch = {
+          admin_notes: recapNotes,
+          ...(!lead.extracted_website && sourceUrl && !isNewsOrAggregatorUrl(sourceUrl)
+            ? { extracted_website: sourceUrl }
+            : {}),
+          updated_at: nowIso,
+        };
+        await Promise.resolve(
+          supabase
+            .from('growth_social_leads')
+            .update(recapPatch)
+            .eq('id', lead.id)
+            .select('id')
+        ).catch(() => null);
+        skipped.push({
+          id: lead.id,
+          reason: 'annual_gala_recap_routed',
+          isAnnualGalaRecapLead: true,
+          organizationName: sanitizedListing.organizationName,
+        });
+        continue;
+      }
+      skipped.push({
+        id: lead.id,
+        reason: sanitizedListing.rejectReason || 'ineligible_listing_candidate',
+      });
+      continue;
+    }
+
+    const eventTitle = sanitizedListing.title;
+    const sanitizedOrgTitle = sanitizedListing.organizationName;
+    const normalizedListingCity = sanitizedListing.city || cleanCity;
+    const normalizedListingState = sanitizedListing.state || cleanState;
 
     if (
       !eventTitle ||
       eventTitle.length < 6 ||
-      isSyntheticGrowthRecord({ organization_name: orgTitle, event_title: eventTitle })
+      isSyntheticGrowthRecord({ organization_name: sanitizedOrgTitle, event_title: eventTitle })
     ) {
       skipped.push({ id: lead.id, reason: 'missing_or_synthetic_title' });
       continue;
@@ -6051,8 +6365,8 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
         is_public_league: true,
         listing_origin: 'public_unclaimed',
         source_url: sourceUrl,
-        league_city: cleanCity,
-        league_state: cleanState,
+        league_city: normalizedListingCity,
+        league_state: normalizedListingState,
         updated_at: nowIso,
       };
 
@@ -6096,7 +6410,8 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
       tableSponsorPrice: 250,
       prizeMode: 'cash_split',
     });
-    const resolvedOrgName = orgTitle || `${cleanCity} Charity Poker Fundraiser`;
+    const resolvedOrgName =
+      sanitizedOrgTitle || `${normalizedListingCity} Charity Poker Fundraiser`;
     const nonprofitEin = lead.nonprofit_ein || meta.nonprofitEin || null;
 
     if (existingCharity?.id) {
@@ -6105,8 +6420,8 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
         .update({
           organization_name: resolvedOrgName,
           event_title: eventTitle,
-          city: cleanCity,
-          state: cleanState,
+          city: normalizedListingCity,
+          state: normalizedListingState,
           event_month: lead.event_month || null,
           nonprofit_ein: nonprofitEin,
           is_public: true,
@@ -6124,7 +6439,7 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
         skipped.push({ id: lead.id, reason: updErr?.message || 'charity_update_failed' });
       }
     } else {
-      const slug = slugifyCharityEvent(resolvedOrgName || eventTitle, cleanCity);
+      const slug = slugifyCharityEvent(resolvedOrgName || eventTitle, normalizedListingCity);
       const tableCode = generateTableCode('charities');
       const { data: insRows, error: insErr } = await supabase
         .from('growth_charity_events')
@@ -6134,8 +6449,8 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
           organizer_lead_id: null,
           organization_name: resolvedOrgName,
           event_title: eventTitle,
-          city: cleanCity,
-          state: cleanState,
+          city: normalizedListingCity,
+          state: normalizedListingState,
           event_month: lead.event_month || null,
           target_raise_dollars: plan.netCharityRaise,
           suggested_buyin_dollars: 100,
@@ -6168,6 +6483,9 @@ export async function promoteVerifiedPublicEventsFromSocialLeads(
     skipped,
   };
 }
+
+export const seedUnclaimedPublicCharityListingsFromHarvest =
+  promoteVerifiedPublicEventsFromSocialLeads;
 
 export async function emitGrowthQualifiedLeadCapiOnce(
   supabase,
@@ -7844,6 +8162,11 @@ export async function summarizeAutonomousOutreachWindow(
     verifiedHumanClicks: 0,
     demoSessionsLaunched: 0,
     inboundReplies: 0,
+    humanClicksCount: 0,
+    demosExploredCount: 0,
+    roiModeledCount: 0,
+    ownerProposalsCount: 0,
+    trialsProvisionedCount: 0,
   };
   if (!supabase || typeof supabase.from !== 'function') return empty;
 
@@ -7871,7 +8194,7 @@ export async function summarizeAutonomousOutreachWindow(
         supabase
           .from('growth_auto_outreach_queue')
           .select(
-            'id, prospect_email, outreach_status, touch1_sent_at, touch2_sent_at, demo_followup_sent_at, first_clicked_at, last_clicked_at, human_click_count, demo_launched_at, replied_at, created_at, updated_at'
+            'id, prospect_email, outreach_status, touch1_sent_at, touch2_sent_at, touch3_sent_at, demo_followup_sent_at, clicked_followup_sent_at, first_clicked_at, last_clicked_at, human_click_count, demo_launched_at, demo_surfaces_explored, custom_mirror_requested_at, trial_provisioned_at, replied_at, metadata, created_at, updated_at'
           )
           .gte('updated_at', effectiveSinceIso)
           .limit(500)
@@ -7881,7 +8204,7 @@ export async function summarizeAutonomousOutreachWindow(
         return supabase
           .from('growth_auto_outreach_queue')
           .select(
-            'id, prospect_email, outreach_status, touch1_sent_at, touch2_sent_at, first_clicked_at, last_clicked_at, human_click_count, demo_launched_at, replied_at, created_at, updated_at'
+            'id, prospect_email, outreach_status, touch1_sent_at, touch2_sent_at, first_clicked_at, last_clicked_at, human_click_count, demo_launched_at, replied_at, metadata, created_at, updated_at'
           )
           .gte('updated_at', effectiveSinceIso)
           .limit(500);
@@ -7906,23 +8229,35 @@ export async function summarizeAutonomousOutreachWindow(
   let verifiedHumanClicks = 0;
   let demoSessionsLaunched = 0;
   let inboundReplies = 0;
+  let roiModeledCount = 0;
+  let ownerProposalsCount = 0;
+  let trialsProvisionedCount = 0;
 
   for (const r of queueRows) {
     if (!r || typeof r !== 'object') continue;
+    const meta =
+      r.metadata && typeof r.metadata === 'object' && !Array.isArray(r.metadata)
+        ? r.metadata
+        : {};
     if (r.prospect_email && (!r.created_at || String(r.created_at) >= effectiveSinceIso)) {
       emailsExtracted += 1;
     }
     const t1InWin = Boolean(r.touch1_sent_at && String(r.touch1_sent_at) >= effectiveSinceIso);
     const t2InWin = Boolean(r.touch2_sent_at && String(r.touch2_sent_at) >= effectiveSinceIso);
+    const t3InWin = Boolean(r.touch3_sent_at && String(r.touch3_sent_at) >= effectiveSinceIso);
     const dfInWin = Boolean(
       r.demo_followup_sent_at && String(r.demo_followup_sent_at) >= effectiveSinceIso
     );
     const cfInWin = Boolean(
       r.clicked_followup_sent_at && String(r.clicked_followup_sent_at) >= effectiveSinceIso
     );
-    if (t1InWin || t2InWin || dfInWin || cfInWin) {
+    if (t1InWin || t2InWin || t3InWin || dfInWin || cfInWin) {
       autoEmailsSent +=
-        (t1InWin ? 1 : 0) + (t2InWin ? 1 : 0) + (dfInWin ? 1 : 0) + (cfInWin ? 1 : 0);
+        (t1InWin ? 1 : 0) +
+        (t2InWin ? 1 : 0) +
+        (t3InWin ? 1 : 0) +
+        (dfInWin ? 1 : 0) +
+        (cfInWin ? 1 : 0);
     } else if (
       !r.touch1_sent_at &&
       !r.touch2_sent_at &&
@@ -7937,10 +8272,32 @@ export async function summarizeAutonomousOutreachWindow(
       verifiedHumanClicks += 1;
     }
     if (
-      r.demo_launched_at &&
-      (!r.updated_at || String(r.demo_launched_at) >= effectiveSinceIso)
+      (r.demo_launched_at && (!r.updated_at || String(r.demo_launched_at) >= effectiveSinceIso)) ||
+      (!r.demo_launched_at &&
+        Array.isArray(r.demo_surfaces_explored) &&
+        r.demo_surfaces_explored.length > 0)
     ) {
       demoSessionsLaunched += 1;
+    }
+    if (
+      (meta.roiCalculatedAt && String(meta.roiCalculatedAt) >= effectiveSinceIso) ||
+      (!meta.roiCalculatedAt && Number(meta.modeledAnnualSavingsDollars || 0) > 0)
+    ) {
+      roiModeledCount += 1;
+    }
+    if (
+      (meta.ownerProposalRequestedAt &&
+        String(meta.ownerProposalRequestedAt) >= effectiveSinceIso) ||
+      (r.custom_mirror_requested_at &&
+        String(r.custom_mirror_requested_at) >= effectiveSinceIso)
+    ) {
+      ownerProposalsCount += 1;
+    }
+    if (
+      (r.trial_provisioned_at && String(r.trial_provisioned_at) >= effectiveSinceIso) ||
+      (!r.trial_provisioned_at && String(r.outreach_status || '').toLowerCase() === 'converted')
+    ) {
+      trialsProvisionedCount += 1;
     }
     if (
       (r.replied_at && String(r.replied_at) >= effectiveSinceIso) ||
@@ -7958,6 +8315,11 @@ export async function summarizeAutonomousOutreachWindow(
     verifiedHumanClicks,
     demoSessionsLaunched,
     inboundReplies,
+    humanClicksCount: verifiedHumanClicks,
+    demosExploredCount: demoSessionsLaunched,
+    roiModeledCount,
+    ownerProposalsCount,
+    trialsProvisionedCount,
   };
 }
 
@@ -8988,7 +9350,81 @@ export function evaluateOutreachDeliverabilityCircuitBreaker(recentRows = [], ba
   };
 }
 
-export function selectOutreachSubjectVariantBandit(historyRows = [], seedKey = '') {
+export function computeAdaptiveOutreachWarmupDailyCap(recentRows = [], baseDailyCap = 90) {
+  const safeBase = Math.max(0, Math.floor(Number(baseDailyCap) || 90));
+  if (safeBase <= 0) return 0;
+
+  const SENT_STATUSES = new Set([
+    'touch1_sent',
+    'touch2_sent',
+    'touch3_sent',
+    'clicked',
+    'replied',
+    'claimed',
+    'converted',
+    'bounced',
+    'unsubscribed',
+    'complained',
+  ]);
+  const sentList = (Array.isArray(recentRows) ? recentRows : []).filter((r) => {
+    if (!r || typeof r !== 'object') return false;
+    if (r.touch1_sent_at != null) return true;
+    if (r.touch1_sent_at === undefined) {
+      if (r.bounced === true || r.complained === true || r.spam_complaint === true) return true;
+      const st = String(r.outreach_status || '').trim().toLowerCase();
+      return SENT_STATUSES.has(st);
+    }
+    return false;
+  });
+
+  const sent = sentList.length;
+  const bounced = sentList.filter(
+    (r) =>
+      r.bounced === true ||
+      String(r.outreach_status || '').trim().toLowerCase() === 'bounced' ||
+      /bounce/i.test(String(r.last_error || ''))
+  ).length;
+  const delivered = Math.max(0, sent - bounced);
+  const complaints = sentList.filter(
+    (r) =>
+      r.complained === true ||
+      r.spam_complaint === true ||
+      Boolean(r.complained_at) ||
+      Boolean(r.metadata?.spamComplaintAt) ||
+      Boolean(r.metadata?.complained) ||
+      String(r.outreach_status || '').trim().toLowerCase() === 'complained' ||
+      /complain/i.test(String(r.last_error || ''))
+  ).length;
+  const humanClicks = sentList.filter(
+    (r) =>
+      Number(r.human_click_count || 0) >= 1 ||
+      Boolean(r.demo_launched_at) ||
+      ['replied', 'claimed', 'converted'].includes(
+        String(r.outreach_status || '').trim().toLowerCase()
+      )
+  ).length;
+
+  const bounceRate = sent > 0 ? bounced / sent : 0;
+  const complaintRate = sent > 0 ? complaints / sent : 0;
+  const humanClickRate = delivered > 0 ? humanClicks / delivered : 0;
+  void humanClickRate;
+
+  if ((sent >= 20 && bounceRate >= 0.05) || (sent > 0 && complaintRate >= 0.002)) {
+    return 0;
+  }
+  if (sent < 15) {
+    return Math.min(safeBase, 45);
+  }
+  if (complaints === 0 && bounceRate < 0.02 && sent >= 25 && humanClicks >= 2) {
+    return Math.min(125, Math.round(safeBase * 1.35));
+  }
+  if (bounceRate >= 0.03) {
+    return Math.max(20, Math.round(safeBase * 0.6));
+  }
+  return safeBase;
+}
+
+export function selectOutreachSubjectVariantBandit(banditStats = [], seedKey = '') {
   const arms = ['a', 'b', 'c'];
   const stats = {
     a: { wins: 0, trials: 0, score: 1 / 3 },
@@ -8997,25 +9433,68 @@ export function selectOutreachSubjectVariantBandit(historyRows = [], seedKey = '
   };
   const WIN_STATUSES = new Set(['replied', 'claimed', 'converted']);
 
-  for (const r of Array.isArray(historyRows) ? historyRows : []) {
-    if (!r || typeof r !== 'object') continue;
-    const v = String(r.subject_variant ?? r.subjectVariant ?? '').trim().toLowerCase();
-    if (!arms.includes(v)) continue;
-    const st = String(r.outreach_status || '').trim().toLowerCase();
-    if ((st === 'queued' || st === 'skipped') && r.touch1_sent_at == null) continue;
-    stats[v].trials += 1;
-    const isWin =
-      Number(r.human_click_count || 0) > 0 ||
-      Boolean(r.demo_launched_at) ||
-      WIN_STATUSES.has(st);
-    if (isWin) stats[v].wins += 1;
+  if (Array.isArray(banditStats)) {
+    for (const r of banditStats) {
+      if (!r || typeof r !== 'object') continue;
+      const v = String(r.subject_variant ?? r.subjectVariant ?? '').trim().toLowerCase();
+      if (!arms.includes(v)) continue;
+      const st = String(r.outreach_status || '').trim().toLowerCase();
+      if ((st === 'queued' || st === 'skipped') && r.touch1_sent_at == null) continue;
+      stats[v].trials += 1;
+      const isWin =
+        Number(r.human_click_count || 0) > 0 ||
+        Boolean(r.demo_launched_at) ||
+        WIN_STATUSES.has(st);
+      if (isWin) stats[v].wins += 1;
+    }
+  } else if (banditStats && typeof banditStats === 'object') {
+    const srcObj =
+      banditStats.variants && typeof banditStats.variants === 'object'
+        ? banditStats.variants
+        : banditStats;
+    for (const v of arms) {
+      const entry = srcObj[v] && typeof srcObj[v] === 'object' ? srcObj[v] : {};
+      stats[v].trials = Math.max(
+        0,
+        Number(entry.trials ?? entry.sent ?? entry.touch1Sent ?? entry.sends ?? entry.total ?? 0)
+      );
+      stats[v].wins = Math.max(
+        0,
+        Number(
+          entry.wins ??
+            entry.humanClicks ??
+            entry.human_clicks ??
+            entry.clicks ??
+            entry.conversions ??
+            0
+        )
+      );
+    }
   }
 
   for (const v of arms) {
     stats[v].score = (stats[v].wins + 1) / (stats[v].trials + 3);
   }
 
+  const totalTrials = stats.a.trials + stats.b.trials + stats.c.trials;
   const digest = createHash('sha256').update(String(seedKey ?? '')).digest();
+
+  if (totalTrials >= 30) {
+    const ranked = [...arms].sort(
+      (x, y) => stats[y].score - stats[x].score || arms.indexOf(x) - arms.indexOf(y)
+    );
+    const [winner, runnerUp, thirdArm] = ranked;
+    const runnerUpScore = stats[runnerUp].score;
+    const relativeLift =
+      runnerUpScore > 0 ? (stats[winner].score - runnerUpScore) / runnerUpScore : 0;
+    if (relativeLift >= 0.2) {
+      const bucket = digest.readUInt32BE(0) % 10;
+      if (bucket <= 7) return winner;
+      if (bucket === 8) return runnerUp;
+      return thirdArm;
+    }
+  }
+
   const hExplore = digest.readUInt32BE(0);
   const hTie = digest.readUInt32BE(4);
   const rot = hTie % 3;
@@ -9236,12 +9715,21 @@ export function buildAutonomousProspectOutreachEmail(
 
   if (effectiveTouch === 'clicked_followup') {
     const directDemoUrl = buildDirectPrefilledDemoUrl(row, org, effPokerTables, token);
+    const modeledSavingsNum = Number(
+      meta.modeledAnnualSavingsDollars ?? row?.modeledAnnualSavingsDollars ?? 0
+    );
+    const modeledSavingsPhrase =
+      Number.isFinite(modeledSavingsNum) && modeledSavingsNum > 0
+        ? `$${Math.round(modeledSavingsNum).toLocaleString('en-US')}/yr in legacy per-table software savings`
+        : null;
     primaryActionUrl = directDemoUrl;
     primaryCtaLabel = `Open 24/7 Live Club JAQK Sample Floor For ${org}`;
     subject = sanitizeDashes(
       `Quick follow-up for ${org}${locationLabel ? ` (${locationLabel})` : ''} - direct live floor, 14-day trial & ROI calculator`
     );
-    introLine = `I saw someone from ${org} checked out our link earlier and wanted to share three direct, zero-login links so your team can explore the live poker floor or run the numbers at your convenience.`;
+    introLine = modeledSavingsPhrase
+      ? `I saw someone from ${org} checked out our link and modeled ${modeledSavingsPhrase}, so I wanted to share three direct, zero-login links so your team can explore the live poker floor or review the numbers at your convenience.`
+      : `I saw someone from ${org} checked out our link earlier and wanted to share three direct, zero-login links so your team can explore the live poker floor or run the numbers at your convenience.`;
     valueLine = `Each link below opens directly in your browser with ${org} pre-filled and zero login wall:`;
     const clickedClosingLine =
       'If you want me to pre-load your daily tournament blind sheets or cash stakes personally, just reply to this email anytime.';
@@ -9548,6 +10036,104 @@ export function buildAutonomousProspectOutreachEmail(
 export const buildAutonomousOutreachEmail = buildAutonomousProspectOutreachEmail;
 export const buildAutonomousOutreachEmailContent = buildAutonomousProspectOutreachEmail;
 
+export function buildCommanderOwnerProposalEmail({
+  organizationName = 'Your Poker Room',
+  city = null,
+  state = null,
+  pokerTables = 10,
+  modeledAnnualSavingsDollars = 0,
+  recipientEmail = '',
+  recipientName = null,
+  senderName = null,
+  outreachToken = '',
+  unsubscribeUrl = null,
+} = {}) {
+  const org = sanitizeDashes(String(organizationName || 'Your Poker Room').trim() || 'Your Poker Room');
+  const cleanCity = city ? sanitizeDashes(String(city).trim()) : null;
+  const cleanState = state ? sanitizeDashes(String(state).trim().toUpperCase()) : null;
+  const locLabel = [cleanCity, cleanState].filter(Boolean).join(', ');
+  const tables = Math.max(1, Math.min(200, Math.round(Number(pokerTables) || 10)));
+  const savings = Math.max(0, Math.round(Number(modeledAnnualSavingsDollars) || 0));
+  const savingsText = `$${savings.toLocaleString('en-US')}/yr`;
+  const token = String(outreachToken || '').trim();
+  const rowLike = { city: cleanCity, state: cleanState };
+
+  const demoUrl = buildDirectPrefilledDemoUrl(rowLike, org, tables, token);
+  const roiUrl = buildPrefilledRoiCalculatorUrl(rowLike, org, tables, token);
+  const trialUrl = buildSelfServeClubRegisterUrl(rowLike, org, token, tables);
+  const cleanRecipientEmail = String(recipientEmail || '').trim().toLowerCase();
+  const effectiveUnsubUrl =
+    unsubscribeUrl ||
+    buildGrowthUnsubscribeUrl(
+      `email:${cleanRecipientEmail}`,
+      cleanRecipientEmail ? `email:${cleanRecipientEmail}` : null
+    );
+  const greetingName = recipientName
+    ? sanitizeDashes(String(recipientName).trim())
+    : `${org} Leadership`;
+  const preparedByClause = senderName
+    ? ` (requested via ${sanitizeDashes(String(senderName).trim())})`
+    : '';
+
+  const subject = sanitizeDashes(
+    `Custom Club Commander Proposal & ${savingsText} ROI Summary for ${org}${locLabel ? ` (${locLabel})` : ''}`
+  );
+
+  const html = [
+    '<div style="color:#111827;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;max-width:600px;margin:0 auto;padding:18px 14px;">',
+    `<p style="margin:0 0 14px;">Hi ${escapeHtml(greetingName)},</p>`,
+    `<p style="margin:0 0 14px;">Here is the 1-page Club Commander room proposal and software savings model prepared for <strong>${escapeHtml(org)}</strong>${locLabel ? ` (${escapeHtml(locLabel)})` : ''}${escapeHtml(preparedByClause)}.</p>`,
+    '<div style="background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;margin:0 0 16px;">',
+    `<div style="font-size:13px;font-weight:700;color:#1e40af;text-transform:uppercase;letter-spacing:0.5px;">Modeled Annual Software Savings (${tables} Poker Table${tables === 1 ? '' : 's'})</div>`,
+    `<div style="font-size:22px;font-weight:800;color:#047857;margin:4px 0;">${escapeHtml(savingsText)} in legacy per-table software savings</div>`,
+    '<div style="font-size:13px;color:#475569;">Flat-rate Club Commander licensing replaces per-table monthly fees while adding live mobile waitlists, Lobby TV blind clocks, and cashier cage tools.</div>',
+    '</div>',
+    '<p style="margin:0 0 10px;"><strong>1. 24/7 Live Club JAQK Floor (Zero Login, Staff PIN 1234):</strong><br>',
+    `<a href="${escapeHtml(demoUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">Explore Live Floor Sandbox For ${escapeHtml(org)}</a></p>`,
+    '<p style="margin:0 0 10px;"><strong>2. Custom Room Software ROI Model:</strong><br>',
+    `<a href="${escapeHtml(roiUrl)}" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Adjust Table Count &amp; Legacy Fee Assumptions</a></p>`,
+    '<p style="margin:0 0 16px;"><strong>3. 14-Day Self-Serve Club Trial:</strong><br>',
+    `<a href="${escapeHtml(trialUrl)}" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Provision Your ${escapeHtml(org)} Room Account</a></p>`,
+    '<p style="margin:0 0 18px;">Reply directly to this email if you would like our team to pre-load your daily tournament blind sheets and cash-game stakes before your floor walkthrough.</p>',
+    '<p style="margin:0 0 22px;">Best,<br>Dan<br>Founder, Smarter.Poker</p>',
+    '<p style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px;margin:18px 0 0;">',
+    `Custom Club Commander Room Proposal sent to ${escapeHtml(cleanRecipientEmail)}. <a href="${escapeHtml(effectiveUnsubUrl)}" style="color:#4b5563;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+    '</p>',
+    '</div>',
+  ].join('');
+
+  const text = [
+    `Hi ${greetingName},`,
+    '',
+    `Here is the 1-page Club Commander room proposal and software savings model prepared for ${org}${locLabel ? ` (${locLabel})` : ''}${preparedByClause}.`,
+    '',
+    `Modeled Annual Savings (${tables} Poker Table${tables === 1 ? '' : 's'}): ${savingsText} in legacy per-table software savings`,
+    '',
+    `1. 24/7 Live Club JAQK Floor (Staff PIN 1234): ${demoUrl}`,
+    `2. Custom Room Software ROI Model: ${roiUrl}`,
+    `3. 14-Day Self-Serve Club Trial: ${trialUrl}`,
+    '',
+    'Reply directly to this email if you would like our team to pre-load your daily tournament blind sheets and cash-game stakes.',
+    '',
+    'Best,',
+    'Dan',
+    'Founder, Smarter.Poker',
+    '',
+    `One-Click Unsubscribe: ${effectiveUnsubUrl}`,
+    FOOTER_POSTAL_LINE,
+  ].join('\n');
+
+  return {
+    subject,
+    html,
+    text,
+    demoUrl,
+    roiUrl,
+    trialUrl,
+    unsubscribeUrl: effectiveUnsubUrl,
+  };
+}
+
 /**
  * A lead the website crawler created. Nobody at that business signed up, so the
  * "finish your setup" recovery and Day 2 / Day 7 nurture emails are untrue for
@@ -9752,7 +10338,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const t2ColsP13 = `${t1ColsP13}, first_clicked_at, replied_at, next_touch_after`;
   const t3ColsP15 = `${t2ColsP15}, demo_launched_at, touch3_sent_at`;
   const demoColsP14 = `${t1ColsP15}, demo_launched_at, demo_followup_sent_at, custom_mirror_requested_at, demo_surfaces_explored`;
-  const clickedColsP16 = `${t1ColsP15}, first_clicked_at, replied_at, demo_launched_at, clicked_followup_sent_at, trial_provisioned_at, custom_mirror_requested_at`;
+  const clickedColsP16 = `${t1ColsP15}, human_click_count, first_clicked_at, replied_at, demo_launched_at, clicked_followup_sent_at, trial_provisioned_at, custom_mirror_requested_at`;
 
   const [
     touch1Res,
@@ -9819,6 +10405,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     selectQueueWithFallback(clickedColsP16, t2ColsP13, (q) => {
       let next = q;
       if (typeof next?.eq === 'function') next = next.eq('outreach_status', 'clicked');
+      if (typeof next?.gte === 'function') next = next.gte('human_click_count', 1);
       if (typeof next?.is === 'function') {
         next = next.is('demo_launched_at', null).is('replied_at', null);
       }
@@ -9866,7 +10453,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
         .limit(150)
     ).catch(() => ({ data: [], error: null })),
     selectQueueWithFallback(
-      'id, outreach_status, touch1_sent_at, subject_variant, human_click_count, demo_launched_at',
+      'id, outreach_status, touch1_sent_at, subject_variant, human_click_count, demo_launched_at, last_error, metadata',
       'id, outreach_status, touch1_sent_at, human_click_count, demo_launched_at',
       (q) => q.gte('touch1_sent_at', since7dIso).limit(500)
     ),
@@ -9879,7 +10466,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing7dRows,
     baseDailyCap
   );
-  const maxDailySends = deliverabilityCircuit.effectiveDailyCap;
+  const adaptiveWarmupCap = computeAdaptiveOutreachWarmupDailyCap(
+    trailing7dRows,
+    baseDailyCap
+  );
+  const maxDailySends =
+    deliverabilityCircuit.state === 'paused_high_bounce' ? 0 : adaptiveWarmupCap;
 
   const TERMINAL_DEMO_STATUSES = new Set([
     'replied',
@@ -9924,6 +10516,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     if (!r?.id) return false;
     const st = String(r.outreach_status || '').trim().toLowerCase();
     if (st !== 'clicked' || TERMINAL_DEMO_STATUSES.has(st)) return false;
+    if (!(Number(r.human_click_count || 0) >= 1)) return false;
     if (r.demo_launched_at || r.replied_at) return false;
     if (
       r.clicked_followup_sent_at ||
@@ -10134,6 +10727,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     const isHighIntentFollowup = isDemoFollowup || isClickedFollowup;
     for (const row of rows) {
       if (dailySentCount >= maxDailySends) break;
+      if (isClickedFollowup && !(Number(row?.human_click_count || 0) >= 1)) continue;
 
       let cleanEmail = String(row?.prospect_email || '').trim().toLowerCase();
       if (row?.id && isDisqualifiedProspectBeforeSend({ ...row, prospect_email: cleanEmail })) {
@@ -10738,6 +11332,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     claimInvitations,
     dryRun: false,
     maxDailySends,
+    adaptiveWarmupCap,
     dailySentCount,
     deliverabilityCircuit,
     deferredTimezoneWindowCount,
@@ -10758,4 +11353,155 @@ export async function runAutonomousLeadOutreachAndFollowups(
     optOutUnreadableCount,
     sentEmails,
   };
+}
+
+export async function dispatchCommanderOwnerProposalPacket({
+  organizationName = 'Your Poker Room',
+  city = null,
+  state = null,
+  pokerTables = 10,
+  modeledAnnualSavingsDollars = 0,
+  recipientEmail = '',
+  recipientName = null,
+  senderName = null,
+  outreachToken = '',
+  nowIso = new Date().toISOString(),
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const cleanTo = String(recipientEmail || '').trim().toLowerCase();
+  if (!cleanTo || !cleanTo.includes('@')) return { ok: false, error: 'missing_recipient' };
+  const proposalContent = buildCommanderOwnerProposalEmail({
+    organizationName,
+    city,
+    state,
+    pokerTables,
+    modeledAnnualSavingsDollars,
+    recipientEmail: cleanTo,
+    recipientName,
+    senderName,
+    outreachToken,
+  });
+  return sendTransactionalEmail({
+    to: cleanTo,
+    subject: proposalContent.subject,
+    html: proposalContent.html,
+    text: proposalContent.text,
+    from: 'Smarter.Poker Organizers <organizers@smarter.poker>',
+    replyTo: 'organizers@smarter.poker',
+    headers: {
+      'List-Unsubscribe': `<${proposalContent.unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    idempotencyKey: `commander-owner-proposal-${cleanTo}-${String(organizationName || 'room').slice(0, 40)}-${String(nowIso || '').slice(0, 13)}`,
+    env,
+    ...(typeof fetchImpl === 'function' ? { fetchImpl } : {}),
+  });
+}
+
+const AUTOMATED_SCANNER_DETONATION_UA_RE =
+  /(?:Proofpoint|Mimecast|Barracuda|SafeLinks|Safe\s*Links|\bATP\b|URLDefense|Symantec|Trend\s*Micro|FireEye|Check\s*Point|IronPort|Sophos|FortiMail|\bCisco\b|Bitdefender)/i;
+
+export function shouldQuarantineAutomatedScannerUnsubscribe({
+  method,
+  userAgent,
+  outreachRow,
+  hasExplicitHumanConfirm = false,
+  nowMs = Date.now(),
+} = {}) {
+  const cleanMethod = String(method || '').trim().toUpperCase();
+  if (cleanMethod !== 'POST') return false;
+  if (hasExplicitHumanConfirm) return false;
+  if (!outreachRow || typeof outreachRow !== 'object') return false;
+  if (Number(outreachRow.human_click_count || 0) !== 0) return false;
+
+  const ua = String(userAgent || '').trim();
+  if (ua && AUTOMATED_SCANNER_DETONATION_UA_RE.test(ua)) {
+    return true;
+  }
+
+  if (Number(outreachRow.scanner_prefetch_count || 0) > 0) {
+    const sentCandidates = [
+      outreachRow.touch3_sent_at,
+      outreachRow.touch2_sent_at,
+      outreachRow.touch1_sent_at,
+    ]
+      .filter(Boolean)
+      .map((ts) => Date.parse(String(ts)))
+      .filter((ms) => Number.isFinite(ms));
+    for (const sentMs of sentCandidates) {
+      const elapsedSinceSendMs = nowMs - sentMs;
+      if (elapsedSinceSendMs >= 0 && elapsedSinceSendMs < 45_000) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+const B2B_SMS_TABLE_CODE_RE = /\b(?:HG|CH|BL|PC|CL|CV|CR|OP)-[A-Z0-9-]{4,16}\b/i;
+const B2B_NON_INTENT_SMS_KEYWORDS = new Set([
+  'STOP',
+  'STOPALL',
+  'UNSUBSCRIBE',
+  'CANCEL',
+  'END',
+  'QUIT',
+  'OPTOUT',
+  'START',
+  'UNSTOP',
+  'YES',
+  'HELP',
+  'INFO',
+  'IN',
+  'OUT',
+  'JOIN',
+]);
+
+export function parseB2BOrganizerSmsKeyword(rawBody) {
+  const clean = String(rawBody ?? '').trim();
+  if (!clean) return null;
+  if (B2B_SMS_TABLE_CODE_RE.test(clean)) return null;
+
+  const leadingToken = (
+    clean.replace(/^[^A-Za-z0-9]+/, '').split(/[\s,.:;!?-]+/)[0] || ''
+  ).toUpperCase();
+  if (!leadingToken || B2B_NON_INTENT_SMS_KEYWORDS.has(leadingToken)) return null;
+
+  if (['DEMO', 'JAQK', 'CLUB', 'COMMANDER', 'ROI'].includes(leadingToken)) {
+    const landingUrl =
+      leadingToken === 'ROI'
+        ? 'https://smarter.poker/club-commander/poker-room-roi-calculator'
+        : 'https://smarter.poker/commander/demo';
+    return {
+      keyword: leadingToken,
+      vertical: 'poker_clubs',
+      landingUrl,
+      replyMessage:
+        'Smarter.Poker Club Commander: Explore our 24/7 live Club JAQK poker floor sandbox (Staff PIN 1234): https://smarter.poker/commander/demo | Model your room software savings: https://smarter.poker/club-commander/poker-room-roi-calculator (Reply STOP to opt out)',
+    };
+  }
+
+  if (['CHARITY', 'GALA'].includes(leadingToken)) {
+    return {
+      keyword: leadingToken,
+      vertical: 'charities',
+      landingUrl: 'https://smarter.poker/start/charity-poker',
+      replyMessage:
+        'Smarter.Poker Charity Poker Night-In-A-Box: Launch your free 501(c)(3) Smart TV blind clock, QR seat draw & table-sponsor page: https://smarter.poker/start/charity-poker (Reply STOP to opt out)',
+    };
+  }
+
+  if (leadingToken === 'LEAGUE') {
+    return {
+      keyword: leadingToken,
+      vertical: 'bar_leagues',
+      landingUrl: 'https://smarter.poker/start/bar-league',
+      replyMessage:
+        'Smarter.Poker Bar Poker League Hub: Launch your free Smart TV blind timer, QR table check-ins & season point standings: https://smarter.poker/start/bar-league (Reply STOP to opt out)',
+    };
+  }
+
+  return null;
 }
