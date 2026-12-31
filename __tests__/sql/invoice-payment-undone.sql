@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Undo, payment reports, test identities, quiet weeks and the owner's week (migration 20261231193028).
+-- Undo, payment reports, test identities, quiet weeks and the owner's week (migrations 20261231193028 and 20261231194028).
 \ir issuer-marks-paid.sql
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text);
 CREATE OR REPLACE FUNCTION public.ca_is_reserved_certification_identity(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
@@ -7,7 +7,8 @@ CREATE OR REPLACE FUNCTION public.ca_is_reserved_certification_identity(p_user_i
 CREATE TABLE IF NOT EXISTS social_message_reads(message_id uuid,user_id uuid,read_at timestamptz,PRIMARY KEY(message_id,user_id));
 ALTER TABLE unions ADD COLUMN IF NOT EXISTS owner_id uuid;
 \ir invoice-payment-undone-installed.sql
-\ir ../../supabase/migrations/20261231193028_an_invoice_payment_can_be_undone_reported_and_checked.sql
+\ir ../../supabase/migrations/20261231193028_invoice_payment_corrections_and_reports_schema.sql
+\ir ../../supabase/migrations/20261231194028_an_invoice_payment_can_be_undone_reported_and_checked.sql
 
 SELECT set_config('test.service','true',false);
 DO $$ DECLARE r jsonb; x jsonb; rec uuid; op uuid; opb uuid; n int; refused int:=0; who uuid; rep uuid:=gen_random_uuid();

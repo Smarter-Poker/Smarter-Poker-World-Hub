@@ -1,4 +1,4 @@
--- Tier 3. Owner, 2026-12-31: "FULLY BUILD, FIX AND ENHANCE ALL OF THESE". Follows 20261231170133.
+-- Tier 3. Owner, 2026-12-31: "FULLY BUILD, FIX AND ENHANCE ALL OF THESE". Follows 20261231193028.
 --
 -- 1. A wrong Mark As Paid can be undone or corrected, by the issuer only, with a reason. The first
 --    entry is never changed: a correction is its own entry holding the difference, so every reader
@@ -12,7 +12,7 @@
 BEGIN;
 SET LOCAL lock_timeout='3s';
 DO $$ BEGIN
- IF to_regclass('public.accounting_payment_reports') IS NOT NULL THEN RAISE EXCEPTION 'accounting_payment_reports already exists'; END IF;
+ IF to_regclass('public.accounting_payment_reports') IS NULL THEN RAISE EXCEPTION 'Install 20261231193028 first'; END IF;
  IF md5(pg_get_functiondef('public.fn_accounting_issuer_authority(uuid,uuid)'::regprocedure)) IS DISTINCT FROM '2338f8418a439fec75c9b7932d3e0e06' THEN RAISE EXCEPTION 'Unexpected predecessor: fn_accounting_issuer_authority'; END IF;
  IF md5(pg_get_functiondef('public.fn_accounting_record_received_payment(uuid,uuid,uuid,numeric,numeric,text)'::regprocedure)) IS DISTINCT FROM '31a0f015f331b77486bf0a240f4de39d' THEN RAISE EXCEPTION 'Unexpected predecessor: fn_accounting_record_received_payment'; END IF;
  IF md5(pg_get_functiondef('public.ca_union_set_statement_paid(uuid,boolean,numeric,text)'::regprocedure)) IS DISTINCT FROM '0ec82b595d14674c185eaf7451a61bdd' THEN RAISE EXCEPTION 'Unexpected predecessor: ca_union_set_statement_paid'; END IF;
@@ -34,19 +34,6 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,
 $$;
 REVOKE ALL ON FUNCTION smarter_private.test_identity_in_real_club(uuid,uuid) FROM PUBLIC,anon,authenticated;
 
-ALTER TABLE public.accounting_received_payments
- ADD COLUMN corrects_operation_id uuid REFERENCES public.accounting_received_payments(operation_id),
- ADD COLUMN previous_amount numeric,
- ADD COLUMN corrected_amount numeric,
- ADD COLUMN reason text;
-ALTER TABLE public.accounting_received_payments DROP CONSTRAINT accounting_received_payments_amount_check;
-ALTER TABLE public.accounting_received_payments ADD CONSTRAINT accounting_received_payments_amount_check CHECK (
- amount::text NOT IN('NaN','Infinity','-Infinity') AND (
-  (corrects_operation_id IS NULL AND amount>0 AND previous_amount IS NULL AND corrected_amount IS NULL AND reason IS NULL)
-  OR (corrects_operation_id IS NOT NULL AND corrects_operation_id<>operation_id AND amount<>0 AND previous_amount>=0 AND corrected_amount>=0
-   AND amount=corrected_amount-previous_amount AND length(btrim(reason)) BETWEEN 1 AND 256)));
-CREATE INDEX accounting_received_payments_corrects_idx ON public.accounting_received_payments(corrects_operation_id) WHERE corrects_operation_id IS NOT NULL;
-
 -- One row per payment, at what it is worth now, with its whole history. The sum
 -- of this view and the sum of the table are always the same number.
 CREATE VIEW smarter_private.invoice_receipts AS
@@ -58,25 +45,8 @@ CREATE VIEW smarter_private.invoice_receipts AS
  FROM public.accounting_received_payments b WHERE b.corrects_operation_id IS NULL;
 REVOKE ALL ON smarter_private.invoice_receipts FROM PUBLIC,anon,authenticated;
 
-CREATE TABLE public.accounting_payment_reports(
- operation_id uuid PRIMARY KEY,
- invoice_id uuid NOT NULL REFERENCES public.settlement_invoices(id),
- reporter_id uuid NOT NULL REFERENCES public.profiles(id),
- amount numeric NOT NULL CHECK(amount>0 AND amount=round(amount,2) AND amount::text NOT IN('NaN','Infinity')),
- note text CHECK(note IS NULL OR length(btrim(note)) BETWEEN 1 AND 256),
- reported_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- answered_at timestamptz, answered_by uuid REFERENCES public.profiles(id),
- CHECK((answered_at IS NULL)=(answered_by IS NULL)));
-CREATE UNIQUE INDEX accounting_payment_reports_one_unanswered ON public.accounting_payment_reports(invoice_id) WHERE answered_at IS NULL;
-CREATE INDEX accounting_payment_reports_invoice_idx ON public.accounting_payment_reports(invoice_id);
-ALTER TABLE public.accounting_payment_reports ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.accounting_payment_reports FROM PUBLIC,anon,authenticated;
-GRANT SELECT ON public.accounting_payment_reports TO service_role;
-COMMENT ON TABLE public.accounting_payment_reports IS 'What the billed side says it sent. It never changes a balance: only the issuer marks an invoice paid.';
 CREATE VIEW smarter_private.open_payment_reports AS SELECT * FROM public.accounting_payment_reports WHERE answered_at IS NULL;
 REVOKE ALL ON smarter_private.open_payment_reports FROM PUBLIC,anon,authenticated;
-ALTER TABLE public.agent_weekly_statement_deliveries ALTER COLUMN notification_id DROP NOT NULL;
-
 CREATE FUNCTION public.fn_accounting_payer_authority(p_user uuid,p_invoice uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,extensions AS $$
  -- Who was billed: the club on a week it owes the union, or the agent the club billed.

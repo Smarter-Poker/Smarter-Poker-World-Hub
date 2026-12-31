@@ -84,3 +84,13 @@ test('an undo is its own ledger entry: no receipt is edited or removed, and an u
 test('a reported payment never changes a balance', () => {
     assert.doesNotMatch(newest('fn_accounting_report_payment'), /UPDATE public\.(?:settlement_invoices|credit_invoices)|INSERT INTO public\.accounting_received_payments/);
 });
+
+// 2026-12-31: production refused the combined file, because table DDL in a message that names
+// members or clubs could queue every hand behind it. Tables and functions ship apart.
+test('invoice migrations keep table changes away from live tables', async () => {
+    const { liveNames } = await import('./home-game-migrations-pass-the-live-table-guard.law.test.mjs');
+    for (const file of readdirSync('supabase/migrations').filter((f) => /^202612311(93028|94028)_/.test(f))) {
+        const r = liveNames(readFileSync(`supabase/migrations/${file}`, 'utf8'));
+        assert.ok(!(r.guarded && r.named.length), `${file}: ${r.named.join(', ')}`);
+    }
+});

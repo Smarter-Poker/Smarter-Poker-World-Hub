@@ -1,4 +1,4 @@
--- The rest of the installed world that 20261231193028 builds on: exact production bodies.
+-- The rest of the installed world that 20261231194028 builds on: exact production bodies.
 CREATE OR REPLACE FUNCTION public.fn_messenger_workspace_receipts(p_user uuid, p_club uuid)
  RETURNS TABLE(receipt_key text, invoice_id uuid, invoice_number text, club_id uuid, amount numeric, reference text, received_at timestamp with time zone, by_name text)
  LANGUAGE plpgsql
