@@ -6,8 +6,9 @@
  * is_online and last_seen together, for the caller's own row).
  */
 import { useEffect } from 'react';
+import Router from 'next/router';
 import { supabase } from '../lib/supabase';
-import { startPresenceHeartbeat } from '../lib/presenceHeartbeat.mjs';
+import { activeStatusEnabled, startPresenceHeartbeat } from '../lib/presenceHeartbeat.mjs';
 
 export function sendPresence(userId, online) {
   // Promise.resolve sends the request exactly once.
@@ -26,6 +27,53 @@ export function usePresenceHeartbeat(userId) {
       storage: window.localStorage,
       onError: (err) => console.warn('[Presence] Heartbeat failed:', err?.message || err),
     });
+  }, [userId]);
+}
+
+/**
+ * Says where the signed-in person is, for their club's Player Management
+ * (2026-12-31). The rules live in src/lib/presenceLocation.mjs, loaded on
+ * demand so the first paint of every page does not carry them.
+ */
+export function usePresenceLocation(userId) {
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    let stopped = false;
+    let report = null;
+    let resendMs = 110_000;
+    let settle;
+    let resend;
+    const say = () => {
+      if (stopped || !report || document.visibilityState === 'hidden') return;
+      void report(userId, window.location.pathname);
+    };
+    const onRoute = () => {
+      clearTimeout(settle);
+      settle = setTimeout(say, 2_000);
+    };
+    import('../lib/presenceLocation.mjs').then(
+      (rules) => {
+        if (stopped) return;
+        resendMs = rules.LOCATION_RESEND_MS;
+        report = rules.createLocationReporter({
+          send: (area, page) =>
+            Promise.resolve(supabase.rpc('fn_report_presence_location', { p_area: area, p_page: page })),
+          activeStatus: () => activeStatusEnabled(window.localStorage),
+        });
+        onRoute();
+        resend = setInterval(say, resendMs);
+      },
+      () => undefined
+    );
+    Router.events.on('routeChangeComplete', onRoute);
+    document.addEventListener('visibilitychange', say);
+    return () => {
+      stopped = true;
+      clearTimeout(settle);
+      clearInterval(resend);
+      Router.events.off('routeChangeComplete', onRoute);
+      document.removeEventListener('visibilitychange', say);
+    };
   }, [userId]);
 }
 
