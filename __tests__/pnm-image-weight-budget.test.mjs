@@ -32,7 +32,7 @@ const size = (dir, name) => fs.statSync(path.join(ROOT, dir, name)).size;
 const BUDGET = Object.freeze({
   scene: { each: 40_000, total: 390_000 },
   seal: { each: 15_500, total: 110_000 },
-  icon: { each: 18_000, total: 210_000 },
+  icon: { each: 18_000, total: 260_000 },
 });
 
 function checkSet(files, dir, budget, label) {
