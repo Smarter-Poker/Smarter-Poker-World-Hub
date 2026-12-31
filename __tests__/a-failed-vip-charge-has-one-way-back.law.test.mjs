@@ -64,7 +64,7 @@ test('Manage opens the existing card page from it, and Settings shows it in plac
   assert.ok(manage.indexOf('<VipPaymentBanner') < manage.indexOf('<VipLead'), 'straight under the page title');
   const settings = read('pages/hub/settings.js');
   assert.match(settings, /payment_failed && <VipPaymentBanner \/>/);
-  assert.match(settings, /\) : !billingVipSub\?\.payment_failed && \(\s*<VipUpgradePrompt/);
+  assert.match(settings, /\) : vipResolved && !billingVipSub\?\.payment_failed && \(\s*<VipUpgradePrompt/);
   assert.match(read('src/components/vip/VipWall.jsx'), /line = `\$\{VIP_PAYMENT_FAILED_COPY\.accessOff\}/);
 });
 

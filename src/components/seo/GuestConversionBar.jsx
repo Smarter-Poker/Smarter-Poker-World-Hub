@@ -281,6 +281,7 @@ export default function GuestConversionBar() {
       className={`sd-guest-bar${belowHeader ? ' sd-guest-bar--below-header' : ''}${yielded ? ' sd-guest-bar--yielded' : ''}${spotlight ? ' sd-guest-bar--spotlight' : ''}`}
       aria-label="Free Smarter.Poker Account Bar"
       data-testid="guest-conversion-bar"
+      data-guest-only="bar"
     >
       {!showReturning ? (
       <div className="sd-guest-bar__inner">

@@ -160,7 +160,7 @@ function isHighIntentClickedAutoOutreachRow(r) {
 
 function buildAutoOutreachCustomRoiUrl(r) {
   const params = new URLSearchParams();
-  const org = String(r?.organization_name || r?.prospect_name || '')
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || '')
     .trim()
     .slice(0, 100);
   const city = String(r?.city || r?.metadata?.city || '')
@@ -173,6 +173,7 @@ function buildAutoOutreachCustomRoiUrl(r) {
   let resolvedTables = Number(
     r?.table_count ??
       r?.poker_tables ??
+      r?.pokerTables ??
       r?.tables ??
       r?.metadata?.pokerTables ??
       r?.metadata?.tableCount ??
@@ -200,6 +201,113 @@ function buildAutoOutreachCustomRoiUrl(r) {
   if (venueId) params.set('venueId', venueId);
   if (outreach) params.set('outreach', outreach);
   return `https://smarter.poker/club-commander/poker-room-roi-calculator?${params.toString()}`;
+}
+
+function buildAutoOutreachJaqkDemoUrl(r) {
+  const params = new URLSearchParams();
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || '')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  const rawTables = Number(
+    r?.table_count ??
+      r?.poker_tables ??
+      r?.pokerTables ??
+      r?.tables ??
+      r?.metadata?.pokerTables ??
+      r?.metadata?.tableCount ??
+      r?.metadata?.tables ??
+      14
+  );
+  const tables =
+    Number.isFinite(rawTables) && rawTables >= 1
+      ? Math.max(1, Math.min(120, Math.round(rawTables)))
+      : 14;
+  const outreach = String(
+    r?.tracking_token || r?.outreach_token || r?.outreachToken || ''
+  ).trim();
+  const venueId = String(r?.venue_id || r?.venueId || '').trim();
+
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  params.set('tables', String(tables));
+  if (venueId) params.set('venueId', venueId);
+  if (outreach) params.set('outreach', outreach);
+  return `https://smarter.poker/commander/demo?${params.toString()}`;
+}
+
+function hasAutoOutreachContactPacketChannel(r) {
+  if (!r || typeof r !== 'object') return false;
+  const meta = r.metadata && typeof r.metadata === 'object' ? r.metadata : {};
+  const pkt = r.contactPacket ?? meta.contactPacket;
+  if (pkt && (typeof pkt === 'string' ? pkt.trim().length > 0 : typeof pkt === 'object')) {
+    return true;
+  }
+  const contactForm = String(
+    r.contact_form_url ||
+      r.contactFormUrl ||
+      meta.contact_form_url ||
+      meta.contactFormUrl ||
+      ''
+  ).trim();
+  if (contactForm) return true;
+  const sl = r.social_links ?? r.socialLinks ?? meta.social_links ?? meta.socialLinks;
+  if (Array.isArray(sl) && sl.length > 0) return true;
+  if (sl && typeof sl === 'object' && Object.values(sl).some((v) => Boolean(v))) return true;
+  if (typeof sl === 'string' && sl.trim()) return true;
+  if (!String(r.prospect_email || '').trim()) return true;
+  return false;
+}
+
+function buildAutoOutreachContactFormPacket(r) {
+  const org = String(r?.organization_name || r?.name || r?.prospect_name || 'Your Poker Room')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  const jaqkUrl = buildAutoOutreachJaqkDemoUrl(r);
+  const roiUrl = buildAutoOutreachCustomRoiUrl(r);
+  const meta = r?.metadata && typeof r.metadata === 'object' ? r.metadata : {};
+  const pkt = r?.contactPacket ?? meta.contactPacket;
+
+  if (
+    typeof pkt === 'string' &&
+    pkt.trim() &&
+    pkt.includes('/commander/demo') &&
+    pkt.includes('/club-commander/poker-room-roi-calculator')
+  ) {
+    return pkt.trim();
+  }
+
+  const subjectLine =
+    (pkt && typeof pkt === 'object' && String(pkt.subject || '').trim()) ||
+    `Live 24/7 Club JAQK Floor Preview & Per-Table Fee Savings For ${org}`;
+  const locClause = city ? ` in ${city}${/^[A-Z]{2}$/.test(state) ? `, ${state}` : ''}` : '';
+  const pitchBody =
+    (pkt && typeof pkt === 'object' && String(pkt.pitch || pkt.body || pkt.message || '').trim()) ||
+    String(r?.pitchCopy || '').trim() ||
+    `Hi ${org} Team - We pre-configured a 24/7 interactive Club JAQK live floor sandbox and custom per-table software savings model for ${org}${locClause}. Benchmark flat-rate cloud waitlists, tournament clocks, and lobby TV displays with zero login required:`;
+
+  const lines = [`Subject: ${subjectLine}`, '', pitchBody];
+  if (!pitchBody.includes('/commander/demo')) {
+    lines.push('', `24/7 Club JAQK Live Floor: ${jaqkUrl}`);
+  }
+  if (!pitchBody.includes('/club-commander/poker-room-roi-calculator')) {
+    lines.push(`Custom Room ROI Calculator: ${roiUrl}`);
+  }
+  return lines.join('\n');
 }
 
 const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR', 'PARTNER', 'CAMPUS'];
@@ -3224,6 +3332,16 @@ export default function AdminGrowthLeadsConsole() {
   }, [resolvedAutoOutreach.items, vertical]);
   const highIntentClickedCount = highIntentClickedRows.length;
 
+  const contactPacketReadyRows = useMemo(() => {
+    return resolvedAutoOutreach.items.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      if (vertical && r.vertical && r.vertical !== vertical) return false;
+      return hasAutoOutreachContactPacketChannel(r);
+    });
+  }, [resolvedAutoOutreach.items, vertical]);
+  const contactPacketReadyCount =
+    contactPacketReadyRows.length + resolvedAutoOutreach.multiChannelRooms.items.length;
+
   const filteredAutoOutreachItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return resolvedAutoOutreach.items.filter((row) => {
@@ -3243,6 +3361,12 @@ export default function AdminGrowthLeadsConsole() {
       if (
         autoOutreachStatusFilter === 'high_intent_clicked' &&
         !isHighIntentClickedAutoOutreachRow(row)
+      ) {
+        return false;
+      }
+      if (
+        autoOutreachStatusFilter === 'contact_packet_ready' &&
+        !hasAutoOutreachContactPacketChannel(row)
       ) {
         return false;
       }
@@ -5063,6 +5187,41 @@ export default function AdminGrowthLeadsConsole() {
                 >
                   {`High-Intent Clicked (${highIntentClickedCount})`}
                 </button>
+                <button
+                  type="button"
+                  data-testid="auto-outreach-contact-packet-filter"
+                  aria-pressed={autoOutreachStatusFilter === 'contact_packet_ready'}
+                  onClick={() =>
+                    setAutoOutreachStatusFilter((prev) =>
+                      prev === 'contact_packet_ready' ? 'all' : 'contact_packet_ready'
+                    )
+                  }
+                  style={
+                    autoOutreachStatusFilter === 'contact_packet_ready'
+                      ? {
+                          background: '#38bdf8',
+                          color: '#060d1a',
+                          border: '1.5px solid #7dd3fc',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }
+                      : {
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#38bdf8',
+                          border: '1px solid #38bdf8',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {`Contact-Form & Social Ready (${contactPacketReadyCount})`}
+                </button>
                 {AUTO_OUTREACH_STATUS_PILLS.map((pill) => {
                   const active = autoOutreachStatusFilter === pill.key;
                   return (
@@ -5118,6 +5277,19 @@ export default function AdminGrowthLeadsConsole() {
                     null;
                   const customRoiUrl = buildAutoOutreachCustomRoiUrl(row);
                   const customRoiCopyKey = `ao-roi-link-${row.id}`;
+                  const modeledRoiSavingsDollars = Number(
+                    row.metadata?.modeledAnnualSavingsDollars ??
+                      row.modeled_annual_savings_dollars ??
+                      row.modeledAnnualSavingsDollars ??
+                      0
+                  );
+                  const ownerProposalRequestedAt =
+                    row.metadata?.ownerProposalRequestedAt ||
+                    row.owner_proposal_requested_at ||
+                    row.ownerProposalRequestedAt ||
+                    null;
+                  const showContactPacketButton = hasAutoOutreachContactPacketChannel(row);
+                  const rowContactPacketKey = `ao-contact-pkt-${row.id}`;
 
                   return (
                     <article
@@ -5136,6 +5308,41 @@ export default function AdminGrowthLeadsConsole() {
                           <span style={S.statusBadge}>
                             {`Status: ${statusUpper} · Touch ${touchCount}`}
                           </span>
+                          {Number.isFinite(modeledRoiSavingsDollars) &&
+                          modeledRoiSavingsDollars > 0 ? (
+                            <span
+                              data-testid="auto-outreach-modeled-roi-badge"
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(16, 185, 129, 0.18)',
+                                color: '#34d399',
+                                border: '1px solid #10b981',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              {`Modeled ROI: $${Math.round(modeledRoiSavingsDollars).toLocaleString()}/Yr`}
+                            </span>
+                          ) : null}
+                          {ownerProposalRequestedAt ? (
+                            <span
+                              data-testid="auto-outreach-owner-proposal-badge"
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(56, 189, 248, 0.18)',
+                                color: '#38bdf8',
+                                border: '1px solid #38bdf8',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Owner Proposal Sent
+                            </span>
+                          ) : null}
                           {row.mx_verified_at ? (
                             <span style={S.channelReadyPill}>MX Verified</span>
                           ) : null}
@@ -5397,6 +5604,29 @@ export default function AdminGrowthLeadsConsole() {
                             : 'Copy Custom ROI Link'}
                         </button>
 
+                        {showContactPacketButton ? (
+                          <button
+                            type="button"
+                            data-testid="auto-outreach-copy-contact-packet-btn"
+                            onClick={() =>
+                              void handleCopy(
+                                rowContactPacketKey,
+                                buildAutoOutreachContactFormPacket(row),
+                                `${row.organization_name || row.prospect_name || 'Prospect'} Contact-Form Packet`
+                              )
+                            }
+                            style={{
+                              ...S.btnActionPrimary,
+                              padding: '7px 12px',
+                              fontSize: 12,
+                            }}
+                          >
+                            {copiedKey === rowContactPacketKey
+                              ? 'Copied Contact-Form Packet'
+                              : 'Copy Contact-Form Packet'}
+                          </button>
+                        ) : null}
+
                         <button
                           type="button"
                           disabled={isBusy}
@@ -5537,6 +5767,27 @@ export default function AdminGrowthLeadsConsole() {
                         </div>
 
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          <button
+                            type="button"
+                            data-testid="auto-outreach-copy-contact-packet-btn"
+                            onClick={() =>
+                              void handleCopy(
+                                `${roomKey}-packet`,
+                                buildAutoOutreachContactFormPacket(room),
+                                `${room.name} Contact-Form Packet`
+                              )
+                            }
+                            style={{
+                              ...S.btnEmerald,
+                              padding: '7px 12px',
+                              fontSize: 12,
+                            }}
+                          >
+                            {copiedKey === `${roomKey}-packet`
+                              ? 'Copied Contact-Form Packet'
+                              : 'Copy Contact-Form Packet'}
+                          </button>
+
                           <button
                             type="button"
                             onClick={() =>

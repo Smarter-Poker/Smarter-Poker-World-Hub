@@ -25,15 +25,19 @@ import {
   isSyntheticGrowthRecord,
   normalizeGrowthLang,
   normalizeTableCode,
+  parseSocialLeadMeta,
   sanitizeCsvFormulaInjection,
   sanitizeHttpUrl,
+  serializeSocialLeadMeta,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
+  generateRandomHex,
   generateSeatRequestId,
   hashHostPin,
   hashProgressiveCaptureToken,
   issueProgressiveCaptureToken,
+  sha256HexDigest,
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
@@ -502,10 +506,323 @@ export default async function handler(req, res) {
       });
     }
 
-    // POST: Host CSV Export, Listing Claim, Guest Sponsor Intake/Approval, Donor Player RSVP, or Table-Sponsor Pledge
+    // POST: Host CSV Export, Listing Claim, Pre-RSVP Demand Trigger, Guest Sponsor Intake/Approval, Donor Player RSVP, or Table-Sponsor Pledge
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     if (body.action === 'export_sponsors_csv') {
       return await handleExportSponsorsCsv(adm, req, res);
+    }
+
+    // ── Phase 17: Trojan-Horse Player Pre-RSVP Demand Trigger on Unclaimed `/charity/[slug]` ──
+    if (body.action === 'express_charity_player_pre_rsvp') {
+      const rawSlug = readFirstScalar(body.slug).toLowerCase();
+      if (!SLUG_RE.test(rawSlug)) {
+        return res.status(400).json({ ok: false, error: 'Invalid Charity Event Slug.' });
+      }
+      const preBot = evaluateCaptureBotSignals({
+        honeypot: body.website_url || body.honeypot,
+        elapsedMs: null,
+        email: body.email,
+      });
+      if (!preBot.ok) {
+        return res.status(400).json({ ok: false, error: preBot.error, reason: preBot.reason });
+      }
+      const preContact = validateAndNormalizeContact({ email: body.email });
+      if (!preContact.ok || !preContact.email) {
+        return res.status(400).json({
+          ok: false,
+          error: preContact.error || 'Enter A Valid Player Email Address.',
+          ...(preContact.suggestion ? { suggestion: preContact.suggestion } : {}),
+        });
+      }
+
+      const { data: supHit, error: supErr } = await adm
+        .from('growth_suppressions')
+        .select('id')
+        // in-list: bounded 1 normalized player email value
+        .in('normalized_value', [preContact.email].slice(0, 1))
+        .limit(1);
+      if (supErr) {
+        return res.status(500).json({ ok: false, error: 'Unable To Verify Contact Preferences.' });
+      }
+      if (Array.isArray(supHit) && supHit.length > 0) {
+        return res
+          .status(403)
+          .json({ ok: false, error: 'This Contact Has Opted Out Of Communications.' });
+      }
+
+      const { data: evRows, error: evReadErr } = await adm
+        .from('growth_charity_events')
+        .select('*')
+        .eq('slug', rawSlug)
+        .eq('is_public', true)
+        .limit(1);
+      if (evReadErr) {
+        return res.status(500).json({ ok: false, error: 'Failed To Load Charity Event.' });
+      }
+      const eventRow = Array.isArray(evRows) ? evRows[0] || null : evRows || null;
+      if (!eventRow || !eventRow.table_code) {
+        return res.status(404).json({ ok: false, error: 'Charity Event Not Found.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const isSynthetic = Boolean(body.isSyntheticProbe || isSyntheticGrowthRecord(eventRow));
+      const cleanPlayerName = cleanSafeField(body.playerName || body.displayName, 120);
+      const emailHash = sha256HexDigest(preContact.email).slice(0, 16);
+
+      // Deduplicate against prior pre-RSVP hashes stored on event fixture or durable pre-RSVP lead records
+      const eventInlineHashes = Array.isArray(eventRow.tool_config?.playerPreRsvpHashes)
+        ? eventRow.tool_config.playerPreRsvpHashes.filter((h) => typeof h === 'string' && h)
+        : [];
+      let priorPreRsvpRows = [];
+      try {
+        const { data: priorRows } = await adm
+          .from('growth_captured_leads')
+          .select('id, email, contact_key, tool_config')
+          .eq('vertical', 'online_players')
+          .eq('utm_source', 'charity_pre_rsvp')
+          .eq('parent_table_code', eventRow.table_code)
+          .limit(200);
+        if (Array.isArray(priorRows)) {
+          priorPreRsvpRows = priorRows;
+        }
+      } catch {
+        priorPreRsvpRows = [];
+      }
+
+      const existingHashSet = new Set(eventInlineHashes);
+      let demandTriggeredStamp = eventRow.tool_config?.playerDemandOutreachTriggeredAt || null;
+      for (const pRow of priorPreRsvpRows) {
+        const tc =
+          pRow?.tool_config && typeof pRow.tool_config === 'object' && !Array.isArray(pRow.tool_config)
+            ? pRow.tool_config
+            : {};
+        if (typeof tc.playerEmailHash16 === 'string' && tc.playerEmailHash16) {
+          existingHashSet.add(tc.playerEmailHash16);
+        } else if (typeof pRow?.email === 'string' && pRow.email.trim()) {
+          existingHashSet.add(sha256HexDigest(pRow.email.trim().toLowerCase()).slice(0, 16));
+        }
+        if (Array.isArray(tc.playerPreRsvpHashes)) {
+          for (const h of tc.playerPreRsvpHashes) {
+            if (typeof h === 'string' && h) existingHashSet.add(h);
+          }
+        }
+        if (!demandTriggeredStamp && tc.playerDemandOutreachTriggeredAt) {
+          demandTriggeredStamp = tc.playerDemandOutreachTriggeredAt;
+        }
+      }
+
+      const alreadyRegistered = existingHashSet.has(emailHash);
+      if (!alreadyRegistered) {
+        existingHashSet.add(emailHash);
+      }
+      const nextPreRsvpHashes = [...existingHashSet].slice(-200);
+      const baseCount = Math.max(0, Number(eventRow.rsvp_player_count || 0));
+      const nextRsvpCount = alreadyRegistered ? Math.max(1, baseCount) : baseCount + 1;
+
+      if (!alreadyRegistered) {
+        await Promise.resolve(
+          adm
+            .from('growth_charity_events')
+            .update({
+              rsvp_player_count: nextRsvpCount,
+              updated_at: nowIso,
+            })
+            .eq('id', eventRow.id)
+            .select('id')
+        ).catch(() => null);
+      }
+
+      let organizerDemandTriggered = false;
+      if (
+        eventRow.listing_origin === 'public_unclaimed' &&
+        !eventRow.claimed_at &&
+        nextRsvpCount >= 2 &&
+        !demandTriggeredStamp &&
+        eventRow.source_url
+      ) {
+        let matchedSocial = null;
+        try {
+          const { data: byPostUrl } = await adm
+            .from('growth_social_leads')
+            .select(
+              'id, post_url, author_handle, extracted_email, extracted_website, city, state, admin_notes'
+            )
+            .eq('post_url', eventRow.source_url)
+            .limit(5);
+          if (Array.isArray(byPostUrl) && byPostUrl.length > 0) {
+            matchedSocial = byPostUrl.find((r) => r?.extracted_email) || byPostUrl[0];
+          }
+          if (!matchedSocial) {
+            const { data: fallbackSocial } = await adm
+              .from('growth_social_leads')
+              .select(
+                'id, post_url, author_handle, extracted_email, extracted_website, city, state, admin_notes'
+              )
+              .not('extracted_email', 'is', null)
+              .limit(50);
+            if (Array.isArray(fallbackSocial)) {
+              matchedSocial =
+                fallbackSocial.find(
+                  (r) =>
+                    r &&
+                    (r.post_url === eventRow.source_url ||
+                      r.source_url === eventRow.source_url ||
+                      r.extracted_website === eventRow.source_url)
+                ) || null;
+            }
+          }
+        } catch {
+          matchedSocial = null;
+        }
+
+        const socialMeta =
+          typeof parseSocialLeadMeta === 'function' && matchedSocial?.admin_notes
+            ? parseSocialLeadMeta(matchedSocial.admin_notes)
+            : {};
+        if (socialMeta?.playerDemandOutreachTriggeredAt) {
+          demandTriggeredStamp = socialMeta.playerDemandOutreachTriggeredAt;
+        }
+
+        const rawOrgEmail =
+          typeof matchedSocial?.extracted_email === 'string'
+            ? matchedSocial.extracted_email.trim()
+            : '';
+        const orgContact = rawOrgEmail
+          ? validateAndNormalizeContact({ email: rawOrgEmail })
+          : { ok: false };
+
+        if (!demandTriggeredStamp && orgContact.ok && orgContact.email && !isSynthetic) {
+          const { data: orgSupRows } = await adm
+            .from('growth_suppressions')
+            .select('id')
+            // in-list: bounded 1 normalized organizer email value
+            .in('normalized_value', [orgContact.email].slice(0, 1))
+            .limit(1);
+          const isOrgSuppressed = Array.isArray(orgSupRows) && orgSupRows.length > 0;
+
+          if (!isOrgSuppressed) {
+            const recipientDomain = orgContact.email.split('@')[1]?.toLowerCase() || null;
+            const trackingToken = `ao_${generateRandomHex(14)}`;
+            const orgLabel =
+              eventRow.organization_name || eventRow.event_title || 'Charity Poker Fundraiser';
+            const { error: queueErr } = await Promise.resolve(
+              adm
+                .from('growth_auto_outreach_queue')
+                .upsert(
+                  {
+                    dedupe_key: `email:${orgContact.email}`,
+                    tracking_token: trackingToken,
+                    prospect_email: orgContact.email,
+                    prospect_name: orgLabel.slice(0, 120),
+                    organization_name: orgLabel.slice(0, 140),
+                    vertical: 'charities',
+                    source_type: 'player_demand_trigger',
+                    source_url: sanitizeHttpUrl(eventRow.source_url, 500),
+                    website_url: sanitizeHttpUrl(
+                      matchedSocial?.extracted_website || eventRow.source_url,
+                      500
+                    ),
+                    social_lead_id: matchedSocial?.id || null,
+                    city: eventRow.city || matchedSocial?.city || null,
+                    state: eventRow.state || matchedSocial?.state || null,
+                    prebuilt_asset_url: `https://smarter.poker/charity/${encodeURIComponent(rawSlug)}`,
+                    demo_url: 'https://smarter.poker/start/charity-poker',
+                    outreach_status: 'queued',
+                    touch_count: 0,
+                    ...(recipientDomain ? { recipient_domain: recipientDomain } : {}),
+                    metadata: {
+                      subSource: 'charity_player_demand',
+                      charitySlug: rawSlug,
+                      tableCode: eventRow.table_code,
+                      preRsvpCount: nextRsvpCount,
+                    },
+                    updated_at: nowIso,
+                  },
+                  { onConflict: 'dedupe_key', ignoreDuplicates: true }
+                )
+                .select('id')
+            ).catch((e) => ({ error: e }));
+
+            if (!queueErr) {
+              organizerDemandTriggered = true;
+              demandTriggeredStamp = nowIso;
+              if (matchedSocial?.id && typeof serializeSocialLeadMeta === 'function') {
+                const updatedNotes = serializeSocialLeadMeta(matchedSocial.admin_notes, {
+                  playerDemandOutreachTriggeredAt: nowIso,
+                  charitySlug: rawSlug,
+                  preRsvpCount: nextRsvpCount,
+                });
+                await Promise.resolve(
+                  adm
+                    .from('growth_social_leads')
+                    .update({
+                      admin_notes: updatedNotes,
+                      updated_at: nowIso,
+                    })
+                    .eq('id', matchedSocial.id)
+                    .select('id')
+                ).catch(() => null);
+              }
+            }
+          }
+        }
+      }
+
+      if (eventRow.tool_config && typeof eventRow.tool_config === 'object') {
+        eventRow.tool_config = {
+          ...eventRow.tool_config,
+          playerPreRsvpHashes: nextPreRsvpHashes,
+          ...(demandTriggeredStamp
+            ? { playerDemandOutreachTriggeredAt: demandTriggeredStamp }
+            : {}),
+        };
+      }
+
+      const playerContactKey = `charity_pre_rsvp:${rawSlug}:${preContact.contactKey}`;
+      const { tokenHash } = issueProgressiveCaptureToken(playerContactKey, 'online_players');
+      await Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .upsert(
+            {
+              capture_token_hash: tokenHash,
+              table_code: generateTableCode('online_players'),
+              vertical: 'online_players',
+              role_type: 'online_player',
+              language: normalizeGrowthLang(body.language),
+              email: preContact.email,
+              contact_key: playerContactKey,
+              display_name: cleanPlayerName,
+              organization_name: eventRow.organization_name || eventRow.event_title || null,
+              city: eventRow.city || null,
+              state: eventRow.state || null,
+              parent_table_code: eventRow.table_code,
+              online_opt_in: true,
+              step_completed: 1,
+              utm_source: 'charity_pre_rsvp',
+              landing_path: `/charity/${rawSlug}`,
+              tool_config: {
+                charitySlug: rawSlug,
+                playerEmailHash16: emailHash,
+                playerPreRsvpHashes: nextPreRsvpHashes,
+                ...(demandTriggeredStamp
+                  ? { playerDemandOutreachTriggeredAt: demandTriggeredStamp }
+                  : {}),
+                isSyntheticProbe: Boolean(body.isSyntheticProbe),
+              },
+              updated_at: nowIso,
+            },
+            { onConflict: 'vertical,contact_key' }
+          )
+          .select('id')
+      ).catch(() => null);
+
+      return res.status(200).json({
+        ok: true,
+        preRsvpCount: nextRsvpCount,
+        alreadyRegistered,
+        organizerDemandTriggered,
+      });
     }
 
     // ── Phase 11 #7: Claim Unclaimed Public Charity Listing (`claim_unclaimed_listing`) ──

@@ -53,5 +53,5 @@ test('a visitor with no account signs up first and returns to the same filled-in
   const view = await mount(panel.default, {}, env);
   assert.deepEqual(view.root.findAllByType('a').map((node) => node.props.href), ['signup', 'login'].map((step) => `/auth/${step}?redirect=${encodeURIComponent(path)}`));
   await view.close();
-  assert.match(read('pages/hub/commander/home-games/create.js'), /if \(checked && !owner\) return <HostAccountFirst\/>;\s+return <SetupWizard/);
+  assert.match(read('pages/hub/commander/home-games/create.js'), /if \(checked && !owner && !form\) return <HostAccountFirst\/>;\s+return <SetupWizard/);
 });

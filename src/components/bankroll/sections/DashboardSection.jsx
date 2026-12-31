@@ -85,7 +85,7 @@ export default function DashboardSection({
   fileAllSuggested, filterMenuToggle, filteredAnalyticsEntries, filters,
   finishAutoFlush, gameTypeFilter, goToSection, handleDeleteEntry,
   handleEditEntry, handleLogClick, haptic, hasLoadedOnce, heldScans,
-  isLoading, isVip, loadData, loadPendingReceipts, periodLoading, locationFilter,
+  isLoading, analyticsOpen, analyticsLocked, loadData, loadPendingReceipts, periodLoading, locationFilter,
   locations, online, openAdjustModal, openFilter, pendingReceipts,
   preferences, refreshTrigger, reportReady, reportScope, resumeHeldScan,
   resumeReceipt, resumingHeld, saveReceiptRow, selectedLocationName,
@@ -521,7 +521,8 @@ export default function DashboardSection({
       {/* Analytics grid */}
       {!(isLoading && !hasLoadedOnce) && (
       <div style={{ position: 'relative' }} data-tutorial="analytics">
-        {!isVip && (
+        {/* Only the server's "no" sells VIP; a check still running just waits. */}
+        {analyticsLocked && (
           <div style={{
             position: 'absolute',
             top: 0, left: 0, right: 0, bottom: 0,
@@ -548,7 +549,7 @@ export default function DashboardSection({
         {/* Analytics: a grid at every width. Three across on
             desktop, one column stacked on phones. Was a
             scroll-snap slider with 85% cards (slide to see). */}
-        <div className={layout.analyticsGrid} style={{ filter: isVip ? 'none' : 'blur(3px)', pointerEvents: isVip ? 'auto' : 'none' }}>
+        <div className={layout.analyticsGrid} style={{ filter: analyticsOpen ? 'none' : 'blur(3px)', pointerEvents: analyticsOpen ? 'auto' : 'none' }}>
           <div className={layout.analyticsCard}>
             <HubErrorBoundary name="Location Analytics">
               <LocationAnalytics displayEUR={preferences.currencyEUR} entries={filteredAnalyticsEntries} isLoading={periodLoading} />

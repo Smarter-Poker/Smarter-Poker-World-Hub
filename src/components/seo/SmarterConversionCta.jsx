@@ -110,6 +110,7 @@ export default function SmarterConversionCta({
       className={`${styles.kit} ${styles.frameActive} sd-conv-cta${compact ? ' sd-conv-cta--compact' : ''}`}
       aria-label={eyebrow || 'Free Smarter.Poker Account'}
       data-smarter-conversion-cta={context}
+      data-guest-only="bar"
     >
       <div className="sd-conv-cta__inner">
         <div className="sd-conv-cta__copy">
