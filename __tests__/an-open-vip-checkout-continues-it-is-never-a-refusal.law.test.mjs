@@ -59,5 +59,5 @@ test('"You Are Already A VIP Member" is said only on the server\'s known answer'
 });
 
 test('a real checkout failure says why', () => {
-  assert.match(STORE, /captureStoreEvent\('checkout_failed', \{\s*route: 'vip',\s*type: 'subscription',\s*reason:/);
+  assert.match(STORE, /captureStoreEvent\('checkout_failed', \{ route: 'vip', type: 'subscription', reason: failureReason \}\);/);
 });
