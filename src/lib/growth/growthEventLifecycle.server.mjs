@@ -80,6 +80,7 @@ import {
   parseSocialLeadMeta,
   projectCapturedLeadRow,
   projectSocialLeadRow,
+  resolveCommercialOrCharityVertical,
   sanitizeHttpUrl,
   scoreSocialLead,
   selectHourlyMetroQueryShard,
@@ -125,6 +126,7 @@ export {
   isSafePublicCrawlUrl,
   issueEventCloneToken,
   issueHostRolloverToken,
+  resolveCommercialOrCharityVertical,
   resolveMissingPokerVenueWebsites,
   runAutonomousMultiSourceLeadScraper,
   runClubJaqk24x7FloorHeartbeatFromHub,
@@ -1611,15 +1613,16 @@ async function persistHarvesterCronTelemetry(
 
 export async function runHourlyPublicLeadHarvesterAndDigest(
   supabase,
-  {
+  options = {}
+) {
+  const {
     dry = false,
     dryRun = false,
     force = false,
     referenceDate = new Date(),
     fetchImpl = globalThis.fetch,
     notifyFn = null,
-  } = {}
-) {
+  } = options || {};
   if (!supabase || typeof supabase.from !== 'function') {
     return { ok: false, error: 'Database Service Unavailable' };
   }
@@ -2493,16 +2496,21 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     await runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
   }
 
-  // Phase 12: 100% Autonomous Multi-Source Website Scraper, Deep Contact Extractor & Auto-Outreach Dispatch
+  // Phase 12 & 16: 100% Autonomous Multi-Source Website Scraper, Deep Contact Extractor & Auto-Outreach Dispatch
   let autonomousScrape = null;
   let autonomousOutreach = null;
   try {
+    const elapsedBeforeScrapeMs = Math.max(0, Date.now() - runStartedMs);
+    const dynamicScraperDeadlineMs =
+      Number.isFinite(Number(options?.scraperDeadlineMs)) && Number(options.scraperDeadlineMs) > 0
+        ? Number(options.scraperDeadlineMs)
+        : Math.max(12000, Math.min(26000, 44000 - elapsedBeforeScrapeMs));
     autonomousScrape = await runAutonomousMultiSourceLeadScraper(supabase, {
       referenceDate: refDate,
       venueBatchSize: 16,
       socialBatchSize: 10,
       webDiscoveryBatchSize: 5,
-      deadlineMs: 38000,
+      deadlineMs: dynamicScraperDeadlineMs,
       fetchImpl,
       dryRun: isDry,
     });
@@ -7909,8 +7917,12 @@ export async function summarizeAutonomousOutreachWindow(
     const dfInWin = Boolean(
       r.demo_followup_sent_at && String(r.demo_followup_sent_at) >= effectiveSinceIso
     );
-    if (t1InWin || t2InWin || dfInWin) {
-      autoEmailsSent += (t1InWin ? 1 : 0) + (t2InWin ? 1 : 0) + (dfInWin ? 1 : 0);
+    const cfInWin = Boolean(
+      r.clicked_followup_sent_at && String(r.clicked_followup_sent_at) >= effectiveSinceIso
+    );
+    if (t1InWin || t2InWin || dfInWin || cfInWin) {
+      autoEmailsSent +=
+        (t1InWin ? 1 : 0) + (t2InWin ? 1 : 0) + (dfInWin ? 1 : 0) + (cfInWin ? 1 : 0);
     } else if (
       !r.touch1_sent_at &&
       !r.touch2_sent_at &&
@@ -7954,7 +7966,18 @@ function resolveOutreachSegment(row) {
     row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
       ? row.metadata
       : {};
-  const vertical = String(row?.vertical || 'poker_clubs').trim().toLowerCase();
+  const rawVertical = String(row?.vertical || 'poker_clubs').trim().toLowerCase();
+  const vertical = resolveCommercialOrCharityVertical({
+    vertical: rawVertical,
+    organizationName: String(
+      row?.organization_name ||
+        row?.organizationName ||
+        row?.prospect_name ||
+        row?.prospectName ||
+        ''
+    ),
+    text: String(meta.discoveryQuery || meta.rawText || ''),
+  });
   const venueType = String(meta.venueType || meta.venue_type || '').trim().toLowerCase();
   const sourceType = String(row?.source_type || '').trim().toLowerCase();
 
@@ -8814,6 +8837,14 @@ const DISQUALIFIED_NON_PROSPECT_EXACT_DOMAINS = new Set([
   'timeout.com',
   'wsop.com',
   'wpt.com',
+  'cardgames.io',
+  'solitaired.com',
+  '247freepoker.com',
+  'arkadium.com',
+  'poki.com',
+  'crazygames.com',
+  'miniclip.com',
+  'pogo.com',
 ]);
 
 function normalizeCandidateProspectDomain(rawInput) {
@@ -9036,14 +9067,58 @@ function formatSeriesKickoffWindowLabel(rawSeriesStart, referenceDate = new Date
   }).format(new Date(startMs));
 }
 
-function buildSelfServeClubRegisterUrl(row, org, token) {
+function buildSelfServeClubRegisterUrl(row, org, token, pokerTables = null) {
   const params = new URLSearchParams({ tier: 'club' });
   if (org && org !== 'Your Poker Room') params.set('org', org.slice(0, 80));
   if (row?.city) params.set('city', String(row.city).trim().slice(0, 50));
   if (row?.state) params.set('state', String(row.state).trim().slice(0, 16));
   if (row?.venue_id) params.set('venueId', String(row.venue_id));
+  if (Number(pokerTables) > 0) params.set('tables', String(Math.round(Number(pokerTables))));
   if (token) params.set('outreach', token);
   return `${SITE_ORIGIN}/commander/register?${params.toString()}`;
+}
+
+function buildDirectPrefilledDemoUrl(row, org, pokerTables, token) {
+  const baseDemo = String(row?.demo_url || row?.demoUrl || `${SITE_ORIGIN}/commander/demo`).trim();
+  let parsed;
+  try {
+    parsed = baseDemo.startsWith('/') ? new URL(baseDemo, SITE_ORIGIN) : new URL(baseDemo);
+    if (parsed.origin !== SITE_ORIGIN) {
+      parsed = new URL('/commander/demo', SITE_ORIGIN);
+    }
+  } catch {
+    parsed = new URL('/commander/demo', SITE_ORIGIN);
+  }
+  if (org && org !== 'Your Poker Room' && !parsed.searchParams.get('org')) {
+    parsed.searchParams.set('org', org.slice(0, 80));
+  }
+  if (row?.city && !parsed.searchParams.get('city')) {
+    parsed.searchParams.set('city', String(row.city).trim().slice(0, 50));
+  }
+  if (row?.state && !parsed.searchParams.get('state')) {
+    parsed.searchParams.set('state', String(row.state).trim().slice(0, 16));
+  }
+  if (row?.venue_id && !parsed.searchParams.get('venueId')) {
+    parsed.searchParams.set('venueId', String(row.venue_id));
+  }
+  if (Number(pokerTables) > 0 && !parsed.searchParams.get('tables')) {
+    parsed.searchParams.set('tables', String(Math.round(Number(pokerTables))));
+  }
+  if (token && !parsed.searchParams.get('outreach')) {
+    parsed.searchParams.set('outreach', token);
+  }
+  return parsed.href;
+}
+
+function buildPrefilledRoiCalculatorUrl(row, org, pokerTables, token) {
+  const params = new URLSearchParams();
+  if (org && org !== 'Your Poker Room') params.set('org', org.slice(0, 80));
+  if (row?.city) params.set('city', String(row.city).trim().slice(0, 50));
+  if (row?.state) params.set('state', String(row.state).trim().slice(0, 16));
+  if (Number(pokerTables) > 0) params.set('tables', String(Math.round(Number(pokerTables))));
+  if (token) params.set('outreach', token);
+  const qs = params.toString();
+  return `${SITE_ORIGIN}/club-commander/poker-room-roi-calculator${qs ? `?${qs}` : ''}`;
 }
 
 export function buildAutonomousProspectOutreachEmail(
@@ -9079,7 +9154,9 @@ export function buildAutonomousProspectOutreachEmail(
         'Your Poker Room'
     ).trim()
   );
-  const prospectEmail = String(row?.prospect_email || row?.prospectEmail || '').trim();
+  const prospectEmail = String(
+    row?.prospect_email || row?.prospectEmail || row?.recipientEmail || ''
+  ).trim();
   const locationLabel = sanitizeDashes([row?.city, row?.state].filter(Boolean).join(', '));
   const token = String(row?.tracking_token || row?.trackingToken || '').trim();
   const segment = resolveOutreachSegment(row);
@@ -9119,7 +9196,8 @@ export function buildAutonomousProspectOutreachEmail(
       row?.demoUrl ||
       `${SITE_ORIGIN}/commander/demo`
   );
-  const selfServeRegisterUrl = buildSelfServeClubRegisterUrl(row, org, token);
+  const selfServeRegisterUrl = buildSelfServeClubRegisterUrl(row, org, token, effPokerTables);
+  const roiCalculatorUrl = buildPrefilledRoiCalculatorUrl(row, org, effPokerTables, token);
 
   const rawVariantInput =
     (typeof subjectVariant === 'object' ? subjectVariant?.variant : subjectVariant) ??
@@ -9155,6 +9233,65 @@ export function buildAutonomousProspectOutreachEmail(
   let valueLine = '';
   let primaryCtaLabel = '';
   let primaryActionUrl = liveDemoClickUrl;
+
+  if (effectiveTouch === 'clicked_followup') {
+    const directDemoUrl = buildDirectPrefilledDemoUrl(row, org, effPokerTables, token);
+    primaryActionUrl = directDemoUrl;
+    primaryCtaLabel = `Open 24/7 Live Club JAQK Sample Floor For ${org}`;
+    subject = sanitizeDashes(
+      `Quick follow-up for ${org}${locationLabel ? ` (${locationLabel})` : ''} - direct live floor, 14-day trial & ROI calculator`
+    );
+    introLine = `I saw someone from ${org} checked out our link earlier and wanted to share three direct, zero-login links so your team can explore the live poker floor or run the numbers at your convenience.`;
+    valueLine = `Each link below opens directly in your browser with ${org} pre-filled and zero login wall:`;
+    const clickedClosingLine =
+      'If you want me to pre-load your daily tournament blind sheets or cash stakes personally, just reply to this email anytime.';
+    const clickedHtml = [
+      '<div style="color:#111827;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;max-width:580px;margin:0 auto;padding:16px 12px;">',
+      `<p style="margin:0 0 14px;">Hi ${escapeHtml(org)} Team,</p>`,
+      `<p style="margin:0 0 14px;">${escapeHtml(introLine)}</p>`,
+      `<p style="margin:0 0 12px;">${escapeHtml(valueLine)}</p>`,
+      `<p style="margin:0 0 10px;">1. <a href="${escapeHtml(primaryActionUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">24/7 Live Club JAQK Sample Floor (${escapeHtml(org)})</a></p>`,
+      `<p style="margin:0 0 10px;">2. <a href="${escapeHtml(selfServeRegisterUrl)}" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Start 14-Day Self-Serve Club Trial</a></p>`,
+      `<p style="margin:0 0 16px;">3. <a href="${escapeHtml(roiCalculatorUrl)}" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">Personalized Room Software ROI Calculator</a></p>`,
+      `<p style="margin:0 0 16px;">${escapeHtml(clickedClosingLine)}</p>`,
+      '<p style="margin:0 0 22px;">Best,<br>Dan<br>Founder, Smarter.Poker</p>',
+      '<p style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px;margin:18px 0 0;">',
+      `Sent to public organizer contact ${escapeHtml(prospectEmail)}. <a href="${escapeHtml(effectiveUnsubUrl)}" style="color:#4b5563;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      '</p>',
+      '</div>',
+    ].join('');
+    const clickedText = [
+      `Hi ${org} Team,`,
+      '',
+      stripHtmlToPlainText(introLine),
+      '',
+      stripHtmlToPlainText(valueLine),
+      '',
+      `1. 24/7 Live Club JAQK Sample Floor (${org}): ${primaryActionUrl}`,
+      `2. 14-Day Self-Serve Club Trial: ${selfServeRegisterUrl}`,
+      `3. Personalized Room Software ROI Calculator: ${roiCalculatorUrl}`,
+      '',
+      clickedClosingLine,
+      '',
+      'Best,',
+      'Dan',
+      'Founder, Smarter.Poker',
+      '',
+      `One-Click Unsubscribe: ${effectiveUnsubUrl}`,
+      FOOTER_POSTAL_LINE,
+    ].join('\n');
+    return {
+      subject,
+      html: clickedHtml,
+      text: clickedText,
+      segment,
+      primaryActionUrl,
+      liveDemoClickUrl: directDemoUrl,
+      selfServeRegisterUrl,
+      roiCalculatorUrl,
+      subjectVariant: null,
+    };
+  }
 
   if (effectiveTouch === 3) {
     primaryActionUrl = liveDemoClickUrl;
@@ -9225,7 +9362,13 @@ export function buildAutonomousProspectOutreachEmail(
       valueLine = `The live 24/7 Club JAQK floor sample (waitlist desk, Smart TV tournament clock, and cashier view) is open below whenever you want to poke around with zero login required.`;
     }
   } else if (segment === 'charity') {
-    primaryActionUrl = row?.prebuilt_asset_url ? prebuiltClickUrl : buildTrackedOutreachClickUrl(token, `${SITE_ORIGIN}/start/charity`);
+    const rawCharityPrebuilt = String(row?.prebuilt_asset_url || '').trim();
+    const normalizedCharityPrebuilt = rawCharityPrebuilt.includes('/start/casino-vendor')
+      ? rawCharityPrebuilt.replace('/start/casino-vendor', '/start/charity-poker')
+      : rawCharityPrebuilt;
+    primaryActionUrl = normalizedCharityPrebuilt
+      ? buildTrackedOutreachClickUrl(token, normalizedCharityPrebuilt)
+      : buildTrackedOutreachClickUrl(token, `${SITE_ORIGIN}/start/charity-poker`);
     primaryCtaLabel = `Open Your ${org} Charity Poker Gala Clock & Sponsor Kit`;
     if (effectiveTouch === 1) {
       subject = sanitizeDashes(
@@ -9397,6 +9540,7 @@ export function buildAutonomousProspectOutreachEmail(
     primaryActionUrl,
     liveDemoClickUrl,
     selfServeRegisterUrl,
+    roiCalculatorUrl,
     subjectVariant: resolvedSubjectVariant,
   };
 }
@@ -9492,6 +9636,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     maxTouch2 = 8,
     maxTouch3 = 6,
     maxDemoFollowups = 8,
+    maxClickedFollowups = 8,
     fetchImpl = globalThis.fetch,
     verifyMxImpl = null,
     verifyMxFn = null,
@@ -9505,6 +9650,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
   if (process.env.GROWTH_AUTO_OUTREACH_DISABLED === '1') {
@@ -9515,6 +9661,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
@@ -9548,6 +9695,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
@@ -9565,6 +9713,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
@@ -9603,16 +9752,19 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const t2ColsP13 = `${t1ColsP13}, first_clicked_at, replied_at, next_touch_after`;
   const t3ColsP15 = `${t2ColsP15}, demo_launched_at, touch3_sent_at`;
   const demoColsP14 = `${t1ColsP15}, demo_launched_at, demo_followup_sent_at, custom_mirror_requested_at, demo_surfaces_explored`;
+  const clickedColsP16 = `${t1ColsP15}, first_clicked_at, replied_at, demo_launched_at, clicked_followup_sent_at, trial_provisioned_at, custom_mirror_requested_at`;
 
   const [
     touch1Res,
     touch2Res,
     touch3Res,
     demoFollowupRes,
+    clickedFollowupRes,
     recentT1Res,
     recentT2Res,
     recentT3Res,
     recentDemoRes,
+    recentClickedRes,
     trailing7dRes,
   ] = await Promise.all([
     selectQueueWithFallback(t1ColsP15, t1ColsP13, (q) =>
@@ -9664,6 +9816,20 @@ export async function runAutonomousLeadOutreachAndFollowups(
         ? next.limit(Math.max(1, Math.min(20, (Number(maxDemoFollowups) || 8) * 2)))
         : next;
     }),
+    selectQueueWithFallback(clickedColsP16, t2ColsP13, (q) => {
+      let next = q;
+      if (typeof next?.eq === 'function') next = next.eq('outreach_status', 'clicked');
+      if (typeof next?.is === 'function') {
+        next = next.is('demo_launched_at', null).is('replied_at', null);
+      }
+      if (typeof next?.lte === 'function') next = next.lte('first_clicked_at', demoCutoffIso);
+      if (typeof next?.order === 'function') {
+        next = next.order('first_clicked_at', { ascending: true });
+      }
+      return typeof next?.limit === 'function'
+        ? next.limit(Math.max(1, Math.min(25, (Number(maxClickedFollowups) || 8) * 2)))
+        : next;
+    }),
     Promise.resolve(
       supabase
         .from('growth_auto_outreach_queue')
@@ -9690,6 +9856,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
         .from('growth_auto_outreach_queue')
         .select('id, prospect_email, recipient_domain, demo_followup_sent_at')
         .gte('demo_followup_sent_at', since24hIso)
+        .limit(150)
+    ).catch(() => ({ data: [], error: null })),
+    Promise.resolve(
+      supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, prospect_email, recipient_domain, clicked_followup_sent_at')
+        .gte('clicked_followup_sent_at', since24hIso)
         .limit(150)
     ).catch(() => ({ data: [], error: null })),
     selectQueueWithFallback(
@@ -9745,6 +9918,25 @@ export async function runAutonomousLeadOutreachAndFollowups(
     const launchedMs = Date.parse(String(r.demo_launched_at));
     return Number.isFinite(launchedMs) && launchedMs <= nowMs - 24 * 60 * 60 * 1000;
   });
+  const rawClickedFollowupCandidates = (
+    Array.isArray(clickedFollowupRes?.data) ? clickedFollowupRes.data : []
+  ).filter((r) => {
+    if (!r?.id) return false;
+    const st = String(r.outreach_status || '').trim().toLowerCase();
+    if (st !== 'clicked' || TERMINAL_DEMO_STATUSES.has(st)) return false;
+    if (r.demo_launched_at || r.replied_at) return false;
+    if (
+      r.clicked_followup_sent_at ||
+      r.trial_provisioned_at ||
+      r.custom_mirror_requested_at ||
+      r.metadata?.clickedFollowupSentAt
+    ) {
+      return false;
+    }
+    if (!r.first_clicked_at) return false;
+    const clickedMs = Date.parse(String(r.first_clicked_at));
+    return Number.isFinite(clickedMs) && clickedMs <= nowMs - 24 * 60 * 60 * 1000;
+  });
 
   // Filter & sort each batch by prospect-local 09:00-19:59 window, prioritizing 09:00-11:59 prime morning (#15b)
   let deferredTimezoneWindowCount = 0;
@@ -9784,6 +9976,10 @@ export async function runAutonomousLeadOutreachAndFollowups(
     rawDemoFollowupCandidates,
     Math.max(1, Math.min(15, Number(maxDemoFollowups) || 8))
   );
+  const clickedFollowupCandidates = filterAndPrioritizeByProspectClock(
+    rawClickedFollowupCandidates,
+    Math.max(1, Math.min(15, Number(maxClickedFollowups) || 8))
+  );
 
   const sentTouch1Last24h = (Array.isArray(recentT1Res?.data) ? recentT1Res.data : []).filter(
     (r) => r?.touch1_sent_at && String(r.touch1_sent_at) >= since24hIso
@@ -9797,18 +9993,23 @@ export async function runAutonomousLeadOutreachAndFollowups(
   const sentDemoFollowupLast24h = (
     Array.isArray(recentDemoRes?.data) ? recentDemoRes.data : []
   ).filter((r) => r?.demo_followup_sent_at && String(r.demo_followup_sent_at) >= since24hIso);
+  const sentClickedFollowupLast24h = (
+    !recentClickedRes?.error && Array.isArray(recentClickedRes?.data) ? recentClickedRes.data : []
+  ).filter((r) => r?.clicked_followup_sent_at && String(r.clicked_followup_sent_at) >= since24hIso);
 
   let dailySentCount =
     sentTouch1Last24h.length +
     sentTouch2Last24h.length +
     sentTouch3Last24h.length +
-    sentDemoFollowupLast24h.length;
+    sentDemoFollowupLast24h.length +
+    sentClickedFollowupLast24h.length;
   const recentCorporateDomains = new Set();
   for (const recentRow of [
     ...sentTouch1Last24h,
     ...sentTouch2Last24h,
     ...sentTouch3Last24h,
     ...sentDemoFollowupLast24h,
+    ...sentClickedFollowupLast24h,
   ]) {
     const dom = extractRecipientDomainFromRow(
       recentRow?.prospect_email,
@@ -9831,10 +10032,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2DueCandidates: touch2Candidates.length,
       touch3DueCandidates: touch3Candidates.length,
       demoFollowupDueCandidates: demoFollowupCandidates.length,
+      clickedFollowupDueCandidates: clickedFollowupCandidates.length,
       touch1SentCount: 0,
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
@@ -9851,6 +10054,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
@@ -9867,13 +10071,19 @@ export async function runAutonomousLeadOutreachAndFollowups(
       touch2SentCount: 0,
       touch3SentCount: 0,
       demoFollowupSentCount: 0,
+      clickedFollowupSentCount: 0,
     };
   }
 
   // Batch-load venue tournaments/stakes (#8) and metro player-demand proof (#13) only when candidates carry venue_id or city/state
   const candidateVenueIds = [
     ...new Set(
-      [...touch1Candidates, ...touch3Candidates, ...demoFollowupCandidates]
+      [
+        ...touch1Candidates,
+        ...touch3Candidates,
+        ...demoFollowupCandidates,
+        ...clickedFollowupCandidates,
+      ]
         .map((r) => Number(r?.venue_id))
         .filter((n) => Number.isInteger(n) && n > 0)
     ),
@@ -9910,6 +10120,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   let touch2SentCount = 0;
   let touch3SentCount = 0;
   let demoFollowupSentCount = 0;
+  let clickedFollowupSentCount = 0;
   let skippedSuppressedCount = 0;
   let skippedDisqualifiedCount = 0;
   let skippedMxInvalidCount = 0;
@@ -9919,6 +10130,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   const dispatchBatch = async (rows, touchNumber, expectedStatus) => {
     const isDemoFollowup = touchNumber === 'post_demo_followup';
+    const isClickedFollowup = touchNumber === 'clicked_followup';
+    const isHighIntentFollowup = isDemoFollowup || isClickedFollowup;
     for (const row of rows) {
       if (dailySentCount >= maxDailySends) break;
 
@@ -9947,7 +10160,9 @@ export async function runAutonomousLeadOutreachAndFollowups(
         !isEligibleScrapedOutreachEmail(cleanEmail, { sourceMethod: 'mailto' }) ||
         !isAttributableOutreachEmail(cleanEmail, {
           websiteUrl: row.website_url,
-          organizationName: row.organization_name,
+          organizationName: [row.organization_name, row.metadata?.hostVenueName]
+            .filter(Boolean)
+            .join(' '),
           sourceMethod: row.metadata?.extractionMethod,
         }) ||
         isSyntheticOrInternalLeadContact({
@@ -9956,7 +10171,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
           organizationName: row.organization_name,
         })
       ) {
-        if (!isDemoFollowup) {
+        if (!isHighIntentFollowup) {
           await Promise.resolve(
             supabase
               .from('growth_auto_outreach_queue')
@@ -9977,7 +10192,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
       // 1-Domain / 24h Pacer: never double-hit the same corporate domain within 24h
       if (
-        (touchNumber === 1 || isDemoFollowup) &&
+        (touchNumber === 1 || isHighIntentFollowup) &&
         recipientDomain &&
         !PERSONAL_FREEMAIL_DOMAINS.has(recipientDomain) &&
         recentCorporateDomains.has(recipientDomain)
@@ -10062,7 +10277,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
             recipientDomain = altDom;
             mxVerifiedStamp = nowIso;
             if (
-              (touchNumber === 1 || isDemoFollowup) &&
+              (touchNumber === 1 || isHighIntentFollowup) &&
               recipientDomain &&
               !PERSONAL_FREEMAIL_DOMAINS.has(recipientDomain) &&
               recentCorporateDomains.has(recipientDomain)
@@ -10147,6 +10362,46 @@ export async function runAutonomousLeadOutreachAndFollowups(
         if (claimDemoErr || !Array.isArray(claimedDemo) || claimedDemo.length === 0) {
           continue;
         }
+      } else if (isClickedFollowup) {
+        const prevMeta =
+          row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+            ? row.metadata
+            : {};
+        let claimQ = supabase
+          .from('growth_auto_outreach_queue')
+          .update({
+            clicked_followup_sent_at: nowIso,
+            metadata: { ...prevMeta, clickedFollowupSentAt: nowIso },
+            updated_at: nowIso,
+          })
+          .eq('id', row.id);
+        if (typeof claimQ?.is === 'function') {
+          claimQ = claimQ.is('clicked_followup_sent_at', null);
+        }
+        let claimClickedRes = await Promise.resolve(claimQ.select('id')).catch((e) => ({
+          data: null,
+          error: e,
+        }));
+        if (claimClickedRes?.error) {
+          const fbQ = supabase
+            .from('growth_auto_outreach_queue')
+            .update({
+              metadata: { ...prevMeta, clickedFollowupSentAt: nowIso },
+              updated_at: nowIso,
+            })
+            .eq('id', row.id);
+          claimClickedRes = await Promise.resolve(fbQ.select('id')).catch((e) => ({
+            data: null,
+            error: e,
+          }));
+        }
+        if (
+          claimClickedRes?.error ||
+          !Array.isArray(claimClickedRes?.data) ||
+          claimClickedRes.data.length === 0
+        ) {
+          continue;
+        }
       } else {
         const { data: claimedRows, error: claimErr } = await supabase
           .from('growth_auto_outreach_queue')
@@ -10218,7 +10473,11 @@ export async function runAutonomousLeadOutreachAndFollowups(
         );
       }
 
-      const idempSuffix = isDemoFollowup ? 'post-demo' : `t${touchNumber}`;
+      const idempSuffix = isDemoFollowup
+        ? 'post-demo'
+        : isClickedFollowup
+          ? 'clicked-followup'
+          : `t${touchNumber}`;
       const mailRes = await sendTransactionalEmail({
         to: cleanEmail,
         subject: content.subject,
@@ -10262,6 +10521,48 @@ export async function runAutonomousLeadOutreachAndFollowups(
             vertical: row.vertical,
             segment: content.segment,
             touch: 'post_demo_followup',
+          });
+        } else if (isClickedFollowup) {
+          clickedFollowupSentCount += 1;
+          const prevMeta =
+            row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+              ? row.metadata
+              : {};
+          const nextMeta = { ...prevMeta, clickedFollowupSentAt: nowIso };
+          const primaryClickedPatch = {
+            clicked_followup_sent_at: nowIso,
+            metadata: nextMeta,
+            ...(recipientDomain ? { recipient_domain: recipientDomain } : {}),
+            ...(mxVerifiedStamp ? { mx_verified_at: mxVerifiedStamp } : {}),
+            resend_message_id: mailRes.id || null,
+            last_error: null,
+            updated_at: nowIso,
+          };
+          const updClicked = await Promise.resolve(
+            supabase
+              .from('growth_auto_outreach_queue')
+              .update(primaryClickedPatch)
+              .eq('id', row.id)
+              .select('id')
+          ).catch((e) => ({ error: e }));
+          if (updClicked?.error) {
+            const { clicked_followup_sent_at: _omitCol, ...fallbackClickedPatch } =
+              primaryClickedPatch;
+            await Promise.resolve(
+              supabase
+                .from('growth_auto_outreach_queue')
+                .update(fallbackClickedPatch)
+                .eq('id', row.id)
+                .select('id')
+            ).catch(() => null);
+          }
+          sentEmails.push({
+            queueId: row.id,
+            email: cleanEmail,
+            organizationName: row.organization_name,
+            vertical: row.vertical,
+            segment: content.segment,
+            touch: 'clicked_followup',
           });
         } else {
           const nextStatus =
@@ -10377,6 +10678,38 @@ export async function runAutonomousLeadOutreachAndFollowups(
             .eq('id', row.id)
             .select('id')
         ).catch(() => null);
+      } else if (isClickedFollowup) {
+        const prevMeta =
+          row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+            ? row.metadata
+            : {};
+        const { clickedFollowupSentAt: _clearClicked, ...restMeta } = prevMeta;
+        const errMsg = String(mailRes?.error || 'resend_delivery_failed').slice(0, 180);
+        const revertRes = await Promise.resolve(
+          supabase
+            .from('growth_auto_outreach_queue')
+            .update({
+              clicked_followup_sent_at: null,
+              metadata: restMeta,
+              last_error: errMsg,
+              updated_at: nowIso,
+            })
+            .eq('id', row.id)
+            .select('id')
+        ).catch((e) => ({ error: e }));
+        if (revertRes?.error) {
+          await Promise.resolve(
+            supabase
+              .from('growth_auto_outreach_queue')
+              .update({
+                metadata: restMeta,
+                last_error: errMsg,
+                updated_at: nowIso,
+              })
+              .eq('id', row.id)
+              .select('id')
+          ).catch(() => null);
+        }
       } else {
         // Restore previous status if transient API failure, or mark failed
         await Promise.resolve(
@@ -10395,6 +10728,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
   };
 
   await dispatchBatch(demoFollowupCandidates, 'post_demo_followup', null);
+  await dispatchBatch(clickedFollowupCandidates, 'clicked_followup', 'clicked');
   await dispatchBatch(touch1Candidates, 1, 'queued');
   await dispatchBatch(touch2Candidates, 2, 'touch1_sent');
   await dispatchBatch(touch3Candidates, 3, 'touch2_sent');
@@ -10411,10 +10745,12 @@ export async function runAutonomousLeadOutreachAndFollowups(
     touch2CandidatesCount: touch2Candidates.length,
     touch3CandidatesCount: touch3Candidates.length,
     demoFollowupCandidatesCount: demoFollowupCandidates.length,
+    clickedFollowupCandidatesCount: clickedFollowupCandidates.length,
     touch1SentCount,
     touch2SentCount,
     touch3SentCount,
     demoFollowupSentCount,
+    clickedFollowupSentCount,
     skippedSuppressedCount,
     skippedDisqualifiedCount,
     skippedMxInvalidCount,

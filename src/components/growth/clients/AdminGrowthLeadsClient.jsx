@@ -146,6 +146,62 @@ function formatAutoOutreachSourceBadge(rawSource) {
   return pretty ? `${pretty} (${key})` : key;
 }
 
+function isHighIntentClickedAutoOutreachRow(r) {
+  if (!r || typeof r !== 'object') return false;
+  const status = String(r.outreach_status || '').trim().toLowerCase();
+  return (
+    status === 'clicked' ||
+    (Number(r.human_click_count || r.click_count || 0) > 0 &&
+      !r.trial_provisioned_at &&
+      status !== 'converted' &&
+      status !== 'unsubscribed')
+  );
+}
+
+function buildAutoOutreachCustomRoiUrl(r) {
+  const params = new URLSearchParams();
+  const org = String(r?.organization_name || r?.prospect_name || '')
+    .trim()
+    .slice(0, 100);
+  const city = String(r?.city || r?.metadata?.city || '')
+    .trim()
+    .slice(0, 80);
+  const state = String(r?.state || r?.metadata?.state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2);
+  let resolvedTables = Number(
+    r?.table_count ??
+      r?.poker_tables ??
+      r?.tables ??
+      r?.metadata?.pokerTables ??
+      r?.metadata?.tableCount ??
+      r?.metadata?.tables ??
+      NaN
+  );
+  if (!Number.isFinite(resolvedTables) || resolvedTables < 1) {
+    const candidateUrl = String(r?.demo_url || r?.prebuilt_asset_url || '');
+    const m = candidateUrl.match(/[?&]tables=(\d{1,3})\b/i);
+    if (m) resolvedTables = Number(m[1]);
+  }
+  const tables =
+    Number.isFinite(resolvedTables) && resolvedTables >= 1
+      ? Math.max(1, Math.min(120, Math.round(resolvedTables)))
+      : 14;
+  const outreach = String(
+    r?.tracking_token || r?.outreach_token || r?.outreachToken || ''
+  ).trim();
+  const venueId = String(r?.venue_id || r?.venueId || '').trim();
+
+  if (org) params.set('org', org);
+  if (city) params.set('city', city);
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  params.set('tables', String(tables));
+  if (venueId) params.set('venueId', venueId);
+  if (outreach) params.set('outreach', outreach);
+  return `https://smarter.poker/club-commander/poker-room-roi-calculator?${params.toString()}`;
+}
+
 const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR', 'PARTNER', 'CAMPUS'];
 
 const CANONICAL_REEL_SPECS = [
@@ -3159,6 +3215,15 @@ export default function AdminGrowthLeadsConsole() {
     });
   }, [resolvedAutoOutreach.multiChannelRooms.items, searchQuery]);
 
+  const highIntentClickedRows = useMemo(() => {
+    return resolvedAutoOutreach.items.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      if (vertical && r.vertical && r.vertical !== vertical) return false;
+      return isHighIntentClickedAutoOutreachRow(r);
+    });
+  }, [resolvedAutoOutreach.items, vertical]);
+  const highIntentClickedCount = highIntentClickedRows.length;
+
   const filteredAutoOutreachItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return resolvedAutoOutreach.items.filter((row) => {
@@ -3175,6 +3240,12 @@ export default function AdminGrowthLeadsConsole() {
         : [];
       const demoLaunched = Boolean(row.demo_launched_at) || surfaces.length > 0;
 
+      if (
+        autoOutreachStatusFilter === 'high_intent_clicked' &&
+        !isHighIntentClickedAutoOutreachRow(row)
+      ) {
+        return false;
+      }
       if (autoOutreachStatusFilter === 'queued' && status !== 'queued') return false;
       if (
         autoOutreachStatusFilter === 'touch1_sent' &&
@@ -4955,8 +5026,43 @@ export default function AdminGrowthLeadsConsole() {
               <div
                 role="group"
                 aria-label="Autonomous Outreach Status Filter"
-                style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
               >
+                <button
+                  type="button"
+                  data-testid="auto-outreach-high-intent-clicked-filter"
+                  aria-pressed={autoOutreachStatusFilter === 'high_intent_clicked'}
+                  onClick={() =>
+                    setAutoOutreachStatusFilter((prev) =>
+                      prev === 'high_intent_clicked' ? 'all' : 'high_intent_clicked'
+                    )
+                  }
+                  style={
+                    autoOutreachStatusFilter === 'high_intent_clicked'
+                      ? {
+                          background: '#10b981',
+                          color: '#060d1a',
+                          border: '1.5px solid #34d399',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }
+                      : {
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          color: '#34d399',
+                          border: '1px solid #10b981',
+                          borderRadius: 0,
+                          padding: '6px 14px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {`High-Intent Clicked (${highIntentClickedCount})`}
+                </button>
                 {AUTO_OUTREACH_STATUS_PILLS.map((pill) => {
                   const active = autoOutreachStatusFilter === pill.key;
                   return (
@@ -5004,6 +5110,14 @@ export default function AdminGrowthLeadsConsole() {
                     Boolean(row.demo_launched_at) || surfacesExplored.length > 0;
                   const statusUpper = String(row.outreach_status || 'queued').toUpperCase();
                   const touchCount = Math.max(0, Number(row.touch_count) || 0);
+                  const isHighIntentClicked = isHighIntentClickedAutoOutreachRow(row);
+                  const clickedFollowupSentAt =
+                    row.clicked_followup_sent_at ||
+                    row.metadata?.clickedFollowupSentAt ||
+                    row.metadata?.clicked_followup_sent_at ||
+                    null;
+                  const customRoiUrl = buildAutoOutreachCustomRoiUrl(row);
+                  const customRoiCopyKey = `ao-roi-link-${row.id}`;
 
                   return (
                     <article
@@ -5058,6 +5172,39 @@ export default function AdminGrowthLeadsConsole() {
                           ) : null}
                           {row.demo_followup_sent_at ? (
                             <span style={S.langPill}>Post-Demo Follow-Up Sent</span>
+                          ) : null}
+                          {isHighIntentClicked ? (
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                color: '#34d399',
+                                border: '1px solid #10b981',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Clicked - Needs Closing
+                            </span>
+                          ) : null}
+                          {clickedFollowupSentAt ? (
+                            <span
+                              data-testid={`auto-outreach-clicked-followup-${row.id}`}
+                              style={{
+                                display: 'inline-block',
+                                background: '#1d4ed8',
+                                color: '#f8fafc',
+                                border: '1px solid rgba(148, 184, 224, 0.45)',
+                                borderRadius: 0,
+                                padding: '3px 10px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                              }}
+                            >
+                              Clicked Follow-Up Sent
+                            </span>
                           ) : null}
                           {row.prospect_timezone ? (
                             <span style={S.tierBadge}>{`TZ: ${row.prospect_timezone}`}</span>
@@ -5229,6 +5376,27 @@ export default function AdminGrowthLeadsConsole() {
                       ) : null}
 
                       <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          data-testid="auto-outreach-copy-roi-link-btn"
+                          onClick={() =>
+                            void handleCopy(
+                              customRoiCopyKey,
+                              customRoiUrl,
+                              `${row.organization_name || row.prospect_name || 'Prospect'} Custom ROI Link`
+                            )
+                          }
+                          style={{
+                            ...S.btnEmerald,
+                            padding: '7px 12px',
+                            fontSize: 12,
+                          }}
+                        >
+                          {copiedKey === customRoiCopyKey
+                            ? 'Copied Custom ROI Link'
+                            : 'Copy Custom ROI Link'}
+                        </button>
+
                         <button
                           type="button"
                           disabled={isBusy}
