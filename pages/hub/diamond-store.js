@@ -997,18 +997,21 @@ export default function DiamondStorePage({
       const result = body.result;
       if (result === null) {
         setFoundCheckout({ owner, state: 'empty' });
-        return;
+        return { owner, state: 'empty' };
       }
       if (!STRIPE_CHECKOUT_SESSION_ID_RE.test(result?.sessionId)) throw Error('Invalid session');
       if (result.state === 'receipt') {
         setFoundCheckout({ owner, state: 'receipt', sessionId: result.sessionId });
         setCheckoutVerificationAttempt(attempt => attempt + 1);
+        return { owner, state: 'receipt', sessionId: result.sessionId };
       } else if (result.state === 'open' && ['monthly','yearly'].includes(result.plan)
         && Number.isSafeInteger(result.due) && result.due > 0 && /^[a-z0-9_-]{12,128}$/i.test(result.requestId)) {
         setFoundCheckout({ ...result, owner });
+        return { ...result, owner };
       } else throw Error('Unknown payment state');
     } catch {
       if (current()) setFoundCheckout({ owner, state: 'unknown' });
+      return { owner, state: current() ? 'unknown' : 'stale' };
     } finally {
       if (vipLookup.current === controller) vipLookup.current = null;
     }
@@ -2460,9 +2463,22 @@ export default function DiamondStorePage({
       }
       if (error?.code === 'SUBSCRIPTION_CHECKOUT_EXISTS' && !resume) {
         shouldLookupOpenCheckout = true;
+        /* NOT A REFUSAL (Dan, 2026-12-31: Felted84 was told "you already have
+           a VIP plan"). The player opened Checkout a moment ago, came back
+           without paying, or opened it on another device, and that one
+           Checkout is still open at Stripe for about an hour. Every new tap
+           was answered "A VIP subscription checkout is already open for this
+           account", which reads as "you already have VIP". The tap now
+           continues into that same open Checkout (continueOpenVipCheckout),
+           so no error is shown and no failure is counted. */
+        return false;
       }
       console.warn('VIP subscription error:', error);
-      captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription' });
+      captureStoreEvent('checkout_failed', {
+        route: 'vip',
+        type: 'subscription',
+        reason: /^[A-Z0-9_]{3,64}$/.test(String(error?.code || '')) ? error.code : 'unknown',
+      });
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
     } finally {
       if (vipCardAbortRef.current === controller) {
@@ -2472,10 +2488,47 @@ export default function DiamondStorePage({
           return startStripeCheckout(plan, null, { ...(options || {}), retriedExpired: true });
         }
         if (shouldLookupOpenCheckout && attemptIsCurrent()) {
-          void findVipCheckout();
+          return continueOpenVipCheckout(offerConfirmation);
         }
       }
     }
+  };
+
+  /**
+   * The server said one VIP Checkout is already open for this account. Find it
+   * (the same strict lookup "Find My VIP Checkout" uses: one open, unpaid
+   * session that belongs to this account and holds its reservation) and, when
+   * it sells exactly what was just reviewed (same plan, same amount due
+   * today), go straight back into it. Nothing new is created and nothing is
+   * charged here; the lookup's own answer covers every other case.
+   */
+  const continueOpenVipCheckout = async (reviewed) => {
+    // No answer means a lookup was already running: treat it as unknown.
+    const found = (await findVipCheckout()) || { state: 'unknown' };
+    // The account or the page changed while we asked: say nothing.
+    if (found.state === 'stale') return false;
+    if (
+      found.state === 'open' &&
+      found.plan === reviewed?.plan &&
+      found.due === reviewed?.totalCents &&
+      VIP_MEMBERSHIP[found.plan]
+    ) {
+      return startStripeCheckout(VIP_MEMBERSHIP[found.plan], found);
+    }
+    // A receipt is verified by the lookup itself. Anything else is shown in
+    // the recovery panel, so take the player to it instead of a dead end.
+    if (found.state !== 'receipt') {
+      showStoreToast(
+        'info',
+        found.state === 'open'
+          ? 'Your Earlier VIP Checkout Is Still Open. Review It Below To Continue.'
+          : 'Your Earlier VIP Checkout Is Still Finishing. Tap Find My VIP Checkout Below.'
+      );
+      if (typeof document !== 'undefined') {
+        document.getElementById('vip-checkout-recovery')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+    return false;
   };
 
   // Merchandise checkout lives in src/components/store/MerchStore.jsx: it talks
@@ -3707,6 +3760,12 @@ export default function DiamondStorePage({
   /* A card member, a Lifetime member or a failed renewal has nothing to buy
      here: checkout refuses all three, and Manage switches plans. */
   const vipWallHasCard = hasVipMembershipToManage(vipWall.status);
+  /* "You Are Already A VIP Member" is said only on the server's known answer
+     (Lifetime, a Card membership, or a $1 month already used). A free VIP
+     term whose $1 answer has not arrived, or that waits on a verified email,
+     was told it already had a plan and sent to Manage (Dan, 2026-12-31). */
+  const vipNothingToBuy = vipTier === 'lifetime' || vipWallHasCard
+    || (vipIntro.eligible === false && vipIntro.reason !== VIP_INTRO_VERIFY_REASON);
   // Signed in, and the server has not said yet: nothing is sold on a guess.
   const vipStatusPending = Boolean(committedStoreAccountId) && !vipWall.statusLoaded;
   const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
@@ -3934,7 +3993,7 @@ export default function DiamondStorePage({
                     </section>
                   )}
 
-                  {vipProduct && isVip && !(vipTier !== 'lifetime' && vipIntro.display) && !vipProduct.gift && (
+                  {vipProduct && isVip && !(vipTier !== 'lifetime' && vipIntro.display) && !vipProduct.gift && vipNothingToBuy && (
                     <section className={vipStyles.memberStatus} aria-label="Your VIP Membership">
                       <div>
                         <strong>You Are Already A VIP Member{vipTier ? `: ${marketplaceCopy(vipTier)}` : ''}</strong>
