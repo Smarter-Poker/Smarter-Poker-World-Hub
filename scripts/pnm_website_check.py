@@ -31,7 +31,7 @@ FOREIGN_GAMBLING = re.compile(
     r"\btogel\b|\bbandar(?:q|\s*togel)|\brtp\s*slot|\bmaxwin\b|オンラインカジノ|バカラ|สล็อต|บาคาร่า|娱乐城|博彩", re.I)
 FOR_SALE = re.compile(
     r"\bthis (?:premium )?domain(?: name)? (?:is|may be) for sale\b|\bbuy this domain\b|"
-    r"\bdomain (?:is )?(?:for sale|parked)\b|\bhugedomains\b|\bthe domain [\w.-]+ is for sale\b", re.I)
+    r"\bis parked free\b|\baccount (?:has been )?suspended\b|\bdomain (?:is )?(?:for sale|parked)\b|\bhugedomains\b|\bthe domain [\w.-]+ is for sale\b", re.I)
 
 
 def headline(page: str) -> str:
@@ -44,9 +44,15 @@ def headline(page: str) -> str:
     return re.sub(r"\s+", " ", " ".join(" ".join(p) if isinstance(p, tuple) else p for p in parts)).strip()
 
 
+# GoDaddy's parked page is an empty page that sends the browser to /lander.
+PARKED_REDIRECT = re.compile(r"""location(?:\.href)?\s*=\s*["']/lander["']""")
+
+
 def hazard(page: str) -> str | None:
     """'gambling_spam', 'for_sale' or None. Only the page's own claim counts."""
     said = headline(page)
+    if len(str(page or "")) < 2000 and PARKED_REDIRECT.search(str(page)):
+        return "for_sale"
     if len(set(m.group(0).lower() for m in FOREIGN_GAMBLING.finditer(said))) >= 1 and not re.search(r"\bpoker\b", said, re.I):
         return "gambling_spam"
     body = re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", str(page or ""))
@@ -142,7 +148,7 @@ def history(row: dict, kind: str, value: str) -> dict:
         why = "redirects to this address, whose page names the room and shows its phone or street address"
         after = {"website": value}
     else:
-        why = {"gambling_spam": "now shows foreign gambling content", "for_sale": "is parked or for sale"}[value]
+        why = {"gambling_spam": "now shows foreign gambling content", "for_sale": "is parked, suspended or for sale"}[value]
         after = {"website": None, "finding": value}
     return {"venue_id": row["id"], "source_url": value if kind == "moved" else row["website"], "confidence": 0.95,
             "reason": f"Weekly website check: the saved website {why}, on two separate reads.",
