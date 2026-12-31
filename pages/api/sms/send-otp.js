@@ -40,6 +40,11 @@ import {
 } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
+import {
+    isAllowedSmsOtpOutcome,
+    evaluateCompoundHwFpSubnetShadow,
+    recordShadowEvaluation,
+} from '../../../src/lib/security/antiAbuseShadow.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 
 let _supabase = null;
@@ -63,6 +68,10 @@ function getSupabase() {
    what fn_sp_daily_metrics_compute counts. Best-effort: a logging failure must
    never block or fail a send. */
 async function logSendAttempt(supabase, userId, outcome, providerErrorCode = null, twilioSid = null) {
+    if (!isAllowedSmsOtpOutcome(outcome)) {
+        console.warn('[send-otp] refusing unknown send-log outcome:', outcome);
+        return;
+    }
     try {
         const { error } = await supabase.from('sms_otp_send_log').insert({
             purpose: 'phone_verify',
@@ -253,18 +262,10 @@ export default async function handler(req, res) {
               });
           }
 
-          // Authenticated and rate limited. Keep the final verification check
-          // too, since ownership can change while a code is in flight.
-          const { data: owners, error: ownershipError } = await supabase
-              .from('profiles').select('id').eq('phone', cleanPhone)
-              .eq('phone_verified', true).neq('id', authedUserId).limit(1);
-          if (ownershipError || !Array.isArray(owners)) {
-              return res.status(503).json({ success: false, error: 'Unable to check this number right now. Please try again.' });
-          }
-          if (owners.length) {
-              return res.status(409).json({ success: false, reason: 'phone_taken',
-                  error: 'This phone number is already registered to another verified account.' });
-          }
+          // [2026-12-31] Never leak existing-account phone ownership in send-otp.js
+          // (before OTP proof). Ownership uniqueness and self-resolution recovery
+          // run strictly in verify-otp.js AFTER the caller submits the valid OTP
+          // code proving real-time possession of the handset.
 
           // ── Guard: pre-Twilio abuse-denied, disposable/duplicate email, VPN ASN & bot velocity ──
           // Accounts denied for multi-account / VoIP / chargeback / VPN / burner-email
@@ -358,13 +359,29 @@ export default async function handler(req, res) {
                   // (phone, canonical email, persistent device_id, IP /24, 2-hop ring).
                   try {
                       const { data: authRec } = await supabase.auth.admin.getUserById(authedUserId);
-                      const prevAppMeta = authRec?.user?.app_metadata || {};
+                      let prevAppMeta = authRec?.user?.app_metadata || {};
                       if (prevAppMeta.hw_fp !== hwFp) {
                           await supabase.auth.admin.updateUserById(authedUserId, {
                               app_metadata: { ...prevAppMeta, hw_fp: hwFp },
                           });
+                          prevAppMeta = { ...prevAppMeta, hw_fp: hwFp };
                       }
-                  } catch { /* non-blocking hw_fp stamp */ }
+                      const shadowEval = evaluateCompoundHwFpSubnetShadow({
+                          hwFp,
+                          headers: req.headers || {},
+                          remoteAddress: String(req.socket?.remoteAddress || ''),
+                      });
+                      if (shadowEval.compoundHash) {
+                          await recordShadowEvaluation(supabase, {
+                              userId: authedUserId,
+                              ruleName: shadowEval.ruleName,
+                              compoundHash: shadowEval.compoundHash,
+                              subnetPrefix: shadowEval.subnetPrefix,
+                              hwFp,
+                              prevAppMeta,
+                          });
+                      }
+                  } catch { /* non-blocking hw_fp + shadow subnet24 stamp */ }
               }
           } catch (reviewErr) {
               console.warn('[send-otp] abuse pre-check failed (continuing):', reviewErr?.message || reviewErr);
