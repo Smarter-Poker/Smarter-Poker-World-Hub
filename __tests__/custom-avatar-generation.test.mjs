@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
@@ -254,6 +255,14 @@ test('the photo request asks for a new studio picture, not a card or a cut-out',
   const { calls } = await run('generate-from-photo');
   assert.doesNotMatch(calls[0].payload.prompt, /poker portrait|cut out|paper|erase/i);
   assert.match(calls[0].payload.prompt, /pure white studio wall/);
+  assert.match(calls[0].payload.prompt, /never a photograph/);
+  // The caption both creators send for a photo alone is never sent as a style.
+  const caption = 'A portrait from my photo';
+  const { calls: plain } = await run('generate-from-photo', { body: { photoBase64: dataUri, prompt: caption } });
+  assert.ok(!plain[0].payload.prompt.includes(caption));
+  const { calls: wished } = await run('generate-from-photo', { body: { photoBase64: dataUri, prompt: 'as a pirate' } });
+  assert.match(wished[0].payload.prompt, /"as a pirate"/);
+  assert.ok(readFileSync('src/components/avatars/CustomAvatarBuilder.jsx', 'utf8').includes("'" + caption + "'"));
 });
 
 test('a full figure is kept to head and shoulders, and a tall close-up is left whole', async () => {
