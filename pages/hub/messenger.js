@@ -3598,7 +3598,6 @@ function MessengerPage() {
                 jsonLd={MESSENGER_SCHEMA}
             />
             <Head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
                 <style dangerouslySetInnerHTML={{ __html: `
                     /* MOBILE-FIRST MESSENGER */
                     .messenger-page { 
@@ -3620,6 +3619,13 @@ function MessengerPage() {
                     
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
+                        /* iOS zooms the page when a text box under 16px is focused. This
+                           page used to stop that with its own viewport, but changing the
+                           viewport while the installed app runs makes iOS measure the
+                           screen short: a gap opened under the bottom menu. */
+                        input, textarea, select, [contenteditable="true"] {
+                            font-size: 16px !important;
+                        }
                         .messenger-page {
                             height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                             height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};

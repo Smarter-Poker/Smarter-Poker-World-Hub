@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
 
-test('no page inside the app declares a viewport that leaves the status bar out', () => {
+test('no page inside the app changes the viewport the app opened with', () => {
   const app = fs.readFileSync(path.join(root, 'pages/_app.js'), 'utf8');
   assert.match(app, /'width=device-width, initial-scale=1, viewport-fit=cover'/);
   const wrong = [];
@@ -23,10 +23,16 @@ test('no page inside the app declares a viewport that leaves the status bar out'
   assert.ok(pages.length > 100, `only ${pages.length} pages were read`);
   for (const file of pages) {
     for (const [tag] of fs.readFileSync(file, 'utf8').matchAll(/<meta[^>]*name=["']viewport["'][^>]*>/g)) {
-      if (!tag.includes('viewport-fit=cover')) wrong.push(path.relative(root, file));
+      if (!tag.includes('content="width=device-width, initial-scale=1, viewport-fit=cover"')) wrong.push(path.relative(root, file));
     }
   }
   assert.deepEqual(wrong, [], 'use the viewport _app.js already declares');
+});
+
+test('Messenger stops focus zoom with text size, not with its own viewport', () => {
+  const page = fs.readFileSync(path.join(root, 'pages/hub/messenger.js'), 'utf8');
+  assert.doesNotMatch(page, /name="viewport"/);
+  assert.match(page, /input, textarea, select, \[contenteditable="true"\] \{\s*font-size: 16px !important;/);
 });
 
 test('Messenger undoes the scroll iOS leaves behind when the keyboard closes', () => {
