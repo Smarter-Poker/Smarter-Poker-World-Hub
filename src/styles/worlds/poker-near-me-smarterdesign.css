@@ -1367,3 +1367,11 @@ body.world-poker-near-me .pnm-map-surface .pnm-docked .pnm-map-dossier__action {
     white-space: nowrap;
   }
 }
+
+/* The installed iPhone app fades whatever sits right under the clock. The site header
+   steps down 32px for it (UniversalHeader), and the full screen map does the same. */
+@media (display-mode: standalone) and (max-width: 768px) {
+  body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-surface__header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + min(32px, calc(env(safe-area-inset-top, 0px) * 1000))) !important;
+  }
+}

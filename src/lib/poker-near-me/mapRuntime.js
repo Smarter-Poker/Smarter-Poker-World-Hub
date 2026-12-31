@@ -130,6 +130,11 @@ export function addPokerMapLayers(layer, markers) {
   validMarkers.forEach((marker) => layer.addLayer(marker));
 }
 
+// A finger pans only the full screen map, so on touch the small one is a preview.
+export function isTouchMap() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+}
+
 /**
  * On a touch screen a small map inside a page must not swallow the finger that is
  * scrolling the page, so it only pans once it fills the screen. The frame publishes
@@ -138,8 +143,7 @@ export function addPokerMapLayers(layer, markers) {
 export function followMapFrame(map, container) {
   const frame = container?.closest?.('[data-map-tap-opens="true"]');
   if (!frame || !map?.dragging || typeof window === 'undefined') return () => {};
-  const touch = window.matchMedia?.('(pointer: coarse)')?.matches;
-  if (!touch) return () => {};
+  if (!isTouchMap()) return () => {};
   const follow = () => {
     if (frame.getAttribute('data-map-fullscreen') === 'true') map.dragging.enable();
     else map.dragging.disable();

@@ -25,6 +25,7 @@ import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeCons
 import {
   addPokerMapLayers,
   createPokerMapSession,
+  isTouchMap,
   createPokerMarkerLayer,
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
@@ -258,10 +259,10 @@ export default function VenueMap({
         .filter((venue) => isVenueMapEligible(venue) && !venue.hideOnMap)
         .map((venue) => toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng))
         .filter(Boolean);
-      const settled = settleFullScreenMap(map, points, { moved: cameraMovedRef.current });
+      const settled = settleFullScreenMap(map, points, { moved: cameraMovedRef.current && !isTouchMap() });
       // Framing the rooms is ours, not the player's, so it is not remembered as a move.
       if (settled === 'rooms') map.fire('pnm:reset-view');
-    } else if (map && wasExpandedRef.current && !cameraMovedRef.current) {
+    } else if (map && wasExpandedRef.current && (isTouchMap() || !cameraMovedRef.current)) {
       // Back in the page the small map shows the search area again.
       map.closePopup();
       recenterRef.current?.();
@@ -916,7 +917,7 @@ export default function VenueMap({
     setAreaMovedByUser(false);
     setCameraMoved(false);
     if (mapReady && rememberView) {
-      return bindMapViewport(mapInstanceRef.current, {lat:viewLat, lng:viewLng}, radiusMiles, setCameraMoved);
+      return bindMapViewport(mapInstanceRef.current, {lat:viewLat, lng:viewLng}, radiusMiles, setCameraMoved, { restore: !isTouchMap() });
     }
   }, [mapReady, rememberView, viewLat, viewLng, radiusMiles]);
 
