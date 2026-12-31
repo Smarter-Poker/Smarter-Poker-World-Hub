@@ -43,7 +43,7 @@ export default function AdminEmailApprovalsPanel({ request }) {
   const example = rows.find((r) => r.id === shown) || rows.find((r) => picked.has(r.id)) || rows[0];
   const letter = state === 'waiting' || state === 'rejected' ? words : example?.letter;
   const chosen = rows.filter((r) => picked.has(r.id));
-  const safe = rows.filter((r) => !r.otherDesk); // A doubtful mailbox is chosen one at a time.
+  const safe = rows.filter((r) => !r.otherDesk).slice(0, 100); // A doubtful mailbox is chosen one at a time.
   const edit = (patch) => { setDrafts((d) => ({ ...d, [kind]: { ...words, ...patch } })); setAsking(false); };
   const show = (nextKind, nextState) => { setKind(nextKind); setState(nextState); setPicked(new Set()); setShown(null); setAsking(false); };
   const toggle = (id) => { setAsking(false); setPicked((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; }); };
