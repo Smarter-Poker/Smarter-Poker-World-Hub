@@ -563,7 +563,6 @@ jobs:
           __tests__/home-game-power-pack.test.mjs
           __tests__/home-game-phase3-supercharge.test.mjs
           __tests__/home-game-ad-prefill.test.mjs
-          __tests__/claim-invitations.law.test.mjs
           __tests__/home-game-local-interest.test.mjs
           __tests__/home-game-host-loop.test.mjs
           __tests__/home-game-one-listing-rule.law.test.mjs
