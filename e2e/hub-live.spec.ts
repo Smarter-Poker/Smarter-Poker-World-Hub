@@ -292,3 +292,36 @@ test('a waiting daily reward is offered on the hub, and one tap claims it', asyn
   await expect(card).toContainText('Claimed For Today');
   expect(asked.filter(body => body.action === 'claim')).toEqual([{ action: 'claim', lane: 'arena', date: club.date, item: club.item }]);
 });
+
+// The Arena's own claim, on the published page with this player's real status. The claim is
+// answered here in the browser, so nothing is claimed, paid or worn for the account.
+test('a waiting daily reward is claimed on the Poker Arena page', async ({ page }, info) => {
+  const asked: { p_action: string; p_lane: string; p_item?: string }[] = [];
+  let now: Record<string, unknown> & { date: string; day: number; choices: string[]; owned: string[] };
+  await page.route('**/rest/v1/rpc/sp_daily_rewards_v1**', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    if (body.p_lane !== 'arena') return body.p_action === 'status' ? route.fallback() : route.abort();
+    asked.push(body);
+    if (body.p_action === 'claim') {
+      now = { ...now, claimed: true, choices: [], owned: [...now.owned, body.p_item], receipt: { date: now.date, day: now.day, items: [body.p_item], diamonds: 0 } };
+      return route.fulfill({ json: now });
+    }
+    if (body.p_action !== 'status') return route.abort();
+    if (now) return route.fulfill({ json: now });
+    const answer = await route.fetch();
+    const real = await answer.json();
+    expect(real.program, 'the published page is on the daily program').toBe('daily_v1');
+    now = { ...real, eligible: true, claimed: false, receipt: null, choices: real.choices?.length ? real.choices : [real.calendar.items[real.calendar.slot - 1]] };
+    return route.fulfill({ json: now });
+  });
+  await page.goto('/hub/club-arena/bonuses');
+  const claim = page.getByRole('button', { name: 'Claim Today\u2019s Reward' }).first();
+  await expect(claim).toBeEnabled({ timeout: 45_000 });
+  await claim.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('arena-reward.png') });
+  await claim.click();
+  await expect(page.getByRole('button', { name: /^Claimed/ }).first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('arena-claimed.png') });
+  expect(asked.filter(body => body.p_action === 'claim').map(({ p_lane, p_item }) => ({ p_lane, p_item }))).toEqual([{ p_lane: 'arena', p_item: now!.owned.at(-1) }]);
+});
