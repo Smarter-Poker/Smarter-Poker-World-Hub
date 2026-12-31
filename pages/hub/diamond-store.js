@@ -134,7 +134,7 @@ import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipS
 import VipVerifyEmailButton from '../../src/components/vip/VipVerifyEmailButton';
 import VipWall, { VipWallList, vipWallOffer } from '../../src/components/vip/VipWall';
 import { useVipWall } from '../../src/lib/store/useVipWall';
-import { VIP_MEMBER_HOME, hasVipMembershipToManage, memberOpenedSignup } from '../../src/lib/store/vipMemberLanding.mjs';
+import { hasVipMembershipToManage, memberSignupDestination } from '../../src/lib/store/vipArrival.mjs';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { readVipSignupEntry } from '../../src/lib/store/vipMenuOffer.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
@@ -938,12 +938,12 @@ export default function DiamondStorePage({
   const vipIntro = useVipIntroOffer(committedStoreAccountId, { sync: activeTab === 'vip' });
   const vipWall = useVipWall(committedStoreAccountId, { enabled: activeTab === 'vip' });
   // A paying member who follows any "Get VIP" link lands on their membership.
-  const memberAtSignup = activeTab === 'vip' && router.isReady && memberOpenedSignup({
+  const memberHome = activeTab === 'vip' && router.isReady && memberSignupDestination({
     status: vipWall.status, product: vipProduct, query: router.query, receipt: checkoutReturn,
   });
   useEffect(() => {
-    if (memberAtSignup) router.replace(VIP_MEMBER_HOME);
-  }, [memberAtSignup]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (memberHome) router.replace(memberHome);
+  }, [memberHome]); // eslint-disable-line react-hooks/exhaustive-deps
   // The Monthly VIP page prints the $1 in its own heading; the plan list's card records itself.
   useVipOfferSeen(vipProduct?.plan === 'monthly' && !vipProduct.gift && vipIntro.display);
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names

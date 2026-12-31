@@ -10,10 +10,10 @@ VIP sales page. Every "Get VIP" link ends at `/hub/vip-membership/{plan}` or
 player already pays; only the plain VIP page did. Each link had to know, and one
 that did not, or an old app build, or an old message, sold VIP to a member.
 
-**Fix:** the page decides (`src/lib/store/vipMemberLanding.mjs`), from the
+**Fix:** the page decides (`src/lib/store/vipArrival.mjs`), from the
 server's membership answer. A Card, Lifetime or failed-renewal member is taken to
 Manage VIP. Checkout already refused all three. The header button opens Manage in
-both apps. Unknown is not a member. A free month still sees its $1 offer (10.46),
+World Hub, Club Commander and Club Arena. Unknown is not a member. A free month still sees its $1 offer (10.46),
 and a receipt, a gift page and the plain VIP page are left alone.
 
 Pinned by `__tests__/a-vip-member-never-lands-on-signup.law.test.mjs`.
