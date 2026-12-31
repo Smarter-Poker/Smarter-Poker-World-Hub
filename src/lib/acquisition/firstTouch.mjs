@@ -137,6 +137,15 @@ const SOCIAL_APP_RULES = [
   { source: 'reddit_organic', app: 'com.reddit.' },
 ];
 
+// The site's own menu and footer links carry these tags for page counts. They say
+// where on the site somebody clicked, never where they came from (2026-12-31).
+export const OWN_LINK_SOURCE_RE = /^(?:world_hub|hub)_/;
+// Sign-in screens a visit passes through on the way back. Nobody was sent here by one.
+const SIGN_IN_HOSTS = ['accounts.google.com', 'accounts.youtube.com', 'appleid.apple.com'];
+// Facebook's sign-in and Facebook itself share a host, so on the way back from any
+// sign-in the referrer is not read at all.
+const SIGN_IN_RETURN_RE = /^\/auth\/(?:callback|bridge)(?:\/|$)/;
+
 function hostMatches(host, domain) {
   return host === domain || host.endsWith(`.${domain}`);
 }
@@ -274,6 +283,10 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
   } catch (_) {
     return null;
   }
+  if (OWN_LINK_SOURCE_RE.test(cleanTag(params.get('utm_source')) || '')) {
+    for (const field of FIELDS) params.delete(field);
+  }
+  if (SIGN_IN_RETURN_RE.test(pathname || '')) referrer = '';
   const source = cleanTag(params.get('utm_source'));
   let record;
   if (source) {
@@ -304,7 +317,7 @@ function readStored(storage, now) {
     const raw = storage.getItem(FIRST_TOUCH_KEY);
     if (!raw) return null;
     const rec = JSON.parse(raw);
-    if (!hasTouchSignal(rec)) return null;
+    if (!hasTouchSignal(rec) || OWN_LINK_SOURCE_RE.test(rec.utm_source || '')) return null;
     const captured = Date.parse(rec.captured_at || '');
     if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
     return {
@@ -415,7 +428,7 @@ function readFirstPartyCookieJson(win, name) {
 
 function readStoredCookie(win, now) {
   const rec = readFirstPartyCookieJson(win, FIRST_TOUCH_COOKIE);
-  if (!rec || !hasTouchSignal(rec)) return null;
+  if (!rec || !hasTouchSignal(rec) || OWN_LINK_SOURCE_RE.test(rec.utm_source || '')) return null;
   const captured = Date.parse(rec.captured_at || '');
   if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
   return {
@@ -456,27 +469,39 @@ function referrerHost(referrer) {
   if (typeof referrer !== 'string' || !referrer.trim()) return null;
   try {
     const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
-    return host && host !== 'smarter.poker' && !host.endsWith('.smarter.poker') ? host.slice(0, 80) : null;
+    if (!host || hostMatches(host, 'smarter.poker') || SIGN_IN_HOSTS.includes(host)) return null;
+    return host.slice(0, 80);
   } catch (_) {
     return null;
   }
+}
+
+// In-app browsers and private windows can refuse localStorage, by throwing on the
+// property itself or on a write. Until 2026-12-31 that stopped the cookie copy from
+// being written too, and the signup had no landing page at all.
+const NO_STORAGE = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+function storageOf(win) {
+  try { return win.localStorage || NO_STORAGE; } catch (_) { return NO_STORAGE; }
+}
+function keep(win, key, cookie, rec) {
+  try { storageOf(win).setItem(key, JSON.stringify(rec)); } catch (_) { /* the cookie still holds it */ }
+  writeFirstPartyCookie(win, cookie, rec);
 }
 
 /** The first invite code and the first outside site, each kept once; a later link never replaces either. */
 function rememberFirstRef(win, now) {
   const clean = (rec) => ({ ref_code: cleanRefCode(rec?.ref_code), referrer_host: rec?.referrer_host || null });
   let kept = clean(null);
-  try { kept = clean(JSON.parse(win.localStorage.getItem(FIRST_REF_KEY))); } catch (_) { /* ignore */ }
+  try { kept = clean(JSON.parse(storageOf(win).getItem(FIRST_REF_KEY))); } catch (_) { /* ignore */ }
   if (!kept.ref_code && !kept.referrer_host) kept = clean(readFirstPartyCookieJson(win, FIRST_REF_COOKIE));
   const next = {
     ref_code: kept.ref_code || refFromLocation(win),
-    referrer_host: kept.referrer_host || referrerHost(win.document?.referrer),
+    referrer_host: kept.referrer_host
+      || (SIGN_IN_RETURN_RE.test(win.location?.pathname || '') ? null : referrerHost(win.document?.referrer)),
   };
   if (!next.ref_code && !next.referrer_host) return null;
   if (next.ref_code !== kept.ref_code || next.referrer_host !== kept.referrer_host) {
-    const rec = { ...next, captured_at: new Date(now).toISOString() };
-    try { win.localStorage.setItem(FIRST_REF_KEY, JSON.stringify(rec)); } catch (_) { /* ignore */ }
-    writeFirstPartyCookie(win, FIRST_REF_COOKIE, rec);
+    keep(win, FIRST_REF_KEY, FIRST_REF_COOKIE, { ...next, captured_at: new Date(now).toISOString() });
   }
   return next;
 }
@@ -484,7 +509,8 @@ function rememberFirstRef(win, now) {
 /** Record the first tagged or organic/AI landing. Never overwrites an unexpired record. */
 export function recordFirstTouch(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
-    if (!win || !win.localStorage || !win.location) return null;
+    if (!win || !win.location) return null;
+    const storage = storageOf(win);
     rememberFirstRef(win, now);
     // Always capture where the visit began, even with no utm tag and no referrer
     // (typed address, iOS Safari, Google App, dark social). Every path is kept as
@@ -492,22 +518,20 @@ export function recordFirstTouch(win = typeof window !== 'undefined' ? window : 
     // first segment, so an invite code or username is never stored. A public
     // page seen later replaces the home page or a private first segment once,
     // because that page is what earned the signup.
-    const stored = readStoredLanding(win.localStorage, now) || readStoredLandingCookie(win, now);
+    const stored = readStoredLanding(storage, now) || readStoredLandingCookie(win, now);
     const isPublic = isPublicLandingPath(win.location.pathname);
     if (!stored || (isPublic && !isPublicLandingPath(stored.landing_path))) {
       const landingRec = {
         landing_path: sanitizeLandingPath(win.location.pathname),
         captured_at: new Date(now).toISOString(),
       };
-      win.localStorage.setItem(FIRST_LANDING_KEY, JSON.stringify(landingRec));
-      writeFirstPartyCookie(win, FIRST_LANDING_COOKIE, landingRec);
+      keep(win, FIRST_LANDING_KEY, FIRST_LANDING_COOKIE, landingRec);
     }
-    const existing = readStored(win.localStorage, now) || readStoredCookie(win, now);
+    const existing = readStored(storage, now) || readStoredCookie(win, now);
     if (existing) return existing;
     const rec = parseFirstTouch(win.location.search, win.location.pathname, now, win.document?.referrer);
     if (rec) {
-      win.localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify(rec));
-      writeFirstPartyCookie(win, FIRST_TOUCH_COOKIE, rec);
+      keep(win, FIRST_TOUCH_KEY, FIRST_TOUCH_COOKIE, rec);
     }
     return rec;
   } catch (_) {
@@ -552,13 +576,14 @@ function readMetaAttrCookieFallback(win, now) {
 /** Metadata keys merged into supabase.auth.signUp options.data. */
 export function firstTouchMetadata(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
-    if (!win || !win.localStorage) return {};
+    if (!win) return {};
+    const storage = storageOf(win);
     const rec =
-      readStored(win.localStorage, now) ||
+      readStored(storage, now) ||
       parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer) ||
       readStoredCookie(win, now) ||
       readMetaAttrCookieFallback(win, now);
-    const landing = readStoredLanding(win.localStorage, now) || readStoredLandingCookie(win, now);
+    const landing = readStoredLanding(storage, now) || readStoredLandingCookie(win, now);
     const unlock = readUnlockIntent(win, now);
     const out = {};
     if (rec) {
