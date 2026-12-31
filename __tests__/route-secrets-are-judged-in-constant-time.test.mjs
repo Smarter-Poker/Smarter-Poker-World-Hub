@@ -43,7 +43,7 @@ function harness(env) {
     delivery: { sendBulkEmail() {}, sendSms() {} },
     notify: { notify() {} },
     promoLimit: { createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) },
-    vipSignupNudge: { runVipSignupNudges: async () => ({ failed: 0 }) },
+    vipSignupNudge: { runVipSignupNudges: async () => ({ failed: 0 }), runVipSignupSweep: async () => null },
     vipIntroEligibility: { resolveVipIntroOffer() {} },
     resend: { Resend: class { constructor() { this.emails = { send: async (m) => { mail.push(m); return { id: 'mail-1' }; } }; } } },
     resendAccount: { resendApiKey: () => 'test-only', resendFrom: (from) => from },

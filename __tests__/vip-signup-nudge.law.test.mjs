@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createPromoLimit } from '../src/lib/promoCampaigns/promoLimit.mjs';
-import { runVipSignupNudges, vipNudgeCopy, vipNudgeEmail, VIP_NUDGE_STAGE } from '../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runVipSignupNudges, runVipSignupSweep, VIP_SWEEP, vipNudgeCopy, vipNudgeEmail, VIP_NUDGE_STAGE } from '../src/lib/promoCampaigns/vipSignupNudge.mjs';
 import { VIP_SIGNUP_PROMO_COPY } from '../src/lib/store/vipSignupPromo.mjs';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -15,12 +15,13 @@ const OWNER = '99999999-9999-4999-8999-999999999999';
 const NOW = Date.parse('2026-12-26T08:17:00Z');
 const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
 
-function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', claimDown = false, messageStatus = 'sent' } = {}) {
+function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', claimDown = false, messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
     const notices = [];
-    const got = { message: [], bell: [], mail: [], errors: [] };
+    const got = { message: [], bell: [], mail: [], support: [] };
     const data = {
         club_members: [{ club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', user_id: A, joined_at: ago(joined), role, is_active: true, status: 'active' }],
-        profiles: [{ id: A, username: 'Gary8713', email, is_horse: false, last_seen: lastSeen === null ? null : ago(lastSeen) }],
+        vip_subscriptions: subscribed ? [{ user_id: A, stripe_subscription_id: 'sub_1' }] : [],
+        profiles: [{ id: A, created_at: ago(60 * 24 * 40), username: 'Gary8713', email, is_horse: false, last_seen: lastSeen === null ? null : ago(lastSeen) }],
         clubs: [{ id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', owner_id: OWNER }],
         low_chip_notices: notices, notification_preferences: prefs,
     };
@@ -29,7 +30,10 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
         from: (table) => {
             let found = [...(data[table] || [])];
             const q = {};
-            for (const f of ['select', 'order', 'limit']) q[f] = () => q;
+            for (const f of ['select', 'order', 'limit', 'range', 'not']) q[f] = () => q;
+            q.or = (rule) => where((r) => !/mute_all/.test(rule) || r.mute_all === true || r.marketing_enabled === false);
+            q.lt = (c, v) => where((r) => Date.parse(r[c]) < Date.parse(v));
+            q.insert = async (r) => { got.support.push(r); return { error: null }; };
             const where = (keep) => { found = found.filter(keep); return q; };
             q.eq = (c, v) => where((r) => !(c in r) || r[c] === v);
             q.in = (c, v) => where((r) => !(c in r) || v.includes(r[c]));
@@ -40,6 +44,7 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
         },
         rpc: async (name, a) => {
             if (name === 'fn_send_club_welcome_text') { got.message.push(a); return { data: { status: messageStatus }, error: null }; }
+            if (name === 'fn_get_or_create_conversation') return { data: { success: true, conversation_id: 'c' }, error: null };
             if (claimDown) return { data: null, error: { message: 'down' } };
             if (name === 'fn_promo_message_claim') {
                 assert.equal(a.p_limited, false, 'never held for the one a day');
@@ -50,9 +55,11 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
         },
     };
     const notify = async (_sb, n) => { got.bell.push(n); return { ok: true }; };
-    const gate = createPromoLimit(sb, { now: () => new Date(NOW), sendEmail: async (m) => { got.mail.push(m); return { ok: true, id: 'm' }; }, sendSms: null, notify });
-    const run = () => runVipSignupNudges(sb, { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: async () => offer, now: NOW });
-    return { got, run, count: () => [got.message.length, got.bell.length, got.mail.length] };
+    const gate = createPromoLimit(sb, { now: () => new Date(now), sendEmail: async (m) => { got.mail.push(m); return { ok: true, id: 'm' }; }, sendSms: null, notify });
+    const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: async () => offer };
+    const run = () => runVipSignupNudges(sb, { ...tools, now: NOW });
+    const sweep = () => runVipSignupSweep(sb, { ...tools, now });
+    return { got, run, sweep, count: () => [got.message.length, got.bell.length, got.mail.length] };
 }
 
 test('offline: a message, a push and an email, even at night, and never again', async () => {
@@ -129,8 +136,42 @@ test('every version names all three rewards, and the next charge', () => {
     assert.doesNotMatch(vipNudgeCopy('Player1a2b3c4d').message, /Player1a2b/);
 });
 
+const DAY = Date.parse('2026-12-31T21:00:00Z');
+test('every account that has not signed up gets all three, online or not, and only once', async () => {
+    const w = world({ now: DAY, lastSeen: 0, joined: 60 * 24 * 40 });
+    assert.equal((await w.sweep()).told, 1);
+    assert.deepEqual(w.count(), [1, 1, 1]);
+    assert.doesNotMatch(w.got.mail[0].text, /Welcome To KINGS CLUB/);
+    await w.sweep();
+    assert.deepEqual(w.count(), [1, 1, 1]);
+});
+
+test('the sweep skips members, opt-outs and the night, and ends', async () => {
+    for (const over of [{ subscribed: true }, { prefs: [{ user_id: A, marketing_enabled: false }] }, { now: Date.parse('2027-01-01T08:00:00Z') }, { now: Date.parse(VIP_SWEEP.until) }]) {
+        const w = world({ now: DAY, ...over });
+        await w.sweep();
+        assert.deepEqual(w.count(), [0, 0, 0], JSON.stringify(over));
+    }
+});
+
+test('a player outside KINGS CLUB hears from Support, with the same card', async () => {
+    const w = world({ now: DAY, messageStatus: 'cancelled' });
+    assert.equal((await w.sweep()).messaged, 1);
+    assert.equal(w.got.support[0].media_metadata.welcome_kind, VIP_NUDGE_STAGE);
+});
+
+test('Messenger draws the card with the email art and a button to the sign-up page', () => {
+    const card = read('src/components/messenger/VipOfferCard.jsx');
+    assert.ok(card.includes(`welcome_kind === '${VIP_NUDGE_STAGE}'`));
+    assert.ok(card.includes(VIP_SIGNUP_PROMO_COPY.renewalDisclosure));
+    assert.match(card, /<a href=\{VIP_OFFER_URL\}/);
+    assert.match(card, /\/hub\/vip-membership\/monthly/);
+    for (const [, file] of card.matchAll(/((?:vip|btn)-[\w-]+\.(?:jpg|png))/g)) assert.ok(existsSync(new URL(`../public/images/email/${file}`, import.meta.url)), file);
+    for (const file of ['MessageBubble.js', 'dock/MessengerChat.jsx']) assert.match(read(`src/components/messenger/${file}`), /<VipOfferCard key=/, file);
+});
+
 test('the job that runs it fires every minute', () => {
     assert.match(read('scripts/openclaw-cron-dispatcher.py'), /\('\/api\/messenger\/dispatch-scheduled',\s*dict\(minute='\*'\)\)/);
-    assert.match(read('pages/api/messenger/dispatch-scheduled.js'), /runVipSignupNudges\(sb, \{/);
+    assert.match(read('pages/api/messenger/dispatch-scheduled.js'), /runVipSignupNudges\(sb, tools\)[\s\S]+runVipSignupSweep\(sb, tools\)/);
     assert.equal(VIP_NUDGE_STAGE, 'vip_signup_20m');
 });

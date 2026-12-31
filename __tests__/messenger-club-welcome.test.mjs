@@ -70,7 +70,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
         : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db })
         : name.includes('delivery') ? synthetic({ sendBulkEmail() {}, sendSms() {} })
         : name.includes('promoLimit') ? synthetic({ createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) })
-        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge() })
+        : name.includes('vipSignupNudge') ? synthetic({ runVipSignupNudges: async () => nudge(), runVipSignupSweep: async () => null })
         : name.includes('vipIntroEligibility') ? synthetic({ resolveVipIntroOffer() {} })
         : name.endsWith('/notify') ? synthetic({ notify() {} }) : synthetic({ reportApiError() {} }));
     await module.evaluate();
@@ -89,7 +89,7 @@ test('the cron dispatches scheduled messages, then the VIP offer, and never call
     const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
     const rejected = () => Promise.reject(new Error('Transport Unavailable'));
     for (const [scheduledResult, status, body] of [
-        [okScheduled, 200, { ...sent, vipNudges: offered }],
+        [okScheduled, 200, { ...sent, vipNudges: { joined: offered, everyone: null } }],
         [failure, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
         [new Error('Synchronous Transport Failure'), 500, { success: false, error: 'Internal server error' }],
         [rejected, 500, { success: false, error: 'Internal server error' }],

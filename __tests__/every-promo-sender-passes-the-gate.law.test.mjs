@@ -157,7 +157,7 @@ test('a promotion never reaches for a real transport itself', () => {
     }
     for (const file of SENDERS.opensTheGate) assert.match(read(file), /createPromoLimit\(/, file);
     // Whoever runs a promotion is a file that opens the gate.
-    const runners = /\b(runWelcomeBack|runRelaunchNotice|runPlayerAnnouncements|runOrganicWelcomeDrip|runKingsClubInviteOffers|runStep2AbandonmentRecovery|runKingsClubAdOfferSweep|runLifecycleRetention|runVipSignupNudges)\(sb/;
+    const runners = /\b(runWelcomeBack|runRelaunchNotice|runPlayerAnnouncements|runOrganicWelcomeDrip|runKingsClubInviteOffers|runStep2AbandonmentRecovery|runKingsClubAdOfferSweep|runLifecycleRetention|runVipSignupNudges|runVipSignupSweep)\(sb/;
     for (const file of files('pages/').filter((f) => runners.test(read(f)))) assert.ok(SENDERS.opensTheGate.includes(file), file);
     const host = read('pages/api/admin/host-ticket-action.js');
     assert.doesNotMatch(host.replace(/createPromoLimit\([^\n]+/, ''), /await sendSms\(|await sendTransactionalEmail\(/, 'the ticket reminder uses the gate');

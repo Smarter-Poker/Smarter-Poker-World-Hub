@@ -34,7 +34,7 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { notify } from '../../../src/lib/notify';
 import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
-import { runVipSignupNudges } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runVipSignupNudges, runVipSignupSweep } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
 import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
 
 export const config = { maxDuration: 60 };
@@ -61,13 +61,14 @@ function isCronCall(req) {
 async function offerVipToNewMembers(sb, req) {
     try {
         const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
-        const out = await runVipSignupNudges(sb, {
-            push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 25_000,
-        });
-        if (out.failed || gate.summary.errors.length) {
-            reportApiError(new Error(`vip signup nudge: ${out.failed} failed; ${gate.summary.errors.join('; ') || 'see the log'}`), req);
+        const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 38_000 };
+        const joined = await runVipSignupNudges(sb, tools);
+        const everyone = await runVipSignupSweep(sb, tools);
+        const failed = joined.failed + (everyone?.failed || 0);
+        if (failed || gate.summary.errors.length) {
+            reportApiError(new Error(`vip signup nudge: ${failed} failed; ${gate.summary.errors.join('; ') || 'see the log'}`), req);
         }
-        return out;
+        return { joined, everyone };
     } catch (err) {
         console.error('[vip-signup-nudge]', err?.message || err);
         try { reportApiError(err, req); } catch (_e) { /* reporting must not stop the messages */ }
