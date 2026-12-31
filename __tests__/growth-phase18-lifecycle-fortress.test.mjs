@@ -986,4 +986,105 @@ test('Deliverable 6: Multi-turn AI closer, unified cross-channel suppression, ex
   const liveRemindersSrc = readSource('pages/api/cron/live-reminders.js');
   assert.match(liveRemindersSrc, /req\.query\?\.mode === 'growth-watchdog'/);
   assert.match(liveRemindersSrc, /withCronHealth\('growth-pipeline-watchdog'/);
+
+  // Verify :00 exact 8 AM / 12 PM / 5 PM CT Owner Lead Digest wiring in pages/api/cron/daily-digest.js
+  const dailyDigestSrc = readSource('pages/api/cron/daily-digest.js');
+  assert.match(dailyDigestSrc, /maybeTriggerScheduledOwnerDigestFromEvents/);
+  assert.match(dailyDigestSrc, /now\.hour === 8 \|\| now\.hour === 12 \|\| now\.hour === 17/);
+
+  // Verify maybeTriggerScheduledOwnerDigestFromEvents stamps hourlyDigestIncludedAt on captured rows
+  const stampedRow = digestDb.tables.growth_captured_leads[0];
+  assert.ok(
+    stampedRow?.tool_config?.hourlyDigestIncludedAt,
+    'maybeTriggerScheduledOwnerDigestFromEvents must stamp hourlyDigestIncludedAt so subsequent slots never double-count'
+  );
+
+  // 6e. Upcoming 10-Min Setup Call T-2h Reminder (idempotent & quiet-hours compliant)
+  const bookedAtIso = '2026-12-31T14:30:00Z'; // 8:30 AM CT
+  const targetAfternoonMs = lifecycle.resolveBookedSetupCallTargetMs(bookedAtIso, 'today_afternoon');
+  assert.ok(Number.isFinite(targetAfternoonMs), 'today_afternoon resolves to 2:00 PM CT');
+
+  const reminderEmails = [];
+  const reminderBells = [];
+  const setupCallDb = createInMemorySupabase({
+    growth_captured_leads: [
+      {
+        id: 'lead-setup-2h-1',
+        vertical: 'poker_clubs',
+        organization_name: 'Alamo Card House',
+        email: 'gm@alamocardhouse.test',
+        phone_e164: '+12105550144',
+        contact_key: 'email:gm@alamocardhouse.test',
+        triage_status: 'vip_starred',
+        tool_config: {
+          bookedSetupSlot: 'today_afternoon',
+          setupCallBookedAt: bookedAtIso,
+        },
+        updated_at: bookedAtIso,
+      },
+    ],
+  });
+
+  // 12:15 PM CT (18:15Z) is T-1h45m before 2:00 PM CT (20:00Z) -> fires once
+  const prevResendKey = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 're_test_key_setup_2h';
+  try {
+    const remRes1 = await lifecycle.dispatchUpcomingSetupCallReminders(setupCallDb, {
+      referenceDate: new Date(targetAfternoonMs - 105 * 60 * 1000),
+      fetchImpl: async (_url, init) => {
+        reminderEmails.push(JSON.parse(String(init?.body || '{}')));
+        return { ok: true, status: 200, json: async () => ({ id: 're_msg_setup_2h' }) };
+      },
+      notifyFn: async (_sb, payload) => {
+        reminderBells.push(payload);
+        return { ok: true };
+      },
+    });
+    assert.equal(remRes1.ok, true);
+    assert.equal(remRes1.remindersSentCount, 1);
+    assert.equal(reminderEmails.length, 1);
+    assert.match(
+      String(reminderEmails[0]?.headers?.['List-Unsubscribe'] || ''),
+      /\/api\/growth\/unsubscribe\?t=/,
+      'Setup-call reminder must use canonical ?t= unsubscribe URL via buildGrowthUnsubscribeUrl'
+    );
+    assert.equal(reminderBells.length, 1);
+    assert.ok(setupCallDb.tables.growth_captured_leads[0].tool_config.setupCallReminderSentAt);
+
+    // Repeat call 15m later is idempotent (0 duplicate reminders)
+    const remRes2 = await lifecycle.dispatchUpcomingSetupCallReminders(setupCallDb, {
+      referenceDate: new Date(targetAfternoonMs - 90 * 60 * 1000),
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id: 'dup' }) }),
+      notifyFn: async () => ({ ok: true }),
+    });
+    assert.equal(remRes2.remindersSentCount, 0);
+  } finally {
+    if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResendKey;
+  }
+
+  // 6f. dailySentCount excludes pre-send skipped/failed rows
+  const skippedCountDb = createInMemorySupabase({
+    growth_auto_outreach_queue: [
+      {
+        id: 'q-skip-1',
+        outreach_status: 'skipped',
+        prospect_email: 'hr@casino.test',
+        recipient_domain: 'casino.test',
+        touch1_sent_at: '2026-12-31T15:00:00Z',
+      },
+      {
+        id: 'q-real-1',
+        outreach_status: 'touch1_sent',
+        prospect_email: 'gm@cardclub.test',
+        recipient_domain: 'cardclub.test',
+        touch1_sent_at: '2026-12-31T15:00:00Z',
+      },
+    ],
+  });
+  const dryOutreach = await lifecycle.runAutonomousLeadOutreachAndFollowups(skippedCountDb, {
+    dryRun: true,
+    referenceDate: new Date('2026-12-31T18:00:00Z'),
+  });
+  assert.equal(dryOutreach.dailySentCount, 1, 'skipped rows must not inflate dailySentCount');
 });

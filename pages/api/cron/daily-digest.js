@@ -83,6 +83,19 @@ async function handler(req, res) {
     const force = req.query?.force === '1';
     const dry = req.query?.dry === '1';
 
+    // Scheduled 3x/day Owner Lead Digest (8:00 AM, 12:00 PM Noon, 5:00 PM CT):
+    // fires at exact :00 on this existing cron schedule (deduped durably per slotKey).
+    if (!manualDay && !dry && (now.hour === 8 || now.hour === 12 || now.hour === 17)) {
+        try {
+            const { maybeTriggerScheduledOwnerDigestFromEvents } = await import(
+                '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+            );
+            await maybeTriggerScheduledOwnerDigestFromEvents(sb);
+        } catch (err) {
+            console.warn('[daily-digest] scheduled owner lead digest:', err?.message || err);
+        }
+    }
+
     // End-of-day owner signup summary (owner policy, 2026-12-28): runs once at
     // 11:00 PM Central (with midnight catch-up) on this existing cron schedule,
     // completely isolated from the 7 AM daily operations digest.
