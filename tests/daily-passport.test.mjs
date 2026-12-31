@@ -207,7 +207,8 @@ test("a missed date is asked about before the check-in pays, with the server's p
   const read = (file) => readFile(new URL(file, import.meta.url), "utf8");
   const route = await read("../pages/api/rewards/daily-login.js");
   assert.match(route, /action === 'visit' && req\.body\?\.canAsk === true \? \{ p_answer: 'can_ask' \}/);
-  assert.match(route, /member\.rpc\('fn_protect_my_streak', \{\s*p_request_id: requestId, p_lane: 'hub'/);
+  assert.match(route, /member\.rpc\('fn_protect_my_streak', \{\s*p_request_id: requestId, p_lane: lane\b/);
+  assert.match(route, /const lane = arena \? 'arena' : 'hub';/);
   assert.match(await read("../src/components/rewards/PassportVisit.jsx"), /requestPassport\("visit", \{ canAsk: true \}\)/);
 });
 
@@ -224,9 +225,8 @@ test("the answer buys once, settles once, and survives a lost reply", async () =
     if (reply === "lost") throw new Error("offline");
     return { ok: reply.status === 200, status: reply.status, json: async () => reply.body };
   };
-  const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) } };
-  const answer = new Function("supabase", "fetch", "chicagoRewardDate", "streakChoice",
-    source + "; return answerStreakChoice;")(supabase, fetch, member.chicagoRewardDate, member.streakChoice);
+  const answer = new Function("getFreshAccessToken", "fetch", "chicagoRewardDate", "streakChoice",
+    source + "; return answerStreakChoice;")(async () => "t", fetch, member.chicagoRewardDate, member.streakChoice);
   const ok = (body) => ({ status: 200, body: { success: true, program: "daily_v1", ...body } });
   const refused = (error) => ({ status: 409, body: { success: false, program: "daily_v1", error } });
   const run = async (list, ...args) => { calls.length = 0; replies = list; return answer(...args); };

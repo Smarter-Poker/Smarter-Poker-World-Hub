@@ -9,6 +9,7 @@ import {
   requestPassport,
 } from "../../../src/lib/rewards/passportClient";
 import { selectedAlbumCover } from "../../../src/lib/rewards/profileCosmetics.mjs";
+import ClubCheckIn from "../../../src/components/rewards/ClubCheckIn";
 import PassportStudy from "../../../src/components/rewards/PassportStudy";
 import {
   checkInLine,
@@ -452,6 +453,17 @@ export default function DailyPassport() {
                 Try Again
               </button>
             </div>
+          )}
+          {enrolled && (
+            <ClubCheckIn
+              userId={userId}
+              state={account}
+              onState={(state) => {
+                if (activeId.current !== userId) return;
+                sequence.current += 1;
+                setRecord({ userId, state });
+              }}
+            />
           )}
           {enrolled && (
             <>

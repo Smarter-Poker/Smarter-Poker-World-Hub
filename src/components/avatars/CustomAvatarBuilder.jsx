@@ -8,6 +8,7 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 import { useFeatureGate } from '../gates/FeatureGatePopup';
 import { VipDialog } from '../vip/VipKit';
 import { broadcastSync } from '../../lib/broadcastSync';
+import AvatarExamples from './AvatarExamples';
 import styles from './CustomAvatarBuilder.module.css';
 
 const ideas = [
@@ -162,6 +163,7 @@ function Creator({ onClose, onAvatarCreated, onGalleryChange, onViewGallery }) {
             <p role="alert">We Could Not Verify Your Access Or Load Your Saved Avatars.</p>
             <button className="sd-button" onClick={() => { gate.retry(); setReload(n => n + 1); }}>Try Again</button>
           </> : !gate.hasAccess ? <>
+            <AvatarExamples />
             <p>Create A Transparent Poker Portrait With VIP Or An Avatar Pass.</p>
             <button className="sd-button sd-primary" onClick={gate.showUpgradePopup}>View Access Options</button>
           </> : preview ? <>

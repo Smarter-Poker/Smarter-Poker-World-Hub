@@ -102,7 +102,9 @@ function referralNote() {
 }
 
 function buildNote(r) {
-  if (r.key === 'daily_v1_mission' || r.key === 'daily_v1_checkin')
+  // A club member's check-in is paid when they claim it, so it is never called automatic.
+  if (r.key === 'daily_v1_checkin') return r.description;
+  if (r.key === 'daily_v1_mission')
     return r.description + ' Awarded Automatically.';
   if (r.key === 'referral_qualified') return referralNote();
   const gate = r.gate === 'vip' ? 'VIP Only' : 'Free';

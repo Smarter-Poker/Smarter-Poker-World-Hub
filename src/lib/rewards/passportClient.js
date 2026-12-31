@@ -1,11 +1,10 @@
-import { supabase } from "../supabase";
+import { getFreshAccessToken } from "../authUtils";
 import { eventBus, EventType } from "../../engine/EventBus";
 import { chicagoRewardDate, streakChoice } from "./passportMember.mjs";
 
 export async function requestPassport(action = "status", details = {}) {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data?.session?.access_token)
-    throw new Error("Sign In To View Your Passport.");
+  const token = await getFreshAccessToken();
+  if (!token) throw new Error("Sign In To View Your Passport.");
   const readOnly = ["status", "history", "legacy"].includes(action);
   const query = new URLSearchParams();
   if (action === "history" || action === "legacy") {
@@ -16,7 +15,7 @@ export async function requestPassport(action = "status", details = {}) {
   const response = await fetch(url, {
     method: readOnly ? "GET" : "POST",
     headers: {
-      Authorization: "Bearer " + data.session.access_token,
+      Authorization: "Bearer " + token,
       "Content-Type": "application/json",
     },
     ...(readOnly ? {} : { body: JSON.stringify({ action, ...details }) }),
@@ -30,6 +29,9 @@ export async function requestPassport(action = "status", details = {}) {
       stamp_required: "Collect The Stamp Before Choosing A Reward.",
       item_unavailable:
         "This Item Is Unavailable. Open Your Collection To Choose Another.",
+      reward_date_changed:
+        "A New Reward Day Has Started. Today's Reward Is Shown Now.",
+      club_membership_required: "Join A Club To Claim This Reward.",
       program_paused:
         "Daily Rewards Are Temporarily Paused. Please Try Again Later.",
       insufficient_diamonds:
@@ -85,6 +87,37 @@ export async function answerStreakChoice(userId, protect, asked = true) {
   const state = asked ? await requestPassport("visit") : shieldRequest.bought;
   shieldRequest = null;
   return state;
+}
+
+/**
+ * Claims today's Club Arena check-in from World Hub. The date and item are the ones on
+ * screen, so a claim pressed across midnight is refused rather than spent on the wrong
+ * day, and a second press reads back the same receipt.
+ */
+export function claimClubCheckIn(ready) {
+  return requestPassport("claim", {
+    lane: "arena",
+    date: ready.date,
+    item: ready.item,
+  });
+}
+
+/** Protects the missed date before the claim. The request id is kept until the server answers. */
+let clubShield = null;
+export async function protectClubStreak(userId, covers) {
+  if (clubShield?.userId !== userId || clubShield.covers !== covers)
+    clubShield = { userId, covers, id: crypto.randomUUID() };
+  try {
+    const answer = await requestPassport("protect", {
+      lane: "arena",
+      requestId: clubShield.id,
+    });
+    clubShield = null;
+    return answer;
+  } catch (error) {
+    if (error.rewardState) clubShield = null;
+    throw error;
+  }
 }
 
 /** Tells the balances on screen to read again. They take the amount from the server. */
