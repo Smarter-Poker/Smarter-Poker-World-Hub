@@ -10,18 +10,18 @@ Every step of every workflow was read for the same fault, and public/ was made l
 | The Personal Assistant production probe, the YouTube cookie harvest and the two Academy render plans hid a failure. | The same pipe. The harvest ran its pipe on the other side of `ssh`, where pipefail here means nothing. | pipefail, with `tail` on the runner's side of `ssh`. |
 | The YouTube cookie upload accepted refused cookies. | Its probe ended in `\| tail -10 \|\| true`, and its two refusals counted the way CHECK 2 did. | Both can fail now. |
 | The lock file check said "in sync" when npm itself failed. | It searched npm's words instead of asking npm. | `npm ci --dry-run` on the committed files. |
-| public/ reached 674.2 MB in 5,876 files against a budget of 280.5 MB. | Nothing ever stopped a pull request that added to it. | The budget is the true size plus 3 percent, 588 MB and 5,940 files, and it blocks. |
+| public/ reached 674.2 MB in 5,876 files against a budget of 280.5 MB. | Nothing ever stopped a pull request that added to it. | The budget is the true size plus 3 percent, 632 MB and 6,050 files, and it blocks. |
 
-**What left public/ (103 MB)**
+**What left public/ (60 MB)**
 
-- 107 images and sounds. No code in this repo, Club Arena, Commander, commander-shared or the
-  workers names them, whole or as a built path. Thirteen were named only by one-off scripts in the
-  root, ten were copies of the logo that is still served. Anything that could be in a database row
-  or an old email stayed: card art, landing art, Jarvis portraits, merch and print files.
 - 61 Printful mockups were lossless WebP of about 1 MB each. They are WebP at quality 92 with the
   same names and sizes, compared side by side at the pixels that differ most.
 - 166 PNGs were packed tighter. Every pixel was compared and is the same. Files pinned by a hash,
   and the playing cards the Academy videos hash, were left alone.
+
+107 more images and sounds (42.9 MB) are named by no code in this repo, Club Arena, Commander,
+commander-shared or the workers. They stay until database rows and sent emails have been
+checked, because code is not the only place an address is kept.
 
 Steps that are advice on purpose are listed with their reason in the law test.
 
