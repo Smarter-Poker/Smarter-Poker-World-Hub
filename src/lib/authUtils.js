@@ -20,6 +20,8 @@
  *   const profile = await queryProfiles(userId);
  */
 
+// First: this file reads the stored session as it loads.
+import './auth/demoSessionNeverPlays.mjs';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { resolveAnonKey, anonKeyWarning, SUPABASE_URL_FALLBACK } from './supabaseKeys';

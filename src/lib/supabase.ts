@@ -8,6 +8,8 @@
    Storage Key: 'smarter-poker-auth'
    ═══════════════════════════════════════════════════════════════════════════ */
 
+// First: puts away the Commander demo login before the client restores it.
+import './auth/demoSessionNeverPlays.mjs';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';

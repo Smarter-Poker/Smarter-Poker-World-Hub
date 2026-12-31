@@ -140,7 +140,7 @@ export default function UnclaimedVenueB2BClaimCard({
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <a
-            href="/commander/demo"
+            href="https://commander.smarter.poker/commander/demo"
             data-testid="unclaimed-venue-live-jaqk-link"
             style={{
               display: 'inline-flex',
