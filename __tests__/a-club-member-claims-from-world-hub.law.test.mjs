@@ -8,14 +8,24 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import nodeTest from 'node:test';
 import { build } from 'esbuild';
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const root = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const React = require('react');
 const { act, create } = require('react-test-renderer');
+
+/** Everything these tests replace is put back after each one: the files share a process. */
+const test = (name, run) => nodeTest(name, async (t) => {
+  const held = Object.fromEntries(['fetch', '__stubs', 'IS_REACT_ACT_ENVIRONMENT'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const env = { ...process.env };
+  t.after(() => {
+    for (const [key, was] of Object.entries(held)) was ? Object.defineProperty(globalThis, key, was) : delete globalThis[key];
+    for (const key of ['NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL']) env[key] === undefined ? delete process.env[key] : (process.env[key] = env[key]);
+  });
+  await run(t);
+});
 
 /** Bundles one real file; only the named modules are replaced. */
 async function load(entry, stubs) {
@@ -44,7 +54,7 @@ const paid = { ...arena, claimed: true, choices: [], receipt: { items: ['arena-r
 
 const calls = [];
 let reply;
-const route = (async () => {
+const route = async () => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'anon';
   process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'https://example.supabase.co';
   const client = { auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) }, rpc: async (name, args) => { calls.push([name, args]); return reply(name, args); } };
@@ -55,12 +65,12 @@ const route = (async () => {
     'lib/apiErrorHandler': { reportApiError: () => {} },
     'rewards/awardGuard': { safeAward: async () => assert.fail('the Hub route never pays a check-in itself') },
   })).default;
-})();
+};
 async function post(body, answer) {
   calls.length = 0; reply = answer;
   const out = { status: 0, body: null };
   const res = { setHeader() {}, status(code) { out.status = code; return res; }, json(value) { out.body = value; return res; } };
-  await (await route)({ method: 'POST', headers: { authorization: 'Bearer t' }, query: {}, body }, res);
+  await (await route())({ method: 'POST', headers: { authorization: 'Bearer t' }, query: {}, body }, res);
   return out;
 }
 const rows = (map) => (_name, args) => ({ data: structuredClone(map[args.p_lane]), error: null });
@@ -98,7 +108,8 @@ test('the claim is Club Arena\'s own claim, as the member, for the date and item
 
 const server = [];
 let next = [];
-const component = (async () => {
+const component = async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.fetch = async (url, options) => {
     if (String(url).endsWith('catalog.json')) return { ok: true, json: async () => ({ index: [{ id: 'arena-royal', label: 'Royal Dealer Button', art: 'royalbutton' }] }) };
     server.push(options.body ? JSON.parse(options.body) : { action: 'status' });
@@ -109,10 +120,10 @@ const component = (async () => {
     '../authUtils': { getFreshAccessToken: async () => 't' },
     'engine/EventBus': { eventBus: { emit: (...args) => server.push(args) }, EventType: { DIAMONDS_EARNED: 'earned', DIAMONDS_SPENT: 'spent' } },
   })).default;
-})();
+};
 const text = (node) => (typeof node === 'string' ? node : node?.children ? node.children.map(text).join(' ') : Array.isArray(node) ? node.map(text).join(' ') : '');
 async function show(state) {
-  const Card = await component;
+  const Card = await component();
   server.length = 0;
   let current = state; let view;
   const draw = () => React.createElement(Card, { userId: 'member', state: current, onState: (value) => { current = value; view.update(draw()); } });
