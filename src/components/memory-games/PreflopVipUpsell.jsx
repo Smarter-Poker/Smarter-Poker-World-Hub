@@ -201,6 +201,7 @@ export default function PreflopVipUpsell({
         return;
       }
       if (!requestController.signal.aborted && [
+        'SUBSCRIPTION_CHECKOUT_EXISTS',
         'VIP_INTRO_CHANGE_PAYMENT',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
       ].includes(error?.code)) {
