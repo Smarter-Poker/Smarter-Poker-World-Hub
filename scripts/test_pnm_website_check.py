@@ -18,15 +18,39 @@ KEY = TODAY.toordinal() % web.DAYS
 
 
 def room(n=0, url="https://room.example/"):
-    return {"id": 700 - 700 % web.DAYS + KEY + n, "name": "Room", "website": url}
+    return {"id": 700 - 700 % web.DAYS + KEY + n, "name": "Room", "website": url,
+            "phone": "(309) 901-9797", "address": "614 IAA Drive"}
 
 
 class WebsiteCheckTests(unittest.TestCase):
     def run_check(self, pages, rows=None):
-        reads, removed = list(pages), []
-        counts = web.check(rows or [room()], TODAY, lambda r, f: removed.append((r["id"], f)) or True,
-                           lambda _m: None, read=lambda _u: reads.pop(0), pause=lambda _s: None)
-        return counts, removed
+        reads, saved = [p if isinstance(p, tuple) else (p, "https://room.example/") for p in pages], []
+        counts = web.check(rows or [room()], TODAY,
+                           lambda r, h: saved.append((r["id"], h["after_record"].get("finding") or h["after_record"]["website"])) or True,
+                           lambda _r, page: "Room" in page, lambda _m: None,
+                           read=lambda _u: reads.pop(0), pause=lambda _s: None)
+        return counts, saved
+
+    def test_a_moved_site_is_followed_only_when_the_new_page_is_the_room(self):
+        phone = "<title>Deep Stack Poker Room</title><p>Call 309-901-9797</p>"
+        street = "<title>Deep Stack Poker Room</title><p>614 IAA Drive, Bloomington</p>"
+        new = "https://newroom.example/poker?utm=1"
+        for page in (phone, street):
+            counts, saved = self.run_check([(page, new), (page, new)])
+            self.assertEqual(saved, [(room()["id"], "https://newroom.example/poker")])
+            self.assertEqual((counts["moved"], counts["read"]), (1, 1))
+        refused = {
+            "same address": (phone, "https://www.room.example/new"),
+            "no phone or street": (ROOM, new),
+            "another room's phone": (phone.replace("9797", "9798"), new),
+            "another business": (phone.replace("Room", "Hall"), new),
+            "a site builder": (phone, "https://room-hub.lovable.app/"),
+            "spam": (SPAM + "<p>309-901-9797 Room</p>", "https://room.example/"),
+        }
+        for why, read in refused.items():
+            self.assertEqual(self.run_check([read, ("", "")])[1], [], why)
+        self.assertEqual(self.run_check([(phone, new), (phone, "https://other.example/")])[1], [],
+                         "the second read did not confirm it")
 
     def test_only_a_hazard_seen_twice_is_removed(self):
         for page, name in ((SPAM, "gambling_spam"), (SALE, "for_sale")):
@@ -48,9 +72,11 @@ class WebsiteCheckTests(unittest.TestCase):
         self.assertEqual(sorted(seen), [r["id"] for r in rows])
 
     def test_the_removal_is_recorded_with_what_it_replaced(self):
-        row = web.removal(room(), "for_sale")
-        self.assertEqual(row["before_record"], {"website": "https://room.example/"})
-        self.assertTrue(12 <= len(row["reason"]) <= 500)
+        for kind, value, link in (("removed", "for_sale", None), ("moved", "https://new.example/", "https://new.example/")):
+            row = web.history(room(), kind, value)
+            self.assertEqual(row["before_record"], {"website": "https://room.example/"})
+            self.assertEqual(row["after_record"]["website"], link)
+            self.assertTrue(12 <= len(row["reason"]) <= 500)
         self.assertIn("scripts/pnm_website_check.py", runtime.COMPONENTS["tournaments"][0])
 
 

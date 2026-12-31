@@ -1160,6 +1160,15 @@ class PatchRetryTests(unittest.TestCase):
         sleep.assert_called_once_with(2)
         self.assertEqual(DAEMON.WRITE_FAILURES, 0)
 
+    def test_a_venue_save_survives_one_slow_database_answer(self):
+        # 2026-12-31: two rooms lost their nightly stamp to one timeout each.
+        accepted = mock.MagicMock()
+        accepted.__enter__.return_value.status = 204
+        with mock.patch.object(DAEMON.urllib.request, "urlopen", side_effect=[TimeoutError("timed out"), accepted]) as send, \
+                mock.patch.object(DAEMON.time, "sleep"), mock.patch.object(DAEMON, "WRITE_FAILURES", 0):
+            self.assertTrue(DAEMON.sb_patch_venue(3082, {"scrape_status": "complete"}))
+            self.assertEqual((send.call_count, DAEMON.WRITE_FAILURES), (2, 0))
+
     def test_deterministic_contract_error_fails_without_retry(self):
         bad_request = urllib.error.HTTPError(
             "https://example.test", 400, "Bad Request", {},

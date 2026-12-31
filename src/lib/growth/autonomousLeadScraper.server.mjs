@@ -4265,13 +4265,19 @@ function normalizeNonBlockedCrawlCandidateUrl(rawCandidate) {
   }
 }
 
+/**
+ * `isTheirs(html)` decides whether a found page belongs to the business. It is
+ * required here, in the search itself, because a caller that forgot it replaced
+ * good club websites with dictionaries and a gambling affiliate (2026-12-31).
+ */
 async function discoverVerifiedPokerWebsiteViaBing({
   query,
+  isTheirs,
   entityName = '',
   excludeUrl = '',
   fetchImpl = globalThis.fetch,
 }) {
-  if (typeof fetchImpl !== 'function' || !query) return null;
+  if (typeof fetchImpl !== 'function' || typeof isTheirs !== 'function' || !query) return null;
   let excludeRoot = '';
   try {
     excludeRoot = excludeUrl
@@ -4364,6 +4370,7 @@ async function discoverVerifiedPokerWebsiteViaBing({
       );
       if (!matchesToken) continue;
     }
+    if (!isTheirs(probe.html)) continue;
 
     return {
       originUrl: finalOrigin,
@@ -4407,9 +4414,9 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
 
   const safeBatch = Math.max(1, Math.min(25, Number(batchSize) || 10));
   const primaryVenueCols =
-    'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
+    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source, outreach_extractor_version, website_health_status';
   const fallbackVenueCols =
-    'id, name, slug, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source';
+    'id, name, slug, address, city, state, website, email, phone, social_links, contact_form_url, venue_type, poker_tables, commander_enabled, is_claimed, is_suppressed, last_outreach_crawled_at, outreach_email_source';
 
   const isEligibleUncrawledVenueRow = (v) => {
     if (
@@ -4694,6 +4701,8 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
             .trim();
           const healed = await discoverVerifiedPokerWebsiteViaBing({
             query: healQuery,
+            // The club's own link is replaced only by a page that prints its phone or street.
+            isTheirs: (html) => Boolean(venue.phone || venue.address) && pageIsThisVenue(html, venue),
             entityName: venue.name,
             excludeUrl: rawSite,
             fetchImpl,
@@ -6339,12 +6348,12 @@ export async function crawlUpcomingPokerSeriesForOutreach(
     try {
       let hvRes = await supabase
         .from('poker_venues')
-        .select('id, name, website, email, is_claimed, commander_enabled, city, state')
+        .select('id, name, address, phone, website, email, is_claimed, commander_enabled, city, state')
         .in('id', seriesVenueIds.slice(0, 25));
       if (hvRes?.error) {
         hvRes = await supabase
           .from('poker_venues')
-          .select('id, name, website, city, state')
+          .select('id, name, address, phone, website, city, state')
           .in('id', seriesVenueIds.slice(0, 25));
       }
       const hostVenues = hvRes?.data;
@@ -6498,6 +6507,9 @@ export async function crawlUpcomingPokerSeriesForOutreach(
           .trim();
         const discovered = await discoverVerifiedPokerWebsiteViaBing({
           query: bingSeriesQuery,
+          isTheirs: (html) => pageIsThisVenue(html, hostVenue || {
+            name: fallbackVenueLabel || orgName, city: series.city, state: series.state,
+          }),
           entityName: fallbackVenueLabel || orgName,
           fetchImpl,
         });

@@ -42,3 +42,30 @@ test('nothing writes a found website without that proof', () => {
   assert.match(resolver, /'id, name, slug, address, phone, /);
   assert.doesNotMatch(resolver, /matchesPreFetch|rssTitleLower/);
 });
+
+test('a search that looks for a website refuses one the caller cannot prove', async () => {
+  // 2026-12-31: a second path "healed" saved websites through this search and
+  // replaced three clubs' own sites with the British Council and an affiliate.
+  const searches = source.split('discoverVerifiedPokerWebsiteViaBing({').slice(2);
+  assert.equal(searches.length, 2);
+  for (const call of searches) assert.match(call.slice(0, 500), /isTheirs: \(html\) =>[^;]*pageIsThisVenue\(html, /);
+  assert.equal(source.split("'id, name, slug, address, city, state, website, email, phone, ").length, 3);
+
+  const page = (body) => ({ ok: true, html: `<title>The Game</title>${body} poker club `.padEnd(500, 'x'), finalUrl: 'https://found.example/' });
+  const search = vm.createContext({ URL, AbortSignal, encodeURIComponent, globalThis: {} });
+  vm.runInContext(`
+    const CRAWLER_USER_AGENT = ''; const PARKED_OR_OFF_TOPIC_HOSTS = [], NEWS_AND_AGGREGATOR_DOMAINS = [], DIRECTORY_AGGREGATOR_DOMAINS = [];
+    const POKER_VENUE_HOMEPAGE_SIGNAL_RE = /poker/; const registrableDomainApprox = (h) => h;
+    const hostMatchesDomainList = () => false; const isLikelyValidPokerVenueHomepage = () => true;
+    const extractDistinctiveVenueTokens = () => ['game']; const extractVisibleTextAndMetaFromHtml = (h) => h;
+    const cleanXmlOrHtmlToPlainText = (h) => h; const parseDuckDuckGoOrBingWebResults = () => [{ url: 'https://found.example/', title: 'The Game' }];
+    const fetchPublicOrgWebsiteSafe = async () => found; let found;
+    ${cut('async function discoverVerifiedPokerWebsiteViaBing', '/**')}
+    this.run = (page, isTheirs) => { found = page; return discoverVerifiedPokerWebsiteViaBing({
+      query: 'the game', entityName: 'The Game', isTheirs, fetchImpl: async () => ({ ok: true, text: async () => '' }) }); };`, search);
+  const game = { name: 'The Game', address: '9220 SW Barbur Blvd., Suite 104', phone: '(503) 244-4079' };
+  const isTheirs = (html) => check(html, game);
+  assert.equal(await search.run(page('definite article'), isTheirs), null);
+  assert.equal(await search.run(page('(503) 244-4079')), null, 'a caller without a proof finds nothing');
+  assert.equal((await search.run(page('(503) 244-4079'), isTheirs))?.originUrl, 'https://found.example');
+});
