@@ -60,21 +60,8 @@ body.world-poker-near-me .lobby-search-wrap {
   min-height: 52px;
 }
 
-body.world-poker-near-me .lobby-search-copy {
-  color: #bdd0e2 !important;
-  font: 600 16px/1.2 var(--font-inter, Inter), sans-serif !important;
-  letter-spacing: 0 !important;
-}
-
 body.world-poker-near-me .lobby-search-copy.has-query {
   color: #f2f7ff !important;
-}
-
-body.world-poker-near-me .lobby-location-prompts {
-  display: grid !important;
-  gap: 6px;
-  width: 100%;
-  margin-top: 6px;
 }
 
 body.world-poker-near-me .lobby-location-prompt {
@@ -82,25 +69,10 @@ body.world-poker-near-me .lobby-location-prompt {
   min-height: 56px;
 }
 
-body.world-poker-near-me .lobby-location-prompt__title {
-  color: #f2f7ff !important;
-  font: 700 16px/1.15 var(--font-rajdhani, 'Arial Narrow'), sans-serif !important;
-  letter-spacing: 0 !important;
-}
-
 body.world-poker-near-me .lobby-location-prompt__detail {
   color: #bdd0e2 !important;
   font: 500 13px/1.25 var(--font-inter, Inter), sans-serif !important;
   letter-spacing: 0 !important;
-}
-
-body.world-poker-near-me .lobby-location-status {
-  border: 3px solid transparent !important;
-  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
-  border-radius: 0 !important;
-  background: #06111d padding-box !important;
-  color: #f2f7ff !important;
-  min-height: 48px;
 }
 
 body.world-poker-near-me .lobby-location-status__action {

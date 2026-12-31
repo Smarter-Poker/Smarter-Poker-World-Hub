@@ -329,14 +329,6 @@ body.world-poker-near-me .lobby-search-wrap::before {
   background: var(--pnm-command-ion) !important;
 }
 
-body.world-poker-near-me .lobby-search-input {
-  min-width: 0;
-  min-height: 44px !important;
-  padding: 9px 12px 9px 43px !important;
-  color: var(--pnm-command-frost) !important;
-  font-size: 16px !important;
-}
-
 body.world-poker-near-me .lobby-search-input > span {
   min-width: 0;
   overflow: hidden;
@@ -475,14 +467,6 @@ body.world-poker-near-me .ec-search-input {
 body.world-poker-near-me .hg-search-form {
   min-height: 50px !important;
   padding: 0 12px !important;
-}
-
-body.world-poker-near-me .hg-search-input {
-  min-height: 48px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
 }
 
 /* Full-screen search overlay: remove the unrelated purple/blur treatment. */
@@ -1049,26 +1033,9 @@ body.world-poker-near-me .hgd-tabs {
 }
 
 /* Public Home Games list: filters stay connected to the discovery results. */
-body.world-poker-near-me .hg-sidebar {
-  padding: 10px !important;
-  border: 1px solid var(--pnm-command-edge) !important;
-  border-radius: 3px !important;
-  background: #050a0f !important;
-  box-shadow: var(--pnm-command-inset), var(--pnm-command-shadow) !important;
-}
-
 body.world-poker-near-me .hg-sidebar-filters {
   display: grid;
   gap: 9px;
-}
-
-body.world-poker-near-me .hg-section-title {
-  margin: 5px 0 0 !important;
-  padding: 10px 2px 7px !important;
-  border-top: 1px solid var(--pnm-command-seam);
-  color: var(--pnm-command-ion) !important;
-  font-size: 12px !important;
-  letter-spacing: 0.12em !important;
 }
 
 /* --------------------------------------------------------------------------
