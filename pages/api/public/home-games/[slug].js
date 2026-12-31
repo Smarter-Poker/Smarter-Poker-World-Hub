@@ -83,7 +83,7 @@ export default async function handler(req, res) {
         id, name, description, tagline, is_private, is_active,
         timezone, city, state, zip_code, default_game_type, default_stakes,
         typical_buyin_min, typical_buyin_max, max_players,
-        typical_day, typical_time, frequency, member_count, games_hosted,
+        typical_day, typical_time, frequency, member_count,
         cover_photo_url, profile_photo_url, club_code, owner_id,
         contact_phone, website_url,
         created_at, updated_at, last_activity_at, inactivity_hidden_sent_at, settings,
@@ -154,12 +154,7 @@ export default async function handler(req, res) {
             city: group.city,
             state: group.state,
             member_count: group.member_count || 0,
-            // Present-but-zero rather than absent: the public page renders a
-            // stat row from this field, and an undefined value paints a blank
-            // number with the label still under it. The real count stays
-            // withheld — activity volume is part of what a private group is
-            // hiding — but the card now renders coherently.
-            games_hosted: 0,
+            // No games_hosted: activity volume is part of what a private group hides.
           },
           host: group.profiles
             ? { id: group.profiles.id, display_name: group.profiles.display_name, avatar_url: group.profiles.avatar_url }
@@ -274,7 +269,7 @@ export default async function handler(req, res) {
       // Null below the minimum number of different reviewers.
       ratingSummary = publicRatingSummary(reviewRows);
     } catch { /* Non-fatal if reviews query is omitted in minimal mocks */ }
-    const [{ host_reliability: hostReliability }] = await withHostReliability(supabase, [{ id: group.id }]);
+    const [{ host_reliability: hostReliability, games_hosted: gamesHosted }] = await withHostReliability(supabase, [{ id: group.id }]);
     return res.status(200).json(publicLocationFilter({
       success: true,
       data: {
@@ -310,7 +305,8 @@ export default async function handler(req, res) {
           typical_day: group.typical_day,
           typical_time: group.typical_time,
           member_count: group.member_count || 0,
-          games_hosted: group.games_hosted || 0,
+          // Proven games only (hostReliability.mjs), null when unread. Never the stored counter.
+          games_hosted: gamesHosted,
           // invite_code REMOVED 2026-08-14: it is the credential that redeems
           // membership and this endpoint is public and CDN-cached. discover
           // dropped it on 2026-08-12 (audit M-1); this endpoint was missed —

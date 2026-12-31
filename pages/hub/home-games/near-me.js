@@ -869,7 +869,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             canonicalPath="/hub/home-games/near-me"
             title="Poker Home Games Near Me"
             slug="near-me"
-            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

@@ -14,6 +14,7 @@ import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/se
 import * as savedSearchMatch from '../src/lib/home-games/savedSearchMatch.mjs';
 import * as searchFilters from '../src/lib/home-games/searchFilters.mjs';
 import * as matchReasonsModule from '../src/lib/home-games/matchReasons.mjs';
+import { GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs } from '../src/lib/home-games/homeGameSeo.mjs';
 import * as homeLocations from '../src/lib/home-games/locationUtils.js';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -120,6 +121,7 @@ function homeGamesLocationFixture(saved = {}, { query = null, answer = () => [] 
       if (specifier.endsWith('/urls')) return { homeGameUrl: () => '/home-game' };
       if (specifier.endsWith('/pokerNearMeFavorites')) return { getVenueFavorites: async () => [], addVenueFavorite() {}, removeVenueFavorite() {} };
       if (specifier.endsWith('/VenueMap')) return { MapErrorBoundary: ({ children }) => children };
+      if (specifier.endsWith('/HomeGameSeoFooterKit')) return { __esModule: true, default: () => null, MoreDetails: ({ children }) => children };
       if (specifier.endsWith('/LocationEnableModal')) return { __esModule: true, default: props => React.createElement('fixture-location-modal', props) };
       if (specifier.endsWith('/PokerNearMeConsole')) return {
         PokerNearMeConsoleIcon: component,
@@ -1234,7 +1236,7 @@ function publicRules(fetch) {
   const source = read(PUBLIC_SLUG);
   const code = source.slice(source.indexOf('function formatStakesLine('),source.indexOf('export default function PublicHomeGamePage'));
   const context = vm.createContext({
-    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS:{}, FREQUENCY_LABELS:{},
+    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs,
     DEFAULT_EVENT_IMAGE:'image',deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
   });
   vm.runInContext(code,context);
@@ -1349,7 +1351,7 @@ test('a player reviews changed terms before submitting, and a transferred profil
 test('a public join only unlocks a verified membership and only approved outcomes earn attribution',async()=>{
   const {homeGameJoinOutcome}=await import('../src/lib/home-games/joinOutcome.mjs');
   const source=read(PUBLIC_SLUG);
-  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // Compute Host Reputation'));
+  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // ── Pick-a-Seat'));
   for(const [response,status] of [
     [{success:true},null],[{status:'banned'},null],[{status:'approved',membership:{status:'pending'}},null],
     [{membership:{status:'approved',group_id:'wrong'}},null],[{status:'pending'},'pending'],

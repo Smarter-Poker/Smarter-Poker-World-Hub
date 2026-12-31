@@ -39,18 +39,57 @@ export function toolGuideFor(pagePath) {
   return { href: `/guides/tools/${match[1]}`, title: TOOL_GUIDES[match[1]] };
 }
 
-export default function CitationBacklinkBox({
-  title = 'Smarter.Poker Empirical Research Study',
-  canonicalUrl = 'https://smarter.poker/research',
-  badgeType = 'research',
-  badgeLabel = 'Empirical Data Source',
-  badgeValue = 'Smarter.Poker Research',
-  summary = 'Verified poker industry benchmark data and mathematical analysis published by Smarter.Poker.',
+/**
+ * What the snippets say for the page they are on. The research wording used to be the
+ * default of every prop, so a caller that left one out (or misspelled it: the home games
+ * kit passed `url` and `factSummary`) told people to cite /research as an "Empirical Data
+ * Source" for a host's own listing (2026-12-30). A page is only called research when its
+ * address is, and a page without an address has no snippets to give.
+ */
+export function citationFacts({ title, canonicalUrl, canonicalPath, badgeType, badgeLabel, badgeValue, summary, slug } = {}) {
+  const url = canonicalUrl || (canonicalPath && `https://smarter.poker/${String(canonicalPath).replace(/^\/+/, '')}`) || null;
+  if (!url) return null;
+  const path = url.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+  const research = /^\/research(\/|$)/.test(path);
+  const name = title || (research ? 'Smarter.Poker Empirical Research Study' : 'Smarter.Poker');
+  return {
+    title: name,
+    canonicalUrl: url,
+    badgeType: badgeType || (research ? 'research' : 'directory-listing'),
+    badgeLabel: badgeLabel || (research ? 'Empirical Data Source' : 'Source'),
+    badgeValue: badgeValue || (research ? 'Smarter.Poker Research' : 'Smarter.Poker'),
+    summary: summary || (research
+      ? 'Verified poker industry benchmark data and mathematical analysis published by Smarter.Poker.'
+      : `${name} On Smarter.Poker.`),
+    slug: slug || path.split('/').filter(Boolean).pop() || 'smarter-poker',
+  };
+}
+
+/**
+ * `kind` is 'reference' (research, tools and guides our desks write), 'page' (any other
+ * page of ours) or 'listing' (a page its owner writes, which no desk of ours maintains).
+ */
+export default function CitationBacklinkBox(props) {
+  const facts = citationFacts(props);
+  return facts ? <CitationSnippets {...props} {...facts} /> : null;
+}
+
+function CitationSnippets({
+  title,
+  canonicalUrl,
+  badgeType,
+  badgeLabel,
+  badgeValue,
+  summary,
   publishedYear = '2026',
-  slug = 'smarter-poker-study',
+  slug,
   doi = null,
   canonicalPath = null,
+  kind = 'reference',
+  ogImageUrl = null,
 }) {
+  const isReference = kind === 'reference';
+  const author = isReference ? 'Smarter.Poker Research Division' : 'Smarter.Poker';
   const toolGuide = toolGuideFor(canonicalPath || canonicalUrl);
   const isToolPage = TOOL_PAGE_PATTERN.test(String(canonicalPath || canonicalUrl || ''));
   const toolMethod = toolMethodFor(canonicalPath || canonicalUrl);
@@ -116,18 +155,18 @@ export default function CitationBacklinkBox({
   const markdownSnippet = `[${title} (${effectiveBadgeValue})](${sharePermalink})`;
   const bbcodeSnippet = `[url=${sharePermalink}]${title} (${effectiveBadgeValue})[/url]`;
   const doiUrl = doi ? `https://doi.org/${doi}` : null;
-  const journalistQuote = `According to ${title} published by Smarter.Poker (${sharePermalink}${doiUrl ? `, DOI: ${doiUrl}` : ''}), ${effectiveSummary}`;
-  const apaCitation = `Smarter.Poker Research Division. (${publishedYear}). ${title}. Smarter Software Inc. ${canonicalUrl}${doiUrl ? ` (DOI: ${doiUrl})` : ''}`;
-  const mlaCitation = `Smarter.Poker Research Division. "${title}." Smarter.Poker, Smarter Software Inc., ${publishedYear}, ${canonicalUrl}.${doiUrl ? ` DOI: ${doiUrl}.` : ''}`;
+  const journalistQuote = `According to ${title} ${kind === 'listing' ? 'listed on' : 'published by'} Smarter.Poker (${sharePermalink}${doiUrl ? `, DOI: ${doiUrl}` : ''}), ${effectiveSummary}`;
+  const apaCitation = `${author}. (${publishedYear}). ${title}. Smarter Software Inc. ${canonicalUrl}${doiUrl ? ` (DOI: ${doiUrl})` : ''}`;
+  const mlaCitation = `${author}. "${title}." Smarter.Poker, Smarter Software Inc., ${publishedYear}, ${canonicalUrl}.${doiUrl ? ` DOI: ${doiUrl}.` : ''}`;
   const wikipediaSnippet = `{{cite web |title=${title} |url=${canonicalUrl} |website=Smarter.Poker |publisher=Smarter Software Inc.${doi ? ` |doi=${doi}` : ''} |year=${publishedYear} }}`;
   const bibtexKey = String(slug || 'smarterpoker2026').replace(/[^a-zA-Z0-9]/g, '_');
-  const bibtexSnippet = `@techreport{${bibtexKey}_${publishedYear},\n  title = {${title}},\n  author = {{Smarter.Poker Research Division}},\n  institution = {Smarter.Poker},\n  year = {${publishedYear}},${doi ? `\n  doi = {${doi}},` : ''}\n  url = {${canonicalUrl}}\n}`;
+  const bibtexSnippet = `@${isReference ? 'techreport' : 'misc'}{${bibtexKey}_${publishedYear},\n  title = {${title}},\n  author = {{${author}}},\n  ${isReference ? 'institution' : 'publisher'} = {Smarter.Poker},\n  year = {${publishedYear}},${doi ? `\n  doi = {${doi}},` : ''}\n  url = {${canonicalUrl}}\n}`;
 
-  const safeTitle = String(title || 'Smarter.Poker Quantitative Poker Research').replace(/\|/g, '-');
-  const safeSummary = String(effectiveSummary || 'Verified poker industry benchmark data and mathematical analysis published by Smarter.Poker.').replace(/\|/g, '-');
-  const redditCitation = `| Resource | Key Benchmark Summary | Source |\n| :--- | :--- | :--- |\n| **${safeTitle}** | ${safeSummary} | [Smarter.Poker: ${safeTitle}](${sharePermalink}) |`;
-  const discordCitation = `> **${safeTitle}**\n> ${safeSummary}\n> Solve & Verify Live: <${sharePermalink}>`;
-  const dynamicOgPreviewUrl = `https://smarter.poker/api/og/tool-card?tool=${encodeURIComponent(slug || badgeType)}${suffix ? `&${suffix.slice(1)}` : ''}`;
+  const safeTitle = String(title).replace(/\|/g, '-');
+  const safeSummary = String(effectiveSummary).replace(/\|/g, '-');
+  const redditCitation = `| Resource | ${isReference ? 'Key Benchmark Summary' : 'Summary'} | Source |\n| :--- | :--- | :--- |\n| **${safeTitle}** | ${safeSummary} | [Smarter.Poker: ${safeTitle}](${sharePermalink}) |`;
+  const discordCitation = `> **${safeTitle}**\n> ${safeSummary}\n> ${isReference ? 'Solve & Verify Live' : 'Open'}: <${sharePermalink}>`;
+  const dynamicOgPreviewUrl = ogImageUrl || `https://smarter.poker/api/og/tool-card?tool=${encodeURIComponent(slug || badgeType)}${suffix ? `&${suffix.slice(1)}` : ''}`;
 
   const formats = [
     {
@@ -223,7 +262,7 @@ export default function CitationBacklinkBox({
   // travels with the box, so research pages that render it get the same
   // tokens. Classes: styles/tools-smarterdesign.css.
   return (
-    <section aria-label="Cite Or Link To This Research" className="smarterdesign sd-panel sd-cite">
+    <section aria-label={isReference ? 'Cite Or Link To This Research' : 'Cite Or Link To This Page'} className="smarterdesign sd-panel sd-cite">
       {isToolPage && (
         <div data-tool-method-note className="sd-cite-method">
           {toolMethod && (
@@ -266,7 +305,7 @@ export default function CitationBacklinkBox({
         <a href="/tools/embeds">All Webmaster Widgets & Badges</a>
       </div>
 
-      <p>Choose A Citation Format Below. Check The Source License Before Reusing Data.</p>
+      <p>Choose A Citation Format Below.{isReference && ' Check The Source License Before Reusing Data.'}</p>
 
       <div aria-label="Solved Spot Permalink And Instant Share Bar" className="sd-calc-subpanel sd-cite-share" role="group">
         <div className="sd-cite-share-label">
@@ -324,7 +363,7 @@ export default function CitationBacklinkBox({
           );
         })}
       </div>
-      <div data-testid="citation-editorial-desk-bar" className="sd-cite-desk">
+      {kind !== 'listing' && <div data-testid="citation-editorial-desk-bar" className="sd-cite-desk">
         <span>
           Maintained By{' '}
           <Link href={editorialDesk.href}>
@@ -346,7 +385,7 @@ export default function CitationBacklinkBox({
             Editorial Audit Desks
           </Link>
         </span>
-      </div>
+      </div>}
     </section>
   );
 }

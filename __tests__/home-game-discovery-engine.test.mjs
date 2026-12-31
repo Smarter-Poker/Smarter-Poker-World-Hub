@@ -11,6 +11,7 @@ import { allAcknowledged, duplicateMatches, findDuplicates } from '../src/lib/ho
 import { discoveryCoverage, searchHistory, sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { closeSuggestion, openSuggestions, readSuggestion, saveSuggestion, suggestionInput, SUGGESTION_SUBJECT } from '../src/lib/home-games/gameSuggestion.mjs';
 import { importFreshness } from '../src/lib/home-games/importFreshness.mjs';
+import { STARTER_SOURCES } from '../src/lib/home-games/starterSources.mjs';
 import { load, mount, world } from './helpers/home-game-screen.mjs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -102,7 +103,8 @@ test('home game, league and foreign weekly wording is read; casinos, card rooms 
     ['Home poker first Friday of the month', 'monthly'], ['Home poker alternate Fridays', 'biweekly'],
   ]) assert.equal(ad(text)?.frequency, frequency, text);
   assert.equal(ad('Poker league every Tuesday').name, 'Amarillo Poker League');
-  assert.equal(ad('Bar poker Thursdays').name, 'Amarillo Public Poker Game');
+  // 2026-12-30: a bar night is called one, not left as a general public game.
+  assert.equal(ad('Bar poker Thursdays').name, 'Amarillo Bar Poker Game');
   for (const text of ['Home game Fridays 7pm', 'Home game vs Tigers each Friday', 'Weekly poker league at Lone Star Casino', 'Poker league weekly at Joe Card Room',
     'Bar poker weekly in the poker room', 'Weekly home poker at the casino, not a card room', 'Pôquer em casa semanal online', 'Partida de póker en casa cada viernes, cancelada',
     'Home poker, no Fridays', 'Weekly poker league, seat fee $5']) assert.equal(ad(text), undefined, text);
@@ -401,4 +403,119 @@ test('the public suggestion route needs a signed-in player and answers a repeat 
   assert.equal((await send(true)).code, 409);
   assert.equal(db.tables.live_help_tickets.length, 1);
   assert.equal(db.tables.live_help_tickets[0].user_id, uuid(5));
+});
+
+// Trimmed from what each organizer's calendar held on 2026-12-30: real titles,
+// dates and venues, with organizer contacts and advertising copy taken out.
+const calendars = ['morton-grove', 'brainerd-lakes', 'all-in-league', 'kirbys', 'clancys', 'lobo'];
+const wednesday = Date.parse('2026-12-30T18:00Z');
+const calendar = (n, at = wednesday) => parseHomeGameFeed(STARTER_SOURCES[n], read('__tests__/fixtures/poker-calendars/' + calendars[n] + '.ics'), at);
+const lines = ({ games }) => games.map(game => [game.name, game.game_type, game.frequency, game.starts_at?.slice(0, 16)].join(' | '));
+
+test('every starter calendar is read as what it is, one listing per regular night', () => {
+  assert.equal(STARTER_SOURCES.length, calendars.length);
+  assert.deepEqual(calendars.map((_, n) => lines(calendar(n))), [
+    ['Morton Grove Senior Poker Club At Morton Grove Civic Center, Thursday 1:30 PM |  | weekly | 2026-12-31T19:30',
+      'Morton Grove Senior Poker Club At Morton Grove Civic Center, Friday 11:30 AM |  | weekly | 2027-01-01T17:30'],
+    ["Brainerd NLH Poker League At Yesterday's Gone Bar & Grill, Monday 6:00 PM | NLH |  | 2027-01-12T00:00",
+      'Brainerd NLH Poker League At The Woods at B*Merri, Monday 6:00 PM | NLH |  | 2027-02-16T00:00'],
+    ['Woodstock Poker League At Rally Point Grille, Wednesday 7:00 PM |  |  | 2026-12-31T00:00',
+      "Woodstock Poker League At D'Floridian, Monday 7:00 PM |  |  | 2027-01-05T00:00", 'Woodstock Poker League At Keegans, Thursday 7:00 PM |  |  | 2027-01-08T00:00'],
+    ["Wichita NLH Bar Poker Game At Kirby's Beer Store, Wednesday 7:00 PM | NLH | biweekly | 2026-12-31T01:00"],
+    ["Bradenton NLH Bar Poker Game At Clancy's Irish Pub & Grill, Monday 6:00 PM | NLH | weekly | 2027-01-04T23:00",
+      "Bradenton Bar Poker Game At Clancy's Irish Pub & Grill, Tuesday 2:00 PM |  | weekly | 2027-01-05T19:00"],
+    ['Albuquerque Public Poker Game At The Historic Lobo Theater & Event Center, Thursday 7:00 PM |  |  | 2027-01-01T02:00',
+      'Albuquerque Bar Poker Game At The Historic Lobo Theater & Event Center, Tuesday 7:00 PM |  | weekly | 2027-01-06T02:00'],
+  ]);
+  const everything = JSON.stringify(calendars.map((_, n) => calendar(n)));
+  assert.doesNotMatch(everything, /Home Game|Dempster|Cortez|Alfalfa|Hwy|example\.com|League Host/);
+  assert.equal(calendar(0).rejected, 2, 'the closure and the mahjong club are skipped, and merged nights are not');
+  assert.equal(calendar(5).games[1].fingerprint, calendar(5, Date.parse('2027-01-13T18:00Z')).games[0].fingerprint, 'a removed night stays removed next week');
+});
+
+const ics = (events, header = '') => 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n' + header + events.map(event => 'BEGIN:VEVENT\r\n' + event.join('\r\n') + '\r\nEND:VEVENT\r\n').join('') + 'END:VCALENDAR\r\n';
+const night = ['UID:a', 'SUMMARY:Bar Poker', 'DTSTART;TZID=America/Chicago:20251106T190000'];
+const nights = (rule, ...more) => parseHomeGameFeed({ ...feed, format: 'text' }, ics([[...night, 'RRULE:' + rule], ...more]), now).games;
+
+test('repeat rules, exceptions and time zones give real dates, and an unclear rule gives none', () => {
+  const next = (rule, ...more) => nights(rule, ...more).map(game => game.frequency + ' ' + game.starts_at);
+  assert.deepEqual(next('FREQ=WEEKLY'), ['weekly 2026-01-16T01:00:00.000Z']);
+  assert.deepEqual(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=TH'), ['biweekly 2026-01-16T01:00:00.000Z']);
+  assert.deepEqual(next('FREQ=MONTHLY;BYDAY=1TH'), ['monthly 2026-02-06T01:00:00.000Z']);
+  assert.deepEqual(next('FREQ=MONTHLY;BYDAY=-1TH'), ['monthly 2026-01-30T01:00:00.000Z']);
+  assert.deepEqual(next('FREQ=WEEKLY;BYDAY=TU,TH').length, 2);
+  for (const rule of ['FREQ=WEEKLY;COUNT=3', 'FREQ=WEEKLY;UNTIL=20260101T000000Z', 'FREQ=WEEKLY;BYSETPOS=1', 'FREQ=YEARLY', 'FREQ=MONTHLY;BYDAY=9TH']) assert.deepEqual(next(rule), [], rule);
+  const change = (...rest) => ['UID:a', 'SUMMARY:Bar Poker', 'RECURRENCE-ID;TZID=America/Chicago:20260115T190000', ...rest];
+  assert.equal(next('FREQ=WEEKLY', change('DTSTART;TZID=America/Chicago:20260115T190000', 'STATUS:CANCELLED'))[0], 'weekly 2026-01-23T01:00:00.000Z');
+  const skip = parseHomeGameFeed({ ...feed, format: 'text' }, ics([[...night, 'RRULE:FREQ=WEEKLY', 'EXDATE;TZID=America/Chicago:20260115T190000,20260122T190000']]), now).games;
+  assert.equal(skip[0].starts_at, '2026-01-30T01:00:00.000Z');
+  const at = start => parseHomeGameFeed({ ...feed, format: 'text' }, ics([['UID:b', 'SUMMARY:Bar Poker', start]]), now).games[0]?.starts_at;
+  assert.equal(at('DTSTART:20260116T010000Z'), '2026-01-16T01:00:00.000Z');
+  assert.equal(at('DTSTART:20260115T190000'), '2026-01-16T01:00:00.000Z', 'a floating time belongs to the approved area');
+  assert.equal(at('DTSTART;TZID=Central Standard Time:20260115T190000'), '2026-01-16T01:00:00.000Z');
+  for (const start of ['DTSTART;VALUE=DATE:20260115', 'DTSTART;TZID=Mars/Base:20260115T190000', 'DTSTART;TZID=America/Chicago:20260308T023000']) assert.equal(at(start), undefined, start);
+});
+
+test('a calendar never publishes a home, a private entry, another city or a motorcycle ride', () => {
+  const one = (...rest) => parseHomeGameFeed({ ...feed, format: 'text' }, ics([['UID:a', 'DTSTART;TZID=America/Chicago:20260115T190000', ...rest]]), now).games[0]?.name;
+  assert.equal(one('SUMMARY:Poker', "LOCATION:Joe's Tavern\\, 12 Main St\\, Amarillo\\, TX 79101\\, USA"), "Amarillo Bar Poker Game At Joe's Tavern, Thursday 7:00 PM");
+  assert.equal(one('SUMMARY:Poker', "LOCATION:Joe's House\\, 12 Main St\\, Amarillo\\, TX 79101"), 'Amarillo Public Poker Game, Thursday 7:00 PM');
+  assert.equal(one('SUMMARY:Poker fundraiser', 'LOCATION:VFW Post 1475\\, Amarillo\\, TX'), 'Amarillo Charity Poker Event At VFW Post 1475, Thursday 7:00 PM');
+  assert.equal(one('SUMMARY:Poker', 'LOCATION:VFW Post 1475\\, Amarillo\\, TX'), 'Amarillo Lodge Poker Game At VFW Post 1475, Thursday 7:00 PM');
+  for (const row of [['SUMMARY:Poker', 'LOCATION:The Pub\\, Austin\\, TX'], ['SUMMARY:Poker', 'CLASS:PRIVATE'], ['SUMMARY:Poker', 'STATUS:TENTATIVE'],
+    ['SUMMARY:Poker Run'], ['SUMMARY:Poker at the casino'], ['SUMMARY:Lone Star Poker Club'], ['SUMMARY:Bingo']]) assert.equal(one(...row), undefined, row.join());
+  assert.throws(() => parseHomeGameFeed({ ...feed, format: 'text' }, ics([night]).replace('END:VCALENDAR', ''), now), /Incomplete Source Markup/);
+});
+
+test('structured pages with entities, nested events, one-line addresses and no length are read', () => {
+  const event = { '@type': 'Event', name: 'Texas Hold&#8217;em', description: '&lt;p&gt;Every Friday&lt;/p&gt;', startDate: '2026-01-16T19:00:00-06:00', endDate: '2026-01-16T19:00:00-06:00' };
+  const pub = { '@type': 'Place', name: 'Joe&#039;s Pub', address: '12 Main St, Amarillo, TX 79101' };
+  const page = body => parseHomeGameFeed({ ...feed, format: 'html' }, '<script type="application/ld+json">' + JSON.stringify(body) + '</script>', now).games.map(game => game.name + ' | ' + game.game_type);
+  const expected = ["Amarillo NLH Bar Poker Game At Joe's Pub | NLH"];
+  assert.deepEqual(page({ ...event, location: pub }), expected);
+  assert.deepEqual(page([{ '@graph': [{ '@type': 'Organization' }, { ...event, location: pub }] }]), expected);
+  assert.deepEqual(page({ '@graph': { ...event, location: pub } }), expected);
+  assert.deepEqual(page({ '@type': 'EventSeries', name: 'Winter Season', location: pub, subEvent: [event] }), expected);
+  assert.deepEqual(page({ ...event, location: { ...pub, address: '12 Main St, Austin, TX 78701' } }), []);
+  assert.equal(ad('Weekly poker night at the VFW Post, NLH').name, 'Amarillo NLH Lodge Poker Game');
+});
+
+test('starter sources pass the registration checks, and only the calendar export switch may follow an address', () => {
+  for (const { organizer, evidence, venue, ...row } of STARTER_SOURCES) {
+    assert.ok(organizer && evidence);
+    assert.match(row.permission, /No Written Permission On File/);
+    assert.equal(sourceInput({ ...row, authorized: true }, uuid(1))?.url, row.url, row.url);
+    assert.equal(sourceInput(row, uuid(1)), null, 'staff must confirm');
+  }
+  const url = value => sourceInput({ ...feed, country: 'US', permission: 'Partner feed rights', authorized: true, url: value }, uuid(1));
+  assert.ok(url('https://calendar.google.com/calendar/ical/x%40group.calendar.google.com/public/basic.ics'));
+  for (const bad of ['?ical=1&key=x', '?key=x&ical=1', '?ical=2', '?key=x?ical=1', '?ical=1#x']) assert.equal(url('https://feed.example/list/' + bad), null, bad);
+});
+
+test('an iCalendar answer is accepted from a source registered as text', async t => {
+  const body = ics([[...night, 'RRULE:FREQ=WEEKLY']]);
+  t.mock.method(https, 'get', (url, options, next) => {
+    const res = Object.assign(Readable.from([Buffer.from(body)]), { statusCode: 200, complete: true, headers: { 'content-type': 'text/calendar; charset=UTF-8' } });
+    next(res);
+    return res;
+  });
+  const { collectHomeGames } = await import('../src/lib/home-games/collector.mjs');
+  assert.equal((await collectHomeGames({ ...feed, format: 'text' })).games[0].frequency, 'weekly');
+});
+
+test('staff register a starter source in one confirmed tap through the ordinary add action', async () => {
+  const { env, view } = await discovery();
+  try {
+    const asked = [];
+    env.window.confirm = message => { asked.push(message); return asked.length > 1; };
+    const label = 'Register ' + STARTER_SOURCES[0].organizer;
+    const tap = () => view.do(() => view.root.findAllByType('button').find(button => [button.props.children].flat().join('') === label).props.onClick());
+    const before = env.requests.length;
+    await tap();
+    assert.equal(env.requests.length, before, 'declining sends nothing');
+    await tap();
+    assert.match(asked[1], /No Written Permission Is On File/);
+    const { organizer, evidence, venue, ...row } = STARTER_SOURCES[0];
+    assert.deepEqual(env.requests.find(request => request.body?.action === 'add').body, { ...row, action: 'add', authorized: true });
+  } finally { await view.close(); }
 });

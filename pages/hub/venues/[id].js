@@ -17,6 +17,7 @@ import {
   deriveEventEndDate,
   deriveOfferValidFrom,
 } from '../../../src/lib/seo/eventSchemaHelpers.mjs';
+import { isHomeGroupVenue } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { isUnverifiedSelfRegistration, publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { toLeafletLatLng } from '../../../src/lib/poker-near-me/mapPoint.mjs';
 import Head from 'next/head';
@@ -722,7 +723,9 @@ export async function getServerSideProps({ params, query, req, res }) {
           },
         };
       }
-      if (data && data.is_suppressed) {
+      if (isHomeGroupVenue(data)) {
+        confirmedGone = true;
+      } else if (data && data.is_suppressed) {
         confirmedGone = true;
       } else if (data) {
         // select('*') mirrors the API's own query — an explicit column list

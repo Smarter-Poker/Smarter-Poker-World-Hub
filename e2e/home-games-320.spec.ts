@@ -1029,6 +1029,28 @@ test('saved searches: a new match is announced on the screen and Mark Seen reach
   expect(room.savedSearches.get(ANA.id)![0].seen).toEqual([GROUP_ID + ':2030-01-04:19:00:00:true']);
 });
 
+test('the directory is about the games: promotion is folded, every fold opens, and nothing sticks out', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/home-games');
+  await page.route('**/api/public/home-games/discover?**', (route) => route.fulfill({ json: { success: true, count: 1, pagination: { has_more: false, next_offset: null },
+    groups: [{ id: GROUP_ID, slug: PUBLIC_SLUG, name: 'Fixture Home Game', city: 'Austin', state: 'TX', default_game_type: 'nlhe', default_stakes: '$1/$2',
+      typical_buyin_min: 100, typical_buyin_max: 400, frequency: 'weekly', typical_day: 'friday', typical_time: '19:00:00', member_count: 14, games_hosted: 0, amenities: [] }] } }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: called('Fixture Home Game') })).toBeVisible();
+  await expect(page.getByText(/Hosted$/)).toHaveCount(0);
+  // It was about fourteen phone screens; the games now end the page.
+  const screens = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
+  expect(screens, 'phone screens with one game listed').toBeLessThanOrEqual(6.5);
+  await page.setViewportSize({ width: WIDTH, height: 640 });
+  const folds = page.locator('.hgd-below > .sd-more > summary, .hgd-below [data-testid=home-games-seo-footer-kit] > .sd-more > summary');
+  await expect(folds).toHaveCount(4);
+  for (let n = 0; n < 4; n += 1) await usable(folds.nth(n), `folded panel ${n + 1}`);
+  await noSidewaysScroll(page, 'the directory');
+  for (let n = 0; n < 4; n += 1) await folds.nth(n).click();
+  await expect(page.getByRole('heading', { name: called('How Do I Host A Home Poker Game?') })).toBeVisible();
+  await noSidewaysScroll(page, 'the directory with every panel open');
+});
+
 test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, null, '/hub/home-games/near-me');
   await page.evaluate(() => document.fonts.ready);

@@ -152,7 +152,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             typical_day,
             typical_time, timezone,
             member_count,
-            games_hosted,
             profile_photo_url,
             cover_photo_url,
             created_at,
@@ -333,7 +332,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             typical_day: g.typical_day,
             typical_time: g.typical_time,
             member_count: g.member_count,
-            games_hosted: g.games_hosted,
             follower_count: g.follower_count ?? 0,
             slug: g.slug,
             social_page_id: g.social_page_id,
@@ -729,7 +727,7 @@ export default async function handler(req, res) {
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
-                      member_count, games_hosted, is_active, is_private, settings, timezone,
+                      member_count, is_active, is_private, settings, timezone,
                       created_at, inactivity_hidden_sent_at
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
@@ -792,7 +790,6 @@ export default async function handler(req, res) {
                           typical_day: homeGroup.typical_day,
                           typical_time: homeGroup.typical_time,
                           member_count: homeGroup.member_count,
-                          games_hosted: homeGroup.games_hosted,
                           follower_count: page?.follower_count || 0,
                           slug: page?.slug || null,
                           social_page_slug: page?.slug || null,

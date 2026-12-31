@@ -1,0 +1,74 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Clancy&#039;s Irish Pub - ECPv6//NONSGML v1.0//EN
+X-WR-CALNAME:Clancy&#039;s Irish Pub
+BEGIN:VTIMEZONE
+TZID:Fixture
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+DTSTART:20261101T070000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261230T180000
+UID:c1
+SUMMARY:Bingo
+DESCRIPTION:Bingo.
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270101T120000
+UID:c2
+SUMMARY:Annual Shamrock Shiver Charity Plunge
+DESCRIPTION:
+LOCATION:Coquina Beach\, 2650 Gulf Drive\, Bradenton Beach\, FL\, 34217\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20270103
+DTEND;VALUE=DATE:20270104
+UID:c3
+SUMMARY:NFL Sunday Football — Every Game
+DESCRIPTION:
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270104T180000
+DTEND;TZID=America/New_York:20270104T180000
+UID:c4
+SUMMARY:Texas Hold&#8217;em
+DESCRIPTION:<strong>Every Monday at 6 PM</strong>\, a friendly poker night for new and seasoned players.
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270104T180000
+DTEND;TZID=America/New_York:20270104T180000
+UID:c5
+SUMMARY:Trivia with Mo
+DESCRIPTION:Trivia.
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270105T140000
+DTEND;TZID=America/New_York:20270105T160000
+UID:c6
+SUMMARY:Bar Poker
+DESCRIPTION:
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270112T140000
+DTEND;TZID=America/New_York:20270112T160000
+UID:c7
+SUMMARY:Bar Poker
+DESCRIPTION:
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270115T210000
+UID:c8
+SUMMARY:Karaoke
+DESCRIPTION:
+LOCATION:Clancy’s Irish Pub & Grill\, 6218 Cortez Rd. West\, Bradenton\, FL\, 34210\, United States
+END:VEVENT
+END:VCALENDAR

@@ -451,7 +451,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
             canonicalPath="/hub/home-games/in"
             title={pageTitle}
             slug="by-state"
-            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker Free For Hosts And Players. Smarter.Poker Takes No Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
           />
         </div>
       </main>

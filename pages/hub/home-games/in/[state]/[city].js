@@ -322,7 +322,7 @@ export default function HomeGamesByCity({
   const cityFaqs = [
     {
       question: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
-      answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Verified Local Host Directly.`,
+      answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
     },
     {
       question: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
@@ -446,7 +446,7 @@ export default function HomeGamesByCity({
                   name: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Verified Local Host Directly.`,
+                    text: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Host Directly.`,
                   },
                 },
                 {

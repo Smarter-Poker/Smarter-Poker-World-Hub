@@ -147,7 +147,6 @@ function adaptHomeGameToVenueShape(g) {
     host_avatar_url: host?.avatar_url || null,
     host_id: host?.id || null,
     member_count: g.member_count || 0,
-    games_hosted: g.games_hosted || 0,
     ...listingFields(g),
     has_tournaments: nextGameTournaments.length > 0,
     daily_tournaments: nextGameTournaments,

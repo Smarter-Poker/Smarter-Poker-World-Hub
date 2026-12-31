@@ -176,7 +176,7 @@ export function buildPrintableKitHtml({ groupName = 'Home Game', slug = '', boar
       link ? el('P', el('STRONG', 'Player Seat &amp; Waitlist Link:')) + el('DIV', escapeHtml(link))
         : el('P', 'Ask The Host For The Game Link.'),
       rulesBlock,
-      el('P', 'Zero-Rake Social Home Game. Exact Address Shared Privately By Host Only.'),
+      el('P', 'Exact Address Shared Privately By Host Only.'),
     ].join('\n'),
   );
   return `<!DOCTYPE HTML>\n${el('HTML', el('HEAD', el('TITLE', `${escapeHtml(groupName)} Game Night Kit`)) + el('BODY', body))}`;

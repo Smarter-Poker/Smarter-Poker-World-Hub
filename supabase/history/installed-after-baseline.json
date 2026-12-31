@@ -3793,6 +3793,12 @@
       "sha256": "52773d48cf80c2043276b4ee6f59bca655e3c79ee09909a6e4ae2ffcded1b4ea",
       "installedVersion": "20261231002014",
       "installedName": "pnm_closures_hours_and_lake_erie"
+    },
+    {
+      "path": "supabase/migrations/20261231013000_pnm_room_websites_and_hours.sql",
+      "sha256": "eacf79efc1e3931aae434fb4733578a8db82481df1911644ef02e62f080d0703",
+      "installedVersion": "20261231012832",
+      "installedName": "pnm_room_websites_and_hours"
     }
   ]
 }
