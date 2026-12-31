@@ -17,4 +17,5 @@ is never treated as done. The reward list no longer calls a club check-in automa
 
 **What holds it.** `__tests__/a-club-member-claims-from-world-hub.law.test.mjs` runs the real
 route, client and card. `scripts/ci/player-actions-live.mjs` calls the published route every
-four hours. The daily visitors-against-claims check is Club Arena's.
+four hours, and `e2e/hub-live.spec.ts` taps Claim on the published page with the answers
+given in the browser. The daily visitors-against-claims check is Club Arena's.
