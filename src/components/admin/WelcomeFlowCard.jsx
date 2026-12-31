@@ -21,10 +21,10 @@ const sourceName = ({ via, code, inviter }) => (via === 'ad' ? `Ad: ${code}` : v
 
 // signup_scorecard's channels. "Your Own Links" is an inviter who is not a player: the owner's links in ads and email.
 const CHANNELS = {
-  ad: 'Ads', own_link: 'Your Own Links', friend: 'Invited By A Player', search: 'Search Engines', ai: 'AI Assistants',
+  ad: 'Ads', own_link: 'Your Own Links', friend: 'Invited By A Player Or Agent', search: 'Search Engines', ai: 'AI Assistants',
   social: 'Social Posts', email: 'Email', other: 'Other Websites And Campaigns', unknown: 'Not Known',
 };
-const channelName = ({ channel, inviters }) => `${CHANNELS[channel] || channel}${channel === 'friend' ? ` (${Number(inviters).toLocaleString()} ${Number(inviters) === 1 ? 'Player' : 'Players'} Inviting)` : ''}`;
+const channelName = ({ channel, inviters }) => `${CHANNELS[channel] || channel}${channel === 'friend' ? ` (${Number(inviters).toLocaleString()} ${Number(inviters) === 1 ? 'Person' : 'People'} Inviting)` : ''}`;
 
 function ScoreTable({ caption, first, rows }) {
   return (
