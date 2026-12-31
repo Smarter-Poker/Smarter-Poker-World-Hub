@@ -1895,10 +1895,43 @@ function extractDistinctiveVenueTokens(venueName) {
 }
 
 /**
+ * Is this page the room's own site? The website we save is shown to players and
+ * decides whom we email, so one shared word is not enough: on 2026-12-30 "101"
+ * gave a Katy club a cinema chain's site, "Star" gave a Cedar Park club the
+ * Cambridge Dictionary, and "Spades" gave a Baytown club a card game whose
+ * support address was then saved as the club's.
+ *
+ * The page must be about poker, carry every distinctive word of the name, and
+ * print the room's own phone number or its street address.
+ */
+export function pageIsThisVenue(html, venue) {
+  const plain = String(html || '')
+    .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:nbsp|amp|#160|#38);/gi, ' ')
+    .toLowerCase();
+  const text = ` ${plain.replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  if (!/ (?:poker|hold ?em|cardroom|card (?:room|house|club)) /.test(text)) return false;
+
+  const words = extractDistinctiveVenueTokens(venue?.name);
+  const squeezed = text.replace(/ /g, '');
+  if (words.length === 0 || !words.every((word) => squeezed.includes(word))) return false;
+
+  const phone = String(venue?.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10})/, '').slice(0, 10);
+  if (phone.length === 10 && (plain.match(/\+?1?[\s.(-]*\d{3}[\s.)-]*\d{3}[\s.-]*\d{4}/g) || [])
+    .some((found) => found.replace(/\D/g, '').slice(-10) === phone)) return true;
+
+  const street = String(venue?.address || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+  const name = street.slice(1).find((word) => word.length > 2 && !/^(?:north|south|east|west|suite|the)$/.test(word));
+  if (!/^\d+$/.test(street[0] || '') || !name) return false;
+  return new RegExp(` ${street[0]} (?:[a-z0-9]+ ){0,3}${name} `).test(text);
+}
+
+/**
  * PIPELINE 0: Missing-Website Venue Resolver (`resolveMissingPokerVenueWebsites`).
  * Resolves official public websites for active unclaimed `poker_venues` whose
- * `website` column is currently `NULL`, verifying distinctive venue name tokens
- * and live HTTP reachability before updating `poker_venues.website`.
+ * `website` column is currently `NULL`. A site is saved only when its own page
+ * proves it is this room (`pageIsThisVenue`).
  */
 export async function resolveMissingPokerVenueWebsites(
   supabase,
@@ -1917,7 +1950,7 @@ export async function resolveMissingPokerVenueWebsites(
   const { data: rows, error } = await supabase
     .from('poker_venues')
     .select(
-      'id, name, slug, city, state, website, venue_type, is_active, commander_enabled, is_claimed, is_suppressed, website_discovery_attempted_at'
+      'id, name, slug, address, phone, city, state, website, venue_type, is_active, commander_enabled, is_claimed, is_suppressed, website_discovery_attempted_at'
     )
     .eq('is_active', true)
     .eq('commander_enabled', false)
@@ -1978,18 +2011,11 @@ export async function resolveMissingPokerVenueWebsites(
 
       for (const hit of candidates.slice(0, 4)) {
         let originUrl;
-        let candHostFlat;
         try {
-          const u = new URL(hit.url);
-          originUrl = u.origin;
-          candHostFlat = u.hostname.toLowerCase().replace(/[^a-z0-9]/g, '');
+          originUrl = new URL(hit.url).origin;
         } catch {
           continue;
         }
-        const rssTitleLower = String(hit.title || '').toLowerCase();
-        const matchesPreFetch = tokens.some(
-          (tok) => candHostFlat.includes(tok) || rssTitleLower.includes(tok)
-        );
 
         const probe = await fetchPublicOrgWebsiteSafe(originUrl, {
           fetchImpl,
@@ -1998,7 +2024,6 @@ export async function resolveMissingPokerVenueWebsites(
         if (!probe.ok) continue;
 
         let verifiedOrigin;
-        let finalHostFlat;
         try {
           const finalU = new URL(probe.finalUrl || originUrl);
           if (
@@ -2008,19 +2033,11 @@ export async function resolveMissingPokerVenueWebsites(
             continue;
           }
           verifiedOrigin = finalU.origin;
-          finalHostFlat = finalU.hostname.toLowerCase().replace(/[^a-z0-9]/g, '');
         } catch {
           continue;
         }
 
-        const htmlTitle = cleanXmlOrHtmlToPlainText(
-          (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(probe.html || '') || [])[1] || ''
-        ).toLowerCase();
-
-        const matchesToken =
-          matchesPreFetch ||
-          tokens.some((tok) => finalHostFlat.includes(tok) || htmlTitle.includes(tok));
-        if (!matchesToken) continue;
+        if (!pageIsThisVenue(probe.html, venue)) continue;
 
         return { venue, verifiedOriginUrl: verifiedOrigin };
       }
