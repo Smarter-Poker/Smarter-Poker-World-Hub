@@ -228,7 +228,7 @@ export default async function handler(req, res) {
     (req.method === 'POST' && !acceptHeader.includes('text/html'));
 
   try {
-    const rawToken = extractFormField(req, 't');
+    const rawToken = extractFormField(req, 't') || extractFormField(req, 'token');
     const isOwnerTriage = extractFormField(req, 'mode') === 'owner_triage';
 
     if (isOwnerTriage) {

@@ -903,3 +903,39 @@ test('8. Zero emojis and zero em/en-dashes in newly added Phase 18 JSX surfaces'
     assert.equal(emojiRe.test(src), false, `${rel} must contain ZERO emojis in UI`);
   }
 });
+
+test('9. Programmatic SEO & local capture route aliases (/compare/club-commander-vs-bravo, /charity-poker/:state, /home-games/:city, city-state slugs)', async () => {
+  const { findCommanderCityMarket } = await import('../src/content/commander/cityMarkets.mjs');
+  assert.equal(findCommanderCityMarket('austin')?.slug, 'austin');
+  assert.equal(findCommanderCityMarket('austin-tx')?.slug, 'austin');
+  assert.equal(findCommanderCityMarket('las-vegas-nv')?.slug, 'las-vegas');
+  assert.equal(findCommanderCityMarket('miami-fl')?.slug, 'miami');
+  assert.equal(findCommanderCityMarket('austin-ny'), null, 'wrong state suffix must not match');
+
+  const compareSlugSrc = read('pages/compare/[slug].js');
+  assert.ok(
+    compareSlugSrc.includes("'club-commander-vs-bravo'"),
+    'pages/compare/[slug].js must register club-commander-vs-bravo'
+  );
+  const compareMdSrc = read('pages/api/compare-markdown.js');
+  for (const slug of [
+    'club-commander-vs-bravo',
+    'club-commander-vs-pokeratlas',
+    'best-charity-poker-tournament-software',
+    'best-bar-poker-league-software',
+  ]) {
+    assert.ok(compareMdSrc.includes(`'${slug}'`), `compare-markdown.js missing ${slug}`);
+  }
+
+  const nextCfgSrc = read('next.config.js');
+  assert.ok(
+    nextCfgSrc.includes("source: '/charity-poker/:state'") &&
+      nextCfgSrc.includes("destination: '/guides/charity-poker-by-state/:state'"),
+    'next.config.js must rewrite /charity-poker/:state -> /guides/charity-poker-by-state/:state'
+  );
+  assert.ok(
+    nextCfgSrc.includes("source: '/home-games/:city'") &&
+      nextCfgSrc.includes("destination: '/start/home-game?city=:city'"),
+    'next.config.js must rewrite /home-games/:city -> /start/home-game?city=:city'
+  );
+});
