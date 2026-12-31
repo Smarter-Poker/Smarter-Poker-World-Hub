@@ -29,7 +29,7 @@ them only to signed-in members.
 
 ## A search for another place found nothing
 
-"Show me poker series in Florida next month" returned nothing, with nine Florida
+"Show me poker series in Florida next month" returned nothing, with seven Florida
 January series published.
 
 **Why it broke.** The December 28 nearby-discovery change applied the selected
@@ -54,3 +54,11 @@ series name. A live check found this after the first fix was published.
 
 Pinned by `scripts/test_tournament_schedule_daemon.py` and
 `__tests__/poker-near-me-console-search.test.mjs`.
+
+## No area chosen was reported as nothing found
+
+A first-time visitor who had shared no location was told "No Venues Found" and
+"0 Tournaments", with 520 rooms in the directory. Lists are limited to an area on
+purpose, so with none chosen they are empty by rule, and the panels printed their
+no-match message. They now ask for an area or offer Browse By State. Pinned by
+`__tests__/pnm-no-area-is-not-no-results.law.test.mjs`.
