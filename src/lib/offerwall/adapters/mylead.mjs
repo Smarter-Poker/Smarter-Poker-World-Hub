@@ -371,14 +371,19 @@ async function fetchMyleadPayload(ctx) {
       },
       signal: controller.signal,
     });
-    if (!response?.ok) return null;
+    if (!response?.ok) {
+      ctx?.onIncomplete?.(`mylead_http_${Number(response?.status) || 0}`);
+      return null;
+    }
     const payload = await response.json().catch(() => null);
     if (!payload || typeof payload !== 'object' || payload.error || payload.success === false) {
+      ctx?.onIncomplete?.(payload ? 'mylead_refused' : 'mylead_unreadable');
       return null;
     }
     feedCache.set(requestUrl, { expires: now + FEED_CACHE_MS, payload });
     return payload;
   } catch {
+    ctx?.onIncomplete?.(controller.signal.aborted ? 'mylead_timeout' : 'mylead_unreachable');
     return null;
   } finally {
     clearTimeout(timer);
