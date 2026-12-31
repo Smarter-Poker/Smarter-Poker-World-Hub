@@ -5521,6 +5521,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           [data-sp-scroll-shell="docked"]:has(> [data-sp-signup-dock]) .venue-page .venue-mobile-sticky-bar {
             bottom: calc(var(--sp-footer-dock-height) + 72px);
           }
+          /* The footer slides away while reading; the bar takes its place
+             instead of floating over the page. */
+          body:has([data-global-bottom-nav][data-footer-hidden="true"]) [data-sp-scroll-shell="docked"]:not(:has(> [data-sp-signup-dock])) .venue-page .venue-mobile-sticky-bar {
+            bottom: 0;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+          }
         }
 
         /* Loading State */
