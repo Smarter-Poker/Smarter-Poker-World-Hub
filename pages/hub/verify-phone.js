@@ -46,7 +46,7 @@ import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
-import { CHIPS_LOBBY_PATH, TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
+import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
