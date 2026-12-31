@@ -1,0 +1,112 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//wp-events-plugin.com//7.10.2//EN
+TZID:America/Los_Angeles
+X-WR-TIMEZONE:America/Los_Angeles
+BEGIN:VTIMEZONE
+TZID:Fixture
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+DTSTART:20261101T070000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20261230T210000
+DTEND;TZID=America/Chicago:20261230T234500
+UID:1325@kirbysbeerstore.com
+SUMMARY:A Live Band // Another Band
+DESCRIPTION:Music.
+CATEGORIES:Live Music
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20261230T190000
+DTEND;TZID=America/Chicago:20261230T210000
+UID:288@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270113T190000
+DTEND;TZID=America/Chicago:20270113T210000
+UID:289@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270127T190000
+DTEND;TZID=America/Chicago:20270127T210000
+UID:290@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270210T190000
+DTEND;TZID=America/Chicago:20270210T210000
+UID:291@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270224T190000
+DTEND;TZID=America/Chicago:20270224T210000
+UID:292@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270310T190000
+DTEND;TZID=America/Chicago:20270310T210000
+UID:293@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270324T190000
+DTEND;TZID=America/Chicago:20270324T210000
+UID:294@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270407T190000
+DTEND;TZID=America/Chicago:20270407T210000
+UID:295@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270421T190000
+DTEND;TZID=America/Chicago:20270421T210000
+UID:296@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Chicago:20270505T190000
+DTEND;TZID=America/Chicago:20270505T210000
+UID:297@kirbysbeerstore.com
+SUMMARY:Poker Night
+DESCRIPTION:A tournament-style Texas Hold'em night every other Wednesday\, open to all. Points are tracked through
+ out the year.\nNo buy-in.
+CATEGORIES:Other Events
+END:VEVENT
+END:VCALENDAR

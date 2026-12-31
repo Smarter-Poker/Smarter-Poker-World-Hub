@@ -223,7 +223,7 @@ function Directory({ defaultState }) {
     refresh();
   }
   return <div className="grid min-w-0 gap-3 text-slate-200">
-    <p className="text-sm">Public Ads Only. Hosts Have Not Confirmed Schedules Or Seats. Search Separately By City And State.</p>
+    <p className="text-sm">Public Ads Only, Including Bar, League And Charity Nights Named As Such. Hosts Have Not Confirmed Schedules Or Seats. Search Separately By City And State.</p>
     <form className="grid min-w-0 gap-3" onSubmit={search}>
       <div className="pnm-lobby-pod__field-row">
         <LobbyPodField label="City" icon="search">
