@@ -3051,6 +3051,7 @@ export function projectCapturedLeadRow(row) {
     merged_into_lead_id: tc.mergedIntoLeadId ?? null,
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
+    is_autonomous_scraped: isAutonomousScraperCapturedRow(row),
     inbound_sms_replies: Array.isArray(tc.inboundSmsReplies) ? tc.inboundSmsReplies : [],
     inbound_email_replies: Array.isArray(tc.inboundEmailReplies) ? tc.inboundEmailReplies : [],
     outbound_followups: Array.isArray(tc.outboundFollowups) ? tc.outboundFollowups : [],
@@ -6220,4 +6221,97 @@ export function scorePreEventBuyingWindowPriority(startDateStr, referenceDate = 
   if (daysAhead >= 1 && daysAhead <= 13) return 2;
   if (daysAhead >= 61 && daysAhead <= 150) return 1;
   return 0;
+}
+
+/**
+ * Returns `true` when a `growth_captured_leads` row originated from the background
+ * autonomous web scraper rather than a human inbound funnel / SMS keyword / QR scan.
+ */
+export function isAutonomousScraperCapturedRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  if (String(row?.utm_source || '').trim().toLowerCase() === 'autonomous_scraper') {
+    return true;
+  }
+  const tc =
+    row?.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+      ? row.tool_config
+      : null;
+  if (!tc) return false;
+  return (
+    String(tc.utmSource || '').trim().toLowerCase() === 'autonomous_scraper' ||
+    String(tc.source || '').trim().toLowerCase() === 'autonomous_scraper'
+  );
+}
+
+export const OFFLINE_SMS_KEYWORD_VERTICALS = Object.freeze({
+  CLOCK: 'home_games',
+  HOME: 'home_games',
+  CHARITY: 'charities',
+  BAR: 'bar_leagues',
+  DEMO: 'poker_clubs',
+});
+
+const SMS_KEYWORD_NON_PARTNER_SECOND_WORDS = new Set([
+  'STOP',
+  'STOPALL',
+  'UNSUBSCRIBE',
+  'CANCEL',
+  'END',
+  'QUIT',
+  'OPTOUT',
+  'HELP',
+  'INFO',
+  'IS',
+  'WAS',
+  'NOT',
+  'BROKEN',
+  'PLEASE',
+  'THANKS',
+]);
+
+/**
+ * Parses standalone Offline-to-Online inbound SMS keywords (`CLOCK`, `HOME`,
+ * `CHARITY`, `BAR`, `DEMO`), case-insensitively, optionally followed by a
+ * 2-20 character alphanumeric partner/ambassador code (e.g. `CLOCK MIKE21` or `DEMO`).
+ * Leaves table codes (`HG-234567`), `STOP`, and multi-word conversational sentences untouched.
+ */
+export function parseOfflineToOnlineSmsKeyword(rawBody) {
+  const clean = String(rawBody ?? '').trim();
+  if (!clean) return null;
+  if (/\b[A-Z]{2,4}-[A-Z0-9]{4,16}\b/i.test(clean)) return null;
+
+  const stripped = clean.replace(/[.!?]+$/g, '').trim();
+  const match = /^(CLOCK|HOME|CHARITY|BAR|DEMO)(?:\s+([A-Za-z0-9]{2,20}))?$/i.exec(stripped);
+  if (!match) return null;
+
+  const keyword = match[1].toUpperCase();
+  const rawSecond = match[2] ? match[2].toUpperCase() : null;
+  if (rawSecond && SMS_KEYWORD_NON_PARTNER_SECOND_WORDS.has(rawSecond)) {
+    return null;
+  }
+  const vertical = OFFLINE_SMS_KEYWORD_VERTICALS[keyword] || 'home_games';
+  const provisionsClock = keyword !== 'DEMO';
+
+  return {
+    keyword,
+    partnerCode: rawSecond || null,
+    vertical,
+    utmSource: 'sms_keyword',
+    utmCampaign: keyword.toLowerCase(),
+    provisionsClock,
+  };
+}
+
+const SIX_CHAR_CLOCK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * Generates an unambiguous 6-character uppercase alphanumeric live clock code.
+ */
+export function generateSixCharLiveClockCode() {
+  const { bytes } = randomHexBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i += 1) {
+    out += SIX_CHAR_CLOCK_ALPHABET[bytes[i] % SIX_CHAR_CLOCK_ALPHABET.length];
+  }
+  return out;
 }

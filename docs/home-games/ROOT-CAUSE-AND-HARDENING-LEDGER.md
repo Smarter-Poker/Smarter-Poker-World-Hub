@@ -261,6 +261,7 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | "Requeue" could have sent an approved letter a second time. | Requeue puts a sent row back to queued, and the sender looked only at that state. | A row with a send date is never read, approved or written again. | The same test presses requeue. |
 | A reached daily limit reported that nobody was waiting for approval. | The early return left the count out, so the report saved null. | The count is returned on that path too. | The same test. |
 | Venue pages showed the day our row was last saved as the day the room was checked; 117 rooms had never been confirmed. | `last_verified_at || updated_at` treated any edit as a check. | `roomProof`: the room runs its page, a person checked it, or its schedule was read within 14 days; otherwise "Not Confirmed Yet. Call Before You Go." | `a-venue-says-how-we-know-it-is-open.law.test.mjs`. |
+| A second way to approve organizer email appeared the same afternoon: one click approved three emails each for up to 50 businesses, showed only their subjects, and the stored admin key could do it. Nobody had used it. | Two sessions built approval at once, and the lock checked what an approval says, not who may write one. | #5388 removes it. `decideLetters` is the only writer; it takes the owner's own sign-in and the words he read. | `an-approved-letter-goes-once-in-his-words.law.test.mjs` fails when any other file writes an approval. |
 
 ## Club Commander
 

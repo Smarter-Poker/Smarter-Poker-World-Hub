@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { LETTERS, LINK, decideLetters, listLetters, sendApprovedLetters, writeLetter } from '../src/lib/growth/outreachLetters.server.mjs';
 import { outreachAllowance, readOutreachAllowance } from '../src/lib/growth/growthEventLifecycle.server.mjs';
 import { outreachTokenFromRecipients } from '../src/lib/growth/outreachIdentity.mjs';
@@ -114,4 +115,12 @@ test('only a letter that fits can be approved, and only by the owner signed in a
 test('a reached daily limit no longer hides how many emails wait for him', () => {
   const life = readFileSync(new URL('../src/lib/growth/growthEventLifecycle.server.mjs', import.meta.url), 'utf8');
   const at = life.indexOf('dailyCapReached: true'); assert.match(life.slice(at, at + 300), /awaitingApprovalCount: draftsAwaitingApproval/);
+});
+
+test('there is one way to approve an email, and it is this one', () => {
+  // On 2026-12-31 a second one was added the same afternoon: one click, up to fifty
+  // businesses, three emails each, only the subjects shown, and the stored key could press it.
+  const root = new URL('..', import.meta.url).pathname;
+  const files = execFileSync('git', ['grep', '-lE', 'ownerApproval\\s*[:,]', '--', 'src', 'pages'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  assert.deepEqual(files, ['src/lib/growth/outreachLetters.server.mjs']);
 });
