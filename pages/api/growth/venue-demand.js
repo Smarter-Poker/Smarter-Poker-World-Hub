@@ -7,6 +7,7 @@
  * before claiming their room and activating Club Commander.
  */
 
+import crypto from 'node:crypto';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
@@ -19,6 +20,233 @@ import {
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import * as growthLifecycleMod from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+
+const DEMAND_OUTREACH_MILESTONES = new Set([5, 15, 30]);
+
+function mintOutreachTrackingToken() {
+  return `ao_${crypto.randomBytes(16).toString('hex')}`;
+}
+
+export async function maybePromoteVenueDemandOutreach(
+  adm,
+  {
+    venueId = null,
+    venueSlug = '',
+    venueName = '',
+    city = '',
+    state = null,
+    playerRequestCount = 0,
+    nowIso = new Date().toISOString(),
+  } = {}
+) {
+  if (!adm || typeof adm.from !== 'function' || Number(playerRequestCount) < 5) {
+    return { triggered: false, reason: 'below_threshold' };
+  }
+
+  let venue = null;
+  const numericVenueId =
+    venueId !== null && venueId !== undefined && /^\d+$/.test(String(venueId).trim())
+      ? Number(String(venueId).trim())
+      : null;
+
+  if (numericVenueId && numericVenueId > 0) {
+    try {
+      const { data: vById, error: vErr } = await adm
+        .from('poker_venues')
+        .select(
+          'id, name, slug, city, state, email, website, poker_tables, is_active, is_claimed, commander_enabled, is_suppressed'
+        )
+        .eq('id', numericVenueId)
+        .maybeSingle();
+      if (!vErr && vById) venue = vById;
+    } catch {
+      venue = null;
+    }
+  }
+
+  if (!venue && venueSlug) {
+    try {
+      const { data: vRows, error: vSlugErr } = await adm
+        .from('poker_venues')
+        .select(
+          'id, name, slug, city, state, email, website, poker_tables, is_active, is_claimed, commander_enabled, is_suppressed'
+        )
+        .eq('is_active', true)
+        .eq('slug', venueSlug)
+        .limit(1);
+      if (!vSlugErr && Array.isArray(vRows) && vRows[0]) venue = vRows[0];
+    } catch {
+      venue = null;
+    }
+  }
+
+  if (!venue || venue.id === 1996) {
+    return { triggered: false, reason: 'venue_not_found' };
+  }
+  if (venue.is_claimed === true || venue.commander_enabled === true || venue.is_suppressed === true) {
+    return { triggered: false, reason: 'already_claimed_or_suppressed' };
+  }
+
+  let existingQueueRow = null;
+  try {
+    const { data: qRows, error: qErr } = await adm
+      .from('growth_auto_outreach_queue')
+      .select(
+        'id, tracking_token, prospect_email, organization_name, source_type, outreach_status, metadata'
+      )
+      .eq('venue_id', venue.id)
+      .order('updated_at', { ascending: false })
+      .limit(1);
+    if (!qErr && Array.isArray(qRows) && qRows[0]) {
+      existingQueueRow = qRows[0];
+    }
+  } catch {
+    existingQueueRow = null;
+  }
+
+  const rawVenueEmail = String(venue.email || venue.contact_email || '').trim().toLowerCase();
+  const queueEmail = String(existingQueueRow?.prospect_email || '').trim().toLowerCase();
+  const resolvedEmail =
+    (rawVenueEmail && rawVenueEmail.includes('@') ? rawVenueEmail : '') ||
+    (queueEmail && queueEmail.includes('@') ? queueEmail : '');
+
+  if (!resolvedEmail && !existingQueueRow) {
+    return { triggered: false, reason: 'no_email_or_queue_row' };
+  }
+
+  if (resolvedEmail) {
+    try {
+      const { data: supRows, error: supErr } = await adm
+        .from('growth_suppressions')
+        .select('id')
+        .eq('normalized_value', resolvedEmail)
+        .limit(1);
+      if (!supErr && Array.isArray(supRows) && supRows.length > 0) {
+        return { triggered: false, reason: 'email_suppressed' };
+      }
+    } catch {
+      /* fail-soft */
+    }
+  }
+
+  const milestone = playerRequestCount >= 30 ? 30 : playerRequestCount >= 15 ? 15 : 5;
+  const crossedExactMilestone = DEMAND_OUTREACH_MILESTONES.has(Number(playerRequestCount));
+  const previewPath = `/preview/${encodeURIComponent(venue.slug || String(venue.id))}`;
+
+  if (existingQueueRow) {
+    const existingMeta =
+      existingQueueRow.metadata &&
+      typeof existingQueueRow.metadata === 'object' &&
+      !Array.isArray(existingQueueRow.metadata)
+        ? existingQueueRow.metadata
+        : {};
+    const statusLower = String(existingQueueRow.outreach_status || 'queued').toLowerCase();
+    const canPromoteTouch =
+      !['bounced', 'unsubscribed', 'converted'].includes(statusLower) &&
+      (statusLower === 'queued' || crossedExactMilestone);
+
+    try {
+      await adm
+        .from('growth_auto_outreach_queue')
+        .update({
+          source_type: 'player_demand_trigger',
+          ...(resolvedEmail && !existingQueueRow.prospect_email
+            ? { prospect_email: resolvedEmail }
+            : {}),
+          ...(canPromoteTouch && statusLower === 'queued' ? { next_touch_after: nowIso } : {}),
+          metadata: {
+            ...existingMeta,
+            player_request_count: playerRequestCount,
+            playerDemandCount: playerRequestCount,
+            demandMilestone: milestone,
+            lastDemandPromotedAt: nowIso,
+          },
+          updated_at: nowIso,
+        })
+        .eq('id', existingQueueRow.id)
+        .select('id');
+      return { triggered: true, mode: 'updated_existing_queue', venueId: venue.id };
+    } catch {
+      return { triggered: false, reason: 'queue_update_failed' };
+    }
+  }
+
+  // Try shared lifecycle enqueue helper first, then direct upsert on growth_auto_outreach_queue
+  if (typeof growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach === 'function') {
+    try {
+      const enq = await growthLifecycleMod.upsertScrapedLeadAndEnqueueOutreach(adm, {
+        sourceType: 'player_demand_trigger',
+        vertical: 'poker_clubs',
+        venueId: venue.id,
+        venueSlug: venue.slug || venueSlug || null,
+        organizationName: venue.name || venueName || 'Local Poker Room',
+        prospectName: venue.name || venueName || 'Local Poker Room',
+        email: resolvedEmail,
+        websiteUrl: venue.website || null,
+        sourceUrl: venue.website || null,
+        city: venue.city || city || null,
+        state: venue.state || state || null,
+        metadata: {
+          player_request_count: playerRequestCount,
+          playerDemandCount: playerRequestCount,
+          demandMilestone: milestone,
+        },
+        extraMetadata: {
+          extractionMethod: 'mailto',
+          player_request_count: playerRequestCount,
+          playerDemandCount: playerRequestCount,
+          demandMilestone: milestone,
+        },
+      });
+      if (enq && enq.ok !== false && (enq.queued || enq.queueId || enq.updated)) {
+        return { triggered: true, mode: 'lifecycle_enqueued', venueId: venue.id };
+      }
+    } catch {
+      /* fallback to direct queue upsert */
+    }
+  }
+
+  try {
+    const recipientDomain = resolvedEmail.split('@')[1]?.toLowerCase() || null;
+    await adm
+      .from('growth_auto_outreach_queue')
+      .upsert(
+        {
+          dedupe_key: `venue_demand:${venue.id}:${resolvedEmail}`,
+          tracking_token: mintOutreachTrackingToken(),
+          source_type: 'player_demand_trigger',
+          vertical: 'poker_clubs',
+          venue_id: venue.id,
+          organization_name: venue.name || venueName || 'Local Poker Room',
+          prospect_name: venue.name || venueName || 'Local Poker Room',
+          prospect_email: resolvedEmail,
+          recipient_domain: recipientDomain,
+          website_url: venue.website || null,
+          source_url: venue.website || null,
+          city: venue.city || city || null,
+          state: venue.state || state || null,
+          prebuilt_asset_url: previewPath,
+          demo_url: previewPath,
+          outreach_status: 'queued',
+          next_touch_after: nowIso,
+          metadata: {
+            player_request_count: playerRequestCount,
+            playerDemandCount: playerRequestCount,
+            demandMilestone: milestone,
+            venueSlug: venue.slug || venueSlug || null,
+            pokerTables: venue.poker_tables || null,
+          },
+          updated_at: nowIso,
+        },
+        { onConflict: 'dedupe_key' }
+      )
+      .select('id');
+    return { triggered: true, mode: 'direct_upserted_queue', venueId: venue.id };
+  } catch {
+    return { triggered: false, reason: 'direct_upsert_failed' };
+  }
+}
 
 const VALID_US_STATES = new Set([
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL',
@@ -220,6 +448,36 @@ export default async function handler(req, res) {
         }
       }
 
+      if (playerRequestCount >= 5 && !claimAlertReady) {
+        claimAlertReady = true;
+        try {
+          await adm
+            .from('growth_venue_demand')
+            .update({
+              claim_alert_ready: true,
+              last_requested_at: nowIso,
+            })
+            .eq('venue_key', venueKey)
+            .select('venue_key');
+        } catch {
+          /* non-blocking */
+        }
+      }
+
+      let demandOutreachTriggered = false;
+      if (playerRequestCount >= 5) {
+        const promoRes = await maybePromoteVenueDemandOutreach(adm, {
+          venueId: body.venueId ?? body.venue_id ?? null,
+          venueSlug: cleanVenueSlug,
+          venueName: cleanVenueName,
+          city: cleanCity,
+          state: cleanState,
+          playerRequestCount,
+          nowIso,
+        });
+        demandOutreachTriggered = Boolean(promoRes.triggered);
+      }
+
       let waitlistEnrolled = false;
       if (validatedContact) {
         const checkVals = [validatedContact.email, validatedContact.phoneE164].filter(Boolean);
@@ -316,6 +574,7 @@ export default async function handler(req, res) {
         state: cleanState,
         playerRequestCount,
         claimAlertReady,
+        demandOutreachTriggered,
         waitlistEnrolled,
         playOnlineUrl: DEMAND_PLAY_ONLINE_URL,
       });
@@ -353,6 +612,26 @@ export default async function handler(req, res) {
 
     const q = sanitizeSearchTerm(req.query.q);
     const city = sanitizeSearchTerm(req.query.city);
+    const singleVenueSlug = cleanDemandText(req.query.venueSlug, 120)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if (singleVenueSlug) {
+      const targetKey = `venue:${singleVenueSlug}`;
+      const { data: singleRows } = await adm
+        .from('growth_venue_demand')
+        .select('venue_key, player_request_count, claim_alert_ready')
+        .eq('venue_key', targetKey)
+        .limit(1);
+      const singleRow = Array.isArray(singleRows) ? singleRows[0] || null : null;
+      return res.status(200).json({
+        ok: true,
+        venueKey: targetKey,
+        playerRequestCount: Math.max(0, Number(singleRow?.player_request_count || 0)),
+        claimAlertReady: Boolean(singleRow?.claim_alert_ready),
+      });
+    }
 
     let query = adm
       .from('poker_venues')

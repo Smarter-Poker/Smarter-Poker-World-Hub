@@ -305,6 +305,7 @@ async function growthEventRemindersHandler(req, res) {
     const autoTouch3SentCount = Number(outreachSummary?.touch3SentCount || 0);
     const demoFollowupSentCount = Number(outreachSummary?.demoFollowupSentCount || 0);
     const clickedFollowupSentCount = Number(outreachSummary?.clickedFollowupSentCount || 0);
+    const resurrection60dSentCount = Number(outreachSummary?.resurrection60dSentCount || 0);
     const dormantReactivationsSent = Number(summary.dormantReactivationsSent || 0);
     const microScrapeScannedCount = Number(microScrapeSummary?.totalScanned || 0);
     const microScrapeEmailsExtracted = Number(microScrapeSummary?.totalEmailsExtracted || 0);
@@ -339,6 +340,9 @@ async function growthEventRemindersHandler(req, res) {
           autoTouch3SentCount,
           demoFollowupSentCount,
           clickedFollowupSentCount,
+          resurrection60dSentCount,
+          activationAutopilot: summary.activationAutopilot || null,
+          scheduledDigestCheck: summary.scheduledDigestCheck || null,
           microScrapeScannedCount,
           microScrapeEmailsExtracted,
           microScrapeQueuedCount,
@@ -357,6 +361,7 @@ async function growthEventRemindersHandler(req, res) {
       autoTouch3SentCount,
       demoFollowupSentCount,
       clickedFollowupSentCount,
+      resurrection60dSentCount,
       microScrapeScannedCount,
       microScrapeEmailsExtracted,
       microScrapeQueuedCount,
@@ -558,6 +563,8 @@ async function growthMorningPlaybookHandler(req, res) {
           unifiedB2BTotalCount: Number(summary.unifiedB2BPipeline?.totalCount || 0),
           socialDraftsCount: Number(summary.socialDraftsCount || 0),
           charityRenewalsCount: Number(summary.charityRenewalsCount || 0),
+          watchdogHealthy: summary.watchdog ? Boolean(summary.watchdog.healthy) : true,
+          watchdogAnomaliesCount: Number(summary.watchdog?.anomalies?.length || 0),
         },
       });
     }
@@ -1314,6 +1321,64 @@ async function jaqkDemoHeartbeatHandler(req, res) {
   }
 }
 
+async function growthWatchdogHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const startedMs = Date.now();
+  try {
+    const dryRun = req.query?.dry === '1';
+    const scorecard = req.query?.scorecard === '1';
+    const runWatchdog = growthLifecycle.runGrowthPipelineWatchdog;
+    if (typeof runWatchdog !== 'function') {
+      return res.status(503).json({ success: false, error: 'Growth Pipeline Watchdog Unavailable' });
+    }
+    const summary = await runWatchdog(supabase, {
+      dryRun,
+      scorecard,
+      skipDnsNetworkCheck: dryRun,
+    });
+    const durationMs = Math.max(0, Date.now() - startedMs);
+    const recordedAt = new Date().toISOString();
+    if (!dryRun) {
+      await recordGrowthCronModeTelemetry('growth-pipeline-watchdog', {
+        status: summary?.ok ? 'success' : 'error',
+        durationMs,
+        errorMessage: summary?.ok ? null : summary?.error || 'growth_watchdog_failed',
+        metadata: {
+          mode: 'growth-watchdog',
+          dryRun,
+          scorecard,
+          recordedAt,
+          durationMs,
+          healthy: Boolean(summary?.healthy),
+          queuedCount: Number(summary?.queuedCount || 0),
+          sentLast18h: Number(summary?.sentLast18h || 0),
+          anomaliesCount: Number(summary?.anomalies?.length || 0),
+          ownerAlertSent: Boolean(summary?.ownerAlertSent),
+          scorecardDelivered: Boolean(summary?.scorecardDelivered),
+        },
+      });
+    }
+    return res.status(summary?.ok ? 200 : 500).json({
+      success: Boolean(summary?.ok),
+      mode: 'growth-watchdog',
+      ...summary,
+    });
+  } catch (err) {
+    console.error('[growth-pipeline-watchdog]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
@@ -1324,6 +1389,7 @@ const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterH
 const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
 const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
 const jaqkDemoHeartbeat = withCronHealth('jaqk-demo-heartbeat', jaqkDemoHeartbeatHandler);
+const growthWatchdog = withCronHealth('growth-pipeline-watchdog', growthWatchdogHandler);
 
 export default function reminders(req, res) {
   if (typeof res?.setHeader === 'function') {
@@ -1335,5 +1401,6 @@ export default function reminders(req, res) {
   if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
   if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
   if (req.query?.mode === 'jaqk-demo-heartbeat') return jaqkDemoHeartbeat(req, res);
+  if (req.query?.mode === 'growth-watchdog') return growthWatchdog(req, res);
   return liveReminders(req, res);
 }

@@ -98,6 +98,19 @@ export default function PokerRoomRoiCalculatorClient() {
   const [ownerProposalError, setOwnerProposalError] = useState('');
   const [ownerProposalSentEmail, setOwnerProposalSentEmail] = useState('');
 
+  const [whisperOpen, setWhisperOpen] = useState(false);
+  const [whisperPhone, setWhisperPhone] = useState('');
+  const [whisperBusy, setWhisperBusy] = useState(false);
+  const [whisperError, setWhisperError] = useState('');
+  const [whisperDone, setWhisperDone] = useState(null);
+
+  const [setupCallOpen, setSetupCallOpen] = useState(false);
+  const [setupCallSlot, setSetupCallSlot] = useState('Tomorrow 10:00 AM CT');
+  const [setupCallContact, setSetupCallContact] = useState('');
+  const [setupCallBusy, setSetupCallBusy] = useState(false);
+  const [setupCallError, setSetupCallError] = useState('');
+  const [setupCallDone, setSetupCallDone] = useState('');
+
   const [tables, setTables] = useState(14);
   const [dailyTournaments, setDailyTournaments] = useState(2);
   const [legacyPerTableFee, setLegacyPerTableFee] = useState(85);
@@ -318,9 +331,12 @@ export default function PokerRoomRoiCalculatorClient() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return undefined;
     const activeOutreach = cleanOutreach || readJaqkOutreachCookie();
-    if (!activeOutreach && !cleanOrg) return undefined;
+    const candidateEmail = EMAIL_BASIC_RE.test(ownerProposalEmail.trim())
+      ? ownerProposalEmail.trim().toLowerCase()
+      : '';
+    if (!activeOutreach && !cleanOrg && !candidateEmail) return undefined;
 
-    const dedupKey = `${tables}:${legacyPerTableFee}:${dailyTournaments}`;
+    const dedupKey = `${tables}:${legacyPerTableFee}:${dailyTournaments}:${candidateEmail}`;
     if (lastRecordedRoiKeyRef.current === dedupKey) return undefined;
 
     if (roiTelemetryTimerRef.current) {
@@ -335,6 +351,7 @@ export default function PokerRoomRoiCalculatorClient() {
         body: JSON.stringify({
           action: 'record_roi_calculation',
           outreachToken: activeOutreach || undefined,
+          email: candidateEmail || undefined,
           organizationName: cleanOrg || undefined,
           city: cleanCity || undefined,
           state: cleanState || undefined,
@@ -357,11 +374,92 @@ export default function PokerRoomRoiCalculatorClient() {
     cleanOrg,
     cleanCity,
     cleanState,
+    ownerProposalEmail,
     tables,
     legacyPerTableFee,
     dailyTournaments,
     metrics.annualSavings,
   ]);
+
+  const handleRequestWhisperCallback = async (e) => {
+    e.preventDefault();
+    if (whisperBusy) return;
+    const rawPhone = sanitizeTextParam(whisperPhone, 32);
+    if (!rawPhone) {
+      setWhisperError('Enter A 10-Digit US Or Mobile Number For 60-Second Callback.');
+      return;
+    }
+    setWhisperBusy(true);
+    setWhisperError('');
+    const activeOutreach = cleanOutreach || readJaqkOutreachCookie();
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_whisper_callback',
+          phone: rawPhone,
+          organizationName: cleanOrg || 'Prospective Poker Room',
+          city: cleanCity || undefined,
+          state: cleanState || undefined,
+          tables,
+          modeledAnnualSavingsDollars: metrics.annualSavings,
+          outreachToken: activeOutreach || undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setWhisperError(body?.error || 'Could Not Queue Setup Callback. Check Phone Number.');
+        return;
+      }
+      setWhisperDone({ bridgeInitiated: Boolean(body.bridgeInitiated), phone: rawPhone });
+    } catch {
+      setWhisperError('Network Error Requesting 60-Second Callback.');
+    } finally {
+      setWhisperBusy(false);
+    }
+  };
+
+  const handleBookSetupCall = async (e) => {
+    e.preventDefault();
+    if (setupCallBusy) return;
+    const rawContact = sanitizeTextParam(setupCallContact || ownerProposalEmail, 160);
+    if (!rawContact) {
+      setSetupCallError('Enter Work Email Or Mobile Phone To Confirm Your 10-Min Setup Call.');
+      return;
+    }
+    const isEm = rawContact.includes('@');
+    setSetupCallBusy(true);
+    setSetupCallError('');
+    const activeOutreach = cleanOutreach || readJaqkOutreachCookie();
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'book_setup_call',
+          organizationName: cleanOrg || 'Prospective Poker Room',
+          email: isEm ? rawContact : undefined,
+          phone: !isEm ? rawContact : undefined,
+          preferredSlot: setupCallSlot,
+          city: cleanCity || undefined,
+          state: cleanState || undefined,
+          tables,
+          outreachToken: activeOutreach || undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.ok === false) {
+        setSetupCallError(body?.error || 'Could Not Book 10-Min Setup Call. Check Contact.');
+        return;
+      }
+      setSetupCallDone(body.preferredSlot || setupCallSlot);
+    } catch {
+      setSetupCallError('Network Error Booking 10-Min Setup Call.');
+    } finally {
+      setSetupCallBusy(false);
+    }
+  };
 
   const handleSendOwnerProposal = async (e) => {
     e.preventDefault();
@@ -1045,6 +1143,192 @@ export default function PokerRoomRoiCalculatorClient() {
                     </div>
                   ) : null}
                 </form>
+              ) : null}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '8px' }}>
+                <button
+                  type="button"
+                  data-testid="roi-book-setup-call-btn"
+                  onClick={() => {
+                    setSetupCallOpen((prev) => !prev);
+                    setWhisperOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '46px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid #38bdf8',
+                    background: setupCallOpen ? '#1d4ed8' : '#0c192e',
+                    color: '#f8fafc',
+                    fontWeight: 800,
+                    fontSize: '13.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Book 10-Min Setup Call
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="roi-call-me-60s-btn"
+                  onClick={() => {
+                    setWhisperOpen((prev) => !prev);
+                    setSetupCallOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '46px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid #10b981',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    color: '#34d399',
+                    fontWeight: 900,
+                    fontSize: '13.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Call Me In 60 Seconds
+                </button>
+              </div>
+
+              {whisperOpen ? (
+                whisperDone ? (
+                  <div
+                    role="status"
+                    data-testid="roi-whisper-confirmed"
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1px solid #10b981',
+                      color: '#34d399',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {whisperDone.bridgeInitiated
+                      ? `Dialing Setup Specialist Bridge To ${whisperDone.phone} Now!`
+                      : `Priority Setup Callback Queued For ${whisperDone.phone}!`}
+                  </div>
+                ) : (
+                  <form
+                    data-testid="roi-whisper-form"
+                    onSubmit={handleRequestWhisperCallback}
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      borderRadius: '12px',
+                      padding: '12px',
+                      display: 'grid',
+                      gap: '8px',
+                    }}
+                  >
+                    <input
+                      type="tel"
+                      required
+                      value={whisperPhone}
+                      onChange={(e) => setWhisperPhone(e.target.value)}
+                      placeholder="Direct Mobile Phone (10-Digit US)"
+                      aria-label="Direct Mobile Phone For 60-Second Callback"
+                      style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#081121', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={whisperBusy}
+                      style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', cursor: whisperBusy ? 'wait' : 'pointer' }}
+                    >
+                      {whisperBusy ? 'Connecting Specialist...' : 'Call Me In 60 Seconds'}
+                    </button>
+                    {whisperError ? (
+                      <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                        {whisperError}
+                      </div>
+                    ) : null}
+                  </form>
+                )
+              ) : null}
+
+              {setupCallOpen ? (
+                setupCallDone ? (
+                  <div
+                    role="status"
+                    data-testid="roi-setup-call-confirmed"
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1px solid #10b981',
+                      color: '#34d399',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {`10-Min Setup Call Confirmed For ${setupCallDone}!`}
+                  </div>
+                ) : (
+                  <form
+                    data-testid="roi-setup-call-form"
+                    onSubmit={handleBookSetupCall}
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(56, 189, 248, 0.42)',
+                      borderRadius: '12px',
+                      padding: '12px',
+                      display: 'grid',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {['Today 3:00 PM CT', 'Tomorrow 10:00 AM CT', 'Tomorrow 2:00 PM CT'].map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setSetupCallSlot(slot)}
+                          style={{
+                            minHeight: '36px',
+                            padding: '0 10px',
+                            borderRadius: '8px',
+                            border: setupCallSlot === slot ? '1.5px solid #38bdf8' : '1px solid rgba(148,184,224,0.28)',
+                            background: setupCallSlot === slot ? '#1d4ed8' : '#081121',
+                            color: '#f8fafc',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {slot}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={setupCallContact}
+                      onChange={(e) => setSetupCallContact(e.target.value)}
+                      placeholder="Work Email Or Mobile Phone"
+                      aria-label="Work Email Or Mobile Phone For Setup Call"
+                      style={{ minHeight: '44px', borderRadius: '10px', border: '1px solid rgba(148,184,224,0.32)', background: '#081121', color: '#f8fafc', padding: '0 12px', fontSize: '15px' }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={setupCallBusy}
+                      style={{ minHeight: '44px', borderRadius: '10px', border: 'none', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '13.5px', cursor: setupCallBusy ? 'wait' : 'pointer' }}
+                    >
+                      {setupCallBusy ? 'Booking Setup Call...' : 'Confirm 10-Min Setup Call'}
+                    </button>
+                    {setupCallError ? (
+                      <div role="alert" style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>
+                        {setupCallError}
+                      </div>
+                    ) : null}
+                  </form>
+                )
               ) : null}
 
               <Link
