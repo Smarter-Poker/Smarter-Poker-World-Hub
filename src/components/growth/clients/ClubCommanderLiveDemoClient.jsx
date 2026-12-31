@@ -1182,7 +1182,7 @@ export default function ClubCommanderLiveDemoClient({
           </div>
 
           <a
-            href="https://smarter.poker/commander/login"
+            href="https://commander.smarter.poker/commander/login?manual=1"
             style={{
               display: 'inline-flex',
               alignItems: 'center',

@@ -435,7 +435,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
               Claim Your Poker Room Free
             </Link>
             <a
-              href="/commander/demo"
+              href="https://commander.smarter.poker/commander/demo"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -627,7 +627,7 @@ export default function ClubCommanderDemoPage({ initialTelemetry = null, preview
         <NextStepSessionChain
           heading="Ready To Launch Club Commander In Your Room?"
           steps={[
-            { href: '/commander/demo', label: 'Launch Club JAQK Live Console' },
+            { href: 'https://commander.smarter.poker/commander/demo', label: 'Launch Club JAQK Live Console' },
             { href: '/club-commander/vs-bravo-poker-live', label: 'Compare Vs. Bravo Poker Live' },
             { href: '/club-commander/home-game-and-league-software', label: 'Home Game & League Software' },
             { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room Free' },
