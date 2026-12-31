@@ -669,6 +669,24 @@ export function inferVerticalFromTableCode(rawCode, fallback = 'home_games') {
   return ALLOWED_VERTICALS.includes(fallback) ? fallback : 'home_games';
 }
 
+/** Problem gambling helplines. Casino pages print them in the footer. */
+const GAMBLING_HELPLINES = new Set([
+  '8005224700', '8004262537', '8006973738', '8882364848', '8778467369',
+  '8002387633', '8002707117', '8777707867', '8003275050', '8009948448', '8005899966',
+]);
+
+/**
+ * The first number that belongs to the business. On 2026-12-31 a Dayton club was
+ * listed with the National Problem Gambling Helpline as its phone.
+ */
+export function firstBusinessPhone(rawPhones) {
+  for (const raw of rawPhones || []) {
+    const phone = normalizePhoneE164(raw);
+    if (phone && !GAMBLING_HELPLINES.has(phone.replace(/\D/g, '').slice(-10))) return phone;
+  }
+  return null;
+}
+
 export function normalizePhoneE164(rawPhone) {
   const raw = String(rawPhone || '').trim();
   if (!raw) return null;

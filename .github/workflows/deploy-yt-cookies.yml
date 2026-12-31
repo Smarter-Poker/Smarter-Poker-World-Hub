@@ -42,18 +42,20 @@ jobs:
           echo "$B64" | base64 -d > /tmp/cookie-deploy/cookies.txt
           echo "size=$(wc -c < /tmp/cookie-deploy/cookies.txt)" >> $GITHUB_OUTPUT
           echo "lines=$(wc -l < /tmp/cookie-deploy/cookies.txt)" >> $GITHUB_OUTPUT
-          echo "yt_entries=$(grep -c '\.youtube\.com' /tmp/cookie-deploy/cookies.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "has_login_info=$(grep -cw LOGIN_INFO /tmp/cookie-deploy/cookies.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "has_sapisid=$(grep -cw SAPISID /tmp/cookie-deploy/cookies.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "has_hsid=$(grep -cw HSID /tmp/cookie-deploy/cookies.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "yt_entries=$(grep -c '\.youtube\.com' /tmp/cookie-deploy/cookies.txt || true)" >> $GITHUB_OUTPUT
+          echo "has_login_info=$(grep -cw LOGIN_INFO /tmp/cookie-deploy/cookies.txt || true)" >> $GITHUB_OUTPUT
+          echo "has_sapisid=$(grep -cw SAPISID /tmp/cookie-deploy/cookies.txt || true)" >> $GITHUB_OUTPUT
+          echo "has_hsid=$(grep -cw HSID /tmp/cookie-deploy/cookies.txt || true)" >> $GITHUB_OUTPUT
           # Sanity check — first non-comment line must be Netscape format
           head -3 /tmp/cookie-deploy/cookies.txt | head -1
-          # Refuse if obviously malformed
-          if [ "$(grep -c '\.youtube\.com' /tmp/cookie-deploy/cookies.txt || echo 0)" -lt 5 ]; then
+          # Refuse if obviously malformed. `|| true`, never `|| echo 0`: grep -c
+          # already prints 0 when it finds nothing, and "0 0" is not a number, so
+          # both refusals were skipped for exactly the file they exist to refuse.
+          if [ "$(grep -c '\.youtube\.com' /tmp/cookie-deploy/cookies.txt || true)" -lt 5 ]; then
             echo "::error::cookies file has fewer than 5 youtube.com entries — refusing to deploy"
             exit 1
           fi
-          if [ "$(grep -cw LOGIN_INFO /tmp/cookie-deploy/cookies.txt || echo 0)" -lt 1 ]; then
+          if [ "$(grep -cw LOGIN_INFO /tmp/cookie-deploy/cookies.txt || true)" -lt 1 ]; then
             echo "::error::cookies file missing LOGIN_INFO — Safari export? — refusing to deploy"
             exit 1
           fi
@@ -85,6 +87,9 @@ jobs:
             echo "has LOGIN_INFO: $(sudo grep -cw LOGIN_INFO /opt/smarter-poker/yt-transcode-worker/cookies.txt)"
           '
 
+      # The probe is the last remote command, so its exit status is the step's. It
+      # ended in `| tail -10 || true`, which passed cookies YouTube had refused;
+      # refresh-yt-cookies.yml dropped the same words after the 2026-05-06 incident.
       - name: yt-dlp probe (verify auth on the box)
         if: ${{ inputs.run_yt_dlp_test }}
         env:
@@ -97,7 +102,7 @@ jobs:
             yt-dlp --cookies /opt/smarter-poker/yt-transcode-worker/cookies.txt \
                    --skip-download \
                    --print "%(title)s | %(uploader)s | %(duration)s" \
-                   "https://www.youtube.com/watch?v=jNQXAC9IVRw" 2>&1 | tail -10 || true
+                   "https://www.youtube.com/watch?v=jNQXAC9IVRw"
           '
 
       - name: Restart worker + tail logs

@@ -27,7 +27,10 @@ function sendingRow(s) {
   if (!s) return [];
   return [s.cap > 0
     ? ['Organizer Email', 'On', `${int(s.sent)} sent in the last 24 hours, limit ${int(s.cap)}`, false]
-    : ['Organizer Email', 'Stopped', 'The bounce guard is holding every invitation', true]];
+    : ['Organizer Email', 'Stopped', 'The bounce guard is holding every invitation', true],
+  ...(s.replies ? [s.replies === 'broken'
+    ? ['Organizer Replies', 'Not Arriving', 'The daily test email did not come back', true]
+    : ['Organizer Replies', 'Arriving', 'Tested every day with an email to ourselves', false]] : [])];
 }
 
 /** Hosts for the digest day, with the seven days that end on it. Absent when the figures could not be read; the card above says so. */

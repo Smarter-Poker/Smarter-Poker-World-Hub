@@ -58,6 +58,7 @@ export default function PrintableTableTentPage({
   const [guestWifiSsid, setGuestWifiSsid] = useState('');
   const [guestWifiPassword, setGuestWifiPassword] = useState('');
   const [houseRuleNote, setHouseRuleNote] = useState('');
+  const [copiedHostReferral, setCopiedHostReferral] = useState(false);
 
   const rawCode =
     typeof router.query.code === 'string' && router.query.code.trim()
@@ -1262,6 +1263,139 @@ export default function PrintableTableTentPage({
             })}
           </div>
           )}
+
+          <section
+            aria-label="Host-Get-Host Referral Ladder And Rainout Online Bridge"
+            data-testid="tent-host-referral-and-rainout-bridge"
+            className="no-print"
+            style={{
+              marginTop: '24px',
+              background: '#081526',
+              border: '1.5px solid rgba(56, 189, 248, 0.42)',
+              borderRadius: '16px',
+              padding: '20px',
+              display: 'grid',
+              gap: '14px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                Host-Get-Host Referral Ladder &amp; Mid-Week Online Backup
+              </div>
+              <h2 style={{ margin: '4px 0 4px', fontSize: '19px', fontWeight: 900, color: '#f8fafc' }}>
+                Unlock Pro Host Table Perks Or Move Tonight's Game Online
+              </h2>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                Share Your Personal Host Referral Link To Unlock Club-Branded TV Headers (1 Referral), Multi-Table Balanced Draws (3 Referrals), And VIP Club Perks (5 Referrals).
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+                gap: '8px',
+              }}
+            >
+              {[
+                { tier: '1 Referral', perk: 'Club-Branded 4K TV Clock Header' },
+                { tier: '3 Referrals', perk: 'Multi-Table Balanced Seat Draw' },
+                { tier: '5 Referrals', perk: 'Pro Host VIP Club Arena Suite' },
+              ].map((item) => (
+                <div
+                  key={item.tier}
+                  style={{
+                    background: '#060d1a',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399' }}>{item.tier}</div>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#f8fafc', marginTop: '2px' }}>
+                    {item.perk}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <button
+                type="button"
+                data-testid="tent-copy-host-referral-btn"
+                onClick={async () => {
+                  const refUrl = `https://smarter.poker/start/home-game?ref=${encodeURIComponent(activeCode)}`;
+                  try {
+                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(refUrl);
+                    }
+                    setCopiedHostReferral(true);
+                    if (typeof window !== 'undefined') {
+                      window.setTimeout(() => setCopiedHostReferral(false), 2400);
+                    }
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid #38bdf8',
+                  background: copiedHostReferral ? '#10b981' : '#1d4ed8',
+                  color: copiedHostReferral ? '#060d1a' : '#f8fafc',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {copiedHostReferral
+                  ? 'Copied Host Referral Link!'
+                  : `Copy Host Referral Link (?ref=${activeCode})`}
+              </button>
+
+              <a
+                href={`/hub/club-arena/?rescue=1&auto=1&table=${encodeURIComponent(activeCode)}`}
+                data-testid="tent-rainout-online-bridge-link"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  textDecoration: 'none',
+                }}
+              >
+                Move Tonight's Game Online (Rainout / Mid-Week Table)
+              </a>
+
+              <button
+                type="button"
+                data-testid="tent-quick-print-qr-btn"
+                onClick={() => {
+                  if (typeof window !== 'undefined') window.print();
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(148, 184, 224, 0.35)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Print QR Table Tent
+              </button>
+            </div>
+          </section>
 
           <footer
             className="no-print"

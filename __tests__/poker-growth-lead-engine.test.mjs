@@ -5192,22 +5192,35 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   const throttledCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
       touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4%
+      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4% -> throttled
     })),
     90
   );
   assert.equal(throttledCircuit.state, 'throttled');
   assert.equal(throttledCircuit.effectiveDailyCap, 45);
 
+  const freshBounceIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const pausedCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
-      touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%
+      touch1_sent_at: freshBounceIso,
+      updated_at: freshBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8% >= 5% -> paused_high_bounce (reopened after 12h via outreachTrialCap)
     })),
     90
   );
   assert.equal(pausedCircuit.state, 'paused_high_bounce');
   assert.equal(pausedCircuit.effectiveDailyCap, 0);
+
+  const agedBounceIso = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+  const reopenedCap = lifecycle.outreachTrialCap(
+    Array.from({ length: 25 }, (_, i) => ({
+      touch1_sent_at: agedBounceIso,
+      updated_at: agedBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent',
+    })),
+    Date.now()
+  );
+  assert.equal(reopenedCap, lifecycle.OUTREACH_TRIAL_DAILY_CAP);
 
   const banditHistory = [
     ...Array.from({ length: 12 }, () => ({ subject_variant: 'a', human_click_count: 0, outreach_status: 'touch1_sent' })),

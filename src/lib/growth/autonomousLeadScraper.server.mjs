@@ -48,6 +48,7 @@ import {
   isNonPokerHarvestNoise,
   isSyntheticOrInternalLeadContact,
   normalizeHandle,
+  firstBusinessPhone,
   normalizePhoneE164,
   normalizeUsStateCode,
   resolveCommercialOrCharityVertical,
@@ -154,18 +155,36 @@ const BLOCKED_CRAWL_HOST_SUFFIXES = Object.freeze([
  *  - When a harvested post lives on a news/aggregator host, we extract outbound
  *    links pointing to the actual charity, bar league, club, or vendor website.
  */
+export const SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS = Object.freeze([
+  'actionnetwork.com',
+  'oddsshark.com',
+  'vegasinsider.com',
+  'covers.com',
+  'draftkings.com',
+  'fanduel.com',
+  'betmgm.com',
+  'espn.com',
+  'cbssports.com',
+  'bleacherreport.com',
+  'sbnation.com',
+  'theathletic.com',
+  'rotowire.com',
+  'fantasypros.com',
+  'gambling.com',
+  'usbets.com',
+  'legalsportsreport.com',
+]);
+
 export const SPORTS_AND_ENTERTAINMENT_PORTAL_DOMAINS = Object.freeze([
   'nhl.com',
   'nba.com',
   'nfl.com',
   'mlb.com',
   'mls.com',
-  'espn.com',
-  'cbssports.com',
-  'bleacherreport.com',
   'ticketmaster.com',
   'stubhub.com',
   'seatgeek.com',
+  ...SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS,
 ]);
 
 const SCRAPER_MEGA_COMPETITOR_DOMAINS = Object.freeze([
@@ -389,6 +408,78 @@ const KNOWN_LIVE_PERSONAL_MX_DOMAINS = new Set([
   'proton.me',
   'protonmail.com',
 ]);
+
+export const BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS = Object.freeze([
+  'hr',
+  'humanresources',
+  'human-resources',
+  'careers',
+  'jobs',
+  'recruiting',
+  'recruitment',
+  'talent',
+  'mediarelations',
+  'media-relations',
+  'press',
+  'publicrelations',
+  'pr',
+  'webaccess',
+  'accessibility',
+  'ada',
+  'boxoffice',
+  'tickets',
+  'ticketing',
+  'legal',
+  'privacy',
+  'dmca',
+  'copyright',
+  'billing',
+  'ap',
+  'ar',
+  'payroll',
+  'accounting',
+  'compliance',
+  'abuse',
+  'security',
+  'postmaster',
+  'webmaster',
+  'hostmaster',
+  'noreply',
+  'no-reply',
+  'donotreply',
+  'do-not-reply',
+  'mailer-daemon',
+]);
+
+const BLOCKED_DEPARTMENT_LOCAL_EXACT_SET = new Set(
+  BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS.map((p) => p.toLowerCase())
+);
+const BLOCKED_DEPARTMENT_LOCAL_COMPACT_SET = new Set(
+  BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS.map((p) => p.toLowerCase().replace(/[^a-z0-9]/g, ''))
+);
+
+export function isBlockedDepartmentEmailLocalPart(rawLocal) {
+  const local = String(rawLocal || '')
+    .trim()
+    .toLowerCase()
+    .split('+')[0];
+  if (!local) return false;
+  if (BLOCKED_DEPARTMENT_LOCAL_EXACT_SET.has(local)) return true;
+  const compact = local.replace(/[-_.]/g, '');
+  if (BLOCKED_DEPARTMENT_LOCAL_COMPACT_SET.has(compact)) return true;
+  const firstToken = local.split(/[._-]/)[0] || '';
+  if (firstToken && BLOCKED_DEPARTMENT_LOCAL_EXACT_SET.has(firstToken)) return true;
+  for (const prefix of BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS) {
+    if (
+      local.startsWith(`${prefix}.`) ||
+      local.startsWith(`${prefix}_`) ||
+      local.startsWith(`${prefix}-`)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const BLOCKED_EMAIL_LOCAL_PREFIX_RE =
   /^(?:no[-_.]?reply|donotreply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounce[s]?|abuse|dmca|privacy|legal|copyright|compliance|security|fraud|phishing|spam|webmaster|hostmaster|root|sysadmin|devops|noreply[-_.]|editor[s]?(?:$|[-_.])|editorial(?:$|[-_.])|newsroom(?:$|[-_.])|newstips(?:$|[-_.])|tips(?:$|[-_.])|letters(?:$|[-_.])|corrections(?:$|[-_.])|advertising(?:$|[-_.])|adops(?:$|[-_.])|classifieds(?:$|[-_.])|subscriptions?(?:$|[-_.])|circulation(?:$|[-_.])|obituaries(?:$|[-_.])|reporter(?:$|[-_.])|journalist(?:$|[-_.])|pressrelease(?:$|[-_.])|syndication(?:$|[-_.])|(?:hr|human[-_.]?resources|careers?|jobs|recruit(?:ing|ment|er)?|employment|media[-_.]?relations|web[-_.]?access|accessibility)(?:$|[-_.]))/i;
@@ -783,9 +874,16 @@ function isPenalizedMarketingOrPrEmail(email) {
   return LOW_PRIORITY_PR_MARKETING_PREFIXES.some((prefix) => matchesLocalPrefix(local, prefix));
 }
 
+export function isBlockedSportsMediaOrAffiliateDomain(rawVal) {
+  const host = extractCleanHostnameForCheck(rawVal);
+  if (!host || !host.includes('.')) return false;
+  return hostMatchesDomainList(host, SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS);
+}
+
 /**
  * Strictly validates whether a scraped email is a genuine, contactable business
  * or organizer email (never an image filename, noreply address, news reporter,
+ * non-decision-maker department inbox, sports-betting media / gambling affiliate,
  * external PR/ad agency, website builder/template placeholder, or synthetic contact).
  */
 export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', sourceMethod = 'body' } = {}) {
@@ -812,8 +910,14 @@ export function isEligibleScrapedOutreachEmail(rawEmail, { pageHost = '', source
     return false;
   }
   if (ASSET_EXTENSION_RE.test(local)) return false;
-  if (BLOCKED_EMAIL_LOCAL_PREFIX_RE.test(local)) return false;
+  if (BLOCKED_EMAIL_LOCAL_PREFIX_RE.test(local) || isBlockedDepartmentEmailLocalPart(local)) {
+    return false;
+  }
   if (/^[0-9a-f]{24,}$/.test(local) || /^\d{7,}$/.test(local)) return false;
+
+  if (hostMatchesDomainList(domain, SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS)) {
+    return false;
+  }
 
   // Reject external PR / ad agency domains unless the scraped page itself shares the same registrable root domain
   if (hostMatchesDomainList(domain, EXTERNAL_PR_AND_AD_AGENCY_DOMAINS)) {
@@ -874,6 +978,34 @@ function cacheMxResult(domain, result, currentMs = Date.now()) {
   return result;
 }
 
+export const PARKED_OR_SINKHOLE_MX_PATTERNS = Object.freeze([
+  'sedoparking',
+  'bodis',
+  'parkingcrew',
+  'above.com',
+  'parklogic',
+  'localhost',
+  '0.0.0.0',
+  '.invalid',
+]);
+
+export function isParkedOrSinkholeMxExchange(rawExchange) {
+  const ex = String(rawExchange || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.+$/, '');
+  if (!ex || ex === '.' || ex === '0.0.0.0' || ex === '127.0.0.1' || ex === '::1') return true;
+  if (ex === 'localhost' || ex.endsWith('.localhost')) return true;
+  if (ex === 'invalid' || ex.endsWith('.invalid')) return true;
+  if (ex === 'above.com' || ex.endsWith('.above.com')) return true;
+  if (
+    /(?:^|\.)(?:sedoparking|bodis|parkingcrew|parklogic)(?:\.|$)/i.test(ex)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function toDbMxCacheReason(jsReason, valid) {
   switch (jsReason) {
     case 'mx_verified':
@@ -884,6 +1016,7 @@ function toDbMxCacheReason(jsReason, valid) {
       return 'implicit_a_ok';
     case 'null_mx':
     case 'rfc7505_null_mx':
+    case 'parked_or_sinkhole_mx':
       return 'rfc7505_null_mx';
     case 'no_mx_or_a':
       return 'no_mx_or_a';
@@ -901,6 +1034,14 @@ function fromDbMxCacheRow(row) {
   const exchange = typeof row.primary_exchange === 'string' && row.primary_exchange.trim()
     ? row.primary_exchange.trim()
     : null;
+  if (!valid && exchange && isParkedOrSinkholeMxExchange(exchange)) {
+    return {
+      valid: false,
+      reason: 'parked_or_sinkhole_mx',
+      mxHost: exchange,
+      cached: true,
+    };
+  }
   if (dbReason === 'mx_ok') {
     return {
       valid,
@@ -1116,10 +1257,18 @@ export async function verifyEmailDomainMxRecords(
     const sorted = [...nonNullExchanges].sort(
       (a, b) => (Number(a.priority) || 0) - (Number(b.priority) || 0)
     );
+    const liveExchanges = sorted.filter((entry) => !isParkedOrSinkholeMxExchange(entry.exchange));
+    if (liveExchanges.length === 0 || isParkedOrSinkholeMxExchange(sorted[0].exchange)) {
+      return await persistAndReturn({
+        valid: false,
+        reason: 'parked_or_sinkhole_mx',
+        mxHost: String(sorted[0].exchange).trim(),
+      });
+    }
     return await persistAndReturn({
       valid: true,
       reason: 'mx_verified',
-      mxHost: String(sorted[0].exchange).trim(),
+      mxHost: String(liveExchanges[0].exchange).trim(),
     });
   } catch (err) {
     const code = String(err?.code || '').toUpperCase();
@@ -1140,6 +1289,32 @@ export async function verifyEmailDomainMxRecords(
     // Fail-soft on transient resolver SERVFAIL / EAI_AGAIN without NXDOMAIN
     return { valid: true, reason: 'dns_timeout_fail_soft' };
   }
+}
+
+export const verifyRecipientDomainMx = verifyEmailDomainMxRecords;
+
+export async function verifyPreSendOutreachMailbox(rawEmail, options = {}) {
+  const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { valid: false, reason: 'invalid_email' };
+  }
+  if (isBlockedSportsMediaOrAffiliateDomain(cleanEmail)) {
+    return { valid: false, reason: 'blocked_sports_media_domain' };
+  }
+  if (
+    !isEligibleScrapedOutreachEmail(cleanEmail, {
+      sourceMethod: options?.sourceMethod || 'mailto',
+    })
+  ) {
+    const local = cleanEmail.split('@')[0] || '';
+    return {
+      valid: false,
+      reason: isBlockedDepartmentEmailLocalPart(local)
+        ? 'blocked_department_role_inbox'
+        : 'ineligible_email',
+    };
+  }
+  return await verifyEmailDomainMxRecords(cleanEmail, options);
 }
 
 const GENERIC_BRAND_WORDS_RE =
@@ -1934,6 +2109,7 @@ export function verifyEntityMatchesDiscoveredDomain(entityName, candidateUrl, pa
   if (!host || !host.includes('.')) return false;
 
   if (
+    hostMatchesDomainList(host, SPORTS_MEDIA_AND_GAMBLING_AFFILIATE_DOMAINS) ||
     hostMatchesDomainList(host, SPORTS_AND_ENTERTAINMENT_PORTAL_DOMAINS) ||
     hostMatchesDomainList(host, NEWS_AND_AGGREGATOR_DOMAINS) ||
     hostMatchesDomainList(host, DIRECTORY_AGGREGATOR_DOMAINS) ||
@@ -2330,7 +2506,7 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
     if (isJsonLd || /__NEXT_DATA__|application\/json/i.test(attrs)) {
       if (!jsonLdPhone) {
         const telMatch = /"(?:telephone|phone|contactPhone)"\s*:\s*"([^"]{7,32})"/i.exec(block);
-        if (telMatch) jsonLdPhone = normalizePhoneE164(telMatch[1]);
+        if (telMatch) jsonLdPhone = firstBusinessPhone([telMatch[1]]);
       }
       if (!jsonLdCity) {
         const cityMatch = /"addressLocality"\s*:\s*"([^"]{2,60})"/i.exec(block);
@@ -2377,18 +2553,17 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
   // Phone extraction (`tel:` links first, then visible US phone)
   let phoneE164 = jsonLdPhone;
   if (!phoneE164) {
-    const telHrefMatch = /href\s*=\s*["']\s*tel:([^"'\s>]{7,28})/i.exec(decodedHtml);
-    if (telHrefMatch) {
-      phoneE164 = normalizePhoneE164(telHrefMatch[1]);
-    }
+    phoneE164 = firstBusinessPhone(
+      Array.from(decodedHtml.matchAll(/href\s*=\s*["']\s*tel:([^"'\s>]{7,28})/gi), (m) => m[1]).slice(0, 10)
+    );
   }
   if (!phoneE164) {
-    const usPhoneMatch = /(?:\+1[\s.-]?)?\(?\b([2-9]\d{2})\)?[\s.-](\d{3})[\s.-](\d{4})\b/.exec(
-      strippedText
+    phoneE164 = firstBusinessPhone(
+      Array.from(
+        strippedText.matchAll(/(?:\+1[\s.-]?)?\(?\b([2-9]\d{2})\)?[\s.-](\d{3})[\s.-](\d{4})\b/g),
+        (m) => (m[1] === '555' ? '' : `${m[1]}${m[2]}${m[3]}`)
+      ).slice(0, 10)
     );
-    if (usPhoneMatch && usPhoneMatch[1] !== '555') {
-      phoneE164 = normalizePhoneE164(`${usPhoneMatch[1]}${usPhoneMatch[2]}${usPhoneMatch[3]}`);
-    }
   }
 
   // Geo fallback
@@ -3271,6 +3446,140 @@ function buildPrebuiltDestinationForProspect({
   return `${SITE_ORIGIN}${startPath.startsWith('/') ? startPath : `/${startPath}`}`;
 }
 
+const US_STATE_NAMES_FLAT = new Set([
+  'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut',
+  'delaware', 'florida', 'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa',
+  'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan',
+  'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'newhampshire',
+  'newjersey', 'newmexico', 'newyork', 'northcarolina', 'northdakota', 'ohio', 'oklahoma',
+  'oregon', 'pennsylvania', 'rhodeisland', 'southcarolina', 'southdakota', 'tennessee',
+  'texas', 'utah', 'vermont', 'virginia', 'washington', 'westvirginia', 'wisconsin', 'wyoming',
+]);
+
+/**
+ * Produces a canonical cross-vertical organization identity key so one venue or
+ * lodge appearing in `poker_venues` + `poker_series` + `charities` resolves to the
+ * same 30-day cooldown identity while keeping distinct brands (e.g. "Texas Card House"
+ * vs "Texas Poker Club") separate.
+ */
+export function normalizeOrganizationCooldownKey(orgName, state = '') {
+  const raw = decodeBasicHtmlEntities(String(orgName || ''))
+    .trim()
+    .toLowerCase()
+    .replace(/['\u2018\u2019]/g, '');
+  if (!raw) return '';
+
+  let cleaned = raw
+    .replace(/\s+[|/\u2013\u2014-]\s+.*$/, ' ')
+    .replace(/\b(?:inc|incorporated|llc|l\.l\.c\.|ltd|corp|corporation)\b\.?/gi, ' ')
+    .replace(/^the\s+/i, '')
+    .replace(
+      /\b(?:annual|winter|summer|spring|fall|autumn|holiday)\b/gi,
+      ' '
+    )
+    .replace(
+      /\b(?:charity\s+poker\s+(?:gala|tournament|night|series|event)|poker\s+(?:series|tour|classic|open|championship|festival)|championship\s+series|championship|series|classic|fundraiser|gala)\b/gi,
+      ' '
+    )
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+
+  const strippedVenuePhrase = cleaned
+    .replace(
+      /\b(?:social\s+card\s+club|social\s+poker\s+club|poker\s+club|card\s+club|card\s+room|poker\s+room|card\s+house|poker\s+house|social\s+club|casino\s+resort|world\s+casino|casino)\b/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  const strippedFlat = strippedVenuePhrase.replace(/\s+/g, '');
+  if (strippedFlat.length >= 4 && !US_STATE_NAMES_FLAT.has(strippedFlat)) {
+    cleaned = strippedVenuePhrase;
+  }
+
+  const stem = cleaned.replace(/\s+/g, '');
+  if (stem.length < 3) return '';
+  const normState = normalizeUsStateCode(state) || String(state || '').trim().toUpperCase().slice(0, 2);
+  return normState && /^[A-Z]{2}$/.test(normState) ? `${stem}|${normState.toLowerCase()}` : stem;
+}
+
+export function organizationCooldownKeysMatch(keyA, keyB) {
+  if (!keyA || !keyB) return false;
+  if (keyA === keyB) return true;
+  const [stemA, stateA] = String(keyA).split('|');
+  const [stemB, stateB] = String(keyB).split('|');
+  if (!stemA || stemA !== stemB) return false;
+  if (stateA && stateB) return stateA === stateB;
+  return stemA.length >= 6;
+}
+
+export async function hasRecentOrganizationOutreachCooldown(
+  supabase,
+  {
+    organizationName = '',
+    state = '',
+    venueId = null,
+    excludeQueueId = null,
+    referenceDate = new Date(),
+    cooldownDays = 30,
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') return false;
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const refMs = Number.isFinite(refDate.getTime()) ? refDate.getTime() : Date.now();
+  const sinceIso = new Date(refMs - Math.max(1, Number(cooldownDays) || 30) * 86_400_000).toISOString();
+  const normVenueId =
+    venueId !== null && venueId !== undefined && venueId !== '' && Number(venueId) > 0
+      ? Math.trunc(Number(venueId))
+      : null;
+  const targetKey = normalizeOrganizationCooldownKey(organizationName, state);
+  if (!normVenueId && !targetKey) return false;
+
+  try {
+    if (normVenueId) {
+      const { data: venueRows, error: venueErr } = await supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, venue_id, outreach_status, touch_count, touch1_sent_at')
+        .eq('venue_id', normVenueId)
+        .limit(30);
+      if (!venueErr && Array.isArray(venueRows)) {
+        const venueHit = venueRows.some((r) => {
+          if (!r?.id || (excludeQueueId && r.id === excludeQueueId)) return false;
+          const st = String(r.outreach_status || '').trim().toLowerCase();
+          if (['skipped', 'failed', 'queued'].includes(st)) return false;
+          if (r.touch1_sent_at != null) return String(r.touch1_sent_at) >= sinceIso;
+          return Number(r.touch_count || 0) > 0;
+        });
+        if (venueHit) return true;
+      }
+    }
+
+    if (targetKey) {
+      const { data: recentRows, error: recentErr } = await supabase
+        .from('growth_auto_outreach_queue')
+        .select('id, organization_name, state, venue_id, outreach_status, touch_count, touch1_sent_at')
+        .gte('touch1_sent_at', sinceIso)
+        .limit(250);
+      if (!recentErr && Array.isArray(recentRows)) {
+        const orgHit = recentRows.some((r) => {
+          if (!r?.id || (excludeQueueId && r.id === excludeQueueId)) return false;
+          const st = String(r.outreach_status || '').trim().toLowerCase();
+          if (['skipped', 'failed', 'queued'].includes(st)) return false;
+          if (r.touch1_sent_at == null || String(r.touch1_sent_at) < sinceIso) return false;
+          const candKey = normalizeOrganizationCooldownKey(r.organization_name, r.state);
+          return organizationCooldownKeysMatch(targetKey, candKey);
+        });
+        if (orgHit) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 async function isEmailBlockedFromAutoOutreach(supabase, cleanEmail) {
   if (!cleanEmail || isSyntheticOrInternalLeadContact({ email: cleanEmail })) return true;
   // An opt-out that could not be read is an opt-out. Never queue on a failed lookup.
@@ -3413,6 +3722,17 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   }
   if (await isEmailBlockedFromAutoOutreach(supabase, cleanEmail)) {
     return { queued: false, reason: 'already_queued_or_suppressed' };
+  }
+  if (
+    sourceType !== 'inbound_referral' &&
+    (await hasRecentOrganizationOutreachCooldown(supabase, {
+      organizationName: earlyResolvedOrg || fallbackVenueOrProspectOrg,
+      state,
+      venueId,
+      referenceDate: nowIso ? new Date(nowIso) : new Date(),
+    }))
+  ) {
+    return { queued: false, reason: 'org_cooldown_30d' };
   }
 
   const cleanAlternates = [];
@@ -4699,7 +5019,8 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
           const healQuery = `"${String(venue.name || '').trim()}" "${venue.city || ''}" "${venue.state || ''}" poker`
             .replace(/\s+/g, ' ')
             .trim();
-          const healed = await discoverVerifiedPokerWebsiteViaBing({
+          // A city or state is enough to find a missing link, never to replace a saved one.
+          const healed = (venue.phone || venue.address) && await discoverVerifiedPokerWebsiteViaBing({
             query: healQuery,
             venue,
             excludeUrl: rawSite,
