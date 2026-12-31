@@ -254,3 +254,22 @@ test('the photo request asks for a new studio picture, not a card or a cut-out',
   assert.doesNotMatch(calls[0].payload.prompt, /poker portrait|cut out|paper|erase/i);
   assert.match(calls[0].payload.prompt, /pure white studio wall/);
 });
+
+test('a full figure is kept to head and shoulders, and a tall close-up is left whole', async () => {
+  const draw = body => sharp(Buffer.from('<svg width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>' + body + '</svg>')).png().toBuffer();
+  const faceWidth = async picture => {
+    const { data } = await sharp(await avatarPreview.cutout(await draw(picture))).raw().toBuffer({ resolveWithObject: true });
+    let widest = 0;
+    for (let y = 0; y < 1024; y++) {
+      let n = 0;
+      for (let x = 0; x < 1024; x++) if (data[(y * 1024 + x) * 4 + 3] > 200 && data[(y * 1024 + x) * 4] > 150) n++;
+      widest = Math.max(widest, n);
+    }
+    return widest;
+  };
+  const face = await faceWidth('<path d="M480 300H544V400H480Z" fill="#a55c32"/><circle cx="512" cy="200" r="120" fill="#a55c32"/>'
+    + '<path d="M512 370Q760 370 800 640Q820 860 740 920Q640 990 512 980Q384 990 284 920Q204 860 224 640Q264 370 512 370Z" fill="#302018"/>');
+  assert.ok(face > 380, 'the face fills more of the frame than the 268 pixels a full figure gives it: ' + face);
+  assert.equal(avatarPreview.keptHeight((x, y) => Math.hypot((x - 100) / 100, (y - 170) / 170) < 1, 200, 340), 340, 'an egg-shaped close-up has no neck');
+  assert.equal(avatarPreview.keptHeight(() => true, 300, 330), 330);
+});
