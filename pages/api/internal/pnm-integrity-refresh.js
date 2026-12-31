@@ -11,7 +11,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
-import { checkClaimPath } from '../../../src/lib/growth/claimInvitations.server.mjs';
+import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
 export const config = { maxDuration: 300 };
@@ -66,10 +66,15 @@ async function handler(req, res) {
     // Proves daily that an invited venue can still claim its listing. Every row it
     // writes is undone, and no invitation is sent on a day this fails.
     const claims = await checkClaimPath(getSupabase());
+    // Public games and leagues share the venue invitations' daily limit and queue. The
+    // outreach job sends them. A failure here never marks the venue refresh unhealthy.
+    const gameInvitations = await queueGameInvitations(getSupabase(), { check: async () => claims })
+      .catch((error) => ({ queued: 0, reason: 'unavailable', error: String(error?.message || error).slice(0, 160) }));
     const down = discoveryDown(discovery) || !claims.ok;
     return res.status(down ? 503 : 200).json({
       ok: !down,
       claims,
+      gameInvitations,
       discovery,
       contacts,
       ...result,

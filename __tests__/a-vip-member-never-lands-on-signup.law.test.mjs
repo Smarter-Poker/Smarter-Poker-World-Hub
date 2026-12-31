@@ -39,7 +39,7 @@ test('a member keeps their receipt, gifts and the VIP page itself', () => {
 test('the store page asks, draws no plan to buy for a member, and Manage never sends them back', () => {
   const store = readFileSync('pages/hub/diamond-store.js', 'utf8');
   assert.match(store, /if \(memberHome\) router\.replace\(memberHome\);/);
-  assert.match(store, /!vipWallHasCard && <section id="vip-plans"/);
+  assert.match(store, /!vipWallHasCard && !vipStatusPending && <section id="vip-plans"/);
   assert.equal(VIP_MEMBER_HOME, '/hub/vip-membership/manage');
   assert.doesNotMatch(readFileSync('pages/hub/vip-membership/manage.js', 'utf8'), /router\.(push|replace)\([^)]*vip-membership['"`?/]/);
 });

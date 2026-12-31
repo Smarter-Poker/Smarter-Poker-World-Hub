@@ -279,12 +279,12 @@ test('a waiting daily reward is offered on the hub, and one tap claims it', asyn
     return route.fulfill({ json: { program: 'daily_v1', success: true, ok: true, clubCheckIn: { ...club, claimed: true }, terms: { ...terms, offer: 0, checkIn: { lane: 'arena', diamonds: 10, fundingReason: 'funded' } } } });
   });
   await openHub(page);
-  const card = page.getByRole('region', { name: "Today's Club Check-In" });
+  const card = page.getByLabel("Today's Club Check-In");
   await expect(card).toContainText('Your Daily Reward Is Ready', { timeout: 30_000 });
-  await expect(card).toContainText('10 Diamonds And Royal Dealer Button');
+  await expect(card).toContainText(/10 Diamonds\s*And Royal Dealer Button/);
   const claim = card.getByRole('button', { name: "Claim Today's Reward" });
   // The notice sits outside every page's own styles: on its first day it was drawn in a serif fallback.
-  for (const words of [card, claim]) await expect(words).toHaveCSS('font-family', /^Roboto, Arial, sans-serif$/);
+  for (const words of [card, claim]) await expect(words).toHaveCSS('font-family', /^"?_*Inter/i);
   const box = (await claim.boundingBox())!;
   expect(box.x >= 0 && box.x + box.width <= page.viewportSize()!.width && box.height >= 44, 'the button is whole and big enough to tap').toBe(true);
   await page.screenshot({ path: info.outputPath('daily-reward.png') });

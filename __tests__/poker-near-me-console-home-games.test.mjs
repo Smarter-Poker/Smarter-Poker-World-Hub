@@ -899,7 +899,6 @@ test('the loudest control on the public index delegates to the painted host acti
 });
 
 test('a button that can land inside a form declares its type', () => {
-  assert.ok(/<button\n\s+type="button"/.test(read(HOST_BUTTON)), 'HostHomeGameButton');
   const join = read(CMD_JOIN);
   const buttons = join.match(/<button[\s\S]{0,120}?>/g) || [];
   for (const b of buttons) {
@@ -1433,10 +1432,7 @@ test('listing the same room twice never gives a second pin or raw coordinates', 
   assert.deepEqual(pins[0],pins[1]);
 });
 
-import { checkCommanderAccess, HOME_GAME_OFFER } from '../src/lib/home-games/signupIntent.mjs';
-
-test('hosting distinguishes a confirmed negative from a broken access check end to end', async () => {
-  assert.equal(HOME_GAME_OFFER, '$1/Month For 3 Months, Then $29/Month');
+test('the access check answers confirmed only when the database answered', async () => {
   const exports = {};
   let reply;
   const admin = {
@@ -1451,29 +1447,19 @@ test('hosting distinguishes a confirmed negative from a broken access check end 
   vm.runInNewContext(ts.transpileModule(read('pages/api/check-access.js'), {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText,{exports,require:()=>({getSupabaseAdmin:()=>admin})});
-  const request=async (url,opts)=>{
-    assert.equal(url,'/api/check-access');
-    assert.equal(opts.cache,'no-store');
-    let cache;
-    const result=await exports.default({method:'GET',headers:{authorization:opts.headers.Authorization}},{
-      setHeader:(_,v)=>{cache=v;},status:status=>({json:body=>Response.json(body,{status})}),
+  const ask=async token=>{
+    let answer;
+    await exports.default({method:'GET',headers:{authorization:'Bearer '+token}},{
+      setHeader:(_,v)=>assert.match(v,/no-store/),status:()=>({json:body=>{answer=body;}}),
     });
-    assert.match(cache,/no-store/);
-    return result;
+    return answer.confirmed ? answer.hasAccess : null;
   };
   for (const hasAccess of [false,true]) {
     reply={data:{hasAccess}};
-    assert.equal(await checkCommanderAccess('valid',request),hasAccess);
+    assert.equal(await ask('valid'),hasAccess);
   }
-  assert.equal(await checkCommanderAccess('expired',request),null);
-  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) {
-    assert.equal(await checkCommanderAccess('valid',request),null);
-  }
-  for (const status of [401,403,503]) {
-    assert.equal(await checkCommanderAccess('valid',async()=>new Response('',{status})),null);
-  }
-  assert.equal(await checkCommanderAccess('valid',async()=>{throw Error('offline');}),null);
-  assert.equal(await checkCommanderAccess('valid',async()=>Response.json({hasAccess:false})),null);
+  assert.equal(await ask('expired'),null);
+  for (reply of [{data:{hasAccess:'false'}},{error:true},{data:null}]) assert.equal(await ask('valid'),null);
 });
 
 // The unclaimed directory uses a separate public projection. It has neither

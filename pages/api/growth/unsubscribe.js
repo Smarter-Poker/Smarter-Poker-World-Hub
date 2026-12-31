@@ -33,6 +33,47 @@ const NATIVE_CAPTURED_TRIAGE_STATUSES = new Set([
   'suppressed',
 ]);
 
+const AUTOMATED_SCANNER_DETONATION_UA_RE =
+  /(?:Proofpoint|Mimecast|Barracuda|SafeLinks|Safe\s*Links|\bATP\b|URLDefense|Symantec|Trend\s*Micro|FireEye|Check\s*Point|IronPort|Sophos|FortiMail|\bCisco\b|Bitdefender)/i;
+
+export function shouldQuarantineAutomatedScannerUnsubscribe({
+  method,
+  userAgent,
+  outreachRow,
+  hasExplicitHumanConfirm = false,
+  nowMs = Date.now(),
+} = {}) {
+  const cleanMethod = String(method || '').trim().toUpperCase();
+  if (cleanMethod !== 'POST') return false;
+  if (hasExplicitHumanConfirm) return false;
+  if (!outreachRow || typeof outreachRow !== 'object') return false;
+  if (Number(outreachRow.human_click_count || 0) !== 0) return false;
+
+  const ua = String(userAgent || '').trim();
+  if (ua && AUTOMATED_SCANNER_DETONATION_UA_RE.test(ua)) {
+    return true;
+  }
+
+  if (Number(outreachRow.scanner_prefetch_count || 0) > 0) {
+    const sentCandidates = [
+      outreachRow.touch3_sent_at,
+      outreachRow.touch2_sent_at,
+      outreachRow.touch1_sent_at,
+    ]
+      .filter(Boolean)
+      .map((ts) => Date.parse(String(ts)))
+      .filter((ms) => Number.isFinite(ms));
+    for (const sentMs of sentCandidates) {
+      const elapsedSinceSendMs = nowMs - sentMs;
+      if (elapsedSinceSendMs >= 0 && elapsedSinceSendMs < 45_000) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function escapeHtml(raw) {
   return String(raw ?? '')
     .replace(/&/g, '&amp;')
@@ -482,9 +523,25 @@ export default async function handler(req, res) {
     // automatically GET-prefetch footer unsubscribe links within seconds of delivery.
     // Require an explicit form POST (or RFC 8058 List-Unsubscribe-Post) or `?confirm=1`
     // before mutating growth_suppressions or growth_auto_outreach_queue.
-    if (req.method === 'GET' && !wantsJson && String(req.query?.confirm || '') !== '1') {
+    const rawConfirmVal =
+      extractFormField(req, 'confirm') ||
+      extractFormField(req, 'confirmed') ||
+      (req?.body &&
+      typeof req.body === 'object' &&
+      (req.body.confirm === 1 ||
+        req.body.confirm === true ||
+        req.body.confirmed === 1 ||
+        req.body.confirmed === true)
+        ? '1'
+        : '');
+    const hasExplicitHumanConfirm = ['1', 'true', 'yes'].includes(
+      String(rawConfirmVal || '').trim().toLowerCase()
+    );
+
+    if (req.method === 'GET' && !wantsJson && !hasExplicitHumanConfirm) {
       const confirmFormHtml = `<form method="POST" action="/api/growth/unsubscribe" style="margin:0 0 16px;">
   <input type="hidden" name="t" value="${escapeHtml(rawToken)}" />
+  <input type="hidden" name="confirm" value="1" />
   <button type="submit" style="display:inline-block;padding:11px 20px;background:#dc2626;border:1px solid #f87171;color:#f8fafc;font-size:14px;font-weight:800;cursor:pointer;">Confirm One-Click Unsubscribe</button>
 </form>`;
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -510,6 +567,53 @@ export default async function handler(req, res) {
         message: 'We could not save your contact preference right now. Please try again shortly.',
         wantsJson,
       });
+    }
+
+    // Mail-Gateway Sandbox Detonation Unsubscribe Shield (Phase 17):
+    // Quarantine automated security-gateway POST detonations without mutating growth_suppressions
+    // while honoring explicit human confirmations and normal RFC 8058 One-Click unsubscribes.
+    if (req.method === 'POST' && rawType === 'email' && normalizedValue && !hasExplicitHumanConfirm) {
+      let outreachRow = null;
+      try {
+        const { data: qRows } = await adm
+          .from('growth_auto_outreach_queue')
+          .select(
+            'id, outreach_status, human_click_count, scanner_prefetch_count, touch1_sent_at, touch2_sent_at, touch3_sent_at'
+          )
+          .eq('dedupe_key', `email:${normalizedValue}`)
+          .limit(1);
+        outreachRow = Array.isArray(qRows) ? qRows[0] || null : null;
+      } catch {
+        outreachRow = null;
+      }
+      const userAgent = String(
+        req.headers?.['user-agent'] || req.headers?.['User-Agent'] || ''
+      ).trim();
+      if (
+        shouldQuarantineAutomatedScannerUnsubscribe({
+          method: req.method,
+          userAgent,
+          outreachRow,
+          hasExplicitHumanConfirm,
+          nowMs: Date.now(),
+        })
+      ) {
+        await Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .update({
+              scanner_prefetch_count:
+                Math.max(0, Number(outreachRow.scanner_prefetch_count || 0)) + 1,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', outreachRow.id)
+            .select('id')
+        ).catch(() => null);
+        return res.status(200).json({
+          ok: true,
+          quarantinedScannerDetonation: true,
+        });
+      }
     }
 
     const ownerContacts = await loadProtectedOwnerContacts(adm);

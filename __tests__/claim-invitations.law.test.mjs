@@ -4,6 +4,7 @@
 // limit and the contact history cover them. They stop on a day the claim check fails.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 
 const { outreachTokenFromRecipients } = await import('../src/lib/growth/outreachIdentity.mjs');
@@ -11,10 +12,10 @@ const claims = await import('../src/lib/growth/claimInvitations.server.mjs');
 const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
 const NOW = Date.parse('2026-12-31T17:00:00Z');
 
-function world({ venues = [], contacts = {}, queue = [], suppressions = [], canary = { ok: true }, issue = null } = {}) {
-  const tables = { growth_auto_outreach_queue: queue, poker_venues: venues, growth_suppressions: suppressions, newsletter_subscribers: [], growth_captured_leads: [] };
+function world({ venues = [], imports = [], requests = [], contacts = {}, queue = [], suppressions = [], canary = { ok: true }, issue = null } = {}) {
+  const tables = { growth_auto_outreach_queue: queue, poker_venues: venues, pnm_game_imports: imports, pnm_game_requests: requests, growth_suppressions: suppressions, newsletter_subscribers: [], growth_captured_leads: [] };
   const issued = [];
-  const path = (row, key) => key === 'metadata->claim' ? row.metadata?.claim ?? null : row[key] ?? null;
+  const path = (row, key) => key === 'metadata->claim' ? row.metadata?.claim ?? null : key.includes('.') ? key.split('.').reduce((o, k) => o?.[k], row) ?? null : row[key] ?? null;
   const db = {
     tables, issued,
     async rpc(name, args) {
@@ -42,9 +43,10 @@ function world({ venues = [], contacts = {}, queue = [], suppressions = [], cana
         return (...a) => {
           if (key === 'update') [patch] = a; if (key === 'upsert' || key === 'insert') [added] = a;
           if (key === 'eq') tests.push((r) => path(r, a[0]) === a[1]); if (key === 'in') tests.push((r) => a[1].includes(path(r, a[0])));
-          if (key === 'ilike') tests.push((r) => String(path(r, a[0])).toLowerCase() === String(a[1]).replace(/\\/g, '').toLowerCase());
+          if (key === 'ilike') tests.push((r) => String(path(r, a[0])).toLowerCase() === String(a[1]).replace(/\\/g, '').toLowerCase()
+            || (/^%.+%$/.test(a[1]) && String(path(r, a[0])).includes(a[1].slice(1, -1))));
           if (key === 'is') tests.push((r) => path(r, a[0]) === a[1]); if (key === 'not' && a[1] === 'is') tests.push((r) => path(r, a[0]) !== a[2]);
-          if (key === 'gte') tests.push((r) => path(r, a[0]) >= a[1]); if (key === 'lte') tests.push((r) => path(r, a[0]) <= a[1]);
+          if (key === 'gt') tests.push((r) => path(r, a[0]) > a[1]); if (key === 'gte') tests.push((r) => path(r, a[0]) >= a[1]); if (key === 'lte') tests.push((r) => path(r, a[0]) <= a[1]);
           if (key === 'maybeSingle') single = true; if (key === 'limit') [max] = a;
           return q;
         };
@@ -66,15 +68,28 @@ const send = (db, sent = [], referenceDate = new Date(NOW)) => withEnv({ RESEND_
   result: await lifecycle.runAutonomousLeadOutreachAndFollowups(db, { referenceDate, verifyMxImpl: async () => ({ valid: true }),
     fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ id: 'm' + sent.length }); } }) }));
 
-test('only Chicago venues with an address on their own website are invited, three a day, once ever', async () => {
-  const venues = [venue(1), venue(2), venue(3), venue(4), venue(5), venue(6, { city: 'Austin', state: 'TX' }), venue(7, { city: 'Bloomington' })];
-  const contacts = Object.fromEntries([1, 2, 3, 5, 6, 7].map((id) => [id, published(id)]));
+test('only nearby venues with an address on their own website are invited, three a day, once ever', async () => {
+  const venues = [venue(1), venue(2), venue(3), venue(4), venue(5), venue(6, { city: 'Austin', state: 'TX' }), venue(7, { city: 'Unknown' }), venue(8, { city: null }), venue(9, { state: null })];
+  const contacts = Object.fromEntries([1, 2, 3, 5, 6, 7, 8, 9].map((id) => [id, published(id)]));
   const db = world({ venues, contacts });
   assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW }), { queued: 3 });
   assert.deepEqual(db.tables.growth_auto_outreach_queue.map((r) => r.venue_id), [1, 2, 3]);
   assert.equal((await claims.queueClaimInvitations(db, { now: NOW })).reason, 'daily_limit');
   assert.deepEqual(await claims.queueClaimInvitations(db, { now: NOW + 864e5 }), { queued: 1 }, 'venue 4 publishes no address');
   assert.equal((await claims.queueClaimInvitations(db, { now: NOW + 2 * 864e5 })).queued, 0);
+});
+
+test('the nearest venues are invited first, Illinois and then its neighbors, still three a day', async () => {
+  const far = [['Franklin', 'KY'], ['Detroit', 'MI'], ['St. Louis', 'MO'], ['Altoona', 'IA'], ['Milwaukee', 'WI'], ['Evansville', 'IN'], ['Hammond', 'IN'], ['Rockford', 'IL'], ['Joliet', 'IL']];
+  const venues = far.map(([city, state], i) => venue(i + 1, { city, state }));
+  const db = world({ venues, contacts: Object.fromEntries(venues.map((v) => [v.id, published(v.id)])) });
+  const cities = [];
+  for (let day = 0; day < 3; day++) {
+    assert.equal((await claims.queueClaimInvitations(db, { now: NOW + day * 864e5 })).queued, 3);
+    db.tables.growth_auto_outreach_queue.slice(cities.length).forEach((row) => { cities.push(row.city); row.created_at = new Date(NOW + day * 864e5).toISOString(); });
+    assert.equal((await claims.queueClaimInvitations(db, { now: NOW + day * 864e5 })).reason, 'daily_limit');
+  }
+  assert.deepEqual(cities, far.map(([city]) => city).reverse());
 });
 
 test('nothing is queued on a day the claim path fails', async () => {
@@ -125,4 +140,107 @@ test('a venue is introduced once: no cold email after an invitation, and no invi
   assert.equal(cold.outreach_status, 'skipped');
   const contacted = world({ venues: [venue(1)], contacts: { 1: published(1) }, queue: [{ ...cold, venue_id: 1, touch_count: 1, outreach_status: 'touch2_sent' }] });
   assert.equal((await claims.queueClaimInvitations(contacted, { now: NOW })).queued, 0);
+});
+
+// Public games and leagues (2026-12-31). The same queue, daily limit, opt-out and
+// check, one organization once, and never a private host.
+const game = (id, host, over = {}) => ({ id: '10000000-0000-4000-8000-' + String(id).padStart(12, '0'), name: 'Tuesday Hold\'em At Pub ' + id, city: 'Joliet', state: 'IL',
+  status: 'published', frequency: 'weekly', group_id: null, expires_at: new Date(NOW + 25 * 864e5).toISOString(),
+  pnm_game_sources: { url: `https://www.${host}/events/list/?ical=1`, enabled: true }, ...over });
+const site = (asked = [], mail = (host) => 'info@' + host) => async ({ website }) => {
+  asked.push(website);
+  const host = new URL(website).hostname.replace(/^www\./, '');
+  const value = mail(host);
+  if (!value) throw new Error('Website Disallows Collection');
+  return { contacts: [{ type: 'phone', value: '+18155550100', sourceUrl: website }, { type: 'email', value, sourceUrl: website + 'contact' }] };
+};
+const invite = (db, over = {}) => claims.queueGameInvitations(db, { now: NOW, collect: site(), env: {}, ...over });
+
+test('a public league is invited once per organization, through the address on its own website', async () => {
+  const db = world({ imports: [game(1, 'league1.test'), game(2, 'league1.test'), game(3, 'league2.test')] });
+  assert.deepEqual(await invite(db), { queued: 2 });
+  const [row] = db.tables.growth_auto_outreach_queue;
+  assert.equal(row.dedupe_key, 'email:info@league1.test');
+  assert.equal(row.recipient_domain, 'league1.test');
+  assert.deepEqual([row.vertical, row.source_type, row.venue_id], ['bar_leagues', 'league_website', undefined]);
+  assert.deepEqual([row.metadata.claim.kind, row.metadata.claim.id], ['import', game(1, 'x').id]);
+  assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+});
+
+test('only a repeating, published, unclaimed launch-area game from a public organization is eligible', async () => {
+  const asked = [];
+  const refuse = [{ city: 'Austin', state: 'TX' }, { status: 'review' }, { status: 'suppressed' }, { frequency: null }, { group_id: 'g' },
+    { expires_at: new Date(NOW + 5 * 864e5).toISOString() }, { name: 'Friday Home Game' }, { name: 'Private Card Room Night' },
+    { pnm_game_sources: { url: 'https://off.test/x', enabled: false } }].map((over, i) => game(i + 1, `site${i}.test`, over));
+  assert.equal((await invite(world({ imports: refuse }), { collect: site(asked) })).reason, 'nobody_due');
+  assert.deepEqual(asked, [], 'no website is even opened');
+  const cases = {
+    'already asked to claim': world({ imports: [game(1, 'league1.test')], requests: [{ listing_id: game(1, 'x').id, action: 'claim' }] }),
+    'already runs a claimed venue': world({ imports: [game(1, 'league1.test')], venues: [venue(9, { website: 'https://league1.test/', claimed_by: 'someone' })] }),
+    'already written to at another address': world({ imports: [game(1, 'league1.test')], queue: [{ id: 'q', dedupe_key: 'email:bob@league1.test', recipient_domain: 'league1.test', created_at: '2026-01-01' }] }),
+  };
+  for (const [why, db] of Object.entries(cases)) assert.equal((await invite(db)).queued, 0, why);
+  for (const mail of [() => null, () => 'mike@gmail.com', (host) => 'info@other-' + host]) {
+    assert.equal((await invite(world({ imports: [game(1, 'league1.test')] }), { collect: site([], mail) })).queued, 0);
+  }
+});
+
+test('games and venues share three a day, a failed check and the off switch', async () => {
+  const imports = [1, 2, 3, 4, 5].map((id) => game(id, `league${id}.test`));
+  const db = world({ venues: [venue(1), venue(2)], contacts: { 1: published(1), 2: published(2) }, imports });
+  assert.equal((await claims.queueClaimInvitations(db, { now: NOW })).queued, 2);
+  assert.equal((await invite(db)).queued, 1);
+  assert.equal((await invite(db)).reason, 'daily_limit');
+  assert.equal((await claims.queueClaimInvitations(db, { now: NOW })).reason, 'daily_limit');
+  const broken = world({ imports, canary: { ok: false, step: 'accept', error: 'x' } });
+  assert.equal((await invite(broken)).reason, 'claim_path_failed');
+  assert.equal(broken.tables.growth_auto_outreach_queue.length, 0);
+  assert.equal((await invite(world({ imports }), { env: { GROWTH_AUTO_OUTREACH_DISABLED: '1' } })).reason, 'paused');
+});
+
+test('three websites are read a day, and one without an address does not hold up the rest', async () => {
+  const db = world({ imports: [1, 2, 3, 4, 5].map((id) => game(id, `league${id}.test`)) });
+  const asked = [];
+  const collect = site(asked, (host) => (host === 'league5.test' ? 'info@' + host : null));
+  let queued = 0;
+  for (let day = 0; day < 5; day += 1) {
+    const before = asked.length;
+    queued += (await invite(db, { now: NOW + day * 864e5, collect })).queued;
+    assert.ok(asked.length - before <= 3);
+  }
+  assert.equal(queued, 1);
+});
+
+test('the league email says why it came, promises only a checked claim, and carries the same opt-out and private link', async () => {
+  const expires_at = new Date(Date.now() + 25 * 864e5).toISOString();
+  const db = world({ imports: [game(1, 'league1.test', { expires_at })] });
+  await invite(db);
+  const { sent } = await send(db);
+  assert.equal(sent.length, 1);
+  const [mail] = sent;
+  assert.match(mail.headers['List-Unsubscribe'], /unsubscribe\?t=/);
+  assert.match(mail.text, /Hi league1\.test team,/);
+  assert.match(mail.text, /your website publishes it on a public calendar/);
+  assert.match(mail.text, /we check the claim and connect the listing/);
+  assert.doesNotMatch(mail.text, /it is yours|\$|\u2014/);
+  assert.deepEqual([db.issued[0].p_input.kind, db.issued[0].p_input.id], ['import', game(1, 'x').id]);
+  assert.match(mail.text, /#proof=[0-9a-f]{64}/);
+  const page = readFileSync(new URL('../src/components/poker-near-me/OrganizerInvite.jsx', import.meta.url), 'utf8');
+  assert.match(page, /seen\.kind === 'import' \? 'And We Check Your Claim Before Connecting The Listing\.'/, 'the page promises no more than the email');
+});
+
+test('a listing that was claimed or left the directory is not written about, and an opt-out is final', async () => {
+  const expires_at = new Date(Date.now() + 25 * 864e5).toISOString();
+  for (const change of [{ status: 'claimed', group_id: 'g' }, { status: 'review' }, { expires_at: '2026-01-01T00:00:00Z' }]) {
+    const db = world({ imports: [game(1, 'league1.test', { expires_at })] });
+    await invite(db);
+    Object.assign(db.tables.pnm_game_imports[0], change);
+    assert.equal((await send(db)).sent.length, 0, JSON.stringify(change));
+    assert.equal(db.tables.growth_auto_outreach_queue[0].outreach_status, 'skipped');
+  }
+  const out = world({ imports: [game(1, 'league1.test', { expires_at })] });
+  await invite(out);
+  out.tables.growth_suppressions.push({ id: 's', normalized_value: 'info@league1.test' });
+  assert.equal((await send(out)).sent.length, 0);
+  assert.equal(out.tables.growth_auto_outreach_queue[0].outreach_status, 'unsubscribed');
 });

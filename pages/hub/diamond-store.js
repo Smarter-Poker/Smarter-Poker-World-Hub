@@ -3707,6 +3707,8 @@ export default function DiamondStorePage({
   /* A card member, a Lifetime member or a failed renewal has nothing to buy
      here: checkout refuses all three, and Manage switches plans. */
   const vipWallHasCard = hasVipMembershipToManage(vipWall.status);
+  // Signed in, and the server has not said yet: nothing is sold on a guess.
+  const vipStatusPending = Boolean(committedStoreAccountId) && !vipWall.statusLoaded;
   const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
   const vipPrimaryBlocked =
     (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
@@ -3887,7 +3889,7 @@ export default function DiamondStorePage({
                       helpLabel="VIP Membership Help And Frequently Asked Questions"
                     />
                     {vipProduct && <VipArt name={vipProduct.gift ? 'rewards' : 'pass'} className={vipStyles.productArt} />}
-                    {vipProduct && <div className={vipStyles.heroCopy}>
+                    {vipProduct && (vipProduct.gift || !(vipStatusPending || vipWallHasCard)) && <div className={vipStyles.heroCopy} data-guest-only={vipProduct.gift || committedStoreAccountId ? undefined : 'offer'}>
                       <p className={vipStyles.heroText}>{vipProductCopy.intro}</p>
                       {monthlyProduct && selectedVipIntro && !warnSavedCard && !isVip && !vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation ?
                         <button type="button" className={vipStyles.primaryAction + ' ' + vipStyles.action} disabled={isProcessing || vipPrimaryBlocked} onClick={handleVIPSubscribe}>{isProcessing ? 'Processing...' : 'Join VIP For $1'}</button> :
@@ -3954,7 +3956,8 @@ export default function DiamondStorePage({
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>
                   )}
 
-                  {!vipProduct?.gift && !vipWallHasCard && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
+                  {vipProduct && !vipProduct.gift && vipStatusPending && <p className={vipStyles.termsNote} role="status">Checking Your Membership...</p>}
+                  {!vipProduct?.gift && !vipWallHasCard && !vipStatusPending && <section id="vip-plans" data-guest-only={committedStoreAccountId ? undefined : 'offer'} className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <VipArt name="lounge" />
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your Plan'}</h2>

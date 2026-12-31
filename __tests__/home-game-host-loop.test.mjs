@@ -137,6 +137,26 @@ test('the host card appears only for an invited player and stays away once dismi
   assert.match(stuck.screen.text(), /Could Not Save That/, 'the card does not pretend');
 });
 
+test('a setup left unfinished is offered back once, and discarding it is asked for and confirmed', async () => {
+  const saved = { step: 3, saved_at: '2026-12-20T18:00:00Z', fields: { name: 'Secret Name', city: 'Joliet' } };
+  const server = clear => r => (r.rpc === 'hg_setup_draft_load' ? { status: 200, body: saved } : r.rpc === 'hg_setup_draft_clear' ? clear : { status: 200, body: { ok: true, invite: INVITE } });
+  const { env, screen } = await openInvite(server({ status: 200, body: { cleared: true } }));
+  assert.match(screen.text(), /Finish Setting Up Your Game/);
+  assert.doesNotMatch(screen.text(), /Host Your Own Game|Secret/, 'one card, and no saved words on it');
+  assert.equal(screen.root.findAll(node => node.type === 'a')[0].props.href, '/hub/commander/home-games/create');
+  await screen.do(() => screen.button('Discard Setup').props.onClick());
+  assert.equal(env.requests.some(r => r.rpc === 'hg_setup_draft_clear'), false);
+  await screen.do(() => screen.button('Keep It').props.onClick());
+  await screen.do(() => screen.button('Discard Setup').props.onClick());
+  await screen.do(() => screen.button('Yes, Discard It').props.onClick());
+  assert.equal(env.requests.at(-1).rpc, 'hg_setup_draft_clear');
+  assert.equal(screen.text(), '');
+  const stuck = await openInvite(server({ status: 500, body: {} }));
+  await stuck.screen.do(() => stuck.screen.button('Discard Setup').props.onClick());
+  await stuck.screen.do(() => stuck.screen.button('Yes, Discard It').props.onClick());
+  assert.match(stuck.screen.text(), /Could Not Save That/);
+});
+
 test('the setup wizard opens with the usual game and nothing else', () => {
   const stakes = ['$1/$2', '$2/$5', 'Custom'];
   const fill = (over = {}) => hostPrefill(hostOwnHref({ ...INVITE, ...over }).split('?')[1], stakes);

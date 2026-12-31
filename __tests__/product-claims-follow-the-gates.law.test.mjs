@@ -119,7 +119,7 @@ test('a product we call free asks no gate', () => {
 test('Club Commander is quoted at the price Stripe charges', () => {
   const f = facts['club-commander'];
   assert.equal(f.access, 'paid');
-  for (const plan of Object.values(CHARGED_PLANS)) assert.ok(f.price.includes(`${plan.name} $${plan.cents / 100}`), plan.name);
+  for (const plan of Object.values(CHARGED_PLANS)) assert.ok(f.price.includes(`${plan.name} ${plan.cents ? '$' + plan.cents / 100 : 'Free'}`), plan.name);
   assert.ok(f.price.includes(`First Month $${FIRST_MONTH_CENTS / 100}`));
   assert.doesNotMatch(read('pages/api/email/send-welcome.js'), /COMMANDER_FREE_MODE \?|14-day|\$99\/|\$399\//);
 });
@@ -322,7 +322,8 @@ test('no page calls Club Commander free for rooms or quotes a price Stripe does 
     if (/pages\/api\/(store|horses|cron)/.test(file)) continue;
     for (const { at, text } of claimsIn(file)) {
       if (!/Club Commander/i.test(text)) continue;
-      if (/free (?:cloud )?club commander|club commander[^.;|]{0,40}(?:\bis free|free of charge|free tier|100% free|free cloud)|free cloud[- ](?:based )?(?:poker room|operating)/i.test(text)) wrong.push(`${at} ${text.slice(0, 160)}`);
+      if (/free (?:cloud )?club commander|club commander[^.;|]{0,40}(?:\bis free|free of charge|free tier|100% free|free cloud)|free cloud[- ](?:based )?(?:poker room|operating)/i.test(text)
+        && !/home.?games?|organizers/i.test(text)) wrong.push(`${at} ${text.slice(0, 160)}`);
       for (const [, n] of text.matchAll(/\$(\d+)(?!\d|,\d|\+)/g)) {
         if (!allowed.has(Number(n)) && !/TablesReady|PokerAtlas|Bravo|Genesis|TableCaptain|Pokerpy|LynxPoker|Tournament Director/i.test(text)) wrong.push(`${at} $${n}`);
       }

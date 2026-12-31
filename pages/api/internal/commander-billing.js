@@ -8,23 +8,23 @@
  * browser: Commander checks the staff member's role before it asks.
  *
  * Body: { payload: '<json>' } where the JSON is one of
- *   { action: 'checkout', venue_id, tier, email?, customer_id?, first_month?,
- *     success_url?, cancel_url? }   (our own hosts only)
+ *   { action: 'checkout', venue_id, tier, email?, customer_id?, first_month? }
  *       -> { ok, url, id }   a Stripe Checkout page for the plan
  *   { action: 'session', session_id }
  *       -> { ok, session }   what happened to a Checkout Session
  *   { action: 'portal', customer_id }
  *       -> { ok, url }       Stripe's billing page (card, invoices, cancel)
  *   { action: 'catalog' }
- *       -> { ok, prices }    makes sure the three plans exist, returns ids
+ *       -> { ok, prices }    makes sure the paid plans exist, returns ids
  * Prices live in src/lib/commanderBilling.mjs.
  */
 import { verifyRelayTicket, RELAY_PURPOSE_BILLING } from '../../../src/lib/relayTicket.js';
 import {
-    COMMANDER_PLANS, getStripe, ensurePlanPrice, ensureFirstMonthCoupon,
+    getStripe, ensurePlanPrice, ensureFirstMonthCoupon,
     createCommanderCheckout, readCommanderCheckout, createCommanderPortal,
     createMemberPlanCheckout, readMemberPlanCheckout,
 } from '../../../src/lib/commanderBilling.mjs';
+import { PAID_PLANS } from '../../../src/lib/commanderPlans.mjs';
 
 export const config = { maxDuration: 30 };
 
@@ -50,7 +50,6 @@ export default async function handler(req, res) {
             case 'checkout': {
                 const out = await createCommanderCheckout(stripe, {
                     venueId: msg.venue_id, tier: msg.tier, email: msg.email, customerId: msg.customer_id, firstMonth: msg.first_month !== false,
-                    successUrl: msg.success_url, cancelUrl: msg.cancel_url,
                 });
                 if (out.error) return res.status(400).json({ ok: false, error: out.error });
                 return res.status(200).json({ ok: true, url: out.url, id: out.id });
@@ -67,7 +66,7 @@ export default async function handler(req, res) {
             }
             case 'catalog': {
                 const prices = {};
-                for (const tier of Object.keys(COMMANDER_PLANS)) {
+                for (const tier of Object.keys(PAID_PLANS)) {
                     prices[tier] = { price: await ensurePlanPrice(stripe, tier), first_month_coupon: await ensureFirstMonthCoupon(stripe, tier) };
                 }
                 return res.status(200).json({ ok: true, prices });

@@ -44,13 +44,14 @@ test('fetches only homepage and linked public pages, normalizes business details
     '/': '<a href="/about">About</a><a href="/contact?ref=nav">Contact</a><a href="/contact#form">Contact</a>' +
       '<a href="https://other.example/contact">Other</a><a href="/admin">Admin</a>' +
       '<footer><a href="tel:+1-512-222-3333">Call</a><a href="https://www.instagram.com/royalclub/?ref=foo">Instagram</a></footer>',
+    '/poker': '<p>Tonight</p>',
     '/contact': '<p>Info [AT] RoyalClub (dot) example</p><a href="mailto:info%40royalclub.example?subject=Hello">Email us</a>' +
       '<p>Front desk: +44 20 7946 0018</p><a href="/contact-us">More</a>',
     '/about': '<a href="https://linkedin.com/company/royal-club">Company</a><p>events&#64;royalclub.example</p>',
   });
   const result = await collectOrganizerContacts({ ...venue, website: home + 'poker' });
-  assert.deepEqual(requests, ['/robots.txt', '/', '/contact', '/about']);
-  assert.deepEqual(result.pages, [home, home + 'contact', home + 'about']);
+  assert.deepEqual(requests, ['/robots.txt', '/', '/contact', '/poker', '/about']);
+  assert.deepEqual(result.pages, [home, home + 'contact', home + 'poker', home + 'about']);
   assert.deepEqual(result.contacts, [
     ['website', home, home],
     ['phone', '+15122223333', home],
@@ -120,10 +121,68 @@ test('personal profiles, private, off-domain, staff, scripts and hidden data are
   const result = await collectOrganizerContacts({ website: home, kind: 'lead', type: 'casino_vendors' });
   assert.deepEqual(result, { contacts: [{ type: 'website', value: home, sourceUrl: home }], pages: [home] });
   for (const html of [{ robots: 'noindex', body: 'private' }, '<h1>Home Game</h1>', '<meta name="robots" content="noindex, nofollow">', { status: 302, body: 'redirect' },
-    { status: 404, body: 'missing' }, 'a'.repeat(512 * 1024 + 1)]) {
+    { status: 404, body: 'missing' }, '<html lang="ja"><p>info@royalclub.example</p></html>', 'a'.repeat(2 * 1024 * 1024 + 1)]) {
     fixtures['/'] = html;
     await assert.rejects(collectOrganizerContacts(venue));
   }
+});
+
+test('a published role address is found wherever a business site prints it, and a personal one is refused', async t => {
+  const fixtures = { '/robots.txt': { status: 404, body: 'missing' } };
+  site(t, fixtures);
+  const emails = async html => {
+    fixtures['/'] = html;
+    return (await collectOrganizerContacts(venue)).contacts.filter(c => c.type === 'email').map(c => c.value);
+  };
+  const ld = data => '<script type="application/ld+json">' + JSON.stringify(data) + '</script>';
+  for (const html of [
+    ld({ '@graph': [{ '@type': 'Casino', email: 'mailto:Info@RoyalClub.example' }] }),
+    ld({ '@type': 'Organization', contactPoint: [{ '@type': 'ContactPoint', email: 'info@royalclub.example' }] }),
+    '<div itemscope><meta itemprop="email" content="info@royalclub.example"></div>',
+    '<p>info {at} royalclub {dot} example</p>', '<p>info (at) royalclub.example</p>', '<p>Email us at info at royalclub dot example</p>',
+    '<a href="mailto:jane.doe@royalclub.example,info@royalclub.example">Write</a>',
+    '<p>a.b@c</p>'.repeat(6000).replaceAll('@', '') + '<footer>info@royalclub.example</footer>',
+  ]) assert.deepEqual(await emails(html), ['info@royalclub.example'], html.slice(0, 90));
+  for (const html of [
+    '<a href="mailto:kevin@royalclub.example">kevin@royalclub.example</a>', '<p>Business contact: jane.doe@royalclub.example</p>',
+    '<p>jdoe [at] royalclub [dot] example</p>', '<p>Play poker at royalclub dot example</p>', '<p>Poker at royalclub.example tonight</p>',
+    ld({ '@type': 'Person', email: 'manager@royalclub.example' }), ld({ '@type': 'Organization', employee: { email: 'info@royalclub.example' } }),
+    ld({ '@type': 'Organization', email: 'kevin@royalclub.example' }), ld({ '@type': 'Organization', email: 'info@other.example' }),
+    '<script type="application/ld+json">{broken</script>', '<a class="__cf_email__" data-cfemail="543d3a323b">[email&#160;protected]</a>',
+  ]) assert.deepEqual(await emails(html), [], html.slice(0, 90));
+});
+
+test('linked public pages are read by path or label, best first, within a page limit and never pages about people', async t => {
+  const page = '<p>Welcome</p>';
+  const paths = ['/faq', '/events', '/poker-room', '/charities', '/membership', '/directions', '/page-18123', '/elements/pages/contact/', '/donation-requests'];
+  const fixtures = { '/robots.txt': 'User-agent: *\nDisallow: /directions' };
+  for (const path of paths) fixtures[path] = page;
+  fixtures['/'] = paths.map(path => `<a href="${path}">${path === '/page-18123' ? 'Contact' : 'Read'}</a>`).join('') +
+    ['/the-host-team/contact', '/careers', '/blog/events', '/login', '/our-staff', '/events/list/a/b/c/events', '/caf%C3%A9/contact'].map(path => `<a href="${path}">Contact</a>`).join('') + '<a href="/privacy-policy">Privacy</a><a href="/games">Games</a>';
+  const requests = site(t, fixtures);
+  await collectOrganizerContacts(venue);
+  assert.equal(requests.length, 1 + 8, 'robots and eight pages');
+  assert.deepEqual(requests.slice(0, 4), ['/robots.txt', '/', '/page-18123', '/elements/pages/contact/']);
+  assert.ok(!requests.includes('/directions'), 'robots');
+  assert.ok(requests.slice(2).every(path => paths.includes(path)));
+});
+
+test('one missing or refusing page does not discard what the other pages published', async t => {
+  site(t, { '/robots.txt': { status: 404, body: 'missing' },
+    '/': '<a href="/contact">Contact</a><a href="/about">About</a><a href="/events">Events</a><footer>info@royalclub.example</footer>',
+    '/contact': { status: 404, body: 'gone' }, '/about': { robots: 'noindex', body: '<p>office@royalclub.example</p>' }, '/events': '<p>events@royalclub.example</p>' });
+  const { contacts, pages } = await collectOrganizerContacts(venue);
+  assert.deepEqual(contacts.filter(c => c.type === 'email').map(c => c.value), ['info@royalclub.example', 'events@royalclub.example']);
+  assert.deepEqual(pages, [home, home + 'events']);
+});
+
+test('a slow website stops being read after its time limit', async t => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => (now += 9000));
+  const requests = site(t, { '/robots.txt': { status: 404, body: 'missing' }, '/': '<a href="/contact">C</a><a href="/about">A</a><a href="/events">E</a><a href="/faq">F</a>',
+    '/contact': '<p>C</p>', '/about': '<p>A</p>', '/events': '<p>E</p>', '/faq': '<p>F</p>' });
+  await collectOrganizerContacts(venue);
+  assert.deepEqual(requests, ['/robots.txt', '/', '/contact', '/about']);
 });
 
 test('staff refresh reads only the reserved site, never leaks the lease, fails closed and never sends', async () => {
@@ -187,14 +246,15 @@ test('daily job reaches every unshared business weekly, isolates refusing websit
     }
     if (id === 35) throw Error('socket');
     return {status:200,body:{success:true,blocked:id === 42 ? 'Restricted' : null,
-      checkedAt:id === 49 ? new Date(start-2*day).toISOString() : id === 56 ? new Date(start-31*day).toISOString() : null}};
+      contacts:id === 63 ? [{type:'email'}] : [],
+      checkedAt:id === 63 || id === 70 ? new Date(start-8*day).toISOString() : id === 49 ? new Date(start-2*day).toISOString() : id === 56 ? new Date(start-31*day).toISOString() : null}};
   };
   const first = await refreshDueContacts(db,{operate,clock:()=>start});
-  assert.deepEqual(first,{checked:150,current:1,skipped:1,unavailable:2,deferred:0});
-  assert.ok(posted.includes(56) && ![7,14,21,35,42,49].some(id=>posted.includes(id)));
+  assert.deepEqual(first,{checked:149,current:2,skipped:1,unavailable:2,deferred:0});
+  assert.ok(posted.includes(56) && posted.includes(70) && ![7,14,21,35,42,49,63].some(id=>posted.includes(id)));
   for (let i=1;i<7;i++) await refreshDueContacts(db,{operate,clock:()=>start+i*day});
-  assert.equal(new Set(posted).size,1100-6);
-  assert.equal(posted.length,1100-6);
+  assert.equal(new Set(posted).size,1100-7);
+  assert.equal(posted.length,1100-7);
   let time = start;
   const slow = await refreshDueContacts(db,{operate,clock:()=>{const now=time;time+=70000;return now;}});
   assert.equal(slow.deferred,154-6);
