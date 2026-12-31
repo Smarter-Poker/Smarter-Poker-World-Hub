@@ -109,7 +109,8 @@ export default function VenueMobileActionBar({
             background: rgba(30, 41, 59, 0.85);
             color: #f8fafc;
             font-family: inherit;
-            font-size: 13px;
+            /* Wins over the page's larger control text, which ran out of the button. */
+            font-size: clamp(11px, 3.3vw, 13px) !important;
             font-weight: 600;
             line-height: 1.15;
             text-decoration: none;

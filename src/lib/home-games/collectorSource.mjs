@@ -90,13 +90,23 @@ export async function readSource(source, run = new Map()) {
   return readPublicSource(url, format, GAME_AGENT);
 }
 
-// Contact discovery uses the same socket-bound public resolver, body limits
-// and redirect rejection. Only a missing robots file can mean no directives.
+// Contact discovery uses the same socket-bound public resolver and body limits.
+// Only a missing robots file can mean no directives. One redirect is followed,
+// between a website's own www and bare address, with the path unchanged. Any
+// other destination is refused, as every redirect is for the game collector.
 export const BUSINESS_BOT = 'SmarterPokerBot';
 export async function readBusinessPage(input) {
   const url = checkedSourceUrl(input);
   const robots = new URL(url).pathname === '/robots.txt';
-  return readPublicSource(url, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  const read = address => readPublicSource(address, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  try {
+    return { text: await read(url), host: new URL(url).hostname };
+  } catch (error) {
+    const twin = new URL(url);
+    twin.hostname = twin.hostname.startsWith('www.') ? twin.hostname.slice(4) : 'www.' + twin.hostname;
+    if (error?.movedTo !== twin.href) throw error;
+    return { text: await read(checkedSourceUrl(twin.href)), host: twin.hostname };
+  }
 }
 
 async function readPublicSource(url, format, agent, robots = false) {
@@ -110,6 +120,11 @@ async function readPublicSource(url, format, agent, robots = false) {
   });
   try {
     if (robots && response.statusCode === 404) return '';
+    if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+      const to = String(response.headers.location || '');
+      throw Object.assign(Error('Website Address Moved'), { movedTo: URL.canParse(to, url) ? new URL(to, url).href : null });
+    }
+    if ([401, 403, 429].includes(response.statusCode)) throw Error('Website Refused The Visit');
     if (!robots && agent.startsWith(BUSINESS_BOT) &&
         /\b(?:none|noindex|nofollow|nosnippet)\b/i.test(response.headers['x-robots-tag'] || '')) {
       throw Error(DISALLOWED);

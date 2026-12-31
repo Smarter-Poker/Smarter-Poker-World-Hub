@@ -76,6 +76,7 @@
  * The 2026-12-30 live read after the directory sweep counted 520 rooms, 32 in Nevada and 178 with verification dates.
  * 2026-12-31: 519 and 94 in Texas, after 1829 Texas Card House Austin was retired
  * as a duplicate of 1920 TCH Social Austin (same address and phone).
+ * 394 carry a verification date after 20261231102500 read 236 more on their own sites.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -143,7 +144,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 178;
+export const VERIFIED_VENUE_COUNT = 394;
 
 /**
  * Listed rooms per US state (two-letter code).
