@@ -209,7 +209,7 @@ export function buildNightRecapStorySvg({
     '  <rect x="120" y="560" width="840" height="420" rx="28" fill="#091a33" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="3"/>',
     '  <text x="540" y="660" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="800" fill="#7dd3fc">NIGHT HIGHLIGHT</text>',
     `  <text x="540" y="775" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="56" font-weight="900" fill="#ffffff">${safeWinner}</text>`,
-    `  <text x="540" y="885" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#cbd5e1">${Math.max(0, Number(playersCount) || 0)} Players Checked In · $0 Rake Social Game</text>`,
+    `  <text x="540" y="885" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#cbd5e1">${Math.max(0, Number(playersCount) || 0)} Players Checked In</text>`,
     '  <text x="540" y="1560" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="32" font-weight="800" fill="#38bdf8">NEXT GAME</text>',
     `  <text x="540" y="1635" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="42" font-weight="800" fill="#ffffff">${safeNext}</text>`,
     '  <text x="540" y="1770" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="600" fill="#94a3b8">Find &amp; Host Free Home Games at smarter.poker/hub/home-games</text>',
@@ -223,7 +223,6 @@ export function buildNightRecapStorySvg({
 export function buildTonightsSheetText({ groupName = 'Home Game', dateLabel = '', seats = [], waitlist = [], potluck = [], rules = [] }) {
   const lines = [
     `=== ${groupName} — Tonight's Sheet (${dateLabel || 'Game Night'}) ===`,
-    'Social Friendly Home Game · $0 Rake · No Platform Fees',
     '',
     'CONFIRMED SEATS:',
     ...(seats.length ? seats.map((s, i) => `  ${s.tableNumber ? 'Table ' + s.tableNumber + ' ' : ''}Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched By ${s.vouchedBy})` : ''}`) : ['  (None Assigned Yet)']),
@@ -251,7 +250,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Food, Drinks & Supplies',
     safetyPing: 'Share Safe Check-In Ping',
     leaveGroup: 'Leave Group & Clear My Roster Data',
-    socialBadge: '100% Free Social Home Game · $0 Rake · No Online Wagering',
   },
   es: {
     stillComing: 'Sigo Confirmado',
@@ -260,7 +258,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Comida, Bebidas Y Suministros',
     safetyPing: 'Compartir Aviso De Seguridad',
     leaveGroup: 'Salir Del Grupo Y Borrar Mis Datos',
-    socialBadge: 'Partida Social 100% Gratis · $0 Rake · Sin Apuestas En Línea',
   },
   pt: {
     stillComing: 'Confirmado',
@@ -269,7 +266,6 @@ export const HG_LOCALES = {
     potluckTitle: 'Comida, Bebidas E Suprimentos',
     safetyPing: 'Enviar Aviso De Segurança',
     leaveGroup: 'Sair Do Grupo E Limpar Meus Dados',
-    socialBadge: 'Jogo Social 100% Grátis · $0 Rake · Sem Apostas Online',
   },
 };
 
@@ -322,7 +318,7 @@ export function buildSmsWhatsappSeatInvite({ board, gameId, groupName = 'Home Ga
   const target = route && gameId && route.startsWith('/hub/home-games/') ? route + '?seatEvent=' + encodeURIComponent(gameId) : route;
   const url = target ? 'https://smarter.poker' + target : cleanSlug ? `https://smarter.poker/hg/${cleanSlug}` : 'https://smarter.poker/hub/home-games';
   const when = dateLabel ? ` (${String(dateLabel).slice(0, 40)})` : '';
-  return `${safeName}${when} - ${sanitizePublicHomeGameText(stakes)} In ${safeArea}. Contact The Host For The Address ($0 Rake): ${url}`;
+  return `${safeName}${when} - ${sanitizePublicHomeGameText(stakes)} In ${safeArea}. Contact The Host For The Address: ${url}`;
 }
 
 /**

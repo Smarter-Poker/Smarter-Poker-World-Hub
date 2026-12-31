@@ -543,6 +543,7 @@ jobs:
           __tests__/home-game-host-tools.test.mjs
           __tests__/home-game-reputation.test.mjs
           __tests__/home-game-trust-for-players.test.mjs
+          __tests__/home-game-listing-is-truthful.law.test.mjs
           __tests__/home-game-verified-host.test.mjs
           __tests__/home-game-safety.test.mjs
           __tests__/home-game-seat-claim.test.mjs

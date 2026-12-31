@@ -928,7 +928,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
       {
         heading: 'How Home Game Discovery Works',
         bullets: [
-          '**Verified Active Groups**: Only Public Groups With Recent Host Activity Appear In The State And City Directories.',
+          '**Active Groups**: Only Public Groups With Recent Host Activity Appear In The State And City Directories.',
           '**Host Privacy Protection**: Exact Street Addresses Remain Hidden Until The Host Approves A Player RSVP Request.',
           '**Explore Nearby**: Use [Home Games Near Me](/hub/home-games/near-me) Or Browse [Live Casino Poker Rooms By State](/hub/poker-near-me/in).',
         ],
@@ -1245,7 +1245,7 @@ export function renderHomeGameGeoMarkdown(cleanPath) {
     `> Source: [Poker Home Games In ${locLabel}](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Browse Active, Publicly Listed Private Poker Home Games In ${locLabel} On Smarter.Poker. View Cash Game Stakes, Tournament Buy-Ins, Game Variants (No-Limit Hold'em, Pot-Limit Omaha, Mixed Games), And Request An RSVP Seat Directly From Verified Local Hosts.`,
+    `Browse Active, Publicly Listed Private Poker Home Games In ${locLabel} On Smarter.Poker. View Cash Game Stakes, Tournament Buy-Ins, Game Variants (No-Limit Hold'em, Pot-Limit Omaha, Mixed Games), And Request An RSVP Seat Directly From The Host.`,
     '',
     '## Directory Details & Privacy Safeguards',
     `- **Canonical URL**: [${url}](${url})`,

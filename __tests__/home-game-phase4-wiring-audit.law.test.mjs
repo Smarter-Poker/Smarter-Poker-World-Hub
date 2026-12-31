@@ -117,7 +117,7 @@ test('buildSmsWhatsappSeatInvite and buildFillRescueNudge redact addresses and h
   });
   assert.ok(invite.includes('https://smarter.poker/hg/the-midway-club'));
   assert.ok(!invite.includes('123 Main St'));
-  assert.ok(invite.includes('$0 Rake'));
+  assert.doesNotMatch(invite, /rake/i, 'an invitation never makes a claim the host did not');
 
   const none = buildFillRescueNudge({ openSeats: 0 });
   assert.equal(none.needed, false);

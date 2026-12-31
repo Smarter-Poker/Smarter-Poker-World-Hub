@@ -34,8 +34,9 @@ const PlayerPhase3Panel = dynamic(
 import { homeGameJoinOutcome } from '../../../src/lib/home-games/joinOutcome.mjs';
 import { readAttributionSource } from '../../../src/lib/home-games/powerPack.mjs';
 import FaqSection from '../../../src/components/seo/FaqSection';
-import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
+import HomeGameSeoFooterKit, { MoreDetails } from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
+import { FREQUENCY_LABELS, GAME_TYPE_LABELS, buyInLabel, daysLabel, homeGameFaqs } from '../../../src/lib/home-games/homeGameSeo.mjs';
 import {
   DEFAULT_EVENT_IMAGE,
   deriveEventEndDate,
@@ -72,25 +73,6 @@ import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/po
 import { firstThatFits } from '../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { stateCodeToSlug, cityTitleToSlug } from '../../../src/lib/home-games/locationUtils';
-const GAME_TYPE_LABELS = {
-  nlh: "No-Limit Hold'em",
-  nlhe: "No-Limit Hold'em",
-  plo: 'Pot-Limit Omaha',
-  plo4: 'PLO',
-  plo5: '5-Card PLO',
-  plo8: 'PLO Hi-Lo',
-  mixed: 'Mixed Games',
-  limit: "Limit Hold'em",
-  short_deck: 'Short Deck',
-};
-
-const FREQUENCY_LABELS = {
-  weekly: 'Weekly',
-  biweekly: 'Every 2 Weeks',
-  monthly: 'Monthly',
-  irregular: 'Irregular',
-  daily: 'Daily',
-};
 
 const SITE_URL = 'https://smarter.poker';
 
@@ -168,7 +150,7 @@ function formatStakesLine(group) {
 function formatSchedule(group) {
   const freq = FREQUENCY_LABELS[group.frequency] || group.frequency;
   if (!freq) return null;
-  if (group.typical_day) return `${freq} · ${group.typical_day}`;
+  if (group.typical_day) return `${freq} · ${daysLabel(group.typical_day)}`;
   return freq;
 }
 
@@ -256,20 +238,7 @@ function sameSeatOffer(chosen, live) {
 function buildHomeGameFaqs(data) {
   if (!data?.page || !data?.group) return [];
   const { page, group } = data;
-  const name = String(page.name || 'This Home Game').trim();
-  const location = [page.city, page.state].filter(Boolean).join(', ');
-  const stakes = formatStakesLine(group);
-  const frequency = FREQUENCY_LABELS[group.frequency] || group.frequency || 'Scheduled';
-  return [
-    {
-      question: `What Poker Games And Stakes Are Played At ${name}?`,
-      answer: `${name} Hosts ${stakes || 'Home Poker Games'} On A ${frequency} Schedule${location ? ` In ${location}` : ''}. Confirm Current Blind Levels, Seat Availability, And House Rules Directly With The Host On Smarter.Poker.`,
-    },
-    {
-      question: `How Do I Request A Seat At ${name}?`,
-      answer: `Sign In To Your Free Smarter.Poker Account And Use The Request Seat Or Follow Controls On This Page. Hosts Review Seat Requests Directly And Share Confirmed Table Details With Approved Players.`,
-    },
-  ];
+  return homeGameFaqs({ name: String(page.name || 'This Home Game').trim(), place: [page.city, page.state].filter(Boolean).join(', '), group });
 }
 
 // Build JSON-LD for crawlers. One LocalBusiness for the host, one Event per
@@ -519,9 +488,6 @@ function RoomProfile({ data, serverError, currentUserId }) {
   const [vouchBusy, setVouchBusy] = useState(false);
   const [vouchers, setVouchers] = useState([]);
   const [vouchersModalOpen, setVouchersModalOpen] = useState(false);
-  // Host Reputation (from quality_score + vitality_score)
-  const [qualityScore, setQualityScore] = useState(0);
-  const [vitalityScore, setVitalityScore] = useState(0);
 
   // Seat-picker modal state (phase 41 — replaces old yes/maybe/no request-seat flow)
   const [seatEvent, setSeatEvent] = useState(null);        // event object when picker is open
@@ -676,8 +642,6 @@ function RoomProfile({ data, serverError, currentUserId }) {
         if (typeof json.vouch_count === 'number') setVouchCount(json.vouch_count);
         if (typeof json.has_vouched === 'boolean') setHasVouched(json.has_vouched);
         if (Array.isArray(json.vouchers)) setVouchers(json.vouchers);
-        if (typeof json.quality_score === 'number') setQualityScore(json.quality_score);
-        if (typeof json.vitality_score === 'number') setVitalityScore(json.vitality_score);
       } catch { /* non-fatal */ }
     })();
     return () => { cancelled = true; };
@@ -900,16 +864,6 @@ function RoomProfile({ data, serverError, currentUserId }) {
       joinLockRef.current = false;
     }
   };
-
-  // Compute Host Reputation label + color from quality + vitality
-  function getReputationBadge(quality, vitality) {
-    const score = (quality || 0) * 0.6 + (vitality || 0) * 8; // weighted blend
-    if (score >= 80) return { label: 'Elite Host', color: '#bfe6ff', bg: 'rgba(191,230,255,.12)', border: 'rgba(191,230,255,.3)' };
-    if (score >= 55) return { label: 'Trusted Host', color: '#86DAFF', bg: 'rgba(134,218,255,.12)', border: 'rgba(134,218,255,.3)' };
-    if (score >= 30) return { label: 'Active Host', color: '#22d3ee', bg: 'rgba(34,211,238,.12)', border: 'rgba(34,211,238,.3)' };
-    if (score >= 10) return { label: 'New Host', color: '#94a3b8', bg: 'rgba(148,163,184,.08)', border: 'rgba(148,163,184,.2)' };
-    return null; // don't show badge until there's any score
-  }
 
   // ── Pick-a-Seat ──────────────────────────────────────────────────────────
   // Open the seat-picker overlay for a specific upcoming game. If the user
@@ -1542,7 +1496,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
             { label: 'Location', value: page.city ? `${page.city}, ${page.state}` : 'Location Shared By Host' },
             { label: 'Members', value: group.member_count || 0 },
             { label: 'Followers', value: followerCount },
-            { label: 'Games Hosted', value: group.games_hosted || 0 },
+            ...(group.games_hosted > 0 ? [{ label: 'Games Hosted', value: group.games_hosted }] : []),
             { label: 'Cadence', value: FREQUENCY_LABELS[group.frequency] || group.frequency || 'Host Scheduled' },
           ]}
           actions={(
@@ -1575,7 +1529,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
             <div className="hgs-stats">
               <span><strong>{group.member_count}</strong> {group.member_count === 1 ? 'Member' : 'Members'}</span>
               <span><strong>{followerCount}</strong> {followerCount === 1 ? 'Follower' : 'Followers'}</span>
-              <span><strong>{group.games_hosted}</strong> Games Hosted</span>
+              {group.games_hosted > 0 && <span><strong>{group.games_hosted}</strong> {group.games_hosted === 1 ? 'Game' : 'Games'} Hosted</span>}
               {rating && <span><strong>{rating.average}</strong> Average From {rating.count} Player Reviews</span>}
               {vouchCount > 0 && (
                 <button
@@ -1589,17 +1543,6 @@ function RoomProfile({ data, serverError, currentUserId }) {
               )}
             </div>
             <HostReliabilityChip reliability={data.host_reliability} />
-            {(() => {
-              // Single call — avoids double computation (was previously called twice).
-              const rep = getReputationBadge(qualityScore, vitalityScore);
-              if (!rep) return null;
-              return (
-                <div className="hgs-rep-badge" style={{ color: rep.color, background: rep.bg, border: `1px solid ${rep.border}` }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                  {rep.label}
-                </div>
-              );
-            })()}
           </div>
           <p className="hgs-next-note">The Map Shows A General Location. Contact The Host Directly For The Address.</p>
           <div className="hgs-cta-row" id="home-actions">
@@ -1910,18 +1853,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
                 )}
                 {(group.settings?.schedule_summary || formatSchedule(group)) && <div><dt>Schedule</dt><dd>{group.settings?.schedule_summary || formatSchedule(group)}</dd></div>}
                 {group.typical_time && !group.settings?.schedule_summary && <div><dt>Time</dt><dd>{formatTime(group.typical_time)}</dd></div>}
-                {(group.typical_buyin_min || group.typical_buyin_max) && (
-                  <div>
-                    <dt>Buy-In</dt>
-                    <dd>
-                      {group.typical_buyin_min && group.typical_buyin_max
-                        ? `$${group.typical_buyin_min} - $${group.typical_buyin_max}`
-                        : group.typical_buyin_min
-                          ? `$${group.typical_buyin_min}+`
-                          : `Up To $${group.typical_buyin_max}`}
-                    </dd>
-                  </div>
-                )}
+                {buyInLabel(group) && <div><dt>Buy-In</dt><dd>{buyInLabel(group)}</dd></div>}
                 {(() => {
                     // max_players is a single group-level column: the total cap
                     // for the whole game, NOT a per-table seat count. Multiplying
@@ -1971,11 +1903,13 @@ function RoomProfile({ data, serverError, currentUserId }) {
               </button>
             </section>}
 
-            <FaqSection
-              title={`Frequently Asked Questions About ${page.name}`}
-              faqs={buildHomeGameFaqs(data)}
-              id="home-game-faq"
-            />
+            <MoreDetails title="Questions And Answers">
+              <FaqSection
+                title={`Frequently Asked Questions About ${page.name}`}
+                faqs={buildHomeGameFaqs(data)}
+                id="home-game-faq"
+              />
+            </MoreDetails>
 
             <div className="hgs-footer-link">
               <button type="button" aria-label="Back To Previous Page" onClick={() => typeof window !== 'undefined' && window.history.length > 1 ? window.history.back() : router.push('/hub/poker-near-me/venues')} className="hgs-back-btn">
@@ -1987,10 +1921,16 @@ function RoomProfile({ data, serverError, currentUserId }) {
 
         <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px' }}>
           <HomeGameSeoFooterKit
+            collapsed
             canonicalPath={`/hub/home-games/${page.slug || ''}`}
             title={`${page.name || 'Local Poker Home Game'} On Smarter.Poker`}
             slug={`game-${page.slug || 'listing'}`}
-            summary={`${page.name || 'This Poker Home Game'} Is Listed Free On Smarter.Poker Home Games With Zero Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+            quickAnswerLabel="Quick Answer: This Home Game"
+            summary={`${page.name || 'This Poker Home Game'} Is A Poker Home Game${page.city ? ` In ${[page.city, page.state].filter(Boolean).join(', ')}` : ''} Listed On Smarter.Poker. Listing A Game And Requesting A Seat On Smarter.Poker Are Free.`}
+            citationKind="listing"
+            ogImageUrl={`${SITE_URL}/api/public/home-games/${encodeURIComponent(page.slug || '')}/og`}
+            includeAiPrompt={!group.is_private}
+            includeCitation={!group.is_private}
           />
         </div>
 
@@ -2382,7 +2322,6 @@ const pageStyles = `
 .hgs-vouch-count-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;min-width:44px;min-height:44px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.2);border-radius:20px;color:#22d3ee;font-size:12px;font-weight:600;cursor:pointer;padding:3px 10px;transition:all .15s;white-space:nowrap}
 .hgs-vouch-count-btn:hover{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5)}
 .hgs-vouch-count-btn strong{color:#fff;font-weight:700}
-.hgs-rep-badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700;margin-top:8px;letter-spacing:.3px}
 .hgs-vouch-btn{padding:10px 16px;background:rgba(34,211,238,.1);color:#22d3ee;border:1.5px solid rgba(34,211,238,.35);border-radius:8px;font-size:13px;font-weight:800;letter-spacing:.3px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
 .hgs-vouch-btn:hover:not(:disabled){background:rgba(34,211,238,.2);border-color:rgba(34,211,238,.6)}
 .hgs-vouch-btn:disabled{opacity:.5;cursor:not-allowed}

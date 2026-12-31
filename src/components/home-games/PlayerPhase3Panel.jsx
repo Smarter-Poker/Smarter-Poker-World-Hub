@@ -2,7 +2,7 @@
  * PlayerPhase3Panel - Dynamically loaded (ssr: false) on public Home Game profiles & lineups.
  * Provides: EN/ES/PT switcher, Dual-Timezone Guard, Waitlist Auto-Offer Countdown & Claim,
  * Potluck Claim Checklist, Safe Check-In Ping, Bankroll & JARVIS Hand Review Handoffs,
- * One-Tap Member Self-Exit, Looking For A Game, and $0 Rake Social Compliance Badge.
+ * One-Tap Member Self-Exit and Looking For A Game.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gameStart } from '../../lib/home-games/playerSchedule.mjs';
@@ -243,10 +243,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         color: '#e2e8f0',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#7dd3fc' }}>
-          {tHomeGame(locale, 'socialBadge')}
-        </span>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <div role="group" aria-label="Language" style={{ display: 'flex', gap: 4 }}>
           {['en', 'es', 'pt'].map((code) => (
             <button
