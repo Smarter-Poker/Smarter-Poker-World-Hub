@@ -131,6 +131,7 @@ const StoreToast = dynamic(() => import('../../src/components/store/StoreToast')
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { VIPCard } from '../../src/components/store/StoreCards';
 import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal } from '../../src/components/vip/VipKit';
+import VipVerifyEmailButton from '../../src/components/vip/VipVerifyEmailButton';
 import VipWall, { VipWallList, vipWallOffer } from '../../src/components/vip/VipWall';
 import { useVipWall } from '../../src/lib/store/useVipWall';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
@@ -3984,6 +3985,12 @@ export default function DiamondStorePage({
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
                           note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime After The First 10 Days Of Activation.`}
                         />
+                        {selectedVIPPlan.interval === 'month' && vipIntro.reason === VIP_INTRO_VERIFY_REASON && committedStoreAccountId && (
+                          <VipVerifyEmailButton
+                            accountId={committedStoreAccountId}
+                            onVerified={() => vipIntro.refresh()}
+                          />
+                        )}
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
                         )}
