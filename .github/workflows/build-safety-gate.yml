@@ -634,6 +634,7 @@ jobs:
           python3 scripts/test_pnm_state_regulator_crosscheck.py
           python3 scripts/test_tour_stealth_scraper.py
           python3 scripts/test_tournament_schedule_daemon.py
+          python3 scripts/test_pnm_club_calendars.py
           python3 scripts/test_poker_series_scraper.py
           python3 scripts/test_venue_upsert.py
 

@@ -273,15 +273,21 @@ describe('streak + timing eggs', () => {
     });
 
     test('the_anniversary lands only on the day one month after signup', async () => {
-        const today = new Date();
-        const oneMonthAgo = new Date(today);
-        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+        const chicagoToday = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Chicago',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+        const [y, m, d] = chicagoToday.split('-').map(Number);
+        // Anchor at 18:00Z (noon CST / 1pm CDT) so UTC and America/Chicago share
+        // the exact calendar date, and find a signup day whose +1 month lands on today.
+        const oneMonthAgo = new Date(Date.UTC(y, m - 2, d, 18, 0, 0));
         assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
             profile: { created_at: oneMonthAgo.toISOString() },
         })), true);
 
-        const twoMonthsAgo = new Date(today);
-        twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+        const twoMonthsAgo = new Date(Date.UTC(y, m - 3, d, 18, 0, 0));
         assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
             profile: { created_at: twoMonthsAgo.toISOString() },
         })), false);

@@ -6,6 +6,7 @@
  * 30085043304518637 / Dataset 1146750628163022) so none can silently regress.
  */
 import test, { describe, beforeEach, afterEach } from 'node:test';
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -331,7 +332,7 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
       from(bucket) {
         return {
           async upload(path, body, opts) {
-            uploads.push({ bucket, path, size: body.length, opts });
+            uploads.push({ bucket, path, body, size: body.length, opts });
             return { error: null };
           },
           getPublicUrl(path) {
@@ -351,7 +352,7 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
         status: 200,
         headers: new Map([['content-type', 'image/jpeg; charset=utf-8']]),
         async arrayBuffer() {
-          return Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]).buffer;
+          return sharp({ create: { width: 50, height: 50, channels: 3, background: '#a55' } }).jpeg().toBuffer();
         },
       }),
     });
@@ -391,7 +392,37 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
       }),
     });
     assert.equal(badMime.mirrored, false);
-    assert.equal(badMime.reason, 'unsupported_mime');
+    assert.equal(badMime.reason, 'not_a_photo');
+    assert.equal(uploads.length, 1, 'only the real photo was stored');
+
+    // 2026-12-30: Meta answers image/avif whatever we ask for, and 16 players
+    // kept an expiring link because AVIF was not on a list of types. The bytes
+    // decide, whatever type Meta names, and what is stored is always a JPEG.
+    const pixels = () => sharp({ create: { width: 50, height: 50, channels: 3, background: '#a55' } });
+    const answer = (bytes, type, status = 200) => async () => ({
+      ok: status === 200, status, headers: new Map([['content-type', type]]), arrayBuffer: async () => bytes,
+    });
+    for (const [bytes, type] of [
+      [await pixels().avif().toBuffer(), 'image/avif'], [await pixels().webp().toBuffer(), 'image/webp'],
+      [await pixels().png().toBuffer(), 'application/octet-stream'], [await pixels().gif().toBuffer(), 'image/some-new-type'],
+    ]) {
+      const kept = await mirrorOAuthAvatar({ avatarUrl: metaUrl, userId, storage: fakeStorage, fetchImpl: answer(bytes, type) });
+      assert.equal(kept.path, `${userId}/oauth-facebook.jpg`, type);
+      assert.equal((await sharp(uploads.at(-1).body).metadata()).format, 'jpeg', type);
+      assert.equal(uploads.at(-1).opts.contentType, 'image/jpeg');
+    }
+    const svg = await mirrorOAuthAvatar({ avatarUrl: metaUrl, userId, storage: fakeStorage,
+      fetchImpl: answer(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>'), 'image/jpeg') });
+    assert.equal(svg.reason, 'not_a_photo', 'a drawing labelled as a photo is not a photo');
+
+    // No photo at Facebook, or a link past its signed end, is not a hiccup.
+    const gone = await mirrorOAuthAvatar({ avatarUrl: metaUrl, userId, storage: fakeStorage, fetchImpl: answer(Buffer.from('{}'), 'application/json', 404) });
+    assert.equal(gone.reason, 'photo_missing');
+    let asked = 0;
+    const expired = await mirrorOAuthAvatar({ avatarUrl: metaUrl + '&ext=1600000000', userId, storage: fakeStorage, fetchImpl: async () => { asked++; } });
+    assert.deepEqual([expired.reason, asked], ['photo_missing', 0]);
+    const busy = await mirrorOAuthAvatar({ avatarUrl: metaUrl, userId, storage: fakeStorage, fetchImpl: answer(Buffer.from(''), 'text/plain', 503) });
+    assert.equal(busy.reason, 'http_503', 'a hiccup keeps the link and is tried again');
   });
 
   test('ensure-profile.js mirrors expiring Meta avatars on both signup and existing profile self-heal', () => {
@@ -399,6 +430,8 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
     assert.match(src, /mirrorOAuthAvatar/);
     assert.match(src, /isExpiringMetaAvatarUrl/);
     assert.match(src, /needsAvatarHeal/);
+    assert.match(src, /reason === 'photo_missing'\)[^]{0,160}\/avatars\/[^]{0,80}DEFAULT_POKER_AVATAR_PERSISTED/);
+    assert.match(src, /resolveAndMaybeMirrorAvatar\(true, existingProfile\.arena_avatar_url\)/);
   });
 
   // CspViolationSpike 462463 (2026-12-22): sign-in stored a photo URL the

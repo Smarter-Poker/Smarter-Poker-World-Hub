@@ -2318,6 +2318,8 @@ export default function DiamondStorePage({
       vipCardAttemptRef.current === attemptId &&
       activeStoreAccountRef.current === expectedAccountId &&
       getAuthUser()?.id === expectedAccountId;
+    let shouldLookupOpenCheckout = false;
+    let shouldRetryExpired = false;
     setStoreProcessing(true);
     try {
       const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
@@ -2421,6 +2423,10 @@ export default function DiamondStorePage({
            click can create a fresh session. Ambiguous failures keep it. */
         try {
           replaceCommerceRequestId({ ...commerceIntent, expectedRequestId: checkoutRequestId });
+          if (error?.code === 'CHECKOUT_EXPIRED' && !resume && !options?.retriedExpired) {
+            shouldRetryExpired = true;
+            return false;
+          }
         } catch (replacementError) {
           error = replacementError;
         }
@@ -2443,6 +2449,9 @@ export default function DiamondStorePage({
         // so the label and the next confirmation match what the server charges.
         vipIntro.refresh();
       }
+      if (error?.code === 'SUBSCRIPTION_CHECKOUT_EXISTS' && !resume) {
+        shouldLookupOpenCheckout = true;
+      }
       console.warn('VIP subscription error:', error);
       captureStoreEvent('checkout_failed', { route: 'vip', type: 'subscription' });
       showStoreToast('error', error.message || 'Failed to start VIP checkout. Please try again.');
@@ -2450,6 +2459,12 @@ export default function DiamondStorePage({
       if (vipCardAbortRef.current === controller) {
         vipCardAbortRef.current = null;
         setStoreProcessing(false);
+        if (shouldRetryExpired && attemptIsCurrent()) {
+          return startStripeCheckout(plan, null, { ...(options || {}), retriedExpired: true });
+        }
+        if (shouldLookupOpenCheckout && attemptIsCurrent()) {
+          void findVipCheckout();
+        }
       }
     }
   };

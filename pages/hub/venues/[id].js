@@ -18,7 +18,7 @@ import {
   deriveOfferValidFrom,
 } from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import { isHomeGroupVenue } from '../../../src/lib/poker-near-me/listedRooms.mjs';
-import { publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { isUnverifiedSelfRegistration, publicVenueShareUrl, redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { toLeafletLatLng } from '../../../src/lib/poker-near-me/mapPoint.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -680,6 +680,9 @@ function pickPublicVenueFields(row) {
   // source/data_quality decide whether an unverified self-registration's
   // street address and phone may be shown (publicVenuePrivacy.mjs).
   const redacted = redactPublicVenue({ ...out, source: row.source, data_quality: row.data_quality });
+  // Kept as its own flag: once source is gone nothing downstream can tell, and
+  // the page of an unverified self-registration was indexed until 2026-12-30.
+  if (isUnverifiedSelfRegistration(row)) redacted.is_unlisted = true;
   delete redacted.source;
   delete redacted.data_quality;
   return redacted;
