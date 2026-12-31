@@ -18,6 +18,7 @@ export default function HostYourOwn() {
   const [invite, setInvite] = useState(null);
   const [draft, setDraft] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [sure, setSure] = useState(false);
   const pending = useRef(false);
   useEffect(() => {
     let live = true;
@@ -58,8 +59,12 @@ export default function HostYourOwn() {
     <p>Your Setup Is Saved Where You Left Off. Nothing Is Listed Until You Finish.</p>
     <div className={styles.groups}>
       <a href="/hub/commander/home-games/create">Finish My Game</a>
-      <button type="button" onClick={() => { if (window.confirm('Discard Your Saved Game Setup? This Cannot Be Undone.')) dismiss(); }}>Discard Setup</button>
+      {sure ? <>
+        <button type="button" onClick={dismiss}>Yes, Discard It</button>
+        <button type="button" onClick={() => setSure(false)}>Keep It</button>
+      </> : <button type="button" onClick={() => setSure(true)}>Discard Setup</button>}
     </div>
+    {sure && <p role="status">Discard Your Saved Game Setup? This Cannot Be Undone.</p>}
     {problem}
   </article>;
   return <article id="host-your-own" aria-label="Host Your Own Game">
