@@ -247,6 +247,7 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
       '../../../src/lib/notify': { notify: async () => ({}) },
       '../../../src/lib/offerwall/taskReminders.mjs': { runTaskReminders: async (_db, options) => { runs.push(options.dryRun); return { ok: true, sent: 0 }; } },
       '../../../src/lib/offerwall/comebackNudges.mjs': { runComebackNudges: async () => ({ ok: true, sentInApp: 0, sentSms: 0 }) },
+      '../../../src/lib/growth/replyProbe.mjs': { runReplyProbe: async () => ({ state: null }) },
       '../../../src/lib/growth/growthEventLifecycle.server.mjs': {
         runGrowthEventLifecycle: async (_db, options) => { runs.push(`growth:${Boolean(options?.dryRun)}`); return { ok: true, rollCallSent: 0, recapsSent: 0 }; },
         runHourlyPublicLeadHarvesterAndDigest: async (_db, options) => { runs.push(`harvester:${Boolean(options?.dry)}`); return { ok: true, digestSent: false, reason: 'zero_new_leads' }; },
