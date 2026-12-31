@@ -156,16 +156,33 @@
     }
 }
 
+/* Phones (owner, 2026-12-30): the search bar is the footer, half its old
+   height, and there is no Explore All Features. The four recent cards run edge
+   to edge, and every other row that frees goes to the three entrances. */
 @media (max-width: 767px) {
     .shell {
+        --hub-tools-top: calc(var(--sp-header-height, var(--sp-hub-header-reserve, 68px)) + var(--hub-guest-banner-height, 0px) + 2px);
+        --hub-tools-space: 0px;
         --hub-explore-space: 0px;
-        --hub-explore-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-        --hub-recent-bottom: calc(var(--hub-explore-bottom) + 56px);
+        --hub-search-height: max(34px, calc(25px + env(safe-area-inset-bottom, 0px) / 2 + 2px));
+        --hub-recent-card-width: min(110px, 14dvh, calc((100vw - 25px) / 4));
+        --hub-recent-gap: 5px;
+        --hub-recent-bottom: calc(var(--hub-search-height) + 6px);
+        --hub-recent-heading-gap: 6px;
+        --hub-recent-clearance: 2px;
     }
+    .shell[data-upcoming=true] { --hub-recent-clearance: 2px; }
+    /* What's This? still needs its row while it is open. */
+    .shell[data-explaining=true] { --hub-tools-space: 56px; }
+    .recentRail { max-width: calc(100vw - 10px); }
 }
 
-@media (max-width: 767px) and (max-height: 600px) {
-    .shell { --hub-recent-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* An iPhone Home Screen icon that runs the page under the status bar reports a
+   dynamic height one status bar short, which left an empty band under the page.
+   One that starts below it has a zero inset and a large height that is too tall
+   (WebKit 316008), so the smaller of the two is right for both. */
+@media (max-width: 767px) and (display-mode: standalone) {
+    .shell { height: min(100lvh, calc(100dvh + env(safe-area-inset-top, 0px))) !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
