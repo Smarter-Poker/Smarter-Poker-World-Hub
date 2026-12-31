@@ -11,7 +11,22 @@
  */
 const int = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)).toLocaleString('en-US') : 'Unavailable');
 
+const STEPS = [['invited', 'Venues Invited'], ['claimed', 'Listings Claimed'], ['setUp', 'Setups Finished'],
+  ['scheduled', 'First Games Scheduled'], ['played', 'First Games Played']];
+
+/** Each step for the day with its running total, so the step where hosts are lost is visible. */
+export function invitationRows(digest) {
+  const f = digest && digest.organizer_invitations;
+  if (!f) return [];
+  if (f.error) return [['Invitation Report', 'Unavailable', `organizer_invite_funnel could not be read: ${String(f.error).slice(0, 160)}`, true]];
+  return STEPS.map(([key, label]) => [label, int(f[key]), `${int(f[key + 'Total'])} in all`, false]);
+}
+
 export function homeGamesRows(digest) {
+  return [...figureRows(digest), ...invitationRows(digest)];
+}
+
+function figureRows(digest) {
   const h = digest && digest.home_games;
   if (!h) return [];
   if (h.error) return [['Home Games Report', 'Unavailable', `hg_daily_summary could not be read: ${String(h.error).slice(0, 160)}`, true]];

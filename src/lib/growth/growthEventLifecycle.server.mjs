@@ -99,6 +99,7 @@ import {
   verifyHostRolloverToken,
 } from './pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from './growthReceiptDelivery.server.mjs';
+import { buildClaimInvitationEmail, prepareClaimInvitation, queueClaimInvitations } from './claimInvitations.server.mjs';
 import { outreachSender } from './outreachIdentity.mjs';
 
 export {
@@ -8888,6 +8889,13 @@ export async function runAutonomousLeadOutreachAndFollowups(
     Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90)
   );
 
+  // Launch-area venue claims join the same queue, so they share every rule below.
+  let claimInvitations = null;
+  if (!dryRun) {
+    claimInvitations = await queueClaimInvitations(supabase, { now: refDate.getTime() })
+      .catch((error) => ({ queued: 0, reason: 'unavailable', error: String(error?.message || error).slice(0, 160) }));
+  }
+
   const selectQueueWithFallback = async (colsPrimary, colsFallback, applyFilters) => {
     try {
       const primaryRes = await applyFilters(
@@ -9369,18 +9377,44 @@ export async function runAutonomousLeadOutreachAndFollowups(
           : 0;
 
       const unsubUrl = buildGrowthUnsubscribeUrl(`email:${cleanEmail}`, `email:${cleanEmail}`);
-      const content = buildAutonomousProspectOutreachEmail(
-        { ...row, prospect_email: cleanEmail },
-        {
-          touchNumber,
-          unsubUrl,
-          featuredTournamentLabel: venuePers?.featuredTournamentLabel || null,
-          cashStakesLabel: venuePers?.cashStakesLabel || null,
-          pokerTables: venuePers?.pokerTables ?? row?.metadata?.pokerTables ?? null,
-          localPlayerDemandCount: localDemand >= 3 ? localDemand : 0,
-          demoSurfacesExplored: row.demo_surfaces_explored || [],
+      let content = null;
+      if (row.metadata?.claim) {
+        const invitation = await prepareClaimInvitation(supabase, { ...row, prospect_email: cleanEmail })
+          .catch(() => ({ state: 'later' }));
+        if (invitation.state !== 'ready') {
+          await Promise.resolve(
+            supabase
+              .from('growth_auto_outreach_queue')
+              .update({
+                outreach_status: invitation.state === 'later' ? expectedStatus : 'skipped',
+                ...(invitation.state === 'later' ? {} : { next_touch_after: null }),
+                last_error: `claim_invitation_${invitation.state}`,
+                updated_at: nowIso,
+              })
+              .eq('id', row.id)
+              .eq('outreach_status', 'sending')
+              .select('id')
+          ).catch(() => null);
+          continue;
         }
-      );
+        content = buildClaimInvitationEmail(
+          { ...row, prospect_email: cleanEmail },
+          { touchNumber, link: invitation.link, unsubUrl, postalLine: FOOTER_POSTAL_LINE }
+        );
+      } else {
+        content = buildAutonomousProspectOutreachEmail(
+          { ...row, prospect_email: cleanEmail },
+          {
+            touchNumber,
+            unsubUrl,
+            featuredTournamentLabel: venuePers?.featuredTournamentLabel || null,
+            cashStakesLabel: venuePers?.cashStakesLabel || null,
+            pokerTables: venuePers?.pokerTables ?? row?.metadata?.pokerTables ?? null,
+            localPlayerDemandCount: localDemand >= 3 ? localDemand : 0,
+            demoSurfacesExplored: row.demo_surfaces_explored || [],
+          }
+        );
+      }
 
       const idempSuffix = isDemoFollowup ? 'post-demo' : `t${touchNumber}`;
       const mailRes = await sendTransactionalEmail({
@@ -9529,6 +9563,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
 
   return {
     ok: true,
+    claimInvitations,
     dryRun: false,
     maxDailySends,
     dailySentCount,
