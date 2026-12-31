@@ -16,6 +16,7 @@ import {
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
     ORGANIZER_PROOF_SCRIPT,
+    SESSION_HINT_SCRIPT,
 } from '../src/lib/security/inlineScripts';
 
 export default class MyDocument extends Document {
@@ -138,6 +139,8 @@ export default class MyDocument extends Document {
                     {/* Theme color for mobile browsers */}
                     <meta name="theme-color" content="#0a0a15" />
 
+                    {/* Marks a signed-in browser before first paint (inlineScripts.js) */}
+                    <script dangerouslySetInnerHTML={{ __html: SESSION_HINT_SCRIPT }} />
                     {/* Synchronous shared theme bootstrap (CSP sha256 hashed via inlineScripts.js) */}
                     <script
                         dangerouslySetInnerHTML={{
@@ -234,6 +237,9 @@ export default class MyDocument extends Document {
                     ═══════════════════════════════════════════════════════════════ */}
                     <style dangerouslySetInnerHTML={{
                         __html: `
+                        /* The guest's page, held back from a signed-in player. */
+                        html[data-sp-session] [data-guest-only="bar"] { display: none !important; }
+                        html[data-sp-session] [data-guest-only="offer"] { visibility: hidden !important; }
                         @keyframes forceVisible {
                             /* Priority declarations are invalid inside CSS
                                keyframes and WebKit discards them entirely. */

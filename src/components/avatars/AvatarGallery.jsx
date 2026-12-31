@@ -170,16 +170,21 @@ const TiltCard = ({ children, className, onClick, style }) => {
 };
 
 // --- AAA FEATURE: Inspect Modal ---
-const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
+const InspectModal = ({ avatar, isCustom, onClose, onEquip, vipKnown }) => {
   const [showScopeSelect, setShowScopeSelect] = React.useState(false);
   if (!avatar) return null;
 
-  const handleEquip = (scope) => {
+  // Asked before "Where To Apply?", not after it.
+  const chooseWhere = () => {
     if (avatar.isLocked) {
       playSound('error');
-      toast.warning('Upgrade to VIP to unlock this premium avatar!');
+      toast.warning(vipKnown ? 'Upgrade To VIP To Unlock This Premium Avatar!' : 'Still Checking Your VIP. Try Again In A Moment.');
       return;
     }
+    setShowScopeSelect(true);
+  };
+
+  const handleEquip = (scope) => {
     playSound('equip');
     onEquip(avatar, scope);
   };
@@ -272,7 +277,7 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
 
         {!showScopeSelect ? (
           <button
-            onClick={isSelected ? undefined : () => setShowScopeSelect(true)}
+            onClick={chooseWhere}
             style={{
               padding: '15px 50px',
               background: avatar.isLocked ? 'linear-gradient(145deg, #3a3a3a, #1a1a1a)' : isSelected ? 'linear-gradient(145deg, #00ff00, #008800)' : 'linear-gradient(145deg, #00f5ff, #0088ff)',
@@ -282,13 +287,13 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
               fontFamily: "'Rajdhani', sans-serif",
               fontSize: '20px',
               fontWeight: 900,
-              cursor: avatar.isLocked ? 'not-allowed' : isSelected ? 'default' : 'pointer',
+              cursor: avatar.isLocked ? 'not-allowed' : 'pointer',
               textTransform: 'uppercase',
               boxShadow: avatar.isLocked ? 'none' : isSelected ? '0 10px 20px rgba(0, 255, 0, 0.4)' : '0 10px 20px rgba(0, 245, 255, 0.4)',
               transition: 'all 0.3s'
             }}
           >
-            {avatar.isLocked ? 'VIP LOCKED' : isSelected ? 'CURRENTLY EQUIPPED' : 'EQUIP NOW'}
+            {avatar.isLocked ? (vipKnown ? 'VIP LOCKED' : 'CHECKING VIP') : isSelected ? 'EQUIPPED: USE ELSEWHERE' : 'EQUIP NOW'}
           </button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', alignItems: 'center' }}>
@@ -306,9 +311,13 @@ const InspectModal = ({ avatar, isCustom, onClose, onEquip, isVip }) => {
 
 // --- MAIN GALLERY ---
 export default function AvatarGallery({ onSelect, openCreator = false }) {
-  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip, vipResolved } = useAvatar();
+  const { user, avatar: currentAvatar, selectPresetAvatar, setActiveAvatar, isVip, vipResolved, initializing } = useAvatar();
+  // The server has answered, or there is no account to ask about.
+  const vipKnown = user?.id ? vipResolved : !initializing;
 
   const [customAvatars, setCustomAvatars] = useState([]);
+  // Without VIP the one portrait is used once, deleted or not.
+  const [removedPortrait, setRemovedPortrait] = useState(false);
   const [showCustomBuilder, setShowCustomBuilder] = useState(false);
   const [avatars, setAvatars] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -328,9 +337,12 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
     const request = ++revision.current;
     setGalleryError('');
     setCustomAvatars([]);
+    setRemovedPortrait(false);
     if (user?.id) {
-      getCustomAvatarGallery(user.id).then(rows => {
-        if (request === revision.current) setCustomAvatars(rows);
+      getCustomAvatarGallery(user.id, { includeDeleted: true }).then(rows => {
+        if (request !== revision.current) return;
+        setCustomAvatars(rows.filter(row => !row.is_deleted));
+        setRemovedPortrait(rows.some(row => row.is_deleted));
       }).catch(error => {
         if (request === revision.current) setGalleryError(error.message);
       });
@@ -390,7 +402,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
       setGalleryError('Choose another avatar first to remove this portrait.');
       return;
     }
-    if (!isVip) {
+    if (vipKnown && !isVip) {
       playSound('error');
       toast.warning('Warning: You cannot create another custom avatar without upgrading to VIP.');
     }
@@ -398,14 +410,14 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
       const result = await deleteCustomAvatar(user.id, avatarId);
       if (result.success) {
         updateGallery(prev => prev.filter(a => a.id !== avatarId));
-        
+        setRemovedPortrait(true);
       } else {
         setGalleryError(result.error);
       }
     }
   }
 
-  const maxCustomSlots = isVip ? 5 : 1;
+  const maxCustomSlots = isVip ? 5 : removedPortrait ? 0 : 1;
   // A lapsed member keeps every saved portrait. Only new slots are gated.
   const customSlots = [...customAvatars, ...Array(Math.max(0, maxCustomSlots - customAvatars.length)).fill(null)];
 
@@ -417,7 +429,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
             isCustom={inspectingAvatar.isCustomObj}
             onClose={() => { playSound('click'); setInspectingAvatar(null); }}
             onEquip={handleConfirmEquip}
-            isVip={isVip}
+            vipKnown={vipKnown}
         />
       )}
 
@@ -806,7 +818,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
         <div className="custom-avatars-side">
             <h2 className="section-title">MY CUSTOM {isVip ? 'AVATARS' : 'AVATAR'}</h2>
             <p className="section-subtitle">
-              {customAvatars.length} Saved &bull; {isVip ? 'Five Reusable VIP Slots' : 'VIP Includes Five Reusable Slots'}
+              {customAvatars.length} Saved &bull; {isVip ? 'Five Reusable VIP Slots' : vipKnown ? 'VIP Includes Five Reusable Slots' : 'Checking Your Slots'}
             </p>
 
             {/* Only a server answer of "not VIP": an unknown answer shows nothing. */}
@@ -828,8 +840,8 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                     {/* DELETE BUTTON */}
                     <button
                       onClick={(e) => handleDeleteCustomAvatar(e, customAvatar.id)}
-                      className={`delete-avatar-btn ${!isVip ? 'free-tier' : ''}`}
-                      title={isVip ? "Delete This Avatar" : "Delete Avatar (Warning: Cannot create another one without VIP)"}
+                      className={`delete-avatar-btn ${vipKnown && !isVip ? 'free-tier' : ''}`}
+                      title={isVip || !vipKnown ? "Delete This Avatar" : "Delete Avatar (Warning: Cannot create another one without VIP)"}
                     >
                       X
                     </button>
@@ -1009,7 +1021,7 @@ export default function AvatarGallery({ onSelect, openCreator = false }) {
                       )}
 
                       {/* VIP LOCK OVERLAY */}
-                      {av.isLocked && (
+                      {av.isLocked && vipKnown && (
                         <div style={{
                           position: 'absolute',
                           top: 0, left: 0, right: 0, bottom: 0,

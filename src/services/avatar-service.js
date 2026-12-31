@@ -151,8 +151,9 @@ export async function getUserAvatar(userId) {
             };
         }
     } catch (error) {
+        // Null means "never chose one". A failed read is not that answer.
         console.warn('Error fetching user avatar:', error);
-        return null;
+        throw error;
     }
 }
 
@@ -180,8 +181,10 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
         
         let error = null;
 
-        // The RPC unconditionally updates `avatar_url`. So if scope is arena-only, we bypass it.
-        if (scope === 'social' || scope === 'both') {
+        // user_avatars holds the ONE portrait worn at the table. A social-only
+        // choice never touches it, or the gallery calls it equipped at the table.
+        // The RPC unconditionally updates `avatar_url`, so arena-only bypasses it.
+        if (scope === 'both') {
             const { error: rpcError } = await supabase.rpc('set_active_avatar', {
                 p_user_id: userId,
                 p_avatar_type: 'preset',

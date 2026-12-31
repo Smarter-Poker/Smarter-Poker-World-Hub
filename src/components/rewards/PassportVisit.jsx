@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ClubCheckIn from "./ClubCheckIn";
-import styles from "./Passport.module.css";
+import RewardPop, { rewardArt } from "./RewardPop";
+import styles from "./RewardPop.module.css";
 import { useRouter } from "next/router";
 import { useAvatar } from "../../contexts/AvatarContext";
 import {
@@ -176,83 +177,74 @@ export default function PassportVisit() {
   }
   if (choice && qualifies && choice.id === user?.id)
     return (
-      <aside className={styles.visitNotice} aria-label="You Missed A Day">
-        <div className={styles.missed}>
-          <strong role="status">You Missed A Day</strong>
-          <p>
-            Protect {dateCopy(streakChoice(choice.state))} And Keep Your Streak,
-            Or Start Again At Day 1.
+      <RewardPop label="You Missed A Day" src={rewardArt("stamp4")}>
+        <strong role="status" className={styles.title}>
+          You Missed A Day
+        </strong>
+        <p className={styles.note}>
+          Protect {dateCopy(streakChoice(choice.state))} And Keep Your Streak,
+          Or Start Again At Day 1.
+        </p>
+        {issue && (
+          <p role="alert" className={styles.issue}>
+            {issue}
           </p>
-          {issue && <p role="alert">{issue}</p>}
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={busy}
-            onClick={() => answer(true)}
-          >
-            {busy ? "Checking…" : protectCopy(choice.state)}
-          </button>
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={busy}
-            onClick={() => answer(false)}
-          >
-            Start Again
-          </button>
-        </div>
-      </aside>
+        )}
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={busy}
+          onClick={() => answer(true)}
+        >
+          {busy ? "Checking…" : protectCopy(choice.state)}
+        </button>
+        <button
+          type="button"
+          className={styles.secondary}
+          disabled={busy}
+          onClick={() => answer(false)}
+        >
+          Start Again
+        </button>
+      </RewardPop>
     );
   if (club && qualifies && club.id === user?.id)
     return (
-      <aside className={styles.visitNotice} aria-label="Daily Reward">
-        <ClubCheckIn
-          compact
-          userId={club.id}
-          state={club.state}
-          onState={(state) => {
-            setClub(state.clubCheckIn ? { id: club.id, state } : null);
-            window.dispatchEvent(
-              new CustomEvent("sp:passport-updated", {
-                detail: { userId: club.id, state },
-              }),
-            );
-          }}
-        />
-        <button
-          aria-label="Dismiss Daily Reward"
-          type="button"
-          onClick={() => setClub(null)}
-        >
-          ×
-        </button>
-      </aside>
+      <ClubCheckIn
+        compact
+        userId={club.id}
+        state={club.state}
+        onDismiss={() => setClub(null)}
+        onState={(state) => {
+          setClub(state.clubCheckIn ? { id: club.id, state } : null);
+          window.dispatchEvent(
+            new CustomEvent("sp:passport-updated", {
+              detail: { userId: club.id, state },
+            }),
+          );
+        }}
+      />
     );
   if (!notice || !qualifies || notice.id !== user?.id) return null;
   return (
-    <aside className={styles.visitNotice} aria-label="Passport Update">
-      <img
-        src={"/rewards/daily-v2/stamp" + notice.slot + ".webp"}
-        width={48}
-        height={48}
-        alt=""
-      />
-      <div>
-        <strong role="status">
-          Passport Stamped Today
-          {notice.diamonds > 0 ? " · " + diamondsCopy(notice.diamonds) : ""}
-        </strong>
-        <Link href="/hub/daily-rewards">
-          {notice.choice ? "Choose Your Milestone Reward" : "View My Passport"}
-        </Link>
-      </div>
-      <button
-        aria-label="Dismiss Passport Update"
-        type="button"
-        onClick={() => setNotice(null)}
-      >
-        ×
-      </button>
-    </aside>
+    <RewardPop
+      label="Passport Update"
+      src={rewardArt("stamp" + notice.slot)}
+      gems={notice.diamonds > 0}
+      onDismiss={() => setNotice(null)}
+      dismissLabel="Dismiss Passport Update"
+    >
+      <strong role="status" className={styles.title}>
+        Passport Stamped Today
+      </strong>
+      {notice.diamonds > 0 && (
+        <p className={styles.prize}>
+          <b>{diamondsCopy(notice.diamonds)}</b>
+        </p>
+      )}
+      <Link href="/hub/daily-rewards" className={styles.primary}>
+        {notice.choice ? "Choose Your Milestone Reward" : "View My Passport"}
+      </Link>
+    </RewardPop>
   );
 }

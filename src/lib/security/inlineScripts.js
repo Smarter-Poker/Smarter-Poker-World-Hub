@@ -197,6 +197,16 @@ const THEME_BOOTSTRAP_SCRIPT =
     "var mt=document.querySelector('meta[name=\"theme-color\"]');if(mt)mt.setAttribute('content',t==='light'?'#E6EDF5':'#0a0a15');" +
     "}catch(e){}})();";
 
+// A SIGNED-IN PLAYER IS NEVER SHOWN A GUEST'S OFFER (2026-12-31). The server
+// cannot see the browser's session, so its HTML is the guest's page: "Create Free
+// Account" and "Join VIP". Until the bundle ran, seconds on a slow phone, a paying
+// member read that. This marks the document before first paint; the rule in
+// pages/_document.js holds `data-guest-only` back, and AvatarContext clears the
+// mark when the session turns out not to be real. It opens nothing.
+const SESSION_HINT_SCRIPT =
+    "(function(){try{var a=JSON.parse(localStorage.getItem('smarter-poker-auth')||'null');" +
+    "if(a&&a.user&&a.user.id)document.documentElement.setAttribute('data-sp-session','1');}catch(e){}})();";
+
 // Remove the one-time proof before hydration, route persistence and analytics.
 // Only the invitation ID survives in login/signup URLs. A missing or blocked
 // session store leaves the server to reject unproven invitations.
@@ -220,6 +230,7 @@ const INLINE_SCRIPTS = Object.freeze({
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
     ORGANIZER_PROOF_SCRIPT,
+    SESSION_HINT_SCRIPT,
 });
 
 /** The CSP source expression for one script: 'sha256-<base64>'. */
@@ -239,6 +250,7 @@ module.exports = {
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
     THEME_BOOTSTRAP_SCRIPT,
     ORGANIZER_PROOF_SCRIPT,
+    SESSION_HINT_SCRIPT,
     INLINE_SCRIPTS,
     cspHash,
     inlineScriptHashes,
