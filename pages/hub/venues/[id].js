@@ -84,7 +84,7 @@ import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/struc
 import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venuePageSchema.mjs';
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
@@ -750,6 +750,8 @@ export async function getServerSideProps({ params, query, req, res }) {
         // column the collector stopped writing (venueScheduleFreshness.mjs).
         // Same derivation as /api/poker/venues so hydration does not change it.
         overrides.schedule_freshness = describeVenueScheduleFreshness(data, qualifiedRows);
+        overrides.usual_tournaments = overrides.schedule_read_error ? []
+          : await readUsualWeeklyTournaments(supabaseServer, data, qualifiedRows.length).catch(() => []);
         // Read authentic non-flagged venue_reviews aggregates for SSR JSON-LD.
         // Fails closed (null / 0) on any error so ratings are never fabricated.
         try {
@@ -4204,6 +4206,33 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </PokerNearMePanelShell>
             )}
 
+            {/* Usual weekly games: only for a room with no confirmed date, and
+                never styled or worded as one. */}
+            {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0)
+              && Array.isArray(venue.usual_tournaments) && venue.usual_tournaments.length > 0 && (
+              <PokerNearMePanelShell as="section" id="usual-tournaments" className="tournaments-section venue-console-body">
+                <h2 className="section-title" style={{ margin: '0 0 8px' }}>Usual Weekly Tournaments</h2>
+                <p style={{ margin: '0 0 12px', color: '#fde68a', fontSize: '14px', fontWeight: 600 }}>
+                  No Date Is Confirmed Yet. Call To Confirm Before You Go.
+                </p>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '8px' }}>
+                  {venue.usual_tournaments.map(function (row) {
+                    return (
+                      <li key={row.day + row.start_time} style={{ padding: '10px 12px', border: '1px dashed rgba(148, 163, 184, 0.5)', borderRadius: '8px' }}>
+                        <strong style={{ display: 'block', color: '#e2e8f0' }}>{'Usually ' + row.day + 's, ' + row.start_time}</strong>
+                        <span style={{ display: 'block', color: '#cbd5e1' }}>
+                          {row.name}{row.buy_in > 0 ? ' - ' + formatMoney(row.buy_in) : row.buy_in === 0 ? ' - Free Entry' : ''}
+                        </span>
+                        <span style={{ display: 'block', color: '#94a3b8', fontSize: '12px' }}>
+                          {row.weeks_seen ? 'Listed ' + row.weeks_seen + ' Of The Last 5 Weeks' : "From The Room's Website, Checked " + new Date(row.checked + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </PokerNearMePanelShell>
+            )}
+
             {/* No tournaments fallback */}
             {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0)
               && !(Array.isArray(commanderFloor?.active_tournaments) && commanderFloor.active_tournaments.length > 0)
@@ -5523,6 +5552,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           }
           [data-sp-scroll-shell="docked"]:has(> [data-sp-signup-dock]) .venue-page .venue-mobile-sticky-bar {
             bottom: calc(var(--sp-footer-dock-height) + 72px);
+          }
+          /* The footer slides away while reading; the bar takes its place
+             instead of floating over the page. */
+          body:has([data-global-bottom-nav][data-footer-hidden="true"]) [data-sp-scroll-shell="docked"]:not(:has(> [data-sp-signup-dock])) .venue-page .venue-mobile-sticky-bar {
+            bottom: 0;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
           }
         }
 
