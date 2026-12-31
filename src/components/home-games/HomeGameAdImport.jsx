@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { hostImportChoices } from '../../lib/home-games/hostAdImport.mjs';
+import { adPrefill } from '../../lib/home-games/adPrefill.mjs';
 
-// The source stays inside this disclosure. Only selected, typed fields can
-// enter the setup wizard and its local and account draft writers.
+// The source stays inside this disclosure: it is read in the browser and never
+// sent or stored. Only the fields the host leaves checked enter the setup
+// wizard and its local and account draft writers. A pasted ad is one game, so
+// what it says starts checked; words the host already typed are not replaced
+// unless they check them. A file may hold many games, so nothing in it does.
 export default function HomeGameAdImport({ stakesOptions, values = {}, onApply }) {
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState(null);
@@ -50,6 +53,14 @@ export default function HomeGameAdImport({ stakesOptions, values = {}, onApply }
     }
   }
 
+  function readAd() {
+    reset();
+    const found = adPrefill(text.current.value, stakesOptions);
+    setReview(found);
+    setSelected(found.choices.filter(({ fields }) => !['name', 'description'].some(key => key in fields && values[key]?.trim()))
+      .map(({ label }) => label));
+  }
+
   function apply() {
     const accepted = review.choices.filter(choice => selected.includes(choice.label));
     if (!accepted.length) return;
@@ -76,20 +87,21 @@ export default function HomeGameAdImport({ stakesOptions, values = {}, onApply }
     <button ref={toggle} type="button" aria-expanded={open}
       className="cmd-btn cmd-btn-secondary w-full min-h-11"
       onClick={() => { reset(); setOpen(!open); }}>
-      {open ? 'Cancel Import' : 'Import My Game'}
+      {open ? 'Cancel Import' : 'Paste Your Ad Or Import A File'}
     </button>
     {open && <>
-      <label className="block font-medium text-white">Paste Your Game Invite
+      <label className="block font-medium text-white">Paste Your Ad
         <textarea ref={text} rows={4} autoComplete="off" spellCheck={false}
           className="cmd-input mt-2 w-full px-3 py-2" onChange={reset}
           placeholder="Every Friday At 7 PM, $1/$2 NLH, $100 To $300 Buy-In, 9-Max" />
       </label>
       <p className="text-sm text-[var(--sd-silver)]">
-        Use Only Your Own Or Authorized Material. Leave Out Addresses And Contact Details.
-        Files And Pasted Text Stay On This Device. Only Selected Settings Enter Your Draft.
+        Paste Your Own Ad From Facebook, Craigslist, Meetup Or A Group Text And We Fill In What It Says.
+        Addresses, Phone Numbers, Emails, Links And Payment Wording Are Left Out.
+        Files And Pasted Text Stay On This Device. Only Checked Details Enter Your Draft.
       </p>
       <button type="button" className="cmd-btn cmd-btn-secondary min-h-11"
-        onClick={() => { reset(); setReview(hostImportChoices(text.current.value, stakesOptions)); }}>
+        onClick={readAd}>
         Review Details
       </button>
       <input type="file" hidden ref={picker} aria-label="Flyer, Calendar Or List File"
@@ -114,14 +126,17 @@ export default function HomeGameAdImport({ stakesOptions, values = {}, onApply }
       {review?.problem && <p role="alert" className="text-sm text-[var(--sd-red)]">
         {review.problem}
       </p>}
+      {!!review?.left?.length && <p role="status" className="text-sm text-[var(--sd-ice)]">
+        Left Out Of Your Listing: {review.left.join(', ')}. Share These Privately With Players You Approve.
+      </p>}
       {!!review?.choices?.length && <fieldset className="min-w-0 break-words">
-        <legend className="font-semibold text-white">Choose Settings To Replace</legend>
+        <legend className="font-semibold text-white">{review.left ? 'Found In Your Ad' : 'Choose Settings To Replace'}</legend>
         <p className="mt-1 text-sm text-[var(--sd-silver)]">Check Each Match. Other Settings Keep Their Current Values. You Can Edit Everything Before Launch.</p>
-        {review.choices.map(({ label }) => <label key={label}
+        {review.choices.map(({ label, text: words }) => <label key={label}
           className="flex cursor-pointer items-center gap-3 min-h-11 text-white">
           <input type="checkbox" checked={selected.includes(label)} className="w-5 h-5 shrink-0 accent-blue-600"
             onChange={event => setSelected(event.target.checked ? [...selected, label] : selected.filter(item => item !== label))}/>
-          {label}
+          <span className="min-w-0">{label}{words && <span className="block whitespace-pre-line text-sm text-[var(--sd-silver)]">{words}</span>}</span>
         </label>)}
         <button type="button" className="cmd-btn cmd-btn-primary w-full min-h-11 disabled:opacity-50"
           disabled={!selected.length} onClick={apply}>Use Selected Settings</button>
