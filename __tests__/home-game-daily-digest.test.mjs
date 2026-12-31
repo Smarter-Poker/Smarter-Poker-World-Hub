@@ -3,7 +3,7 @@
 // the HTML and the text version, and never added to Needs Your Attention.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { homeGamesRows, invitationRows } from '../src/lib/dailyDigest/homeGames.mjs';
+import { homeGameHostRows, homeGamesRows, invitationRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { loadHomeGames, loadInvitations } from '../src/lib/dailyDigest/assemble.mjs';
 import { buildHtml, buildText } from '../src/lib/dailyDigest/render.mjs';
 
@@ -58,4 +58,19 @@ test('the card follows invitations from sent to first game played, and says when
   await loadInvitations({ rpc: async (name, args) => { calls.push([name, args]); return { data: f, error: null }; } }, '2026-12-31');
   assert.deepEqual(calls, [['organizer_invite_funnel', { p_day: '2026-12-31' }]]);
   assert.equal((await loadInvitations({ rpc: async () => { throw new Error('down'); } }, '2026-12-31')).error, 'down');
+});
+
+test('the host card shows yesterday and the last seven days, and nothing when the figures are missing', () => {
+  const hosts = { signedUp: 2, signedUpWeek: 9, published: 0, publishedWeek: 1234, firstGames: 1, firstGamesWeek: 3 };
+  const digest = { day: '2026-12-30', metrics: {}, attention: [], home_games: { ...figures, hosts } };
+  assert.deepEqual(homeGameHostRows(digest).map((r) => [r[0], r[1], r[3]]), [['Hosts Signed Up', '2', false], ['Listings Published', '0', false], ['First Games Played', '1', false]]);
+  assert.match(homeGameHostRows(digest)[1][2], /^1,234 in the last 7 days\. /);
+  assert.match(buildHtml(digest, {}), /Home Game Hosts[\s\S]*Hosts Signed Up[\s\S]*9 in the last 7 days/);
+  assert.match(buildText(digest, {}), /HOME GAME HOSTS\nHosts Signed Up: 2  \(9 in the last 7 days\./);
+  // Before the database file is installed, or when the read failed: no card and no invented zeros.
+  for (const home_games of [figures, { error: 'down' }, undefined]) {
+    assert.deepEqual(homeGameHostRows({ home_games }), []);
+    assert.doesNotMatch(buildHtml({ day: '2026-12-30', metrics: {}, attention: [], home_games }, {}), /Home Game Hosts/);
+  }
+  assert.equal(homeGameHostRows({ home_games: { hosts: { signedUp: 1 } } })[1][1], 'Unavailable');
 });
