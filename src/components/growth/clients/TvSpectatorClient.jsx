@@ -33,6 +33,108 @@ function formatClock(totalSeconds) {
 }
 
 const ALLOWED_TV_RESCUE_PATH_RE = /^\/(?:hub\/club-arena|clubs|start\/play-online)(?:$|[/?#])/i;
+export const MAX_TV_SPONSORS = 8;
+export const SPONSOR_TIER_OPTIONS = Object.freeze([
+  'Presenting Sponsor',
+  'Final Table Sponsor',
+  'Table Sponsor',
+]);
+
+export function normalizeTvSponsorItem(raw, idx = 0) {
+  if (typeof raw === 'string') {
+    const cleanStr = raw.trim().slice(0, 80);
+    return cleanStr
+      ? {
+          id: `sp_${idx + 1}`,
+          name: cleanStr,
+          tier: 'Table Sponsor',
+          tagline: '',
+          tableNumber: idx + 1,
+        }
+      : null;
+  }
+  if (!raw || typeof raw !== 'object') return null;
+  const name = String(
+    raw.name || raw.businessName || raw.companyName || raw.sponsorName || raw.displayName || ''
+  )
+    .trim()
+    .slice(0, 80);
+  if (!name) return null;
+  const rawTier = String(raw.tier || '').trim();
+  const tier = SPONSOR_TIER_OPTIONS.includes(rawTier) ? rawTier : 'Table Sponsor';
+  const tagline = String(raw.tagline || raw.subtitle || raw.item || '')
+    .trim()
+    .slice(0, 120);
+  const tableNumber = Number.isFinite(Number(raw.tableNumber ?? raw.table_number))
+    ? Number(raw.tableNumber ?? raw.table_number)
+    : null;
+  return {
+    id: String(raw.id || `sp_${idx + 1}`),
+    name,
+    tier,
+    tagline,
+    tableNumber,
+  };
+}
+
+export function buildPostEventRecapMessages({
+  eventTitle = 'Charity Poker Fundraiser',
+  code = 'HG-LIVE01',
+  checkedInPlayers = 0,
+  tablesActive = 1,
+  levelsCompleted = 1,
+  sponsors = [],
+  nextSeasonDate = '',
+} = {}) {
+  const safeTitle = String(eventTitle || 'Charity Poker Fundraiser').trim();
+  const safeCode = String(code || 'HG-LIVE01').trim().toUpperCase();
+  const safePlayers = Math.max(0, Math.round(Number(checkedInPlayers) || 0));
+  const safeTables = Math.max(1, Math.round(Number(tablesActive) || 1));
+  const safeLevels = Math.max(1, Math.round(Number(levelsCompleted) || 1));
+  const normalizedSponsors = (Array.isArray(sponsors) ? sponsors : [])
+    .map((s, idx) => normalizeTvSponsorItem(s, idx))
+    .filter(Boolean)
+    .slice(0, MAX_TV_SPONSORS);
+  const dateClause = String(nextSeasonDate || '').trim()
+    ? `Save The Date For Next Season: ${String(nextSeasonDate).trim()}`
+    : 'Save The Date For Our Next Fundraiser Gala';
+  const joinUrl = `https://smarter.poker/join/${encodeURIComponent(safeCode)}`;
+
+  const sponsorNamesLine =
+    normalizedSponsors.length > 0
+      ? `Thank You To Our ${normalizedSponsors.length} Official Sponsors: ${normalizedSponsors
+          .map((s) => `${s.name} (${s.tier})`)
+          .join(', ')}.`
+      : 'Thank You To Every Donor And Table Supporter.';
+
+  const playerReInviteText = [
+    `Thank You For Playing In ${safeTitle} (${safeCode})!`,
+    `Event Recap: ${safePlayers} Players Checked In Across ${safeTables} Tables - ${safeLevels} Blind Levels Completed.`,
+    sponsorNamesLine,
+    `${dateClause} - RSVP Early & Bookmark Your Seat Pass: ${joinUrl}`,
+  ].join('\n');
+
+  const sponsorLines =
+    normalizedSponsors.length > 0
+      ? normalizedSponsors.map(
+          (s, idx) =>
+            `  ${idx + 1}. ${s.name} [${s.tier}]${s.tagline ? ` - ${s.tagline}` : ''}`
+        )
+      : ['  1. Open Presenting, Final Table, And Table Sponsor Slots Available For Next Season'];
+
+  const sponsorRenewalSheetText = [
+    `${safeTitle} (${safeCode}) - Post-Event Table Sponsor Impact & Next-Season Renewal Sheet`,
+    `Floor Reach: ${safePlayers} Checked-In Donors Across ${safeTables} Tables (${safeLevels} Levels Completed On 4K Smart TV Spotlight Rotation).`,
+    `Sponsors Showcased (${normalizedSponsors.length}):`,
+    ...sponsorLines,
+    `${dateClause} - Lock In Your Presenting, Final Table, Or Table Sponsor Placement At ${joinUrl}`,
+  ].join('\n');
+
+  return {
+    playerReInviteText,
+    sponsorRenewalSheetText,
+  };
+}
 
 function getTvOfflineQueueKey(codeStr) {
   return `sp_tv_offline_queue_${String(codeStr || 'HG-LIVE01').trim().toUpperCase()}`;
@@ -142,6 +244,12 @@ export default function BigScreenTvSpectatorPage({
   const [directorStatus, setDirectorStatus] = useState('');
   const [sponsorBanners, setSponsorBanners] = useState([]);
   const [sponsorIdx, setSponsorIdx] = useState(0);
+  const [sponsorDraftName, setSponsorDraftName] = useState('');
+  const [sponsorDraftTier, setSponsorDraftTier] = useState('Table Sponsor');
+  const [sponsorDraftTagline, setSponsorDraftTagline] = useState('');
+  const [showPostEventRecap, setShowPostEventRecap] = useState(false);
+  const [nextSeasonDateInput, setNextSeasonDateInput] = useState('');
+  const [copiedRecapKey, setCopiedRecapKey] = useState('');
   const [podiumWinners, setPodiumWinners] = useState([]);
   const [activeBreak, setActiveBreak] = useState(null);
   const [breakSecondsLeft, setBreakSecondsLeft] = useState(0);
@@ -341,9 +449,22 @@ export default function BigScreenTvSpectatorPage({
       setSeatAssignments(incomingSeats);
     }
 
-    const incomingSponsors = rawClock.sponsor_banners ?? rawClock.sponsorBanners ?? rawClock.sponsor_slots ?? rawClock.sponsorSlots;
+    const incomingSponsors =
+      rawClock.sponsor_banners ??
+      rawClock.sponsorBanners ??
+      rawClock.sponsor_slots ??
+      rawClock.sponsorSlots ??
+      rawClock.tool_config?.sponsorBanners ??
+      rawClock.tool_config?.sponsor_banners ??
+      rawClock.toolConfig?.sponsorBanners ??
+      rawClock.metadata?.sponsor_banners ??
+      rawClock.metadata?.sponsorBanners;
     if (Array.isArray(incomingSponsors) && incomingSponsors.length > 0) {
-      setSponsorBanners(incomingSponsors);
+      const normalized = incomingSponsors
+        .map((s, idx) => normalizeTvSponsorItem(s, idx))
+        .filter(Boolean)
+        .slice(0, MAX_TV_SPONSORS);
+      if (normalized.length > 0) setSponsorBanners(normalized);
     }
 
     const incomingCobrand =
@@ -1325,14 +1446,91 @@ export default function BigScreenTvSpectatorPage({
     return () => window.clearInterval(timer);
   }, [clockPaused, gameMode, blindLevels, bombPotIntervalMinutes]);
 
-  // 8-Second Rotating Table-Sponsor TV Signage Banner
+  // 10-Second Rotating Table-Sponsor TV Signage Ribbon (pure client UI rotation - zero /api/ calls)
   useEffect(() => {
     if (sponsorBanners.length <= 1) return undefined;
     const rotator = window.setInterval(() => {
       setSponsorIdx((prev) => (prev + 1) % sponsorBanners.length);
-    }, 8000);
+    }, 10000);
     return () => window.clearInterval(rotator);
   }, [sponsorBanners.length]);
+
+  // Hydrate persisted local Table Sponsors for this clock code
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeCode) return;
+    try {
+      const saved = window.localStorage.getItem(`sp_tv_sponsors_${activeCode}`);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const normalized = parsed
+          .map((s, idx) => normalizeTvSponsorItem(s, idx))
+          .filter(Boolean)
+          .slice(0, MAX_TV_SPONSORS);
+        if (normalized.length > 0) {
+          setSponsorBanners((prev) => (prev.length > 0 ? prev : normalized));
+        }
+      }
+    } catch {
+      /* ignore restricted storage */
+    }
+  }, [activeCode]);
+
+  const persistLocalSponsors = useCallback(
+    (nextList) => {
+      const normalized = (Array.isArray(nextList) ? nextList : [])
+        .map((s, idx) => normalizeTvSponsorItem(s, idx))
+        .filter(Boolean)
+        .slice(0, MAX_TV_SPONSORS);
+      setSponsorBanners(normalized);
+      if (typeof window !== 'undefined' && activeCode) {
+        try {
+          if (normalized.length === 0) {
+            window.localStorage.removeItem(`sp_tv_sponsors_${activeCode}`);
+          } else {
+            window.localStorage.setItem(`sp_tv_sponsors_${activeCode}`, JSON.stringify(normalized));
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      return normalized;
+    },
+    [activeCode]
+  );
+
+  const handleAddSponsorSpotlight = () => {
+    const cleanName = sponsorDraftName.trim().slice(0, 80);
+    if (!cleanName || sponsorBanners.length >= MAX_TV_SPONSORS) return;
+    const nextItem = {
+      id: `sp_${Date.now()}_${sponsorBanners.length + 1}`,
+      name: cleanName,
+      tier: SPONSOR_TIER_OPTIONS.includes(sponsorDraftTier) ? sponsorDraftTier : 'Table Sponsor',
+      tagline: sponsorDraftTagline.trim().slice(0, 120),
+    };
+    persistLocalSponsors([...sponsorBanners, nextItem]);
+    setSponsorDraftName('');
+    setSponsorDraftTagline('');
+  };
+
+  const handleUpdateSponsorItem = (index, patch) => {
+    const next = sponsorBanners.map((item, idx) => {
+      const norm = normalizeTvSponsorItem(item, idx) || {
+        id: `sp_${idx + 1}`,
+        name: `Sponsor ${idx + 1}`,
+        tier: 'Table Sponsor',
+        tagline: '',
+      };
+      return idx === index ? { ...norm, ...patch } : norm;
+    });
+    persistLocalSponsors(next);
+  };
+
+  const handleRemoveSponsorItem = (index) => {
+    const next = sponsorBanners.filter((_, idx) => idx !== index);
+    persistLocalSponsors(next);
+    setSponsorIdx(0);
+  };
 
   const activeBlind = blindLevels[Math.max(0, clockLevelNum - 1)] || blindLevels[0] || {
     level: 1,
@@ -1409,24 +1607,63 @@ export default function BigScreenTvSpectatorPage({
 
   const activeSponsor = useMemo(() => {
     if (sponsorBanners.length === 0) return null;
-    const item = sponsorBanners[sponsorIdx % sponsorBanners.length];
-    if (!item) return null;
-    if (typeof item === 'string') {
-      return { label: 'Official Event Sponsor', name: item };
-    }
-    const tNum = item.tableNumber || item.table_number;
-    const name =
-      item.businessName ||
-      item.companyName ||
-      item.sponsorName ||
-      item.name ||
-      item.displayName ||
-      'Official Event Sponsor';
+    const rawItem = sponsorBanners[sponsorIdx % sponsorBanners.length];
+    const norm = normalizeTvSponsorItem(rawItem, sponsorIdx % sponsorBanners.length);
+    if (!norm) return null;
+    const label = norm.tier
+      ? norm.tier
+      : norm.tableNumber
+        ? `Table #${norm.tableNumber} Official Sponsor`
+        : 'Table Sponsor';
     return {
-      label: tNum ? `Table #${tNum} Official Sponsor` : 'Official Floor Sponsor',
-      name: String(name),
+      label,
+      tier: norm.tier || 'Table Sponsor',
+      name: norm.name,
+      tagline: norm.tagline || '',
     };
   }, [sponsorBanners, sponsorIdx]);
+
+  const recapStats = useMemo(() => {
+    const checkedIn = Math.max(Number(seatsTaken) || 0, Number(totalEntrants) || 0);
+    const tablesActive = Math.max(1, Math.ceil(Math.max(1, checkedIn) / 9));
+    const levelsCompleted = Math.max(1, Number(clockLevelNum) || 1);
+    return {
+      checkedIn,
+      tablesActive,
+      levelsCompleted,
+      sponsorsShowcased: sponsorBanners.length,
+    };
+  }, [seatsTaken, totalEntrants, clockLevelNum, sponsorBanners.length]);
+
+  const recapMessages = useMemo(
+    () =>
+      buildPostEventRecapMessages({
+        eventTitle,
+        code: activeCode,
+        checkedInPlayers: recapStats.checkedIn,
+        tablesActive: recapStats.tablesActive,
+        levelsCompleted: recapStats.levelsCompleted,
+        sponsors: sponsorBanners,
+        nextSeasonDate: nextSeasonDateInput,
+      }),
+    [eventTitle, activeCode, recapStats, sponsorBanners, nextSeasonDateInput]
+  );
+
+  const handleCopyRecapSheet = async (key, text) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setCopiedRecapKey(key);
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          setCopiedRecapKey((prev) => (prev === key ? '' : prev));
+        }, 2600);
+      }
+    } catch {
+      /* ignore clipboard restriction */
+    }
+  };
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -1922,6 +2159,27 @@ export default function BigScreenTvSpectatorPage({
 
             <button
               type="button"
+              data-testid="tv-open-post-event-recap-btn"
+              onClick={() => setShowPostEventRecap((v) => !v)}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                background: showPostEventRecap ? '#10b981' : 'rgba(16, 185, 129, 0.14)',
+                color: showPostEventRecap ? '#060d1a' : '#34d399',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              {showPostEventRecap
+                ? 'Hide Gala Recap'
+                : 'Post-Event Fundraiser Recap & Next-Season Save-The-Date'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowSponsorReport((v) => !v)}
               style={{
                 minHeight: '44px',
@@ -2033,6 +2291,143 @@ export default function BigScreenTvSpectatorPage({
             </Link>
           </div>
         </header>
+
+        {/* POST-EVENT FUNDRAISER RECAP & NEXT-SEASON SAVE-THE-DATE DRAWER */}
+        {showPostEventRecap ? (
+          <section
+            aria-label="Post-Event Fundraiser Recap And Next-Season Save-The-Date"
+            data-testid="tv-post-event-recap-modal"
+            className="tv-no-print"
+            style={{
+              background: '#081121',
+              border: '2px solid #10b981',
+              borderRadius: '18px',
+              padding: '22px',
+              display: 'grid',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  Host Gala Closeout &amp; Sponsor Retention Kit
+                </div>
+                <h2 style={{ margin: '4px 0 0', fontSize: '21px', fontWeight: 900, color: '#f8fafc' }}>
+                  {`Post-Event Fundraiser Recap & Next-Season Save-The-Date (${activeCode})`}
+                </h2>
+              </div>
+              <input
+                type="text"
+                data-testid="tv-next-season-date-input"
+                value={nextSeasonDateInput}
+                onChange={(e) => setNextSeasonDateInput(e.target.value)}
+                placeholder="Next Season Date (e.g. October 16, 2027)"
+                aria-label="Next Season Save The Date"
+                style={{
+                  minHeight: '42px',
+                  minWidth: '250px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.42)',
+                  background: '#060d1a',
+                  color: '#f8fafc',
+                  padding: '0 12px',
+                  fontSize: '14px',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+                gap: '12px',
+              }}
+            >
+              <div style={{ background: '#0c192e', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                  Tables / Players Checked In
+                </div>
+                <div data-testid="recap-stat-players-tables" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#f8fafc' }}>
+                  {`${recapStats.tablesActive} Tables / ${recapStats.checkedIn} Players`}
+                </div>
+              </div>
+
+              <div style={{ background: '#0c192e', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Levels Completed
+                </div>
+                <div data-testid="recap-stat-levels" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#f8fafc' }}>
+                  {`${recapStats.levelsCompleted} Levels`}
+                </div>
+              </div>
+
+              <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.3)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
+                  Sponsors Showcased
+                </div>
+                <div data-testid="recap-stat-sponsors" style={{ fontSize: '24px', fontWeight: 900, marginTop: '4px', color: '#34d399' }}>
+                  {`${recapStats.sponsorsShowcased} Sponsors`}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '14px' }}>
+              <div style={{ background: '#060d1a', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '14px', display: 'grid', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: '13.5px', color: '#34d399' }}>Player Re-Invite Message</strong>
+                  <button
+                    type="button"
+                    data-testid="tv-copy-player-reinvite-btn"
+                    onClick={() => void handleCopyRecapSheet('player_reinvite', recapMessages.playerReInviteText)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedRecapKey === 'player_reinvite' ? 'Copied Player Re-Invite' : 'Copy Player Re-Invite Message'}
+                  </button>
+                </div>
+                <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '12px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                  {recapMessages.playerReInviteText}
+                </pre>
+              </div>
+
+              <div style={{ background: '#060d1a', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '14px', display: 'grid', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: '13.5px', color: '#38bdf8' }}>Table Sponsor Renewal Sheet</strong>
+                  <button
+                    type="button"
+                    data-testid="tv-copy-sponsor-renewal-btn"
+                    onClick={() => void handleCopyRecapSheet('sponsor_renewal', recapMessages.sponsorRenewalSheetText)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: '#38bdf8',
+                      color: '#060d1a',
+                      fontWeight: 900,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedRecapKey === 'sponsor_renewal' ? 'Copied Sponsor Renewal Sheet' : 'Copy Table Sponsor Renewal Sheet'}
+                  </button>
+                </div>
+                <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '12px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                  {recapMessages.sponsorRenewalSheetText}
+                </pre>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {/* PRINTABLE 1-PAGE POST-EVENT SPONSOR IMPACT & QR IMPRESSIONS REPORT */}
         {showSponsorReport ? (
@@ -2709,6 +3104,195 @@ export default function BigScreenTvSpectatorPage({
                   />
                 </div>
 
+                {/* TABLE SPONSOR SPOTLIGHT ROTATION MANAGER (UP TO 8 SPONSORS) */}
+                <div
+                  data-testid="tv-sponsor-spotlight-editor"
+                  style={{
+                    width: '100%',
+                    display: 'grid',
+                    gap: '10px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid rgba(148, 184, 224, 0.16)',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                        Table Sponsor Spotlight Rotation (10-Sec Smart TV Ribbon)
+                      </div>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#cbd5e1' }}>
+                        {`Configure Up To ${MAX_TV_SPONSORS} Event & Table Sponsors (${sponsorBanners.length}/${MAX_TV_SPONSORS} Active)`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="tv-sync-sponsors-btn"
+                      disabled={Boolean(directorBusyAction)}
+                      onClick={() =>
+                        void handleDirectorFloorAction(
+                          'update_sponsor_banners',
+                          {
+                            sponsorBanners,
+                            sponsor_banners: sponsorBanners,
+                            toolConfig: { sponsorBanners },
+                            tool_config: { sponsor_banners: sponsorBanners },
+                          },
+                          'Table Sponsor Spotlight Rotation Synced To Live 4K Clock.'
+                        )
+                      }
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 14px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(16, 185, 129, 0.5)',
+                        background: '#0c192e',
+                        color: '#34d399',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Save &amp; Sync Sponsors To Cloud Clock
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '8px' }}>
+                    <input
+                      type="text"
+                      data-testid="tv-sponsor-name-input"
+                      value={sponsorDraftName}
+                      onChange={(e) => setSponsorDraftName(e.target.value)}
+                      placeholder="Sponsor Business Or Donor Name"
+                      aria-label="Sponsor Business Or Donor Name"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(148, 184, 224, 0.32)',
+                        background: '#060d1a',
+                        color: '#f8fafc',
+                        padding: '0 12px',
+                        fontSize: '14px',
+                      }}
+                    />
+                    <select
+                      data-testid="tv-sponsor-tier-select"
+                      value={sponsorDraftTier}
+                      onChange={(e) => setSponsorDraftTier(e.target.value)}
+                      aria-label="Sponsor Tier"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(56, 189, 248, 0.38)',
+                        background: '#060d1a',
+                        color: '#f8fafc',
+                        padding: '0 12px',
+                        fontSize: '14px',
+                      }}
+                    >
+                      {SPONSOR_TIER_OPTIONS.map((tierOpt) => (
+                        <option key={tierOpt} value={tierOpt}>
+                          {tierOpt}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      data-testid="tv-sponsor-tagline-input"
+                      value={sponsorDraftTagline}
+                      onChange={(e) => setSponsorDraftTagline(e.target.value)}
+                      placeholder="Optional Tagline (e.g. Proud Community Partner)"
+                      aria-label="Sponsor Tagline"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(148, 184, 224, 0.32)',
+                        background: '#060d1a',
+                        color: '#f8fafc',
+                        padding: '0 12px',
+                        fontSize: '14px',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      data-testid="tv-add-sponsor-btn"
+                      disabled={!sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS}
+                      onClick={handleAddSponsorSpotlight}
+                      style={{
+                        minHeight: '40px',
+                        padding: '0 14px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        background: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? '#1e293b' : '#10b981',
+                        color: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? '#64748b' : '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        cursor: !sponsorDraftName.trim() || sponsorBanners.length >= MAX_TV_SPONSORS ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      + Add Sponsor To TV Ribbon
+                    </button>
+                  </div>
+
+                  {sponsorBanners.length > 0 ? (
+                    <div style={{ display: 'grid', gap: '6px' }}>
+                      {sponsorBanners.map((rawSp, idx) => {
+                        const sp = normalizeTvSponsorItem(rawSp, idx);
+                        if (!sp) return null;
+                        return (
+                          <div
+                            key={sp.id || `sp-row-${idx}`}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
+                              gap: '6px',
+                              alignItems: 'center',
+                              background: '#060d1a',
+                              border: '1px solid rgba(148, 184, 224, 0.2)',
+                              borderRadius: '8px',
+                              padding: '6px 8px',
+                            }}
+                          >
+                            <input
+                              type="text"
+                              value={sp.name}
+                              onChange={(e) => handleUpdateSponsorItem(idx, { name: e.target.value.slice(0, 80) })}
+                              aria-label={`Sponsor ${idx + 1} Name`}
+                              style={{ minHeight: '34px', borderRadius: '6px', border: '1px solid rgba(148,184,224,0.25)', background: '#081121', color: '#f8fafc', padding: '0 8px', fontSize: '13px' }}
+                            />
+                            <select
+                              value={sp.tier}
+                              onChange={(e) => handleUpdateSponsorItem(idx, { tier: e.target.value })}
+                              aria-label={`Sponsor ${idx + 1} Tier`}
+                              style={{ minHeight: '34px', borderRadius: '6px', border: '1px solid rgba(148,184,224,0.25)', background: '#081121', color: '#38bdf8', padding: '0 8px', fontSize: '13px' }}
+                            >
+                              {SPONSOR_TIER_OPTIONS.map((tOpt) => (
+                                <option key={tOpt} value={tOpt}>
+                                  {tOpt}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={sp.tagline}
+                              onChange={(e) => handleUpdateSponsorItem(idx, { tagline: e.target.value.slice(0, 120) })}
+                              placeholder="Tagline"
+                              aria-label={`Sponsor ${idx + 1} Tagline`}
+                              style={{ minHeight: '34px', borderRadius: '6px', border: '1px solid rgba(148,184,224,0.25)', background: '#081121', color: '#cbd5e1', padding: '0 8px', fontSize: '13px' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSponsorItem(idx)}
+                              style={{ minHeight: '34px', borderRadius: '6px', border: '1px solid rgba(248,113,113,0.4)', background: 'rgba(248,113,113,0.12)', color: '#fca5a5', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+
                 {/* #8: BIDIRECTIONAL RAINOUT RESCUE LIVE BROADCAST BAR */}
                 <div
                   data-testid="tv-rainout-rescue-broadcast-bar"
@@ -3087,6 +3671,7 @@ export default function BigScreenTvSpectatorPage({
         {/* ROTATING TABLE-SPONSOR TV SIGNAGE BANNER */}
         <section
           aria-label="Official Table Sponsor Signage"
+          data-testid="tv-sponsor-spotlight-ribbon"
           className="tv-no-print"
           style={{
             background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.15) 0%, rgba(56, 189, 248, 0.15) 100%)',
@@ -3106,8 +3691,16 @@ export default function BigScreenTvSpectatorPage({
                 padding: '4px 12px',
                 borderRadius: '999px',
                 background: '#050811',
-                border: '1px solid rgba(52, 211, 153, 0.5)',
-                color: '#34d399',
+                border:
+                  activeSponsor?.tier === 'Presenting Sponsor'
+                    ? '1.5px solid #10b981'
+                    : activeSponsor?.tier === 'Final Table Sponsor'
+                      ? '1.5px solid #38bdf8'
+                      : '1px solid rgba(52, 211, 153, 0.5)',
+                color:
+                  activeSponsor?.tier === 'Final Table Sponsor'
+                    ? '#38bdf8'
+                    : '#34d399',
                 fontSize: '12px',
                 fontWeight: 900,
                 textTransform: 'uppercase',
@@ -3121,6 +3714,11 @@ export default function BigScreenTvSpectatorPage({
                 ? activeSponsor.name
                 : `Scan QR Code ${activeCode} For Pocket Blind Clock & Seat Assignment`}
             </span>
+            {activeSponsor?.tagline ? (
+              <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#cbd5e1' }}>
+                {`- ${activeSponsor.tagline}`}
+              </span>
+            ) : null}
           </div>
 
           {sponsorBanners.length > 1 && (
