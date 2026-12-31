@@ -1140,7 +1140,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;color:white!important;font:700 16px/1.2 var(--pnm-type);
   }
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::before {
-    content:"";flex:none;width:32px;height:32px;background:url('/images/pnm-console/painted-controls-v1/icon-filter.webp') center/contain no-repeat;filter:drop-shadow(0 3px 3px #0009);
+    content:"";flex:none;width:32px;height:32px;background:url('/images/smarterdesign/icons/filter.webp') center/contain no-repeat;filter:drop-shadow(0 3px 3px #0009);
   }
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::-webkit-details-marker {display:none}
   body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::after {content:"";margin-left:auto;width:8px;height:8px;border:solid #bbe5ff;border-width:0 2px 2px 0;transform:rotate(45deg)}
