@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import * as pokerLeadEngineMod from '../src/lib/growth/pokerLeadEngine.mjs';
 import * as pokerLeadTokensMod from '../src/lib/growth/pokerLeadTokens.server.mjs';
 import * as adCreativeRoiMod from '../src/lib/meta/adCreativeRoi.mjs';
+import * as growthLifecycleRealMod from '../src/lib/growth/growthEventLifecycle.server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -406,11 +407,22 @@ test('3. Whisper Bridge, 10-Min Setup Call Booking & ROI Abandonment Attribution
   const captureMod = loadTranspiledRoute('pages/api/growth/capture.js', {
     serviceSupabase: mockCaptureDb,
     process: { env: { RESEND_API_KEY: 're_test_key' } },
-    fetch: async (url, init) => {
-      if (String(url).includes('api.resend.com/emails')) {
-        emailsSent.push({ url, init });
-      }
-      return { ok: true, status: 200, json: async () => ({ id: 'mail-1' }) };
+    modules: {
+      '../../../src/lib/growth/growthEventLifecycle.server.mjs': {
+        ...growthLifecycleRealMod,
+        notifyOwnerHotSetupAction: async (_adm, opts) => {
+          notificationsInserted.push({
+            user_id: '47965354-0e56-43ef-931c-ddaab82af765',
+            title: opts.title,
+            message: opts.message,
+          });
+          return { ok: true };
+        },
+        dispatchSetupCallBookingReceipt: async (opts) => {
+          emailsSent.push(opts);
+          return { sent: true };
+        },
+      },
     },
   });
 

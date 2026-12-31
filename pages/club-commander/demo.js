@@ -289,7 +289,6 @@ export async function getServerSideProps({ req, res, query }) {
   if (res) {
     if (previewVenue) {
       res.setHeader('Cache-Control', 'private, no-store');
-      res.setHeader('X-Robots-Tag', 'noindex, follow');
     } else {
       setPublicSeoHtmlCache(res, { req });
     }

@@ -378,80 +378,11 @@ export function isCentralWhisperWindowOpen(nowDate = new Date()) {
   return hour >= 9 && hour <= 20;
 }
 
-function escapeXmlText(raw) {
-  return String(raw ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-export async function initiateTwilioWhisperBridgeCall({
-  organizationName,
-  prospectPhoneE164,
-  tables = null,
-  env = process.env,
-  nowDate = new Date(),
-  fetchImpl = globalThis.fetch,
-} = {}) {
-  const accountSid = String(env?.TWILIO_ACCOUNT_SID || '').trim();
-  const authToken = String(env?.TWILIO_AUTH_TOKEN || '').trim();
-  const fromNumber = String(env?.TWILIO_FROM_NUMBER || '').trim();
-  const ownerPhone = String(env?.OWNER_ALERT_PHONE_E164 || '').trim();
-
-  if (
-    !accountSid ||
-    !authToken ||
-    !fromNumber ||
-    !ownerPhone ||
-    !/^\+[1-9]\d{9,14}$/.test(prospectPhoneE164 || '') ||
-    !/^\+[1-9]\d{9,14}$/.test(ownerPhone) ||
-    typeof fetchImpl !== 'function'
-  ) {
-    return { initiated: false, reason: 'not_configured' };
+export function initiateTwilioWhisperBridgeCall(options = {}) {
+  if (typeof growthLifecycleMod.initiateTwilioWhisperBridgeCall === 'function') {
+    return growthLifecycleMod.initiateTwilioWhisperBridgeCall(options);
   }
-
-  if (!isCentralWhisperWindowOpen(nowDate)) {
-    return { initiated: false, reason: 'outside_central_window' };
-  }
-
-  const safeOrgSpeech = escapeXmlText(
-    String(organizationName || 'a prospective poker room')
-      .replace(/[^a-zA-Z0-9 .,'&-]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 80) || 'a prospective poker room'
-  );
-  const tablesSpeech =
-    Number.isFinite(Number(tables)) && Number(tables) > 0
-      ? `, ${Math.round(Number(tables))} tables`
-      : '';
-  const twiml = `<Response><Say>Smarter Poker hot callback for ${safeOrgSpeech}${tablesSpeech}. Connecting now.</Say><Dial>${prospectPhoneE164}</Dial></Response>`;
-
-  const form = new URLSearchParams();
-  form.set('To', ownerPhone);
-  form.set('From', fromNumber);
-  form.set('Twiml', twiml);
-
-  const authHeader = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`;
-  try {
-    const resp = await fetchImpl(
-      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Calls.json`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: authHeader,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: form.toString(),
-        signal: AbortSignal.timeout(4000),
-      }
-    );
-    return { initiated: Boolean(resp && resp.ok), status: resp?.status || 0 };
-  } catch {
-    return { initiated: false, reason: 'twilio_timeout_or_error' };
-  }
+  return Promise.resolve({ initiated: false, reason: 'unavailable' });
 }
 
 async function findMatchingAutoOutreachRow(adm, { outreachToken = '', email = '' } = {}) {
@@ -493,28 +424,18 @@ async function dispatchDirectOwnerPushAndBell(
   { title, message, link = '/admin/growth-leads?tab=captured', data = {}, leadRow = null, reason = 'hot_setup_action' } = {}
 ) {
   if (!adm || typeof adm.from !== 'function') return;
-  try {
+  if (typeof growthLifecycleMod.notifyOwnerHotSetupAction === 'function') {
     await Promise.resolve(
-      adm
-        .from('notifications')
-        .insert({
-          user_id: OWNER_USER_ID,
-          type: 'system',
-          title: String(title || 'Hot Setup Callback Requested').slice(0, 120),
-          message: String(message || '').slice(0, 480),
-          link,
-          is_read: false,
-          read: false,
-          data: {
-            kind: 'growth_owner_hot_setup',
-            reason,
-            ...data,
-          },
-        })
-        .select('id')
+      growthLifecycleMod.notifyOwnerHotSetupAction(adm, {
+        title,
+        message,
+        link,
+        data,
+        leadRow,
+        reason,
+      })
     ).catch(() => null);
-  } catch {
-    /* non-blocking in-app notification */
+    return;
   }
   const notifyHighValueFn =
     growthLifecycleMod.notifyOwnerOnHighValueLead || sendInstantOwnerWhaleAlert;
@@ -1590,32 +1511,20 @@ export default async function handler(req, res) {
       }
 
       let confirmationEmailSent = false;
-      const resendKey = String(process.env.RESEND_API_KEY || '').trim();
-      if (!isSynthetic && contact.email && resendKey && typeof fetch === 'function') {
-        const safeOrgHtml = escapeXmlText(cleanOrg);
-        const safeSlotHtml = escapeXmlText(preferredSlot);
-        const idempotencyKey = `setup-call-${contact.contactKey}-${preferredSlot.replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 48)}`;
-        const mailResp = await Promise.resolve(
-          fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${resendKey}`,
-              'Content-Type': 'application/json',
-              'Idempotency-Key': idempotencyKey,
-            },
-            body: JSON.stringify({
-              from:
-                process.env.RESEND_FROM_EMAIL ||
-                'Smarter.Poker Growth <noreply@smarter.poker>',
-              to: [contact.email],
-              subject: `Confirmed: 10-Min Club Commander Setup Call For ${cleanOrg}`,
-              text: `Your 10-Minute Club Commander Setup Call For ${cleanOrg} Is Confirmed For ${preferredSlot}.\n\nExplore Live Club JAQK Floor Preview Anytime: https://smarter.poker/commander/demo`,
-              html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#34d399;">10-Min Club Commander Setup Call Confirmed</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Scheduled Window: <strong>${safeSlotHtml}</strong></p><p style="margin:0;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p></div>`,
-            }),
-            signal: AbortSignal.timeout(4000),
+      if (
+        !isSynthetic &&
+        contact.email &&
+        typeof growthLifecycleMod.dispatchSetupCallBookingReceipt === 'function'
+      ) {
+        const mailRes = await Promise.resolve(
+          growthLifecycleMod.dispatchSetupCallBookingReceipt({
+            toEmail: contact.email,
+            contactKey: contact.contactKey,
+            organizationName: cleanOrg,
+            preferredSlot,
           })
         ).catch(() => null);
-        confirmationEmailSent = Boolean(mailResp && mailResp.ok);
+        confirmationEmailSent = Boolean(mailRes && mailRes.sent);
       }
 
       if (!isSynthetic) {
