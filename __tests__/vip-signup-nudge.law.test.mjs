@@ -15,7 +15,7 @@ const OWNER = '99999999-9999-4999-8999-999999999999';
 const NOW = Date.parse('2026-12-26T08:17:00Z');
 const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
 
-function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', claimDown = false, subscriber = [], stopped = [], messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
+function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs = [], role = 'player', email = 'real.player@gmail.com', login = { email }, claimDown = false, subscriber = [], stopped = [], messageStatus = 'sent', now = NOW, subscribed = false } = {}) {
     const notices = [];
     const got = { message: [], bell: [], mail: [], support: [] };
     const data = {
@@ -26,7 +26,7 @@ function world({ joined = 21, lastSeen = 30, offer = { eligible: true }, prefs =
         low_chip_notices: notices, notification_preferences: prefs, newsletter_subscribers: subscriber, email_preferences: stopped,
     };
     const sb = {
-        auth: { admin: { getUserById: async () => ({ data: { user: { id: A, email } }, error: null }) } },
+        auth: { admin: { getUserById: async () => ({ data: { user: { id: A, ...login } }, error: null }) } },
         from: (table) => {
             let found = [...(data[table] || [])];
             const q = {};
@@ -129,6 +129,16 @@ test('the promotions switch is created off for everybody, so on its own it is no
     // Every other promotion keeps the switch as it was.
     assert.match(read('src/lib/promoCampaigns/promoLimit.mjs'), /onlyRealChoices: rule\.kind === 'timed'/);
     assert.match(read('src/lib/promoCampaigns/sendRules.mjs'), /onlyRealChoices = false/);
+});
+
+test('a Facebook player whose profile has no email is told, by the email of the login when there is one', async () => {
+    // 2026-12-31: 39 real players, 33 with an email on the login, were passed over as if they were test accounts.
+    const facebook = { app_metadata: { provider: 'facebook' } };
+    for (const now of [NOW, DAY]) for (const [login, sent] of [[{ ...facebook, email: 'real.player@gmail.com' }, [1, 1, 1]], [{ ...facebook, email: '' }, [1, 1, 0]], [{ email: 'probe@probe.smarter.poker' }, [0, 0, 0]], [{ email: '' }, [0, 0, 0]]]) {
+        const w = world({ email: '', login, now });
+        await (now === DAY ? w.sweep() : w.run());
+        assert.deepEqual(w.count(), sent, JSON.stringify(login));
+    }
 });
 
 test('nothing goes out when the receipt cannot be written; a refused message still rings the phone', async () => {

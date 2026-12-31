@@ -15,8 +15,8 @@
  *      banned bands - about 20-70 degrees (orange, amber, gold, yellow) and
  *      260-345 degrees (violet, purple, magenta, pink) - with real saturation;
  *   3. a reference to the retired painted chassis: painted-panels-v1 and the
- *      painted-controls-v1 utility well. The painted-controls-v1 icon-*.png
- *      pictograms are the pnc-icon set and stay exempt. Those references
+ *      painted-controls-v1 utility well. Its framed icons went on 2026-12-31 and are not
+ *      exempt; icons come from /images/smarterdesign/icons. Those references
  *      still exist on main, so this one is a RATCHET: each file's count is
  *      recorded in scripts/ci/pnm-smarterdesign-css-baseline.json and may
  *      only go down. Lower the baseline in the same commit that removes one.
@@ -68,9 +68,9 @@ export const EXEMPT_SELECTORS = Object.freeze([
 
 const INLINE_ALLOW = /pnm-sd-allow:\s*\S/;
 
-// painted-controls-v1/icon-*.png is the pictogram set every pnc-icon draws;
-// the chassis (panels, frames, the utility well) is what is retired.
-const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\/(?!icon-[a-z0-9-]+\.(?:png|webp))/g;
+// All of it is retired. Its icons sat inside heavy metal frames (Dan, 2026-12-31:
+// every bulky icon replaced); icons now come from /images/smarterdesign/icons/.
+const RETIRED_CHASSIS = /painted-panels-v1|painted-controls-v1\//g;
 export const BASELINE_PATH = 'scripts/ci/pnm-smarterdesign-css-baseline.json';
 
 // ── File discovery ───────────────────────────────────────────────────────
@@ -358,8 +358,8 @@ function selfTest() {
   assert(!rules.includes('banned-hue@4'), 'inline allow honoured: ' + rules);
   assert(rules.includes('retired-chassis@5'), 'retired chassis found: ' + rules);
   assert(rules.includes('banned-hue@6'), 'nested media rule found: ' + rules);
-  const icon = scanCss('.pnc-icon--x { background-image: url(/images/pnm-console/painted-controls-v1/icon-menu.png); }', 'i.css');
-  assert(icon.length === 0, 'pictogram icons are not the chassis: ' + JSON.stringify(icon));
+  const icon = scanCss('.pnc-icon--x { background-image: url(/images/smarterdesign/icons/menu.webp); }', 'i.css');
+  assert(icon.length === 0, 'frameless icons are allowed: ' + JSON.stringify(icon));
   const page = 'x\n<style jsx>{`\n  .g { color: #a855f7; }\n`}</style>\n';
   const blocks = styleBlocks(page);
   assert(blocks.length === 1, 'style block extracted');

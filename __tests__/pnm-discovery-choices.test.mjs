@@ -51,10 +51,10 @@ test('share and directions exclude private rows and tracking parameters', () => 
   assert.equal(publicVenueShareUrl(v),'https://smarter.poker/hub/venues/12');
   assert.equal(publicVenueShareUrl({...v,id:'12?tracking'}),null);
   assert.equal(publicVenueShareUrl({...v,source:'self_registration'}),null);
-  assert.match(buildPokerVenuePopupHtml(v),/Satellite View/);
+  assert.match(buildPokerVenuePopupHtml(v),/basemap=satellite/);
   for (const patch of [{is_private:true},{venue_type:'home_game'},{address_redacted:true}]) {
     assert.equal(publicVenueShareUrl({...v,...patch}),null);
-    assert.doesNotMatch(buildPokerVenuePopupHtml({...v,...patch}),/Secret|tel:|Satellite View|maps\/dir/);
+    assert.doesNotMatch(buildPokerVenuePopupHtml({...v,...patch}),/Secret|tel:|basemap=satellite|maps\/dir/);
   }
 });
 test('small clusters show distinct trusted venue marks only', () => {
