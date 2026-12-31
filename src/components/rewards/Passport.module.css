@@ -231,6 +231,7 @@
   font-size: 22px;
 }
 .visitNotice {
+  font-family: Roboto, Arial, sans-serif;
   position: fixed;
   right: max(14px, env(safe-area-inset-right));
   bottom: calc(85px + env(safe-area-inset-bottom));

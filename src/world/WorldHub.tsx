@@ -817,7 +817,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, 
             </HubErrorBoundary>
 
 
-            <div className={styles.shell} data-hub-world-shell data-upcoming={!!(nextNight || games)} style={{
+            <div className={styles.shell} data-hub-world-shell data-upcoming={!!(nextNight || games)} data-explaining={explaining || undefined} style={{
                 '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,

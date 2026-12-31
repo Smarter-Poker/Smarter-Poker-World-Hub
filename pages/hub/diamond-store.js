@@ -134,6 +134,7 @@ import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipS
 import VipVerifyEmailButton from '../../src/components/vip/VipVerifyEmailButton';
 import VipWall, { VipWallList, vipWallOffer } from '../../src/components/vip/VipWall';
 import { useVipWall } from '../../src/lib/store/useVipWall';
+import { hasVipMembershipToManage, memberSignupDestination } from '../../src/lib/store/vipArrival.mjs';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { readVipSignupEntry } from '../../src/lib/store/vipMenuOffer.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
@@ -936,6 +937,13 @@ export default function DiamondStorePage({
     : null;
   const vipIntro = useVipIntroOffer(committedStoreAccountId, { sync: activeTab === 'vip' });
   const vipWall = useVipWall(committedStoreAccountId, { enabled: activeTab === 'vip' });
+  // A paying member who follows any "Get VIP" link lands on their membership.
+  const memberHome = activeTab === 'vip' && router.isReady && memberSignupDestination({
+    status: vipWall.status, product: vipProduct, query: router.query, receipt: checkoutReturn,
+  });
+  useEffect(() => {
+    if (memberHome) router.replace(memberHome);
+  }, [memberHome]); // eslint-disable-line react-hooks/exhaustive-deps
   // The Monthly VIP page prints the $1 in its own heading; the plan list's card records itself.
   useVipOfferSeen(vipProduct?.plan === 'monthly' && !vipProduct.gift && vipIntro.display);
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
@@ -3698,9 +3706,7 @@ export default function DiamondStorePage({
     : vipWallOffer('regular', vipIntroPlateProps(vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular'));
   /* A card member, a Lifetime member or a failed renewal has nothing to buy
      here: checkout refuses all three, and Manage switches plans. */
-  const vipWallMembership = vipWall.status?.membership;
-  const vipWallHasCard = vipWallMembership?.recurring === true || vipWallMembership?.renewalFailed === true
-    || vipWallMembership?.paymentDue === true || vipWallMembership?.tier === 'lifetime';
+  const vipWallHasCard = hasVipMembershipToManage(vipWall.status);
   const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
   const vipPrimaryBlocked =
     (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
@@ -3948,7 +3954,7 @@ export default function DiamondStorePage({
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>
                   )}
 
-                  {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
+                  {!vipProduct?.gift && !vipWallHasCard && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <VipArt name="lounge" />
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your Plan'}</h2>

@@ -176,6 +176,18 @@ function sessionAt(venue, clock, minute) {
   return today;
 }
 
+/**
+ * Open status for a page the server also draws. That HTML is cached and can be
+ * an hour old, so "Closes In 38m" written into it is wrong when it arrives and
+ * makes React throw the whole page away. Pass null until the browser has a clock:
+ * only a room that never closes has a status then.
+ */
+export function getClockedOpenStatus(venue, now) {
+  if (!venue) return null;
+  const status = getVenueOpenStatus(venue, now || new Date(0));
+  return now || status?.always ? status : null;
+}
+
 export function getVenueOpenStatus(venue, now = new Date()) {
   if (!venue || typeof venue !== 'object') {
     return { state: 'unknown', label: null, closesAt: null, opensAt: null, hoursLabel: null, is24Hours: false };

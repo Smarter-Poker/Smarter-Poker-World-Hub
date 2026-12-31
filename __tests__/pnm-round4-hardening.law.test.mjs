@@ -147,7 +147,7 @@ test('Round 4 APIs, UI wiring, offline read, itinerary, passport, ops health & E
   assert.match(venuePage, /readPnmOfflineCache/);
   assert.match(venuePage, /VenueOfflineBanner/);
   assert.match(venuePage, /VenueMobileActionBar/);
-  assert.match(venuePage, /getVenueOpenStatus/);
+  assert.match(venuePage, /getClockedOpenStatus/);
 
   const seriesPage = read('pages/hub/series/[id].js');
   assert.match(seriesPage, /FestivalItineraryBuilder/);
