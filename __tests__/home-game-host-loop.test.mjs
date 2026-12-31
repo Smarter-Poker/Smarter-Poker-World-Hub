@@ -144,15 +144,16 @@ test('a setup left unfinished is offered back once, and discarding it is asked f
   assert.match(screen.text(), /Finish Setting Up Your Game/);
   assert.doesNotMatch(screen.text(), /Host Your Own Game|Secret/, 'one card, and no saved words on it');
   assert.equal(screen.root.findAll(node => node.type === 'a')[0].props.href, '/hub/commander/home-games/create');
-  env.window.confirm = () => false;
   await screen.do(() => screen.button('Discard Setup').props.onClick());
   assert.equal(env.requests.some(r => r.rpc === 'hg_setup_draft_clear'), false);
-  env.window.confirm = () => true;
+  await screen.do(() => screen.button('Keep It').props.onClick());
   await screen.do(() => screen.button('Discard Setup').props.onClick());
+  await screen.do(() => screen.button('Yes, Discard It').props.onClick());
   assert.equal(env.requests.at(-1).rpc, 'hg_setup_draft_clear');
   assert.equal(screen.text(), '');
   const stuck = await openInvite(server({ status: 500, body: {} }));
   await stuck.screen.do(() => stuck.screen.button('Discard Setup').props.onClick());
+  await stuck.screen.do(() => stuck.screen.button('Yes, Discard It').props.onClick());
   assert.match(stuck.screen.text(), /Could Not Save That/);
 });
 
