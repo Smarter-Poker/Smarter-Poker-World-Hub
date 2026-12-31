@@ -67,6 +67,7 @@ import {
   isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
 } from '../../../src/lib/growth/autonomousLeadScraper.server.mjs';
+import { decideLetters, listLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
   buildClosedLoopRoiLeaderboard,
@@ -1821,6 +1822,7 @@ async function handler(req, res) {
 
     // ── GET: CSV / JSON Segmented Exports OR Dashboard Listing & Cohort Telemetry ──
     if (req.method === 'GET') {
+      if (req.query.view === 'letters') return res.status(200).json(await listLetters(adm));
       if (req.query.export === 'csv' || req.query.export === 'json') {
         return await exportSegmentedGrowthCrm(
           adm,
@@ -2627,6 +2629,16 @@ async function handler(req, res) {
     // ── POST: Diagnostics Simulator, CSV Export, Duplicate Coalescing, Lead Triage, Or Batch Ingest ──
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+      if (body.action === 'decide_letters') {
+        // A letter goes out in the owner's name, so only his own sign-in may answer. A
+        // key, a scheduled job and every other administrator are refused.
+        if (gate.userId !== OWNER_USER_ID) return res.status(403).json({ error: 'Only The Owner Can Approve An Email.' });
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        const result = await decideLetters(adm, body, gate.userId);
+        return res.status(result.ok ? 200 : 400).json(result);
+      }
 
       if (body.action === 'export_captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, body.vertical || '');

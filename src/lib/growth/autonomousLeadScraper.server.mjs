@@ -458,6 +458,12 @@ export const BLOCKED_DEPARTMENT_EMAIL_LOCAL_PARTS = Object.freeze([
   'guestrelations',
   'eventrequest',
   'email',
+  'mobileapp',
+  'hotelsup',
+  'mythoughts',
+  'guestfeedback',
+  'guest.services',
+  'programs',
 ]);
 
 const BLOCKED_DEPARTMENT_LOCAL_EXACT_SET = new Set(

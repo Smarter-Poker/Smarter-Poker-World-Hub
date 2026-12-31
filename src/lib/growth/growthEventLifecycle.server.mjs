@@ -9603,6 +9603,38 @@ export function outreachRampCap(recentRows = [], nowMs = Date.now()) {
   return Math.max(OUTREACH_TRIAL_DAILY_CAP, dayBefore * 2);
 }
 
+const outreachBaseCap = () => Math.max(10, Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90));
+
+/** How many business emails may leave today, and why when it is none. Every sender asks here. */
+export function outreachAllowance(rows = [], nowMs = Date.now(), base = outreachBaseCap()) {
+  const deliverabilityCircuit = evaluateOutreachDeliverabilityCircuitBreaker(rows, base, { referenceDate: new Date(nowMs) });
+  const adaptive = computeAdaptiveOutreachWarmupDailyCap(rows, base);
+  // A spam complaint sets the adaptive cap to 0 on its own. No trial reopens that.
+  const complained = rows.some((r) =>
+    /complain/i.test(String(r.last_error || '')) || r.metadata?.spamComplaintAt || r.metadata?.complained);
+  if (complained) return { deliverabilityCircuit, adaptive, cap: 0, paused: 'complaint' };
+  if (deliverabilityCircuit.state === 'paused_high_bounce' || adaptive <= 0) {
+    const cap = outreachTrialCap(rows, nowMs);
+    return { deliverabilityCircuit, adaptive, cap, paused: cap > 0 ? null : 'bounces' };
+  }
+  const ramp = outreachRampCap(rows, nowMs);
+  return { deliverabilityCircuit, adaptive, paused: null,
+    cap: deliverabilityCircuit.state === 'throttled' ? Math.min(deliverabilityCircuit.effectiveDailyCap, adaptive, ramp) : Math.min(adaptive, ramp) };
+}
+
+/** The same answer read from the database: { cap, sent, left, paused }. Unreadable means none may leave. */
+export async function readOutreachAllowance(db, nowMs = Date.now()) {
+  const { data, error } = await db.from('growth_auto_outreach_queue')
+    .select('id, outreach_status, touch1_sent_at, updated_at, human_click_count, demo_launched_at, last_error, metadata')
+    .gte('touch1_sent_at', new Date(nowMs - 7 * 86400000).toISOString()).limit(1000);
+  if (error || !Array.isArray(data)) return { cap: 0, sent: 0, left: 0, paused: 'unreadable' };
+  const { cap, paused } = outreachAllowance(data, nowMs);
+  const sent = data.filter((r) => nowMs - Date.parse(r.touch1_sent_at) < 86400000).length;
+  const breaker = await checkGrowthDeliverabilityCircuitBreaker(db, { referenceDate: new Date(nowMs) });
+  const stopped = paused || (breaker?.tripped ? 'bounces' : null);
+  return { cap: stopped ? 0 : cap, sent, left: stopped ? 0 : Math.max(0, cap - sent), paused: stopped };
+}
+
 export function computeAdaptiveOutreachWarmupDailyCap(recentRows = [], baseDailyCap = 90) {
   const safeBase = Math.max(0, Math.floor(Number(baseDailyCap) || 90));
   if (safeBase <= 0) return 0;
@@ -10897,10 +10929,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     };
   }
 
-  const baseDailyCap = Math.max(
-    10,
-    Number(process.env.GROWTH_AUTO_OUTREACH_DAILY_CAP || 90)
-  );
+  const baseDailyCap = outreachBaseCap();
 
   // Venue claim invitations join the same queue, so they share every rule below.
   let claimInvitations = null;
@@ -11120,31 +11149,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     trailing30dRows.length > 0 ? trailing30dRows : trailing7dRows
   );
 
-  const deliverabilityCircuit = evaluateOutreachDeliverabilityCircuitBreaker(
-    trailing7dRows,
-    baseDailyCap,
-    { referenceDate: refDate }
-  );
-  const adaptiveWarmupCap = computeAdaptiveOutreachWarmupDailyCap(
-    trailing7dRows,
-    baseDailyCap
-  );
-  // A spam complaint sets the adaptive cap to 0 on its own. No trial reopens that.
-  const complained = trailing7dRows.some((r) =>
-    /complain/i.test(String(r.last_error || '')) || r.metadata?.spamComplaintAt || r.metadata?.complained
-  );
-  const held = deliverabilityCircuit.state === 'paused_high_bounce' || adaptiveWarmupCap <= 0;
-  const maxDailySends = complained
-    ? 0
-    : held
-      ? outreachTrialCap(trailing7dRows, nowMs)
-      : deliverabilityCircuit.state === 'throttled'
-        ? Math.min(
-            deliverabilityCircuit.effectiveDailyCap,
-            adaptiveWarmupCap,
-            outreachRampCap(trailing7dRows, nowMs)
-          )
-        : Math.min(adaptiveWarmupCap, outreachRampCap(trailing7dRows, nowMs));
+  const { deliverabilityCircuit, cap: maxDailySends, adaptive } = outreachAllowance(trailing7dRows, nowMs, baseDailyCap);
 
   const TERMINAL_DEMO_STATUSES = new Set([
     'replied',
@@ -11447,6 +11452,8 @@ export async function runAutonomousLeadOutreachAndFollowups(
       claimInvitations,
       dryRun: false,
       dailyCapReached: true,
+      // A reached limit used to drop this figure, so the reports said nobody was waiting.
+      awaitingApprovalCount: draftsAwaitingApproval,
       deliverabilityCircuit,
       maxDailySends,
       dailySentCount,
@@ -12296,7 +12303,7 @@ export async function runAutonomousLeadOutreachAndFollowups(
     dryRun: false,
     awaitingApprovalCount,
     maxDailySends,
-    adaptiveWarmupCap,
+    adaptiveWarmupCap: adaptive,
     dailySentCount,
     deliverabilityCircuit,
     verticalAllocator: {

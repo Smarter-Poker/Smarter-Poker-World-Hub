@@ -24,8 +24,10 @@ import {
 } from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
 import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
+import AdminEmailApprovalsPanel from './AdminEmailApprovalsPanel';
 
 const VALID_VIEW_TABS = new Set([
+  'emails',
   'outreach',
   'auto_outreach',
   'approval_queue',
@@ -101,6 +103,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 const VIEW_TABS = [
+  { key: 'emails', label: 'Email Approvals' },
   { key: 'demos', label: 'Demo Requests' },
   { key: 'outreach', label: 'Social Outreach Cards' },
   { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
@@ -6652,6 +6655,8 @@ export default function AdminGrowthLeadsConsole() {
             )}
           </section>
         ) : null}
+
+        {activeView === 'emails' ? <AdminEmailApprovalsPanel request={requestGrowthAdminApi} /> : null}
 
         {activeView === 'demos' ? (
           <AdminDemoRequestsPanel
