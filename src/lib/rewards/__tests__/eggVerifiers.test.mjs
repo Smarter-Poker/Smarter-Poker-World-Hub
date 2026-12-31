@@ -272,25 +272,23 @@ describe('streak + timing eggs', () => {
         })), true);
     });
 
-    test('the_anniversary lands only on the day one month after signup', async () => {
-        const chicagoToday = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'America/Chicago',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(new Date());
-        const [y, m, d] = chicagoToday.split('-').map(Number);
-        // Anchor at 18:00Z (noon CST / 1pm CDT) so UTC and America/Chicago share
-        // the exact calendar date, and find a signup day whose +1 month lands on today.
-        const oneMonthAgo = new Date(Date.UTC(y, m - 2, d, 18, 0, 0));
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: oneMonthAgo.toISOString() },
-        })), true);
-
-        const twoMonthsAgo = new Date(Date.UTC(y, m - 3, d, 18, 0, 0));
-        assert.equal(await EGG_VERIFIERS.the_anniversary(ctxOf({
-            profile: { created_at: twoMonthsAgo.toISOString() },
-        })), false);
+    test('the_anniversary lands only on the day one month after signup', async (t) => {
+        // A fixed clock: "today minus one month" does not exist on December 31
+        // (November 31 becomes December 1), so this failed at month ends.
+        const on = async (today) => {
+            t.mock.timers.enable({ apis: ['Date'], now: new Date(`${today}T18:00:00Z`) });
+            try {
+                return await EGG_VERIFIERS.the_anniversary(ctxOf({
+                    profile: { created_at: '2026-11-15T18:00:00Z' },
+                }));
+            } finally {
+                t.mock.timers.reset();
+            }
+        };
+        assert.equal(await on('2026-12-15'), true);
+        assert.equal(await on('2026-12-14'), false);
+        assert.equal(await on('2026-12-16'), false);
+        assert.equal(await on('2027-01-15'), false);
     });
 
     test('new_year requires activity, not merely the date', async () => {

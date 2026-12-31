@@ -106,6 +106,7 @@ export default function PokerClubStartClient() {
   const [jaqkDemoSource, setJaqkDemoSource] = useState(false);
   const [jaqkPrefillOrg, setJaqkPrefillOrg] = useState('');
   const [prefillVenueSlug, setPrefillVenueSlug] = useState('');
+  const [prefillVenueId, setPrefillVenueId] = useState('');
   const userEditedFieldsRef = useRef({
     clubName: false,
     city: false,
@@ -119,32 +120,42 @@ export default function PokerClubStartClient() {
   const isPt = lang === 'pt';
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
-  const fetchVenues = useCallback(async (qStr, cityStr = '', stateStr = '', preferredSlug = '') => {
-    setSearching(true);
-    try {
-      const params = new URLSearchParams();
-      if (qStr) params.set('q', qStr);
-      if (cityStr) params.set('city', cityStr);
-      if (stateStr) params.set('state', stateStr);
-      const res = await fetch(`/api/growth/venue-demand?${params.toString()}`);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && Array.isArray(data.venues)) {
-        setVenues(data.venues);
-        if (preferredSlug) {
-          const matched = data.venues.find(
-            (v) => v.slug && String(v.slug).toLowerCase() === preferredSlug.toLowerCase()
-          );
-          if (matched) {
-            setSelectedVenue((prev) => prev || matched);
+  const fetchVenues = useCallback(
+    async (qStr, cityStr = '', stateStr = '', preferredSlug = '', preferredVenueId = '') => {
+      setSearching(true);
+      try {
+        const params = new URLSearchParams();
+        if (qStr) params.set('q', qStr);
+        if (cityStr) params.set('city', cityStr);
+        if (stateStr) params.set('state', stateStr);
+        const res = await fetch(`/api/growth/venue-demand?${params.toString()}`);
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok && Array.isArray(data.venues)) {
+          setVenues(data.venues);
+          if (preferredSlug || preferredVenueId) {
+            const matched = data.venues.find(
+              (v) =>
+                (preferredSlug &&
+                  v.slug &&
+                  String(v.slug).toLowerCase() === preferredSlug.toLowerCase()) ||
+                (preferredVenueId &&
+                  v.id !== undefined &&
+                  v.id !== null &&
+                  String(v.id) === String(preferredVenueId))
+            );
+            if (matched) {
+              setSelectedVenue((prev) => prev || matched);
+            }
           }
         }
+      } catch {
+        /* keep previous venues on transient network error */
+      } finally {
+        setSearching(false);
       }
-    } catch {
-      /* keep previous venues on transient network error */
-    } finally {
-      setSearching(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   // Immediate mount hydration from window.location.search for 1-click Club JAQK sample fast-track (#10)
   useEffect(() => {
@@ -155,6 +166,7 @@ export default function PokerClubStartClient() {
     const qCity = (params.get('city') || '').trim();
     const qState = (params.get('state') || '').trim();
     const qVenue = (params.get('venue') || '').trim();
+    const qVenueId = (params.get('venueId') || params.get('venue_id') || '').trim();
     const qTablesRaw = params.get('tables');
     const qTables = qTablesRaw !== null && qTablesRaw !== '' ? Number(qTablesRaw) : NaN;
     const qOutreach = (params.get('outreach') || '').trim();
@@ -168,6 +180,9 @@ export default function PokerClubStartClient() {
     }
     if (qVenue) {
       setPrefillVenueSlug(qVenue);
+    }
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(qVenueId)) {
+      setPrefillVenueId(qVenueId);
     }
     if (qOrg && !userEditedFieldsRef.current.clubName) {
       setCustomClubName((prev) => prev || qOrg);
@@ -203,6 +218,15 @@ export default function PokerClubStartClient() {
         : '';
     if (explicitVenue) {
       setPrefillVenueSlug((prev) => prev || explicitVenue);
+    }
+    const explicitVenueId =
+      typeof router.query.venueId === 'string' && router.query.venueId.trim()
+        ? router.query.venueId.trim()
+        : typeof router.query.venue_id === 'string' && router.query.venue_id.trim()
+          ? router.query.venue_id.trim()
+          : '';
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(explicitVenueId)) {
+      setPrefillVenueId((prev) => prev || explicitVenueId);
     }
     const explicitQ =
       typeof router.query.q === 'string' && router.query.q.trim()
@@ -273,12 +297,12 @@ export default function PokerClubStartClient() {
     if (explicitQ && !userEditedFieldsRef.current.clubName) {
       setCustomClubName((prev) => prev || explicitQ);
     }
-    const qParam = explicitQ || explicitVenue || cleanCity || cleanState;
+    const qParam = explicitQ || explicitVenue || qOrg || cleanCity || cleanState;
     if (qParam) {
       setSearchQuery(qParam);
-      fetchVenues(qParam, cleanCity, cleanState, explicitVenue);
+      fetchVenues(qParam, cleanCity, cleanState, explicitVenue, explicitVenueId);
     } else {
-      fetchVenues('', cleanCity, cleanState);
+      fetchVenues('', cleanCity, cleanState, '', explicitVenueId);
     }
 
     const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
@@ -330,6 +354,8 @@ export default function PokerClubStartClient() {
     router.isReady,
     router.query.lang,
     router.query.venue,
+    router.query.venueId,
+    router.query.venue_id,
     router.query.q,
     router.query.city,
     router.query.state,
@@ -378,23 +404,88 @@ export default function PokerClubStartClient() {
   const selfServeProvisionHref = useMemo(() => {
     const params = new URLSearchParams();
     params.set('tier', 'club');
-    const resolvedVenueId = selectedVenue?.id;
-    if (resolvedVenueId !== undefined && resolvedVenueId !== null && String(resolvedVenueId).trim()) {
+    const resolvedVenueId = selectedVenue?.id || prefillVenueId || '';
+    if (String(resolvedVenueId).trim()) {
       params.set('venue_id', String(resolvedVenueId).trim());
+      params.set('venueId', String(resolvedVenueId).trim());
     }
-    const resolvedOrg = (selectedVenue?.name || customClubName || '').trim();
+    const resolvedOrg = (
+      customClubName?.trim() ||
+      selectedVenue?.name ||
+      previewBannerLabel ||
+      ''
+    ).trim();
     if (resolvedOrg) params.set('org', resolvedOrg);
-    const resolvedCity = (selectedVenue?.city || city || '').trim();
+    const resolvedCity = (city?.trim() || selectedVenue?.city || '').trim();
     if (resolvedCity) params.set('city', resolvedCity);
-    const resolvedState = (selectedVenue?.state || stateCode || '').trim().toUpperCase();
+    const resolvedState = (stateCode?.trim() || selectedVenue?.state || '').trim().toUpperCase();
     if (/^[A-Z]{2}$/.test(resolvedState)) params.set('state', resolvedState);
     const nTables = Number(tableCount);
     if (Number.isFinite(nTables) && nTables >= 1) {
       params.set('tables', String(Math.min(300, Math.round(nTables))));
     }
+    const resolvedVenueSlug = String(selectedVenue?.slug || prefillVenueSlug || '').trim();
+    if (resolvedVenueSlug) params.set('venue', resolvedVenueSlug);
     if (outreachToken) params.set('outreach', outreachToken);
     return `/commander/register?${params.toString()}`;
-  }, [selectedVenue, customClubName, city, stateCode, tableCount, outreachToken]);
+  }, [
+    selectedVenue,
+    prefillVenueId,
+    prefillVenueSlug,
+    customClubName,
+    previewBannerLabel,
+    city,
+    stateCode,
+    tableCount,
+    outreachToken,
+  ]);
+
+  const buildAttributedFunnelParams = useCallback(() => {
+    const params = new URLSearchParams();
+    const resolvedOrg = (
+      customClubName?.trim() ||
+      selectedVenue?.name ||
+      previewBannerLabel ||
+      ''
+    ).trim();
+    if (resolvedOrg) params.set('org', resolvedOrg);
+    const resolvedCity = (city?.trim() || selectedVenue?.city || '').trim();
+    if (resolvedCity) params.set('city', resolvedCity);
+    const resolvedState = (stateCode?.trim() || selectedVenue?.state || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(resolvedState)) params.set('state', resolvedState);
+    const nTables = Number(tableCount);
+    if (Number.isFinite(nTables) && nTables >= 1) {
+      params.set('tables', String(Math.min(300, Math.round(nTables))));
+    }
+    const resolvedVenueSlug = String(selectedVenue?.slug || prefillVenueSlug || '').trim();
+    if (resolvedVenueSlug) params.set('venue', resolvedVenueSlug);
+    const resolvedVenueId = String(selectedVenue?.id || prefillVenueId || '').trim();
+    if (resolvedVenueId) params.set('venueId', resolvedVenueId);
+    if (outreachToken) params.set('outreach', outreachToken);
+    return params;
+  }, [
+    customClubName,
+    selectedVenue,
+    previewBannerLabel,
+    city,
+    stateCode,
+    tableCount,
+    prefillVenueSlug,
+    prefillVenueId,
+    outreachToken,
+  ]);
+
+  const jaqkDemoHref = useMemo(() => {
+    const qs = buildAttributedFunnelParams().toString();
+    return qs ? `/commander/demo?${qs}` : '/commander/demo';
+  }, [buildAttributedFunnelParams]);
+
+  const roiCalculatorHref = useMemo(() => {
+    const qs = buildAttributedFunnelParams().toString();
+    return qs
+      ? `/club-commander/poker-room-roi-calculator?${qs}`
+      : '/club-commander/poker-room-roi-calculator';
+  }, [buildAttributedFunnelParams]);
 
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
@@ -973,7 +1064,7 @@ export default function PokerClubStartClient() {
           }}
         >
           <div style={{ maxWidth: '640px' }}>
-            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
               24/7 Live Production Showcase · Venue #1996
             </div>
             <div style={{ fontSize: '17.5px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
@@ -996,7 +1087,7 @@ export default function PokerClubStartClient() {
                 padding: '0 16px',
                 borderRadius: '10px',
                 background: '#1877F2',
-                border: '1px solid #38bdf8',
+                border: '1px solid rgba(148, 184, 224, 0.45)',
                 color: '#f8fafc',
                 fontWeight: 900,
                 fontSize: '13.5px',
@@ -1006,7 +1097,8 @@ export default function PokerClubStartClient() {
               Provision My Live Club Commander Room Now
             </a>
             <a
-              href="/commander/demo"
+              href={jaqkDemoHref}
+              data-testid="poker-club-jaqk-demo-link"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -1024,7 +1116,7 @@ export default function PokerClubStartClient() {
               Launch 24/7 Live Club JAQK Sample Floor
             </a>
             <Link
-              href="/club-commander/poker-room-roi-calculator"
+              href={roiCalculatorHref}
               data-testid="poker-club-roi-calculator-link"
               style={{
                 display: 'inline-flex',
@@ -1052,9 +1144,9 @@ export default function PokerClubStartClient() {
                 minHeight: '44px',
                 padding: '0 14px',
                 borderRadius: '10px',
-                border: '1px solid rgba(56, 189, 248, 0.45)',
+                border: '1px solid rgba(148, 184, 224, 0.4)',
                 background: '#0c192e',
-                color: '#38bdf8',
+                color: '#f8fafc',
                 fontWeight: 800,
                 fontSize: '13px',
                 textDecoration: 'none',
@@ -1225,12 +1317,12 @@ export default function PokerClubStartClient() {
                         style={{
                           padding: '4px 9px',
                           borderRadius: '999px',
-                          fontSize: '11.5px',
+                          fontSize: '12px',
                           fontWeight: 800,
                           background: v.isClaimed
                             ? 'rgba(16, 185, 129, 0.18)'
-                            : 'rgba(56, 189, 248, 0.16)',
-                          color: v.isClaimed ? '#10b981' : '#38bdf8',
+                            : 'rgba(29, 78, 216, 0.25)',
+                          color: v.isClaimed ? '#10b981' : '#e2e8f0',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -1817,7 +1909,7 @@ export default function PokerClubStartClient() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                         Live Personalized Club Commander Floor Sandbox
                       </div>
                       <h3 style={{ margin: '3px 0 0', fontSize: '17px', fontWeight: 900 }}>
@@ -1830,7 +1922,7 @@ export default function PokerClubStartClient() {
                         borderRadius: '999px',
                         background: 'rgba(16, 185, 129, 0.16)',
                         color: '#10b981',
-                        fontSize: '11.5px',
+                        fontSize: '12px',
                         fontWeight: 800,
                       }}
                     >
@@ -1886,7 +1978,7 @@ export default function PokerClubStartClient() {
                                     : '1px solid #10b981',
                                   background: isOccupied ? '#0c192e' : 'rgba(16, 185, 129, 0.16)',
                                   color: isOccupied ? '#cbd5e1' : '#10b981',
-                                  fontSize: '11.5px',
+                                  fontSize: '12px',
                                   fontWeight: 800,
                                   cursor: 'pointer',
                                 }}
@@ -2006,7 +2098,7 @@ export default function PokerClubStartClient() {
                     padding: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                     1-Click Concierge Onboarding
                   </div>
                   <h3 style={{ margin: '4px 0 6px', fontSize: '17.5px', fontWeight: 900 }}>

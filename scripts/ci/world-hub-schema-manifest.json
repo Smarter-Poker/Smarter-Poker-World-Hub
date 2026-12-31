@@ -6460,7 +6460,9 @@
         "concierge_auto_replied_at",
         "subject_variant",
         "trial_provisioned_at",
-        "provisioned_venue_id"
+        "provisioned_venue_id",
+        "clicked_followup_sent_at",
+        "auto_enrolled_drip_at"
       ]
     },
     "growth_captured_leads": {
@@ -10279,7 +10281,8 @@
         "website_discovery_attempted_at",
         "website_health_status",
         "zip",
-        "domain_search_attempted_at"
+        "domain_search_attempted_at",
+        "last_schedule_verified_at"
       ]
     },
     "post_briefs": {

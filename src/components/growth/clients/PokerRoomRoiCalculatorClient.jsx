@@ -1,14 +1,61 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
 const COMMANDER_FLAT_MONTHLY_USD = 299;
 const COMMANDER_CHARITY_MONTHLY_USD = 199;
+const OUTREACH_TOKEN_RE = /^ao_[0-9a-f]{16,64}$/i;
 
 function clampInt(val, min, max, fallback) {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function sanitizeTextParam(val, maxLen) {
+  if (typeof val !== 'string') return '';
+  return val
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function copyTextToClipboardSafe(text) {
+  const value = String(text ?? '');
+  const fallback = () => {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let ok = false;
+    try {
+      ta.focus();
+      ta.select();
+      ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+    } catch {
+      ok = false;
+    } finally {
+      ta.remove();
+    }
+    return ok;
+  };
+
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
+    return navigator.clipboard
+      .writeText(value)
+      .then(() => true)
+      .catch(() => fallback());
+  }
+  return Promise.resolve(fallback());
 }
 
 export default function PokerRoomRoiCalculatorClient() {
@@ -19,44 +66,83 @@ export default function PokerRoomRoiCalculatorClient() {
   const [venueId, setVenueId] = useState('');
   const [outreachToken, setOutreachToken] = useState('');
   const [tierMode, setTierMode] = useState('club');
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const copyResetTimerRef = useRef(null);
 
   const [tables, setTables] = useState(14);
   const [dailyTournaments, setDailyTournaments] = useState(2);
   const [legacyPerTableFee, setLegacyPerTableFee] = useState(85);
   const [legacyServerSupportMonthly, setLegacyServerSupportMonthly] = useState(180);
 
-  useEffect(() => {
-    if (!router.isReady) return;
-    const qOrg = typeof router.query.org === 'string' ? router.query.org.trim() : '';
-    const qCity = typeof router.query.city === 'string' ? router.query.city.trim() : '';
-    const qState = typeof router.query.state === 'string' ? router.query.state.trim().toUpperCase() : '';
-    const qVenueId =
-      typeof router.query.venue_id === 'string'
-        ? router.query.venue_id.trim()
-        : typeof router.query.venueId === 'string'
-          ? router.query.venueId.trim()
-          : '';
-    const qOutreach =
-      typeof router.query.outreach === 'string' ? router.query.outreach.trim() : '';
-    const qTier = typeof router.query.tier === 'string' ? router.query.tier.trim().toLowerCase() : '';
+  const applyHydratedParams = useCallback((rawParams) => {
+    if (!rawParams || typeof rawParams !== 'object') return;
+    const qOrg = sanitizeTextParam(rawParams.org, 100);
+    const qCity = sanitizeTextParam(rawParams.city, 80);
+    const qState = sanitizeTextParam(rawParams.state, 2).toUpperCase();
+    const rawVenueId = sanitizeTextParam(
+      rawParams.venueId || rawParams.venue_id || '',
+      64
+    );
+    const qOutreach = sanitizeTextParam(rawParams.outreach, 80);
+    const qTier = sanitizeTextParam(rawParams.tier, 16).toLowerCase();
 
-    if (qOrg) setRoomName((prev) => prev || qOrg.slice(0, 120));
-    if (qCity) setCity((prev) => prev || qCity.slice(0, 80));
+    if (qOrg) setRoomName((prev) => prev || qOrg);
+    if (qCity) setCity((prev) => prev || qCity);
     if (/^[A-Z]{2}$/.test(qState)) setStateCode((prev) => prev || qState);
-    if (/^\d+$/.test(qVenueId)) setVenueId((prev) => prev || qVenueId);
-    if (/^ao_[a-f0-9]{16,64}$/i.test(qOutreach)) setOutreachToken((prev) => prev || qOutreach);
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(rawVenueId)) setVenueId((prev) => prev || rawVenueId);
+    if (OUTREACH_TOKEN_RE.test(qOutreach)) setOutreachToken((prev) => prev || qOutreach);
     if (qTier === 'charity' || qTier === 'club') setTierMode(qTier);
 
-    if (router.query.tables !== undefined) {
-      setTables(clampInt(router.query.tables, 1, 120, 14));
+    if (rawParams.tables !== undefined && rawParams.tables !== null && rawParams.tables !== '') {
+      setTables(clampInt(rawParams.tables, 1, 120, 14));
     }
-    if (router.query.tournaments !== undefined) {
-      setDailyTournaments(clampInt(router.query.tournaments, 0, 12, 2));
+    const rawEvents =
+      rawParams.events !== undefined && rawParams.events !== null && rawParams.events !== ''
+        ? rawParams.events
+        : rawParams.tournaments;
+    if (rawEvents !== undefined && rawEvents !== null && rawEvents !== '') {
+      setDailyTournaments(clampInt(rawEvents, 0, 12, 2));
     }
-    if (router.query.fee !== undefined) {
-      setLegacyPerTableFee(clampInt(router.query.fee, 25, 250, 85));
+    if (rawParams.fee !== undefined && rawParams.fee !== null && rawParams.fee !== '') {
+      setLegacyPerTableFee(clampInt(rawParams.fee, 20, 250, 85));
     }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search || '');
+    applyHydratedParams({
+      org: sp.get('org') || '',
+      city: sp.get('city') || '',
+      state: sp.get('state') || '',
+      venueId: sp.get('venueId') || '',
+      venue_id: sp.get('venue_id') || '',
+      outreach: sp.get('outreach') || '',
+      tier: sp.get('tier') || '',
+      tables: sp.get('tables'),
+      events: sp.get('events'),
+      tournaments: sp.get('tournaments'),
+      fee: sp.get('fee'),
+    });
+  }, [applyHydratedParams]);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    applyHydratedParams({
+      org: typeof router.query.org === 'string' ? router.query.org : '',
+      city: typeof router.query.city === 'string' ? router.query.city : '',
+      state: typeof router.query.state === 'string' ? router.query.state : '',
+      venueId: typeof router.query.venueId === 'string' ? router.query.venueId : '',
+      venue_id: typeof router.query.venue_id === 'string' ? router.query.venue_id : '',
+      outreach: typeof router.query.outreach === 'string' ? router.query.outreach : '',
+      tier: typeof router.query.tier === 'string' ? router.query.tier : '',
+      tables: router.query.tables,
+      events: router.query.events,
+      tournaments: router.query.tournaments,
+      fee: router.query.fee,
+    });
   }, [
+    applyHydratedParams,
     router.isReady,
     router.query.org,
     router.query.city,
@@ -66,9 +152,34 @@ export default function PokerRoomRoiCalculatorClient() {
     router.query.outreach,
     router.query.tier,
     router.query.tables,
+    router.query.events,
     router.query.tournaments,
     router.query.fee,
   ]);
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current) {
+        clearTimeout(copyResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const cleanOrg = useMemo(() => sanitizeTextParam(roomName, 100), [roomName]);
+  const cleanCity = useMemo(() => sanitizeTextParam(city, 80), [city]);
+  const cleanState = useMemo(() => {
+    const candidate = sanitizeTextParam(stateCode, 2).toUpperCase();
+    return /^[A-Z]{2}$/.test(candidate) ? candidate : '';
+  }, [stateCode]);
+  const cleanOutreach = useMemo(
+    () => (OUTREACH_TOKEN_RE.test(outreachToken) ? outreachToken : ''),
+    [outreachToken]
+  );
+
+  const preparedForLabel = useMemo(() => {
+    if (!cleanOrg) return '';
+    return `Prepared For ${cleanOrg}${cleanCity ? ` (${cleanCity}${cleanState ? `, ${cleanState}` : ''})` : ''}`;
+  }, [cleanOrg, cleanCity, cleanState]);
 
   const metrics = useMemo(() => {
     const commanderMonthly =
@@ -102,36 +213,74 @@ export default function PokerRoomRoiCalculatorClient() {
   const selfServeTrialHref = useMemo(() => {
     const params = new URLSearchParams();
     params.set('tier', tierMode === 'charity' ? 'charity' : 'club');
+    if (cleanOrg) params.set('org', cleanOrg);
+    if (cleanCity) params.set('city', cleanCity);
+    if (cleanState) params.set('state', cleanState);
     params.set('tables', String(tables));
-    if (venueId) params.set('venue_id', venueId);
-    if (roomName.trim()) params.set('org', roomName.trim());
-    if (city.trim()) params.set('city', city.trim());
-    if (/^[A-Z]{2}$/.test(stateCode.trim())) params.set('state', stateCode.trim().toUpperCase());
-    if (outreachToken) params.set('outreach', outreachToken);
+    if (venueId) {
+      params.set('venueId', venueId);
+      params.set('venue_id', venueId);
+    }
+    if (cleanOutreach) params.set('outreach', cleanOutreach);
     params.set('from', 'roi_calculator');
     return `/commander/register?${params.toString()}`;
-  }, [tierMode, tables, venueId, roomName, city, stateCode, outreachToken]);
+  }, [tierMode, cleanOrg, cleanCity, cleanState, tables, venueId, cleanOutreach]);
 
   const sampleFloorHref = useMemo(() => {
     const params = new URLSearchParams();
+    if (cleanOrg) params.set('org', cleanOrg);
+    if (cleanCity) params.set('city', cleanCity);
+    if (cleanState) params.set('state', cleanState);
     params.set('tables', String(tables));
     if (venueId) params.set('venueId', venueId);
-    if (roomName.trim()) params.set('org', roomName.trim());
-    if (city.trim()) params.set('city', city.trim());
-    if (/^[A-Z]{2}$/.test(stateCode.trim())) params.set('state', stateCode.trim().toUpperCase());
-    if (outreachToken) params.set('outreach', outreachToken);
+    if (cleanOutreach) params.set('outreach', cleanOutreach);
     return `/commander/demo?${params.toString()}`;
-  }, [tables, venueId, roomName, city, stateCode, outreachToken]);
+  }, [cleanOrg, cleanCity, cleanState, tables, venueId, cleanOutreach]);
 
   const claimRoomHref = useMemo(() => {
     const params = new URLSearchParams();
+    if (cleanOrg) params.set('org', cleanOrg);
+    if (cleanCity) params.set('city', cleanCity);
+    if (cleanState) params.set('state', cleanState);
     params.set('tables', String(tables));
-    if (roomName.trim()) params.set('org', roomName.trim());
-    if (city.trim()) params.set('city', city.trim());
-    if (/^[A-Z]{2}$/.test(stateCode.trim())) params.set('state', stateCode.trim().toUpperCase());
-    if (outreachToken) params.set('outreach', outreachToken);
+    if (venueId) params.set('venueId', venueId);
+    if (cleanOutreach) params.set('outreach', cleanOutreach);
     return `/start/poker-club?${params.toString()}`;
-  }, [tables, roomName, city, stateCode, outreachToken]);
+  }, [cleanOrg, cleanCity, cleanState, tables, venueId, cleanOutreach]);
+
+  const customRoomRoiShareUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('tables', String(tables));
+    params.set('events', String(dailyTournaments));
+    params.set('fee', String(legacyPerTableFee));
+    if (tierMode === 'charity') params.set('tier', 'charity');
+    if (cleanOrg) params.set('org', cleanOrg);
+    if (cleanCity) params.set('city', cleanCity);
+    if (cleanState) params.set('state', cleanState);
+    if (venueId) params.set('venueId', venueId);
+    if (cleanOutreach) params.set('outreach', cleanOutreach);
+    return `https://smarter.poker/club-commander/poker-room-roi-calculator?${params.toString()}`;
+  }, [
+    tables,
+    dailyTournaments,
+    legacyPerTableFee,
+    tierMode,
+    cleanOrg,
+    cleanCity,
+    cleanState,
+    venueId,
+    cleanOutreach,
+  ]);
+
+  const handleCopyCustomRoiLink = async () => {
+    const ok = await copyTextToClipboardSafe(customRoomRoiShareUrl);
+    if (!ok) return;
+    setCopiedShareLink(true);
+    if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+    copyResetTimerRef.current = setTimeout(() => {
+      setCopiedShareLink(false);
+    }, 2500);
+  };
 
   return (
     <div
@@ -157,12 +306,12 @@ export default function PokerRoomRoiCalculatorClient() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
             <Link
-              href="/start/poker-club"
+              href={claimRoomHref}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: '44px',
-                color: '#38bdf8',
+                color: '#f8fafc',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '14.5px',
@@ -192,7 +341,7 @@ export default function PokerRoomRoiCalculatorClient() {
             style={{
               display: 'inline-flex',
               borderRadius: '10px',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
+              border: '1px solid rgba(148, 184, 224, 0.35)',
               background: '#081121',
               padding: '3px',
               gap: '4px',
@@ -209,11 +358,11 @@ export default function PokerRoomRoiCalculatorClient() {
                   type="button"
                   onClick={() => setTierMode(opt.key)}
                   style={{
-                    minHeight: '38px',
+                    minHeight: '40px',
                     padding: '0 12px',
                     borderRadius: '8px',
                     border: 'none',
-                    background: active ? '#0284c7' : 'transparent',
+                    background: active ? '#1d4ed8' : 'transparent',
                     color: '#f8fafc',
                     fontSize: '12.5px',
                     fontWeight: 800,
@@ -228,21 +377,41 @@ export default function PokerRoomRoiCalculatorClient() {
         </header>
 
         <section style={{ padding: '26px 0 20px' }}>
-          <div
-            style={{
-              display: 'inline-block',
-              padding: '5px 12px',
-              borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
-              color: '#10b981',
-              fontSize: '12px',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              marginBottom: '12px',
-            }}
-          >
-            Per-Table Fee Replacement &amp; Cloud Floor Economics
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+            <div
+              style={{
+                display: 'inline-block',
+                padding: '5px 12px',
+                borderRadius: '999px',
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.38)',
+                color: '#10b981',
+                fontSize: '12px',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+              }}
+            >
+              Per-Table Fee Replacement &amp; Cloud Floor Economics
+            </div>
+
+            {preparedForLabel ? (
+              <div
+                data-testid="roi-prepared-for-badge"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '5px 14px',
+                  borderRadius: '999px',
+                  background: 'linear-gradient(135deg, #0c192e 0%, #102445 100%)',
+                  border: '1.5px solid #1d4ed8',
+                  color: '#f8fafc',
+                  fontSize: '12.5px',
+                  fontWeight: 900,
+                }}
+              >
+                {preparedForLabel}
+              </div>
+            ) : null}
           </div>
 
           <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
@@ -279,7 +448,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 <label htmlFor="roi-tables-slider" style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
                   Active Poker Tables
                 </label>
-                <span data-testid="roi-tables-value" style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8' }}>
+                <span data-testid="roi-tables-value" style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
                   {`${tables} ${tables === 1 ? 'Table' : 'Tables'}`}
                 </span>
               </div>
@@ -292,7 +461,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 value={tables}
                 onChange={(e) => setTables(clampInt(e.target.value, 1, 120, 14))}
                 aria-label="Active Poker Tables"
-                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: '#1d4ed8', cursor: 'pointer' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                 <span>1 Table Boutique</span>
@@ -306,7 +475,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 <label htmlFor="roi-tournaments-slider" style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
                   Daily Scheduled Tournaments
                 </label>
-                <span data-testid="roi-tournaments-value" style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8' }}>
+                <span data-testid="roi-tournaments-value" style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
                   {`${dailyTournaments} Per Day`}
                 </span>
               </div>
@@ -319,7 +488,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 value={dailyTournaments}
                 onChange={(e) => setDailyTournaments(clampInt(e.target.value, 0, 12, 2))}
                 aria-label="Daily Scheduled Tournaments"
-                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: '#1d4ed8', cursor: 'pointer' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                 <span>Cash Only (0)</span>
@@ -341,16 +510,16 @@ export default function PokerRoomRoiCalculatorClient() {
                 id="roi-legacy-fee-slider"
                 data-testid="roi-legacy-fee-slider"
                 type="range"
-                min={25}
+                min={20}
                 max={250}
                 step={5}
                 value={legacyPerTableFee}
-                onChange={(e) => setLegacyPerTableFee(clampInt(e.target.value, 25, 250, 85))}
+                onChange={(e) => setLegacyPerTableFee(clampInt(e.target.value, 20, 250, 85))}
                 aria-label="Legacy Monthly Fee Per Table"
                 style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
-                <span>$25 Basic</span>
+                <span>$20 Basic</span>
                 <span>$85 Industry Avg</span>
                 <span>$250 Enterprise</span>
               </div>
@@ -374,7 +543,7 @@ export default function PokerRoomRoiCalculatorClient() {
                 value={legacyServerSupportMonthly}
                 onChange={(e) => setLegacyServerSupportMonthly(clampInt(e.target.value, 0, 600, 180))}
                 aria-label="Legacy Server And Display Box Maintenance"
-                style={{ width: '100%', accentColor: '#0ea5e9', cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: '#1d4ed8', cursor: 'pointer' }}
               />
             </div>
 
@@ -386,13 +555,14 @@ export default function PokerRoomRoiCalculatorClient() {
                 gap: '10px',
               }}
             >
-              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                 Personalize Your Self-Serve Trial Or Sample Floor (Optional)
               </div>
               <input
                 type="text"
+                maxLength={100}
                 value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
+                onChange={(e) => setRoomName(e.target.value.slice(0, 100))}
                 placeholder="Enter Poker Room Or Social Club Name"
                 aria-label="Poker Room Or Social Club Name"
                 style={{
@@ -410,8 +580,9 @@ export default function PokerRoomRoiCalculatorClient() {
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
                 <input
                   type="text"
+                  maxLength={80}
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={(e) => setCity(e.target.value.slice(0, 80))}
                   placeholder="City (Austin)"
                   aria-label="Room City"
                   style={{
@@ -454,7 +625,7 @@ export default function PokerRoomRoiCalculatorClient() {
             aria-label="Projected Annual Room Savings"
             style={{
               background: '#081121',
-              border: '1.5px solid rgba(56, 189, 248, 0.45)',
+              border: '1.5px solid rgba(148, 184, 224, 0.36)',
               borderRadius: '16px',
               padding: '22px',
               display: 'grid',
@@ -506,12 +677,12 @@ export default function PokerRoomRoiCalculatorClient() {
               <div
                 style={{
                   background: '#0c192e',
-                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
                   borderRadius: '12px',
                   padding: '14px',
                 }}
               >
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#e2e8f0' }}>
                   Club Commander Flat Tier
                 </div>
                 <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
@@ -585,9 +756,9 @@ export default function PokerRoomRoiCalculatorClient() {
                   minHeight: '48px',
                   padding: '0 18px',
                   borderRadius: '12px',
-                  border: '1px solid #38bdf8',
-                  background: '#0c192e',
-                  color: '#38bdf8',
+                  border: '1px solid #1d4ed8',
+                  background: '#1d4ed8',
+                  color: '#f8fafc',
                   fontWeight: 900,
                   fontSize: '14.5px',
                   textDecoration: 'none',
@@ -596,6 +767,31 @@ export default function PokerRoomRoiCalculatorClient() {
               >
                 Test 24/7 Live Sample Floor
               </a>
+
+              <button
+                type="button"
+                data-testid="roi-copy-share-link-btn"
+                onClick={handleCopyCustomRoiLink}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: copiedShareLink
+                    ? '1.5px solid #10b981'
+                    : '1px solid rgba(148, 184, 224, 0.36)',
+                  background: copiedShareLink ? 'rgba(16, 185, 129, 0.18)' : '#0c192e',
+                  color: copiedShareLink ? '#34d399' : '#f8fafc',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                {copiedShareLink ? 'Copied ROI Link' : 'Copy Custom Room ROI Link'}
+              </button>
 
               <Link
                 href={claimRoomHref}
