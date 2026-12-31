@@ -558,6 +558,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   });
   const [rawTours, setTours] = useState([]);
   const [rawSeries, setSeries] = useState([]);
+  // An empty list means nothing was found only once the schedule has answered.
+  const [eventLoad, setEventLoad] = useState({ tours: 'loading', series: 'loading' });
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [dbStats, setDbStats] = useState({
     total: Number(initialDirectory?.total) || initialVenues.length,
@@ -2833,10 +2835,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
       if (fetchToursSeqRef.current !== currentSeq) return;
 
-      setTours(json.data || []);
+      if (!Array.isArray(json?.data)) throw new Error('Invalid tour schedule');
+      setTours(json.data);
+      setEventLoad((prev) => ({ ...prev, tours: 'ready' }));
     } catch (e) {
       console.warn('Fetch tours error:', e);
       setTours([]);
+      setEventLoad((prev) => ({ ...prev, tours: 'failed' }));
     }
   };
 
@@ -2867,10 +2872,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
       if (fetchSeriesSeqRef.current !== currentSeq) return;
 
-      setSeries(json.data || []);
+      if (!Array.isArray(json?.data)) throw new Error('Invalid series schedule');
+      setSeries(json.data);
+      setEventLoad((prev) => ({ ...prev, series: 'ready' }));
     } catch (e) {
       console.warn('Fetch series error:', e);
       setSeries([]);
+      setEventLoad((prev) => ({ ...prev, series: 'failed' }));
     }
   };
 
@@ -3639,6 +3647,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   <ToursTabPanel
                     areaPrompt={areaPrompt('Poker Tours')}
                     tours={tours}
+                    everywhere={rawTours}
+                    loadState={eventLoad.tours}
                     filters={filters}
                     setFilters={setFilters}
                     displayCount={displayCount}
@@ -3662,6 +3672,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   <SeriesTabPanel
                     areaPrompt={areaPrompt('Poker Series')}
                     series={series}
+                    everywhere={rawSeries}
+                    loadState={eventLoad.series}
                     filters={filters}
                     setFilters={setFilters}
                     displayCount={displayCount}

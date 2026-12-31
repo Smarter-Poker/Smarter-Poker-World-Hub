@@ -4,7 +4,7 @@
  * Train extracting thin value on river with marginal made hands.
  * Shows when to value bet thin vs check back for showdown.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 const SPOTS = [
   {

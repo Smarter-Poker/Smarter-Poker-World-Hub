@@ -3879,6 +3879,30 @@
       "installedName": "pnm_reminder_table_exact_access"
     },
     {
+      "path": "supabase/migrations/20261231160547_product_review_invites_storage.sql",
+      "sha256": "3fae942990b5ab20fcaeb4455284884173c207a472d09eac1bcd82c6edd7db13",
+      "installedVersion": "20261231160547",
+      "installedName": "product_review_invites_storage"
+    },
+    {
+      "path": "supabase/migrations/20261231160549_product_reviews_are_asked_for_and_waiting_ones_are_announced.sql",
+      "sha256": "d886f66ffd2d1da161ca66417309e487066880ef1a76b1f2ac66a954864b4171",
+      "installedVersion": "20261231160549",
+      "installedName": "product_reviews_are_asked_for_and_waiting_ones_are_announced"
+    },
+    {
+      "path": "supabase/migrations/20261231160550_product_reviews_waiting_trigger.sql",
+      "sha256": "47085cd5dbb8ce2f17d6c85fc96bd08f6ffaa4e870d0473bb7690122923585db",
+      "installedVersion": "20261231160550",
+      "installedName": "product_reviews_waiting_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261231161405_signup_scorecard_says_who_invited_and_leaves_out_bonus_farms.sql",
+      "sha256": "f7e52bf93f466117d5a00f2744594d4f4144cfd029f9b718f162af7e66d63a74",
+      "installedVersion": "20261231161405",
+      "installedName": "signup_scorecard_says_who_invited_and_leaves_out_bonus_farms"
+    },
+    {
       "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
       "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
       "installedVersion": "20261231171303",

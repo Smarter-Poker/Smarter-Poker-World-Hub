@@ -118,6 +118,30 @@ export default function ReverseDemandClaimBanner({
             Check Demand &amp; Claim Room
           </Link>
 
+          {cleanSlug ? (
+            <Link
+              href={`/preview/${encodeURIComponent(cleanSlug)}`}
+              prefetch={false}
+              data-testid="reverse-demand-preview-floor-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 44,
+                padding: '10px 16px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                borderRadius: 0,
+                fontSize: 13.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              Preview Live Floor Mirror
+            </Link>
+          ) : null}
+
           {dynamicClaimHref !== '/start/poker-club' ? (
             <Link
               href="/start/poker-club"

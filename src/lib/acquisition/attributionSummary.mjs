@@ -9,7 +9,7 @@
  * arbitrary untrusted strings are NEVER emitted in the returned summary.
  */
 
-import { PUBLIC_LANDING_HUB_PREFIXES, PUBLIC_LANDING_SINGLE_PREFIXES } from './firstTouch.mjs';
+import { OWN_LINK_SOURCE_RE, PUBLIC_LANDING_HUB_PREFIXES, PUBLIC_LANDING_SINGLE_PREFIXES } from './firstTouch.mjs';
 
 export const ATTRIBUTION_CHANNELS = Object.freeze([
   'organic_google',
@@ -234,9 +234,13 @@ export function sanitizeAttributionExperimentVariant(rawVariant) {
  */
 export function classifySignupChannel(meta = {}) {
   const m = meta && typeof meta === 'object' ? meta : {};
-  const utmSource = cleanLower(m.acquisition_utm_source || m.utm_source || '');
-  const utmMedium = cleanLower(m.acquisition_utm_medium || m.utm_medium || '');
-  const utmCampaign = cleanLower(m.acquisition_utm_campaign || m.utm_campaign || '');
+  // Tags on the site's own menu links are where somebody clicked, not where they came
+  // from. Accounts made before 2026-12-31 still carry them.
+  const ownLink = OWN_LINK_SOURCE_RE.test(cleanLower(m.acquisition_utm_source || m.utm_source || ''));
+  const utm = (name) => (ownLink ? '' : cleanLower(m[`acquisition_utm_${name}`] || m[`utm_${name}`] || ''));
+  const utmSource = utm('source');
+  const utmMedium = utm('medium');
+  const utmCampaign = utm('campaign');
   const signupSource = cleanLower(m.signup_source || '');
   const aiEngineTag = cleanLower(m.acquisition_ai_engine || m.ai_engine || '');
   const referrerHost = parseReferrerHost(m.acquisition_referrer || m.referrer || '');

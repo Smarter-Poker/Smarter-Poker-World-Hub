@@ -45,6 +45,8 @@ jobs:
           # 2026-09-04: a repository variable (the service account), never a person.
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        # pipefail: without it a failed probe reported the exit status of tee.
+        shell: bash
         run: node scripts/verify-pa-production-hardening.mjs --require-auth | tee pa-hardening.json
       - name: Upload Hardening Receipt
         if: always()

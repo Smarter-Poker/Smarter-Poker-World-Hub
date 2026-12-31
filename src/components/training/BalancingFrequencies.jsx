@@ -2,7 +2,7 @@
  * BalancingFrequencies — GTO Frequency Balance
  * Understand and practice balancing your bet/check, raise/call ratios
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const BALANCE_SPOTS = [

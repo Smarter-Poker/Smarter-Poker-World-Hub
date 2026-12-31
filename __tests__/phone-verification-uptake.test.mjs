@@ -88,9 +88,12 @@ test('every send attempt is logged durably without the phone or the code', () =>
   const helper = send.slice(send.indexOf('async function logSendAttempt'), send.indexOf('/* ── Identity'));
   assert.match(helper, /\.from\('sms_otp_send_log'\)\.insert\(\{/);
   assert.doesNotMatch(helper, /cleanPhone|otpCode|phone:/);
+  // A row nobody can be matched to cannot say who never got through (2026-12-31).
+  assert.match(helper, /user_id: userId,/);
+  assert.doesNotMatch(send, /await logSendAttempt\(supabase, (?!authedUserId)/);
   // The sent row carries Twilio Verify's verification id (2026-12-19).
-  assert.match(send, /await logSendAttempt\(supabase, 'sent', null, verification\?\.id\);/);
-  assert.match(send, /await logSendAttempt\(supabase, 'failed', error\?\.code \?\? null\);/);
-  assert.match(send, /await logSendAttempt\(supabase, 'rate_limited'\);/);
-  assert.ok(send.indexOf("logSendAttempt(supabase, 'sent', null, verification?.id)") > send.indexOf('sendTwilioVerification('), 'sent is logged only after the provider accepted the code');
+  assert.match(send, /await logSendAttempt\(supabase, authedUserId, 'sent', null, verification\?\.id\);/);
+  assert.match(send, /await logSendAttempt\(supabase, authedUserId, 'failed', error\?\.code \?\? null\);/);
+  assert.match(send, /await logSendAttempt\(supabase, authedUserId, 'rate_limited'\);/);
+  assert.ok(send.indexOf("logSendAttempt(supabase, authedUserId, 'sent', null, verification?.id)") > send.indexOf('sendTwilioVerification('), 'sent is logged only after the provider accepted the code');
 });

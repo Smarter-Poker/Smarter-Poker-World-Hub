@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { firstBusinessPhone } from '../src/lib/growth/pokerLeadEngine.mjs';
 
 // The scraper imports server modules, so the two pure functions are read out of
 // the file and run on their own.
@@ -66,4 +67,16 @@ test('a saved website is replaced only by a page with the club\'s phone or stree
   assert.equal(await search.run(page('definite article'), game), null);
   assert.equal(await search.run(page('(503) 244-4079')), null, 'a caller that names no room finds nothing');
   assert.equal((await search.run(page('(503) 244-4079'), game))?.originUrl, 'https://found.example');
+});
+
+test('a problem gambling helpline is never a club\'s phone', () => {
+  // 2026-12-31: Mad River Poker Club was listed with 1-800-522-4700.
+  assert.equal(firstBusinessPhone(['1-800-522-4700', '(937) 555-0142']), firstBusinessPhone(['(937) 555-0142']));
+  assert.equal(firstBusinessPhone(['1-800-GAMBLER', '800 426 2537', '+1 (800) 522-4700']), null);
+  assert.ok(firstBusinessPhone(['(309) 901-9797']));
+  assert.equal(firstBusinessPhone([]), null);
+  const reader = source.slice(source.indexOf('// Phone extraction'), source.indexOf('// Geo fallback'));
+  assert.equal((reader.match(/firstBusinessPhone\(/g) || []).length, 2);
+  assert.match(source, /jsonLdPhone = firstBusinessPhone\(\[telMatch\[1\]\]\)/);
+  assert.doesNotMatch(reader, /= normalizePhoneE164\(/);
 });

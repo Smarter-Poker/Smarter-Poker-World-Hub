@@ -330,6 +330,21 @@ export default async function handler(req, res) {
         if (supErr || !supRow) {
           return res.status(500).json({ error: 'Could Not Record SMS Opt-Out Suppression.' });
         }
+        try {
+          const { recordUnifiedGrowthSuppression } = await import(
+            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+          );
+          if (typeof recordUnifiedGrowthSuppression === 'function') {
+            await recordUnifiedGrowthSuppression(adm, {
+              phoneE164: fromPhone,
+              channel: 'growth_sms_stop',
+              reason: 'sms_stop',
+              nowIso,
+            });
+          }
+        } catch {
+          /* non-blocking unified cross-channel suppression */
+        }
       }
 
       await mirrorCarrierSmsOptStateBestEffort(adm, {
@@ -667,6 +682,164 @@ export default async function handler(req, res) {
         res,
         `Seat Checked In (${seatBadge})! Open Live Pocket Blind Clock: ${scanLink} (Reply STOP to opt out)`
       );
+    }
+
+    // 4. B2B Organizer Stateful Multi-Turn AI Closer (when an invited/captured B2B organizer replies by SMS without a table code)
+    try {
+      const {
+        classifyAndDraftMultiTurnCloserReply,
+        notifyOwnerOnInboundGrowthReply,
+        parseB2BOrganizerSmsKeyword,
+      } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
+      const kwHit =
+        typeof parseB2BOrganizerSmsKeyword === 'function'
+          ? parseB2BOrganizerSmsKeyword(rawBody)
+          : null;
+      if (kwHit?.replyMessage) {
+        return sendTwiml(res, kwHit.replyMessage);
+      }
+
+      const [qRes, capRes] = await Promise.all([
+        Promise.resolve(
+          adm
+            .from('growth_auto_outreach_queue')
+            .select('id, organization_name, vertical, city, state, tracking_token, metadata')
+            .eq('prospect_phone', fromPhone)
+            .limit(1)
+        ).catch(() => ({ data: [] })),
+        Promise.resolve(
+          adm
+            .from('growth_captured_leads')
+            .select('id, table_code, vertical, role_type, display_name, organization_name, tool_config')
+            .eq('phone_e164', fromPhone)
+            .is('parent_table_code', null)
+            .limit(1)
+        ).catch(() => ({ data: [] })),
+      ]);
+      const matchedQ = Array.isArray(qRes?.data) ? qRes.data[0] || null : null;
+      const matchedCap = Array.isArray(capRes?.data) ? capRes.data[0] || null : null;
+
+      if (
+        (matchedQ?.id || (matchedCap?.id && matchedCap.vertical !== 'online_players')) &&
+        typeof classifyAndDraftMultiTurnCloserReply === 'function'
+      ) {
+        const prevHistory = Array.isArray(matchedQ?.metadata?.conversation_history)
+          ? matchedQ.metadata.conversation_history
+          : Array.isArray(matchedCap?.tool_config?.conversationHistory)
+            ? matchedCap.tool_config.conversationHistory
+            : [];
+        const closer = classifyAndDraftMultiTurnCloserReply({
+          text: rawBody,
+          channel: 'sms',
+          organizationName:
+            matchedQ?.organization_name ||
+            matchedCap?.organization_name ||
+            matchedCap?.display_name ||
+            '',
+          senderName: matchedCap?.display_name || '',
+          existingHistory: prevHistory,
+          metadata: matchedQ?.metadata || {},
+          row: matchedQ,
+          nowIso,
+        });
+
+        if (closer.intent === 'unsubscribe') {
+          const { recordUnifiedGrowthSuppression } = await import(
+            '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+          );
+          if (typeof recordUnifiedGrowthSuppression === 'function') {
+            await recordUnifiedGrowthSuppression(adm, {
+              phoneE164: fromPhone,
+              channel: 'growth_sms_reply_optout',
+              reason: 'sms_stop',
+              nowIso,
+            }).catch(() => null);
+          }
+          return sendTwiml(
+            res,
+            'Smarter.Poker: You have opted out of organizer and table alerts. No further messages will be sent.'
+          );
+        }
+
+        if (matchedQ?.id) {
+          const prevMeta =
+            matchedQ.metadata &&
+            typeof matchedQ.metadata === 'object' &&
+            !Array.isArray(matchedQ.metadata)
+              ? matchedQ.metadata
+              : {};
+          await Promise.resolve(
+            adm
+              .from('growth_auto_outreach_queue')
+              .update({
+                outreach_status: 'replied',
+                replied_at: nowIso,
+                reply_intent: closer.intent,
+                smart_reply_draft: closer.replyDraft,
+                metadata: {
+                  ...prevMeta,
+                  conversation_history: closer.conversationHistory,
+                  last_closer_intent: closer.intent,
+                },
+                updated_at: nowIso,
+              })
+              .eq('id', matchedQ.id)
+              .select('id')
+          ).catch(() => null);
+        }
+        if (matchedCap?.id) {
+          const prevTc =
+            matchedCap.tool_config &&
+            typeof matchedCap.tool_config === 'object' &&
+            !Array.isArray(matchedCap.tool_config)
+              ? matchedCap.tool_config
+              : {};
+          await Promise.resolve(
+            adm
+              .from('growth_captured_leads')
+              .update({
+                tool_config: {
+                  ...prevTc,
+                  conversationHistory: closer.conversationHistory,
+                  lastReplyIntent: closer.intent,
+                },
+                updated_at: nowIso,
+              })
+              .eq('id', matchedCap.id)
+              .select('id')
+          ).catch(() => null);
+        }
+        if (
+          closer.requiresImmediateOwnerAlert &&
+          typeof notifyOwnerOnInboundGrowthReply === 'function'
+        ) {
+          await notifyOwnerOnInboundGrowthReply(
+            adm,
+            matchedCap || null,
+            {
+              from: fromPhone,
+              subject: `SMS ${closer.intent}`,
+              text: rawBody,
+              snippet: rawBody,
+              intent: closer.intent,
+              smartReplyDraft: closer.replyDraft,
+              organizationName:
+                matchedQ?.organization_name || matchedCap?.organization_name || '',
+              receivedAt: nowIso,
+            },
+            {
+              queueRows: matchedQ ? [matchedQ] : [],
+              nowIso,
+              skipReferralEnqueue: true,
+            }
+          ).catch(() => null);
+        }
+        if (closer.smsReplyDraft) {
+          return sendTwiml(res, closer.smsReplyDraft);
+        }
+      }
+    } catch {
+      /* fallback to standard table check-in instructions */
     }
 
     return sendTwiml(

@@ -4,7 +4,7 @@
  * Interactive tool for finding optimal bet sizes based on hand strength,
  * board texture, and opponent tendencies.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 
 const SITUATIONS = [
   {
