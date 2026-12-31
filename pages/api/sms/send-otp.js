@@ -349,23 +349,13 @@ export default async function handler(req, res) {
               }
 
               if (hwFp) {
-                  const { data: hwClaim } = await supabase
-                      .from('ca_signup_promo_identity_claims')
-                      .select('user_id')
-                      .eq('identity_kind', 'hw_fp')
-                      .eq('identity_hash', hwFp)
-                      .neq('user_id', authedUserId)
-                      .limit(1)
-                      .maybeSingle();
-                  if (hwClaim?.user_id) {
-                      await logSendAttempt(supabase, authedUserId, 'duplicate_hw_fp');
-                      return res.status(403).json({
-                          success: false,
-                          reason: 'promo_ineligible',
-                          error: NON_LEAKING_OFFRAMP_MESSAGE,
-                          vipOffRamp: true,
-                      });
-                  }
+                  // [2026-12-31] Never hard-block on hw_fp alone: identical consumer
+                  // models in the same timezone (especially iPhones on iOS Safari,
+                  // where Apple standardizes screen/GPU/WebGL values) produce the
+                  // exact same hw_fp hash for unrelated players on different IPs.
+                  // Stamp hw_fp onto app_metadata as a non-blocking telemetry signal
+                  // only; duplicate-account enforcement relies on unique identifiers
+                  // (phone, canonical email, persistent device_id, IP /24, 2-hop ring).
                   try {
                       const { data: authRec } = await supabase.auth.admin.getUserById(authedUserId);
                       const prevAppMeta = authRec?.user?.app_metadata || {};

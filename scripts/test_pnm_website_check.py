@@ -60,10 +60,19 @@ class WebsiteCheckTests(unittest.TestCase):
         for page in ("", ROOM):
             self.assertEqual(self.run_check([page])[1], [])
 
+    def test_a_parked_or_suspended_site_is_recognised(self):
+        # 2026-12-31: three listed clubs linked to GoDaddy's parked page for as
+        # long as it took someone to look, and one to a suspended account.
+        for page in ('<!DOCTYPE html><html><head><script>window.onload=function(){window.location.href="/lander"}</script></head></html>',
+                     "<title></title><p>wtxpoker.com is parked free, courtesy of GoDaddy.com. Get This Domain</p>",
+                     "<title>Account Suspended</title><p>This Account has been suspended.</p>"):
+            self.assertEqual(self.run_check([page, page])[1], [(room()["id"], "for_sale")])
+            self.assertEqual(self.run_check([page, ROOM])[1], [])
+
     def test_a_working_page_is_never_a_hazard(self):
         long_page = ROOM + "<p>" + "word " * 500 + "the old domain is for sale</p>"
         for page in (long_page, "<title>Casino And Slots | Winning Poker Room</title>",
-                     "<title>Poker Club</title><p>slot online</p>", "<title>Slots, Tables And Dining</title>"):
+                     "<title>Poker Club</title><p>slot online</p>", "<title>Poker Club</title>" + "<p>word</p>" * 900 + "<script>location='/lander'</script>", "<title>Slots, Tables And Dining</title>"):
             self.assertIsNone(web.hazard(page), page[:60])
 
     def test_every_room_is_read_once_a_week(self):
