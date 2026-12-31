@@ -58,6 +58,9 @@ import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
 
 const REPO_ROOT = process.cwd();
 
+const claimInvitationDeps = await import('../src/lib/growth/claimInvitations.server.mjs');
+const resendAccountDeps = await import('../src/lib/email/resendAccount.mjs');
+
 test('pokerLeadEngine: supports all 8 acquisition verticals and tri-lingual hooks', () => {
   assert.equal(ALLOWED_VERTICALS.length, 8);
   for (const key of ALLOWED_VERTICALS) {
@@ -1313,6 +1316,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
+      'claimInvitations.server': claimInvitationDeps,
+      resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       homeGameSolvers,
       'web-push': { vapidConfig: () => ({ publicKey: null }) },
@@ -1691,6 +1696,8 @@ test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constra
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
+      'claimInvitations.server': claimInvitationDeps,
+      resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       homeGameSolvers,
       'web-push': { vapidConfig: () => ({ publicKey: null }) },
@@ -2344,6 +2351,8 @@ test('Phase 7 End-to-End Notifications, Links, Wiring & Forensic Root-Cause Hard
       apiErrorHandler: { reportApiError() {} },
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
+      'claimInvitations.server': claimInvitationDeps,
+      resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       'growthReceiptDelivery.server': {
         sendGrowthCaptureReceipt: async () => ({ emailSent: false, smsSent: false }),
@@ -3926,6 +3935,8 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
         pokerLeadEngine: engine,
         'pokerLeadTokens.server': tokens,
         'growthReceiptDelivery.server': receipt,
+        'claimInvitations.server': claimInvitationDeps,
+        resendAccount: resendAccountDeps,
         'growthEventLifecycle.server': lifecycle,
         indexingService: { submitToIndexNow: async () => ({ ok: true }) },
       },
@@ -4465,6 +4476,8 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
       pokerLeadEngine: engine,
       'pokerLeadTokens.server': tokens,
       'growthReceiptDelivery.server': receipt,
+      'claimInvitations.server': claimInvitationDeps,
+      resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       indexingService: { submitToIndexNow: async () => ({ ok: true }) },
     },
@@ -4536,7 +4549,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
   assert.equal(demoResPayload?.prefill?.organizationName, 'Hon-Dah Casino');
   assert.equal(Boolean(p13Tables.growth_auto_outreach_queue[0].demo_launched_at), true);
 
-  // 6. Auto-Heal False Scanner Unsubscribes (#15) & 6-Segment Founder Email Copy (#14)
+  // 6. Unsubscribes Are Never Undone & 6-Segment Founder Email Copy (#14)
   p13Tables.growth_auto_outreach_queue.push({
     id: 'ffffffff-1111-4222-8333-444444444444',
     dedupe_key: 'email:info@falseunsubclub.com',
@@ -4561,11 +4574,12 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
     normalized_value: 'info@falseunsubclub.com',
     reason: 'user_one_click_unsubscribe',
   });
-  const healRes = await lifecycle.healScannerTriggeredFalseUnsubscribes(p13Sb);
-  assert.equal(healRes.healedCount >= 1 || healRes >= 1, true);
-  const healedRow = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
-  assert.equal(healedRow.outreach_status, 'touch1_sent');
-  assert.equal(p13Tables.growth_suppressions.length, 0);
+  // An opt-out made seconds after sending is still an opt-out: nothing restores it.
+  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
+  const optedOut = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
+  assert.equal(optedOut.outreach_status, 'unsubscribed');
+  assert.equal(p13Tables.growth_suppressions.some((s) => s.normalized_value === 'info@falseunsubclub.com'), true);
+  p13Tables.growth_suppressions.length = 0;
 
   const seriesMail = lifecycle.buildAutonomousProspectOutreachEmail(
     {
@@ -4636,6 +4650,8 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
         parseCampaignSectionClicks: () => ({}),
       },
       utmAttribution: { classifyClickedEmailSection: () => 'cta' },
+      'claimInvitations.server': claimInvitationDeps,
+      resendAccount: resendAccountDeps,
       'growthEventLifecycle.server': lifecycle,
       pokerLeadEngine: engine,
     },

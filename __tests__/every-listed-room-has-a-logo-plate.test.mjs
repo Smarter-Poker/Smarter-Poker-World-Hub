@@ -74,12 +74,6 @@ test('every reviewed venue mark has a verified source and is in use', () => {
       assert.equal(byId.get(id)?.website, 'https://www.rimrocklodgemontana.com/poker');
       assert.equal(s.found_on, 'https://sanderscochamber.org/memberinfo');
       assert.equal(s.source_url, 'https://images.squarespace-cdn.com/content/v1/69420b85a09699586d04fdaa/9cc640d5-ff78-47d4-b77d-0b5ce1085c7c/ezgif-5e93d3ccadfe7baa.jpg');
-    } else if (s.kind === 'club booking page') {
-      // The club's website and its CardOpz page link to each other.
-      assert.equal(id, '3739');
-      assert.equal(byId.get(id)?.website, 'https://lakeeriepokerroom.com/');
-      assert.equal(s.found_on, 'https://lakeerie.cardopz.com/');
-      assert.equal(s.source_url, 'https://itcsproduction.blob.core.windows.net/lakeerie/cardroom/logo.png');
     } else assert.ok(['official website', 'PokerAtlas listing image'].includes(s.kind), `${id}: unknown source kind ${s.kind}`);
     assert.match(s.source_url, /^https:\/\//, `${id}: source must be an https URL`);
     assert.match(s.reviewed, /^\d{4}-\d{2}-\d{2}$/, `${id}: record the day it was checked by eye`);
