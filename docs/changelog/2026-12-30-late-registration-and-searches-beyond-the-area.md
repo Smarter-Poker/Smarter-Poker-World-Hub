@@ -36,8 +36,14 @@ January series published.
 radius to every search, including one that names another state. With no area
 chosen, the distance check dropped every series and tour.
 
+The pages also handed the search a narrowed list: the lobby passed only nearby
+series, and the other tabs asked the server for the player's whole sentence as a
+series name. A live check found this after the first fix was published.
+
 **What changed.**
 
+- The search reads the published series and tour lists itself. If they cannot be
+  read it offers Try Again instead of saying nothing was found.
 - A named state replaces the player's area. "Near me" and "within 30 miles" keep it.
 - With no area chosen, nothing is dropped for distance.
 - "reno, nv" is read as Reno in Nevada in any letter case.
