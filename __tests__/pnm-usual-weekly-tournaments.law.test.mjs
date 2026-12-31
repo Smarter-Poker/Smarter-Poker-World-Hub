@@ -30,10 +30,10 @@ test('projected, suppressed, future and unproven rows never count', () => {
 });
 
 test('a stated schedule needs the room source and expires', () => {
-  const stated = (over = {}) => [{ name: 'Turbo NLH', days_of_week: ['Tuesday', 'Wednesday'], start_time: '13:00:00', total_buyin: 40, is_recurring: true, source: 'https://room.example/poker', updated_at: '2026-12-31T06:00:00Z', ...over }];
+  const stated = (over = {}) => [{ name: 'Turbo NLH', days_of_week: [2, 3], start_time: '13:00:00', total_buyin: 40, is_recurring: true, source: 'https://room.example/poker', updated_at: '2026-12-31T06:00:00Z', ...over }];
   assert.deepEqual(usualWeeklyTournaments({ stated: stated(), today }).map((r) => [r.day, r.start_time, r.buy_in, r.checked]),
     [['Tuesday', '1:00 PM', 40, '2026-12-31'], ['Wednesday', '1:00 PM', 40, '2026-12-31']]);
-  for (const over of [{ source: null }, { is_recurring: false }, { updated_at: '2026-09-01T00:00:00Z' }, { days_of_week: ['Tue'] }, { start_time: null }]) {
+  for (const over of [{ source: null }, { is_recurring: false }, { updated_at: '2026-09-01T00:00:00Z' }, { days_of_week: [7] }, { start_time: null }]) {
     assert.deepEqual(usualWeeklyTournaments({ stated: stated(over), today }), []);
   }
 });

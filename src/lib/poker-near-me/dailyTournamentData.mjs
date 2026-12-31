@@ -518,10 +518,10 @@ export function usualWeeklyTournaments({ past = [], stated = [], today }) {
     const name = decodeScrapedTournamentText(row?.name);
     const age = (now - day(row?.updated_at)) / DAY_MS;
     if (!start || !name || row?.is_recurring !== true || !/^https?:\/\//.test(row?.source || '') || !(age >= -1 && age <= USUAL_STATED_DAYS)) continue;
-    for (const weekday of row.days_of_week || []) {
-      const dow = WEEKDAYS.indexOf(weekday);
-      if (dow < 0) continue;
-      usual.set(slot(dow, hour * 60 + minute), { dow, minutes: hour * 60 + minute, day: weekday, start_time: start, name,
+    // Stored as 0 (Sunday) to 6 (Saturday).
+    for (const dow of row.days_of_week || []) {
+      if (!WEEKDAYS[dow]) continue;
+      usual.set(slot(dow, hour * 60 + minute), { dow, minutes: hour * 60 + minute, day: WEEKDAYS[dow], start_time: start, name,
         buy_in: Number.isInteger(row.total_buyin) ? row.total_buyin : null, weeks_seen: null, checked: String(row.updated_at).slice(0, 10) });
     }
   }
