@@ -806,7 +806,11 @@ test('city views keep adjacent logo targets apart until street-level uncluster z
     assert.doesNotMatch(map, /disableClusteringAtZoom:\s*\d/);
     assert.match(map, /(?:>=|<) POKER_MAP_DETAIL_ZOOM/);
   }
-  assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /__machine:empty\) \.pnm-map-marker-label \{[^}]*display:flex!important/);
+  // A place with no logo is a pin like the others. Its name drawn as a 140px plate
+  // covered the pins around it, and ignored the rule that hides names when zoomed out.
+  const css = await source('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /__machine:empty::before \{[^}]*icons-v\d+\/live-games\.webp/);
+  assert.doesNotMatch(css, /machine:empty\)[^{]*marker-label/);
 });
 
 test('a phone popup leaves the full wrapped attribution visible on open and resize', () => {

@@ -97,7 +97,7 @@ export const EDITORIAL_AUTHORS = [
     primaryDoi: '10.5281/zenodo.24115454',
     orcidStyleId: 'https://smarter.poker/authors/live-venue-intelligence-team#org',
     get summary() {
-      return `The Smarter.Poker Live Venue Intelligence Team Maintains And Verifies The Nationwide Poker Near Me Directory Covering ${currentRoomLabel()} Active US Poker Venues, 800+ Weekly Scheduled Tournaments, All 50 US States And DC Gaming Law And Tax Guides, 12 Regional Market Guides, And 10 International Poker Destination Profiles.`;
+      return `The Smarter.Poker Live Venue Intelligence Team Maintains And Verifies The Nationwide Poker Near Me Directory Covering ${currentRoomLabel()} Active US Poker Venues, 1,800+ Weekly Scheduled Tournaments, All 50 US States And DC Gaming Law And Tax Guides, 12 Regional Market Guides, And 10 International Poker Destination Profiles.`;
     },
     credentials: [
       'Rooms That Run Club Commander Send Their Own Waitlists, Table Counts And Tournament Clocks. Other Rooms Are Checked Against Published Sources.',

@@ -17,12 +17,12 @@ function intensityColor(intensity) {
   if (intensity < 20) return 'rgba(0, 212, 255, 0.12)';
   if (intensity < 40) return 'rgba(0, 212, 255, 0.25)';
   if (intensity < 60) return 'rgba(0, 212, 255, 0.45)';
-  if (intensity < 80) return 'rgba(34, 197, 94, 0.55)';
-  return 'rgba(34, 197, 94, 0.8)';
+  if (intensity < 80) return 'rgba(55, 133, 197, 0.55)';
+  return 'rgba(55, 133, 197, 0.8)';
 }
 
 function confidenceColor(conf) {
-  if (conf >= 80) return '#4ade80';
+  if (conf >= 80) return '#4a9bde';
   if (conf >= 50) return '#00D4FF';
   if (conf >= 30) return '#bfe6ff';
   return '#f87171';
@@ -167,7 +167,7 @@ export default function BestTimeToGoWidget({ venueId, venueName, onAvailabilityC
       <div className="bttg-summary">
         {(predictions?.summary?.best_time || batchInsights?.best_time) && (
           <div className="bttg-badge bttg-badge-peak">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9bde" strokeWidth="2">
               <path d="M23 6l-9.5 9.5-5-5L1 18" /><polyline points="17 6 23 6 23 12" />
             </svg>
             <div>
@@ -202,11 +202,11 @@ export default function BestTimeToGoWidget({ venueId, venueName, onAvailabilityC
                     style={{
                       height: `${Math.max(score, 4)}%`,
                       background: score >= 70
-                        ? 'linear-gradient(180deg, #4ade80, #22c55e)'
+                        ? 'linear-gradient(180deg, #4a9bde, #3785c5)'
                         : score >= 40
                           ? 'linear-gradient(180deg, #00D4FF, #0891b2)'
                           : 'linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.12))',
-                      boxShadow: score >= 70 ? '0 0 6px rgba(34,197,94,0.4)' : 'none',
+                      boxShadow: score >= 70 ? '0 0 6px rgba(55,133,197,0.4)' : 'none',
                     }}
                   />
                 </div>
@@ -366,7 +366,7 @@ const STYLES = `
   .bttg-quality {
     font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.3px;
   }
-  .bttg-quality-excellent { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+  .bttg-quality-excellent { background: rgba(55,133,197,0.15); color: #4a9bde; border: 1px solid rgba(55,133,197,0.3); }
   .bttg-quality-good { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
   .bttg-quality-limited { background: rgba(159,216,255,0.15); color: #bfe6ff; border: 1px solid rgba(159,216,255,0.3); }
 

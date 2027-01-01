@@ -811,7 +811,7 @@ function TournamentsThisWeekendPage({
             <dl className="weekend-stats-dl">
               <div className="stat-card">
                 <dt className="stat-label">Total Tournaments</dt>
-                <dd className="stat-value">{stats.total || '1,800+'}</dd>
+                <dd className="stat-value">{stats.total || 'None Listed'}</dd>
               </div>
               <div className="stat-card">
                 <dt className="stat-label">Listed Venues</dt>
@@ -820,7 +820,7 @@ function TournamentsThisWeekendPage({
               <div className="stat-card">
                 <dt className="stat-label">Total Guarantees</dt>
                 <dd className="stat-value highlight-gold">
-                  {stats.totalPrizePools > 0 ? formatMoney(stats.totalPrizePools) : '$1.5M+ GTD'}
+                  {stats.totalPrizePools > 0 ? formatMoney(stats.totalPrizePools) : 'Not Published'}
                 </dd>
               </div>
             </dl>
@@ -1065,7 +1065,7 @@ function TournamentsThisWeekendPage({
             margin-bottom: 16px;
           }
           .live-indicator {
-            background: #22c55e;
+            background: #3785c5;
             color: #000;
             padding: 2px 6px;
             border-radius: 0;
@@ -1082,7 +1082,7 @@ function TournamentsThisWeekendPage({
             color: #38bdf8;
           }
           .highlight-gold {
-            color: #34d399;
+            color: #3b8fd3;
           }
           .weekend-lead {
             font-size: 1.05rem;
@@ -1370,7 +1370,7 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           margin-left: auto;
           font-size: 15px;
           font-weight: 700;
-          color: #22c55e;
+          color: #3785c5;
         }
         .card-name {
           font-size: 14px;
@@ -1407,16 +1407,16 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           color: #86daff;
         }
         .pill.gtd {
-          background: rgba(52, 211, 153, 0.18);
-          color: #34d399;
+          background: rgba(59, 143, 211, 0.18);
+          color: #3b8fd3;
         }
         .pill.weekend-badge {
           background: rgba(56, 189, 248, 0.18);
           color: #38bdf8;
         }
         .pill.open-now-badge {
-          background: rgba(34, 197, 94, 0.2);
-          color: #4ade80;
+          background: rgba(55, 133, 197, 0.2);
+          color: #4a9bde;
           font-weight: 700;
         }
         .card-footer {
@@ -1449,8 +1449,8 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           color: #ffffff;
         }
         .remind-me-btn.saved {
-          background: #059669;
-          border-color: #10b981;
+          background: #2a6596;
+          border-color: #347db9;
           color: #ffffff;
         }
         .card-link {

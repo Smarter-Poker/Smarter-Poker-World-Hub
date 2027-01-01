@@ -4054,13 +4054,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <div className="pnm-sd-status">
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
-              {manual && <button type="button" className="pnm-local-summary" onClick={open}>
-                {discoveryCenter ? 'Change Area' : 'Enter ZIP Or Drop A Pin'} · {filters.radius} Mi
+              {manual && !discoveryCenter && <button type="button" className="pnm-local-summary" onClick={open}>
+                Enter ZIP Or Drop A Pin · {filters.radius} Mi
               </button>}
               {discoveryCenter ? (
-                <div className="pnm-local-summary" role="status">
+                <div className="pnm-local-summary pnm-area-row">
+                  <div role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
                   <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
+                </div>
+                  {manual && <button type="button" className="pnm-area-row__change" onClick={open} aria-label="Change Area">Change</button>}
                 </div>
               ) : manual ? null : filters.radius !== 'any' ? (
                 <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>

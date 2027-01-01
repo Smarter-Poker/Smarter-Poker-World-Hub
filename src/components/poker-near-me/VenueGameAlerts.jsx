@@ -252,7 +252,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
       {feedback && (
         <p role="status" aria-live="polite" style={{
           margin: '0 0 12px', fontSize: 13, fontWeight: 700,
-          color: feedback.type === 'success' ? '#c8ffd2' : '#ff5b6e',
+          color: feedback.type === 'success' ? '#c8e6ff' : '#ff5b6e',
         }}>
           {feedback.msg}
         </p>
@@ -312,18 +312,18 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             const state = getRunningState(alert.venue_name, alert.game_type);
             const running = state === 'live';
             const estimated = state === 'estimated';
-            const dot = running ? '#4ade80' : estimated ? '#bfe6ff' : '#64748b';
+            const dot = running ? '#4a9bde' : estimated ? '#bfe6ff' : '#64748b';
             return (
               <div key={alert.id} style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 12px', borderRadius: 10,
-                background: running ? 'rgba(34,197,94,0.06)' : estimated ? 'rgba(191,230,255,0.05)' : 'rgba(255,255,255,0.03)',
-                border: running ? '1px solid rgba(34,197,94,0.15)' : estimated ? '1px solid rgba(191,230,255,0.15)' : '1px solid transparent',
+                background: running ? 'rgba(55,133,197,0.06)' : estimated ? 'rgba(191,230,255,0.05)' : 'rgba(255,255,255,0.03)',
+                border: running ? '1px solid rgba(55,133,197,0.15)' : estimated ? '1px solid rgba(191,230,255,0.15)' : '1px solid transparent',
               }}>
                 <div style={{
                   width: 8, height: 8, borderRadius: '50%',
                   background: dot, flexShrink: 0,
-                  boxShadow: running ? '0 0 6px rgba(34,197,94,0.5)' : 'none',
+                  boxShadow: running ? '0 0 6px rgba(55,133,197,0.5)' : 'none',
                   animation: running ? 'vga-pulse 2s infinite' : 'none',
                 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -332,8 +332,8 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                     <span style={{ color: '#00d4ff', fontSize: 12 }}>{alert.game_type}</span>
                     {running && (
                       <span style={{
-                        fontSize: 12, color: '#4ade80', fontWeight: 700,
-                        background: 'rgba(34,197,94,0.15)', padding: '1px 6px', borderRadius: 4,
+                        fontSize: 12, color: '#4a9bde', fontWeight: 700,
+                        background: 'rgba(55,133,197,0.15)', padding: '1px 6px', borderRadius: 4,
                       }}>Live Now</span>
                     )}
                     {estimated && (

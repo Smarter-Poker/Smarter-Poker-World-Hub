@@ -7,7 +7,7 @@
  * plates are button-primary.png / button-secondary.png at their own 348:114
  * ratio; icon holders are the painted pictograms. Everything else is live DOM
  * text printed on the black glass between the rails, in the console's inks:
- * silver #e4e7ec, white #f4f7fb, blue #45adff, green #c8ffd2, red #ff5b6e,
+ * silver #e4e7ec, white #f4f7fb, blue #45adff, green #c8e6ff, red #ff5b6e,
  * gold #86daff, muted #9aa5b3. No fill, rounded box or cast shadow is drawn to
  * imitate chrome: a row is separated from the next by an engraved rule only.
  *
@@ -238,14 +238,6 @@
   background: #06111d padding-box;
 }
 
-.pnm-console-card .vc3-logo-initials {
-  color: #e4e7ec;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-shadow: 0 1px 0 #050607, 0 0 6px rgb(69 173 255 / 35%);
-}
-
 /* The save control IS the painted saved-icon holder. Unsaved reads dimmed,
    saved reads lit; aria-pressed carries the state for assistive tech. */
 .pnm-console-card :is(.fav-btn, .vc3-fav) {
@@ -312,7 +304,7 @@
 
 .pnm-console-card.pnm-console-card [data-tone='silver'] { color: #e4e7ec; }
 .pnm-console-card.pnm-console-card [data-tone='blue'] { color: #45adff; text-shadow: 0 0 6px rgb(49 168 255 / 40%); }
-.pnm-console-card.pnm-console-card [data-tone='green'] { color: #c8ffd2; text-shadow: 0 0 6px rgb(53 217 90 / 60%); }
+.pnm-console-card.pnm-console-card [data-tone='green'] { color: #c8e6ff; text-shadow: 0 0 6px rgb(53 217 90 / 60%); }
 .pnm-console-card.pnm-console-card [data-tone='red'] { color: #ff5b6e; text-shadow: 0 0 6px rgb(240 40 73 / 45%); }
 .pnm-console-card.pnm-console-card [data-tone='gold'] { color: #86daff; text-shadow: 0 0 6px rgb(19 164 236 / 35%); }
 .pnm-console-card.pnm-console-card [data-tone='muted'] { color: #9aa5b3; }
@@ -381,7 +373,7 @@
   overflow-wrap: anywhere;
 }
 
-.pnm-console-card__provenance[data-mode='live'] { color: #c8ffd2; }
+.pnm-console-card__provenance[data-mode='live'] { color: #c8e6ff; }
 .pnm-console-card__provenance[data-mode='mixed'] { color: #45adff; }
 .pnm-console-card__provenance:is([data-mode='estimated'], [data-mode='catalog'], [data-mode='unavailable']) { color: #9aa5b3; }
 
@@ -730,7 +722,7 @@
 }
 
 .pnm-console-card .vc3-next-event-today .vc3-next-event-label {
-  color: #c8ffd2;
+  color: #c8e6ff;
 }
 
 .pnm-console-card__status-line {
@@ -763,7 +755,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -790,7 +782,7 @@
 }
 
 .pnm-console-card.pnm-console-card .vc3-checkin-count {
-  color: #c8ffd2;
+  color: #c8e6ff;
   text-shadow: 0 0 6px rgb(53 217 90 / 60%);
 }
 
@@ -906,7 +898,7 @@
   color: #45adff;
 }
 
-.pnm-console-card .vc3-trust[data-tone='green'] .vc3-trust-fill { background: #35d95a; }
+.pnm-console-card .vc3-trust[data-tone='green'] .vc3-trust-fill { background: #3d93d9; }
 .pnm-console-card .vc3-trust[data-tone='red'] .vc3-trust-fill { background: #f02849; }
 
 .pnm-console-card .vc3-data-zone {
@@ -985,7 +977,7 @@
 }
 
 .pnm-console-card .vc3-game-tables {
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -1074,7 +1066,7 @@
 }
 
 .pnm-console-card .vc3-tourney-buyin {
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-size: 13px;
   font-weight: 700;
 }
@@ -1209,7 +1201,7 @@
 }
 
 .pnm-checkin-dialog .pnm-checkin-dialog__done {
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-align: center;
@@ -1392,7 +1384,7 @@
 
 .pnm-reviews__verified-count,
 .pnm-reviews__verified {
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -1833,7 +1825,7 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 }
 
 .pnm-venue-compare__provenance[data-mode='live'] {
-  color: #c8ffd2;
+  color: #c8e6ff;
   text-shadow: 0 0 6px rgb(53 217 90 / 55%);
 }
 
@@ -1937,13 +1929,13 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 .pnm-commander-badge--live {
   background: rgb(16 185 129 / 18%);
   border: 1px solid rgb(16 185 129 / 45%);
-  color: #c8ffd2;
+  color: #c8e6ff;
 }
 
 .pnm-commander-badge--offerings {
   background: rgb(94 234 212 / 12%);
   border: 1px solid rgb(94 234 212 / 45%);
-  color: #ccfbf1;
+  color: #cce6fb;
 }
 
 .pnm-commander-badge--privacy {
@@ -1973,7 +1965,6 @@ body.world-poker-near-me .pnm-venue-compare__search input,
   background: #0f172a;
   color: #38bdf8;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   .pnm-console-card,

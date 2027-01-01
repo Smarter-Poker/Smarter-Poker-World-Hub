@@ -192,7 +192,7 @@ test('no rail, no snap, no hidden scrollbar, no label cull: everything wraps', (
     assert.doesNotMatch(css, /overflow-x:\s*hidden\s*;(?![^}]*overflow-(x|y))/, `${name}: no bare overflow-x hidden`);
   }
   assert.doesNotMatch(world, /\.pnm-family-nav__label\s*\{\s*display:\s*none/, 'the family nav label is never culled');
-  assert.match(world, /\.pnm-family-nav__rail \{[^}]*flex-wrap: wrap;/s, 'the family rail wraps');
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /nav\.pnm-explore > :is\(a,button\) \{\s*flex:1 1 0;[^}]*min-height:52px/, 'the five tabs share the row equally');
   assert.match(world, /\.pnm-status-rail \{[^}]*flex-wrap: wrap;/s, 'the status rail wraps');
   assert.match(world, /\.pnm-family-nav \{[^}]*top: var\(--sp-header-height, 56px\);/s, 'sticky bars use the published header height');
   assert.match(world, /\.pnm-recent-rail__track \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(170px, 1fr\)\);/s);

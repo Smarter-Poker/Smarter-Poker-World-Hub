@@ -2742,7 +2742,7 @@ export default function PokerNearMeLobby() {
                     title="Copy Shareable Link"
                     style={{ '--sp-btn-size': '44px',
                       background: 'none', border: 'none',
-                      color: shareCopied ? '#3fb950' : '#bdd0e2',
+                      color: shareCopied ? '#3f82b9' : '#bdd0e2',
                       cursor: 'pointer', padding: 0, borderRadius: 8,
                       transition: 'color 0.2s', fontSize: 12, fontWeight: 700,
                       fontFamily: 'inherit',
@@ -3115,8 +3115,8 @@ export default function PokerNearMeLobby() {
         to { opacity: 1; }
       }
       @keyframes lobby-gpsPulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.3); }
-        50% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(55,133,197,0.3); }
+        50% { box-shadow: 0 0 0 10px rgba(55,133,197,0); }
       }
       @keyframes lobby-badgePulse {
         0%, 100% { transform: scale(1); }
@@ -3194,12 +3194,12 @@ export default function PokerNearMeLobby() {
         align-items: center;
         gap: 4px;
         padding: 4px 10px;
-        background: rgba(34,197,94,0.14);
-        border: 1px solid rgba(34,197,94,0.3);
+        background: rgba(55,133,197,0.14);
+        border: 1px solid rgba(55,133,197,0.3);
         border-radius: 20px;
         font-size: 12px;
         font-weight: 600;
-        color: #4ade80;
+        color: #4a9bde;
         z-index: 1;
       }
 
@@ -3376,14 +3376,14 @@ export default function PokerNearMeLobby() {
         font-size: 12px;
       }
       .venue-action-pill.checkin {
-        background: rgba(34,197,94,0.12);
-        color: #4ade80;
-        border-color: rgba(34,197,94,0.25);
+        background: rgba(55,133,197,0.12);
+        color: #4a9bde;
+        border-color: rgba(55,133,197,0.25);
       }
       .venue-action-pill.checkin:hover,
       .venue-action-pill.checkin:active {
-        background: rgba(34,197,94,0.22);
-        box-shadow: 0 0 12px rgba(34,197,94,0.15);
+        background: rgba(55,133,197,0.22);
+        box-shadow: 0 0 12px rgba(55,133,197,0.15);
       }
       .venue-action-pill.review {
         background: rgba(59,130,246,0.12);
@@ -3462,20 +3462,20 @@ export default function PokerNearMeLobby() {
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.3px;
-        background: rgba(34,197,94,0.12);
-        border: 1px solid rgba(34,197,94,0.3);
-        color: #4ade80;
+        background: rgba(55,133,197,0.12);
+        border: 1px solid rgba(55,133,197,0.3);
+        color: #4a9bde;
       }
       .vc3-open-dot {
         width: 6px; height: 6px;
         border-radius: 50%;
-        background: #4ade80;
-        box-shadow: 0 0 6px rgba(74,222,128,0.5);
+        background: #4a9bde;
+        box-shadow: 0 0 6px rgba(74,155,222,0.5);
         animation: vc3-pulse 2s ease-in-out infinite;
       }
       @keyframes vc3-pulse {
-        0%, 100% { box-shadow: 0 0 3px rgba(74,222,128,0.3); }
-        50% { box-shadow: 0 0 8px rgba(74,222,128,0.6); }
+        0%, 100% { box-shadow: 0 0 3px rgba(74,155,222,0.3); }
+        50% { box-shadow: 0 0 8px rgba(74,155,222,0.6); }
       }
 
       /* Distance pill */
@@ -3484,12 +3484,12 @@ export default function PokerNearMeLobby() {
         align-items: center;
         gap: 4px;
         padding: 3px 10px;
-        background: rgba(34,197,94,0.1);
-        border: 1px solid rgba(34,197,94,0.25);
+        background: rgba(55,133,197,0.1);
+        border: 1px solid rgba(55,133,197,0.25);
         border-radius: 20px;
         font-size: 12px;
         font-weight: 600;
-        color: #4ade80;
+        color: #4a9bde;
       }
 
       /* Type Badge */
@@ -3574,7 +3574,7 @@ export default function PokerNearMeLobby() {
         letter-spacing: 0.4px;
       }
       .vc3-badge-featured { background: rgba(134,218,255,0.2); color: #86daff; border: 1px solid rgba(134,218,255,0.35); }
-      .vc3-badge-newcomer { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+      .vc3-badge-newcomer { background: rgba(55,133,197,0.15); color: #4a9bde; border: 1px solid rgba(55,133,197,0.3); }
       .vc3-badge-promo { background: rgba(79,156,255,0.15); color: #9fd3ff; border: 1px solid rgba(79,156,255,0.3); }
       .vc3-badge-tourney { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
       .vc3-badge-live {
@@ -3724,9 +3724,9 @@ export default function PokerNearMeLobby() {
         background: none;
       }
       .vc3-pill span { font-size: 12px; }
-      .vc3-pill-checkin { background: rgba(34,197,94,0.12); color: #4ade80; border-color: rgba(34,197,94,0.25); }
+      .vc3-pill-checkin { background: rgba(55,133,197,0.12); color: #4a9bde; border-color: rgba(55,133,197,0.25); }
       .vc3-pill-checkin:hover,
-      .vc3-pill-checkin:active { background: rgba(34,197,94,0.22); box-shadow: 0 0 12px rgba(34,197,94,0.15); }
+      .vc3-pill-checkin:active { background: rgba(55,133,197,0.22); box-shadow: 0 0 12px rgba(55,133,197,0.15); }
       .vc3-pill-review { background: rgba(59,130,246,0.12); color: #60a5fa; border-color: rgba(59,130,246,0.25); }
       .vc3-pill-review:hover,
       .vc3-pill-review:active { background: rgba(59,130,246,0.22); box-shadow: 0 0 12px rgba(59,130,246,0.15); }
@@ -3765,9 +3765,9 @@ export default function PokerNearMeLobby() {
         border: 1px solid rgba(134,218,255,0.35);
       }
       .newcomer-badge {
-        background: rgba(34,197,94,0.15);
-        color: #4ade80;
-        border: 1px solid rgba(34,197,94,0.3);
+        background: rgba(55,133,197,0.15);
+        color: #4a9bde;
+        border: 1px solid rgba(55,133,197,0.3);
       }
       .promo-badge {
         background: rgba(79,156,255,0.15);
@@ -3821,7 +3821,7 @@ export default function PokerNearMeLobby() {
         background: rgba(134,218,255,0.08);
         border: 1.5px solid rgba(148,163,184,0.1);
       }
-      .tag.distance { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.2); }
+      .tag.distance { background: rgba(55,133,197,0.15); color: #4a9bde; border: 1px solid rgba(55,133,197,0.2); }
 
       /* Card Hours */
       .card-hours {

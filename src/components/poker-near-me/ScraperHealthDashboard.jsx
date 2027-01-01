@@ -31,13 +31,13 @@ function formatAlertTypeLabel(type) {
 }
 
 const STATUS_COLORS = {
-  healthy: { color: '#3fb950', bg: 'rgba(63,185,80,0.08)', border: 'rgba(63,185,80,0.3)', label: 'Healthy' },
+  healthy: { color: '#3f82b9', bg: 'rgba(63,130,185,0.08)', border: 'rgba(63,130,185,0.3)', label: 'Healthy' },
   stale:   { color: '#9fd8ff', bg: 'rgba(159,216,255,0.08)', border: 'rgba(159,216,255,0.3)', label: 'Stale' },
   dead:    { color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', label: 'Dead' },
   warning: { color: '#9fd8ff', bg: 'rgba(159,216,255,0.08)', border: 'rgba(159,216,255,0.3)', label: 'Warning' },
   critical:{ color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', label: 'Critical' },
   anomaly: { color: '#71c8f4', bg: 'rgba(113,200,244,0.08)', border: 'rgba(113,200,244,0.3)', label: 'Anomaly' },
-  success: { color: '#3fb950', bg: 'rgba(63,185,80,0.08)', border: 'rgba(63,185,80,0.3)', label: 'Success' },
+  success: { color: '#3f82b9', bg: 'rgba(63,130,185,0.08)', border: 'rgba(63,130,185,0.3)', label: 'Success' },
   valid_empty: { color: '#79c0ff', bg: 'rgba(121,192,255,0.08)', border: 'rgba(121,192,255,0.3)', label: 'Valid Empty' },
   progress: { color: '#00d4ff', bg: 'rgba(0,212,255,0.08)', border: 'rgba(0,212,255,0.3)', label: 'Progress' },
   maintenance: { color: '#7dbad8', bg: 'rgba(125,186,216,0.08)', border: 'rgba(125,186,216,0.3)', label: 'Maintenance' },
@@ -113,7 +113,7 @@ function SourcePanel({ name, data }) {
         {typeof data.total_records === 'number' && (
           <StatCard label="Active Rows" value={data.total_records.toLocaleString()} color="#79c0ff" />
         )}
-        <StatCard label={modeled ? 'Est. Tables' : 'Live Tables'} value={liveCountKnown ? (data.tables_running ?? 0) : 'Unknown'} color={liveCountKnown ? (modeled ? '#7dbad8' : '#3fb950') : '#d8e4ec'} />
+        <StatCard label={modeled ? 'Est. Tables' : 'Live Tables'} value={liveCountKnown ? (data.tables_running ?? 0) : 'Unknown'} color={liveCountKnown ? (modeled ? '#7dbad8' : '#3f82b9') : '#d8e4ec'} />
         <StatCard label={modeled ? 'Est. Waiting' : 'Waiting'} value={liveCountKnown ? (data.players_waiting ?? 0) : 'Unknown'} color={liveCountKnown ? (modeled ? '#7dbad8' : '#ffffff') : '#d8e4ec'} />
       </div>
       {data.run_status && (
@@ -331,9 +331,9 @@ export default function ScraperHealthDashboard() {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button onClick={() => setAutoRefresh(!autoRefresh)} style={{
             minHeight: 44, padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-            background: autoRefresh ? 'rgba(63,185,80,0.12)' : 'rgba(139,148,158,0.08)',
-            border: `1px solid ${autoRefresh ? 'rgba(63,185,80,0.3)' : 'rgba(139,148,158,0.2)'}`,
-            color: autoRefresh ? '#3fb950' : '#8b949e',
+            background: autoRefresh ? 'rgba(63,130,185,0.12)' : 'rgba(139,148,158,0.08)',
+            border: `1px solid ${autoRefresh ? 'rgba(63,130,185,0.3)' : 'rgba(139,148,158,0.2)'}`,
+            color: autoRefresh ? '#3f82b9' : '#8b949e',
           }}>
             {autoRefresh ? 'Auto-Refresh ON' : 'Auto-Refresh OFF'}
           </button>
@@ -502,8 +502,8 @@ export default function ScraperHealthDashboard() {
                     <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                       <StatCard label="Cycles" value={s.cycles} color="#00d4ff" />
                       <StatCard label="Avg Duration" value={`${s.avg_duration}s`} color="#ffffff" />
-                      <StatCard label="Avg Records" value={s.avg_records} color="#3fb950" />
-                      <StatCard label="Total Errors" value={s.total_errors} color={s.total_errors > 0 ? '#ef4444' : '#3fb950'} />
+                      <StatCard label="Avg Records" value={s.avg_records} color="#3f82b9" />
+                      <StatCard label="Total Errors" value={s.total_errors} color={s.total_errors > 0 ? '#ef4444' : '#3f82b9'} />
                       <StatCard label="Progress" value={s.progress_cycles || 0} color="#00d4ff" />
                       <StatCard label="Maintenance" value={s.maintenance_cycles || 0} color="#7dbad8" />
                     </div>
@@ -572,7 +572,7 @@ export default function ScraperHealthDashboard() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {health.alert_history.map(ev => {
                     const isRecovery = ev.type === 'recovery';
-                    const color = isRecovery ? '#3fb950' : '#ef4444';
+                    const color = isRecovery ? '#3f82b9' : '#ef4444';
                     return (
                       <div key={ev.id} style={{ display: 'flex', gap: 12, borderLeft: `2px solid ${color}`, paddingLeft: 12 }}>
                         <div style={{ minWidth: 90, color: '#9fbacc', fontSize: 12, paddingTop: 2 }}>
@@ -580,7 +580,7 @@ export default function ScraperHealthDashboard() {
                         </div>
                         <div>
                           <div style={{ color: '#e0e8f0', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
-                            {ev.source} <span style={{ color: color, fontSize: 12, padding: '2px 6px', background: isRecovery ? 'rgba(63,185,80,0.1)' : 'rgba(239,68,68,0.1)', borderRadius: 4, marginLeft: 6 }}>{formatAlertTypeLabel(ev.type)}</span>
+                            {ev.source} <span style={{ color: color, fontSize: 12, padding: '2px 6px', background: isRecovery ? 'rgba(63,130,185,0.1)' : 'rgba(239,68,68,0.1)', borderRadius: 4, marginLeft: 6 }}>{formatAlertTypeLabel(ev.type)}</span>
                           </div>
                           <div style={{ color: 'rgba(200,214,229,0.8)', fontSize: 12, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{ev.message}</div>
                         </div>
@@ -601,7 +601,7 @@ export default function ScraperHealthDashboard() {
           }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#9fbacc', marginBottom: 6, letterSpacing: '0.5px' }}>Health Thresholds</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: '#9fbacc' }}>
-              <span><span style={{ color: '#3fb950' }}>Healthy</span>: {health.thresholds?.healthy}</span>
+              <span><span style={{ color: '#3f82b9' }}>Healthy</span>: {health.thresholds?.healthy}</span>
               <span><span style={{ color: '#9fd8ff' }}>Stale</span>: {health.thresholds?.stale}</span>
               <span><span style={{ color: '#ef4444' }}>Dead</span>: {health.thresholds?.dead}</span>
             </div>

@@ -584,7 +584,7 @@ body.world-poker-near-me .pnm-map-dossier__signal--type {
 }
 
 body.world-poker-near-me .pnm-map-dossier__signal--open {
-  color: #c8ffd2;
+  color: #c8e6ff;
 }
 
 body.world-poker-near-me .pnm-map-dossier__signal--closed {
@@ -596,7 +596,7 @@ body.world-poker-near-me .pnm-map-dossier__signal--upcoming {
 }
 
 body.world-poker-near-me .pnm-map-dossier__cash {
-  color: #c8ffd2;
+  color: #c8e6ff;
   font-weight: 750;
 }
 
@@ -633,7 +633,7 @@ body.world-poker-near-me .pnm-map-dossier__stop {
 }
 
 body.world-poker-near-me .pnm-map-dossier__dates {
-  color: #c8ffd2;
+  color: #c8e6ff;
 }
 
 body.world-poker-near-me .pnm-map-dossier__actions {
@@ -825,7 +825,7 @@ body.world-poker-near-me :is(
   .pnm-painted-route-stop--origin .pnm-painted-route-stop__number,
   .pnm-painted-route-stop__number.pnm-painted-route-stop--origin
 ) {
-  color: #c8ffd2;
+  color: #c8e6ff;
 }
 
 body.world-poker-near-me :is(

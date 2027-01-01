@@ -27,7 +27,6 @@
  * rail, foot or plate strip.
  */
 
-
 body.world-poker-near-me {
   --pnc-gold: #86daff;
 }
@@ -44,158 +43,20 @@ body.world-poker-near-me {
 }
 
 /* Lobby: search and location sit in one band under the tabs. */
-body.world-poker-near-me .pnm-lobby-page .lobby-topbar {
-  width: min(100%, 1080px);
-  margin: 0 auto;
-  padding: 4px 8px 0 !important;
-  background: none !important;
-}
 
 body.world-poker-near-me .pnm-lobby-page :is(.lobby-topbar > div, .lobby-search-form) {
   width: 100% !important;
   max-width: 100% !important;
 }
 
-body.world-poker-near-me .lobby-search-wrap {
-  min-height: 52px;
-}
-
-body.world-poker-near-me .lobby-search-copy.has-query {
-  color: #f2f7ff !important;
-}
-
-body.world-poker-near-me .lobby-location-prompt {
-  width: 100% !important;
-  min-height: 56px;
-}
-
-body.world-poker-near-me .lobby-location-prompt__detail {
-  color: #bdd0e2 !important;
-  font: 500 13px/1.25 var(--font-inter, Inter), sans-serif !important;
-  letter-spacing: 0 !important;
-}
-
-body.world-poker-near-me .lobby-location-status__action {
-  color: #86daff !important;
-}
-
 /* Lobby: twelve live destination tiles in one grid, no outer frame (the
    tiles carry their own chrome bevel; a frame round them would be a frame
    inside a frame). */
-body.world-poker-near-me .pnm-lobby-page .lobby-card-scroll {
-  align-items: center !important;
-  padding: 12px 8px 18px !important;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-card-scroll > .pnm-sd-grid {
-  width: min(100%, 720px) !important;
-  max-width: 100% !important;
-  margin: 0 auto !important;
-}
-
-body.world-poker-near-me .pnm-sd-grid__tiles {
-  position: relative !important;
-  inset: auto !important;
-  display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(8px, 2.4vw, 18px) clamp(6px, 2vw, 16px);
-}
-
-body.world-poker-near-me .pnm-lobby-page .pnm-sd-tile {
-  display: flex !important;
-  min-width: 0;
-  min-height: 44px;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 0 !important;
-  color: #f2f7ff;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-body.world-poker-near-me .pnm-sd-tile__icon {
-  display: block;
-  width: 100%;
-  max-width: 168px;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 14%;
-  box-shadow: 0 4px 12px #000a;
-  transition: transform 120ms ease, filter 120ms ease;
-  user-select: none;
-}
-
-body.world-poker-near-me .pnm-sd-tile:active .pnm-sd-tile__icon {
-  transform: scale(0.95);
-  filter: brightness(1.12);
-}
-
-@media (hover: hover) {
-  body.world-poker-near-me .pnm-sd-tile:hover .pnm-sd-tile__icon {
-    filter: brightness(1.12);
-  }
-}
-
-body.world-poker-near-me .pnm-lobby-page .pnm-sd-tile:focus-visible {
-  outline: 2px solid #9ee3ff !important;
-  outline-offset: 3px !important;
-}
 
 /* The label was a visually hidden copy of text painted into the bitmap; it is
    now the only label, so it is shown. */
-body.world-poker-near-me .pnm-sd-tile__label.lobby-hotspot-label {
-  position: static !important;
-  width: auto !important;
-  height: auto !important;
-  overflow: visible !important;
-  clip-path: none !important;
-  color: #f2f7ff !important;
-  font: 700 clamp(13px, 3.4vw, 17px)/1.12 var(--font-rajdhani, 'Arial Narrow'), 'Arial Narrow', sans-serif !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  overflow-wrap: anywhere;
-  text-shadow: 0 1px 2px #000;
-}
 
 /* Lobby: status readouts are #SMARTERDESIGN metrics. */
-body.world-poker-near-me .pnm-sd-stats {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  width: min(100%, 720px) !important;
-  margin: 16px auto 0 !important;
-  pointer-events: auto !important;
-}
-
-body.world-poker-near-me .pnm-sd-stats .lobby-stat {
-  min-height: 84px;
-  padding: 8px 6px !important;
-}
-
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value {
-  font: 800 clamp(22px, 6vw, 30px)/1.05 var(--font-rajdhani, 'Arial Narrow'), sans-serif !important;
-  font-variant-numeric: tabular-nums;
-}
-
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--muted {
-  color: #bdd0e2 !important;
-  -webkit-text-fill-color: #bdd0e2 !important;
-  font-size: clamp(16px, 4.4vw, 20px) !important;
-}
-
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--blue { color: #86daff !important; -webkit-text-fill-color: #86daff !important; }
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--silver { color: #f2f7ff !important; -webkit-text-fill-color: #f2f7ff !important; }
-
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__label {
-  margin-top: 6px !important;
-  color: #bdd0e2 !important;
-  font: 600 13px/1.15 var(--font-inter, Inter), sans-serif !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-}
 
 /* Lobby feature sheet (the full-screen panel a destination opens in). */
 .pnm-sd-panel-bar {
@@ -312,7 +173,7 @@ body.world-poker-near-me .pnm-status-rail__item dd {
   overflow-wrap: anywhere;
 }
 
-body.world-poker-near-me .pnm-status-rail__item--live dd { color: #8ff0a4 !important; }
+body.world-poker-near-me .pnm-status-rail__item--live dd { color: #8fc4f0 !important; }
 body.world-poker-near-me .pnm-status-rail__item--offline dd { color: #ff8a96 !important; }
 
 /* Painted three-slice panel (.pnc-panel): the body carries the one rim. */
@@ -360,7 +221,6 @@ body.world-poker-near-me .pnm-sd-titlebar .pnm-sd-header {
   margin: 0;
 }
 
-
 /* Featured Poker Rooms (server-rendered registry): one steel rim, a bold
    title, and a dark scrim under each name so it reads over any logo. */
 body.world-poker-near-me .pnm-ssr-directory {
@@ -396,7 +256,6 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
   letter-spacing: 0 !important;
 }
 
-
 /* Map frame title: no painted face to fit any more, so the title wraps in
    full instead of shrinking to "Poker Discovery M". */
 body.world-poker-near-me .pnm-map-surface__identity,
@@ -413,7 +272,6 @@ body.world-poker-near-me .pnm-map-surface__identity strong > .pnm-map-surface__t
   overflow-wrap: anywhere;
   color: #f2f7ff;
 }
-
 
 /* Secondary family pages (Daily Tournaments, Events Calendar, Poker Tours,
    Home Games): the image header names the page, so the old hero block under
@@ -494,7 +352,6 @@ body.world-poker-near-me :is(.more-tools-stack, .pnm-console-tool, .pnm-console-
   min-width: 44px;
   min-height: 44px;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   body.world-poker-near-me * {
@@ -625,7 +482,7 @@ body :is(.hgs-seat-modal,.hgd-main,.home-game-code-page) :is(input,select,textar
   flex:none;
   inline-size:36px;
   aspect-ratio:1;
-  background:url('/images/pnm-redesign/controls-v2.webp') no-repeat;
+  background:url('/images/pnm-redesign/controls-v3.webp') no-repeat;
   background-size:400% 400%;
   filter:drop-shadow(0 4px 4px #0009);
 }
@@ -737,7 +594,7 @@ body.world-poker-near-me .pnm-shortcuts a {padding:2px;gap:2px;font-size:clamp(1
 .pnm-shortcuts .pnm-art {width:clamp(24px,8vw,40px)}
 body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore {gap:4px;padding-inline:8px}
 body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {
-  flex:1 1 auto;padding:2px;gap:3px;font-size:clamp(13px,3.65vw,18px);
+  flex:1 1 0;padding:2px;gap:3px;min-height:52px;font:700 clamp(13px,3.65vw,18px)/1.2 var(--pnm-type);
 }
 .pnm-explore > :is(a,button) .pnm-art {width:clamp(23px,7vw,38px)}
 @media(max-width:480px) {
@@ -770,8 +627,13 @@ body.world-poker-near-me .pnm-nearby h2 a {font-size:15px;color:#bdeaff!importan
 .pnm-pick span:not(.pnm-art),.pnm-pick time {color:#bcdeff;font-size:15px;overflow-wrap:anywhere}
 .pnm-pick time {margin-left:auto;white-space:nowrap}
 body.world-poker-near-me .vc3-logo[data-media-state="fallback"],
-body.world-poker-near-me .pnm-map-surface :is(.pnm-map-dossier__logo-machine,.pnm-painted-marker__machine):empty {display:none!important}
-body.world-poker-near-me .pnm-map-surface .pnm-painted-marker .pnm-painted-marker__machine:not(:empty) {
+body.world-poker-near-me .pnm-map-surface .pnm-map-dossier__logo-machine:empty {display:none!important}
+/* No logo is still a pin: its name as a plate covered the pins around it. */
+body.world-poker-near-me .pnm-map-surface .pnm-painted-marker__machine:empty::before {
+  content:"";position:absolute;inset:3%;border-radius:50%;transform:rotate(45deg);
+  background:#06172f url('/images/smarterdesign/icons-v3/live-games.webp') center/118% no-repeat;
+}
+body.world-poker-near-me .pnm-map-surface .pnm-painted-marker .pnm-painted-marker__machine {
   border-image:none!important;
   border-radius:50% 50% 50% 12%;
   transform:translate(-50%,-14%) rotate(-45deg);
@@ -786,9 +648,6 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-marker .pnm-map-marker-la
   border:1px solid #739bc1!important;border-image:none!important;
   background:#061730f5!important;border-radius:10px!important;
   box-shadow:0 3px 8px #0009!important;pointer-events:auto;
-}
-body.world-poker-near-me .pnm-map-surface .pnm-painted-marker--venue:has(.pnm-painted-marker__machine:empty) .pnm-map-marker-label {
-  display:flex!important;top:0!important;min-height:44px;
 }
 body.world-poker-near-me .pnm-map-surface :is(.leaflet-marker-icon:focus,.leaflet-marker-icon:hover) .pnm-painted-marker__machine {box-shadow:0 0 0 3px #339cff,0 0 18px #44afff!important}
 @media(max-width:720px){
@@ -1145,7 +1004,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3::before,
   body.world-poker-near-me :is([data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3::before {
     content:"";flex:none;display:inline-block;width:44px;height:44px;
-    background:url('/images/pnm-redesign/controls-v2.webp') var(--art,100% 66.667%) / 400% 400% no-repeat;
+    background:url('/images/pnm-redesign/controls-v3.webp') var(--art,100% 66.667%) / 400% 400% no-repeat;
     filter:drop-shadow(0 3px 3px #0009);
   }
   body.world-poker-near-me :is([aria-labelledby="pnm-location-compare-heading"],[data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3 {display:flex;align-items:center;gap:12px;line-height:1.2}
@@ -1467,4 +1326,24 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-surface__controls a.pnm-map-r
   border-radius: 12px !important;
   background: linear-gradient(170deg, #24486d, #0c203d 32%, #061122) !important;
   box-shadow: inset 0 1px #cfeeff70 !important;
+}
+
+/* One row: where you are searching, and the way to change it. */
+body.world-poker-near-me .pnm-sd-status .pnm-local-summary.pnm-area-row {flex-wrap:nowrap;padding:0 0 0 14px;min-height:48px;overflow:hidden}
+.pnm-area-row > [role="status"] {display:flex;flex-wrap:wrap;gap:0 10px;min-width:0;padding:6px 0;align-items:baseline}
+.pnm-area-row__change {
+  flex:none;align-self:stretch;min-height:48px;padding:0 16px;border:0;border-left:1px solid #4278a6;
+  background:transparent;color:#fff;font:700 15px/1.2 var(--pnm-type);cursor:pointer;
+}
+.pnm-area-row__change:focus-visible {outline:3px solid #94deff;outline-offset:-3px}
+
+body.world-poker-near-me .pnc-panel.more-tool-card .pnc-panel__body {grid-template-columns:54px minmax(0,1fr) 36px;gap:14px}
+
+/* iPhones draw a native menu at its own height and ignore min-height, so these
+   were 20 to 30px tall. Drawn by us, the whole frame is the thing you tap. */
+body.world-poker-near-me select:is(.pnm-filter-select,.ec-filter-select,.sort-select,.sort-results-select,.tours-date-select,:not([class])) {
+  appearance:none!important;-webkit-appearance:none!important;
+  height:auto!important;min-height:44px!important;padding-right:30px!important;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,#bbe5ff 50%),linear-gradient(135deg,#bbe5ff 50%,transparent 50%)!important;
+  background-position:right 16px center,right 10px center!important;background-size:6px 6px!important;background-repeat:no-repeat!important;
 }

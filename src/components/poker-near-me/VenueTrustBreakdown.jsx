@@ -116,8 +116,8 @@ export default function VenueTrustBreakdown({
           gap: 3px;
         }
         .pnm-trust-cell--good {
-          border-color: rgba(16, 185, 129, 0.4);
-          background: rgba(16, 185, 129, 0.08);
+          border-color: rgba(52, 125, 185, 0.4);
+          background: rgba(52, 125, 185, 0.08);
         }
         .pnm-trust-cell--warn {
           border-color: rgba(248, 113, 113, 0.45);

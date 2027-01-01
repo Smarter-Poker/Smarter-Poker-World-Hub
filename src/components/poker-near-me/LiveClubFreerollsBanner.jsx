@@ -143,9 +143,9 @@ export default function LiveClubFreerollsBanner({
             display: 'inline-flex',
             alignItems: 'center',
             padding: '3px 10px',
-            backgroundColor: 'rgba(0, 230, 118, 0.14)',
-            border: '1px solid rgba(0, 230, 118, 0.45)',
-            color: '#00E676',
+            backgroundColor: 'rgba(64, 155, 230, 0.14)',
+            border: '1px solid rgba(64, 155, 230, 0.45)',
+            color: '#409be6',
             fontSize: '12px',
             fontWeight: 700,
           }}>
@@ -164,9 +164,9 @@ export default function LiveClubFreerollsBanner({
               alignItems: 'center',
               minHeight: '44px',
               padding: '6px 12px',
-              backgroundColor: 'rgba(0, 230, 118, 0.1)',
-              border: '1px solid rgba(0, 230, 118, 0.35)',
-              color: '#00E676',
+              backgroundColor: 'rgba(64, 155, 230, 0.1)',
+              border: '1px solid rgba(64, 155, 230, 0.35)',
+              color: '#409be6',
               textDecoration: 'none',
               fontSize: '12px',
               fontWeight: 700,
@@ -242,7 +242,7 @@ export default function LiveClubFreerollsBanner({
                 )}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#00E676' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#409be6' }}>
                     {effPool > 0
                       ? `$${effPool.toLocaleString('en-US')} Prize Pool`
                       : (ev.prize_description || 'Club Qualifier')}

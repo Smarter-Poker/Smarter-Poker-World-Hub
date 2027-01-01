@@ -513,7 +513,7 @@
 
 .seasonal-cal .sc-ev-gtd {
   margin-top: 4px;
-  color: #b9f8c7;
+  color: #b9dcf8;
   font-size: 13px;
   font-weight: 700;
 }
@@ -550,7 +550,7 @@
   background-color: #8fd4ff;
 }
 
-.road-trip-planner .rtp-dot.origin { background-color: #75e88e; }
+.road-trip-planner .rtp-dot.origin { background-color: #75b4e8; }
 .road-trip-planner .rtp-dot.destination { background-color: #ff6677; }
 
 .road-trip-planner .rtp-options {
@@ -603,7 +603,7 @@
 }
 
 .road-trip-planner .rtp-share-status.ok {
-  color: #b9f8c7;
+  color: #b9dcf8;
   background-color: rgb(4 44 17 / 58%);
 }
 
@@ -958,7 +958,7 @@
   width: 7px;
   height: 7px;
   flex: 0 0 7px;
-  background-color: #75e88e;
+  background-color: #75b4e8;
 }
 
 .social-layer .sl-friend-msg {
@@ -1049,7 +1049,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background-color: #75e88e;
+  background-color: #75b4e8;
   animation: pnm-tool-pulse 2s ease-in-out infinite;
 }
 
@@ -1139,7 +1139,7 @@
 }
 
 .tournament-alerts .ta-match-buyin {
-  color: #b9f8c7;
+  color: #b9dcf8;
   font-size: 12px;
   font-weight: 800;
 }
@@ -1190,7 +1190,7 @@
   flex-wrap: wrap;
 }
 
-.near-me-feed .nmf-chip--live_game.active { color: #b9f8c7; }
+.near-me-feed .nmf-chip--live_game.active { color: #b9dcf8; }
 .near-me-feed .nmf-chip--tournament.active { color: #83cff5; }
 .near-me-feed .nmf-chip--promotion.active { color: #b9e4f9; }
 
@@ -1261,7 +1261,7 @@
 
 .near-me-feed .nmf-item-distance {
   margin-inline-start: 6px;
-  color: #b9f8c7;
+  color: #b9dcf8;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1274,7 +1274,7 @@
   font-weight: 800;
 }
 
-.near-me-feed .nmf-item--live_game .nmf-item-type { color: #b9f8c7; }
+.near-me-feed .nmf-item--live_game .nmf-item-type { color: #b9dcf8; }
 .near-me-feed .nmf-item--tournament .nmf-item-type { color: #83cff5; }
 .near-me-feed .nmf-item--promotion .nmf-item-type { color: #b9e4f9; }
 
@@ -1393,7 +1393,7 @@
   padding: 10px 12px;
   align-items: center;
   gap: 7px;
-  color: #b9f8c7;
+  color: #b9dcf8;
   background-color: rgb(3 42 17 / 56%);
   font-size: 13px;
 }
@@ -1532,7 +1532,7 @@
 }
 
 .peak-activity-heatmap .pah-best-time {
-  color: #b9f8c7;
+  color: #b9dcf8;
   text-align: right;
 }
 

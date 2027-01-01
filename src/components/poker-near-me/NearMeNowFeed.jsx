@@ -18,7 +18,7 @@ const FEED_ICON_NAMES = {
 };
 
 const TYPE_COLORS = {
-    live_game: { bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)', text: '#22c55e', label: 'Live Game' },
+    live_game: { bg: 'rgba(55,133,197,0.1)', border: 'rgba(55,133,197,0.3)', text: '#3785c5', label: 'Live Game' },
     checkin: { bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.3)', text: '#3b82f6', label: 'Check-In' },
     tournament: { bg: 'rgba(34,211,238,0.1)', border: 'rgba(34,211,238,0.3)', text: '#22d3ee', label: 'Tournament' },
     promotion: { bg: 'rgba(90,169,255,0.1)', border: 'rgba(90,169,255,0.3)', text: '#5aa9ff', label: 'Promotion' },

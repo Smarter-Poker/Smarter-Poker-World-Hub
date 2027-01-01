@@ -110,8 +110,8 @@ body.world-poker-near-me .vc3-badge {
 }
 
 body.world-poker-near-me .vc3-badge-live {
-  color: #b8f4d2 !important;
-  border-color: rgba(82, 209, 139, 0.42) !important;
+  color: #b8d9f4 !important;
+  border-color: rgba(82, 152, 209, 0.42) !important;
   background: rgba(20, 62, 44, 0.42) !important;
 }
 
@@ -129,8 +129,8 @@ body.world-poker-near-me .vc3-badge-modeled .vc3-live-dot {
 
 body.world-poker-near-me .vc3-cash-count {
   padding: 3px 7px;
-  color: #b8f4d2;
-  border: 1px solid rgba(82, 209, 139, 0.35);
+  color: #b8d9f4;
+  border: 1px solid rgba(82, 152, 209, 0.35);
   border-radius: 2px;
   background: rgba(20, 62, 44, 0.36);
   font: 750 12px/1 var(--font-premium-body);
@@ -753,9 +753,9 @@ body.world-poker-near-me .hgd-main :is(a, button) {
   color: #a8b6c3 !important;
 }
 
-.home-game-code-page [class*='text-[#10B981]'] { color: #48c7ff !important; }
+.home-game-code-page [class*='text-[#347db9]'] { color: #48c7ff !important; }
 
-.home-game-code-page [class*='bg-[#10B981]'] {
+.home-game-code-page [class*='bg-[#347db9]'] {
   color: #f5fbff !important;
   border: 1px solid rgba(72, 199, 255, 0.52) !important;
   background-color: #0b3144 !important;

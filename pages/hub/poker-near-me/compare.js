@@ -799,7 +799,7 @@ export default function PokerRoomComparePage({
                               return pressure ? (
                                 <span
                                   data-testid="compare-waitlist-pressure"
-                                  style={{ marginLeft: '6px', padding: '2px 7px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, background: pressure.tier === 'walk_in' ? 'rgba(52, 211, 153, 0.18)' : 'rgba(56, 189, 248, 0.16)', color: pressure.tier === 'walk_in' ? '#6ee7b7' : '#bae6fd' }}
+                                  style={{ marginLeft: '6px', padding: '2px 7px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, background: pressure.tier === 'walk_in' ? 'rgba(59, 143, 211, 0.18)' : 'rgba(56, 189, 248, 0.16)', color: pressure.tier === 'walk_in' ? '#6eb1e7' : '#bae6fd' }}
                                 >
                                   {pressure.label}
                                 </span>
@@ -884,7 +884,7 @@ export default function PokerRoomComparePage({
                                 <Link
                                   href={`/hub/commander/waitlist/${encodeURIComponent(String(v.id))}`}
                                   data-testid="compare-commander-waitlist-link"
-                                  style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+                                  style={{ color: '#6eb1e7', fontWeight: 700, textDecoration: 'underline' }}
                                 >
                                   Join Waitlist
                                 </Link>
@@ -964,7 +964,7 @@ export default function PokerRoomComparePage({
                                       ].filter(Boolean).join(' · ')}
                                     </div>
                                     {overlay && (
-                                      <div style={{ marginTop: '4px', color: '#6ee7b7', fontWeight: 700 }}>
+                                      <div style={{ marginTop: '4px', color: '#6eb1e7', fontWeight: 700 }}>
                                         {overlay.label}
                                       </div>
                                     )}
@@ -1303,9 +1303,9 @@ export default function PokerRoomComparePage({
         .pnm-cmp-win-pill {
           padding: 3px 8px;
           border-radius: 6px;
-          background: rgba(34, 197, 94, 0.16);
-          border: 1px solid rgba(34, 197, 94, 0.4);
-          color: #6ee7b7;
+          background: rgba(55, 133, 197, 0.16);
+          border: 1px solid rgba(55, 133, 197, 0.4);
+          color: #6eb1e7;
           font-size: 12px;
           font-weight: 700;
         }
@@ -1317,8 +1317,8 @@ export default function PokerRoomComparePage({
           font-weight: 600;
         }
         .pnm-cmp-status.is-open {
-          background: rgba(34, 197, 94, 0.16);
-          color: #6ee7b7;
+          background: rgba(55, 133, 197, 0.16);
+          color: #6eb1e7;
         }
         .pnm-cmp-status.is-soon {
           background: rgba(56, 189, 248, 0.16);

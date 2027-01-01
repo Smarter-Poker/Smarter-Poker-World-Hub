@@ -129,9 +129,9 @@ export default function VenueActivityTrendsChart({ venueId, venueName }) {
         .pnm-trends-best {
           padding: 6px 10px;
           border-radius: 999px;
-          background: rgba(16, 185, 129, 0.16);
-          border: 1px solid rgba(16, 185, 129, 0.4);
-          color: #6ee7b7;
+          background: rgba(52, 125, 185, 0.16);
+          border: 1px solid rgba(52, 125, 185, 0.4);
+          color: #6eb1e7;
           font-size: 12px;
           font-weight: 700;
         }

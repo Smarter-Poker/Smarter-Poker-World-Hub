@@ -218,9 +218,9 @@ export default function VenuePersonalStatsBadge({ venue }) {
           font-weight: 600;
         }
         .pnm-amenity-chip-live {
-          background: rgba(16, 185, 129, 0.16);
-          border-color: rgba(16, 185, 129, 0.45);
-          color: #6ee7b7;
+          background: rgba(52, 125, 185, 0.16);
+          border-color: rgba(52, 125, 185, 0.45);
+          color: #6eb1e7;
         }
         .pnm-intel-actions-row {
           display: flex;
@@ -239,9 +239,9 @@ export default function VenuePersonalStatsBadge({ venue }) {
           text-decoration: none;
         }
         .pnm-personal-roi-pos {
-          background: rgba(16, 185, 129, 0.16);
-          border: 1px solid rgba(16, 185, 129, 0.4);
-          color: #6ee7b7;
+          background: rgba(52, 125, 185, 0.16);
+          border: 1px solid rgba(52, 125, 185, 0.4);
+          color: #6eb1e7;
         }
         .pnm-personal-roi-neg {
           background: rgba(239, 68, 68, 0.14);

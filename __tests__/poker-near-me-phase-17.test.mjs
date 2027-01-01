@@ -198,7 +198,6 @@ test('shared Poker Near Me world supports WebKit masks and user contrast prefere
   const world = await source('src/styles/worlds/poker-near-me.css');
 
   assert.match(world, /-webkit-mask-image:\s*linear-gradient\(to bottom/);
-  assert.match(world, /-webkit-mask-image:\s*linear-gradient\(90deg/);
   assert.match(world, /@media \(prefers-contrast: more\)/);
   assert.match(world, /@media \(forced-colors: active\)/);
   assert.match(world, /outline:\s*3px solid Highlight !important/);

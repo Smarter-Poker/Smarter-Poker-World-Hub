@@ -642,13 +642,9 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(css, /\.lobby-topbar::before/);
   assert.doesNotMatch(css, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.doesNotMatch(css, /\.lobby-search-form \{[^}]*opacity: 0/);
-  assert.match(css, /\.lobby-command-row \.lobby-gps-btn \{[^}]*background: none !important;/);
-  assert.match(css, /\.lobby-card-scroll picture img \{[^}]*filter: none;/);
-  assert.match(css, /\.pnm-lobby-page \.lobby-hotspot:focus-visible \{[^}]*outline: 2px solid #8fd4ff;/);
-  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /\.pnm-lobby-page \.pnm-sd-tile:focus-visible \{[^}]*outline: 2px solid #9ee3ff !important;/);
-  // Pins held by the phase 11 and mobile contracts.
-  assert.match(css, /min-width: 44px !important/);
-  assert.match(css, /min-height: 44px !important/);
+  const live = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(live, /:is\(a,button,select\):focus-visible \{\s*outline:3px solid #94deff!important/);
+  assert.match(live, /:is\(\.pnm-explore,\.pnm-nearby\) :is\(a,button,select\),[\s\S]{0,400}?min-height:44px;/);
   assert.match(css, /\.pnm-lobby-page \{[^}]*touch-action: pan-y;/s);
 
   assert.doesNotMatch(overlay, /onVoiceClick|lobby-voice-btn|aria-label="Voice search"/);

@@ -77,7 +77,7 @@ const TOUR_COLORS = {
     'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
     'WSOPC': { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
-    'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
+    'RGPS': { bg: 'linear-gradient(135deg, #2a6596, #225178)', text: '#fff', border: '#347db9', fill: '#347db9' },
     'PGT': { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'TRITON': { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'NAPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#f87171', fill: '#f87171' },
@@ -85,7 +85,7 @@ const TOUR_COLORS = {
     'FPN': { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
     'LIPS': { bg: 'linear-gradient(135deg, #1887be, #185f83)', text: '#fff', border: '#5aa9ff', fill: '#5aa9ff' },
     'ROUGHRIDER': { bg: 'linear-gradient(135deg, #0e5d85, #125171)', text: '#fff', border: '#5fb8ec', fill: '#5fb8ec' },
-    'PAT': { bg: 'linear-gradient(135deg, #15803d, #166534)', text: '#fff', border: '#22c55e', fill: '#22c55e' },
+    'PAT': { bg: 'linear-gradient(135deg, #245780, #1c4465)', text: '#fff', border: '#3785c5', fill: '#3785c5' },
     'GCPT': { bg: 'linear-gradient(135deg, #0e7490, #155e75)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563', fill: '#6b7280' }
 };
@@ -94,7 +94,7 @@ const TOUR_TYPE_INFO = {
     major: { label: 'Major Tour', color: '#38bdf8' },
     circuit: { label: 'Circuit', color: '#3b82f6' },
     high_roller: { label: 'High Roller', color: '#4f9cff' },
-    regional: { label: 'Regional', color: '#10b981' },
+    regional: { label: 'Regional', color: '#347db9' },
     grassroots: { label: 'Grassroots', color: '#38bdf8' },
     charity: { label: 'Charity', color: '#5aa9ff' },
 };
@@ -1146,7 +1146,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                     className="tours-clear-all-btn"
                                     aria-pressed={liveOnly}
                                     onClick={() => setLiveOnly(v => !v)}
-                                    style={liveOnly ? { borderColor: '#22c55e', color: '#4ade80' } : undefined}
+                                    style={liveOnly ? { borderColor: '#3785c5', color: '#4a9bde' } : undefined}
                                 >
                                     {liveOnly ? 'Live Now Only: On' : 'Live Now Only'}
                                 </button>
@@ -1748,7 +1748,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-weight: 800;
                     }
                     .tours-stops-count {
-                        color: #67d58a;
+                        color: #67a4d5;
                         font-weight: 600;
                         font-size: 13px;
                     }
@@ -2047,7 +2047,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                     }
                     .tour-series-dates {
                         font-size: 12px;
-                        color: #67d58a;
+                        color: #67a4d5;
                         font-weight: 600;
                         white-space: nowrap;
                     }

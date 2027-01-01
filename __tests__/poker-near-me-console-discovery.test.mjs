@@ -273,7 +273,7 @@ test('the family nav keeps all sixteen routes, aria-current and a 44px plate', (
   assert.match(nav, /min-height:\s*44px/);
   // #SMARTERDESIGN (2026-11-27): ten chrome tabs, five to a row on a phone
   // and all ten in one row from 760px, so no route hides off the edge.
-  assert.match(nav, /\.pnm-console-family-nav__rail \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(readFileSync(new URL('../src/styles/worlds/poker-near-me-smarterdesign.css', import.meta.url), 'utf8'), /nav\.pnm-explore > :is\(a,button\) \{\s*flex:1 1 0;/);
   assert.match(nav, /@media \(min-width: 960px\)[\s\S]*?grid-template-columns: repeat\(10, minmax\(0, 1fr\)\);/);
   assert.match(nav, /\.pnm-console-family-nav \{[^}]*position: relative;/, 'the deck is in document flow, never covering results');
 });

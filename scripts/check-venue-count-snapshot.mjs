@@ -28,7 +28,8 @@ import {
   snapshotBehind,
   snapshotOverClaims,
 } from '../src/lib/venueCount.mjs';
-import { readLiveVenueStats } from './lib/live-venue-stats.mjs';
+import { createScriptClient, readLiveVenueStats } from './lib/live-venue-stats.mjs';
+import { WEEKLY_TOURNAMENT_FLOOR, WEEKLY_TOURNAMENT_LABEL } from '../src/lib/research/tournamentDirectoryFacts.mjs';
 
 /** { status: 'ok'|'warn'|'fail'|'skip', overClaims, behind, live, error } */
 export async function checkVenueCountSnapshot({ client, env, snapshot = SNAPSHOT_VENUE_STATS } = {}) {
@@ -60,6 +61,23 @@ export function renderSnapshotConstants(live, today = new Date().toISOString().s
   ].join('\n');
 }
 
+/** Events the site serves over the next seven days; null when the database did not answer. */
+export async function liveWeeklyTournaments({ client, env = process.env, now = new Date() } = {}) {
+  const c = client || (await createScriptClient(env));
+  if (!c) return null;
+  const day = (offset) => new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10);
+  const { count, error } = await c.from('venue_daily_tournaments').select('id', { count: 'exact', head: true })
+    .eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false')
+    .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+    .gte('event_date', day(0)).lte('event_date', day(6));
+  return error || !Number.isFinite(count) ? null : count;
+}
+
+/** True when the public "N+ weekly tournaments" claim is more than the database holds. */
+export function weeklyOverClaims(live, floor = WEEKLY_TOURNAMENT_FLOOR) {
+  return Number.isFinite(live) && live < floor;
+}
+
 async function main() {
   const print = process.argv.includes('--print');
   const r = await checkVenueCountSnapshot();
@@ -73,6 +91,12 @@ async function main() {
   console.log(`${tag} snapshot: ${SNAPSHOT_VENUE_STATS.listed} (${SNAPSHOT_VENUE_STATS.label}), read ${SNAPSHOT_VENUE_STATS.readAt}`);
   if (print) console.log(`\n${renderSnapshotConstants(r.live)}\n`);
   for (const b of r.behind) console.log(`::warning::${tag} snapshot behind live: ${b}`);
+  const weekly = await liveWeeklyTournaments().catch(() => null);
+  console.log(`${tag} tournaments over the next seven days: ${weekly ?? 'not read'} (the site says ${WEEKLY_TOURNAMENT_LABEL})`);
+  if (weeklyOverClaims(weekly)) {
+    console.error(`::error::${tag} the site claims ${WEEKLY_TOURNAMENT_LABEL} weekly tournaments and the database holds ${weekly}: lower WEEKLY_CLAIM_READ in src/lib/research/tournamentDirectoryFacts.mjs`);
+    process.exitCode = 1;
+  }
   if (r.status === 'fail') {
     for (const o of r.overClaims) console.error(`::error::${tag} snapshot claims more than the database: ${o}`);
     console.error(`${tag} lower the snapshot: node scripts/check-venue-count-snapshot.mjs --print`);
