@@ -2167,6 +2167,12 @@
     },
     "pages/api/public/commander-series/[seriesId].js": {
       "LIMITS.read": "Sized for one visitor opening a public tournament series festival hub page by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/admin/favorite-reminders.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/favorite-reminders reading the favorite reminder report by hand; generic LIMITS.read 120 a minute; one request each time the page opens or the period changes; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/notifications/favorite-reminder-options.js": {
+      "{ max: 60, windowMs: 60_000, scope: 'favorite-reminder-options' }": "Sized for one signed-in player on notification settings: one read when the settings card opens and one save per tap on a reminder choice; typed cap { max: 60, windowMs: 60_000, scope: 'favorite-reminder-options' }; no timer, keystroke or per-item caller in this repository"
     }
   }
 }
