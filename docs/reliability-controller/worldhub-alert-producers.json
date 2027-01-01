@@ -116,7 +116,7 @@
     },
     "worldhub.offerwall-daily-health": {
       "kind": "twin-event",
-      "via": "src/lib/offerwall/dailyMicroTaskHealth.mjs (called by pages/api/cron/micro-task-sync.js on the daily sync) posts a resolved event naming every open firing row once that partner's postback path, offer feed, credit latency, or the Diamond ledger recover"
+      "via": "src/lib/offerwall/dailyMicroTaskHealth.mjs (called by pages/api/cron/micro-task-sync.js on the daily sync) posts a resolved event naming every open firing row once that partner's postback path, offer feed, credit latency, launches, or the Diamond ledger recover"
     },
     "worldhub.offerwall-weekly-payout-match": {
       "kind": "twin-event",
