@@ -88,10 +88,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 519;
+export const VERIFIED_LISTED_VENUES = 518;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-12-31';
+export const VENUE_COUNT_VERIFIED_AT = '2027-01-01';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -144,7 +144,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 394;
+export const VERIFIED_VENUE_COUNT = 404;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -159,7 +159,7 @@ export const VERIFIED_VENUE_COUNT = 394;
 export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 65, CO: 7, CT: 2, DE: 2, FL: 28, GA: 1, IA: 5, IL: 12,
   IN: 8, KS: 3, KY: 8, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
-  MS: 8, MT: 25, NC: 5, ND: 3, NE: 1, NH: 12, NJ: 3, NM: 3, NV: 32, NY: 7,
+  MS: 8, MT: 24, NC: 5, ND: 3, NE: 1, NH: 12, NJ: 3, NM: 3, NV: 32, NY: 7,
   OH: 21, OK: 10, OR: 21, PA: 11, RI: 1, SD: 5, TX: 94, VA: 5, WA: 38, WI: 3,
   WV: 3, WY: 1,
 });
