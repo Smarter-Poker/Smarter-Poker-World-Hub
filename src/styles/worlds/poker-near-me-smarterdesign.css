@@ -1400,3 +1400,11 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 .pnm-tournament-page__actions > [aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a)}
 .pnm-tournament-page__checked {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0 0;font-size:14px;color:#bcd6ec}
 .pnm-tournament-page__checked button {flex:0 1 auto;min-height:44px}
+
+/* The closest card rooms, under an empty Home Games search. */
+.pnm-nearest-rooms {width:100%;display:grid;gap:8px;margin:6px 0;text-align:left}
+.pnm-nearest-rooms h3 {margin:6px 0 0;font-size:16px;color:#eef7ff}
+.pnm-nearest-rooms a {display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 12px;border-radius:14px;color:#c9e4ff;font-size:14px;text-decoration:none;background:linear-gradient(164deg,#1d3a5c,#0a1a2c);box-shadow:inset 0 1px #b7e7ff44,0 4px 10px #0005}
+.pnm-nearest-rooms span {flex:1;min-width:0}
+.pnm-nearest-rooms strong {display:block;font-size:16px;color:#fff}
+.pnm-nearest-rooms b {white-space:nowrap;color:#fff}

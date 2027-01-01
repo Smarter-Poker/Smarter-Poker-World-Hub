@@ -9,7 +9,6 @@ import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
@@ -147,10 +146,6 @@ const VenueOwnerClaimCard = dynamic(
   { ssr: false }
 );
 
-const UnclaimedVenueB2BClaimCard = dynamic(
-  () => import('../../../src/components/growth/UnclaimedVenueB2BClaimCard'),
-  { ssr: false }
-);
 
 const PrintScheduleButton = dynamic(
   () => import('../../../src/components/poker-near-me/PrintScheduleButton'),
@@ -2241,6 +2236,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var handleShare = async function () {
     if (!shareUrl) return;
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: venue?.name || 'Poker Room', url: shareUrl }); return; } catch (error) { if (error?.name === 'AbortError') return; }
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
       setManualCopyUrl(null);
@@ -3436,25 +3434,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               </section>
             )}
-
-            <div style={{ margin: '18px 0', display: 'grid', gap: 18 }}>
-              <SmarterAccountUnlockGate
-                variant="live-venue-intel"
-                context={`venue-${String(id || 'detail')}`}
-                title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
-                redirectPath={`/hub/venues/${id || ''}`}
-              />
-              <SmarterConversionCta
-                eyebrow="Free Live Poker Room Companion"
-                title="Check In Live, Track Waitlists & Log Sessions Free"
-                description="Join Smarter.Poker Free To Check In At Live Poker Rooms, Save Favorite Venues, And Track Your Cash Game Profit."
-                primaryLabel="Create Free Account"
-                primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
-                secondaryLabel="Sign In"
-                secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
-                highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
-              />
-            </div>
 
             {/* ============================================ */}
             {/* BRAVO LIVE GAMES BANNER (top of page)        */}
@@ -5269,6 +5248,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
+            {/* One invitation, after the room itself. It used to be two, above the games. */}
+            <SmarterAccountUnlockGate
+              variant="live-venue-intel"
+              context={`venue-${String(id || 'detail')}`}
+              title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
+              redirectPath={`/hub/venues/${id || ''}`}
+            />
+
             {/* ============================================ */}
             {/* NEARBY VENUES SECTION                         */}
             {/* ============================================ */}
@@ -5318,16 +5305,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
-            {venue.venue_type !== 'home_game' && !venue?.is_claimed && !venue?.commander_enabled && venueContributionAccess?.is_claimed !== true && (
-              <UnclaimedVenueB2BClaimCard
-                venueId={venue.id}
-                venueName={venue.name}
-                venueSlug={venue.slug}
-                city={venue.city}
-                state={venue.state}
-                pokerTables={venue.poker_tables}
-              />
-            )}
             {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}

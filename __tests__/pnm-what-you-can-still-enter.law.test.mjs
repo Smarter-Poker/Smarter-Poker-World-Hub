@@ -72,3 +72,31 @@ test('a city page can be for the week, and for the rooms around a city that has 
   assert.equal(tournamentPageTitle('this-week', 'Chicago', true), 'Poker Tournaments This Week Near Chicago');
   assert.equal(tournamentsForIntent([{ ...list[0], latitude: null, longitude: null }], { metro: { lat: 41.8, lng: -87.6, radiusMiles: 90 }, intent: 'this-week', dates: ['2027-01-02'] }).length, 0, 'a room with no point is not near anything');
 });
+
+test('the popular alerts are one tap and use filters the alert already honours', async () => {
+  const source = read('src/components/poker-near-me/TournamentAlerts.jsx');
+  const quick = new Function(`${source.match(/const QUICK_ALERTS = \[[\s\S]*?\n\];/)[0]} return QUICK_ALERTS;`)();
+  const games = source.match(/const GAME_TYPES = \[(.*?)\]/)[1], days = source.match(/const DAYS = \[(.*?)\]/)[1];
+  assert.ok(quick.length >= 3);
+  for (const [label, filters] of quick) {
+    assert.deepEqual(Object.keys(filters), ['gameTypes', 'minBuyin', 'maxBuyin', 'days'], label);
+    filters.gameTypes.forEach((game) => assert.ok(games.includes(`'${game}'`)));
+    filters.days.forEach((day) => assert.ok(days.includes(`'${day}'`)));
+  }
+});
+
+test('a search with no home game offers hosting first and then the closest rooms', () => {
+  const page = read('pages/hub/home-games.js');
+  const empty = page.slice(page.indexOf("'No Home Games Found'"), page.indexOf('hgd-cards-section'));
+  const order = ['<HostHomeGameButton />', '<NearestRooms ', 'Clear Search And Filters', '/hub/poker-near-me/lobby'].map((part) => empty.indexOf(part));
+  assert.ok(order.every((at) => at > 0));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
+
+test('a room page asks its owner once and its player once, after the games', () => {
+  const page = read('pages/hub/venues/[id].js');
+  assert.equal(page.match(/<(?:VenueOwnerClaimCard|UnclaimedVenueB2BClaimCard)/g).length, 1);
+  assert.equal(page.match(/<(?:SmarterAccountUnlockGate|SmarterConversionCta)/g).length, 1);
+  assert.ok(page.indexOf('<SmarterAccountUnlockGate') > page.indexOf('Daily Tournament Schedule</h2>'));
+  assert.match(read('src/components/poker-near-me/VenueOwnerClaimCard.jsx'), /Is This Your Room\?/);
+});
