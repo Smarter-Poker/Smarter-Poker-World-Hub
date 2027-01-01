@@ -537,7 +537,7 @@ body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.p
   outline:3px solid #94deff!important;
   outline-offset:2px;
 }
-body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is([aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
 body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button[aria-label="Explore Poker"] {
   background:var(--discovery-blue)!important;
   border-color:#7bcfff!important;

@@ -107,3 +107,8 @@ test('a schedule count cut by distance says so, and one is not many', () => {
   assert.equal(scheduleCountLine(undefined, undefined), '0 Tournaments At 0 Venues');
   assert.match(read('pages/hub/daily-tournaments.js'), /scheduleCountLine\(stats\.total, .*distanceFilter !== 'all' \? distanceFilter : null\)/);
 });
+
+test('only a link or a button lights up as current, never the last word of a breadcrumb', () => {
+  const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css, /\.pnm-sd-panel-page\) :is\(a\[aria-current="page"\],button\[aria-pressed="true"\]/);
+});
