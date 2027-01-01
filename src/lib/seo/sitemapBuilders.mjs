@@ -1018,7 +1018,7 @@ export async function buildHomeGameUrls() {
     const supabase = getSitemapNewsServerClient(url, key);
     const { data, error } = await supabase
       .from('social_pages')
-      .select('slug, location_state, location_city, linked_entity_id, is_public, home_listing:metadata->home_listing')
+      .select('slug, page_type, location_state, location_city, linked_entity_id, is_public, home_listing:metadata->home_listing')
       .or('page_type.eq.home_game,linked_entity_type.eq.home_group')
       .eq('is_public', true)
       .not('slug', 'is', null);
@@ -1073,6 +1073,8 @@ export async function buildHomeGameUrls() {
           changefreq: 'weekly',
         });
       }
+      // The state and town pages list home_game rooms only; a club page that holds a room is not in them.
+      if (row.slug && row.page_type !== 'home_game') continue;
       const code = String(row.location_state || '').toUpperCase();
       if (!US_STATES_BY_CODE[code]) continue;
 

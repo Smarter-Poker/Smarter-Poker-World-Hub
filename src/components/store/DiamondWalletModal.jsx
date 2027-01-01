@@ -139,6 +139,7 @@ const TX_TYPES = {
   video_favorite: { label: 'Video Favorite' },
   hendonmob_link: { label: 'HendonMob Link' },
   venue_review: { label: 'Venue Review' },
+  table_report_confirmed: { label: 'Confirmed Table Report' },
   promo_code: { label: 'Promo Code' },
   diamond_gift_sent: { label: 'Gift Sent' },
   diamond_gift_received: { label: 'Gift Received' },

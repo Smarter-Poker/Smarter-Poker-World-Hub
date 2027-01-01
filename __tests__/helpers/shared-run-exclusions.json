@@ -579,6 +579,7 @@
     "pnm-player-planning-api.test.mjs": "run by its own step in build-safety-gate.yml",
     "pnm-player-planning-phase5-qualification-safety.test.mjs": "run by its own step in build-safety-gate.yml, e2e-tests.yml",
     "pnm-player-planning-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
+    "pnm-room-week-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "pnm-player-planning-ui.test.mjs": "run by its own step in build-safety-gate.yml",
     "pnm-request-flood.test.mjs": "run by npm script test:pnm",
     "pnm-tab-first-ordering.test.mjs": "run by npm script test:pnm",

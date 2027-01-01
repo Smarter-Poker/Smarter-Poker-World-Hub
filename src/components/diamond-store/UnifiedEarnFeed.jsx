@@ -48,6 +48,7 @@ const TO_SEND_KEY = 'smarter-earn-feed-favorites-to-send';
 
 export default function UnifiedEarnFeed() {
   const [reloadKey, setReloadKey] = useState(0);
+  const [alertsUnsaved, setAlertsUnsaved] = useState(false);
   const [state, setState] = useState({ status: 'loading', error: '', feed: null });
   // Until the player presses one, the first key is lit.
   const [pressedKey, setPressedKey] = useState('');
@@ -833,17 +834,19 @@ export default function UnifiedEarnFeed() {
           onClick={async () => {
             const token = await readToken();
             if (!token) return;
-            await fetch('/api/notifications/push-types', {
-              method: 'POST',
+            const saved = await fetch('/api/notifications/push-types', {
+              method: 'PATCH',
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
               body: JSON.stringify({ key: 'micro_task_big_offer', enabled: feed.bigOfferOptIn !== true }),
-            });
-            setReloadKey((value) => value + 1);
+            }).then((res) => res.ok, () => false);
+            setAlertsUnsaved(!saved);
+            if (saved) setReloadKey((value) => value + 1);
           }}
         >
           {feed.bigOfferOptIn ? 'High Pay Alerts On' : 'Turn On High Pay Alerts'}
         </button>
       </p>
+      {alertsUnsaved ? <p className={styles.muted} role="alert">That Setting Was Not Saved. Please Try Again.</p> : null}
 
       {feed.historyUnread ? (
         <div className={styles.notice} role="status">

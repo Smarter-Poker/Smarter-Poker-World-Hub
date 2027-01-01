@@ -24,7 +24,7 @@ import {
     thisDeviceServerEnrolled, isOptedOut,
 } from '../../lib/push-client';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
-import { groupedPushTypes } from '../../lib/push/push-prefs';
+import { groupedPushTypes, OPT_IN_PUSH_TYPES } from '../../lib/push/push-prefs';
 import { useToastStore } from '../../stores/toastStore';
 import { supabase } from '../../lib/supabase';
 
@@ -288,7 +288,7 @@ function DevicePreferences({
         const priorVal = prefs[key];
         setPrefs((prev) => {
             const next = { ...prev };
-            if (enabled) delete next[key]; else next[key] = false;
+            if (enabled && !OPT_IN_PUSH_TYPES.has(key)) delete next[key]; else next[key] = enabled;
             return next;
         }); // optimistic
 
@@ -608,7 +608,7 @@ function DevicePreferences({
 
                     <h4 className="mt-6 text-sm font-semibold">Alert Categories</h4>
                     <p className="mb-3 text-xs text-gray-400">
-                        Everything Is On Unless You Switch It Off. Changes Save Instantly.
+                        Everything Is On Unless You Switch It Off, Except Where It Says Otherwise. Changes Save Instantly.
                     </p>
 
                     {loadingPrefs ? (
@@ -619,7 +619,7 @@ function DevicePreferences({
                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{group}</p>
                                 <div className="space-y-2">
                                     {types.map((t) => {
-                                        const on = prefs[t.key] !== false;
+                                        const on = OPT_IN_PUSH_TYPES.has(t.key) ? prefs[t.key] === true : prefs[t.key] !== false;
                                         const row = (
                                             <div key={t.key} className="flex items-center justify-between gap-4 rounded-lg bg-white/5 px-3 py-2">
                                                 <div className="min-w-0">

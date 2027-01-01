@@ -31,6 +31,7 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
 import { isScreenoutSignal, readListedDiamonds } from '../screenout.mjs';
 import {
   clickUrlCarriesUserId,
+  fillPlayerPlaceholder,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -133,11 +134,9 @@ export function myleadClickUrl(raw, { userId, offerId, sub3 } = {}) {
   if (!uid) return '';
   let href = String(raw || '').trim();
   if (!href) return '';
-  href = href
+  href = fillPlayerPlaceholder(href, uid)
     .replace(/\[ml_sub1\]/gi, uid)
-    .replace(/\{ml_sub1\}/gi, uid)
-    .replace(/\[USER_ID\]/gi, uid)
-    .replace(/\{USER_ID\}/gi, uid);
+    .replace(/\{ml_sub1\}/gi, uid);
   if (offerId) {
     const oid = String(offerId).trim();
     href = href
