@@ -120,8 +120,8 @@ test('the December chips follow the signup date, and end at midnight Chicago on 
     assert.equal(isDecemberSignup('2026-12-23T06:00:00Z'), true);
     assert.equal(isDecemberSignup('2027-01-01T05:59:59Z'), true);
     assert.equal(isDecemberSignup('2027-01-01T06:00:00Z'), true);
-    assert.equal(isDecemberSignup('2027-03-01T05:59:59.999Z'), true);
-    assert.equal(isDecemberSignup('2027-03-01T06:00:00Z'), false);
+    assert.equal(isDecemberSignup('2027-02-01T05:59:59.999Z'), true);
+    assert.equal(isDecemberSignup('2027-02-01T06:00:00Z'), false);
     for (const none of [null, undefined, '', 'not a date']) assert.equal(isDecemberSignup(none), false);
 });
 
@@ -136,7 +136,7 @@ test('a referral milestone or agent request no device showed falls back to a tex
     assert.ok(Object.hasOwn(RULES, 'agent_upgrade_request'));
 });
 
-test('the hub reminder promises the 25 chips only to an account made Dec 23 through February', () => {
+test('the hub reminder promises the 25 chips only to an account made Dec 23 through January', () => {
     const nudge = readFileSync(new URL('../src/components/hub/WelcomePackageNudge.jsx', import.meta.url), 'utf8');
     const hub = readFileSync(new URL('../pages/hub/index.js', import.meta.url), 'utf8');
     assert.match(hub, /decemberChips=\{isDecemberSignup\(user\?\.created_at\)\}/);
