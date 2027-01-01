@@ -65,15 +65,14 @@ import {
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { OWNER_USER_ID } from '../../../src/lib/acquisition/ownerNewUserAlert.mjs';
 import {
-  buildScrapedEmailDomEvidence,
   isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
 } from '../../../src/lib/growth/autonomousLeadScraper.server.mjs';
+import { decideLetters, listLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
 import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
   buildClosedLoopRoiLeaderboard,
   computeClosedLoopMrrAttribution,
-  computeOutreachTouchFingerprintsForRow,
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
   promoteVerifiedPublicEventsFromSocialLeads,
@@ -2116,6 +2115,7 @@ async function handler(req, res) {
 
     // ── GET: CSV / JSON Segmented Exports OR Dashboard Listing & Cohort Telemetry ──
     if (req.method === 'GET') {
+      if (req.query.view === 'letters') return res.status(200).json(await listLetters(adm));
       if (req.query.export === 'csv' || req.query.export === 'json') {
         return await exportSegmentedGrowthCrm(
           adm,
@@ -2980,308 +2980,14 @@ async function handler(req, res) {
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
 
-      if (body.action === 'approve_outreach_lead') {
+      if (body.action === 'decide_letters') {
+        // A letter goes out in the owner's name, so only his own sign-in may answer. A
+        // key, a scheduled job and every other administrator are refused.
+        if (gate.userId !== OWNER_USER_ID) return res.status(403).json({ error: 'Only The Owner Can Approve An Email.' });
         const mfaGate = await ensureWriteSecondFactor(req, gate);
-        if (!mfaGate.ok) {
-          return res
-            .status(mfaGate.status || 403)
-            .json(mfaGate.body || { error: 'Second Factor Required.' });
-        }
-        const targetId = String(body.id || body.queueId || '').trim();
-        if (!targetId || !/^[a-zA-Z0-9_-]{2,80}$/.test(targetId)) {
-          return res.status(400).json({ error: 'Valid Outreach Queue Lead ID Is Required.' });
-        }
-
-        const { data: qRows, error: qErr } = await adm
-          .from('growth_auto_outreach_queue')
-          .select('*')
-          .eq('id', targetId)
-          .limit(1);
-        if (qErr) {
-          return res.status(500).json({ error: 'Failed To Load Outreach Queue Lead.' });
-        }
-        const qRow = Array.isArray(qRows) ? qRows[0] || null : qRows || null;
-        if (!qRow) {
-          return res.status(404).json({ error: 'Outreach Queue Lead Not Found.' });
-        }
-
-        const cleanEmail = String(qRow.prospect_email || '').trim().toLowerCase();
-        if (!cleanEmail || !cleanEmail.includes('@')) {
-          return res.status(400).json({ error: 'Outreach Queue Lead Has No Valid Prospect Email.' });
-        }
-        if (['unsubscribed', 'bounced'].includes(String(qRow.outreach_status || '').toLowerCase())) {
-          return res.status(409).json({
-            error: `Cannot Approve Lead In Terminal Status "${qRow.outreach_status}".`,
-          });
-        }
-
-        const ownerEmails = await resolveOwnerProtectedEmails(adm);
-        if (ownerEmails.has(cleanEmail)) {
-          return res.status(400).json({ error: 'Owner-Protected Email Cannot Be Approved For Cold Outreach.' });
-        }
-
-        const nowDate = new Date();
-        const nowIso = nowDate.toISOString();
-        const approvedBy = req.adminSecondFactor?.userId || gate.userId || OWNER_USER_ID;
-        const cleanWords =
-          typeof body.approvalWords === 'string' && body.approvalWords.trim()
-            ? body.approvalWords.trim().slice(0, 280)
-            : 'Approved by owner in Growth Leads CRM';
-
-        const computed = await computeOutreachTouchFingerprintsForRow(adm, qRow, {
-          referenceDate: nowDate,
-        });
-        const prevMeta =
-          qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
-            ? qRow.metadata
-            : {};
-        const ownerApproval = {
-          recipient: cleanEmail,
-          touches: [1, 2, 3],
-          fingerprints: computed.fingerprints,
-          at: nowIso,
-          words: cleanWords,
-          approvedBy,
-        };
-
-        const shouldTransitionToQueued =
-          (String(qRow.outreach_status || '').toLowerCase() === 'skipped' &&
-            String(qRow.last_error || '') === 'owner_approval_required') ||
-          String(qRow.last_error || '') === 'owner_approval_required';
-
-        const basePatch = {
-          metadata: {
-            ...prevMeta,
-            subjectVariant: computed.subjectVariant,
-            ownerApproval,
-          },
-          ...(shouldTransitionToQueued
-            ? {
-                outreach_status:
-                  String(qRow.outreach_status || '').toLowerCase() === 'skipped'
-                    ? 'queued'
-                    : qRow.outreach_status || 'queued',
-                last_error: null,
-              }
-            : {}),
-          updated_at: nowIso,
-        };
-
-        let updRes = await Promise.resolve(
-          adm
-            .from('growth_auto_outreach_queue')
-            .update({
-              ...basePatch,
-              ...(computed.subjectVariant ? { subject_variant: computed.subjectVariant } : {}),
-            })
-            .eq('id', targetId)
-            .select('*')
-            .limit(1)
-        ).catch((e) => ({ error: e }));
-        if (updRes?.error) {
-          updRes = await adm
-            .from('growth_auto_outreach_queue')
-            .update(basePatch)
-            .eq('id', targetId)
-            .select('*')
-            .limit(1);
-        }
-        const updatedItem = Array.isArray(updRes?.data) ? updRes.data[0] : updRes?.data;
-        if (updRes?.error || !updatedItem) {
-          return res.status(500).json({ error: 'Failed To Persist Owner Outreach Approval.' });
-        }
-
-        return res.status(200).json({
-          ok: true,
-          action: 'approve_outreach_lead',
-          id: targetId,
-          ownerApproval,
-          previews: computed.previews,
-          item: updatedItem,
-        });
-      }
-
-      if (body.action === 'batch_approve_tier_aplus') {
-        const mfaGate = await ensureWriteSecondFactor(req, gate);
-        if (!mfaGate.ok) {
-          return res
-            .status(mfaGate.status || 403)
-            .json(mfaGate.body || { error: 'Second Factor Required.' });
-        }
-
-        const requestedIds = Array.isArray(body.ids)
-          ? [
-              ...new Set(
-                body.ids
-                  .map((v) => String(v || '').trim())
-                  .filter((v) => /^[a-zA-Z0-9_-]{2,80}$/.test(v))
-              ),
-            ].slice(0, 50)
-          : null;
-
-        let candidateRows = [];
-        if (requestedIds && requestedIds.length > 0) {
-          const { data: idRows, error: idErr } = await adm
-            .from('growth_auto_outreach_queue')
-            .select('*')
-            // in-list: bounded max 50 explicit queue IDs per batch click
-            .in('id', requestedIds);
-          if (idErr) {
-            return res.status(500).json({ error: 'Failed To Load Requested Outreach Leads.' });
-          }
-          candidateRows = Array.isArray(idRows) ? idRows : [];
-        } else {
-          const { data: poolRows, error: poolErr } = await adm
-            .from('growth_auto_outreach_queue')
-            .select('*')
-            // in-list: bounded 2 actionable statuses eligible for A+ batch approval
-            .in('outreach_status', ['queued', 'skipped'])
-            .limit(200);
-          if (poolErr) {
-            return res.status(500).json({ error: 'Failed To Load Outreach Approval Queue.' });
-          }
-          candidateRows = (Array.isArray(poolRows) ? poolRows : []).filter(
-            (r) =>
-              String(r?.outreach_status || '').toLowerCase() === 'queued' ||
-              (String(r?.outreach_status || '').toLowerCase() === 'skipped' &&
-                String(r?.last_error || '') === 'owner_approval_required')
-          );
-        }
-
-        const ownerEmails = await resolveOwnerProtectedEmails(adm);
-        const nowDate = new Date();
-        const nowIso = nowDate.toISOString();
-        const approvedBy = req.adminSecondFactor?.userId || gate.userId || OWNER_USER_ID;
-        const cleanWords =
-          typeof body.approvalWords === 'string' && body.approvalWords.trim()
-            ? body.approvalWords.trim().slice(0, 280)
-            : 'Batch-approved Tier A+ canonical domain leads by owner in Growth Leads CRM';
-
-        const approvedIds = [];
-        const skippedIds = [];
-        const updatedItems = [];
-
-        for (const qRow of candidateRows) {
-          if (approvedIds.length >= 50) break;
-          if (!qRow?.id) continue;
-          const cleanEmail = String(qRow.prospect_email || '').trim().toLowerCase();
-          if (
-            !cleanEmail ||
-            !cleanEmail.includes('@') ||
-            ownerEmails.has(cleanEmail) ||
-            ['unsubscribed', 'bounced'].includes(String(qRow.outreach_status || '').toLowerCase())
-          ) {
-            skippedIds.push(qRow.id);
-            continue;
-          }
-
-          const prevMeta =
-            qRow.metadata && typeof qRow.metadata === 'object' && !Array.isArray(qRow.metadata)
-              ? qRow.metadata
-              : {};
-          const canonicalSite = String(qRow.website_url || '').trim();
-          const emailDomainRoot = extractRollupRegistrableDomain(cleanEmail);
-          const siteDomainRoot = extractRollupRegistrableDomain(canonicalSite);
-
-          // Hard invariant: Tier A+ strictly requires exact canonical website registrable domain match (NEVER freemail or off-site Tier C)
-          if (!emailDomainRoot || !siteDomainRoot || emailDomainRoot !== siteDomainRoot) {
-            skippedIds.push(qRow.id);
-            continue;
-          }
-
-          const storedDomEvidence =
-            prevMeta.domEvidence && typeof prevMeta.domEvidence === 'object'
-              ? prevMeta.domEvidence
-              : null;
-          const evaluatedDomEvidence = buildScrapedEmailDomEvidence({
-            email: cleanEmail,
-            html: storedDomEvidence?.snippet || '',
-            sourceUrl: storedDomEvidence?.sourceUrl || qRow.source_url || canonicalSite,
-            canonicalWebsite: canonicalSite,
-            sourceMethod: prevMeta.extractionMethod || qRow.source_type || 'mailto',
-            verifiedAt: storedDomEvidence?.verifiedAt || nowIso,
-          });
-          const effectiveTier =
-            storedDomEvidence?.confidenceTier === 'A+' &&
-            evaluatedDomEvidence.confidenceTier !== 'C'
-              ? 'A+'
-              : evaluatedDomEvidence.confidenceTier;
-
-          if (effectiveTier !== 'A+') {
-            skippedIds.push(qRow.id);
-            continue;
-          }
-
-          const computed = await computeOutreachTouchFingerprintsForRow(adm, qRow, {
-            referenceDate: nowDate,
-          });
-          const ownerApproval = {
-            recipient: cleanEmail,
-            touches: [1, 2, 3],
-            fingerprints: computed.fingerprints,
-            at: nowIso,
-            words: cleanWords,
-            approvedBy,
-          };
-          const shouldRequeue =
-            String(qRow.outreach_status || '').toLowerCase() === 'skipped' &&
-            String(qRow.last_error || '') === 'owner_approval_required';
-
-          const basePatch = {
-            metadata: {
-              ...prevMeta,
-              domEvidence: storedDomEvidence?.confidenceTier === 'A+'
-                ? storedDomEvidence
-                : evaluatedDomEvidence,
-              subjectVariant: computed.subjectVariant,
-              ownerApproval,
-            },
-            ...(shouldRequeue || String(qRow.last_error || '') === 'owner_approval_required'
-              ? {
-                  outreach_status: shouldRequeue ? 'queued' : qRow.outreach_status || 'queued',
-                  last_error: null,
-                }
-              : {}),
-            updated_at: nowIso,
-          };
-
-          let updRes = await Promise.resolve(
-            adm
-              .from('growth_auto_outreach_queue')
-              .update({
-                ...basePatch,
-                ...(computed.subjectVariant ? { subject_variant: computed.subjectVariant } : {}),
-              })
-              .eq('id', qRow.id)
-              .select('*')
-              .limit(1)
-          ).catch((e) => ({ error: e }));
-          if (updRes?.error) {
-            updRes = await adm
-              .from('growth_auto_outreach_queue')
-              .update(basePatch)
-              .eq('id', qRow.id)
-              .select('*')
-              .limit(1);
-          }
-          const updatedItem = Array.isArray(updRes?.data) ? updRes.data[0] : updRes?.data;
-          if (!updRes?.error && updatedItem) {
-            approvedIds.push(qRow.id);
-            updatedItems.push(updatedItem);
-          } else {
-            skippedIds.push(qRow.id);
-          }
-        }
-
-        return res.status(200).json({
-          ok: true,
-          action: 'batch_approve_tier_aplus',
-          approvedCount: approvedIds.length,
-          skippedNonAPlusCount: skippedIds.length,
-          approvedIds,
-          skippedIds,
-          items: updatedItems,
-        });
+        if (!mfaGate.ok) return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        const result = await decideLetters(adm, body, gate.userId);
+        return res.status(result.ok ? 200 : 400).json(result);
       }
 
       if (body.action === 'export_captured_csv') {

@@ -24,8 +24,10 @@ import {
 } from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
 import AdminDemoRequestsPanel from './AdminDemoRequestsPanel';
+import AdminEmailApprovalsPanel from './AdminEmailApprovalsPanel';
 
 const VALID_VIEW_TABS = new Set([
+  'emails',
   'outreach',
   'auto_outreach',
   'approval_queue',
@@ -101,6 +103,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 const VIEW_TABS = [
+  { key: 'emails', label: 'Email Approvals' },
   { key: 'demos', label: 'Demo Requests' },
   { key: 'outreach', label: 'Social Outreach Cards' },
   { key: 'auto_outreach', label: 'Autonomous Outreach Pipeline' },
@@ -1597,7 +1600,6 @@ export default function AdminGrowthLeadsConsole() {
   const [mrrAttributionRaw, setMrrAttributionRaw] = useState(null);
   const [operatorRollupsRaw, setOperatorRollupsRaw] = useState([]);
   const [nonEmailVenuePlaybooksRaw, setNonEmailVenuePlaybooksRaw] = useState(null);
-  const [batchApproveBusy, setBatchApproveBusy] = useState(false);
   const [showOperatorRollupsDrawer, setShowOperatorRollupsDrawer] = useState(true);
   const [showNonEmailPlaybooksDrawer, setShowNonEmailPlaybooksDrawer] = useState(true);
   const [playbookChannelFilter, setPlaybookChannelFilter] = useState('all');
@@ -2711,169 +2713,6 @@ export default function AdminGrowthLeadsConsole() {
       });
     } finally {
       setAutoPipelineRunBusy('');
-    }
-  };
-
-  const handleApproveOutreachLead = async (row) => {
-    if (!row?.id || autoOutreachBusyIds[row.id]) return;
-    const queueId = row.id;
-    setAutoOutreachBusyIds((prev) => ({ ...prev, [queueId]: true }));
-    setFeedback(null);
-    const currentDeepLink =
-      typeof window !== 'undefined'
-        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
-        : '/admin/growth-leads';
-    try {
-      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'approve_outreach_lead',
-          queueId,
-          id: queueId,
-          leadId: queueId,
-        }),
-      });
-      if (redirected || !res) return;
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 403 && json?.requiresMfa) {
-        setMfaRequired(true);
-        setFeedback({
-          type: 'error',
-          text: json.error || 'Second-Factor Verification Required To Approve Outreach Leads.',
-          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
-          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
-        });
-        return;
-      }
-      if (!res.ok) {
-        setFeedback({
-          type: 'error',
-          text: json?.error || `Failed To Approve Outreach Lead (HTTP ${res.status}).`,
-        });
-        return;
-      }
-      setMfaRequired(false);
-      const nowIso = new Date().toISOString();
-      setAutoOutreachPipeline((prev) => {
-        if (!prev || typeof prev !== 'object') return prev;
-        const prevItems = Array.isArray(prev.items) ? prev.items : [];
-        const updatedItem = json.item || json.row || null;
-        return {
-          ...prev,
-          items: prevItems.map((it) =>
-            it.id === queueId
-              ? {
-                  ...it,
-                  ...(updatedItem || {}),
-                  approved_at: updatedItem?.approved_at || nowIso,
-                  is_approved: true,
-                  metadata: {
-                    ...(it.metadata && typeof it.metadata === 'object' ? it.metadata : {}),
-                    ...(updatedItem?.metadata && typeof updatedItem.metadata === 'object'
-                      ? updatedItem.metadata
-                      : {}),
-                    approved: true,
-                    approvedAt: nowIso,
-                  },
-                }
-              : it
-          ),
-        };
-      });
-      setFeedback({
-        type: 'ok',
-        text: `Approved Outreach Lead: ${row.organization_name || row.prospect_email || queueId}.`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.message || 'Network Error Approving Outreach Lead.',
-      });
-    } finally {
-      setAutoOutreachBusyIds((prev) => {
-        const next = { ...prev };
-        delete next[queueId];
-        return next;
-      });
-    }
-  };
-
-  const handleBatchApproveTierAPlus = async () => {
-    if (batchApproveBusy) return;
-    setBatchApproveBusy(true);
-    setFeedback(null);
-    const currentDeepLink =
-      typeof window !== 'undefined'
-        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
-        : '/admin/growth-leads';
-    try {
-      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'batch_approve_tier_aplus',
-        }),
-      });
-      if (redirected || !res) return;
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 403 && json?.requiresMfa) {
-        setMfaRequired(true);
-        setFeedback({
-          type: 'error',
-          text: json.error || 'Second-Factor Verification Required For Batch Approval.',
-          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), currentDeepLink),
-          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
-        });
-        return;
-      }
-      if (!res.ok) {
-        setFeedback({
-          type: 'error',
-          text: json?.error || `Batch Tier A+ Approval Failed (HTTP ${res.status}).`,
-        });
-        return;
-      }
-      setMfaRequired(false);
-      const nowIso = new Date().toISOString();
-      const approvedCount = Number(
-        json.approvedCount ?? json.updatedCount ?? json.count ?? 0
-      );
-      setAutoOutreachPipeline((prev) => {
-        if (!prev || typeof prev !== 'object') return prev;
-        const prevItems = Array.isArray(prev.items) ? prev.items : [];
-        return {
-          ...prev,
-          items: prevItems.map((it) => {
-            const evInfo = normalizeDomEvidenceCard(it);
-            if (!evInfo.isTierAPlus) return it;
-            return {
-              ...it,
-              approved_at: it.approved_at || nowIso,
-              is_approved: true,
-              metadata: {
-                ...(it.metadata && typeof it.metadata === 'object' ? it.metadata : {}),
-                approved: true,
-                approvedAt: nowIso,
-              },
-            };
-          }),
-        };
-      });
-      setFeedback({
-        type: 'ok',
-        text: `Batch Approved All Tier A+ Exact-Domain Leads${
-          approvedCount > 0 ? ` (${approvedCount} Approved)` : ''
-        }.`,
-      });
-      await loadDashboard();
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.message || 'Network Error Running Tier A+ Batch Approval.',
-      });
-    } finally {
-      setBatchApproveBusy(false);
     }
   };
 
@@ -4122,15 +3961,6 @@ export default function AdminGrowthLeadsConsole() {
     if (playbookChannelFilter === 'all') return normalizedNonEmailPlaybooks;
     return normalizedNonEmailPlaybooks.filter((p) => p.channelLabel === playbookChannelFilter);
   }, [normalizedNonEmailPlaybooks, playbookChannelFilter]);
-
-  const unapprovedTierAPlusCount = useMemo(
-    () =>
-      resolvedAutoOutreach.items.filter((it) => {
-        const ev = normalizeDomEvidenceCard(it);
-        return ev.isTierAPlus && !ev.isApproved;
-      }).length,
-    [resolvedAutoOutreach.items]
-  );
 
   const autoOutreachByLeadLookup = useMemo(() => {
     const byCapId = new Map();
@@ -6026,18 +5856,8 @@ export default function AdminGrowthLeadsConsole() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <button
-                    type="button"
-                    disabled={batchApproveBusy}
-                    onClick={() => void handleBatchApproveTierAPlus()}
-                    data-testid="batch-approve-tier-aplus-btn"
-                    style={S.btnEmerald}
-                  >
-                    {batchApproveBusy
-                      ? 'Approving Tier A+ Leads...'
-                      : `Approve All Tier A+ Exact-Domain Leads${
-                          unapprovedTierAPlusCount > 0 ? ` (${unapprovedTierAPlusCount})` : ''
-                        }`}
+                  <button type="button" onClick={() => setActiveView('emails')} data-testid="open-email-approvals-btn" style={S.btnEmerald}>
+                    Read And Approve Emails
                   </button>
 
                   <button
@@ -6740,18 +6560,8 @@ export default function AdminGrowthLeadsConsole() {
 
                           <div>
                             {!domEvidenceInfo.isApproved ? (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                data-testid={`approve-outreach-lead-btn-${row.id}`}
-                                onClick={() => void handleApproveOutreachLead(row)}
-                                style={{
-                                  ...S.btnEmerald,
-                                  padding: '6px 14px',
-                                  fontSize: 12.5,
-                                }}
-                              >
-                                {isBusy ? 'Approving...' : 'Approve Lead'}
+                              <button type="button" onClick={() => setActiveView('emails')} style={{ ...S.btnEmerald, padding: '6px 14px', fontSize: 12.5 }}>
+                                Read The Email
                               </button>
                             ) : (
                               <span
@@ -7737,6 +7547,8 @@ export default function AdminGrowthLeadsConsole() {
             )}
           </section>
         ) : null}
+
+        {activeView === 'emails' ? <AdminEmailApprovalsPanel request={requestGrowthAdminApi} /> : null}
 
         {activeView === 'demos' ? (
           <AdminDemoRequestsPanel
