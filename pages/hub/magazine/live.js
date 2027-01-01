@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
-import { MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
+import { magazineIssueLabel, MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
 import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../src/components/magazine/MagazineLive.module.css';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
@@ -43,7 +43,7 @@ export async function getServerSideProps({ res }) {
         const row = Array.isArray(data) ? data[0] : null;
         if (row) {
             latestIssue = {
-                issueNumber: Number(row.issue_number) || 1,
+                issuePeriod: String(row.issue_period || ''),
                 slug: String(row.slug || row.issue_period),
                 coverHeadline: String(row.cover_headline || ''),
             };
@@ -390,7 +390,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                     {latestIssue ? (
                         <section className={`sd-panel ${styles.panel} ${styles.issue}`} aria-label="Latest Printed Issue">
                             <div>
-                                <p className={styles.kicker}>Latest Printed Issue &bull; No. {latestIssue.issueNumber}</p>
+                                <p className={styles.kicker}>Latest Printed Issue &bull; {magazineIssueLabel(latestIssue, 'No. ')}</p>
                                 <h2 className={styles.title}>{latestIssue.coverHeadline}</h2>
                             </div>
                             <div className={styles.actions}>

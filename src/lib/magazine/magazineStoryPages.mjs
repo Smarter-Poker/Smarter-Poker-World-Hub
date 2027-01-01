@@ -35,6 +35,8 @@
  * can run it directly (__tests__/magazine-story-pages.law.test.mjs).
  */
 import {
+    magazineIssueNumberText,
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     isMagazineFallbackImageUrl,
@@ -291,7 +293,6 @@ export function storyImageUrl(manifest, story) {
 export function storyShareCardUrl(manifest, story) {
     const params = new URLSearchParams();
     params.set('issue', String(manifest?.slug || manifest?.issuePeriod || ''));
-    params.set('issueNum', String(manifest?.issueNumber || 1));
     params.set('vol', String(manifest?.volumeNumber || 1));
     params.set('pages', String(manifest?.pageCount || (Array.isArray(manifest?.pages) ? manifest.pages.length : 48) || 48));
     params.set('page', String(story?.pageNumber || 1));
@@ -360,7 +361,7 @@ export function buildStoryJsonLd({ manifest, story, publishedAt = null, descript
     const issueSlug = manifest?.slug;
     const url = storyUrl(issueSlug, story.slug);
     const issueUrl = `${MAGAZINE_SITE_URL}${issuePath(issueSlug)}`;
-    const issueName = `Issue #${manifest?.issueNumber || 1} (${cleanText(manifest?.periodLabel)})`;
+    const issueName = `${magazineIssueLabel(manifest)} (${cleanText(manifest?.periodLabel)})`;
     const headline = cleanText(story.headline).slice(0, 110);
     const datePublished = publishedAt ? String(publishedAt) : null;
     const pages = storyPages(manifest, story);
@@ -405,7 +406,7 @@ export function buildStoryJsonLd({ manifest, story, publishedAt = null, descript
                     '@type': 'PublicationIssue',
                     '@id': `${issueUrl}#issue`,
                     url: issueUrl,
-                    issueNumber: String(manifest?.issueNumber || 1),
+                    issueNumber: magazineIssueNumberText(manifest),
                     name: cleanText(manifest?.title) || `${MAGAZINE_MASTHEAD} ${issueName}`,
                     isPartOf: { '@type': 'Periodical', name: MAGAZINE_MASTHEAD, url: `${MAGAZINE_SITE_URL}/hub/magazine` },
                 },

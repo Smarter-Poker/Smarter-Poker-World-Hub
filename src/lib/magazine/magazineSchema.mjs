@@ -1058,6 +1058,39 @@ export function magazineReaderHandForPage(page, readerHand) {
     return normalizeManifestReaderHand(readerHand);
 }
 
+/** The month printed as Issue #1. The month before it went out as a preview (Dan, 2027-01-01). */
+export const MAGAZINE_FIRST_ISSUE_PERIOD = '2026-12';
+
+/**
+ * The number an issue prints, from its month: December 2026 is 1, January 2027
+ * is 2. Zero or less is a preview; null means the month is unknown. Takes a
+ * 'YYYY-MM' period, a manifest or a magazine_issues row.
+ *
+ * magazine_issues.issue_number is NOT this number. It started at 1 with the
+ * preview, orders the issues and answers old by-number links; never print it.
+ */
+export function magazineIssueNumberFor(source) {
+    const period = String(
+        (source && typeof source === 'object' ? source.issuePeriod || source.issue_period : source) || ''
+    ).trim();
+    if (!isValidIssuePeriod(period)) return null;
+    const months = (p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7));
+    return months(period) - months(MAGAZINE_FIRST_ISSUE_PERIOD) + 1;
+}
+
+/** 'Issue #1', or 'No. 1' with prefix 'No. '; 'Preview Issue' before the first issue. */
+export function magazineIssueLabel(source, prefix = 'Issue #') {
+    const n = magazineIssueNumberFor(source);
+    if (n === null) return 'Monthly Issue';
+    return n < 1 ? 'Preview Issue' : `${prefix}${n}`;
+}
+
+/** schema.org issueNumber: '1', or 'Preview' before the first issue. */
+export function magazineIssueNumberText(source) {
+    const n = magazineIssueNumberFor(source);
+    return n === null ? '' : n < 1 ? 'Preview' : String(n);
+}
+
 /**
  * Defensive normalizer ensuring reader, flipbook, and print pages always receive
  * a valid, complete manifest structure.

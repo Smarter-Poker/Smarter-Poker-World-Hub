@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { HELPLINE } from '../commander/ResponsibleGamingInfo';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+    magazineIssueLabel,
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
     MAGAZINE_SITE_URL,
@@ -626,7 +627,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
               : [];
     const lines = rawLines.slice(0, 3).map(parseCoverLine);
     const vol = issueMeta?.volumeNumber || page?.meta?.volumeNumber || 1;
-    const iss = issueMeta?.issueNumber || page?.meta?.issueNumber || 1;
+    const iss = magazineIssueLabel(issueMeta, 'No. ');
     const period = issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod);
     const headline = cleanText(page?.headline || issueMeta?.coverHeadline, 'Inside The Month In Poker');
     const { lead: coverLead, strap: coverStrap } = splitCoverLead(headline);
@@ -675,7 +676,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
                 </div>
                 <div className="spm-masthead__strip">
                     <b>Magazine</b>
-                    <span>{`Vol. ${vol} • No. ${iss}`}</span>
+                    <span>{`Vol. ${vol} • ${iss}`}</span>
                     <span>{period}</span>
                 </div>
             </div>
