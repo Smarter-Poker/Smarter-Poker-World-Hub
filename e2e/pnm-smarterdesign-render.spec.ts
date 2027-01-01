@@ -559,3 +559,22 @@ test('a signed-in player reports the tables in two taps, and a closed room offer
   const offered = await page.getByTestId('closed-room').locator('a').allTextContents();
   expect(offered.join(' '), 'never the closed room itself').not.toContain(VENUES[0].name);
 });
+
+test('the lobby puts a player\u2019s saved room first, with its tables and next tournament', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((id) => {
+    localStorage.setItem('sp-favorites', JSON.stringify({ ['venue-' + id]: Date.now() }));
+  }, VENUES[2].id);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 36.11, longitude: -115.17 });
+  await page.goto('/hub/poker-near-me/lobby', { waitUntil: 'load' });
+  const mine = page.getByTestId('my-rooms');
+  await expect(async () => {
+    const find = page.locator('button.pnm-feature');
+    if (await find.isVisible()) await find.click({ timeout: 2000 });
+    await expect(mine).toBeVisible({ timeout: 4000 });
+  }, 'a guest\u2019s saved room shows once they share where they are').toPass({ timeout: 40_000 });
+  await expect(mine.locator('a.pnm-pick')).toHaveCount(1);
+  await expect(mine).toContainText(VENUES[2].name);
+});

@@ -723,6 +723,15 @@ export default function PokerNearMeLobby() {
       followedSeries.forEach(id => { favMap[`series-${id}`] = true; });
     } catch (e) { console.warn('[App] Handled exception:', e); }
 
+    // A guest's saved rooms are on this device and nowhere else.
+    if (!userId) {
+      try {
+        for (const [key, at] of Object.entries(JSON.parse(localStorage.getItem('sp-favorites') || '{}'))) {
+          if (/^venue-\d+$/.test(key) && at) favMap[key] = true;
+        }
+      } catch { /* an unreadable list is an empty one */ }
+    }
+
     // 2. Fetch Venues from DB if logged in
     if (userId) {
       try {
