@@ -1236,7 +1236,7 @@ function publicRules(fetch) {
   const code = source.slice(source.indexOf('function formatStakesLine('),source.indexOf('export default function PublicHomeGamePage'));
   const context = vm.createContext({
     fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS, FREQUENCY_LABELS, daysLabel, homeGameFaqs,
-    DEFAULT_EVENT_IMAGE:'image',deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
+    DEFAULT_EVENT_IMAGE:'image',stateCodeToSlug:homeLocations.stateCodeToSlug,deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
   });
   vm.runInContext(code,context);
   return context;

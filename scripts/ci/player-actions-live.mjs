@@ -47,6 +47,11 @@ export async function clearNights(admin, player) {
   assert.ok(player);
   for (const table of ['pnm_game_votes', 'pnm_game_saves']) ok(await admin.from(table).delete().eq('user_id', player), table);
 }
+/** Runs started by hand spend this player's own photos for the day, and the next one would call a working page broken. */
+export async function clearPhotoCount(admin, player) {
+  assert.ok(player);
+  ok(await admin.from('rate_limit_buckets').delete().eq('bucket_key', `pnm-venue-photo:${player}`), 'rate_limit_buckets');
+}
 
 // One grey dot, a whole PNG.
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -273,6 +278,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await clearBetween(admin, first.id, second.id);
   await clearNights(admin, first.id);
   await removePlayerPhotos(admin, first.id);
+  await clearPhotoCount(admin, first.id);
   let report;
   try { report = await runSteps([...playerActions({ first, second }), ...invoiceChecks({ admin, outsider: first })]); } finally {
     await clearBetween(admin, first.id, second.id);

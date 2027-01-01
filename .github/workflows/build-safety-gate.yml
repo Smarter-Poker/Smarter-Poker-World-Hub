@@ -553,7 +553,7 @@ jobs:
           __tests__/home-game-host-tools.test.mjs
           __tests__/home-game-reputation.test.mjs
           __tests__/home-game-trust-for-players.test.mjs
-          __tests__/home-game-listing-is-truthful.law.test.mjs
+          __tests__/home-game-listing-is-truthful.law.test.mjs __tests__/no-link-to-a-town-with-no-home-game.law.test.mjs
           __tests__/home-game-verified-host.test.mjs
           __tests__/home-game-safety.test.mjs
           __tests__/home-game-seat-claim.test.mjs
@@ -2528,7 +2528,7 @@ jobs:
             env:
               PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
               TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-room-week-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs __tests__/pnm-tournament-reminders-postgres.test.mjs
 
           - name: Social Horse Real Name PostgreSQL 17 Contract
             env:
