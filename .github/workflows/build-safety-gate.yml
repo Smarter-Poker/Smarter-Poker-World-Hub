@@ -2890,7 +2890,10 @@ jobs:
         # / 6,200 MB RSS before merge (Vercel's Standard Build Machine OOM-kills
         # at 8,192 MB; tightened from 7,000 MB after 3x Dec 15 2026 warm-cache
         # OOM SIGKILLs when CI PSS reached 5,543 MB with a 5,424 MB client worker).
-        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 -- npm run build:vercel
+        # The compile phase has its own ceiling (2027-01-01): builds that kept
+        # the browser compiler's cache peaked at 5,212 to 5,543 MB there, and
+        # without it at 4,525 MB.
+        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 --max-compile-pss-mb 5200 -- npm run build:vercel
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL DEPLOY RETRY — Automatically re-triggers any Vercel deploy
