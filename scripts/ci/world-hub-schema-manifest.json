@@ -9908,8 +9908,11 @@
     "pnm_tournament_going": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "answered_at",
         "created_at",
+        "only_me",
         "tournament_id",
+        "unlisted_since",
         "user_id"
       ]
     },
@@ -9918,6 +9921,7 @@
       "columns": [
         "created_at",
         "tournament_id",
+        "unlisted_since",
         "user_id"
       ]
     },

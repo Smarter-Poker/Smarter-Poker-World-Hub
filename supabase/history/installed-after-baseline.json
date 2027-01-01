@@ -4027,6 +4027,12 @@
       "sha256": "3c9871cab51a8b7967b562a7cdc6fcede2c8f76385e83203cf87c1b333543125",
       "installedVersion": "20270101101650",
       "installedName": "a_room_says_tournaments_only_while_some_are_listed"
+    },
+    {
+      "path": "supabase/migrations/20270101160619_a_plan_can_be_hidden_answered_or_unlisted.sql",
+      "sha256": "9f38a40ac03d48282f2e4cbe78f1da6842237748aa41506606ce882915f62bcd",
+      "installedVersion": "20270101160619",
+      "installedName": "a_plan_can_be_hidden_answered_or_unlisted"
     }
   ]
 }
