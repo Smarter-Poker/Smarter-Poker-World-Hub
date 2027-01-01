@@ -190,9 +190,18 @@ export default async function handler(req, res) {
       if (tourney.venue_id) {
         const { data: vRow } = await sb
           .from('poker_venues')
-          .select('id, name, city, state, venue_type')
+          .select('id, name, city, state, venue_type, is_active, is_suppressed, retired_at, commander_enabled')
           .eq('id', tourney.venue_id)
           .maybeSingle();
+        if (
+          vRow &&
+          (vRow.is_active === false ||
+            vRow.is_suppressed === true ||
+            vRow.retired_at != null ||
+            vRow.commander_enabled === false)
+        ) {
+          return res.status(404).json({ success: false, error: 'Tournament not found' });
+        }
         venue = vRow;
       }
       const place = [venue?.name, venue?.city, venue?.state].filter(Boolean).join(', ');

@@ -433,6 +433,25 @@ function attentionStatusLabel(item) {
     return ATTENTION_STATUS_LABELS[item.status] || 'Not Yet Picked Up';
 }
 
+/**
+ * Formats the top blocker from a `db_activity_snapshot` array captured by
+ * `public.fn_ca_post_commit_lag_watch()`. Pure, never emits em dashes.
+ */
+export function formatTopDbBlocker(snapshot) {
+    const rows = Array.isArray(snapshot)
+        ? snapshot
+        : (Array.isArray(snapshot?.db_activity_snapshot) ? snapshot.db_activity_snapshot : []);
+    const top = rows.find((r) => r && typeof r === 'object' && (r.wait_event || r.query_prefix || r.state));
+    if (!top) return '';
+    const waitParts = [top.wait_event_type, top.wait_event].filter(Boolean).map((s) => String(s).trim());
+    const waitLabel = waitParts.length ? waitParts.join(':') : String(top.state || 'active').trim();
+    const ageNum = num(top.age_s);
+    const ageSuffix = ageNum !== null ? ` (${fmtNum(ageNum, 1)}s)` : '';
+    const rawQuery = String(top.query_prefix || '').replace(/\s+/g, ' ').trim();
+    const querySuffix = rawQuery ? `: ${cleanClip(rawQuery, 90)}` : '';
+    return `[Top blocker: ${waitLabel}${ageSuffix}${querySuffix}]`;
+}
+
 /** One line per alert type: durable repair and recovery evidence for its original records. */
 export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
@@ -456,7 +475,11 @@ export function alertFixLines(it) {
         const recurrenceNote = Number.isFinite(f.recurrence_count_7d) && f.recurrence_count_7d >= 3
             ? ` [Escalated: ${fmtInt(f.recurrence_count_7d)} unverified self-recoveries in 7d]`
             : '';
-        return `${f.alertname}: ${lines.join('; ')}${recurrenceNote}`;
+        const blockerSnap = f.db_activity_snapshot
+            || (f.alertname === 'fn_ca_post_commit_lag_watch' ? it?.detail?.db_activity_snapshot : null);
+        const blockerText = formatTopDbBlocker(blockerSnap);
+        const blockerNote = blockerText ? ` ${blockerText}` : '';
+        return `${f.alertname}: ${lines.join('; ')}${recurrenceNote}${blockerNote}`;
     });
 }
 

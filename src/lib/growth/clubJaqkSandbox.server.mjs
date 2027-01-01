@@ -258,8 +258,9 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
       await purgeSyntheticClubJaqkRowsFromHub(supabase, CLUB_JAQK_VENUE_ID);
     }
 
-    // 1. Read existing tables, games, dealers, rotations, waitlist, and tournaments in parallel
+    // 1. Read venue sandbox flag plus existing tables, games, dealers, rotations, waitlist, and tournaments in parallel
     const [
+      venueRes,
       tablesRes,
       gamesRes,
       dealersRes,
@@ -267,6 +268,13 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
       waitlistRes,
       tournamentsRes,
     ] = await Promise.all([
+      Promise.resolve(
+        supabase
+          .from('poker_venues')
+          .select('id, is_sandbox')
+          .eq('id', CLUB_JAQK_VENUE_ID)
+          .maybeSingle()
+      ).catch(() => ({ data: null, error: null })),
       Promise.resolve(
         supabase
           .from('commander_tables')
@@ -323,6 +331,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
       ).catch(() => ({ data: [], error: null })),
     ]);
 
+    const venueIsSandbox = Boolean(venueRes?.data?.is_sandbox === true);
     let tables = safeArray(tablesRes?.data, tablesRes?.error);
     let runningGames = safeArray(gamesRes?.data, gamesRes?.error).filter((g) => g.status === 'running');
     let dealers = safeArray(dealersRes?.data, dealersRes?.error);
@@ -371,7 +380,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
               status: 'in_use',
               game_type: spec.gameType,
               stakes: spec.stakes,
-              is_sandbox: true,
+              is_sandbox: venueIsSandbox,
             }))
           )
           .select('id, table_number, table_name, status, current_game_id, game_type, stakes, max_seats')
@@ -472,7 +481,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
                 certified_games: d.games,
                 is_active: true,
                 current_status: 'dealing',
-                is_sandbox: true,
+                is_sandbox: venueIsSandbox,
               }))
             )
             .select('id, name, employee_id, skill_level, certified_games, is_active')
@@ -713,7 +722,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
             average_stack: Math.floor((entries * startChips) / playersRem),
             blind_structure: DEMO_BLIND_STRUCTURE,
             payout_structure: DEMO_PAYOUT_STRUCTURE,
-            broadcast_to_smarter: true,
+            broadcast_to_smarter: false,
             updated_at: nowIso,
           })
           .select('id, current_level')
@@ -753,7 +762,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
             average_stack: 25000,
             blind_structure: DEMO_BLIND_STRUCTURE,
             payout_structure: DEMO_PAYOUT_STRUCTURE,
-            broadcast_to_smarter: true,
+            broadcast_to_smarter: false,
             updated_at: nowIso,
           })
           .select('id')
@@ -796,7 +805,7 @@ export async function runClubJaqk24x7FloorHeartbeatFromHub(
             average_stack: 0,
             blind_structure: DEMO_BLIND_STRUCTURE,
             payout_structure: DEMO_PAYOUT_STRUCTURE,
-            broadcast_to_smarter: true,
+            broadcast_to_smarter: false,
             updated_at: nowIso,
           })
           .select('id')
