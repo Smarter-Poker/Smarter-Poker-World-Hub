@@ -4,6 +4,7 @@ import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
 import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
+import { NearbyPokerNights } from '../NearestRooms';
 import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
@@ -195,6 +196,7 @@ export default function LobbyOverlay({
             Expand Search To {expandTo} Mi
           </button>}
         {(roomsError || status === 'error') && <button type="button" onClick={onRetry}>Retry Listings</button>}
+        <NearbyPokerNights center={center} radius={radius}/>
         <h2>Closest Venues <a href="/hub/poker-near-me/map" data-tutorial="map"><DiscoveryArt index={5}/> Map</a></h2>
         {venues.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={venueLink(room)}>
           <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>

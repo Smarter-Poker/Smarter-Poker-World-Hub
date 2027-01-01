@@ -47,6 +47,48 @@ export function usPhone(value) {
 const clock = (time) => `${Number(time.slice(0, 2)) % 12 || 12}${time.slice(2)} ${time < '12' ? 'AM' : 'PM'}`;
 const bareName = (name) => name.replace(/\s*\([^()]*\)/g, '').trim();
 const letters = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+// The logos of organizers whose public nights we list, saved from each organizer's own
+// website or its league page on Bar Poker Open and looked at one by one (2027-01-01). They
+// are one picture, public/images/home-games/organizer-logos.webp, five to a row in this
+// order, because the site's upload is near its file limit. Add a name and a cell together.
+//
+// Left out on purpose: the emblems of the American Legion and the VFW, whose use without
+// permission federal law restricts, the Elks emblem, and city and county seals. A listing
+// with no logo simply has none.
+export const ORGANIZER_LOGOS = Object.freeze([
+  'brainerdlakesareapokerleague',
+  'clancysirishsportspub',
+  'deepstackspokerleague',
+  'downtothefeltamateurpokerleague', // down-to-the-felt
+  'downersgroveparkdistrict',
+  'easternpokertour',
+  'freepokernetwork',
+  'grinderspokertour',
+  'thehistoriclobotheater', // historic-lobo-theater
+  'kbkingspoker', // kb-kings-poker-company
+  'kirbysbeerstore',
+  'kontenderspokerusa',
+  'newyorkfreepoker',
+  'nolimitnewyork',
+  'nolimitpubpokertour',
+  'ontiltpokerutah',
+  'overthetoppokerleague',
+  'pikespeakpoker',
+  'riverchasers',
+  'rocknrollpokerleague',
+  'rockymountainpokervenues',
+  'silverton50center', // silverton-senior-center
+  'str8luckpokerleague',
+  'sunshinepokerleague',
+  'wickhamparkseniorcenter',
+]);
+
+/** Which cell of the picture holds the organizer's logo, or null. "(RnR)" and the like are not part of a name. */
+export function organizerLogo(organizer) {
+  const cell = ORGANIZER_LOGOS.indexOf(letters(bareName(String(organizer || ''))));
+  return cell < 0 ? null : cell;
+}
+
 /** "League At Bar", or one name when a lodge or center hosts its own game. */
 function hostLabel(organizer, venue) {
   const host = bareName(organizer) || organizer;

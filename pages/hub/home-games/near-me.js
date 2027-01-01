@@ -3,6 +3,7 @@ import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOri
 import { discoverPages, coarsePoint } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 import { readReturnedRequest } from '../../../src/lib/home-games/localInterest.mjs';
 import LookingForGame from '../../../src/components/home-games/LookingForGame';
+import ImportedHomeGames from '../../../src/components/home-games/ImportedHomeGames';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
 // ═══════════════════════════════════════════════════════════════════════
@@ -838,6 +839,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </div>
         )}
+        <div style={{ maxWidth: 980, margin: '24px auto', padding: '0 12px' }}>
+          <ImportedHomeGames near={coords} startOpen />
+        </div>
         {/* Where public home games exist today. Server rendered (see
             getServerSideProps): each link is a real city directory page. */}
         {publicCities.length > 0 && (

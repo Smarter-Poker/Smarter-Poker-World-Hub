@@ -2,9 +2,10 @@
 // exposes a private host (2027-01-01).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, LEAGUE_OFFICES, publicGameFigures, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { foundGame, addFoundGame, LEAGUE_OFFICES, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
 import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
+import { milesToTown } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
@@ -152,11 +153,14 @@ test('a page is read again after two weeks: what it still advertises stays, the 
   assert.deepEqual(two.tables.pnm_game_sources.map((row) => row.last_run === old), [false, true]);
 });
 
-test('players see the published phone and page, never the email', async () => {
+test('players see the published phone and page, and an email only where an organization has no phone', async () => {
   const row = { id: ACTOR, name: 'x', pnm_game_sources: { enabled: true }, pnm_game_contacts: { organizer: 'League', kind: 'bar', phone: '+17085550142', contact_url: 'https://league.example/', email: 'info@league.example' } };
-  const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : (key === 'select' && assert.doesNotMatch(args[0], /email/), db)) });
+  const db = new Proxy({}, { get: (_, key) => (...args) => (key === 'range' ? { data: [row] } : db) });
   const { listings } = await publicImports(db, { limit: 20, offset: 0 });
   assert.deepEqual(listings[0].contact, { organizer: 'League', kind: 'bar', phone: '+17085550142', url: 'https://league.example/' });
+  const shown = async (over) => { Object.assign(row.pnm_game_contacts, over); return (await publicImports(db, { limit: 20, offset: 0 })).listings[0].contact.email; };
+  assert.equal(await shown({ phone: null }), 'info@league.example');
+  assert.equal(await shown({ kind: 'home_group' }), undefined, 'a private host is never given out');
   const asked = [];
   const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [] } : log; } });
   await publicImports(log, publicFilters({ state: 'IL', day: 'Friday' }));
@@ -165,6 +169,49 @@ test('players see the published phone and page, never the email', async () => {
   assert.equal(publicFilters({ day: 'Fri%' }), null);
   const card = read('src/components/home-games/ImportedHomeGames.jsx');
   assert.match(card, /rel="noopener noreferrer nofollow"/); assert.match(card, /'tel:' \+ contact\.phone/);
+});
+
+test('the directory lists the games a player can reach, unless all of them are asked for', async () => {
+  const ask = async (query) => { const asked = []; const log = new Proxy({}, { get: (_, key) => (...args) => { asked.push([key, ...args]); return key === 'range' ? { data: [], count: 459 } : log; } });
+    const answer = await publicImports(log, publicFilters(query)); return { asked, answer }; };
+  const usual = await ask({});
+  assert.equal(usual.answer.total, 459);
+  assert.match(usual.asked.find(([k]) => k === 'select')[1], /pnm_game_contacts!inner\(/);
+  assert.deepEqual(usual.asked.find(([k]) => k === 'or'), ['or', 'phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' }]);
+  for (const query of [{ all: '1' }, { id: ACTOR }]) assert.ok(!(await ask(query)).asked.some(([k]) => k === 'or'), 'a direct link opens any listing');
+  for (const bad of [{ all: 'x' }, { lat: '41.8' }, { radius: '50' }, { lat: '91', lng: '0' }, { lat: '41.8', lng: '-87.6', radius: '9999' }, { lat: '41.8', lng: 'x' }]) assert.equal(publicFilters(bad), null, JSON.stringify(bad));
+});
+
+test('with a place to measure from, the nearest town comes first and nothing outside the radius is shown', async () => {
+  const at = (city, state, organizer = 'Free Poker Network') => ({ id: city, name: city, city, state, pnm_game_contacts: { organizer, kind: 'bar', phone: '+17085550142', contact_url: 'https://x.example/' } });
+  const rows = [at('Springfield', 'VA'), at('Joliet', 'IL'), at('Nowhere', 'IL'), at('Oak Lawn', 'IL')];
+  const states = []; const db = new Proxy({}, { get: (_, key) => (...args) => { if (key === 'in') states.push(args[1]); return key === 'range' ? { data: rows } : db; } });
+  const near = (more) => publicImports(db, publicFilters({ lat: '41.88', lng: '-87.63', ...more }));
+  const every = await near({});
+  assert.deepEqual(every.listings.map((g) => g.id), ['Oak Lawn', 'Joliet', 'Springfield', 'Nowhere'], 'a town we cannot place is last, not lost');
+  const close = await near({ radius: '50', limit: '1' });
+  assert.deepEqual([close.listings[0].id, close.total, close.hasMore], ['Oak Lawn', 2, true]);
+  assert.ok(close.listings[0].miles > 5 && close.listings[0].miles < 20 && Number.isInteger(close.listings[0].miles));
+  assert.ok(states[0].includes('IL') && states[0].includes('IN') && !states[0].includes('TX'));
+});
+
+test('every listed town can be placed, and a town is matched by its whole name', () => {
+  const chicago = { lat: 41.88, lng: -87.63 };
+  for (const { c, st } of JSON.parse(read('docs/home-games/public-games-2027-01-01.json'))) assert.notEqual(milesToTown(chicago, c, st), null, c + ', ' + st);
+  assert.ok(milesToTown(chicago, 'Sheridan', 'IL') > 45, 'Sheridan is not Fort Sheridan');
+  assert.ok(milesToTown({ lat: 33.75, lng: -84.39 }, 'Milton', 'GA') < 35, 'Milton is not Hamilton');
+  assert.equal(milesToTown(chicago, 'constructor', 'IL'), null);
+});
+
+test('an organizer with a logo shows it, from a file on this site', () => {
+  const organizers = new Set(JSON.parse(read('docs/home-games/public-games-2027-01-01.json')).map((row) => row.o));
+  const shown = new Set([...organizers].map(organizerLogo).filter((cell) => cell !== null));
+  assert.equal(shown.size, ORGANIZER_LOGOS.length, 'every saved logo belongs to a listed organizer');
+  assert.equal(ORGANIZER_LOGOS.length, 25, 'the picture holds five rows of five: a new name needs a new cell');
+  assert.ok(existsSync(new URL('../public/images/home-games/organizer-logos.webp', import.meta.url)));
+  assert.equal(organizerLogo('Free Poker Network'), 6);
+  assert.equal(organizerLogo('Rock N Roll (RnR) Poker League'), organizerLogo('Rock N Roll Poker League'));
+  for (const name of ['American Legion Post 21', 'Wheeler-Young VFW Post 201', 'constructor', null]) assert.equal(organizerLogo(name), null);
 });
 
 test('a player with a question or a complaint, a topic page and a site without poker are not home game hosts', () => {

@@ -1003,7 +1003,7 @@ export default function HomeGamesPage() {
                                 onClear={clearMatches}
                                 onSave={userId ? showSearchAlerts : null}
                             />
-                            <ImportedHomeGames defaultState={filters.selectedState} startOpen />
+                            <ImportedHomeGames defaultState={filters.selectedState} near={userLocation} startOpen />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}
