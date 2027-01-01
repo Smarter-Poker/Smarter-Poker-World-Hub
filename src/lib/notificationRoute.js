@@ -128,6 +128,13 @@ export function resolveNotificationRoute(n) {
                 return `${normalizedExplicit}&message=${seg(msgId)}`;
             }
         }
+        // A Club Arena club lives at /clubs/<id>. The weekly rakeback notice and the promo heater
+        // alert were stored with /club/<id>, which is a card room's page here and answers a club's
+        // id with "Venue Not Found". data.club_id tells the two apart.
+        const club = /^(\/hub\/club-arena)?\/club\/([^/?#]+)/.exec(normalizedExplicit);
+        if (club && (club[1] || club[2] === pick(d, 'club_id', 'clubId'))) {
+            return normalizedExplicit.replace(/^(?:\/hub\/club-arena)?\/club\//, `${CA}/clubs/`);
+        }
         return explicit;
     }
 
