@@ -16,6 +16,7 @@
  * never two. 9 AM to 8 PM Central, and every unsubscribe is kept by the gate.
  */
 import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
+import { DECEMBER_SIGNUP_FROM, DECEMBER_SIGNUP_TO } from '../decemberSignupChips.mjs';
 import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 import { PRESENCE_WINDOW_MS } from '../presenceHeartbeat.mjs';
 import { WELCOME_BACK_FROM } from '../welcomeBack/run.mjs';
@@ -26,9 +27,9 @@ const SITE = 'https://smarter.poker';
 const SUPPORT_LINE = '708-886-3172';
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-/** The free 25 window (smarter_private.is_december_free_signup). */
-export const FREE_CHIPS_FROM = '2026-12-23T06:00:00Z';
-export const FREE_CHIPS_UNTIL = '2027-03-01T06:00:00Z';
+/** The free 25 window, from the one file that holds it. */
+export const FREE_CHIPS_FROM = new Date(DECEMBER_SIGNUP_FROM).toISOString();
+export const FREE_CHIPS_UNTIL = new Date(DECEMBER_SIGNUP_TO).toISOString();
 /** A Facebook signup holding a reserved 25 counts from here, as in the bell notice. */
 const FACEBOOK_FROM = '2026-12-19T06:00:00Z';
 /** Facebook hears with its bell notice; anybody else is given a day to finish alone. */
