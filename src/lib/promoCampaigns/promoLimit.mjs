@@ -17,6 +17,7 @@
  * A message whose key is not listed below is not sent and is reported, so a new
  * sender has to be classified before it can reach a player.
  */
+import { TRACKED_STAGES } from './noticeVisits.mjs';
 import { completeMarketingEmail } from '../email/marketingFooter.mjs';
 import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs';
 
@@ -57,6 +58,11 @@ export const MESSAGE_RULES = Object.freeze([
     [/^vip-signup-20m:/, 'timed', 'vip_signup_20m'],
     // What a Facebook signup must verify before the free 25 chips (verifyForChips.mjs).
     [/^verify-for-chips:/, 'timed', 'verify_for_chips'],
+    // "Your 25 Free Chips Are Waiting", by email, and its later reminder (chipsWaitingEmail.mjs).
+    [/^chips-waiting:/, 'timed', 'chips_waiting'],
+    [/^chips-waiting-again:/, 'timed', 'chips_waiting_again'],
+    // The one later reminder of the $1 VIP offer (vipSignupNudge.mjs).
+    [/^vip-followup-5d:/, 'timed', 'vip_followup_5d'],
     [/^join-club:/, 'promo', 'join_club'],
     [/^page-setup:/, 'promo', 'page_setup'],
     [/^referral-verification:/, 'free'],
@@ -83,6 +89,17 @@ export function classifyMessage(key) {
     }
     return null;
 }
+
+/** The notice's own short code, or null: an unreadable code costs the count, never the message. */
+async function noticeCode(sb, id) {
+    try {
+        const { data } = await sb.from('low_chip_notices').select('code').eq('id', id).limit(1);
+        return /^[0-9a-f]{12}$/.test(data?.[0]?.code || '') ? data[0].code : null;
+    } catch { return null; }
+}
+
+/** Did this notify() answer reach a phone, and not only the bell? */
+export const rangPhone = (bell) => Number(bell?.push?.accepted) > 0 || bell?.push?.sent === true;
 
 const HELD = Object.freeze({ ok: false, held: true, error: 'held: one promotional message a day' });
 const NIGHT = Object.freeze({ ok: false, held: true, error: 'held: promotions go out from 9 AM to 8 PM Central' });
@@ -132,8 +149,9 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
         if (!claim?.ok && !(refused && rule.kind === 'owner')) return hold(HELD);
 
         summary.allowed += 1;
+        const code = claim?.id && TRACKED_STAGES.includes(rule.stage) ? await noticeCode(sb, claim.id) : null;
         let result;
-        try { result = await send(player); } catch (e) { result = { ok: false, error: String(e?.message || e) }; }
+        try { result = await send(player, code); } catch (e) { result = { ok: false, error: String(e?.message || e) }; }
         if (claim?.id) {
             const { error: lost } = await sb.rpc('fn_promo_message_finish', {
                 p_id: claim.id, p_channel: channel, p_result: result?.ok ? 'sent' : `failed: ${String(result?.error || result?.refused || 'refused').slice(0, 160)}`,
@@ -146,14 +164,23 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
     const isPromo = (key) => classifyMessage(key)?.kind !== 'free';
     return {
         summary,
-        sendEmail: ({ messageKey, userId, ...mail }) => {
+        /** `compose(code)` writes a tracked email once its notice has a code to put in the link. */
+        sendEmail: ({ messageKey, userId, compose, ...mail }) => {
             const key = messageKey || mail.idempotencyKey;
             const email = Array.isArray(mail.to) ? mail.to[0] : mail.to;
-            return through(key, 'email', { userId, email }, (player) => sendEmail(isPromo(key) ? completeMarketingEmail(mail, player) : mail));
+            return through(key, 'email', { userId, email }, (player, code) => {
+                const whole = compose ? { ...mail, ...compose(code) } : mail;
+                return sendEmail(isPromo(key) ? completeMarketingEmail(whole, player) : whole);
+            });
         },
         sendSms: (body, { messageKey, userId, ...to } = {}) => through(messageKey, 'sms', { userId, phone: to.to }, () => sendSms(isPromo(messageKey) ? ensureSmsStopFooter(body) : body, to)),
         notify: (client, { messageKey, ...args }) => through(messageKey || `push:${args.type}`, 'push', { userId: args.userId }, () => notify(client, args)),
-        /** For a sender that writes its own bell row: `send` runs only when allowed and answers { ok }. */
+        /**
+         * For a sender that writes its own bell row: `send` runs only when allowed and answers { ok }.
+         * The receipt says push: "sent" when the bell was written. It is NOT proof a phone rang:
+         * most players have no phone alerts on (2026-12-31: 29 "sent", 0 phones). Count phones with
+         * notify()'s own answer (rangPhone below), and give an email to whoever it did not reach.
+         */
         push: (messageKey, userId, send, { email } = {}) => through(messageKey, 'push', { userId, email }, send),
     };
 }

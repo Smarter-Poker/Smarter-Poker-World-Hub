@@ -88,6 +88,7 @@ import {
   getAccessToken,
   getAuthUser,
   getFreshAccessToken,
+  authedFetch,
 } from '../../src/lib/authUtils';
 import { acquireScrollLock } from '../../src/lib/scrollLock';
 import { useAvatar } from '../../src/contexts/AvatarContext';
@@ -1027,6 +1028,13 @@ export default function DiamondStorePage({
     if (!vipEntryFromUrl) return;
     try { window.sessionStorage.setItem('sp-vip-entry', vipEntryFromUrl); } catch (_) { /* private mode */ }
   }, [vipEntryFromUrl]);
+  // Which of the nudge's message, email and phone alert brought this player (once a channel, on the receipt).
+  const nudgeVia = /^vip_nudge_(message|email|push)$/.exec(vipEntryFromUrl || '')?.[1] || null;
+  useEffect(() => {
+    if (!nudgeVia || !user?.id) return;
+    authedFetch('/api/notifications/notice-visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ via: nudgeVia }) })
+      .catch(() => { /* counting a visit never gets in the player's way */ });
+  }, [nudgeVia, user?.id]);
   useEffect(() => {
     if (
       vipEmailVerifyRequired &&
