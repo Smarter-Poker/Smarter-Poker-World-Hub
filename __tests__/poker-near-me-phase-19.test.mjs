@@ -143,7 +143,7 @@ test('legacy none mode cannot erase modeled zero-table evidence', () => {
   const modeled = findLiveCashGameEntry({ bravo_slug: 'quiet-modeled-room' }, index);
   assert.equal(modeled.data_mode, 'estimated');
   assert.equal(modeled.live_count_known, true);
-  assert.equal(cashGameCountLabel(modeled), 'Approx. 0 Tables');
+  assert.equal(cashGameCountLabel(modeled), 'Usually None At This Hour');
 });
 
 test('all card and popup consumers use the shared cash game adapter', async () => {
