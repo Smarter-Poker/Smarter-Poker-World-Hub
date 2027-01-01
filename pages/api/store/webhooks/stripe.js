@@ -18,6 +18,9 @@ import {
     resolveStripeSubscriptionVipTier,
 } from '../../../../src/lib/store/vipPurchaseGuards.mjs';
 import {
+    inspectIncompleteVipSubscription,
+} from '../../../../src/lib/store/vipIncompleteSubscriptionRecovery.mjs';
+import {
     recordVipCancellation,
     buildVipFirstRenewalReminderNotice,
     buildVipIntroConfirmationNotice,
@@ -1045,6 +1048,70 @@ async function handleCheckoutExpired(session, eventType = 'checkout.session.expi
             patch: { status: 'failed' },
             label: 'Lifetime VIP',
         });
+    }
+
+    if (
+        !String(metadata.venue_id || '').trim() &&
+        (metadata.type === 'subscription' || session?.mode === 'subscription')
+    ) {
+        if (session?.id && session?.payment_status !== 'paid') {
+            const { error: claimReleaseError } = await getSupabase()
+                .from('vip_subscription_checkout_claims')
+                .delete()
+                .eq('session_id', session.id)
+                .in('state', ['open', 'initializing']);
+            if (claimReleaseError) {
+                console.warn(
+                    '[stripe-webhook] expired VIP subscription claim cleanup failed:',
+                    claimReleaseError.message
+                );
+                throw claimReleaseError;
+            }
+        }
+
+        const expiredSubscriptionId =
+            session?.payment_status !== 'paid' ? stripeObjectId(session?.subscription) : null;
+        if (expiredSubscriptionId) {
+            let expiredSub = null;
+            try {
+                expiredSub = await stripe.subscriptions.retrieve(expiredSubscriptionId, {
+                    expand: ['items.data.price'],
+                });
+            } catch (subErr) {
+                if (
+                    subErr?.code !== 'resource_missing' &&
+                    subErr?.raw?.code !== 'resource_missing' &&
+                    !(subErr?.type === 'StripeInvalidRequestError' && Number(subErr?.statusCode) === 404)
+                ) {
+                    throw subErr;
+                }
+            }
+
+            if (expiredSub?.status === 'incomplete') {
+                const authority = classifyStripeSubscriptionForVip(expiredSub, {
+                    knownVipPriceIds: Object.keys(configuredVipPrices()),
+                });
+                if (
+                    authority === STRIPE_VIP_AUTHORITY.VIP ||
+                    (authority !== STRIPE_VIP_AUTHORITY.COMMANDER && metadata.type === 'subscription')
+                ) {
+                    const inspection = await inspectIncompleteVipSubscription({
+                        stripe,
+                        subscription: expiredSub,
+                        openSessionSubscriptionIds: new Set(),
+                        autoCancel: true,
+                    });
+                    if (inspection.action === 'unknown') {
+                        throw (
+                            inspection.error ||
+                            new Error(
+                                `Could not verify incomplete VIP subscription ${expiredSubscriptionId} for expired session ${session?.id || 'unknown'}`
+                            )
+                        );
+                    }
+                }
+            }
+        }
     }
 }
 

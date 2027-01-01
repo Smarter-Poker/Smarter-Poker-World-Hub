@@ -9,7 +9,7 @@
  */
 const SITE = 'https://smarter.poker';
 const ART = `${SITE}/images/email/`;
-export const VIP_OFFER_URL = `${SITE}/hub/vip-membership/monthly?entry=vip_nudge_message`;
+export const VIP_OFFER_URL = `${SITE}/hub/vip-membership/monthly?entry=vip_nudge_message&next=%2Fhub%2Fmessenger`;
 
 /** The message the nudge sent (src/lib/promoCampaigns/vipSignupNudge.mjs, VIP_NUDGE_STAGE). */
 export function isVipOfferMessage(message) {
