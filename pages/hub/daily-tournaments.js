@@ -1,4 +1,5 @@
 import { offlineStateSchedule, calendarDay, calendarStart, calendarStatus, planEventKey, privateCalendarEntry, tournamentSelectionQuery } from '../../src/lib/poker-near-me/calendarSchedule.mjs';
+import { scheduleCountLine } from '../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
@@ -860,7 +861,7 @@ export default function DailyTournaments() {
     // Server HTML and the first paint have no schedule yet: say it is loading
     // instead of publishing "0 Tournaments" to crawlers and first paint.
     const scheduleCountLabel = swrData
-        ? `${stats.total || 0} Tournaments At ${swrData.totalVenues ?? stats.venueCount ?? 0} Venues`
+        ? scheduleCountLine(stats.total, swrData.totalVenues ?? stats.venueCount, userLocation && distanceFilter !== 'all' ? distanceFilter : null)
         : error ? 'Schedules Unavailable' : 'Loading Tournament Schedules';
     const scheduleMeta = swrData?.meta || null;
     const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);

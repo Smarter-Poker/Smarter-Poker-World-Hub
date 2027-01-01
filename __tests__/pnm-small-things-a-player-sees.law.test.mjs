@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { dismissReward, rewardDismissed } from '../src/lib/rewards/passportMember.mjs';
-import { groupVenueDailyTournamentRows, plainTournamentName } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { groupVenueDailyTournamentRows, plainTournamentName, scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { trackPnmAttribution } from '../src/lib/poker-near-me/attribution.js';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -99,4 +99,11 @@ test('our own tests are not counted as players', () => {
     as(false); assert.equal(trackPnmAttribution('page_view', { surface: 'map' }), true);
     assert.equal(sent.length, 1);
   } finally { delete globalThis.window; if (before) Object.defineProperty(globalThis, 'navigator', before); }
+});
+
+test('a schedule count cut by distance says so, and one is not many', () => {
+  assert.equal(scheduleCountLine(1, 1, '50'), '1 Tournament At 1 Venue Within 50 Mi');
+  assert.equal(scheduleCountLine(287, 185), '287 Tournaments At 185 Venues');
+  assert.equal(scheduleCountLine(undefined, undefined), '0 Tournaments At 0 Venues');
+  assert.match(read('pages/hub/daily-tournaments.js'), /scheduleCountLine\(stats\.total, .*distanceFilter !== 'all' \? distanceFilter : null\)/);
 });

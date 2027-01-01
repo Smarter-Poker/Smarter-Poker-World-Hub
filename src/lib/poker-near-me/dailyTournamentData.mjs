@@ -820,3 +820,9 @@ export function sanitizePublicTournamentRow(row) {
   if (structureSpeed !== null) publicRow.structure_speed = structureSpeed;
   return publicRow;
 }
+
+/** "1 Tournament At 1 Venue Within 50 Mi": a count cut by distance says so. */
+export function scheduleCountLine(tournaments, venues, miles = null) {
+  const some = (count, word) => `${Number(count) || 0} ${word}${Number(count) === 1 ? '' : 's'}`;
+  return `${some(tournaments, 'Tournament')} At ${some(venues, 'Venue')}${miles ? ` Within ${miles} Mi` : ''}`;
+}
