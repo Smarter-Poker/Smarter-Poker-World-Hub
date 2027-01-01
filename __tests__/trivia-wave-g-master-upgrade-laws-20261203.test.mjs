@@ -113,7 +113,7 @@ test('WAVE G LAW 2: 32 SEO quizzes (160 balanced questions), embed widget, and R
 test('WAVE G LAW 3: Daily Wordle share grid, real Friend Ghost replay, and Nightly Finalist Recap OG contract', () => {
     const validUuid = '11111111-2222-4333-8444-555555555555';
     const grid = buildDailyEmojiGrid({ grid: 'CCWCS' });
-    assert.equal(grid.emojiRow, '🟩🟩🟥🟩⬜');
+    assert.equal(grid.emojiRow, '🟦🟦🟥🟦⬜');
 
     const block = buildDailyWordleShareBlock({
         correctCount: 8,

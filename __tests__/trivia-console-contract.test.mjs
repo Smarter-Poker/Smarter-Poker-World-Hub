@@ -188,17 +188,18 @@ test('dynamic copy is fitted on both axes and the fit is verified, not guessed',
 });
 
 const APPROVED = new Set([
-    '#e4e7ec', '#f4f7fb', '#45adff', '#c8ffd2', '#35d95a', '#ff5b6e', '#f02849', '#ffd700', '#9aa5b3',
+    '#e4e7ec', '#f4f7fb', '#45adff', '#dbe8ff', '#5b9dff', '#ff5b6e', '#f02849', '#ffd700', '#9aa5b3',
     '#000', '#000000', '#050607', '#6d747c', '#1877f2',
     // #SMARTERDESIGN canonical tokens (styles/smarterdesign.css)
     '#040d18', '#0a1829', '#f2f7ff', '#bdd0e2', '#86daff', '#445e77', '#9ee3ff', '#9ab0c7',
-    '#4ade80', '#22c55e', '#ef4444', '#1981ec', '#243951', '#020914', '#0e2236', '#0c4ea9',
+    '#3b82f6', '#ef4444', '#1981ec', '#243951', '#020914', '#0e2236', '#0c4ea9',
     '#fff', '#ffffff', '#f1f7ff',
+    '#4ade80', // the club suit of the four-colour deck, and nothing else
 ]);
 const APPROVED_RGB = new Set([
-    '228 231 236', '244 247 251', '69 173 255', '200 255 210', '53 217 90', '255 91 110', '240 40 73', '255 215 0', '154 165 179', '0 0 0', '5 6 7', '109 116 124', '24 119 242', '255 255 255',
+    '228 231 236', '244 247 251', '69 173 255', '219 232 255', '91 157 255', '255 91 110', '240 40 73', '255 215 0', '154 165 179', '0 0 0', '5 6 7', '109 116 124', '24 119 242', '255 255 255',
     // #SMARTERDESIGN canonical RGB triples
-    '4 13 24', '10 24 41', '242 247 255', '189 208 226', '134 218 255', '68 94 119', '158 227 255', '74 222 128', '34 197 94', '239 68 68', '25 129 236',
+    '4 13 24', '10 24 41', '242 247 255', '189 208 226', '134 218 255', '68 94 119', '158 227 255', '59 130 246', '239 68 68', '25 129 236',
 ]);
 
 // The November 27 approved gallery has its own chrome and cobalt palette.

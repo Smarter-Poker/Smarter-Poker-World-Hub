@@ -140,10 +140,10 @@ test('governed admin status text is readable and route metadata cannot weaken no
   const push = read('pages/admin/push-health.js');
 
   assert.doesNotMatch(governedSources, /fontSize:\s*(?:9|10|11)(?:\D|$)/);
-  assert.match(auth, /color = '#166534'/);
+  assert.match(auth, /color = '#075985'/);
   assert.match(auth, /color = '#713f12'/);
   assert.match(auth, /color = '#991b1b'/);
-  assert.match(signup, /ok: '#166534'/);
+  assert.match(signup, /ok: '#1d4ed8'/);
   assert.match(signup, /failed: '#991b1b'/);
   assert.doesNotMatch(push, /name="robots"/);
 });
