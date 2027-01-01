@@ -9,13 +9,15 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 
-const tests = fs.readdirSync('__tests__').filter((file) => file.endsWith('.test.mjs') && !/postgres|^_/.test(file));
+const tests = fs.readdirSync('__tests__').filter((file) => file.endsWith('.test.mjs') && !/postgres|^_/.test(file)
+  // Starts test runs of its own, and one holds itself to a clock: neither is fair in a crowd.
+  && !/a-simple-change-runs-the-tests-it-can-break|check-vercelignore-parity-batch/.test(file));
 const text = Object.fromEntries(tests.map((file) => [file, fs.readFileSync(`__tests__/${file}`, 'utf8')]));
 const ours = /poker-near-me|hub\/venues|daily-tournaments|live-tables|critical-pager|supabase\/migrations|guestOffers|businessHubGuide|package\.json|search-telemetry|venue_checkins/;
 const files = tests.filter((file) => /pnm|near-me/.test(file) || ours.test(text[file])).map((file) => `__tests__/${file}`);
 const gate = fs.readFileSync('.github/workflows/build-safety-gate.yml', 'utf8');
 // These need CI's own secrets or event, and say so; they are not skipped in CI.
-const remote = /message-rpc-readiness|sensitive-paths-reviewed|react-hooks-rules/;
+const remote = /message-rpc-readiness|sensitive-paths-reviewed|react-hooks-rules|migrations-applied/;
 const checks = [...new Set(gate.match(/node scripts\/ci\/check-[a-z0-9-]+\.mjs/g) || [])].filter((line) => !remote.test(line)).map((line) => line.split(' '));
 const shards = Array.from({ length: 4 }, (_, n) => files.filter((_file, index) => index % 4 === n));
 const jobs = [
@@ -25,7 +27,7 @@ const jobs = [
 
 const failed = [];
 const run = (job) => new Promise((done) => {
-  const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(job[0], job.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: fs.realpathSync(os.tmpdir()) } });
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
