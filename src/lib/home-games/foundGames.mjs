@@ -25,7 +25,6 @@ export const LEAGUE_OFFICES = Object.freeze({
   freepokernetwork: { phone: '+17012939400', email: null, page: 'https://freepokernetwork.com/contact' },
   easternpokertour: { phone: '+14012430544', email: null, page: 'https://www.easternpokertour.com/_p/contact/default/' },
   prestigepokerleague: { phone: '+19138150060', email: null, page: 'https://prestigepoker.ning.com/' },
-  riverratrounders: { phone: '+19015966899', email: null, page: 'https://www.riverratrounders.com/info/contact' },
   elitecardplayers: { phone: '+16239805508', email: null, page: 'https://elitecardplayers.com/' },
   rocknrollpokerleague: { phone: '+17327688007', email: 'info@rnrpokerleague.com', page: 'https://rnrpokerleague.com/contactus' },
 });
@@ -203,11 +202,17 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
   if (lookup) throw lookup;
   if (twin) return { error: 'This Game Is Already Listed Or Was Taken Down' };
   // Two pages may print one bar under neighboring towns. A chain's second bar needs its own name.
-  const { data: others, error: unread } = await db.from('pnm_game_imports').select('id,name,city').eq('state', made.listing.state)
+  const { data: others, error: unread } = await db.from('pnm_game_imports').select('id,name,city,status,pnm_game_contacts(phone,address)').eq('state', made.listing.state)
     .in('status', ['published', 'review', 'suppressed']).limit(1000);
   if (unread) throw unread;
   const same = others.find((row) => sameWords(row.name, made.listing.name) && !(milesBetweenTowns(made.listing.state, row.city, made.listing.city) > NEIGHBORS));
   if (same) return { error: `This Night Is Already Listed In ${same.city}. If It Is A Second Location, Put Its Neighborhood In The Venue Name` };
+  // A host and a league may each print one bar's night. One bar cannot run two games at one hour.
+  const [night, start, own] = [dayIn(made.listing.name), startIn(made.listing.name), made.contact];
+  const office = Object.values(LEAGUE_OFFICES).some(({ phone }) => phone === own.phone);
+  const double = night && others.find((row) => row.status !== 'suppressed' && dayIn(row.name) === night && (!start || !startIn(row.name) || startIn(row.name) === start)
+    && [row.pnm_game_contacts].flat().some((there) => there && ((own.phone && !office && there.phone === own.phone) || (own.address && door(there.address) === door(own.address)))));
+  if (double) return { error: `This Bar Already Has That Night: ${double.name}` };
   const { data: known, error: read } = await db.from('pnm_game_sources').select('id,read_by,state,timezone').eq('url', made.source.url).maybeSingle();
   if (read) throw read;
   if (known && known.read_by !== 'person') return { error: 'This Page Is Already Collected As A Feed' };
@@ -395,7 +400,10 @@ export function tidyBar(name) {
 }
 /** "12 Main St, Ste 4, Town, ST 12345", or null when a league prints no street. */
 function feedStreet({ street, more, city, state, zip }) {
-  const whole = text([street, more].filter(Boolean).join(', ')).replace(/\b(Ste|Suite|Unit)\.? ?#?/gi, (_, unit) => unit + ' ').replace(/([^,]) (#|Suite|Ste|Unit) ?(?=[\w-]+$)/i, '$1, $2 ').replace(/[.,\s]+$/, '').replace(/\s+/g, ' ');
+  // Some bars type the town again after the street, "565 S, Jefferson St", or a bare unit "C-11".
+  const line1 = text(street).replace(RegExp(`,\\s*${city}\\b.*$`, 'i'), '').replace(/\b([NSEW]), /g, '$1 ');
+  const unit = text(more);
+  const whole = [line1, /^[A-Z]?-?\d*$/i.test(unit) && unit ? 'Unit ' + unit : unit].filter(Boolean).join(', ').replace(/\b(Ste|Suite|Unit)\.? ?#?/gi, (_, word) => word + ' ').replace(/([^,]) (#|Suite|Ste|Unit) ?(?=[\w-]+$)/i, '$1, $2 ').replace(/[.,\s]+$/, '').replace(/\s+/g, ' ');
   const line = `${whole}, ${city}, ${state} ${zip}`;
   return STREET.test(line) ? line : null;
 }
@@ -405,7 +413,8 @@ const TWO_CLOCKS = /^(?:AL|FL|ID|IN|KS|KY|MI|ND|NE|OR|SD|TN|TX)$/;
 /** One bar and one start of a feed as the night a schedule page would print, or nothing. */
 function feedNight({ bar, day, date, at, city, state, timezone, phone, ...place }) {
   const venue = tidyBar(bar);
-  const town = text(city).replace(/^N\. /, 'North ');
+  const typed = text(city).replace(/^N\. /, 'North ');
+  const town = /^[a-z]/.test(typed) || typed === typed.toUpperCase() ? typed.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) : typed;
   const time = /^([01]\d|2[0-3]):[0-5]\d/.exec(at || '')?.[0];
   if (!venue || !town || !state || !time || !DAYS.includes(day)) return [];
   return [{ day, date, time: clock(time), venue, words: `${venue} ${town}`, city: town, state, phone: usPhone(phone), address: feedStreet({ ...place, city: town, state }),
@@ -453,10 +462,11 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
   const leagues = [
     ...Object.entries(schedules).map(([organizer, pages]) => ({ organizer, page: pages[0], urls: pages, print: (html) => scheduleNights(html, now),
       open: (url) => read({ url, format: 'html', city: 'Las Vegas', state: 'NV', country: 'US', timezone: 'America/Los_Angeles' }, run) })),
-    ...Object.entries(feeds).map(([organizer, feed]) => ({ organizer, page: feed.page, urls: feed.urls(now), print: (body, url) => feed.nights(body, url, now), open: (url) => readFeed(url, feed.format, run) })),
+    ...Object.entries(feeds).map(([organizer, feed]) => ({ organizer, page: feed.page, urls: feed.urls(now), whole: true, print: (body, url) => feed.nights(body, url, now), open: (url) => readFeed(url, feed.format, run) })),
   ];
-  for (const { organizer, page, urls, open: fetchPage, print } of leagues) {
+  for (const { organizer, page, urls, whole, open: fetchPage, print } of leagues) {
     const nights = [];
+    const missed = counts.unread;
     // A page that changed its shape is a page we could not read. It never stops the next league.
     for (const url of urls) {
       const printed = await fetchPage(url).then((body) => print(body, url)).catch(() => null);
@@ -467,7 +477,9 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     const alive = data.filter((game) => onSchedule(nights, game));
-    const open = new Set(data.filter((game) => !alive.includes(game)).map((game) => game.source_id));
+    // A feed read from end to end prints every night of the league, so one it dropped ends on its
+    // own date. Its page is drawn in the browser and would only look silent, which keeps a game.
+    const open = new Set(whole && counts.unread === missed ? [] : data.filter((game) => !alive.includes(game)).map((game) => game.source_id));
     for (let start = 0; start < alive.length; start += 100) {
       // in-list: bounded to 100 ids
       const batch = alive.slice(start, start + 100);
