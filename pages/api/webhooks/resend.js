@@ -17,6 +17,7 @@ import {
     parseCampaignTelemetrySummary,
     parseCampaignSectionClicks,
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
+import { recordClickedLink } from '../../../src/lib/promoCampaigns/noticeVisits.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
 import {
     buildGrowthUnsubscribeUrl,
@@ -242,6 +243,16 @@ export default async function handler(req, res) {
         }
         const campaignId = extractResendCampaignId(event?.data?.tags ?? event?.tags);
         if (!campaignId) {
+            // A promotional notice has no campaign: its link carries its own code.
+            if (type === 'email.clicked') {
+                try {
+                    if (await recordClickedLink(createClient(), event?.data?.click?.link || event?.data?.link)) {
+                        return res.status(200).json({ ok: true, tracked: true, type, notice: true, engagementStamped });
+                    }
+                } catch (err) {
+                    console.error('[resend-webhook-notice]', String(err?.message || err));
+                }
+            }
             return res.status(200).json({ ok: true, ignored: true, reason: 'missing_campaign_id', type, engagementStamped });
         }
         try {
