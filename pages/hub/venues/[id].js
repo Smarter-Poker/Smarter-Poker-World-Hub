@@ -87,7 +87,7 @@ import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
-import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
@@ -3666,6 +3666,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       ? venueFacts.tournamentCount.toLocaleString() + ' Listed'
                       : venueFacts.reportsTournaments ? 'No Current Schedule' : 'None Listed'}
                   </dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Open For Poker</dt>
+                  <dd className="info-value" data-room-proof={roomProof(venue).confirmed ? 'confirmed' : 'unconfirmed'}>{roomProof(venue).label}</dd>
                 </div>
                 <div className="venue-fact">
                   <dt className="info-label">External Listing</dt>

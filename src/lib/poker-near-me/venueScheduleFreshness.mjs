@@ -83,3 +83,21 @@ export function venueScheduleFreshnessCopy(freshness, { readError = false, timeZ
 
   return { badge, emptyMessage, isStale };
 }
+
+const PROOF_DAYS = 14;
+/**
+ * What we can honestly say about whether this room is open for poker. Only three things
+ * count: somebody at the room runs its page, a person checked it, or its own schedule was
+ * read in the last two weeks. An edit to our record is not a check (2026-12-31: 117 rooms
+ * nobody had confirmed showed the day the row was last saved, as if it were one).
+ */
+export function roomProof(venue, nowMs = Date.now()) {
+  const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
+  const past = (iso) => { const ms = Date.parse(iso || ''); return ms > 0 && ms <= nowMs + 86400000 ? ms : null; };
+  if (venue?.is_claimed === true || venue?.commander_enabled === true) return { confirmed: true, label: 'Kept Up To Date By The Room' };
+  const read = venue?.schedule_freshness?.status === 'current' ? past(venue.schedule_freshness.verified_at) : null;
+  const checked = past(venue?.last_verified_at);
+  if (read && nowMs - read <= PROOF_DAYS * 86400000 && read >= (checked || 0)) return { confirmed: true, label: `Schedule Read ${day(read)}` };
+  if (checked) return { confirmed: true, label: `Checked ${day(checked)}` };
+  return { confirmed: false, label: 'Not Confirmed Yet. Call Before You Go.' };
+}

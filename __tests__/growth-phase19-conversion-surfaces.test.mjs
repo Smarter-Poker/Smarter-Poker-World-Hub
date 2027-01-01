@@ -419,9 +419,8 @@ test('6. AdminGrowthLeadsClient separates top KPIs, renders DOM Evidence approva
   assert.ok(adminSrc.includes('Inbound Funnel Leads'));
   assert.ok(adminSrc.includes('Scraped Venue Contacts'));
   assert.ok(adminSrc.includes('Attributed Active Trials &amp; Paid MRR'));
-  assert.ok(adminSrc.includes("action: 'approve_outreach_lead'"));
-  assert.ok(adminSrc.includes("action: 'batch_approve_tier_aplus'"));
-  assert.ok(adminSrc.includes('Approve All Tier A+ Exact-Domain Leads'));
+  assert.doesNotMatch(adminSrc, /approve_outreach_lead|batch_approve_tier_aplus/);
+  assert.ok(adminSrc.includes('<AdminEmailApprovalsPanel'));
   assert.ok(adminSrc.includes('Multi-Venue Operator Rollups'));
   assert.ok(adminSrc.includes('Non-Email Venue Outreach Playbooks'));
 

@@ -1132,71 +1132,18 @@ test('Deliverable 3: Evidence-Backed Owner Approval, Batch A+ Approval, Multi-Ve
         assert.equal(getRes.body.mrrAttribution.attributedMrrCents, 39900);
         assert.equal(getRes.body.mrrAttribution.attributedArrCents, 39900 * 12);
 
-        // 2. POST action: 'approve_outreach_lead' transitions skipped (owner_approval_required) -> queued with exact fingerprints
-        const approveReq = {
-          method: 'POST',
-          headers: { 'x-admin-secret': 'admin-secret-phase19-test' },
-          query: {},
-          body: {
-            action: 'approve_outreach_lead',
-            id: '00000000-0000-4000-8000-000000000101',
-            approvalWords: 'Owner verified Austin domain contact',
-          },
-          socket: { remoteAddress: '127.0.0.1' },
-        };
-        const approveRes = createMockRes();
-        await growthLeadsHandler(approveReq, approveRes);
-        assert.equal(approveRes.statusCode, 200);
-        assert.equal(approveRes.body.ok, true);
-        const approvedRow = initialTables.growth_auto_outreach_queue.find(
-          (r) => r.id === '00000000-0000-4000-8000-000000000101'
-        );
-        assert.equal(approvedRow.outreach_status, 'queued');
-        assert.equal(approvedRow.last_error, null);
-        assert.deepEqual(approvedRow.metadata.ownerApproval.touches, [1, 2, 3]);
-        assert.equal(approvedRow.metadata.ownerApproval.fingerprints.length, 3);
-
-        // Prove real runAutonomousLeadOutreachAndFollowups (with real ownerApproved!) dispatches the approved row!
-        const memDb = createInMemorySupabase({
-          poker_venues: initialTables.poker_venues,
-          growth_auto_outreach_queue: [structuredClone(approvedRow)],
-        });
-        const sentOutreach = [];
-        const sendResult = await lifecycle.runAutonomousLeadOutreachAndFollowups(memDb, {
-          referenceDate: new Date('2026-12-31T16:30:00Z'), // 10:30 AM CT
-          verifyMxImpl: async () => ({ valid: true }),
-          fetchImpl: async (_url, init) => {
-            sentOutreach.push(JSON.parse(String(init?.body || '{}')));
-            return Response.json({ id: 're_approved_1' });
-          },
-        });
-        assert.equal(sendResult.touch1SentCount, 1);
-        assert.equal(sendResult.awaitingApprovalCount, 0);
-        assert.equal([sentOutreach[0].to].flat()[0], 'austin@texascardhouse.com');
-
-        // 3. POST action: 'batch_approve_tier_aplus' approves ONLY Tier A+ and rejects Tier C freemail
-        const batchReq = {
-          method: 'POST',
-          headers: { 'x-admin-secret': 'admin-secret-phase19-test' },
-          query: {},
-          body: {
-            action: 'batch_approve_tier_aplus',
-            ids: [
-              '00000000-0000-4000-8000-000000000102',
-              '00000000-0000-4000-8000-000000000103',
-            ],
-          },
-          socket: { remoteAddress: '127.0.0.1' },
-        };
-        const batchRes = createMockRes();
-        await growthLeadsHandler(batchReq, batchRes);
-        assert.equal(batchRes.statusCode, 200);
-        assert.deepEqual(batchRes.body.approvedIds, ['00000000-0000-4000-8000-000000000102']);
-        assert.deepEqual(batchRes.body.skippedIds, ['00000000-0000-4000-8000-000000000103']);
-        const freemailRow = initialTables.growth_auto_outreach_queue.find(
-          (r) => r.id === '00000000-0000-4000-8000-000000000103'
-        );
-        assert.equal(freemailRow.metadata.ownerApproval, undefined);
+        // 2. An email is approved only by the owner reading it (decide_letters). The two
+        // actions that approved three emails at once, unread and with the stored key, are gone.
+        for (const body of [
+          { action: 'approve_outreach_lead', id: '00000000-0000-4000-8000-000000000101' },
+          { action: 'batch_approve_tier_aplus' },
+          { action: 'decide_letters', decision: 'approve', ids: ['00000000-0000-4000-8000-000000000101'], subject: 'Hello', text: 'x'.repeat(60) },
+        ]) {
+          const res = createMockRes();
+          await growthLeadsHandler({ method: 'POST', headers: { 'x-admin-secret': 'admin-secret-phase19-test' }, query: {}, body, socket: { remoteAddress: '127.0.0.1' } }, res);
+          assert.notEqual(res.statusCode, 200, body.action);
+        }
+        assert.ok(initialTables.growth_auto_outreach_queue.every((r) => !r.metadata?.ownerApproval));
 
         // 4. Watchdog Weekly Executive P&L Scorecard includes mrrAttribution
         const wdDb = createInMemorySupabase(initialTables);
