@@ -28,7 +28,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
       return { error: { message: 'unexpected ' + name } };
     },
     from(table) {
-      const tests = []; let patch = null; let added = null; let single = false; let max = Infinity;
+      const tests = []; let patch = null; let added = null; let single = false; let max = Infinity; let start = 0;
       const q = new Proxy({}, { get(_, key) {
         if (key === 'then') return (resolve, reject) => Promise.resolve().then(() => {
           const rows = tables[table] || [];
@@ -37,7 +37,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
             list.forEach((r, i) => rows.push({ id: r.id || '00000000-0000-4000-8000-' + String(rows.length + i).padStart(12, '0'), created_at: new Date(NOW).toISOString(), ...r }));
             return { data: single ? list[0] && { id: rows.at(-1).id } || null : list, error: null };
           }
-          const hit = rows.filter((r) => tests.every((t) => t(r))).slice(0, max);
+          const hit = rows.filter((r) => tests.every((t) => t(r))).slice(start, start + max);
           if (patch) hit.forEach((r) => Object.assign(r, patch));
           return { data: single ? hit[0] || null : hit.map((r) => ({ ...r })), error: null, count: hit.length };
         }).then(resolve, reject);
@@ -48,7 +48,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
             || (/^%.+%$/.test(a[1]) && String(path(r, a[0])).includes(a[1].slice(1, -1))));
           if (key === 'is') tests.push((r) => path(r, a[0]) === a[1]); if (key === 'not' && a[1] === 'is') tests.push((r) => path(r, a[0]) !== a[2]);
           if (key === 'gt') tests.push((r) => path(r, a[0]) > a[1]); if (key === 'gte') tests.push((r) => path(r, a[0]) >= a[1]); if (key === 'lte') tests.push((r) => path(r, a[0]) <= a[1]);
-          if (key === 'maybeSingle') single = true; if (key === 'limit') [max] = a;
+          if (key === 'maybeSingle') single = true; if (key === 'limit') [max] = a; if (key === 'range') { [start] = a; max = a[1] - a[0] + 1; }
           return q;
         };
       } });
@@ -176,6 +176,14 @@ test('a public league is invited once per organization, through the address on i
   assert.deepEqual([row.vertical, row.source_type, row.venue_id], ['bar_leagues', 'league_website', undefined]);
   assert.deepEqual([row.metadata.claim.kind, row.metadata.claim.id], ['import', game(1, 'x').id]);
   assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+});
+
+test('every organizer is reached however many listings come before it', async () => {
+  // On 2027-01-01 only the first 200 of 751 listings were read, by id, so most organizers could never be invited.
+  const crowd = Array.from({ length: 1200 }, (_, i) => game(i + 1, 'x', { pnm_game_sources: { url: 'https://www.facebook.com/p' + i, enabled: true, read_by: 'person' }, pnm_game_contacts: { kind: 'bar', email: null } }));
+  const db = world({ imports: [...crowd, game(5000, 'late.test')] });
+  assert.deepEqual(await invite(db), { queued: 1 });
+  assert.equal(db.tables.growth_auto_outreach_queue[0].recipient_domain, 'late.test');
 });
 
 test('a league that prints its address somewhere its website is not read is invited at the one a person checked', async () => {

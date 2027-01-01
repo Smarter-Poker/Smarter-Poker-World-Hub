@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, LEAGUE_OFFICES, publicGameFigures, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
 import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
+import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
 import { hasCommercialProspectPageSignals, isMeetupTopicPage, isPokerNewsDesk, runsAGame } from '../src/lib/growth/pokerLeadEngine.mjs';
 import { problems } from './home-game-migrations-meet-the-applier-laws.law.test.mjs';
@@ -46,6 +47,34 @@ test('a private host is reached through their public page only', () => {
   const made = foundGame({ ...home, email: null, phone: null }, ACTOR, NOW);
   assert.deepEqual([made.contact.phone, made.contact.email, made.contact.contact_url], [null, null, 'https://www.meetup.com/naperville-poker/']);
   assert.match(read('supabase/migrations/20270101103000_public_games_found_by_a_person.sql'), /kind <> 'home_group' OR \(phone IS NULL AND email IS NULL\)/, 'and the database refuses it too');
+});
+
+test('a bar whose page names no phone is reached through its league\'s own office, and nothing else is', () => {
+  const bare = { phone: null, email: null };
+  const fpn = foundGame(bar(bare), ACTOR, NOW).contact;
+  assert.deepEqual([fpn.phone, fpn.proof_url], ['+17012939400', 'https://freepokernetwork.com/contact'], 'and the proof is the page that prints it');
+  assert.equal(foundGame(bar({ ...bare, organizer: 'Rock N Roll (RnR) Poker League' }), ACTOR, NOW).contact.email, 'info@rnrpokerleague.com');
+  assert.equal(foundGame(bar(), ACTOR, NOW).contact.phone, '+17085550142', "the bar's own number is never replaced");
+  assert.equal(foundGame(bar({ phone: null }), ACTOR, NOW).contact.phone, null, 'nor mixed with one of its own');
+  assert.equal(foundGame(bar({ ...bare, organizer: 'Another League' }), ACTOR, NOW).contact.phone, null);
+  assert.equal(foundGame(bar({ ...bare, kind: 'home_group' }), ACTOR, NOW).contact.phone, null, 'a private host never gets one');
+  for (const { phone, email, page } of Object.values(LEAGUE_OFFICES)) {
+    assert.equal(usPhone(phone), phone); assert.match(page, /^https:\/\/.*contact/); if (email) assert.match(email, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
+  }
+});
+
+test('the daily email says how many public nights are listed, reachable and about to end', async () => {
+  const counts = [751, 459, 275]; const asked = [];
+  const db = { from: () => { const mine = asked.push([]) - 1; const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done({ count: counts[mine], error: null }) : (...args) => { asked[mine].push([key, ...args]); return q; }) }); return q; } };
+  const publicGames = await publicGameFigures(db, NOW);
+  assert.deepEqual(publicGames, { listed: 751, reachable: 459, ending: 275 });
+  assert.ok(asked[2].some(([k, c, v]) => k === 'lte' && c === 'expires_at' && v === '2027-01-11T12:00:00.000Z'));
+  const last = (week) => weekRows({ poker_near_me_week: week }).slice(7).map((row) => [row[0], row[1], row[3]]);
+  assert.deepEqual(last({ publicGames }), [['Public Poker Nights', '751', false], ['Nights About To End', '275', true]]);
+  assert.deepEqual(last({ publicGames: { ...publicGames, ending: 0 } }), [['Public Poker Nights', '751', false]]);
+  assert.deepEqual(last({ publicGames: null }), [['Public Poker Nights', 'Unavailable', true]], 'unread is never a zero');
+  const broken = { from: () => { const q = new Proxy({}, { get: (_, key) => (key === 'then' ? (done) => done({ count: null, error: { message: 'down' } }) : () => q) }); return q; } };
+  await assert.rejects(publicGameFigures(broken, NOW));
 });
 
 test('what cannot be listed is refused in plain words', () => {
