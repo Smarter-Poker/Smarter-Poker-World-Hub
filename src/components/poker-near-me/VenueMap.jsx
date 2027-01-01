@@ -563,14 +563,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(initialUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
 
       // Do NOT auto-zoom to user location — keep full US overview so users can explore all venues
     }
@@ -826,14 +825,13 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(nextUserLatLng, {
         icon: userIcon,
-        // A ZIP center can cover the only room. Keep venue taps above the search pin.
-        zIndexOffset: -1000,
+        zIndexOffset: 2000,
         keyboard: true,
-        title: 'Your location',
+        title: 'You Are Here',
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
 
       // Do NOT auto-zoom — user explores the full map freely

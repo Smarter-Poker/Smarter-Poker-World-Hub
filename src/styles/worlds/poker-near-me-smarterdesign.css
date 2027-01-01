@@ -1550,3 +1550,40 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
   body.world-poker-near-me .ec-map-filter-disclosure.ec-map-filter-disclosure > .pnc-panel.pnc-panel.pnc-panel.pnc-panel {border:0!important;background:none!important;box-shadow:none!important;margin-inline:0!important;padding-inline:0!important}
   body.world-poker-near-me .ec-map-view-controls ~ .pnm-console-cta {margin-inline:12px}
 }
+
+/* A plain map pin, white with a blue center, so it is never read as a room. Its point is the spot. */
+body.world-poker-near-me .pnm-map-surface .pnm-painted-user-location {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  width: 28px;
+  height: 28px;
+  background: radial-gradient(circle, #0c55c0 0 6px, #fff 7px) !important;
+  border: 2px solid #0c55c0;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: -3px 3px 8px rgba(0, 0, 0, .6);
+  box-sizing: border-box;
+  transform: rotate(-45deg);
+}
+
+/* "You Are Here" sits over the rooms; a tap goes to whatever is under it. */
+body.world-poker-near-me .pnm-map-surface .user-location-pin,
+body.world-poker-near-me .pnm-map-surface .user-location-pin * {
+  pointer-events: none !important;
+}
+
+body.world-poker-near-me .pnm-map-surface .pnm-you-are-here {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  padding: 5px 10px;
+  color: #fff;
+  font: 800 13px/1 var(--font-rajdhani), Rajdhani, Inter, sans-serif;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  background: #0c55c0;
+  border: 1px solid #cfe9ff;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .65);
+  transform: translateX(-50%);
+}

@@ -757,3 +757,35 @@ test('a room\u2019s card stays open when new table counts redraw the map', async
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(name);
 });
+
+test('the map says You Are Here, over the rooms, and a tap still reaches the room underneath', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((here) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(here));
+  }, { lat: VENUES[1].latitude, lng: VENUES[1].longitude, source: 'manual' });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const map = page.locator('.pnm-leaflet-map').first();
+  await map.scrollIntoViewIfNeeded();
+  const label = map.locator('.pnm-you-are-here');
+  await expect(label).toHaveText('You Are Here', { timeout: 30_000 });
+  await expect(label).toHaveCount(1);
+  const pin = map.locator(`.leaflet-marker-icon[title="${VENUES[1].name}"]`);
+  await expect(pin).toBeVisible({ timeout: 30_000 });
+  const drawn = await map.evaluate((el) => {
+    const z = (node: Element) => Number(getComputedStyle(node).zIndex);
+    const mine = el.querySelector('.user-location-pin')!;
+    const frame = el.getBoundingClientRect();
+    const words = el.querySelector('.pnm-you-are-here')!.getBoundingClientRect();
+    return {
+      onTop: [...el.querySelectorAll('.leaflet-marker-icon')].every((other) => other === mine || z(other) < z(mine)),
+      whole: words.left >= frame.left && words.right <= frame.right && words.top >= frame.top,
+    };
+  });
+  expect(drawn).toEqual({ onTop: true, whole: true });
+  const box = (await pin.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 8);
+  await expect(page.locator('.venue-popup')).toContainText(VENUES[1].name);
+});
