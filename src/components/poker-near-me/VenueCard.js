@@ -1258,8 +1258,8 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                     </button>
                 ) : (
                     venue.has_tournaments ? (
-                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }} title="Tournament Schedule">
-                            Tournament Schedule
+                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }} title="Tournament Schedule" aria-label="Tournament Schedule">
+                            Schedule
                         </button>
                     ) : null
                 )}

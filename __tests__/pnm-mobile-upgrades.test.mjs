@@ -81,7 +81,8 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   assert.doesNotMatch(src, /useDiscoveryGestureController|handleTouchStart|handlePullStart/, 'the gesture controller is gone');
   assert.doesNotMatch(src, /const renderContent = /, 'no active-tab switch');
   assert.doesNotMatch(src, /role="tabpanel"|role="tablist"/, 'the anchor row is not a tab bar');
-  assert.match(src, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first and every other section remains in document order');
+  assert.match(src, /orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key === leadingPrimary \|\| openedSections\[tab\.key\]\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first, in full');
+  assert.match(src, /<SectionRows\s+sections=\{orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key !== leadingPrimary && !openedSections\[tab\.key\]\)\}/, 'and every other section is on the page as a row that opens it');
   assert.match(src, /<details className="pnm-discovery-controls">\s*<summary>Search Filters And Sections<\/summary>/, 'native disclosure keeps navigation and filters reachable without consuming the default map viewport');
   assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary sections');
   for (const key of ['venues', 'events', 'live', 'map', 'saved', 'more']) {
@@ -192,7 +193,7 @@ test('no rail, no snap, no hidden scrollbar, no label cull: everything wraps', (
     assert.doesNotMatch(css, /overflow-x:\s*hidden\s*;(?![^}]*overflow-(x|y))/, `${name}: no bare overflow-x hidden`);
   }
   assert.doesNotMatch(world, /\.pnm-family-nav__label\s*\{\s*display:\s*none/, 'the family nav label is never culled');
-  assert.match(world, /\.pnm-family-nav__rail \{[^}]*flex-wrap: wrap;/s, 'the family rail wraps');
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'), /nav\.pnm-explore > :is\(a,button\) \{\s*flex:1 1 0;[^}]*min-height:52px/, 'the five tabs share the row equally');
   assert.match(world, /\.pnm-status-rail \{[^}]*flex-wrap: wrap;/s, 'the status rail wraps');
   assert.match(world, /\.pnm-family-nav \{[^}]*top: var\(--sp-header-height, 56px\);/s, 'sticky bars use the published header height');
   assert.match(world, /\.pnm-recent-rail__track \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(170px, 1fr\)\);/s);

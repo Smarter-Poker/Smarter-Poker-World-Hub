@@ -33,7 +33,7 @@ if os.environ.get('DRAFT'):
 # here is turned or tilted. Approved art that already faces forward is used as it is;
 # the rest of the sheet's objects are modelled below, square to the viewer.
 APPROVED_SHEET = 'scripts/art/approved-controls.webp'
-NAV_SHEET = 'public/images/pnm-redesign/controls-v2.webp'
+NAV_SHEET = 'public/images/pnm-redesign/controls-v3.webp'
 # The sheet is 4 by 4 and read by position, so the order cannot change.
 CELLS = (
     ('live-games', 'trophy', 'casino', 'home'),
@@ -519,6 +519,18 @@ def studio():
     return sc
 
 
+def house_colours(art):
+    """No yellow and no green on Smarter.Poker: gold light turns steel blue, plants turn cobalt."""
+    alpha = art.getchannel('A')
+    h, s, v = art.convert('RGB').convert('HSV').split()
+    warm = h.point(lambda x: 255 if 12 < x < 125 else 0)
+    h.paste(153, mask=warm)
+    s = Image.composite(s.point(lambda x: round(x * .62)), s, warm)
+    out = Image.merge('HSV', (h, s, v)).convert('RGB')
+    out.putalpha(alpha)
+    return out
+
+
 def fitted(art, space, fill):
     """Every object fills the same share of its space, centred."""
     art = art.crop(art.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
@@ -541,6 +553,7 @@ if __name__ == '__main__':
             size = approved.width / 4
             col, row = cells[name]
             art = approved.crop((round(col * size), round(row * size), round((col + 1) * size), round((row + 1) * size)))
+            art = house_colours(art) if name == 'casino' else art
         else:
             scene = studio()
             MODELS[name]()

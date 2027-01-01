@@ -126,6 +126,13 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     return withinAlertRadius(userLocation, tournament, venueCoords, prefs.distanceMi);
 }
 
+// The alerts players ask for most, each one tap. The rest of the setup stays as it was.
+export const QUICK_ALERTS = [
+    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [] }],
+    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [] }],
+    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'] }],
+];
+
 const DEFAULT_ALERT_PREFS = {
     enabled: false,
     gameTypes: [],
@@ -578,6 +585,13 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                     : account && prefs.enabled ? 'Match Preview On · Automatic Push Off'
                     : 'Get Nearby Tournament Alerts Even With The App Closed.'}
             </p>
+            {loaded && <div className="ta-chips" role="group" aria-label="Popular Alerts">
+                {QUICK_ALERTS.map(([label, filters]) => {
+                    const on = prefs.enabled && Object.entries(filters).every(([key, value]) => JSON.stringify(prefs[key]) === JSON.stringify(value));
+                    return <button type="button" key={label} className={'ta-chip' + (on ? ' active' : '')} aria-pressed={on} disabled={requesting}
+                        onClick={() => setPrefs(p => ({...p, ...filters, enabled:true}))}>{label}</button>;
+                })}
+            </div>}
             {account && loaded && (
                 <div className="ta-pref-group">
                     <p className="ta-no-matches__hint">

@@ -37,7 +37,10 @@ import ThinGeoDemandCaptureCard from '../../src/components/growth/ThinGeoDemandC
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import TournamentFormatSelect from '../../src/components/poker-near-me/TournamentFormatSelect';
-import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
+import { GoingButton, ShareTournamentButton } from '../../src/components/poker-near-me/TournamentTogether';
+import { tournamentPagePath } from '../../src/lib/poker-near-me/tournamentPage.mjs';
+import { playingToday } from '../../src/lib/poker-near-me/lobbyGames.mjs';
+import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups, parseTimeToMinutes } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
@@ -78,7 +81,7 @@ const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
 const DAILY_TOURNAMENTS_FAQS = [
     {
         question: 'How Many Daily Poker Tournaments Are Tracked On Smarter.Poker?',
-        answer: `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
+        answer: `Smarter.Poker Tracks 1,800+ Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     },
     {
         question: 'Can I Filter Daily Poker Tournaments By Day Of Week And Buy-In?',
@@ -246,6 +249,8 @@ export default function DailyTournaments() {
     const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('start_time');
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
+    // Only what a player can still enter today, soonest deadline first.
+    const [tonightOnly, setTonightOnly] = useState(false);
     const [formatFilter, setFormatFilter] = useState('all');
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
@@ -590,6 +595,7 @@ export default function DailyTournaments() {
         if (q.lateReg === '1' || q.lateReg === 'true') {
             setLateRegOpenOnly(true);
         }
+        if (q.tonight === '1') setTonightOnly(true);
         if (q.grade === 'A' || q.grade === 'B') {
             setGradeFilter(q.grade);
         }
@@ -610,7 +616,7 @@ export default function DailyTournaments() {
             const matchedRange = BUYIN_RANGES.find((r) => r.max === maxNum) || { label: `Up To $${maxNum}`, min: null, max: maxNum };
             setSelectedBuyin(matchedRange);
         }
-        if (!q.state && !q.game && !q.buyin && !q.maxBuyin && typeof window !== 'undefined') {
+        if (!q.state && !q.game && !q.buyin && !q.maxBuyin && q.tonight !== '1' && typeof window !== 'undefined') {
             try {
                 const rawRadar = window.localStorage?.getItem('sp_pnm_player_radar_v1');
                 if (rawRadar) {
@@ -633,7 +639,7 @@ export default function DailyTournaments() {
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'format', 'buyin', 'grade', 'slot', 'value'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'tonight', 'format', 'buyin', 'grade', 'slot', 'value'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -648,6 +654,7 @@ export default function DailyTournaments() {
         if (debouncedSearch) nextQuery.q = debouncedSearch;
         if (formatFilter !== 'all') nextQuery.format = formatFilter;
         if (lateRegOpenOnly) nextQuery.lateReg = '1';
+        if (tonightOnly) nextQuery.tonight = '1';
         if (gradeFilter && gradeFilter !== 'all') nextQuery.grade = gradeFilter;
         if (timeSlotFilter && timeSlotFilter !== 'all') nextQuery.slot = timeSlotFilter;
         if (valueOnly) nextQuery.value = '1';
@@ -656,7 +663,7 @@ export default function DailyTournaments() {
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, tonightOnly, selectedBuyin, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
     const smartSearchParsed = useMemo(
@@ -895,6 +902,7 @@ export default function DailyTournaments() {
         setSelectedDate(null);
         setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all');
         setLateRegOpenOnly(false);
+        setTonightOnly(false);
         setFormatFilter('all');
         setGradeFilter('all');
         setTimeSlotFilter('all');
@@ -949,6 +957,11 @@ export default function DailyTournaments() {
             { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
         );
     }, []);
+
+    // Still enterable means near the player.
+    useEffect(() => {
+        if (tonightOnly && userLocation) setDistanceFilter((miles) => (miles === 'all' ? '50' : miles));
+    }, [tonightOnly, userLocation]);
 
     // [DT1+DT5 FIX] useMemo prevents re-sorting on unrelated state changes (calendarOpen, menuOpen, etc.)
     // [DT5] Pre-compute distance Map once — avoids O(2N) haversine calls (filter pass + sort pass)
@@ -1025,8 +1038,12 @@ export default function DailyTournaments() {
         } else {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
+        if (tonightOnly) {
+            const shown = new Set(list);
+            return playingToday(list, '', Number(viewerNow) || Date.now()).map(({ row }) => row).filter((row) => shown.has(row));
+        }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, viewerNow, smartSearchParsed, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
+    }, [tournaments, tonightOnly, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, viewerNow, smartSearchParsed, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
     const filteredTournaments = sortedTournaments;
     const activeDemandStateCode = selectedState?.abbr || smartSearchParsed?.stateCode || '';
     const activeDemandStateName = selectedState?.name || (activeDemandStateCode && US_STATES_BY_CODE[activeDemandStateCode]) || '';
@@ -1034,7 +1051,7 @@ export default function DailyTournaments() {
 
     useEffect(() => {
         setVisibleCount(60);
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, formatFilter, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, tonightOnly, formatFilter, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
 
     const top3CompareHref = useMemo(() => {
         const ids = [];
@@ -1054,7 +1071,7 @@ export default function DailyTournaments() {
     // A narrowed feed follows only the public event IDs shown when subscribing.
     const narrowedFeed = distanceFilter !== 'all' || selectedDate || selectedType || searchQuery || debouncedSearch ||
         selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed ||
-        lateRegOpenOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly;
+        lateRegOpenOnly || tonightOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly;
     const exactSelection = narrowedFeed && !loading && !error && searchQuery.trim() === debouncedSearch.trim()
         ? tournamentSelectionQuery(sortedTournaments) : null;
     const subscriptionHref = narrowedFeed
@@ -1153,44 +1170,8 @@ export default function DailyTournaments() {
         const dayName = DAYS[d.getDay()];
         setSelectedDate(dateStr);
         setSelectedDay(dayName);
+        setTonightOnly(false);
         setCalendarOpen(false);
-    }
-
-    // ── parseTimeToMinutes must come before any usage ──────────────────
-    function parseTimeToMinutes(timeStr) {
-        if (!timeStr) return 0;
-        const t = timeStr.trim();
-        // Handle HH:MM:SS (strip seconds first)
-        const hhmmss = t.match(/^(\d{1,2}):(\d{2}):\d{2}\s*([AP]M)?$/i);
-        if (hhmmss) {
-            let h = parseInt(hhmmss[1]);
-            const m = parseInt(hhmmss[2]);
-            const p = (hhmmss[3] || '').toUpperCase();
-            if (p === 'PM' && h !== 12) h += 12;
-            if (p === 'AM' && h === 12) h = 0;
-            return h * 60 + m;
-        }
-        // Handle HH:MM with or without AM/PM (bare 24-hr or explicit AM/PM)
-        const hhmm = t.match(/^(\d{1,2}):(\d{2})\s*([AP]M)?$/i);
-        if (hhmm) {
-            let h = parseInt(hhmm[1]);
-            const m = parseInt(hhmm[2]);
-            const p = (hhmm[3] || '').toUpperCase();
-            if (p === 'PM' && h !== 12) h += 12;
-            if (p === 'AM' && h === 12) h = 0;
-            // No period and h < 13 → treat as 24-hr or absolute (leave as-is)
-            return h * 60 + m;
-        }
-        // Handle no-colon: "7PM", "10AM", "7 PM", "1 AM"
-        const hOnly = t.match(/^(\d{1,2})\s*([AP]M)$/i);
-        if (hOnly) {
-            let h = parseInt(hOnly[1]);
-            const p = hOnly[2].toUpperCase();
-            if (p === 'PM' && h !== 12) h += 12;
-            if (p === 'AM' && h === 12) h = 0;
-            return h * 60;
-        }
-        return 0;
     }
 
     return (
@@ -1306,6 +1287,7 @@ export default function DailyTournaments() {
                                         onClick={() => {
                                             setViewerNow(new Date());
                                             setSelectedDay(day);
+                                            setTonightOnly(false);
                                             setSelectedDate(null);
                                         }}
                                         aria-pressed={isActive}
@@ -1452,16 +1434,24 @@ export default function DailyTournaments() {
 
                         <button
                             type="button"
-                            className="pnm-filter-select"
+                            className="pnm-filter-select pnm-filter-toggle"
+                            data-testid="playing-tonight-filter-btn"
+                            aria-pressed={tonightOnly ? 'true' : 'false'}
+                            onClick={() => {
+                                setSelectedDate(null);
+                                setSelectedDay(DAYS[new Date().getDay()]);
+                                setViewerNow(new Date());
+                                setTonightOnly((prev) => !prev);
+                            }}
+                        >
+                            {tonightOnly ? 'Still Enterable Today: On' : 'Still Enterable Today'}
+                        </button>
+                        <button
+                            type="button"
+                            className="pnm-filter-select pnm-filter-toggle"
                             data-testid="late-reg-open-filter-btn"
                             aria-pressed={lateRegOpenOnly ? 'true' : 'false'}
                             onClick={() => setLateRegOpenOnly((prev) => !prev)}
-                            style={{
-                                minHeight: '44px',
-                                borderColor: lateRegOpenOnly ? '#34d399' : undefined,
-                                background: lateRegOpenOnly ? 'rgba(6, 95, 70, 0.85)' : undefined,
-                                color: lateRegOpenOnly ? '#ffffff' : undefined,
-                            }}
                         >
                             {lateRegOpenOnly ? 'Late Reg Open: On' : 'Late Reg Open Now'}
                         </button>
@@ -1717,7 +1707,7 @@ export default function DailyTournaments() {
                                             Total Buy-Ins: ${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}
                                         </span>
                                         {plannedEvents.some((p) => p.guaranteed > 0) && (
-                                            <span style={{ marginLeft: '10px', fontSize: '13px', color: '#34d399', fontWeight: 700 }}>
+                                            <span style={{ marginLeft: '10px', fontSize: '13px', color: '#78c2ff', fontWeight: 700 }}>
                                                 Combined GTD: ${plannedEvents.reduce((s, p) => s + (p.guaranteed || 0), 0).toLocaleString()}
                                             </span>
                                         )}
@@ -1761,7 +1751,7 @@ export default function DailyTournaments() {
                                             type="button"
                                             data-testid="daily-plan-save-offline-btn"
                                             onClick={handleSavePlanOffline}
-                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(52,211,153,0.4)', background: 'rgba(15,23,42,0.85)', color: '#a7f3d0', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(120,194,255,0.4)', background: 'rgba(15,23,42,0.85)', color: '#cbe8ff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                                         >
                                             {planOfflineSaved ? 'Plan Saved Offline' : 'Save Plan Offline'}
                                         </button>
@@ -1799,7 +1789,7 @@ export default function DailyTournaments() {
                                         >
                                             <a
                                                 data-testid="daily-plan-bankroll-link"
-                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(52,211,153,0.45)', background: 'rgba(6,78,59,0.55)', color: '#d1fae5', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(120,194,255,0.45)', background: 'rgba(30,72,106,0.55)', color: '#e4f3ff', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                             >
                                                 Track In Bankroll
                                             </a>
@@ -1844,14 +1834,14 @@ export default function DailyTournaments() {
                                     return (
                                         <div
                                             data-testid="daily-post-session-prompt"
-                                            style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(52, 211, 153, 0.4)', background: 'rgba(6, 78, 59, 0.4)', color: '#d1fae5', fontSize: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
+                                            style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(120, 194, 255, 0.4)', background: 'rgba(30, 72, 106, 0.4)', color: '#e4f3ff', fontSize: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
                                         >
                                             <span>Finished {startedEvt.venue_name || startedEvt.tournament_name}? Log Your Cash Or Bust In One Tap:</span>
                                             <Link
                                                 href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(startedEvt.venue_id || '')}&venue_name=${encodeURIComponent(startedEvt.venue_name || '')}&buy_in=${encodeURIComponent(startedEvt.buy_in || 0)}&description=${encodeURIComponent(startedEvt.tournament_name || 'Daily Tournament')}`}
                                                 legacyBehavior
                                             >
-                                                <a style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#059669', color: '#ffffff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+                                                <a style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#398acc', color: '#ffffff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
                                                     Log Result In Bankroll
                                                 </a>
                                             </Link>
@@ -1898,7 +1888,7 @@ export default function DailyTournaments() {
                             </div>
                         ) : sortedTournaments.length === 0 ? (
                             <div className="empty-state">
-                                <p>No Tournaments Found For {selectedDay}</p>
+                                <p>{tonightOnly ? 'Nothing Left To Enter Today' + (distanceFilter !== 'all' ? ` Within ${distanceFilter} Mi` : '') : `No Tournaments Found For ${selectedDay}`}</p>
                                 <button onClick={clearFilters}>Clear Filters</button>
                             </div>
                         ) : (
@@ -2057,7 +2047,7 @@ export default function DailyTournaments() {
                                 </button>
                             </div>
                             {submitStatus === 'sent' ? (
-                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }} role="status">
+                                <p style={{ color: '#a7d8ff', fontSize: '14px', margin: '8px 0' }} role="status">
                                     Thank You - Schedule Tip Logged For Verification{submitReference ? ` (Ref ${submitReference})` : ''}.
                                 </p>
                             ) : (
@@ -2374,8 +2364,8 @@ export default function DailyTournaments() {
                         width: 7px;
                         height: 7px;
                         border-radius: 50%;
-                        background: #4ade80;
-                        box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
+                        background: #8dccff;
+                        box-shadow: 0 0 10px rgba(141, 204, 255, 0.65);
                     }
                     .dt-source-state--syncing .dt-source-state__signal {
                         background: #60a5fa;
@@ -2854,9 +2844,9 @@ export default function DailyTournaments() {
                         display: inline-block;
                         font-size: 12px;
                         font-weight: 600;
-                        color: #22c55e;
+                        color: #57b3ff;
                         padding: 3px 8px;
-                        background: rgba(34, 197, 94, 0.15);
+                        background: rgba(87, 179, 255, 0.15);
                         border-radius: 4px;
                         margin-bottom: 6px;
                     }
@@ -2911,8 +2901,8 @@ export default function DailyTournaments() {
                         color: #9fd3ff;
                     }
                     .tag.guaranteed {
-                        background: rgba(34, 197, 94, 0.2);
-                        color: #4ade80;
+                        background: rgba(87, 179, 255, 0.2);
+                        color: #8dccff;
                     }
                     .card-venue-link {
                         display: block;
@@ -2969,7 +2959,6 @@ export default function DailyTournaments() {
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
 const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, onTogglePlan = null, onReportOutdated = null }) {
-    const [copiedLink, setCopiedLink] = useState(false);
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -3006,7 +2995,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         })()}
                     </span>
                     {t.tournament_name && t.tournament_name !== t.venue_name && !t.tournament_name.match(/Buy In$/i) && !t.tournament_name.match(/^(pdf_action|viewport|fc-head|rh-flat|cookie|null|undefined)$/i) && t.tournament_name.length < 120 && (
-                        <p className="card-tournament-name">{t.tournament_name}</p>
+                        <p className="card-tournament-name">{tournamentPagePath(t.id) ? <Link href={tournamentPagePath(t.id)}>{t.tournament_name}</Link> : t.tournament_name}</p>
                     )}
                     {detailUrl ? (
                         <Link href={detailUrl} legacyBehavior>
@@ -3038,7 +3027,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {liveCashTables > 0 ? (
-                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(52, 211, 153, 0.45)', color: '#6ee7b7' }}>
+                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(120, 194, 255, 0.45)', color: '#a7d8ff' }}>
                                 {liveCashTables} Live Cash {liveCashTables === 1 ? 'Table' : 'Tables'}
                             </span>
                         ) : estimatedCashTables > 0 ? (
@@ -3150,37 +3139,8 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         {isPlanned ? 'In Plan' : '+ Plan'}
                     </button>
                 )}
-                <a
-                    href={`/api/og/plan-card?title=${encodeURIComponent(t.tournament_name || 'Daily Tournament')}&venue=${encodeURIComponent(t.venue_name || '')}&time=${encodeURIComponent(t.start_time || '')}&buyin=${encodeURIComponent(t.buy_in ? `$${t.buy_in}` : '')}&gtd=${encodeURIComponent(t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()}` : '')}&city=${encodeURIComponent([t.city, t.state].filter(Boolean).join(', '))}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="card-link"
-                    data-testid="daily-share-plan-link"
-                >
-                    Share Plan Card
-                </a>
-                {t.id && (
-                    <button
-                        type="button"
-                        className="card-link"
-                        data-testid="daily-copy-event-link"
-                        aria-live="polite"
-                        onClick={() => {
-                            if (typeof window === 'undefined') return;
-                            const shareUrl = `${window.location.origin}/hub/daily-tournaments?event=${encodeURIComponent(String(t.id))}`;
-                            const done = () => {
-                                setCopiedLink(true);
-                                setTimeout(() => setCopiedLink(false), 2000);
-                            };
-                            if (navigator.clipboard?.writeText) {
-                                navigator.clipboard.writeText(shareUrl).then(done).catch(() => {});
-                            }
-                        }}
-                        style={{ cursor: 'pointer' }}
-                    >
-                        {copiedLink ? 'Copied Link!' : 'Copy Event Link'}
-                    </button>
-                )}
+                <GoingButton tournament={t} className="card-link" />
+                <ShareTournamentButton tournament={t} className="card-link" testId="daily-share-event" />
             </div>
         </div>
     );

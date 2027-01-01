@@ -204,7 +204,7 @@ test('discovery guides keep full-tile links, illustrated destinations and always
   const summary = read('src/components/seo/HubPageSummary.js');
   assert.match(summary, /data-pnm-guide=\{isDiscovery/);
   assert.match(summary, /<Link href=\{link.href\} className="sd-hub-summary__link"/);
-  assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls-v2\.webp/);
+  assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls-v3\.webp/);
   assert.doesNotMatch(css, /\.sd-conv-cta__marker[^{}]*\{[^}]*font-size:\s*0\b/);
   assert.match(css, /\.sd-conv-cta__marker\)\[aria-hidden="true"\]\)::before\s*\{[^}]*linear-gradient/);
   assert.match(css, /\[data-warmup-recommended="true"\]\s*\{[^}]*--pnm-face:linear-gradient\(155deg,#103b69/);

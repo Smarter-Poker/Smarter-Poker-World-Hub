@@ -104,7 +104,7 @@ test('Phase 2 Wave 3A: geo-directory, intent pages, and all 6 home-games pages s
   }
 
   for (const intentPage of [
-    'pages/hub/poker-near-me/in/[state]/[city]/this-weekend.js',
+    'pages/hub/poker-near-me/in/[state]/[city]/[when].js',
     'pages/hub/poker-near-me/in/[state]/games/[game].js',
     'pages/hub/poker-near-me/in/[state]/tournaments/[intent].js',
   ]) {

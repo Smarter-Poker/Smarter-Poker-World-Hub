@@ -148,7 +148,7 @@ export const ALL_FEATURES = [
     title: 'Live Poker Near Me & Cardroom Directory',
     // Read at render time: the page renders ALL_FEATURES inside its room-count read.
     get badge() { return `${currentRoomLabel()} Poker Rooms`; },
-    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
+    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 1,800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     href: '/features/poker-near-me',
     appHref: '/hub/poker-near-me/lobby',
     mdHref: '/features/poker-near-me.md',

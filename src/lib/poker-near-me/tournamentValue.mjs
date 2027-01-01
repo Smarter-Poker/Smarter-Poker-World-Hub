@@ -819,7 +819,7 @@ export function computeRoomPlaybook(tournaments = []) {
     // A one-off event is filed under its date. Count it on the weekday it falls on.
     const filed = String(t.day_of_week || '').trim();
     const onDate = weekdayOfIsoDate(filed);
-    if (onDate) dated = true;
+    if (onDate || /^\d{4}-\d{2}-\d{2}/.test(String(t.event_date || ''))) dated = true;
     const day = onDate || filed;
     if (day && day.toLowerCase() !== 'daily') {
       const score = (gtd > 0 ? gtd / 1000 : 1) + (stack > 0 ? 1 : 0);

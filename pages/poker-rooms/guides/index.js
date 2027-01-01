@@ -62,7 +62,7 @@ function buildDirectoryFaqs(roomLabel, stateLabels) {
     },
     {
       q: 'Where Can I Check Live Poker Room Waitlists And Tournament Clocks Near Me?',
-      a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me/lobby To Browse ${roomLabel} US Poker Venues, Cash Game Listings, And 800+ Weekly Tournament Schedules.`,
+      a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me/lobby To Browse ${roomLabel} US Poker Venues, Cash Game Listings, And 1,800+ Weekly Tournament Schedules.`,
     },
   ];
 }
