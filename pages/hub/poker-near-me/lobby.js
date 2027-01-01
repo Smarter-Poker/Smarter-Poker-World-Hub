@@ -3870,6 +3870,8 @@ export default function PokerNearMeLobby() {
         redirectPath="/hub/poker-near-me/lobby"
       />
     </div>
+    <details className="pnm-about">
+      <summary>About Poker Near Me</summary>
     <div className="pnm-lobby-summary">
       <PokerNearMePanelShell
         as="div"
@@ -3888,6 +3890,7 @@ export default function PokerNearMeLobby() {
         <FaqSection faqs={LOBBY_FAQS} />
       </PokerNearMePanelShell>
     </div>
+    </details>
     </>
   );
 }

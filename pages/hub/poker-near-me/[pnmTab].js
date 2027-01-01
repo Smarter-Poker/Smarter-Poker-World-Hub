@@ -47,6 +47,7 @@ import {
   addSearchHistory as addSearchHistoryToDb,
   getSearchHistory as getSearchHistoryFromDb,
 } from '../../../src/services/pokerNearMeSearchHistory';
+import { HowDidItGo } from '../../../src/components/poker-near-me/TournamentTogether';
 import PlayerPlanningPanel from '../../../src/components/poker-near-me/PlayerPlanningPanel';
 import { getAuthUser } from '../../../src/lib/authUtils';
 import { eventBus, busEmit, EventType } from '../../../src/engine/EventBus';
@@ -3534,6 +3535,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
+          <HowDidItGo />
           <PlayerPlanningPanel userId={userId} />
           <FavoritesTabPanel
             allVenuesForMap={allVenuesForMap}
@@ -4430,6 +4432,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               )}
 
               {serverTabContent.kind === 'directory' && initialVenues.length > 0 && (
+                <details className="pnm-about">
+                <summary>Featured Poker Rooms</summary>
                 <section className="pnm-ssr-directory" aria-labelledby="pnm-ssr-directory-title">
                   <div className="pnm-ssr-directory-heading">
                     <div>
@@ -4463,6 +4467,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     ))}
                   </div>
                 </section>
+                </details>
               )}
 
             {/* WHAT THIS TAB IS (AEO phase 3, 2026-09-19).
@@ -4483,7 +4488,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             </div>
 
             {HUB_PAGE_SUMMARIES[`pnm-${canonicalSlug}`] && (
-              <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              <details className="pnm-about">
+                <summary>About This Page</summary>
+                <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              </details>
             )}
           </div>
         </PullToRefresh>

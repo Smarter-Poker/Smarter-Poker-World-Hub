@@ -345,8 +345,8 @@ app.post('/reviews', async (c) => {
     // review landed straight in the public feed.
     let is_flagged = false;
     let flag_reason = null;
-    if (reviewBody && process.env.XAI_API_KEY) {
-      ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), reviewBody));
+    if (reviewBody) {
+      ({ is_flagged, flag_reason } = await moderateReviewText(process.env.XAI_API_KEY ? getGrokClient() : null, reviewBody));
     }
 
     const { data: savedReview, error: reviewErr } = await adminSupabase
@@ -409,7 +409,7 @@ app.post('/reviews', async (c) => {
     // A review the moderation step flagged is saved for review and earns
     // nothing, as on /api/rewards/venue-review.
     if (is_flagged || !listedRoom) {
-      return c.json({ success: true, message: 'Review saved.', diamonds_awarded: 0 });
+      return c.json({ success: true, message: is_flagged ? 'Review saved. It shows once it has been checked.' : 'Review saved.', held: is_flagged, diamonds_awarded: 0 });
     }
 
     // The reward. award_diamonds_v2 owns the amount, the per-day limit, the

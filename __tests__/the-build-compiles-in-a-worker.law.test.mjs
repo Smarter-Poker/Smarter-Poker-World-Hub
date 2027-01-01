@@ -249,3 +249,39 @@ test('venue trigger shares the server directory module instead of compiling a se
   assert.match(trigger, /import allVenuesData from ['"]\.\.\/\.\.\/\.\.\/data\/poker-venue-directory-snapshot\.json['"]/);
   assert.doesNotMatch(trigger, /public\/data\/poker-venue-directory-snapshot\.json/);
 });
+
+test('the production browser compiler loads no restored cache pack (2027-01-01)', () => {
+  // dpl_E1fqGmfg7jfj6Waf4mhhTxYX5zv2: a colour change was SIGKILLed in the
+  // client worker, the fourth such episode. The pack Vercel restores was written
+  // by another deployment, so a pull request cannot measure it. The compiler
+  // therefore reads none.
+  const source = read('next.config.js');
+  const start = source.indexOf('    if (!dev && !isServer) {');
+  const end = source.indexOf('      const AcademyReaderManifest', start);
+  assert.ok(start > 0 && end > start);
+  const configure = Function('config', 'dev', 'isServer', source.slice(start, end) + '}');
+  for (const [dev, isServer, dropped] of [
+    [false, false, true], [false, true, false], [true, false, false],
+  ]) {
+    const cache = { type: 'filesystem' };
+    const config = { cache };
+    configure(config, dev, isServer);
+    assert.equal(config.cache, dropped ? false : cache);
+  }
+});
+
+test('the compile phase has its own memory ceiling, and an unmeasured phase is refused (2027-01-01)', () => {
+  const gate = read('.github/workflows/build-safety-gate.yml');
+  const ceiling = Number(gate.match(/measure-build-memory\.py[^\n]*--max-compile-pss-mb\s+(\d+)[^\n]*-- npm run build:vercel/)?.[1]);
+  // 5,212 MB is the lowest compile peak measured with the cache pack in use.
+  assert.ok(ceiling > 4525 && ceiling < 5212, `--max-compile-pss-mb=${ceiling} must refuse the builds that kept the pack`);
+  const check = (report) => JSON.parse(execFileSync('python3', ['-c', [
+    'import importlib.util, json, sys',
+    'spec = importlib.util.spec_from_file_location("mbm", sys.argv[1])',
+    'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
+    'print(json.dumps(mod.check_memory_ceilings(json.loads(sys.argv[2]), max_compile_pss_mb=int(sys.argv[3]))))',
+  ].join('; '), join(ROOT, 'scripts/ci/measure-build-memory.py'), JSON.stringify(report), String(ceiling)], { encoding: 'utf8' }));
+  assert.deepEqual(check({ by_phase: { compile: { peak_tree_pss_mb: 4525 } } }), []);
+  assert.match(check({ by_phase: { compile: { peak_tree_pss_mb: 5281 } } })[0], /compile peak tree PSS 5281 MB exceeds/);
+  assert.match(check({ by_phase: {} })[0], /was not measured/);
+});

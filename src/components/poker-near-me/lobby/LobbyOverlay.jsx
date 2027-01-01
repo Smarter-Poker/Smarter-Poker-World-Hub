@@ -4,6 +4,7 @@ import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
 import { lobbyCaps, travelMinutes, lobbyProfileKey, lobbyPreferences, prioritizeCash, cashPicks, playingToday, upcomingPicks, eligibleRoom, eligibleTournament, defaultLobbyChoices, getVenueOpenStatus } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
+import { AlertPrompt, HowDidItGo } from '../TournamentTogether';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
 
@@ -163,6 +164,7 @@ export default function LobbyOverlay({
         Use GPS Or Choose A City Above
       </button> : <>
         {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
+        <HowDidItGo/>
         <h2>Cash Games <a href="/hub/poker-near-me/live-games">All Cash</a></h2>
         {cash.slice(0,moreCash ? 20 : 2).map(({room, labels, status: report}) =>
           <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
@@ -185,6 +187,7 @@ export default function LobbyOverlay({
           </a>)}
         {picks.length>3 && <button className={styles.more} type="button" aria-expanded={moreStarts} onClick={()=>setMoreStarts(!moreStarts)}>{moreStarts ? 'Show Fewer Starts' : 'See More Starts'}</button>}
         {tonight.length>0 && <a className={styles.more} href={'/hub/daily-tournaments?tonight=1&distance='+radius}>All {tonight.length} You Can Still Enter {evening ? 'Tonight' : 'Today'}</a>}
+        {status === 'ready' && <AlertPrompt/>}
         {(!picks.length || status === 'error') && <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Upcoming Tournaments Within '+radius+' Mi'}</p>}
         {active>0 && (!picks.length || !cash.length) && !expanded && <button className={styles.more} type="button" onClick={()=>setChoices(defaultLobbyChoices)}>Clear Game Filters</button>}
         {expandTo && !roomsError && !roomsLoading && status === 'ready' && (!cash.length || !picks.length) &&

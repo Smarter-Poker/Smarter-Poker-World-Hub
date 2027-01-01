@@ -341,7 +341,7 @@ function sourceTable(rows) {
 
 test('a website that now disallows the address pauses its source, with the reason, and is not a failed job', async t => {
   const { requests, state } = website(t, { body: 'User-agent: *\nDisallow: /admin' });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 0, skipped: 0, paused: 0 });
   assert.deepEqual(requests.splice(0), ['/robots.txt', '/events']);
@@ -358,7 +358,7 @@ test('a website that now disallows the address pauses its source, with the reaso
 
 test('robots rules that cannot be read skip one run only, and a missing or empty file allows', async t => {
   const { requests, state } = website(t, { down: true });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   for (const robots of [{ down: true }, { status: 503, body: 'x' }, { status: 403, body: 'x' }]) {
     state.robots = robots;

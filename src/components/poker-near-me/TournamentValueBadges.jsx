@@ -100,6 +100,20 @@ function loadReminders(account) {
   saved = entry;
 }
 
+/** Saying you are going asks for the reminder too. Quiet when none could be sent. */
+export async function remindMeToo(account, tournament, timeZone) {
+  const id = String(tournament?.id || '');
+  if (!account || !UUID.test(id) || !tournamentReminderPlan(tournament, timeZone, new Date())) return null;
+  try {
+    const answer = await reminderRequest(REMINDER_API, { method: 'POST', body: JSON.stringify({ reminder: id }) });
+    if (!answer.reminding) return null;
+    if (saved.account !== account || !saved.ids) saved = { account, ids: new Set(), load: null };
+    saved.ids.add(id);
+    announce();
+    return new Date(answer.sends_at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  } catch { return null; }
+}
+
 /** "Remind Me" for one dated tournament. Hidden when no reminder could be sent. */
 export function TournamentReminderButton({ tournament, timeZone, className, style }) {
   const [account, setAccount] = useState(null);

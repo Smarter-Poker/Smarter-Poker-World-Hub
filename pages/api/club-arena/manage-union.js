@@ -366,6 +366,14 @@ export default async function handler(req, res) {
           .from('union_clubs')
           .upsert({ union_id: unionId, club_id: club.id, club_commission_rate: clubCommissionRate }, { onConflict: 'union_id,club_id' });
 
+        // The database refuses a club that still holds chips and says what to empty.
+        // That is the owner's answer, not a fault of ours.
+        if (linkErr?.code === '23514') {
+          return res.status(409).json({
+            success: false,
+            error: [linkErr.message, linkErr.hint].filter(Boolean).join(' '),
+          });
+        }
         if (linkErr) throw linkErr;
 
         // Update club's union_id and commission rate
