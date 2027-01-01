@@ -301,6 +301,12 @@ function report(path: string, label: string, result: Audit) {
 }
 
 async function pageSpecificFixes(page: Page, key: string) {
+  if (key === 'more') {
+    // Each tool is a card until it is chosen, and then it opens in place.
+    for (const name of ['Best Time To Go', 'Road Trip Planner', 'Social Feed', 'Game Alerts', 'Near Me Now', 'Trip Cost Calculator']) {
+      await page.locator('.more-tool-card', { hasText: name }).click();
+    }
+  }
   if (key === 'roadtrip' || key === 'more') {
     const planner = page.locator('.road-trip-planner').first();
     await expect(planner, 'the Road Trip Planner mounts').toBeVisible({ timeout: 30_000 });
@@ -323,10 +329,6 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(toggle).toHaveAttribute('aria-pressed', text === 'On' ? 'true' : 'false');
   }
   if (key === 'more') {
-    // Each tool is a card until it is chosen, and then it opens in place.
-    for (const name of ['Best Time To Go', 'Road Trip Planner', 'Social Feed', 'Game Alerts', 'Near Me Now', 'Trip Cost Calculator']) {
-      await page.locator('.more-tool-card', { hasText: name }).click();
-    }
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
       await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }

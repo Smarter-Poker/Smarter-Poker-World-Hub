@@ -1343,7 +1343,7 @@ export default async function handler(req, res) {
                                               const nextDayStr = DAYS_ORDER[nextIdx];
                                               const nextDayData = schedule[nextDayStr];
                                               if (nextDayData && nextDayData.open && nextDayData.location) {
-                                                  const dayLabel = weekdayOfIsoDate(date);
+                                                  const dayLabel = nextDayStr.charAt(0).toUpperCase() + nextDayStr.slice(1);
                                                   nextEvent = {
                                                       day: dayLabel,
                                                       days_away: i,
@@ -2132,7 +2132,7 @@ export default async function handler(req, res) {
                                       const nextDayTours = scheduleOn(tours, date);
                                       if (nextDayTours.length > 0) {
                                           const first = nextDayTours[0];
-                                          const dayLabel = nextDayStr.charAt(0).toUpperCase() + nextDayStr.slice(1);
+                                          const dayLabel = weekdayOfIsoDate(date);
                                           v.next_tournament_preview = {
                                               day: dayLabel,
                                               days_away: i,
