@@ -11,7 +11,7 @@ import os from 'node:os';
 
 const tests = fs.readdirSync('__tests__').filter((file) => file.endsWith('.test.mjs') && !/postgres|^_/.test(file)
   // Starts test runs of its own, and one holds itself to a clock: neither is fair in a crowd.
-  && !/a-simple-change-runs-the-tests-it-can-break|check-vercelignore-parity-batch/.test(file));
+  && !/a-simple-change-runs-the-tests-it-can-break|check-vercelignore-parity-batch|playwright-hosted-dependencies/.test(file));
 const text = Object.fromEntries(tests.map((file) => [file, fs.readFileSync(`__tests__/${file}`, 'utf8')]));
 const ours = /poker-near-me|hub\/venues|daily-tournaments|live-tables|critical-pager|supabase\/migrations|guestOffers|businessHubGuide|package\.json|search-telemetry|venue_checkins|next\.config|browser-gates|\.github\/workflows/;
 // A test that reads whole folders can refuse any change, whatever it is about.

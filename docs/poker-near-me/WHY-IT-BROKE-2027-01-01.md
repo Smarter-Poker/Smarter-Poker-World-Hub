@@ -18,3 +18,4 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | Words broke or were cut off with enlarged text | No test ever used a narrow screen | `e2e/pnm-smarterdesign-render.spec.ts` |
 | Pushes failed in CI on rules nobody had run | The rules were only in CI | `scripts/check-poker-near-me.mjs` |
 | Two agents built the same thing twice (usual nights, this day) | The search was for the new name, not for what the page already shows | `__tests__/pnm-usual-weekly-tournaments.law.test.mjs` |
+| River Cities Royale showed no tournaments | Its calendar is drawn one day to a cell, a shape no reader knew | `scripts/test_pnm_club_calendars.py` |
