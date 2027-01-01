@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, addNewTowns, confirmLeagueNights, FOUND_BY_SCHEDULE, placeAddresses, lookUpTown, mappedPhone, nextNight, nightLabel, recheckNumbers, refreshPublicGames, remindSavedGames, whosePhone, zoneOf, LEAGUE_OFFICES, LEAGUE_SCHEDULES, onSchedule, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, scheduleNights, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
 import { countTap, pokerNightEvents, publicFilters, publicGamesInTown, publicImports, publicLeague, refreshSource, saveGames, voteOnGame, sourceFailure } from '../src/lib/home-games/importServer.mjs';
 import { knownTowns, leagueSlug, milesToTown, publicGameLeagues, publicGameTowns } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
@@ -135,6 +135,7 @@ test('one bar printed under two neighboring towns is one game, and a chain in an
   const again = await addFoundGame(db, lanes({ city: 'Webster Groves', url: 'https://www.meetup.com/deepstackspoker/' }), ACTOR, NOW);
   assert.match(again.error, /Already Listed In St\. Louis/);
   assert.match((await addFoundGame(db, lanes({ city: 'Lemay Township', venue_name: '- Sunset Lanes -' }), ACTOR, NOW)).error, /Already Listed In/, 'a dash is not a second bar');
+  assert.match((await addFoundGame(db, lanes({ venue_name: 'Lanes - Sunset' }), ACTOR, NOW)).error, /Already Listed In/, 'the same words in another order are one bar');
   assert.ok((await addFoundGame(db, lanes({ city: 'Montgomery City' }), ACTOR, NOW)).id, 'seventy miles away is another bar');
   assert.ok((await addFoundGame(db, lanes({ city: 'Webster Groves', day: 'Monday' }), ACTOR, NOW)).id, 'another night is another game');
 });
@@ -387,11 +388,14 @@ test('a button says whose phone rings, and a number another source disputes says
 // 2027-01-01: every listed page was opened with this reader. 115 games on pages that answered
 // were about to end on January 31, because the page keeps its week in data or prints no day.
 test('a page that keeps its week in data is read there, and a page that prints no day ends nothing', async () => {
-  const league = (...days) => `<title>Demma&#x27;s Bar Poker League</title><p>TOC Date: Sat, Nov 07, 2026</p><script>self.push("{\\"schedule\\":[${days.map((day) => `{\\"day\\":\\"${day}\\",\\"times\\":[\\"7:00 PM\\"]}`)}]}")</script>`;
+  const week = (day, season) => `{\\"schedule\\":[{\\"day\\":\\"${day}\\",\\"times\\":[\\"7:00 PM\\"]}],\\"current_data\\":{\\"current_season\\":${season}}}`;
+  const league = (...days) => `<title>Demma&#x27;s Bar Poker League</title><p>TOC Date: Sat, Nov 07, 2026</p><script>self.push("${days.map((day) => week(day, '\\"Winter 2027\\"')).join(',')},${week('Thursday', 'null')}")</script>`;
   const name = "Free Poker Network At Demma's Bar & Grill, ";
   assert.equal(stillAdvertised(league('Friday', 'Tuesday'), name + 'Tuesday 7:00 PM'), true);
   assert.equal(stillAdvertised(league('Friday'), name + 'Tuesday 7:00 PM'), false, 'the league moved it');
   assert.equal(stillAdvertised(league('Friday'), name + 'Saturday 7:00 PM'), false, 'an old championship date is not its week');
+  assert.equal(stillAdvertised(league('Friday'), name + 'Thursday 7:00 PM'), false, 'a league that stopped stays in the data without a season');
+  assert.equal(stillAdvertised('<p>Poker every Saturday</p><p>PNC Club, 21 Railroad Ave</p>', 'Tour At Portuguese National Club, Saturday 12:30 PM', '21 Railroad Avenue, Stoughton, MA 02075'), true, 'a renamed bar is found by its door');
   assert.equal(stillAdvertised('<h1>Poker At Millerville Club</h1><p>6:30 PM Registration</p>', 'Eastern Poker Tour At The Millerville Club, Friday 6:30 PM'), null);
   const end = '2027-01-31T00:00:00.000Z', seen = '2027-01-01T00:00:00.000Z';
   const db = memory({ pnm_game_sources: [{ id: 's', url: 'https://league.example/s', enabled: true, read_by: 'person', last_run: '2026-12-20T00:00:00.000Z' }],
@@ -415,6 +419,19 @@ test('the daily round keeps to its time, and a step that fails is named and stop
   assert.match(job, /const publicGames = refreshPublicGames\([\s\S]*await refreshDueContacts/, 'the two long waits run side by side');
   assert.match(job, /res\.cronFailureReason = broken/);
   assert.ok(Number(/PUBLIC_GAMES_MS = (\d+)/.exec(job)[1]) <= Number(/maxDuration: (\d+)/.exec(job)[1]) * 1000 - 60000);
+});
+
+test('a night keeps its own town\'s clock, even on a page that covers many states', async () => {
+  const page = { state: 'MN', timezone: 'America/Chicago' };
+  assert.equal(zoneOf({ state: 'IN', pnm_game_sources: page }), 'America/Indiana/Indianapolis');
+  assert.equal(zoneOf({ state: 'MN', pnm_game_sources: [page] }), 'America/Chicago');
+  assert.equal(zoneOf({ state: 'FL', pnm_game_sources: { state: 'FL', timezone: 'America/Chicago' } }), 'America/Chicago', 'the Panhandle keeps the clock a person chose');
+  const db = memory({ pnm_game_sources: [], pnm_game_imports: [], pnm_game_contacts: [] });
+  const on = (over) => addFoundGame(db, bar({ url: 'https://league.example/venues', ...over }), ACTOR, NOW);
+  assert.ok((await on({ state: 'NE', city: 'Omaha' })).id);
+  assert.match((await on({ state: 'NE', city: 'Scottsbluff', timezone: 'America/Denver', venue_name: 'Oasis' })).error, /Another Clock/);
+  assert.ok((await on({ state: 'NV', city: 'Las Vegas', timezone: 'America/Los_Angeles', venue_name: 'Joe\'s Bar' })).id);
+  for (const file of ['src/lib/home-games/foundGames.mjs', 'src/lib/home-games/importServer.mjs']) assert.doesNotMatch(read(file), /pnm_game_sources\]\.flat\(\)\[0\]\?\.timezone/, 'nothing reads a page\'s clock past zoneOf');
 });
 
 test('fifteen places nobody can find do not hold back the sixteenth', async () => {

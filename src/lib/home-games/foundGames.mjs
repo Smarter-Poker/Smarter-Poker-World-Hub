@@ -52,6 +52,8 @@ export function usPhone(value) {
 const clock = (time) => `${Number(time.slice(0, 2)) % 12 || 12}${time.slice(2)} ${time < '12' ? 'AM' : 'PM'}`;
 const bareName = (name) => name.replace(/\s*\([^()]*\)/g, '').trim();
 const letters = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+// "Derby City Pizza - Valley Station" and "Valley Station - Derby City Pizza" are one bar.
+const sameWords = (a, b) => letters(a) === letters(b) || [a, b].map((name) => (name.toLowerCase().match(/[a-z0-9]+/g) || []).sort().join(' ')).every((words, _, [first]) => words === first);
 // The logos of organizers whose public nights we list, saved from each organizer's own
 // website or its league page on Bar Poker Open and looked at one by one (2027-01-01). They
 // are one picture, public/images/home-games/organizer-logos.webp, five to a row in this
@@ -182,6 +184,12 @@ export function foundGame(input, actor, now = new Date()) {
   };
 }
 
+/** The clock a listing keeps: its page's, or its own state's when the page covers several states. */
+export function zoneOf(row) {
+  const source = [row.pnm_game_sources].flat()[0];
+  return source?.timezone && (!source.state || source.state === row.state) ? source.timezone : US_STATE_TIME_ZONES[row.state] || source?.timezone;
+}
+
 const NEIGHBORS = 30;
 /** Saves one found game for review. The same page may carry several nights. */
 export async function addFoundGame(db, input, actor, now = new Date()) {
@@ -194,11 +202,14 @@ export async function addFoundGame(db, input, actor, now = new Date()) {
   const { data: others, error: unread } = await db.from('pnm_game_imports').select('id,name,city').eq('state', made.listing.state)
     .in('status', ['published', 'review', 'suppressed']).limit(1000);
   if (unread) throw unread;
-  const same = others.find((row) => letters(row.name) === letters(made.listing.name) && !(milesBetweenTowns(made.listing.state, row.city, made.listing.city) > NEIGHBORS));
+  const same = others.find((row) => sameWords(row.name, made.listing.name) && !(milesBetweenTowns(made.listing.state, row.city, made.listing.city) > NEIGHBORS));
   if (same) return { error: `This Night Is Already Listed In ${same.city}. If It Is A Second Location, Put Its Neighborhood In The Venue Name` };
-  const { data: known, error: read } = await db.from('pnm_game_sources').select('id,read_by').eq('url', made.source.url).maybeSingle();
+  const { data: known, error: read } = await db.from('pnm_game_sources').select('id,read_by,state,timezone').eq('url', made.source.url).maybeSingle();
   if (read) throw read;
   if (known && known.read_by !== 'person') return { error: 'This Page Is Already Collected As A Feed' };
+  // One page keeps one clock. Ten Indianapolis nights saved on a Minnesota page ran an hour late.
+  const hours = (timeZone) => new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', day: 'numeric' }).format(now);
+  if (known && hours(zoneOf({ state: made.listing.state, pnm_game_sources: known })) !== hours(made.source.timezone)) return { error: "This Page Is Saved On Another Clock. Use The Bar's Own Page" };
   let id = known?.id;
   if (!id) {
     const { data, error } = await db.from('pnm_game_sources').insert(made.source).select('id').maybeSingle();
@@ -219,13 +230,18 @@ const visible = (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
 const PLAIN = /^(?:the|a|an|at|of|and|bar|grill|pub|club|sports|restaurant|lounge|tavern|league|free|poker|network|post|lodge|american|center|senior)$/i;
 // Free Poker Network draws its week in the browser from data inside the page, so the words a
 // reader sees name no day. 115 good nights would have ended on January 31, 2027 over that.
-const weekInData = (html) => new Set([...html.replaceAll('\\', '').matchAll(/\{"day":"(\w+day)","times":/g)].map(([, day]) => day));
+// Leagues that stopped stay in the same data without a season, so only a running one counts.
+const weekInData = (html) => {
+  const data = html.replaceAll('\\', '');
+  const leagues = [...data.matchAll(/"schedule":\[((?:\{"day":"\w+day","times":\[[^\]]*\]\},?)+)\],"current_data":\{"current_season":("|null)/g)].filter(([, , season]) => season === '"');
+  return new Set(leagues.flatMap(([, week]) => [...week.matchAll(/"day":"(\w+day)"/g)].map(([, day]) => day)));
+};
 /**
  * True when the page still speaks of poker and of this game's own place and day, false when it
  * prints its days and this one is not among them, and null when it prints no day at all. A page
  * that names no day cannot say that one ended.
  */
-export function stillAdvertised(html, name) {
+export function stillAdvertised(html, name, address = null) {
   const words = visible(html);
   const data = weekInData(html);
   if (!data.size && !DAYS.some((one) => words.includes(one))) return null;
@@ -233,7 +249,9 @@ export function stillAdvertised(html, name) {
   // A league page lists many bars. One that left must not stay because another plays that day.
   const place = / At (.+?)(?: Poker)?(?:, |$)/.exec(name)?.[1] || '';
   const mark = place.split(/[^A-Za-z0-9']+/).find((word) => word.length > 2 && !PLAIN.test(word));
-  return (!mark || letters(words).includes(letters(mark))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
+  // A bar renamed on the page is the same bar at the same door.
+  const spot = /^\d+ \S+/.exec(address || '')?.[0];
+  return (!mark || letters(words).includes(letters(mark)) || Boolean(spot && words.includes(spot))) && /\b(?:poker|hold[\s'-]{0,2}em|omaha)\b/i.test(words)
     && (!day || (data.size ? data.has(day) : RegExp(`\\b(?:${day}s?|${day.slice(0, 3)}s?)\\b`, 'i').test(words)));
 }
 
@@ -374,7 +392,7 @@ export async function confirmLeagueNights(db, { now = Date.now(), read = readSou
       if (html === null) counts.unread += 1; else nights.push(...scheduleNights(html, now));
     }
     if (!nights.length) continue;
-    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,state,status,source_id,first_seen_at,pnm_game_contacts!inner(organizer,address),pnm_game_sources!inner(created_by,timezone)')
+    const { data, error } = await db.from('pnm_game_imports').select('id,name,city,state,status,source_id,first_seen_at,pnm_game_contacts!inner(organizer,address),pnm_game_sources!inner(created_by,state,timezone)')
       .eq('pnm_game_contacts.organizer', organizer).in('status', ['published', 'review']).gt('expires_at', stamp).limit(1000);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     const alive = data.filter((game) => onSchedule(nights, game));
@@ -453,7 +471,7 @@ async function addNewNights(db, { organizer, page, nights, data, now, counts }) 
     if (data.some((game) => game.state === night.state && (onSchedule([night], game) || sameDoor(game, night)))) continue;
     const [, hour, minute, half] = /^(\d{1,2}):(\d\d) ([AP])M$/.exec(night.time) || [];
     if (!hour) continue;
-    const timezone = data.map((game) => game.state === night.state && [game.pnm_game_sources].flat()[0]?.timezone).find(Boolean) || US_STATE_TIME_ZONES[night.state];
+    const timezone = data.map((game) => game.state === night.state && zoneOf(game)).find(Boolean) || US_STATE_TIME_ZONES[night.state];
     const added = await addFoundGame(db, { kind: 'bar_league', organizer, venue_name: night.venue, city: night.city, state: night.state, timezone, day: night.day, rate: 'weekly',
       time: punctual ? String(Number(hour) % 12 + (half === 'P' ? 12 : 0)).padStart(2, '0') + ':' + minute : '', url: page, address: night.address, permission: FOUND_BY_SCHEDULE }, home.created_by, new Date(now));
     if (!added.id) continue;
@@ -514,10 +532,10 @@ export async function recheckFoundGames(db, { now = Date.now(), read = readSourc
     let gone = false;
     const html = SHARED_PAGES.test(new URL(source.url).hostname) ? null
       : await read(source, run).catch((error) => { gone = error?.gone === true; return null; });
-    const { data: games, error: failed } = await db.from('pnm_game_imports').select('id,name,last_seen_at,expires_at').eq('source_id', source.id)
+    const { data: games, error: failed } = await db.from('pnm_game_imports').select('id,name,last_seen_at,expires_at,pnm_game_contacts(address)').eq('source_id', source.id)
       .in('status', ['published', 'review']).gt('expires_at', stamp).limit(200);
     if (failed) throw failed;
-    const says = new Map(games.map((game) => [game.id, html === null ? (gone ? false : null) : stillAdvertised(html, game.name)]));
+    const says = new Map(games.map((game) => [game.id, html === null ? (gone ? false : null) : stillAdvertised(html, game.name, [game.pnm_game_contacts].flat()[0]?.address)]));
     const alive = games.filter((game) => says.get(game.id));
     const silent = games.filter((game) => says.get(game.id) === null);
     for (const game of alive) {
@@ -646,14 +664,15 @@ export async function remindSavedGames(db, now = new Date()) {
   try {
     for (let start = 0, page; !page || page.length === 1000; start += 1000) {
       const { data, error } = await db.from('pnm_game_saves')
-        .select('user_id,listing_id,reminded_on,pnm_game_imports!inner(name,city,frequency,expires_at,pnm_game_sources!inner(timezone,enabled))')
+        .select('user_id,listing_id,reminded_on,pnm_game_imports!inner(name,city,state,frequency,expires_at,pnm_game_sources!inner(state,timezone,enabled))')
         .eq('pnm_game_imports.status', 'published').gt('pnm_game_imports.expires_at', now.toISOString())
         .order('user_id').order('listing_id').range(start, start + 999);
       if (error || !Array.isArray(data)) throw error || Error('Saved Games Unavailable');
       page = data;
       for (const row of page) {
         const game = row.pnm_game_imports;
-        const { timezone, enabled } = [game.pnm_game_sources].flat()[0];
+        const { enabled } = [game.pnm_game_sources].flat()[0];
+        const timezone = zoneOf(game);
         const night = nextNight({ ...game, timezone }, now);
         const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23', hour: 'numeric' }).format(now));
         if (!enabled || !night?.sure || night.days !== 0 || hour < 9 || hour > 20 || (night.starts !== null && hour * 60 >= night.starts) || row.reminded_on >= night.date) continue;
