@@ -25,9 +25,9 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
   },
   {
     id: 'bankroll-manager',
-    color: '#1b5e3b',
+    color: '#1e547d',
     label: 'Bankroll Manager',
-    gradient: ['#2e8b57', '#0b3d2e'],
+    gradient: ['#217fb5', '#1a3650'],
     imageUrl: '/cards/bankroll-manager.webp?v=no-green-v1',
     description: 'PROFESSIONAL TRACKING - MANAGE AND GROW YOUR POKER BANKROLL',
   },
@@ -65,9 +65,9 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
   },
   {
     id: 'training',
-    color: '#00ff66',
+    color: '#8fa6be',
     label: 'Training',
-    gradient: ['#69f0ae', '#00c853'],
+    gradient: ['#8fa6be', '#6e7f92'],
     imageUrl: '/cards/training.webp?v=approved-v5-20261201',
     description: '100 GAMES TO MASTER - LEVEL UP YOUR POKER IQ ONE DRILL AT A TIME',
   },
@@ -144,9 +144,9 @@ export const EMPLOYEE_PORTAL_ORB: OrbConfig = {
 // Toke Tracker — always shown for ALL authenticated users (traveler/independent dealer access)
 export const TOKE_TRACKER_ORB: OrbConfig = {
   id: 'toke-tracker',
-  color: '#2dd4bf',
+  color: '#38bdf8',
   label: 'Toke Tracker',
-  gradient: ['#2dd4bf', '#0f766e'],
+  gradient: ['#38bdf8', '#0369a1'],
   imageUrl: '/cards/toke-tracker.webp?v=approved-v5-20261201',
   description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS. Every Player Gets 500+ Free Diamonds When They Sign Up',
 };

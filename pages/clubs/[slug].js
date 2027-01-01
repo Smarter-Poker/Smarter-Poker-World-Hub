@@ -478,8 +478,8 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
         <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="space-y-2.5 min-w-0">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B1120] border border-[#1E293B] text-xs font-bold text-[#10B981]">
-                <Activity className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B1120] border border-[#1E293B] text-xs font-bold text-[#9EE3FF]">
+                <Activity className="w-3.5 h-3.5 text-[#9EE3FF]" aria-hidden="true" />
                 <span>Club Commander Live Room Feed</span>
               </div>
 
@@ -543,7 +543,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
             </div>
             <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3.5">
               <p className="text-xs font-semibold text-[#94A3B8]">Telemetry Status</p>
-              <p className="text-sm font-extrabold text-[#10B981] mt-2 flex items-center gap-1.5">
+              <p className="text-sm font-extrabold text-[#9EE3FF] mt-2 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 <span>{snapshot?.reachable ? 'Live Sync Active' : 'Directory Verified'}</span>
               </p>
@@ -593,7 +593,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                         <span>{formatSeriesDateRange(series.start_date, series.end_date)}</span>
                       </span>
                       {series.total_guaranteed_dollars > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#9EE3FF]/15 border border-[#9EE3FF]/40 text-[#9EE3FF] tabular-nums">
                           {`$${series.total_guaranteed_dollars.toLocaleString('en-US')} GTD`}
                         </span>
                       )}
@@ -665,7 +665,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                       <span className="text-base font-extrabold text-[#F8FAFC]">
                         {`${table.stakes} ${table.game_type}`}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981]">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#9EE3FF]/15 border border-[#9EE3FF]/50 text-[#9EE3FF]">
                         {table.status}
                       </span>
                     </div>
@@ -673,7 +673,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                       {table.table_number && <span>{`Table ${table.table_number}`}</span>}
                       <span>{`${table.player_count}/${table.max_players} Seated`}</span>
                       {table.open_seats > 0 && (
-                        <span className="text-[#10B981] font-bold">{`${table.open_seats} Open`}</span>
+                        <span className="text-[#9EE3FF] font-bold">{`${table.open_seats} Open`}</span>
                       )}
                       {table.waitlist_count > 0 && (
                         <span className="text-[#F8FAFC] font-semibold">{`${table.waitlist_count} Waiting`}</span>
@@ -785,7 +785,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                         {tourn.name}
                       </span>
                       {tourn.is_live ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#10B981]/20 border border-[#10B981] text-[#10B981]">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#9EE3FF]/20 border border-[#9EE3FF] text-[#9EE3FF]">
                           LIVE CLOCK
                         </span>
                       ) : (
@@ -802,7 +802,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                           : 'Freeroll'}
                       </span>
                       {tourn.guaranteed_prize > 0 && (
-                        <span className="text-[#10B981] font-bold">
+                        <span className="text-[#9EE3FF] font-bold">
                           {`$${tourn.guaranteed_prize.toLocaleString('en-US')} GTD`}
                         </span>
                       )}
@@ -917,7 +917,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                       </div>
                       <p className="text-xs text-[#9FB3C8] mt-0.5">{rev.tournament_name}</p>
                     </div>
-                    <span className="text-lg font-extrabold text-[#10B981] tabular-nums">
+                    <span className="text-lg font-extrabold text-[#9EE3FF] tabular-nums">
                       {`$${rev.amount_dollars.toLocaleString('en-US')}`}
                     </span>
                   </div>
@@ -1032,7 +1032,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
                 </div>
               ) : expressReservation && expressQrSvg && Date.parse(String(expressReservation.expires_at)) > expressClockMs ? (
                 <div className="space-y-4 text-center" data-testid="express-qr-active-hold">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#9EE3FF]/15 border border-[#9EE3FF]/50 text-[#9EE3FF] text-xs font-extrabold">
                     <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>30-Minute Cage Fast-Lane Hold Active</span>
                   </div>

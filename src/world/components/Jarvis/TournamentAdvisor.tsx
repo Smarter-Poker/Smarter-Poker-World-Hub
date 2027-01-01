@@ -20,10 +20,10 @@ interface TournamentAdvisorProps {
 }
 
 const PHASE_INFO = {
-    'early': { label: 'Early Stage', color: '#4CAF50', strategy: 'Play solid, build stack' },
+    'early': { label: 'Early Stage', color: '#F4F8FF', strategy: 'Play solid, build stack' },
     'middle': { label: 'Middle Stage', color: '#2196F3', strategy: 'Accumulate chips, attack weakness' },
     'bubble': { label: 'Bubble', color: '#86daff', strategy: 'ICM pressure, exploit tight players' },
-    'itm': { label: 'In The Money', color: '#8BC34A', strategy: 'Laddering vs chip accumulation' },
+    'itm': { label: 'In The Money', color: '#21BDFF', strategy: 'Laddering vs chip accumulation' },
     'final-table': { label: 'Final Table', color: '#9C27B0', strategy: 'ICM + exploitation' },
     'heads-up': { label: 'Heads Up', color: '#f44336', strategy: 'Max aggression, adjust to villain' }
 };
@@ -50,8 +50,8 @@ export function TournamentAdvisor({ onAskJarvis, onClose }: TournamentAdvisorPro
 
     // Stack status
     const getStackStatus = () => {
-        if (mRatio >= 20) return { label: 'Deep', color: '#4CAF50' };
-        if (mRatio >= 10) return { label: 'Healthy', color: '#8BC34A' };
+        if (mRatio >= 20) return { label: 'Deep', color: '#F4F8FF' };
+        if (mRatio >= 10) return { label: 'Healthy', color: '#21BDFF' };
         if (mRatio >= 6) return { label: 'Short', color: '#86daff' };
         return { label: 'Critical', color: '#f44336' };
     };

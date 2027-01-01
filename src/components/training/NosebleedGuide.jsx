@@ -18,7 +18,7 @@ const NOSEBLEED_TOPICS = [
     detail: 'A single session at NL10k can swing $50k+. You need 50+ buy-ins, ironclad emotional control, and a support system.',
     depth: 'Professional nosebleed players have coaches, therapists, and structured routines. The mental game is 50% of the battle.',
     reality: 'Most nosebleed players who go broke do so from tilt, not from being outplayed. Emotional discipline is THE edge.' },
-  { title: 'Game Selection is Profit', icon: '●', color: '#22c55e',
+  { title: 'Game Selection is Profit', icon: '●', color: '#38bdf8',
     detail: 'Even at nosebleeds, game selection matters enormously. One whale at the table can make a losing game hugely profitable.',
     depth: 'Track when recreational players sit at high stakes. Alert systems, table scanning, and availability windows are critical.',
     reality: 'The biggest winners at nosebleeds aren\'t always the best players - they\'re the best at finding and playing against the worst players.' },

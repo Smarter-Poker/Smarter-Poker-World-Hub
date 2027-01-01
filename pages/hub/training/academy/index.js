@@ -1492,9 +1492,9 @@ function AcademyForReader({
               style={{
                 padding: '12px 16px',
                 borderRadius: 8,
-                background: 'rgba(74, 222, 128, 0.12)',
-                border: '1px solid rgba(74, 222, 128, 0.36)',
-                color: '#86EFAC',
+                background: 'rgba(244, 248, 255, 0.12)',
+                border: '1px solid rgba(244, 248, 255, 0.36)',
+                color: '#F4F8FF',
                 fontSize: 13,
                 fontWeight: 700,
                 display: 'flex',
@@ -1502,7 +1502,7 @@ function AcademyForReader({
                 gap: 8,
               }}
             >
-              <CheckCircle2 size={16} color="#4ADE80" aria-hidden="true" />
+              <CheckCircle2 size={16} color="#F4F8FF" aria-hidden="true" />
               <span>{syncNotice}</span>
             </div>
           )}
@@ -1741,7 +1741,7 @@ function AcademyForReader({
                   borderRadius: 8,
                   background: 'rgba(11, 18, 32, 0.86)',
                   border: isFeltLabChampion
-                    ? '1px solid rgba(74, 222, 128, 0.42)'
+                    ? '1px solid rgba(244, 248, 255, 0.42)'
                     : '1px solid rgba(56, 189, 248, 0.24)',
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -1752,7 +1752,7 @@ function AcademyForReader({
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 800, color: '#F8FAFC' }}>
-                    <Gamepad2 size={16} color="#4ADE80" aria-hidden="true" />
+                    <Gamepad2 size={16} color="#F4F8FF" aria-hidden="true" />
                     <span>Felt Lab Tier 1-5 Mastery</span>
                   </div>
 
@@ -1767,11 +1767,11 @@ function AcademyForReader({
                             borderRadius: 6,
                             fontSize: 12,
                             fontWeight: 800,
-                            background: cleared ? 'rgba(74, 222, 128, 0.16)' : '#06101F',
+                            background: cleared ? 'rgba(244, 248, 255, 0.16)' : '#06101F',
                             border: cleared
-                              ? '1px solid rgba(74, 222, 128, 0.44)'
+                              ? '1px solid rgba(244, 248, 255, 0.44)'
                               : '1px solid rgba(148, 163, 184, 0.24)',
-                            color: cleared ? '#86EFAC' : '#94A3B8',
+                            color: cleared ? '#F4F8FF' : '#94A3B8',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
@@ -1811,9 +1811,9 @@ function AcademyForReader({
                     minHeight: 44,
                     padding: '0 14px',
                     borderRadius: 6,
-                    background: 'rgba(74, 222, 128, 0.14)',
-                    border: '1px solid rgba(74, 222, 128, 0.38)',
-                    color: '#86EFAC',
+                    background: 'rgba(244, 248, 255, 0.14)',
+                    border: '1px solid rgba(244, 248, 255, 0.38)',
+                    color: '#F4F8FF',
                     fontSize: 12.5,
                     fontWeight: 800,
                     textDecoration: 'none',
@@ -2037,9 +2037,9 @@ function AcademyForReader({
                     minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
-                    border: '1px solid rgba(74, 222, 128, 0.42)',
-                    background: 'rgba(74, 222, 128, 0.14)',
-                    color: '#86EFAC',
+                    border: '1px solid rgba(244, 248, 255, 0.42)',
+                    background: 'rgba(244, 248, 255, 0.14)',
+                    color: '#F4F8FF',
                     fontSize: 12.5,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -2375,12 +2375,12 @@ function AcademyForReader({
                     padding: '6px 12px',
                     borderRadius: 6,
                     background: activeBridgeCompletedCount === activeBridgeDrills.length
-                      ? 'rgba(74, 222, 128, 0.16)'
+                      ? 'rgba(244, 248, 255, 0.16)'
                       : 'rgba(0, 212, 255, 0.12)',
                     border: activeBridgeCompletedCount === activeBridgeDrills.length
-                      ? '1px solid rgba(74, 222, 128, 0.45)'
+                      ? '1px solid rgba(244, 248, 255, 0.45)'
                       : '1px solid rgba(0, 212, 255, 0.35)',
-                    color: activeBridgeCompletedCount === activeBridgeDrills.length ? '#86EFAC' : '#BAE6FD',
+                    color: activeBridgeCompletedCount === activeBridgeDrills.length ? '#F4F8FF' : '#BAE6FD',
                     fontSize: 12.5,
                     fontWeight: 800,
                   }}
@@ -2401,7 +2401,7 @@ function AcademyForReader({
                   style={{
                     height: '100%',
                     width: `${Math.round((activeBridgeCompletedCount / activeBridgeDrills.length) * 100)}%`,
-                    background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                    background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 100%)',
                     transition: 'width 0.2s ease',
                   }}
                 />
@@ -2416,9 +2416,9 @@ function AcademyForReader({
                       style={{
                         padding: 12,
                         borderRadius: 6,
-                        background: checked ? 'rgba(74, 222, 128, 0.08)' : '#06101F',
+                        background: checked ? 'rgba(244, 248, 255, 0.08)' : '#06101F',
                         border: checked
-                          ? '1px solid rgba(74, 222, 128, 0.38)'
+                          ? '1px solid rgba(244, 248, 255, 0.38)'
                           : '1px solid rgba(148, 163, 184, 0.2)',
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -2443,13 +2443,13 @@ function AcademyForReader({
                             width: 18,
                             height: 18,
                             marginTop: 2,
-                            accentColor: '#4ADE80',
+                            accentColor: '#F4F8FF',
                             cursor: 'pointer',
                             flexShrink: 0,
                           }}
                         />
                         <span style={{ display: 'grid', gap: 2 }}>
-                          <span style={{ fontSize: 12, fontWeight: 800, color: checked ? '#86EFAC' : '#38BDF8', textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: checked ? '#F4F8FF' : '#38BDF8', textTransform: 'uppercase' }}>
                             {drill.area}
                           </span>
                           <span

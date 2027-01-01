@@ -75,7 +75,7 @@ function getFreqColor(freq, action) {
   if (action === 'fold') return `rgba(100,116,139,${freq / 100 * 0.3 + 0.05})`;
   if (freq >= 80) return `rgba(239,68,68,${freq / 100 * 0.8 + 0.15})`;
   if (freq >= 50) return `rgba(56, 189, 248,${freq / 100 * 0.7 + 0.15})`;
-  if (freq >= 20) return `rgba(34,197,94,${freq / 100 * 0.6 + 0.1})`;
+  if (freq >= 20) return `rgba(244,248,255,${freq / 100 * 0.6 + 0.1})`;
   if (freq > 0) return `rgba(59,130,246,${freq / 100 * 0.5 + 0.1})`;
   return 'rgba(0,0,0,0.15)';
 }
@@ -129,7 +129,7 @@ export default function PreflopRangeCharts() {
           {[
             { label: 'Range %', value: `${rangePercent}%`, color: '#86daff' },
             { label: 'Active Combos', value: totalCombos, color: '#3b82f6' },
-            { label: 'Avg Frequency', value: `${avgFreq}%`, color: '#22c55e' },
+            { label: 'Avg Frequency', value: `${avgFreq}%`, color: '#f4f8ff' },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
               <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>{s.label}</div>
@@ -179,7 +179,7 @@ export default function PreflopRangeCharts() {
               {[
                 { label: '80-100%', bg: 'rgba(239,68,68,0.8)' },
                 { label: '50-79%', bg: 'rgba(56, 189, 248,0.7)' },
-                { label: '20-49%', bg: 'rgba(34,197,94,0.5)' },
+                { label: '20-49%', bg: 'rgba(244,248,255,0.5)' },
                 { label: '1-19%', bg: 'rgba(59,130,246,0.4)' },
                 { label: '0%', bg: 'rgba(0,0,0,0.15)' },
               ].map(l => (
@@ -213,7 +213,7 @@ export default function PreflopRangeCharts() {
               </div>
               <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
                 <div style={{ color: '#94a3b8', fontSize: 12 }}>{position} • {CHART_TYPES.find(c => c.id === chartType)?.label}</div>
-                <div style={{ color: selectedHand.freq >= 50 ? '#22c55e' : selectedHand.freq > 0 ? '#86daff' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
+                <div style={{ color: selectedHand.freq >= 50 ? '#f4f8ff' : selectedHand.freq > 0 ? '#86daff' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
                   {selectedHand.freq >= 50 ? 'In Range' : selectedHand.freq > 0 ? 'Mixed' : 'Not in Range'}
                 </div>
               </div>

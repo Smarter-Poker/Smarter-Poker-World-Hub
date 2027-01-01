@@ -12873,7 +12873,7 @@ export class DeterministicGTOEngine {
                 frequency: (freq * 100).toFixed(1) + '%',
                 freqValue: freq,
                 isOptimal: freq === Math.max(...Object.values(handActions || {})),
-                color: action.startsWith('r') || action === 'allin' ? '#ef4444' : action === 'call' ? '#22c55e' : action === 'f' ? '#6b7280' : '#3b82f6',
+                color: action.startsWith('r') || action === 'allin' ? '#ef4444' : action === 'call' ? '#38bdf8' : action === 'f' ? '#6b7280' : '#3b82f6',
             });
         }
 
@@ -13371,10 +13371,10 @@ export class DeterministicGTOEngine {
         const rawScore = (accuracy * 0.7) + streakBonus + consistencyBonus - tiltPenalty;
         const score = Math.max(0, Math.min(100, rawScore));
 
-        if (score >= 95) return { grade: 'A+', label: 'Exceptional', color: '#22c55e', score: Math.round(score) };
-        if (score >= 88) return { grade: 'A', label: 'Excellent', color: '#22c55e', score: Math.round(score) };
-        if (score >= 82) return { grade: 'A-', label: 'Very Good', color: '#4ade80', score: Math.round(score) };
-        if (score >= 76) return { grade: 'B+', label: 'Good', color: '#86efac', score: Math.round(score) };
+        if (score >= 95) return { grade: 'A+', label: 'Exceptional', color: '#38bdf8', score: Math.round(score) };
+        if (score >= 88) return { grade: 'A', label: 'Excellent', color: '#38bdf8', score: Math.round(score) };
+        if (score >= 82) return { grade: 'A-', label: 'Very Good', color: '#f4f8ff', score: Math.round(score) };
+        if (score >= 76) return { grade: 'B+', label: 'Good', color: '#8fa6be', score: Math.round(score) };
         if (score >= 70) return { grade: 'B', label: 'Above Average', color: '#86daff', score: Math.round(score) };
         if (score >= 64) return { grade: 'B-', label: 'Decent', color: '#86daff', score: Math.round(score) };
         if (score >= 56) return { grade: 'C+', label: 'Needs Work', color: '#f97316', score: Math.round(score) };
@@ -13649,8 +13649,8 @@ export class DeterministicGTOEngine {
     classifyHandStrength(handCategory, boardTexture, street) {
         const cat = (handCategory || '').toLowerCase();
         const tiers = {
-            premium: { tier: 'premium', label: 'Premium', color: '#22c55e', icon: '★★★', playabilityScore: 95 },
-            strong: { tier: 'strong', label: 'Strong', color: '#4ade80', icon: '★★☆', playabilityScore: 80 },
+            premium: { tier: 'premium', label: 'Premium', color: '#38bdf8', icon: '★★★', playabilityScore: 95 },
+            strong: { tier: 'strong', label: 'Strong', color: '#f4f8ff', icon: '★★☆', playabilityScore: 80 },
             medium: { tier: 'medium', label: 'Marginal', color: '#bdd0e2', icon: '★☆☆', playabilityScore: 55 },
             weak: { tier: 'weak', label: 'Weak', color: '#f97316', icon: '☆☆☆', playabilityScore: 30 },
             trash: { tier: 'trash', label: 'Air', color: '#ef4444', icon: '✕', playabilityScore: 10 },
@@ -17061,7 +17061,7 @@ export class DeterministicGTOEngine {
 
         const ACTION_META = {
             x: { type: 'check', label: 'Check', color: '#3b82f6', abbr: 'X' },
-            c: { type: 'call', label: 'Call', color: '#22c55e', abbr: 'C' },
+            c: { type: 'call', label: 'Call', color: '#38bdf8', abbr: 'C' },
             f: { type: 'fold', label: 'Fold', color: '#64748b', abbr: 'F' },
             b33: { type: 'bet', label: 'Bet 33%', color: '#ef4444', abbr: 'B33' },
             b50: { type: 'bet', label: 'Bet 50%', color: '#ef4444', abbr: 'B50' },
@@ -17098,7 +17098,7 @@ export class DeterministicGTOEngine {
                     // preserve user trust.
                     villainChildren.push(
                         { id: `v-fold-${key}`, type: 'terminal', action: 'fold', label: `${villainPosition || 'V'} Fold`, abbr: 'F', frequency: 35, isApprox: true, color: '#64748b', children: [], depth: 2 },
-                        { id: `v-call-${key}`, type: 'decision', action: 'call', label: `${villainPosition || 'V'} Call`, abbr: 'C', frequency: 50, isApprox: true, color: '#22c55e', children: [
+                        { id: `v-call-${key}`, type: 'decision', action: 'call', label: `${villainPosition || 'V'} Call`, abbr: 'C', frequency: 50, isApprox: true, color: '#38bdf8', children: [
                             // Level 3: Next street or showdown
                             ...(street === 'river' ? [
                                 { id: `sd-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#86daff', children: [], depth: 3 },
@@ -17109,7 +17109,7 @@ export class DeterministicGTOEngine {
                         ], depth: 2 },
                         { id: `v-raise-${key}`, type: 'decision', action: 'raise', label: `${villainPosition || 'V'} Raise`, abbr: 'R', frequency: 15, isApprox: true, color: '#ef4444', children: [
                             { id: `h-fold-${key}`, type: 'terminal', action: 'fold', label: 'Fold', abbr: 'F', frequency: 40, color: '#64748b', children: [], depth: 3 },
-                            { id: `h-call-${key}`, type: 'decision', action: 'call', label: 'Call', abbr: 'C', frequency: 45, color: '#22c55e', children: [], depth: 3 },
+                            { id: `h-call-${key}`, type: 'decision', action: 'call', label: 'Call', abbr: 'C', frequency: 45, color: '#38bdf8', children: [], depth: 3 },
                             { id: `h-4bet-${key}`, type: 'decision', action: 'raise', label: 'Re-raise', abbr: 'RR', frequency: 15, color: '#a855f7', children: [], depth: 3 },
                         ], depth: 2 },
                     );
@@ -17125,7 +17125,7 @@ export class DeterministicGTOEngine {
                         ], depth: 2 },
                         { id: `v-bet-${key}`, type: 'decision', action: 'bet', label: `${villainPosition || 'V'} Bet`, abbr: 'B', frequency: 45, color: '#ef4444', children: [
                             { id: `h-fold-chk-${key}`, type: 'terminal', action: 'fold', label: 'Fold', abbr: 'F', frequency: 30, color: '#64748b', children: [], depth: 3 },
-                            { id: `h-call-chk-${key}`, type: 'decision', action: 'call', label: 'Call', abbr: 'C', frequency: 50, color: '#22c55e', children: [], depth: 3 },
+                            { id: `h-call-chk-${key}`, type: 'decision', action: 'call', label: 'Call', abbr: 'C', frequency: 50, color: '#38bdf8', children: [], depth: 3 },
                             { id: `h-raise-chk-${key}`, type: 'decision', action: 'raise', label: 'Raise', abbr: 'R', frequency: 20, color: '#ef4444', children: [], depth: 3 },
                         ], depth: 2 },
                     );

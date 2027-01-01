@@ -101,11 +101,11 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 16,
                   fontWeight: 800,
-                  color: '#34D399',
+                  color: '#5CC8FB',
                   padding: '6px 14px',
                   borderRadius: 8,
-                  background: 'rgba(16,185,129,0.14)',
-                  border: '1px solid rgba(16,185,129,0.35)',
+                  background: 'rgba(56,189,248,0.14)',
+                  border: '1px solid rgba(56,189,248,0.35)',
                   letterSpacing: 1,
                 }}
               >
@@ -198,7 +198,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 16,
                   fontWeight: 600,
-                  color: '#34D399',
+                  color: '#5CC8FB',
                 }}
               >
                 Drive Times, Rake Caps & Tax Guide

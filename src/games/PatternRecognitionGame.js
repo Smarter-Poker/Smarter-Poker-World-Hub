@@ -143,7 +143,7 @@ export default function PatternRecognitionGame({ level = 1, onExit, onSelectMode
                             action === 'raise' || action === 'raise_small' || action === 'raise_big' || action === 'all_in'
                                 ? '#EF4444'
                                 : action === 'call'
-                                    ? '#10B981'
+                                    ? '#F4F8FF'
                                     : 'rgba(100,100,100,0.3)';
                         return (
                             <div key={hand} style={{ width: '100%', aspectRatio: '1', minWidth: 0, background: isVisible ? color : 'rgba(255,255,255,0.05)', borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, color: isVisible ? '#fff' : 'rgba(189,208,226,0.75)', fontWeight: 600 }}>
@@ -185,7 +185,7 @@ export default function PatternRecognitionGame({ level = 1, onExit, onSelectMode
                     {renderMiniGrid()}
                     {gameState === 'revealed' && (
                         <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontSize: 18, fontWeight: 700, color: userAnswer === currentPattern.correctAnswer ? '#00ff88' : '#ff4444', marginBottom: 12 }}>
+                            <div style={{ fontSize: 18, fontWeight: 700, color: userAnswer === currentPattern.correctAnswer ? '#74dfff' : '#ff4444', marginBottom: 12 }}>
                                 {userAnswer === currentPattern.correctAnswer ? `Correct. This Is A ${currentPattern.correctAnswer.replace(/^\w/, (c) => c.toUpperCase())} Range` : `Not Quite. This Is A ${currentPattern.correctAnswer.replace(/^\w/, (c) => c.toUpperCase())} Range`}
                             </div>
                             {userAnswer !== currentPattern.correctAnswer && (
@@ -196,7 +196,7 @@ export default function PatternRecognitionGame({ level = 1, onExit, onSelectMode
                     )}
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                         {['fold', 'call', 'raise', 'mixed'].map((action, idx) => {
-                            const colors = { fold: { bg: 'rgba(100,100,100,0.3)', border: '#666', color: '#fff', label: 'Fold Range' }, call: { bg: 'rgba(16,185,129,0.3)', border: '#10B981', color: '#10B981', label: 'Call Range' }, raise: { bg: 'rgba(239,68,68,0.3)', border: '#EF4444', color: '#EF4444', label: 'Raise Range' }, mixed: { bg: 'rgba(14,165,233,0.25)', border: '#38BDF8', color: '#7DD3FC', label: 'Mixed Range' } };
+                            const colors = { fold: { bg: 'rgba(100,100,100,0.3)', border: '#666', color: '#fff', label: 'Fold Range' }, call: { bg: 'rgba(244,248,255,0.3)', border: '#F4F8FF', color: '#F4F8FF', label: 'Call Range' }, raise: { bg: 'rgba(239,68,68,0.3)', border: '#EF4444', color: '#EF4444', label: 'Raise Range' }, mixed: { bg: 'rgba(14,165,233,0.25)', border: '#38BDF8', color: '#7DD3FC', label: 'Mixed Range' } };
                             const c = colors[action];
                             const isEliminated = eliminatedOption === action;
                             return (

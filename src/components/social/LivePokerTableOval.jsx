@@ -336,7 +336,7 @@ export default function LivePokerTableOval({
                   style={{
                     fontSize: subFont,
                     fontWeight: 800,
-                    color: '#34D399',
+                    color: '#5CC8FB',
                     fontVariantNumeric: 'tabular-nums',
                     lineHeight: 1.2,
                   }}

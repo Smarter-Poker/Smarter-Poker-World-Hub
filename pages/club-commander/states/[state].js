@@ -215,8 +215,8 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
         </section>
 
         {topRooms.length > 0 && (
-          <section style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+          <section style={{ background: '#0a1a2b', border: '1px solid rgba(92, 200, 251, 0.35)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
               Live Verified {market.name} Directory ({liveStateCount} Tracked Rooms)
             </div>
             <h2 style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 12px' }}>
@@ -234,7 +234,7 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
                     <Link href={`/hub/venues/${room.id}`} style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
                       View Listing
                     </Link>
-                    <Link href={`/hub/poker-near-me/claim-venue?venueId=${room.id}`} style={{ color: '#34d399', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
+                    <Link href={`/hub/poker-near-me/claim-venue?venueId=${room.id}`} style={{ color: '#5cc8fb', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
                       Claim Room Free
                     </Link>
                   </div>

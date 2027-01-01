@@ -473,7 +473,7 @@ export default function ClubCommanderDemoPage({
               style={{
                 minHeight: 44,
                 padding: '10px 18px',
-                background: tvMode ? '#34d399' : '#06101f',
+                background: tvMode ? '#5cc8fb' : '#06101f',
                 color: tvMode ? '#04101d' : '#38bdf8',
                 border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: 0,
@@ -609,9 +609,9 @@ export default function ClubCommanderDemoPage({
                     style={{
                       minHeight: 40,
                       padding: '6px 12px',
-                      background: '#0a2b22',
-                      color: '#34d399',
-                      border: '1px solid rgba(52, 211, 153, 0.45)',
+                      background: '#152638',
+                      color: '#5cc8fb',
+                      border: '1px solid rgba(92, 200, 251, 0.45)',
                       borderRadius: 0,
                       fontWeight: 800,
                       fontSize: 12.5,
@@ -629,7 +629,7 @@ export default function ClubCommanderDemoPage({
             aria-labelledby="demo-clock-heading"
             style={{
               background: tvMode ? '#020812' : '#0a1a2b',
-              border: tvMode ? '2px solid #34d399' : '1px solid rgba(148,184,224,0.28)',
+              border: tvMode ? '2px solid #f4f8ff' : '1px solid rgba(148,184,224,0.28)',
               borderRadius: 0,
               padding: 20,
             }}
@@ -638,7 +638,7 @@ export default function ClubCommanderDemoPage({
               Synced Tournament Director Clock
             </h2>
             <div style={{ background: '#06101f', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 20, textAlign: 'center', marginBottom: 14 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 Level {currentLevel.level} - Nightly Deepstack
               </div>
               <div style={{ fontSize: tvMode ? 60 : 48, fontWeight: 900, color: '#00d4ff', fontVariantNumeric: 'tabular-nums', margin: '8px 0' }}>
@@ -659,7 +659,7 @@ export default function ClubCommanderDemoPage({
                 style={{
                   flex: 1,
                   minHeight: 44,
-                  background: clockRunning ? '#f87171' : '#34d399',
+                  background: clockRunning ? '#f87171' : '#5cc8fb',
                   color: '#04101d',
                   border: 'none',
                   borderRadius: 0,

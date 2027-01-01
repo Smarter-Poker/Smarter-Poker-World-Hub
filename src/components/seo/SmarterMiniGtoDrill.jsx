@@ -683,7 +683,7 @@ export default function SmarterMiniGtoDrill({
                 padding: '10px 14px',
                 borderRadius: 0,
                 border: isBest
-                  ? '1px solid #34d399'
+                  ? '1px solid #f4f8ff'
                   : isPicked
                     ? '1px solid #38bdf8'
                     : '1px solid #2b4663',
@@ -713,7 +713,7 @@ export default function SmarterMiniGtoDrill({
             padding: 16,
             borderRadius: 0,
             background: '#060d1a',
-            border: `1px solid ${isOptimal || isMixedApproved ? '#34d399' : '#38bdf8'}`,
+            border: `1px solid ${isOptimal || isMixedApproved ? '#f4f8ff' : '#38bdf8'}`,
           }}
         >
           <div
@@ -730,7 +730,7 @@ export default function SmarterMiniGtoDrill({
               style={{
                 fontSize: 15,
                 fontWeight: 800,
-                color: isOptimal || isMixedApproved ? '#34d399' : '#38bdf8',
+                color: isOptimal || isMixedApproved ? '#f4f8ff' : '#38bdf8',
               }}
             >
               {verdictLabel} · Best Play: {spot.optimalAction} ({spot.frequencies[spot.optimalAction]}%)

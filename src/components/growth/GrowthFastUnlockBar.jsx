@@ -346,7 +346,7 @@ export default function GrowthFastUnlockBar({
             {`${tr('Detected Location', 'Ubicacion Detectada', 'Local Detectado')}: ${locationDisplay}`}
           </span>
           {geoInfo?.stateVenueCount > 0 ? (
-            <span style={{ color: '#10b981', fontWeight: 700, fontSize: '12px' }}>
+            <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: '12px' }}>
               {`${geoInfo.stateVenueCount} ${tr('Listed Local Rooms', 'Salas Locales', 'Salas Locais')}`}
             </span>
           ) : null}

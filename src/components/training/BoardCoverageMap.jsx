@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const COVERAGE_SPOTS = [
-  { board: 'A♠K♦Q♣ (Broadway Heavy)', type: 'PFR Dominated', color: '#22c55e', icon: '★',
+  { board: 'A♠K♦Q♣ (Broadway Heavy)', type: 'PFR Dominated', color: '#f4f8ff', icon: '★',
     pfrCoverage: '95% - PFR has AK, AQ, KQ, AA, KK, QQ, AJ, KJ, QJ. Nearly every combo.',
     callerCoverage: '45% - Caller has some of these but not AA, KK. Mostly medium pairs and suited connectors.',
     strategy: 'PFR should range-bet small (33%). Massive range advantage on this texture.',
@@ -39,7 +39,7 @@ export default function BoardCoverageMap() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Board Coverage Map
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Well Does Your Range Hit Each Board Type?</p>
@@ -64,8 +64,8 @@ export default function BoardCoverageMap() {
           </div>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>PFR Coverage</div>
+          <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f4f8ff' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4f8ff' }}>PFR Coverage</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.pfrCoverage}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

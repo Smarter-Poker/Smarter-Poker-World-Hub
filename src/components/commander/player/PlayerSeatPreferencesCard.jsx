@@ -407,7 +407,7 @@ export default function PlayerSeatPreferencesCard({ venueId = null, className = 
           data-testid="seat-prefs-saved-banner"
           className="px-3 py-2.5 rounded-lg bg-[#1054AE]/25 border border-[#86DAFF] text-xs font-bold text-[#F2F7FF] flex items-center gap-2"
         >
-          <Check className="w-4 h-4 text-[#31A24C] shrink-0" aria-hidden="true" />
+          <Check className="w-4 h-4 text-[#1D9BF0] shrink-0" aria-hidden="true" />
           <span>{statusMessage || t('seat_prefs_saved')}</span>
         </div>
       )}

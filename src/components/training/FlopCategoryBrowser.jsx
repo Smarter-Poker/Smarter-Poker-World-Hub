@@ -165,13 +165,13 @@ const CATEGORIES = [
 const GROUPS = [...new Set(CATEGORIES.map(c => c.group))];
 
 function getDifficultyColor(d) {
-  if (d === 'Easy') return '#22c55e';
+  if (d === 'Easy') return '#f4f8ff';
   if (d === 'Medium') return '#38bdf8';
   return '#ef4444';
 }
 
 function getAdvantageColor(a) {
-  if (a === 'IP') return '#22c55e';
+  if (a === 'IP') return '#f4f8ff';
   if (a === 'OOP') return '#ef4444';
   return '#64748b';
 }
@@ -256,7 +256,7 @@ export default function FlopCategoryBrowser() {
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ color: '#64748b', fontSize: 12 }}>{cat.pattern}</span>
-                    <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 600 }}>IP C-Bet: {cat.ipCbet}%</span>
+                    <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 600 }}>IP C-Bet: {cat.ipCbet}%</span>
                     <span style={{ color: getAdvantageColor(cat.rangeAdvantage), fontSize: 12, fontWeight: 600 }}>Advantage: {cat.rangeAdvantage}</span>
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export default function FlopCategoryBrowser() {
                     {/* Stats grid */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
                       {[
-                        { label: 'IP C-Bet', value: `${cat.ipCbet}%`, color: '#22c55e' },
+                        { label: 'IP C-Bet', value: `${cat.ipCbet}%`, color: '#f4f8ff' },
                         { label: 'OOP C-Bet', value: `${cat.oopCbet}%`, color: '#86daff' },
                         { label: 'Sizing', value: cat.preferredSize, color: '#3b82f6' },
                         { label: 'Check Freq', value: `${cat.checkFreq}%`, color: '#64748b' },
@@ -291,7 +291,7 @@ export default function FlopCategoryBrowser() {
                       {cat.subCategories.map((sub, i) => (
                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
                           <span style={{ color: '#94a3b8', fontSize: 12, flex: 1 }}>{sub.name}</span>
-                          <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 700 }}>C-Bet: {sub.cbet}%</span>
+                          <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700 }}>C-Bet: {sub.cbet}%</span>
                           <span style={{ color: '#3b82f6', fontSize: 12 }}>Size: {sub.size}</span>
                           <span style={{ color: '#64748b', fontSize: 12 }}>{sub.examples.toLocaleString()} Flops</span>
                         </div>

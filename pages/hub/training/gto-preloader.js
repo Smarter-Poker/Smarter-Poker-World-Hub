@@ -532,12 +532,12 @@ export default function GtoPreloaderPage() {
                 marginTop: 10,
                 padding: '10px 12px',
                 borderRadius: 8,
-                background: isOnline ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.14)',
-                border: isOnline ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
+                background: isOnline ? 'rgba(56, 189, 248, 0.12)' : 'rgba(239, 68, 68, 0.14)',
+                border: isOnline ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
               }}
             >
               <span style={{ fontSize: 12, color: '#E4E6EB' }}>
-                <strong style={{ color: isOnline ? '#22C55E' : '#EF4444' }}>
+                <strong style={{ color: isOnline ? '#38BDF8' : '#EF4444' }}>
                   {isOnline ? 'Online · Auto-Sync Armed' : 'Offline · Queueing Locally'}
                 </strong>{' '}
                 · {autoSyncStatus}
@@ -661,7 +661,7 @@ export default function GtoPreloaderPage() {
                   </button>
                 )}
                 {syncMessage && (
-                  <span role="status" style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
+                  <span role="status" style={{ fontSize: 12, color: '#5cc8fb', fontWeight: 600 }}>
                     {syncMessage}
                   </span>
                 )}
@@ -778,7 +778,7 @@ export default function GtoPreloaderPage() {
                   </div>
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: '#e2e8f0' }}>
                     {pos && <span>Position: <strong>{pos}</strong></span>}
-                    {heroHand && <span>Hero: <strong style={{ color: '#6ee7b7' }}>{Array.isArray(heroHand) ? heroHand.join(' ') : heroHand}</strong></span>}
+                    {heroHand && <span>Hero: <strong style={{ color: '#a5dcfb' }}>{Array.isArray(heroHand) ? heroHand.join(' ') : heroHand}</strong></span>}
                     {board && <span>Board: <strong style={{ color: '#38bdf8' }}>{Array.isArray(board) ? board.join(' ') : board}</strong></span>}
                   </div>
                   <p className={s.copy} style={{ margin: 0 }}>{prompt}</p>
@@ -803,7 +803,7 @@ export default function GtoPreloaderPage() {
                     </div>
                   )}
                   {selectedStudyOption && (
-                    <p style={{ margin: 0, fontSize: 12, color: '#6ee7b7' }}>
+                    <p style={{ margin: 0, fontSize: 12, color: '#a5dcfb' }}>
                       Recorded Locally For Offline Review ({selectedStudyOption}). Reconnect To Grade Against Live Server Receipts.
                     </p>
                   )}
@@ -848,7 +848,7 @@ export default function GtoPreloaderPage() {
                     <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
                       <h3 id={`pack-${tree.id}-title`} className={s.subTitle}>{tree.label}</h3>
                       {state.status === 'done' && (
-                        <span className={s.tag} style={{ color: '#5ee08a' }}>Signed Cache Ready</span>
+                        <span className={s.tag} style={{ color: '#6dcffe' }}>Signed Cache Ready</span>
                       )}
                       <p className={s.copy}>{tree.desc}</p>
                     </div>

@@ -1908,7 +1908,7 @@ export function renderWeeklyWireEmail({
     const pulseHtml = showPulse
         ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px 0;background:#0f1824;border:1px solid #1e3246;border-radius:12px;">
 <tr><td colspan="3" style="padding:12px 16px 6px 16px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Your Smarter.Poker Pulse</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Your Smarter.Poker Pulse</div>
 </td></tr>
 <tr>
 <td width="34%" valign="top" style="padding:6px 12px 14px 16px;border-right:1px solid #1a2a3a;">
@@ -1922,14 +1922,14 @@ export function renderWeeklyWireEmail({
 <td width="33%" valign="top" style="padding:6px 16px 14px 12px;">
 <div style="color:#8da2b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;">Membership</div>
 <div style="color:#ffffff;font-size:14px;font-weight:800;margin-top:3px;">${escapeHtml(pulseMembership)}</div>
-<div style="margin-top:3px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/club-arena/`, editionNum, 'pulse_club_arena'))}" style="color:#4fc1b3;font-size:11.5px;font-weight:700;text-decoration:none;">Club Arena -&gt;</a></div>
+<div style="margin-top:3px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/club-arena/`, editionNum, 'pulse_club_arena'))}" style="color:#62b6e4;font-size:11.5px;font-weight:700;text-decoration:none;">Club Arena -&gt;</a></div>
 </td>
 </tr>
 ${hasTrainingPulse
     ? `<tr>
 <td colspan="3" style="padding:8px 16px 12px 16px;border-top:1px solid #1a2a3a;">
 <span style="color:#8da2b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;">7-Day GTO Activity:</span>
-<span style="color:#4fc1b3;font-size:13px;font-weight:800;margin-left:6px;">${escapeHtml(String(tPulse.hands7d))} GTO Hands Across ${escapeHtml(String(tPulse.games7d))} Drills</span>
+<span style="color:#62b6e4;font-size:13px;font-weight:800;margin-left:6px;">${escapeHtml(String(tPulse.hands7d))} GTO Hands Across ${escapeHtml(String(tPulse.games7d))} Drills</span>
 <span style="margin-left:12px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/personal-assistant`, editionNum, 'pulse_audit_leaks'))}" style="color:#60a5fa;font-size:11.5px;font-weight:700;text-decoration:none;">Audit Leaks In Personal Assistant -&gt;</a></span>
 </td>
 </tr>`
@@ -1945,7 +1945,7 @@ ${hasTrainingPulse
 <span style="display:inline-block;background:#132d3b;color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;padding:3px 9px;border-radius:999px;">${escapeHtml(u.badge || 'Platform Upgrade')}</span>
 <div style="margin:9px 0 6px 0;font-size:16px;font-weight:800;color:#ffffff;line-height:1.3;">${escapeHtml(u.title)}</div>
 <div style="color:#b7cadc;font-size:13.5px;line-height:1.55;margin-bottom:10px;">${escapeHtml(u.summary)}</div>
-<a href="${escapeHtml(withWireUtm(u.ctaUrl, editionNum, `update_${u.slug || 'cta'}`))}" style="color:#4fc1b3;font-size:13px;font-weight:700;text-decoration:none;">${escapeHtml(u.ctaLabel || 'Try It Now')} -&gt;</a>
+<a href="${escapeHtml(withWireUtm(u.ctaUrl, editionNum, `update_${u.slug || 'cta'}`))}" style="color:#62b6e4;font-size:13px;font-weight:700;text-decoration:none;">${escapeHtml(u.ctaLabel || 'Try It Now')} -&gt;</a>
 </td></tr>
 </table>
 </td></tr>`
@@ -1968,7 +1968,7 @@ ${hasTrainingPulse
 <tr>
 <td width="124" valign="top" style="padding:14px 0 14px 14px;"><a href="${escapeHtml(href)}" style="text-decoration:none;"><img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(altTitle)}" width="112" height="78" border="0" style="display:block;width:112px;height:78px;border-radius:8px;border:1px solid #223548;background:#0b1520;" /></a></td>
 <td valign="top" style="padding:14px 16px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">${escapeHtml(a.category || 'POKER NEWS')} &middot; <span style="color:#8da2b8;font-weight:600;">${escapeHtml(a.source_name || 'Poker Wire')}</span></div>
+<div style="color:#62b6e4;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">${escapeHtml(a.category || 'POKER NEWS')} &middot; <span style="color:#8da2b8;font-weight:600;">${escapeHtml(a.source_name || 'Poker Wire')}</span></div>
 <div style="margin:5px 0 6px 0;"><a href="${escapeHtml(href)}" style="color:#ffffff;font-size:15.5px;font-weight:700;line-height:1.35;text-decoration:none;">${escapeHtml(a.title)}</a></div>
 ${a.summary ? `<div style="color:#adc0d4;font-size:13px;line-height:1.5;">${escapeHtml(a.summary)}</div>` : ''}
 </td>
@@ -1985,7 +1985,7 @@ ${a.summary ? `<div style="color:#adc0d4;font-size:13px;line-height:1.5;">${esca
               .map((opt) => {
                   const rawPickUrl = `${spotBaseUrl}?spot=${encodeURIComponent(spot.slug)}&pick=${encodeURIComponent(opt.key)}`;
                   const pickUrl = withWireUtm(rawPickUrl, editionNum, `spot_${spot.slug}_${opt.key.toLowerCase()}`);
-                  return `<a href="${escapeHtml(pickUrl)}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 14px;background:#101a25;border:1px solid #255c56;border-radius:999px;color:#4fc1b3;font-size:12.5px;font-weight:700;text-decoration:none;">${escapeHtml(opt.key)}. ${escapeHtml(opt.label)}</a>`;
+                  return `<a href="${escapeHtml(pickUrl)}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 14px;background:#101a25;border:1px solid #355570;border-radius:999px;color:#62b6e4;font-size:12.5px;font-weight:700;text-decoration:none;">${escapeHtml(opt.key)}. ${escapeHtml(opt.label)}</a>`;
               })
               .join('')
         : '';
@@ -1998,8 +1998,8 @@ ${a.summary ? `<div style="color:#adc0d4;font-size:13px;line-height:1.5;">${esca
 
     const recap = edition.previousSpotRecap;
     const recapHtml = recap
-        ? `<div style="margin-top:14px;padding:12px;background:#0b131e;border-left:3px solid #4fc1b3;border-radius:6px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">Last Issue&#39;s Solver Verdict &middot; ${escapeHtml(recap.title)}</div>
+        ? `<div style="margin-top:14px;padding:12px;background:#0b131e;border-left:3px solid #62b6e4;border-radius:6px;">
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">Last Issue&#39;s Solver Verdict &middot; ${escapeHtml(recap.title)}</div>
 <div style="color:#bdcde0;font-size:12.5px;line-height:1.45;margin-top:4px;">
 <strong style="color:#ffffff;">${escapeHtml(recap.solverActionKey)}: ${escapeHtml(recap.solverActionLabel)}</strong> (${escapeHtml(String(recap.solverFreqPct))}% Solver Freq${recap.totalVotes > 0 ? ` &middot; ${escapeHtml(String(recap.solverPickPct))}% of ${escapeHtml(String(recap.totalVotes))} Community Votes` : ''}) - ${escapeHtml(recap.solverTakeaway)}
 </div>
@@ -2008,9 +2008,9 @@ ${a.summary ? `<div style="color:#adc0d4;font-size:13px;line-height:1.5;">${esca
 
     const spotHtml = spot
         ? `<tr><td style="padding:8px 0 14px 0;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1824;border:1px solid #255c56;border-radius:12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1824;border:1px solid #355570;border-radius:12px;">
 <tr><td style="padding:18px 20px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Spot Of The Week &middot; ${escapeHtml(spot.category || 'GTO Hand Lab')}</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Spot Of The Week &middot; ${escapeHtml(spot.category || 'GTO Hand Lab')}</div>
 <div style="margin:6px 0 8px 0;color:#ffffff;font-size:17px;font-weight:800;line-height:1.3;">${escapeHtml(spot.title)}</div>
 <img src="${escapeHtml(spotImgUrl)}" alt="${escapeHtml(spot.title)}" width="520" height="208" style="display:block;width:100%;max-width:520px;height:auto;border-radius:10px;border:1px solid #1e3347;margin:0 0 12px;" />
 <div style="color:#bdcde0;font-size:13.5px;line-height:1.55;margin-bottom:14px;">${escapeHtml(spot.situation)}</div>
@@ -2027,16 +2027,16 @@ ${recapHtml}
               .map((opt) => {
                   const rawPickUrl = `${cleanSite}/hub/trivia?wire_q=${encodeURIComponent(trivia.slug)}&pick=${encodeURIComponent(opt.key)}`;
                   const pickUrl = withWireUtm(rawPickUrl, editionNum, `trivia_${opt.key.toLowerCase()}`);
-                  return `<a href="${escapeHtml(pickUrl)}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 14px;background:#101a24;border:1px solid #255c56;border-radius:999px;color:#4fc1b3;font-size:12.5px;font-weight:700;text-decoration:none;">${escapeHtml(opt.key)}. ${escapeHtml(opt.label)}</a>`;
+                  return `<a href="${escapeHtml(pickUrl)}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 14px;background:#101a24;border:1px solid #355570;border-radius:999px;color:#62b6e4;font-size:12.5px;font-weight:700;text-decoration:none;">${escapeHtml(opt.key)}. ${escapeHtml(opt.label)}</a>`;
               })
               .join('')
         : '';
 
     const triviaHtml = trivia
         ? `<tr><td style="padding:6px 0 14px 0;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b1118;border:1px solid #255c56;border-radius:12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b1118;border:1px solid #355570;border-radius:12px;">
 <tr><td style="padding:18px 20px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Poker Trivia Of The Week &middot; ${escapeHtml(trivia.badge || 'Theory & Odds')}</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Poker Trivia Of The Week &middot; ${escapeHtml(trivia.badge || 'Theory & Odds')}</div>
 <div style="margin:6px 0 10px 0;color:#ffffff;font-size:16.5px;font-weight:800;line-height:1.35;">${escapeHtml(trivia.question)}</div>
 <div>${triviaOptionsHtml}</div>
 <div style="margin-top:10px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/trivia`, editionNum, 'trivia_hub'))}" style="color:#60a5fa;font-size:12.5px;font-weight:700;text-decoration:none;">Play Full Trivia Arena -&gt;</a></div>
@@ -2082,7 +2082,7 @@ ${kingsTournaments
         return `<div style="padding:7px 0;border-bottom:1px solid #15222f;">
 <div style="color:#ffffff;font-size:13.5px;font-weight:700;line-height:1.4;">${escapeHtml(t.name)}</div>
 <div style="color:#9fb3c8;font-size:12.5px;line-height:1.5;">${escapeHtml(t.formattedStartUtc)}${meta ? ` &middot; ${meta}` : ''}</div>
-<div style="margin-top:3px;"><a href="${escapeHtml(withWireUtm(t.lobbyUrl, editionNum, 'kings_lobby'))}" style="color:#4fc1b3;font-size:12.5px;font-weight:700;text-decoration:none;margin-right:14px;">Join Club 25450 -&gt;</a><a href="${escapeHtml(t.icsUrl)}" style="color:#60a5fa;font-size:12.5px;font-weight:700;text-decoration:none;">Add To Calendar (.ics)</a></div>
+<div style="margin-top:3px;"><a href="${escapeHtml(withWireUtm(t.lobbyUrl, editionNum, 'kings_lobby'))}" style="color:#62b6e4;font-size:12.5px;font-weight:700;text-decoration:none;margin-right:14px;">Join Club 25450 -&gt;</a><a href="${escapeHtml(t.icsUrl)}" style="color:#60a5fa;font-size:12.5px;font-weight:700;text-decoration:none;">Add To Calendar (.ics)</a></div>
 </div>`;
     })
     .join('')}
@@ -2106,7 +2106,7 @@ ${kingsTournaments
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Video Of The Week</div>
 <div style="margin:5px 0 4px 0;"><a href="${escapeHtml(watchHref)}" style="color:#ffffff;font-size:15.5px;font-weight:800;line-height:1.35;text-decoration:none;">${escapeHtml(video.title)}</a></div>
 <div style="color:#8da2b8;font-size:12.5px;line-height:1.5;margin-bottom:6px;">${escapeHtml(metaLine)}</div>
-<a href="${escapeHtml(watchHref)}" style="color:#4fc1b3;font-size:13px;font-weight:700;text-decoration:none;">Watch Now -&gt;</a>
+<a href="${escapeHtml(watchHref)}" style="color:#62b6e4;font-size:13px;font-weight:700;text-decoration:none;">Watch Now -&gt;</a>
 </td>
 </tr>
 </table>
@@ -2156,7 +2156,7 @@ ${it.details ? `<div style="color:#9fb3c8;font-size:12.5px;line-height:1.5;">${e
 </div>`
     )
     .join('')}
-<div style="margin-top:8px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/poker-near-me`, editionNum, 'nearby_see_all'))}" style="color:#4fc1b3;font-size:13px;font-weight:700;text-decoration:none;">See All Poker Near Me -&gt;</a></div>
+<div style="margin-top:8px;"><a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/poker-near-me`, editionNum, 'nearby_see_all'))}" style="color:#62b6e4;font-size:13px;font-weight:700;text-decoration:none;">See All Poker Near Me -&gt;</a></div>
 </td></tr>
 </table>
 </td></tr>`
@@ -2165,7 +2165,7 @@ ${it.details ? `<div style="color:#9fb3c8;font-size:12.5px;line-height:1.5;">${e
     const recentWinners = Array.isArray(edition.recentWinners) ? edition.recentWinners : [];
     const kingsWinnersHtml = recentWinners.length
         ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid #1a2a3a;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Kings Club Winner&#39;s Circle (Past 7 Days)</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Kings Club Winner&#39;s Circle (Past 7 Days)</div>
 ${recentWinners
     .map((w) => {
         const pool = Number(w.prize_pool || 0).toLocaleString('en-US');
@@ -2183,14 +2183,14 @@ ${recentWinners
     const radarHtml = `<tr><td style="padding:4px 0 14px 0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101a25;border:1px solid #1e3246;border-radius:12px;">
 <tr><td style="padding:18px 20px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Kings Club &amp; Live Series Radar</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Kings Club &amp; Live Series Radar</div>
 <div style="margin:6px 0 6px 0;color:#ffffff;font-size:16.5px;font-weight:800;line-height:1.3;">Nightly Cash, PLO &amp; Spin Action In Kings Club (Code 25450)</div>
 <div style="color:#bdcde0;font-size:13.5px;line-height:1.55;">Take a seat in nightly NLH, PLO4, PLO5, and fast 3-handed Spin tables inside Kings Club (Code 25450) with live Bad Beat Jackpot tracking and tournament action.</div>
 ${kingsListHtml}
 ${kingsWinnersHtml}
 ${seriesListHtml}
 <div style="margin-top:12px;">
-<a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/club-arena/?join=25450`, editionNum, 'kings_join'))}" style="color:#4fc1b3;font-size:13px;font-weight:700;text-decoration:none;margin-right:16px;">Join Kings Club (Code 25450) -&gt;</a>
+<a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/club-arena/?join=25450`, editionNum, 'kings_join'))}" style="color:#62b6e4;font-size:13px;font-weight:700;text-decoration:none;margin-right:16px;">Join Kings Club (Code 25450) -&gt;</a>
 <a href="${escapeHtml(withWireUtm(`${cleanSite}/hub/poker-near-me`, editionNum, 'series_radar'))}" style="color:#60a5fa;font-size:13px;font-weight:700;text-decoration:none;">Live Series Radar -&gt;</a>
 </div>
 </td></tr>
@@ -2209,10 +2209,10 @@ ${seriesListHtml}
     const referralMilestone = computeReferralMilestone(hasReferralCount ? recipientMeta.referralCount : 0);
     const referralProgressHtml = hasReferralCount
         ? `<div style="margin:0 0 12px 0;">
-<div style="color:#ffffff;font-size:13px;font-weight:700;line-height:1.5;">${referralMilestone.count} completed ${referralMilestone.count === 1 ? 'referral' : 'referrals'} &middot; ${escapeHtml(referralMilestone.diamondsEarned.toLocaleString('en-US'))} Diamonds earned &middot; <span style="color:#4fc1b3;">${escapeHtml(referralMilestone.tierLabel)}</span></div>
+<div style="color:#ffffff;font-size:13px;font-weight:700;line-height:1.5;">${referralMilestone.count} completed ${referralMilestone.count === 1 ? 'referral' : 'referrals'} &middot; ${escapeHtml(referralMilestone.diamondsEarned.toLocaleString('en-US'))} Diamonds earned &middot; <span style="color:#62b6e4;">${escapeHtml(referralMilestone.tierLabel)}</span></div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 6px 0;background:#0d1824;border:1px solid #1a2a3a;border-radius:999px;"><tr>${
               referralMilestone.progressPct > 0
-                  ? `<td width="${referralMilestone.progressPct}%" height="10" style="height:10px;line-height:10px;font-size:0;background:#4fc1b3;background-image:linear-gradient(90deg,#4fc1b3,#60a5fa);border-radius:999px;">&nbsp;</td>`
+                  ? `<td width="${referralMilestone.progressPct}%" height="10" style="height:10px;line-height:10px;font-size:0;background:#62b6e4;background-image:linear-gradient(90deg,#62b6e4,#60a5fa);border-radius:999px;">&nbsp;</td>`
                   : ''
           }${
               referralMilestone.progressPct < 100
@@ -2227,13 +2227,13 @@ ${seriesListHtml}
 </div>`
         : `<div style="color:#8da2b8;font-size:12px;line-height:1.5;margin:0 0 12px 0;">Earn 500 Diamonds for every friend who joins. Milestones at 1, 3, 5 and 10 referrals.</div>`;
     const referralHtml = `<tr><td style="padding:4px 0 6px 0;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1824;border:1px solid #255c56;border-radius:12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1824;border:1px solid #355570;border-radius:12px;">
 <tr><td style="padding:18px 20px;">
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Share &amp; Earn Free Diamonds</div>
 <div style="margin:6px 0 6px 0;color:#ffffff;font-size:16px;font-weight:800;line-height:1.3;">Invite Your Poker Crew To Smarter.Poker</div>
 <div style="color:#bdcde0;font-size:13px;line-height:1.55;margin-bottom:12px;">Forward this issue or share your personal invite link below so friends can train with GTO tools and join you at the tables while stacking Diamond rewards.</div>
 ${referralProgressHtml}
-<a href="${escapeHtml(referralUrl)}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:13px;padding:10px 18px;border-radius:8px;">Share Invite Link -&gt;</a>
+<a href="${escapeHtml(referralUrl)}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:13px;padding:10px 18px;border-radius:8px;">Share Invite Link -&gt;</a>
 <div style="margin-top:8px;font-size:12px;color:#8da2b8;word-break:break-all;"><a href="${escapeHtml(referralUrl)}" style="color:#60a5fa;text-decoration:underline;">${escapeHtml(referralUrl)}</a></div>
 </td></tr>
 </table>
@@ -2250,11 +2250,11 @@ ${referralProgressHtml}
     const keepUrl = keepToken ? `${cleanSite}/api/news/subscribe?keep=${encodeURIComponent(keepToken)}` : '';
     const showRepermission = recipientMeta?.needsRepermission === true && Boolean(keepUrl);
     const repermissionHtml = showRepermission
-        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px 0;background:#0f1d2d;border:1px solid #255c56;border-radius:12px;">
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px 0;background:#0f1d2d;border:1px solid #355570;border-radius:12px;">
 <tr><td style="padding:16px 18px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Still Want The Weekly Wire?</div>
-<div style="margin:6px 0 10px 0;color:#d1e3e0;font-size:13.5px;line-height:1.55;">You joined our list a few months ago. Tap once to confirm you want to keep getting the Smarter.Poker Weekly Wire. If you skip this, we will pause your emails soon.</div>
-<a href="${escapeHtml(keepUrl)}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:13px;padding:10px 18px;border-radius:8px;">Yes, Keep Sending It -&gt;</a>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">Still Want The Weekly Wire?</div>
+<div style="margin:6px 0 10px 0;color:#d2e1e9;font-size:13.5px;line-height:1.55;">You joined our list a few months ago. Tap once to confirm you want to keep getting the Smarter.Poker Weekly Wire. If you skip this, we will pause your emails soon.</div>
+<a href="${escapeHtml(keepUrl)}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:13px;padding:10px 18px;border-radius:8px;">Yes, Keep Sending It -&gt;</a>
 </td></tr>
 </table>`
         : '';
@@ -2279,7 +2279,7 @@ ${referralProgressHtml}
 <a href="${escapeHtml(withWireUtm(`${cleanSite}/`, editionNum, 'masthead'))}" style="text-decoration:none;"><img src="${escapeHtml(mastheadCrestSrc)}" alt="Smarter.Poker" width="36" height="36" border="0" style="display:block;width:36px;height:36px;border-radius:9px;" /></a>
 </td>
 <td valign="middle">
-<div style="color:#4fc1b3;font-size:12px;font-weight:800;letter-spacing:3px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div>
+<div style="color:#62b6e4;font-size:12px;font-weight:800;letter-spacing:3px;text-transform:uppercase;">SMARTER.POKER WEEKLY WIRE</div>
 <div style="color:#ffffff;font-size:21px;font-weight:800;margin-top:4px;line-height:1.25;">Edition #${editionNum} &middot; Upgrades, Promos &amp; Poker Intelligence</div>
 </td>
 <td valign="top" align="right" style="white-space:nowrap;padding-left:12px;">
@@ -2295,16 +2295,16 @@ ${pulseHtml}
 ${updatesHtml ? `<div style="color:#60a5fa;font-size:12px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;margin:0 0 10px 0;">New On Smarter.Poker &middot; Upgrades &amp; Enhancements</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${updatesHtml}</table>` : ''}
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 24px 0;background:linear-gradient(135deg,#0c2624 0%,#0f1d2d 100%);border:1px solid #255c56;border-radius:12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 24px 0;background:linear-gradient(135deg,#162230 0%,#0f1d2d 100%);border:1px solid #355570;border-radius:12px;">
 <tr><td style="padding:20px 22px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">${escapeHtml(promo.eyebrow)}</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">${escapeHtml(promo.eyebrow)}</div>
 <div style="color:#ffffff;font-size:19px;font-weight:800;margin:6px 0 8px 0;line-height:1.3;">${escapeHtml(promo.headline)}</div>
-<div style="color:#d1e3e0;font-size:14px;line-height:1.55;margin-bottom:16px;">${escapeHtml(promo.body)}</div>
-<a href="${escapeHtml(withWireUtm(promo.ctaUrl, editionNum, 'promo_cta'))}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">${escapeHtml(promo.ctaLabel)}</a>
+<div style="color:#d2e1e9;font-size:14px;line-height:1.55;margin-bottom:16px;">${escapeHtml(promo.body)}</div>
+<a href="${escapeHtml(withWireUtm(promo.ctaUrl, editionNum, 'promo_cta'))}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">${escapeHtml(promo.ctaLabel)}</a>
 </td></tr>
 </table>
 
-${articlesHtml ? `<div style="color:#4fc1b3;font-size:12px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;margin:0 0 10px 0;">This Week In Poker</div>
+${articlesHtml ? `<div style="color:#62b6e4;font-size:12px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;margin:0 0 10px 0;">This Week In Poker</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${articlesHtml}</table>` : ''}
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">

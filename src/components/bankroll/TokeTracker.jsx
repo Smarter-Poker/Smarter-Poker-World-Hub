@@ -1942,8 +1942,8 @@ const styles = {
     breakdownItem: { fontSize: 13, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '4px 10px', color: '#94a3b8' },
 
     taxSummaryBtn: {
-        width: '100%', padding: '13px', background: 'rgba(54,187,106,0.08)',
-        border: '1px dashed rgba(54,187,106,0.4)', borderRadius: 10,
+        width: '100%', padding: '13px', background: 'rgba(3,172,238,0.08)',
+        border: '1px dashed rgba(3,172,238,0.4)', borderRadius: 10,
         color: '#8cdeee', fontSize: 14, fontWeight: 600, cursor: 'pointer',
         textAlign: 'center',
     },

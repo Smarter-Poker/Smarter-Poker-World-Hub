@@ -359,7 +359,7 @@ export default function TournamentPrepPlanner() {
                           const zoneKey =
                             bbCount > 40 ? 'green' : bbCount > 20 ? 'yellow' : bbCount > 10 ? 'orange' : 'red';
                           const zone = {
-                            green: 'Green (Comfort)',
+                            green: 'Blue (Comfort)',
                             yellow: 'Yellow (Active)',
                             orange: 'Orange (Steal)',
                             red: 'Red (Push/Fold)',
@@ -552,12 +552,12 @@ export default function TournamentPrepPlanner() {
                     style={{
                       padding: 10,
                       borderRadius: 6,
-                      border: '1px solid rgba(34, 197, 94, 0.25)',
-                      background: 'rgba(34, 197, 94, 0.08)',
+                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      background: 'rgba(56, 189, 248, 0.08)',
                     }}
                   >
                     <div style={{ fontSize: 12, color: '#94A3B8' }}>Adjusted Calling Odds</div>
-                    <strong style={{ fontSize: 15, color: '#22C55E' }}>
+                    <strong style={{ fontSize: 15, color: '#38BDF8' }}>
                       {pkoBountyOverlay.bountyAdjustedOddsPct.toFixed(1)}%
                     </strong>
                     <div style={{ fontSize: 12, color: '#94A3B8' }}>

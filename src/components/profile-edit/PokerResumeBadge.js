@@ -28,10 +28,10 @@ function PokerResumeBadge({ hendonData, onRefresh, isRefreshing, syncStatus }) {
                 </div>
                 {hasData && (
                     <div style={{
-                        background: 'rgba(0, 255, 136, 0.2)',
-                        border: '1px solid rgba(0, 255, 136, 0.5)',
+                        background: 'rgba(116, 223, 255, 0.2)',
+                        border: '1px solid rgba(116, 223, 255, 0.5)',
                         padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-                        color: '#00FF88'
+                        color: '#74DFFF'
                     }}>
                         SYNCED
                     </div>
@@ -55,7 +55,7 @@ function PokerResumeBadge({ hendonData, onRefresh, isRefreshing, syncStatus }) {
                             background: 'rgba(255,255,255,0.05)', borderRadius: 12, padding: 16, textAlign: 'center',
                             border: '1px solid rgba(255,255,255,0.1)'
                         }}>
-                            <div style={{ fontSize: 32, fontWeight: 800, color: '#00ff88', textShadow: '0 0 10px rgba(0, 255, 136, 0.3)' }}>
+                            <div style={{ fontSize: 32, fontWeight: 800, color: '#74dfff', textShadow: '0 0 10px rgba(116, 223, 255, 0.3)' }}>
                                 ${hendonData.total_earnings?.toLocaleString() || '-'}
                             </div>
                             <div style={{ fontSize: 12, opacity: 0.6, marginTop: 4, textTransform: 'uppercase', letterSpacing: 1 }}>Earnings</div>

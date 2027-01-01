@@ -37,7 +37,7 @@ const CONCEPTS = [
     headsUp: { value: 'Moderate', desc: 'One opponent to pay off your draws.' },
     multiway: { value: 'Excellent', desc: 'Multiple opponents = higher chance someone pays off your made hand.' },
     adjustment: 'Speculative hands (suited connectors, small pairs) gain value. Set mining and suited connector calling become more profitable.',
-    color: '#10b981',
+    color: '#f4f8ff',
   },
   {
     title: 'Position Value Increases',

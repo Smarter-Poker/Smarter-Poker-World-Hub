@@ -20,10 +20,10 @@ const STORY_TYPE_CONFIG = {
         accent: '#F59E0B'
     },
     itm: {
-        gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+        gradient: 'linear-gradient(135deg, #38BDF8 0%, #0284c7 100%)',
         icon: '💰',
         label: 'In The Money',
-        accent: '#10B981'
+        accent: '#38BDF8'
     },
     final_table: {
         gradient: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)',
@@ -238,7 +238,7 @@ export default function TournamentStoryCard({
                             background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(8px)'
                         }}>
                             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase' }}>Won</div>
-                            <div style={{ fontSize: 20, fontWeight: 800, color: '#10B981' }}>
+                            <div style={{ fontSize: 20, fontWeight: 800, color: '#38BDF8' }}>
                                 ${payoutAmount.toLocaleString()}
                             </div>
                         </div>

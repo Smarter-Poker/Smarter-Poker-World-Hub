@@ -172,14 +172,14 @@ Please analyze:
                 gap: '8px',
                 marginBottom: '12px',
                 padding: '10px',
-                background: profit >= 0 ? 'rgba(76, 175, 80, 0.1)' : 'rgba(244, 67, 54, 0.1)',
-                border: profit >= 0 ? '1px solid rgba(76, 175, 80, 0.3)' : '1px solid rgba(244, 67, 54, 0.3)',
+                background: profit >= 0 ? 'rgba(56, 166, 238, 0.1)' : 'rgba(244, 67, 54, 0.1)',
+                border: profit >= 0 ? '1px solid rgba(56, 166, 238, 0.3)' : '1px solid rgba(244, 67, 54, 0.3)',
                 borderRadius: '8px'
             }}>
                 <div style={{ textAlign: 'center' }}>
                     <div style={{
                         fontSize: '16px', fontWeight: 700,
-                        color: profit >= 0 ? '#4CAF50' : '#f44336'
+                        color: profit >= 0 ? '#38A6EE' : '#f44336'
                     }}>
                         {profit >= 0 ? '+' : ''}${profit.toFixed(0)}
                     </div>
@@ -188,7 +188,7 @@ Please analyze:
                 <div style={{ textAlign: 'center' }}>
                     <div style={{
                         fontSize: '16px', fontWeight: 700,
-                        color: bbPer100 >= 0 ? '#4CAF50' : '#f44336'
+                        color: bbPer100 >= 0 ? '#38A6EE' : '#f44336'
                     }}>
                         {bbPer100.toFixed(1)}
                     </div>
@@ -197,7 +197,7 @@ Please analyze:
                 <div style={{ textAlign: 'center' }}>
                     <div style={{
                         fontSize: '16px', fontWeight: 700,
-                        color: hourlyRate >= 0 ? '#4CAF50' : '#f44336'
+                        color: hourlyRate >= 0 ? '#38A6EE' : '#f44336'
                     }}>
                         ${hourlyRate.toFixed(0)}
                     </div>

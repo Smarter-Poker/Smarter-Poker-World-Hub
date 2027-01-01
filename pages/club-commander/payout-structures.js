@@ -124,7 +124,7 @@ export default function ClubCommanderPayoutStructuresPage() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 22 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             Free Tournament Director Payout Sheet
           </div>
           <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', color: '#f8fafc', margin: '0 0 10px' }}>
@@ -175,7 +175,7 @@ export default function ClubCommanderPayoutStructuresPage() {
             <button
               type="button"
               onClick={() => typeof window !== 'undefined' && window.print()}
-              style={{ minHeight: 44, padding: '10px 18px', background: '#34d399', color: '#04101d', border: 'none', borderRadius: 0, fontWeight: 900, fontSize: 14, cursor: 'pointer' }}
+              style={{ minHeight: 44, padding: '10px 18px', background: '#5cc8fb', color: '#04101d', border: 'none', borderRadius: 0, fontWeight: 900, fontSize: 14, cursor: 'pointer' }}
             >
               Print / Save PDF Payout Sheet
             </button>
@@ -211,7 +211,7 @@ export default function ClubCommanderPayoutStructuresPage() {
                   const amount = Math.round((prizePool * pct) / 100);
                   return (
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: 800, color: idx === 0 ? '#34d399' : '#f8fafc', fontSize: 14 }}>Place #{idx + 1}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, color: idx === 0 ? '#5cc8fb' : '#f8fafc', fontSize: 14 }}>Place #{idx + 1}</td>
                       <td style={{ padding: '10px 12px', color: '#cbd5e1', fontSize: 14 }}>{pct}%</td>
                       <td style={{ padding: '10px 12px', color: '#38bdf8', fontWeight: 800, fontSize: 14 }}>${amount.toLocaleString()}</td>
                     </tr>

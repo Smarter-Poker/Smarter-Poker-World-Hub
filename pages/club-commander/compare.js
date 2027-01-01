@@ -218,7 +218,7 @@ export default function ClubCommanderComparePage() {
         <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 22 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5cc8fb', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
             2027 Poker Room Software Matrix
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
@@ -267,7 +267,7 @@ export default function ClubCommanderComparePage() {
               {filteredRows.map((row) => (
                 <tr key={row.feature} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
                   <td style={{ padding: 14, fontWeight: 700, color: '#f8fafc' }}>{row.feature}</td>
-                  <td style={{ padding: 14, fontWeight: 800, color: '#34d399' }}>{row.commander}</td>
+                  <td style={{ padding: 14, fontWeight: 800, color: '#5cc8fb' }}>{row.commander}</td>
                   <td style={{ padding: 14, color: '#cbd5e1' }}>{row.bravo}</td>
                   <td style={{ padding: 14, color: '#cbd5e1' }}>{row.tablecaptain}</td>
                   <td style={{ padding: 14, color: '#94a3b8' }}>{row.manual}</td>

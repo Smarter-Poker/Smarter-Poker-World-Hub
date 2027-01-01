@@ -1039,12 +1039,12 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 padding: '0 10px',
                 borderRadius: 6,
                 border: prefs.fourColorDeck && !prefs.colorBlindDeck
-                  ? '1px solid #4ADE80'
+                  ? '1px solid #7DD3FC'
                   : '1px solid rgba(148, 163, 184, 0.28)',
                 background: prefs.fourColorDeck && !prefs.colorBlindDeck
-                  ? 'rgba(74, 222, 128, 0.14)'
+                  ? 'rgba(125, 211, 252, 0.14)'
                   : 'rgba(255,255,255,0.04)',
-                color: prefs.fourColorDeck && !prefs.colorBlindDeck ? '#86EFAC' : '#CBD5E1',
+                color: prefs.fourColorDeck && !prefs.colorBlindDeck ? '#F4F8FF' : '#CBD5E1',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -1125,9 +1125,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
-                border: '1px solid rgba(74, 222, 128, 0.38)',
-                background: 'rgba(74, 222, 128, 0.12)',
-                color: '#86EFAC',
+                border: '1px solid rgba(125, 211, 252, 0.38)',
+                background: 'rgba(125, 211, 252, 0.12)',
+                color: '#BAE6FD',
                 fontSize: 12,
                 fontWeight: 700,
                 display: 'inline-flex',
@@ -1217,8 +1217,8 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                     style={{
                       padding: '1px 6px',
                       borderRadius: 4,
-                      background: 'rgba(74, 222, 128, 0.2)',
-                      color: '#86EFAC',
+                      background: 'rgba(125, 211, 252, 0.2)',
+                      color: '#BAE6FD',
                       fontSize: 12,
                       fontWeight: 800,
                     }}
@@ -1274,12 +1274,12 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                           padding: '0 9px',
                           borderRadius: 5,
                           border: active
-                            ? '1px solid #4ADE80'
+                            ? '1px solid #7DD3FC'
                             : '1px solid rgba(148, 163, 184, 0.28)',
                           background: active
-                            ? 'rgba(74, 222, 128, 0.16)'
+                            ? 'rgba(125, 211, 252, 0.16)'
                             : 'rgba(255, 255, 255, 0.04)',
-                          color: active ? '#86EFAC' : '#CBD5E1',
+                          color: active ? '#F4F8FF' : '#CBD5E1',
                           fontSize: 12,
                           fontWeight: 800,
                           cursor: 'pointer',
@@ -1315,12 +1315,12 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : '1px solid rgba(0, 212, 255, 0.38)',
                     background: quizMode
-                      ? 'rgba(74, 222, 128, 0.14)'
+                      ? 'rgba(125, 211, 252, 0.14)'
                       : '#06101F',
-                    color: quizMode ? '#86EFAC' : '#BAE6FD',
+                    color: quizMode ? '#F4F8FF' : '#BAE6FD',
                     fontSize: 12,
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -1444,7 +1444,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                     <strong style={{ color: '#F8FAFC' }}>{row.seat}</strong>
-                    <span style={{ color: '#4ADE80', fontWeight: 700 }}>{row.open}</span>
+                    <span style={{ color: '#7DD3FC', fontWeight: 700 }}>{row.open}</span>
                   </div>
                   <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 3 }}>{row.note}</div>
                 </div>
@@ -1482,12 +1482,12 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                     padding: '0 12px',
                     borderRadius: 6,
                     border: quizMode
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : '1px solid rgba(0, 212, 255, 0.38)',
                     background: quizMode
-                      ? 'rgba(74, 222, 128, 0.14)'
+                      ? 'rgba(125, 211, 252, 0.14)'
                       : '#0B1220',
-                    color: quizMode ? '#86EFAC' : '#BAE6FD',
+                    color: quizMode ? '#F4F8FF' : '#BAE6FD',
                     fontSize: 12,
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -1523,7 +1523,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                       return (
                         <tr key={r.label} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
                           <td style={{ padding: '7px 4px' }}>{r.label}</td>
-                          <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700, color: '#4ADE80' }}>
+                          <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700, color: '#7DD3FC' }}>
                             {isHidden ? (
                               <button
                                 type="button"
@@ -1656,9 +1656,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                       style={{
                         padding: '2px 8px',
                         borderRadius: 4,
-                        background: 'rgba(74, 222, 128, 0.14)',
-                        border: '1px solid rgba(74, 222, 128, 0.35)',
-                        color: '#86EFAC',
+                        background: 'rgba(125, 211, 252, 0.14)',
+                        border: '1px solid rgba(125, 211, 252, 0.35)',
+                        color: '#BAE6FD',
                         fontSize: 12,
                         fontWeight: 700,
                       }}
@@ -1680,9 +1680,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                     minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
-                    border: '1px solid rgba(74, 222, 128, 0.4)',
-                    background: 'rgba(74, 222, 128, 0.14)',
-                    color: '#86EFAC',
+                    border: '1px solid rgba(125, 211, 252, 0.4)',
+                    background: 'rgba(125, 211, 252, 0.14)',
+                    color: '#BAE6FD',
                     fontSize: 12.5,
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -1705,12 +1705,12 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                         padding: '0 12px',
                         borderRadius: 6,
                         border: copiedNotes
-                          ? '1px solid rgba(74, 222, 128, 0.45)'
+                          ? '1px solid rgba(244, 248, 255, 0.45)'
                           : '1px solid rgba(0, 212, 255, 0.35)',
                         background: copiedNotes
-                          ? 'rgba(74, 222, 128, 0.16)'
+                          ? 'rgba(244, 248, 255, 0.16)'
                           : 'rgba(0, 212, 255, 0.12)',
-                        color: copiedNotes ? '#86EFAC' : '#BAE6FD',
+                        color: copiedNotes ? '#F4F8FF' : '#BAE6FD',
                         fontSize: 12.5,
                         fontWeight: 700,
                         display: 'inline-flex',
@@ -1794,13 +1794,13 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                                     item.type === 'trap'
                                       ? 'rgba(96, 165, 250, 0.16)'
                                       : item.type === 'proTip'
-                                        ? 'rgba(74, 222, 128, 0.16)'
+                                        ? 'rgba(244, 248, 255, 0.16)'
                                         : 'rgba(0, 212, 255, 0.16)',
                                   color:
                                     item.type === 'trap'
                                       ? '#BAE6FD'
                                       : item.type === 'proTip'
-                                        ? '#86EFAC'
+                                        ? '#F4F8FF'
                                         : '#00D4FF',
                                   fontSize: 12,
                                   fontWeight: 800,
@@ -2001,9 +2001,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                           minHeight: 44,
                           padding: '4px 10px',
                           borderRadius: 6,
-                          border: selected ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
-                          background: selected ? 'rgba(74, 222, 128, 0.16)' : '#0B1220',
-                          color: selected ? '#86EFAC' : '#BAE6FD',
+                          border: selected ? '1px solid #7DD3FC' : '1px solid rgba(148, 163, 184, 0.25)',
+                          background: selected ? 'rgba(125, 211, 252, 0.16)' : '#0B1220',
+                          color: selected ? '#F4F8FF' : '#BAE6FD',
                           fontSize: 12,
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -2021,8 +2021,8 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   style={{
                     padding: 10,
                     borderRadius: 6,
-                    background: 'rgba(74, 222, 128, 0.12)',
-                    border: '1px solid rgba(74, 222, 128, 0.35)',
+                    background: 'rgba(125, 211, 252, 0.12)',
+                    border: '1px solid rgba(125, 211, 252, 0.35)',
                     fontSize: 13,
                     color: '#E2E8F0',
                     lineHeight: 1.5,
@@ -2030,11 +2030,11 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 >
                   {trickySpot ? (
                     <>
-                      <strong style={{ color: '#86EFAC', display: 'block' }}>{trickySpot.verdict}</strong>
+                      <strong style={{ color: '#BAE6FD', display: 'block' }}>{trickySpot.verdict}</strong>
                       <span>{trickySpot.explanation}</span>
                     </>
                   ) : (
-                    <strong style={{ color: '#86EFAC' }}>{whoWinsVerdict}</strong>
+                    <strong style={{ color: '#BAE6FD' }}>{whoWinsVerdict}</strong>
                   )}
                 </div>
               </div>
@@ -2053,7 +2053,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                       }}
                     >
                       <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{item.label}</div>
-                      <strong style={{ fontSize: 20, color: '#4ADE80' }}>{item.pctText}</strong>
+                      <strong style={{ fontSize: 20, color: '#7DD3FC' }}>{item.pctText}</strong>
                       <div style={{ fontSize: 12, color: '#CBD5E1' }}>{item.note}</div>
                     </div>
                   ))}
@@ -2165,15 +2165,15 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 style={{
                   padding: 14,
                   borderRadius: 8,
-                  background: 'rgba(74, 222, 128, 0.08)',
-                  border: '1px solid rgba(74, 222, 128, 0.36)',
+                  background: 'rgba(125, 211, 252, 0.08)',
+                  border: '1px solid rgba(125, 211, 252, 0.36)',
                   display: 'grid',
                   gap: 10,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Users size={16} color="#4ADE80" aria-hidden="true" />
-                  <strong style={{ fontSize: 14, color: '#86EFAC' }}>
+                  <Users size={16} color="#7DD3FC" aria-hidden="true" />
+                  <strong style={{ fontSize: 14, color: '#BAE6FD' }}>
                     Organize &amp; Invite Friends To Your Home Game On Smarter.Poker
                   </strong>
                 </div>
@@ -2186,7 +2186,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                     minHeight: 44,
                     padding: '0 14px',
                     borderRadius: 6,
-                    background: '#4ADE80',
+                    background: '#7DD3FC',
                     color: '#06101F',
                     fontSize: 13,
                     fontWeight: 800,

@@ -270,14 +270,14 @@ export default function BankrollGoals({ userId, displayEUR = false }) {
                                 style={{
                                     ...styles.progressFill,
                                     background: calculateProgress(activeGoal) >= 100
-                                        ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                                        ? 'linear-gradient(90deg, #38bdf8, #0284c7)'
                                         : 'linear-gradient(90deg, #2374e1, #1a5fc9)',
                                 }}
                             />
                         </div>
                         <div style={styles.progressStats}>
                             <span style={{
-                                color: (earnedCents || 0) >= 0 ? '#22c55e' : '#ef4444',
+                                color: (earnedCents || 0) >= 0 ? '#38bdf8' : '#ef4444',
                                 fontWeight: 600
                             }}>
                                 {progress.failed && progress.goalId === activeGoal.id
@@ -387,7 +387,7 @@ const styles = {
         marginBottom: 10,
     },
     dollarSign: {
-        color: '#22c55e',
+        color: '#38bdf8',
         fontSize: 18,
         fontWeight: 600,
     },
@@ -510,10 +510,10 @@ const styles = {
     milestone: {
         marginTop: 10,
         padding: '8px 12px',
-        background: 'rgba(34,197,94,0.2)',
-        border: '2px solid rgba(34,197,94,0.4)',
+        background: 'rgba(56,189,248,0.2)',
+        border: '2px solid rgba(56,189,248,0.4)',
         borderRadius: 6,
-        color: '#22c55e',
+        color: '#38bdf8',
         fontSize: 14,
         fontWeight: 600,
         textAlign: 'center',

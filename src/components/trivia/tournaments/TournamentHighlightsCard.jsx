@@ -161,9 +161,9 @@ export default function TournamentHighlightsCard({
                         style={{
                             padding: '4px 10px',
                             borderRadius: '999px',
-                            border: '1px solid #4ade80',
-                            background: 'rgba(74, 222, 128, 0.14)',
-                            color: '#4ade80',
+                            border: '1px solid #5b9dff',
+                            background: 'rgba(91, 157, 255, 0.14)',
+                            color: '#5b9dff',
                             fontSize: '12px',
                             fontWeight: 700,
                         }}
@@ -225,7 +225,7 @@ export default function TournamentHighlightsCard({
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#86daff' }}>Fastest Draw</span>
-                            <span style={{ fontSize: '12px', fontWeight: 800, color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+                            <span style={{ fontSize: '12px', fontWeight: 800, color: '#5b9dff', fontVariantNumeric: 'tabular-nums' }}>
                                 {`${formatSeconds(fastestDraw.avgMsPerCorrect)} Avg`}
                             </span>
                         </div>
@@ -244,7 +244,7 @@ export default function TournamentHighlightsCard({
                         style={{
                             padding: '12px',
                             borderRadius: '8px',
-                            border: '1px solid rgba(74, 222, 128, 0.5)',
+                            border: '1px solid rgba(91, 157, 255, 0.5)',
                             background: '#040d18',
                             display: 'flex',
                             flexDirection: 'column',
@@ -252,7 +252,7 @@ export default function TournamentHighlightsCard({
                         }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#4ade80' }}>Biggest Upset</span>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#5b9dff' }}>Biggest Upset</span>
                             <span style={{ fontSize: '12px', fontWeight: 800, color: '#86daff' }}>
                                 {`Round ${exactDiamonds(biggestUpset.roundNumber)}`}
                             </span>

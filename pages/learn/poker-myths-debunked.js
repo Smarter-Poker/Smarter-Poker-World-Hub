@@ -420,7 +420,7 @@ export default function PokerMythsDebunkedPage() {
                 </p>
 
                 <div style={styles.ruleBox}>
-                  <strong style={{ color: '#34d399' }}>Causal Takeaway (If / Then / Because):</strong>{' '}
+                  <strong style={{ color: '#5cc8fb' }}>Causal Takeaway (If / Then / Because):</strong>{' '}
                   {m.ifThenBecause}
                 </div>
 
@@ -553,15 +553,15 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: { fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 800, color: '#f2f7ff', lineHeight: 1.2, margin: '0 0 14px 0' },
   lead: { fontSize: 16, lineHeight: 1.68, color: '#bdd0e2', margin: '0 0 20px 0' },
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
-  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#10b981', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
+  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
   crossBtnOutline: { padding: '9px 15px', borderRadius: 0, background: '#0d1f33', color: '#38bdf8', border: '1px solid #2b4663', fontWeight: 700, fontSize: 13, textDecoration: 'none' },
   sectionPlate: { background: '#0a1a2b', border: '1px solid #2b4663', borderRadius: 0, padding: '24px 22px', marginBottom: 26 },
   filterPills: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
@@ -582,6 +582,6 @@ const styles = {
   },
   mythClaim: { fontSize: 19, fontWeight: 800, color: '#f2f7ff', margin: '0 0 12px 0', lineHeight: 1.35 },
   proofText: { fontSize: 14.5, lineHeight: 1.65, color: '#bdd0e2', margin: '0 0 12px 0' },
-  ruleBox: { background: '#071321', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: 0, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.58, color: '#d1fae5' },
+  ruleBox: { background: '#071321', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.58, color: '#e0f2fe' },
   toolBtn: { display: 'inline-block', padding: '7px 13px', borderRadius: 0, background: '#38bdf8', color: '#071321', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' },
 };

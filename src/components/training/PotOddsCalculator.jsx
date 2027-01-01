@@ -113,7 +113,7 @@ export default function PotOddsCalculator() {
         {/* Results */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
           {[
-            { label: 'Pot Odds', value: `${calculations.potOdds.toFixed(1)}%`, color: '#22c55e' },
+            { label: 'Pot Odds', value: `${calculations.potOdds.toFixed(1)}%`, color: '#f4f8ff' },
             { label: 'Ratio', value: `${calculations.potOddsRatio}:1`, color: '#3b82f6' },
             { label: 'Break-Even Eq', value: `${calculations.breakEven.toFixed(1)}%`, color: '#86daff' },
             { label: 'Implied Odds', value: `${calculations.impliedOdds.toFixed(1)}%`, color: '#86daff' },
@@ -129,8 +129,8 @@ export default function PotOddsCalculator() {
         <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 8, padding: 10, marginBottom: 16 }}>
           <div style={{ color: '#64748b', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>Pot Breakdown</div>
           <div style={{ display: 'flex', gap: 2, height: 24, borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ width: `${(potSize / (calculations.totalPot + betSize)) * 100}%`, background: '#22c55e', opacity: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ color: '#fff', fontSize: 12, fontWeight: 700 }}>Pot: {potSize}</span>
+            <div style={{ width: `${(potSize / (calculations.totalPot + betSize)) * 100}%`, background: '#f4f8ff', opacity: 0.8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ color: '#0a1829', fontSize: 12, fontWeight: 700 }}>Pot: {potSize}</span>
             </div>
             <div style={{ width: `${(betSize / (calculations.totalPot + betSize)) * 100}%`, background: '#ef4444', opacity: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ color: '#fff', fontSize: 12, fontWeight: 700 }}>Bet: {betSize}</span>
@@ -171,18 +171,18 @@ export default function PotOddsCalculator() {
                 }}>
                   <span style={{
                     width: 8, height: 8, borderRadius: '50%',
-                    background: profitable ? '#22c55e' : withImplied ? '#38bdf8' : '#ef4444',
+                    background: profitable ? '#f4f8ff' : withImplied ? '#38bdf8' : '#ef4444',
                     flexShrink: 0,
                   }} />
                   <span style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 600, flex: 1 }}>{draw.name}</span>
                   <span style={{ color: '#64748b', fontSize: 12 }}>{draw.outs > 0 ? `${draw.outs} outs` : ''}</span>
-                  <span style={{ color: profitable ? '#22c55e' : '#ef4444', fontSize: 12, fontWeight: 800, width: 40, textAlign: 'right' }}>
+                  <span style={{ color: profitable ? '#f4f8ff' : '#ef4444', fontSize: 12, fontWeight: 800, width: 40, textAlign: 'right' }}>
                     {equity.toFixed(1)}%
                   </span>
                   <span style={{
                     padding: '1px 5px', borderRadius: 3, fontSize: 12, fontWeight: 700,
-                    background: profitable ? 'rgba(34,197,94,0.1)' : withImplied ? 'rgba(56, 189, 248,0.1)' : 'rgba(239,68,68,0.1)',
-                    color: profitable ? '#22c55e' : withImplied ? '#86daff' : '#ef4444',
+                    background: profitable ? 'rgba(244,248,255,0.1)' : withImplied ? 'rgba(56, 189, 248,0.1)' : 'rgba(239,68,68,0.1)',
+                    color: profitable ? '#f4f8ff' : withImplied ? '#86daff' : '#ef4444',
                   }}>
                     {profitable ? 'CALL' : withImplied ? 'IMPLIED' : 'FOLD'}
                   </span>
@@ -192,7 +192,7 @@ export default function PotOddsCalculator() {
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 8, justifyContent: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e' }} />
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f4f8ff' }} />
               <span style={{ color: '#94a3b8', fontSize: 12 }}>Profitable Call</span>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>

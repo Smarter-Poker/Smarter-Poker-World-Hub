@@ -80,8 +80,8 @@ export default function RangeAdvantageGuide() {
                 <AdvBadge label="Nut Advantage" who={board.nutAdv} />
               </div>
               <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8, textAlign: 'left' }}>{board.explain}</p>
-              <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, textAlign: 'left' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e', marginBottom: 2 }}>✓ Optimal Strategy</div>
+              <div style={{ background: 'rgba(56,189,248,0.1)', borderRadius: 8, padding: 10, textAlign: 'left' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 2 }}>✓ Optimal Strategy</div>
                 <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.strategy}</div>
               </div>
             </motion.div>
@@ -94,7 +94,7 @@ export default function RangeAdvantageGuide() {
         {[
           { title: 'Range Advantage', desc: 'You have more hands that connect with the board overall. Enables high-frequency, small c-bets.', color: '#3b82f6' },
           { title: 'Nut Advantage', desc: 'You have more of the strongest possible hands (sets, straights, flushes). Enables polar, large bets.', color: '#86daff' },
-          { title: 'When Both Align', desc: 'C-bet at high frequency with small sizing. This is your ideal scenario as PFR.', color: '#22c55e' },
+          { title: 'When Both Align', desc: 'C-bet at high frequency with small sizing. This is your ideal scenario as PFR.', color: '#38bdf8' },
         ].map((c, i) => (
           <div key={i} style={{ background: `${c.color}08`, borderLeft: `3px solid ${c.color}`, borderRadius: 8, padding: '8px 12px' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: c.color }}>{c.title}</div>

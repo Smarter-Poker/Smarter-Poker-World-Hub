@@ -395,7 +395,7 @@ export default function SeasonalLivePokerCalendarPage({ currentMonthNumber = nul
                     <td style={styles.tdTitle}>
                       <span style={{ color: '#38bdf8' }}>{m.monthNumber}.</span> {m.monthName}
                       {currentMonthNumber === m.monthNumber && (
-                        <span style={{ marginLeft: 8, padding: '2px 6px', fontSize: 11, fontWeight: 700, background: 'rgba(16, 185, 129, 0.16)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.45)' }}>
+                        <span style={{ marginLeft: 8, padding: '2px 6px', fontSize: 11, fontWeight: 700, background: 'rgba(56, 189, 248, 0.16)', color: '#5cc8fb', border: '1px solid rgba(56, 189, 248, 0.45)' }}>
                           Active Right Now
                         </span>
                       )}
@@ -435,7 +435,7 @@ export default function SeasonalLivePokerCalendarPage({ currentMonthNumber = nul
                     <strong style={{ color: '#38bdf8' }}>Flagship Stops:</strong> {m.flagshipSeries}
                   </p>
                   <div style={styles.metaBox}>
-                    <strong style={{ color: '#34d399' }}>Routing Rule:</strong> {m.ifThenBecause}
+                    <strong style={{ color: '#5cc8fb' }}>Routing Rule:</strong> {m.ifThenBecause}
                   </div>
                 </div>
 
@@ -605,9 +605,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(25px, 3.5vw, 35px)',
@@ -635,7 +635,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -687,7 +687,7 @@ const styles = {
   tdTitle: { padding: '12px', fontWeight: 700, color: '#f8fafc', minWidth: 110 },
   td: { padding: '12px', color: '#cbd5e1', lineHeight: 1.55 },
   tdCyan: { padding: '12px', color: '#38bdf8', fontWeight: 600, lineHeight: 1.55 },
-  tdEmerald: { padding: '12px', color: '#34d399', fontWeight: 700, lineHeight: 1.55 },
+  tdEmerald: { padding: '12px', color: '#5cc8fb', fontWeight: 700, lineHeight: 1.55 },
   cardGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(330px, 100%), 1fr))',
@@ -716,7 +716,7 @@ const styles = {
     background: 'rgba(56, 189, 248, 0.16)',
     color: '#38bdf8',
   },
-  cardCatBadge: { fontSize: 11, fontWeight: 700, color: '#34d399' },
+  cardCatBadge: { fontSize: 11, fontWeight: 700, color: '#5cc8fb' },
   cardTitle: { fontSize: 17, fontWeight: 800, color: '#f8fafc', margin: '0 0 8px 0', lineHeight: 1.35 },
   cardSeries: { fontSize: 13.5, lineHeight: 1.55, color: '#cbd5e1', margin: '0 0 12px 0' },
   metaBox: {

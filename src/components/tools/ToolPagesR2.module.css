@@ -8,7 +8,7 @@
      .chips       compact 44px link chips (every sibling spot)
      .list        bulleted notes inside a panel
      .bar         the two-hand equity bar (its widths come from the data)
-     .gain/.loss  green and red, only for money won or lost
+     .gain/.loss  success ink and red, only for money won or lost
    Rims are the approved nine-slice chrome only (chrome-stat for sub-panels).
    Inks: white, silver, ice and cobalt; never yellow, gold, purple or pink.
    Law: __tests__/tool-pages-smarterdesign-rollout-R2.law.test.mjs */
@@ -57,8 +57,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Money won or lost: the only place green and red appear. */
-.gain { color: var(--sd-house-green, #4dc660) !important; }
+/* Money won or lost: the only place success ink and red appear. */
+.gain { color: var(--sd-house-green, #5b9dff) !important; }
 .loss { color: var(--sd-error-red, #ff5b6e) !important; }
 
 /* An input error: red rule, white ink. */

@@ -23,7 +23,7 @@ const C = {
     text: '#E4E6EB',
     dim: 'rgba(255, 255, 255, 0.6)',
     cyan: '#00D4FF',
-    green: '#00ff88',
+    green: '#f4f8ff',
     gold: '#86daff',
     red: '#ef4444',
 };

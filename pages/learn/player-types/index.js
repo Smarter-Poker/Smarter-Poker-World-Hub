@@ -370,9 +370,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(26px, 3.6vw, 36px)',
@@ -404,7 +404,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: 13,
@@ -448,7 +448,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 700 },
   td: { padding: '11px 12px', color: '#bdd0e2' },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700 },
-  tdEmerald: { padding: '11px 12px', color: '#34d399', fontWeight: 700 },
+  tdEmerald: { padding: '11px 12px', color: '#5cc8fb', fontWeight: 700 },
   tableLink: { color: '#f2f7ff', textDecoration: 'none' },
   smallActionLink: { color: '#38bdf8', textDecoration: 'none', fontWeight: 700 },
   filterBar: {
@@ -546,7 +546,7 @@ const styles = {
   statMiniBox: { display: 'flex', flexDirection: 'column', gap: 2 },
   statMiniLabel: { fontSize: 10.5, fontWeight: 700, color: '#bdd0e2' },
   statMiniValCyan: { fontSize: 12.5, fontWeight: 800, color: '#38bdf8' },
-  statMiniValEmerald: { fontSize: 12.5, fontWeight: 800, color: '#34d399' },
+  statMiniValEmerald: { fontSize: 12.5, fontWeight: 800, color: '#5cc8fb' },
   cardCtaBtn: {
     display: 'inline-block',
     padding: '8px 14px',

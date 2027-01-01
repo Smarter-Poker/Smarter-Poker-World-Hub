@@ -64,7 +64,7 @@ export function buildTableInviteModel(searchParams) {
       meterSlots: 10,
       filledSlots: 10,
       pill: 'SEASON RANKINGS',
-      pillAccent: '#10b981',
+      pillAccent: '#38bdf8',
       metric1Label: 'LEAGUE CODE',
       metric1Value: code,
       metric2Label: 'RANKED PLAYERS',
@@ -100,7 +100,7 @@ export function buildTableInviteModel(searchParams) {
     meterSlots,
     filledSlots,
     pill: seatsLeft > 0 ? `${seatsLeft} SEATS OPEN` : 'WAITLIST ACTIVE',
-    pillAccent: seatsLeft > 0 ? '#10b981' : '#38bdf8',
+    pillAccent: seatsLeft > 0 ? '#f4f8ff' : '#38bdf8',
     metric1Label: 'TABLE CODE',
     metric1Value: code,
     metric2Label: 'SEATS CLAIMED',
@@ -140,7 +140,7 @@ export default async function handler(req) {
               left: 0,
               width: '100%',
               height: 6,
-              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #34d399 100%)',
+              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #0284c7 100%)',
               display: 'flex',
             }}
           />
@@ -191,8 +191,8 @@ export default async function handler(req) {
                 alignItems: 'center',
                 padding: '8px 16px',
                 borderRadius: 0,
-                background: 'rgba(16,185,129,0.14)',
-                border: '1px solid #10b981',
+                background: 'rgba(56,189,248,0.14)',
+                border: '1px solid #38bdf8',
                 color: model.pillAccent,
                 fontSize: 14,
                 fontWeight: 800,
@@ -233,7 +233,7 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: 26,
                 fontWeight: 800,
-                color: '#10b981',
+                color: '#38bdf8',
                 marginTop: 16,
               }}
             >
@@ -259,7 +259,7 @@ export default async function handler(req) {
                       height: 22,
                       marginRight: idx < slotIndexes.length - 1 ? 8 : 0,
                       borderRadius: 0,
-                      background: isClaimed ? '#10b981' : '#102038',
+                      background: isClaimed ? '#38bdf8' : '#102038',
                       border: isClaimed ? '1px solid #38bdf8' : '1px solid #1d4ed8',
                     }}
                   />
@@ -344,7 +344,7 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 23,
                     fontWeight: 900,
-                    color: '#10b981',
+                    color: '#38bdf8',
                     marginTop: 5,
                   }}
                 >

@@ -15,7 +15,7 @@ import React from 'react';
 
 export default function CircularTimer({
     percent = 100,
-    color = '#00ff88',
+    color = '#74dfff',
     size = 200,
     thickness = 6,
     isLow = false,

@@ -228,7 +228,7 @@ export default function AdminLeadsDashboard() {
           <h1 style={S.h1}>Facebook Leads CRM</h1>
           <p style={S.p}>
             Updated {fmtAge(data.generatedAt)} · Mac Watcher:{' '}
-            <strong style={{ color: watcherHealthy ? '#4ade80' : '#f87171' }}>
+            <strong style={{ color: watcherHealthy ? '#7dd3fc' : '#f87171' }}>
               {watcherHealthy ? `Healthy (${fmtAge(data.watcher?.last_used_at)})` : `Silent (${fmtAge(data.watcher?.last_used_at)})`}
             </strong>{' '}
             · <a href="/admin/growth-leads" style={S.link}>Growth Leads CRM</a>{' '}
@@ -247,7 +247,7 @@ export default function AdminLeadsDashboard() {
         <div
           role={saveFeedback.type === 'error' ? 'alert' : 'status'}
           style={{
-            ...(saveFeedback.type === 'error' ? S.err : { padding: 12, background: 'rgba(22,101,52,0.22)', border: '1px solid #166534', borderRadius: 8, color: '#f2f7ff' }),
+            ...(saveFeedback.type === 'error' ? S.err : { padding: 12, background: 'rgba(7,89,133,0.22)', border: '1px solid #075985', borderRadius: 8, color: '#f2f7ff' }),
             marginBottom: 16,
             display: 'flex',
             flexWrap: 'wrap',
@@ -267,7 +267,7 @@ export default function AdminLeadsDashboard() {
 
       <section style={S.grid}>
         <div style={S.card}><div style={S.label}>Total Leads</div><div style={S.val}>{s.total ?? 0}</div></div>
-        <div style={S.card}><div style={S.label}>Signed Up</div><div style={{ ...S.val, color: '#4ade80' }}>{s.signedUp ?? 0} <span style={S.sub}>({s.conversionPct ?? 0}%)</span></div></div>
+        <div style={S.card}><div style={S.label}>Signed Up</div><div style={{ ...S.val, color: '#7dd3fc' }}>{s.signedUp ?? 0} <span style={S.sub}>({s.conversionPct ?? 0}%)</span></div></div>
         <div style={S.card}><div style={S.label}>VIP Converted</div><div style={{ ...S.val, color: '#38bdf8' }}>{s.vip ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>CAPI Synced</div><div style={{ ...S.val, color: '#38bdf8' }}>{s.capiSynced ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>Replied</div><div style={S.val}>{s.replied ?? 0}</div></div>
@@ -293,7 +293,7 @@ export default function AdminLeadsDashboard() {
                 <tr key={row.ad}>
                   <td style={S.td}>{row.ad}</td>
                   <td style={S.td}>{row.leads}</td>
-                  <td style={{ ...S.td, color: '#4ade80' }}>{row.signedUp}</td>
+                  <td style={{ ...S.td, color: '#7dd3fc' }}>{row.signedUp}</td>
                   <td style={S.td}>{row.conversionPct}%</td>
                   <td style={{ ...S.td, color: '#38bdf8' }}>{row.vip}</td>
                   <td style={S.td}>{row.bounced}</td>
@@ -364,7 +364,7 @@ export default function AdminLeadsDashboard() {
                     <td style={S.td}>
                       {r.signed_up ? (
                         <div>
-                          <span style={{ ...S.badge, background: '#166534', color: '#fff' }}>Signed Up</span>
+                          <span style={{ ...S.badge, background: '#075985', color: '#fff' }}>Signed Up</span>
                           {r.is_vip ? <span style={{ ...S.badge, background: '#1d4ed8', color: '#f8fafc', marginLeft: 4 }}>VIP</span> : null}
                           <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>@{r.username || 'player'}</div>
                         </div>

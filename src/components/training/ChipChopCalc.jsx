@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DEAL_TYPES = [
-  { deal: 'Even Chop', icon: '●', color: '#22c55e',
+  { deal: 'Even Chop', icon: '●', color: '#38bdf8',
     how: 'Split remaining prize pool equally among all players regardless of chip count.',
     when: 'Never optimal unless all stacks are nearly equal. Heavily favors short stacks.',
     example: '3 players left. Prizes: $5K/$3K/$2K. Even chop = $3,333 each. Chip leader gets robbed.',
@@ -39,7 +39,7 @@ export default function ChipChopCalc() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Chip Chop Calculator
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Make Smart Deals At Final Tables.</p>
@@ -64,7 +64,7 @@ export default function ChipChopCalc() {
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'How It Works', text: deal.how, color: '#3b82f6' },
-            { label: 'When to Use', text: deal.when, color: '#22c55e' },
+            { label: 'When to Use', text: deal.when, color: '#38bdf8' },
             { label: 'Example', text: deal.example, color: '#86daff' },
             { label: 'Verdict', text: deal.verdict, color: deal.color },
           ].map((s, i) => (

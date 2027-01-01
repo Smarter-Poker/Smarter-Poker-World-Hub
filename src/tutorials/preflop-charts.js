@@ -44,7 +44,7 @@ export const PREFLOP_TUTORIAL = {
     {
       id: 'legend',
       title: 'Actions And Colours',
-      body: 'Every Hand Gets One Action. Grey Is Fold, Green Is Call, Red Is Raise, Orange Is A Small Raise, Purple Is A Big Raise And Pink Is All In. Pick The Action First, Then Paint It Onto The Hands That Take It.',
+      body: 'Every Hand Gets One Action. Grey Is Fold, Blue Is Call, Red Is Raise, Orange Is A Small Raise, Purple Is A Big Raise And Pink Is All In. Pick The Action First, Then Paint It Onto The Hands That Take It.',
       target: 'legend',
     },
     {
@@ -56,7 +56,7 @@ export const PREFLOP_TUTORIAL = {
     {
       id: 'submit',
       title: 'Submit And Score',
-      body: 'Submit Range Compares Your Grid With The Solver Range. Your Score Is The Exact Overlap. After Grading, Green Cells Are Correct, Blue Cells Are Hands You Missed, Red Cells Are Extra Hands You Should Have Folded And Amber Cells Have The Right Hand With The Wrong Action. Eighty Five Percent Passes A Level.',
+      body: 'Submit Range Compares Your Grid With The Solver Range. Your Score Is The Exact Overlap. After Grading, White Cells Are Correct, Blue Cells Are Hands You Missed, Red Cells Are Extra Hands You Should Have Folded And Amber Cells Have The Right Hand With The Wrong Action. Eighty Five Percent Passes A Level.',
       target: 'submit',
     },
     {

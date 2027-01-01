@@ -35,7 +35,7 @@ const SB_STRATS = [
 const BB_STRATS = [
   {
     title: 'BB Defense vs SB',
-    color: '#10b981',
+    color: '#f4f8ff',
     desc: 'When Action Folds To The Small Blind, Who Raises, The Big Blind Gets The Best Price And Closes The Action. That Supports A Wider Defense Against The Small Blind\'s First-In Range.',
     range: '~65-70% of hands',
     sizing: 'Call or 3-bet',
@@ -77,7 +77,7 @@ function BlindBattleGuide() {
           }}>Small Blind</button>
           <button onClick={() => setPerspective('bb')} style={{
             flex: 1, padding: '10px 0', borderRadius: 8, border: 'none', cursor: 'pointer',
-            background: perspective === 'bb' ? '#10b981' : 'rgba(255,255,255,0.06)',
+            background: perspective === 'bb' ? '#f4f8ff' : 'rgba(255,255,255,0.06)',
             color: perspective === 'bb' ? '#000' : 'rgba(255,255,255,0.5)',
             fontSize: 13, fontWeight: 700,
           }}>Big Blind</button>

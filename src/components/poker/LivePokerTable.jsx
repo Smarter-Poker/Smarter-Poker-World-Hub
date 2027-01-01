@@ -197,7 +197,7 @@ function MysteryBountyOverlay({ amount, onComplete }) {
           <div style={{ color: '#0b3f8f', fontSize: 14, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 8 }}>
             Mystery Bounty
           </div>
-          <div style={{ color: '#22C55E', fontSize: 42, fontWeight: 900, textShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+          <div style={{ color: '#38BDF8', fontSize: 42, fontWeight: 900, textShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
             +${(amount || 0).toLocaleString()}
           </div>
         </motion.div>
@@ -226,7 +226,7 @@ function MysteryBountyOverlay({ amount, onComplete }) {
             position: 'absolute',
             width: 10 + Math.random() * 10,
             height: 10 + Math.random() * 10,
-            background: ['#FFD700', '#FF3366', '#00FFCC', '#FF9933'][Math.floor(Math.random() * 4)],
+            background: ['#FFD700', '#FF3366', '#AEE4FE', '#FF9933'][Math.floor(Math.random() * 4)],
             borderRadius: Math.random() > 0.5 ? '50%' : '0%',
             zIndex: 9998,
           }}
@@ -241,14 +241,14 @@ function MysteryBountyOverlay({ amount, onComplete }) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const ACTION_LABEL_COLORS = {
-  fold: '#ef4444', check: '#3b82f6', call: '#22c55e',
+  fold: '#ef4444', check: '#3b82f6', call: '#38bdf8',
   bet: '#86daff', raise: '#86daff', all_in: '#a855f7',
 };
 
 // Player note type → badge color mapping (hoisted from render loop for performance)
 const NOTE_TYPE_COLORS_MAP = {
-  fish: '#22c55e', shark: '#ef4444', whale: '#3b82f6',
-  nit: '#9ca3af', lag: '#f97316', tag: '#a855f7', reg: '#14b8a6',
+  fish: '#38bdf8', shark: '#ef4444', whale: '#3b82f6',
+  nit: '#9ca3af', lag: '#f97316', tag: '#a855f7', reg: '#0ea5e9',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -316,18 +316,18 @@ function AutoTopUpBadge({ isOn, onToggle, stack, maxBuyIn }) {
       style={{
         position: 'absolute', bottom: 2, right: -2, zIndex: 25,
         background: isOn
-          ? 'linear-gradient(135deg, rgba(52,199,89,0.3), rgba(52,199,89,0.15))'
+          ? 'linear-gradient(135deg, rgba(10,181,248,0.3), rgba(10,181,248,0.15))'
           : 'rgba(255,255,255,0.05)',
-        border: `1px solid ${isOn ? 'rgba(52,199,89,0.5)' : 'rgba(255,255,255,0.1)'}`,
+        border: `1px solid ${isOn ? 'rgba(10,181,248,0.5)' : 'rgba(255,255,255,0.1)'}`,
         borderRadius: 8, padding: '2px 6px',
-        color: isOn ? '#34C759' : '#888', fontSize: 9, fontWeight: 700,
+        color: isOn ? '#0AB5F8' : '#888', fontSize: 9, fontWeight: 700,
         cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3,
-        boxShadow: isOn ? '0 0 8px rgba(52,199,89,0.3)' : 'none',
+        boxShadow: isOn ? '0 0 8px rgba(10,181,248,0.3)' : 'none',
         transition: 'all 0.2s ease',
       }}
     >
       {isOn ? 'Auto' : ''}
-      {isOn && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#34C759', animation: 'pulse 1.5s infinite' }} />}
+      {isOn && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0AB5F8', animation: 'pulse 1.5s infinite' }} />}
     </motion.button>
   );
 }
@@ -359,7 +359,7 @@ function PotOddsTooltip({ potTotal, callAmount, isVisible }) {
       </div>
       <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.1)' }} />
       <div style={{ textAlign: 'center' }}>
-        <div style={{ color: '#4ade80', fontSize: 14, fontWeight: 800 }}>{ratio}:1</div>
+        <div style={{ color: '#7dd3fc', fontSize: 14, fontWeight: 800 }}>{ratio}:1</div>
         <div style={{ color: '#888', fontSize: 9, fontWeight: 600 }}>RATIO</div>
       </div>
     </motion.div>
@@ -413,7 +413,7 @@ function SessionSparkline({ history, width = 120, height = 32 }) {
   }).join(' ');
   const lastVal = history[history.length - 1];
   const firstVal = history[0];
-  const color = lastVal >= firstVal ? '#4ade80' : '#ef5350';
+  const color = lastVal >= firstVal ? '#7dd3fc' : '#ef5350';
   return (
     <svg width={width} height={height} style={{ display: 'block' }}>
       <polyline
@@ -791,7 +791,7 @@ function StackGraphModal({ history, startingStack, onClose, formatStack }) {
   const lastVal = history[history.length - 1];
   const firstVal = history[0];
   const net = lastVal - firstVal;
-  const color = net >= 0 ? '#4ade80' : '#ef5350';
+  const color = net >= 0 ? '#7dd3fc' : '#ef5350';
   const fmt = formatStack || (v => v.toLocaleString());
 
   return (
@@ -876,7 +876,7 @@ function StackGraphModal({ history, startingStack, onClose, formatStack }) {
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, padding: '0 8px' }}>
           <div style={{ textAlign: 'center' }}>
-            <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 800 }}>{fmt(max)}</div>
+            <div style={{ color: '#7dd3fc', fontSize: 13, fontWeight: 800 }}>{fmt(max)}</div>
             <div style={{ color: '#888', fontSize: 9 }}>Peak</div>
           </div>
           <div style={{ textAlign: 'center' }}>
@@ -983,7 +983,7 @@ function ConfettiBurst({ active }) {
 
   useEffect(() => {
     if (!active) { setParticles([]); return; }
-    const colors = ['#FFD700', '#FF6B6B', '#4ECDC4', '#a855f7', '#22c55e', '#f59e0b', '#3b82f6', '#ec4899'];
+    const colors = ['#FFD700', '#FF6B6B', '#F4F8FF', '#a855f7', '#38bdf8', '#f59e0b', '#3b82f6', '#ec4899'];
     const newParticles = Array.from({ length: 40 }, (_, i) => ({
       id: i,
       x: 50 + (Math.random() - 0.5) * 80,
@@ -1072,7 +1072,7 @@ function ThemeParticles({ config }) {
         } else if (type === 'fireflies') {
           animName = 'firefly';
           size = 2 + Math.random() * 2;
-          color = 'rgba(167,243,208,0.8)'; // Greenish glow
+          color = 'rgba(91,157,255,0.8)'; // Greenish glow
         }
 
         const left = Math.random() * 100;
@@ -1108,7 +1108,7 @@ const HAND_STRENGTH_RANKS = [
   { min: 0, max: 15, label: 'Weak', color: '#ef4444', glow: 'rgba(239,68,68,0.3)' },
   { min: 15, max: 35, label: 'Marginal', color: '#f97316', glow: 'rgba(249,115,22,0.3)' },
   { min: 35, max: 55, label: 'Medium', color: '#86daff', glow: 'rgba(134,218,255,0.3)' },
-  { min: 55, max: 75, label: 'Strong', color: '#22c55e', glow: 'rgba(34,197,94,0.3)' },
+  { min: 55, max: 75, label: 'Strong', color: '#38bdf8', glow: 'rgba(56,189,248,0.3)' },
   { min: 75, max: 90, label: 'Premium', color: '#3b82f6', glow: 'rgba(59,130,246,0.3)' },
   { min: 90, max: 101, label: 'Monster', color: '#a855f7', glow: 'rgba(168,85,247,0.4)' },
 ];
@@ -1273,7 +1273,7 @@ function HandHistoryDrawer({ isOpen, onClose, hands = [], formatStack }) {
             const winnerNames = h.winners?.map(w => w.displayName || w.playerName || 'Player').join(', ') || 'Unknown';
             const heroWon = h.winners?.some(w => w.isHero);
             const timeAgo = Math.round((Date.now() - h.ts) / 60000);
-            const pnlColor = heroWon ? '#22c55e' : '#ef4444';
+            const pnlColor = heroWon ? '#38bdf8' : '#ef4444';
             const isExpanded = expandedId === (h.handId || idx);
             return (
               <motion.div
@@ -1342,7 +1342,7 @@ function HandHistoryDrawer({ isOpen, onClose, hands = [], formatStack }) {
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               fontSize: 11, fontWeight: 800,
                               color: typeof card === 'string' && (card.includes('h') || card.includes('d')) ? '#e53935' : '#fff',
-                              boxShadow: heroWon ? '0 0 8px rgba(34,197,94,0.3)' : 'none',
+                              boxShadow: heroWon ? '0 0 8px rgba(56,189,248,0.3)' : 'none',
                             }}>
                               {typeof card === 'string' ? card : '?'}
                             </div>
@@ -1520,26 +1520,26 @@ function TableStatsBanner({ sessionStats, tableState, isOpen, onClose }) {
       <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 8 }}>
         <Stat icon="" label="Hands/Hr" value={handsPerHour} color="#4fc3f7" />
         <Stat icon="" label="Avg Pot" value={avgPot > 0 ? avgPot.toLocaleString() : '-'} color="#86daff" />
-        <Stat icon="" label="Avg Stack" value={`${Math.round(avgStack / bb)}BB`} color="#4ade80" />
+        <Stat icon="" label="Avg Stack" value={`${Math.round(avgStack / bb)}BB`} color="#7dd3fc" />
         <Stat icon="" label="Players" value={activePlayers.length} />
         <Stat icon="" label="Total" value={sessionStats.handsPlayed || 0} />
       </div>
       {/* G8: Row 2 — Player performance metrics */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8, display: 'flex', gap: 14, justifyContent: 'center', marginBottom: posStats.length > 0 ? 8 : 0 }}>
-        <Stat icon="" label="VPIP%" value={`${vpipPct}%`} color={vpipPct > 30 ? '#ef5350' : vpipPct > 18 ? '#86daff' : '#4ade80'} />
-        <Stat icon="" label="PFR%" value={`${pfrPct}%`} color={pfrPct > 20 ? '#ef5350' : pfrPct > 10 ? '#86daff' : '#4ade80'} />
+        <Stat icon="" label="VPIP%" value={`${vpipPct}%`} color={vpipPct > 30 ? '#ef5350' : vpipPct > 18 ? '#86daff' : '#f4f8ff'} />
+        <Stat icon="" label="PFR%" value={`${pfrPct}%`} color={pfrPct > 20 ? '#ef5350' : pfrPct > 10 ? '#86daff' : '#f4f8ff'} />
         <Stat icon="" label="AF" value={af} color="#86daff" />
-        <Stat icon="" label="Win Rate" value={`${winRate}%`} color={winRate > 50 ? '#4ade80' : winRate > 30 ? '#86daff' : '#ef5350'} />
+        <Stat icon="" label="Win Rate" value={`${winRate}%`} color={winRate > 50 ? '#f4f8ff' : winRate > 30 ? '#86daff' : '#ef5350'} />
       </div>
       {/* G8: Row 3 — Position breakdown */}
       {posStats.length > 0 && (
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 6, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {posStats.map(p => (
             <div key={p.pos} style={{ textAlign: 'center', minWidth: 36 }}>
-              <div style={{ fontSize: 9, fontWeight: 800, color: p.pct > 50 ? '#4ade80' : p.pct >= 30 ? '#86daff' : '#ef5350' }}>{p.pct}%</div>
+              <div style={{ fontSize: 9, fontWeight: 800, color: p.pct > 50 ? '#f4f8ff' : p.pct >= 30 ? '#86daff' : '#ef5350' }}>{p.pct}%</div>
               {/* I11: Mini sparkline bar */}
               <div style={{ width: 28, height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.06)', margin: '2px auto', overflow: 'hidden' }}>
-                <div style={{ width: `${Math.min(100, p.pct)}%`, height: '100%', borderRadius: 2, background: p.pct > 50 ? '#4ade80' : p.pct >= 30 ? '#86daff' : '#ef5350', transition: 'width 0.5s ease' }} />
+                <div style={{ width: `${Math.min(100, p.pct)}%`, height: '100%', borderRadius: 2, background: p.pct > 50 ? '#f4f8ff' : p.pct >= 30 ? '#86daff' : '#ef5350', transition: 'width 0.5s ease' }} />
               </div>
               <div style={{ fontSize: 7, color: '#65676B', fontWeight: 600 }}>{p.pos} ({p.wins}/{p.total})</div>
             </div>
@@ -1716,13 +1716,13 @@ function EquityBar({ players, tableState }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, marginTop: 4 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flex: 1 }}>
             <span style={{ color: '#fff', fontSize: 14, fontWeight: 800, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: 100 }}>{n1}</span>
-            <span style={{ color: is1Fav ? '#4ade80' : '#A0A3A8', fontSize: 18, fontWeight: 900 }}>{(p1.equity || 0).toFixed(1)}%</span>
-            {is1Fav && <span style={{ fontSize: 10, color: '#4ade80' }}>★</span>}
+            <span style={{ color: is1Fav ? '#7dd3fc' : '#A0A3A8', fontSize: 18, fontWeight: 900 }}>{(p1.equity || 0).toFixed(1)}%</span>
+            {is1Fav && <span style={{ fontSize: 10, color: '#7dd3fc' }}>★</span>}
           </div>
           <div style={{ color: '#666', fontSize: 10, fontWeight: 800 }}>VS</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
-            {!is1Fav && <span style={{ fontSize: 10, color: '#4ade80' }}>★</span>}
-            <span style={{ color: !is1Fav ? '#4ade80' : '#A0A3A8', fontSize: 18, fontWeight: 900 }}>{(p2.equity || 0).toFixed(1)}%</span>
+            {!is1Fav && <span style={{ fontSize: 10, color: '#7dd3fc' }}>★</span>}
+            <span style={{ color: !is1Fav ? '#7dd3fc' : '#A0A3A8', fontSize: 18, fontWeight: 900 }}>{(p2.equity || 0).toFixed(1)}%</span>
             <span style={{ color: '#fff', fontSize: 14, fontWeight: 800, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: 100 }}>{n2}</span>
           </div>
         </div>
@@ -1733,13 +1733,13 @@ function EquityBar({ players, tableState }) {
             initial={{ width: '50%' }}
             animate={{ width: `${p1.equity || 0}%` }}
             transition={{ type: 'spring', bounce: 0, duration: 0.8 }}
-            style={{ position: 'absolute', left: 0, top: 0, bottom: 0, background: is1Fav ? 'linear-gradient(90deg, #16a34a, #4ade80)' : 'linear-gradient(90deg, #b91c1c, #ef4444)', borderRight: '2px solid #fff', boxShadow: is1Fav ? '0 0 10px rgba(74, 222, 128, 0.5)' : 'none' }}
+            style={{ position: 'absolute', left: 0, top: 0, bottom: 0, background: is1Fav ? 'linear-gradient(90deg, #0284c7, #7dd3fc)' : 'linear-gradient(90deg, #b91c1c, #ef4444)', borderRight: '2px solid #fff', boxShadow: is1Fav ? '0 0 10px rgba(125, 211, 252, 0.5)' : 'none' }}
           />
           <motion.div
             initial={{ width: '50%' }}
             animate={{ width: `${p2.equity || 0}%` }}
             transition={{ type: 'spring', bounce: 0, duration: 0.8 }}
-            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, background: !is1Fav ? 'linear-gradient(270deg, #16a34a, #4ade80)' : 'linear-gradient(270deg, #b91c1c, #ef4444)', boxShadow: !is1Fav ? '0 0 10px rgba(74, 222, 128, 0.5)' : 'none' }}
+            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, background: !is1Fav ? 'linear-gradient(270deg, #0284c7, #7dd3fc)' : 'linear-gradient(270deg, #b91c1c, #ef4444)', boxShadow: !is1Fav ? '0 0 10px rgba(125, 211, 252, 0.5)' : 'none' }}
           />
         </div>
       </motion.div>
@@ -1748,7 +1748,7 @@ function EquityBar({ players, tableState }) {
 
   // Multi-way all-in fallback
   const sorted = [...players].sort((a, b) => (b.equity || 0) - (a.equity || 0));
-  const eqColors = ['#22c55e', '#ef4444', '#22d3ee', '#3b82f6', '#a855f7', '#ec4899'];
+  const eqColors = ['#f4f8ff', '#ef4444', '#22d3ee', '#3b82f6', '#a855f7', '#ec4899'];
 
   return (
     <motion.div
@@ -2217,7 +2217,7 @@ function PlayerSeat({
   const POSITION_BADGES = {
     btn: { label: 'D', bg: '#FFD700', color: '#000' },
     sb: { label: 'SB', bg: '#4FC3F7', color: '#000' },
-    bb: { label: 'BB', bg: '#81C784', color: '#000' },
+    bb: { label: 'BB', bg: '#F4F8FF', color: '#000' },
     utg: { label: 'UTG', bg: '#E0E0E0', color: '#333' },
   };
   const posBadge = !isEmpty && gamePosition ? POSITION_BADGES[gamePosition] : null;
@@ -2297,7 +2297,7 @@ function PlayerSeat({
         {/* Phase 20 Smart HUD Ring — VPIP SVG Silhouette */}
         {showHUD && !isEmpty && seat.stats && (() => {
           const vpip = seat.stats.vpip || 0;
-          const vpipColor = vpip > 40 ? '#ef4444' : vpip > 25 ? '#86daff' : '#22c55e';
+          const vpipColor = vpip > 40 ? '#ef4444' : vpip > 25 ? '#86daff' : '#38bdf8';
           const r = (avatarSize + 4) / 2;
           const circum = 2 * Math.PI * r;
           const pct = Math.min(vpip, 100) / 100;
@@ -2408,7 +2408,7 @@ function PlayerSeat({
           const vpip = seat.stats.vpip || 0;
           const pfr = seat.stats.pfr || 0;
           const af = seat.stats.af ? parseFloat(seat.stats.af).toFixed(1) : '1.0';
-          const vpipColor = vpip > 40 ? '#ef4444' : vpip > 25 ? '#86daff' : '#22c55e';
+          const vpipColor = vpip > 40 ? '#ef4444' : vpip > 25 ? '#86daff' : '#38bdf8';
           return (
             <div style={{
               position: 'absolute', bottom: -22, left: '50%', transform: 'translateX(-50%)',
@@ -2545,7 +2545,7 @@ function PlayerSeat({
 
       {/* All-in equity SVG ring around avatar */}
       {equity != null && !isEmpty && !isFolded && (() => {
-        const eqColor = equity >= 60 ? '#22c55e' : equity >= 40 ? '#86daff' : '#ef4444';
+        const eqColor = equity >= 60 ? '#38bdf8' : equity >= 40 ? '#86daff' : '#ef4444';
         const ringR = (avatarSize + 18) / 2;
         const ringCircum = 2 * Math.PI * ringR;
         const eqPct = Math.min(Math.max(equity, 0), 100) / 100;
@@ -2584,7 +2584,7 @@ function PlayerSeat({
           animate={{ opacity: 1, scale: 1 }}
           style={{
             background: equity >= 60
-              ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+              ? 'linear-gradient(135deg, #0369a1, #075985)'
               : equity >= 40
                 ? 'linear-gradient(135deg, #0866ff, #0b57d0)'
                 : 'linear-gradient(135deg, #ef4444, #dc2626)',
@@ -2597,7 +2597,7 @@ function PlayerSeat({
             minWidth: 44,
             letterSpacing: -0.5,
             boxShadow: equity >= 60
-              ? '0 0 12px rgba(34,197,94,0.5)'
+              ? '0 0 12px rgba(56,189,248,0.5)'
               : equity >= 40
                 ? '0 0 12px rgba(134,218,255,0.5)'
                 : '0 0 12px rgba(239,68,68,0.5)',
@@ -3527,7 +3527,7 @@ function PreActionPanel({ preSelectedAction, setPreSelectedAction, currentBet = 
   const options = [
     { value: 'fold_any', label: 'Fold to Any', color: '#ef5350' },
     { value: 'check_fold', label: 'Check/Fold', color: '#86daff' },
-    { value: 'call_any', label: 'Call Any', color: '#66bb6a' },
+    { value: 'call_any', label: 'Call Any', color: '#29b1ef' },
   ];
 
   // Only offer "Check" explicitly if there's no bet to them right now
@@ -3662,7 +3662,7 @@ function AdminTablePanel({ tableId, clubId, tableState, seats, userId, userRole,
 
       {/* Status */}
       {message && (
-        <div style={{ padding: '8px 16px', background: message.type === 'error' ? 'rgba(244,67,54,0.15)' : 'rgba(76,175,80,0.15)', color: message.type === 'error' ? '#ef5350' : '#66bb6a', fontSize: 12, fontWeight: 600 }}>
+        <div style={{ padding: '8px 16px', background: message.type === 'error' ? 'rgba(244,67,54,0.15)' : 'rgba(56,166,238,0.15)', color: message.type === 'error' ? '#ef5350' : '#29b1ef', fontSize: 12, fontWeight: 600 }}>
           {message.text}
         </div>
       )}
@@ -3768,7 +3768,7 @@ function ObserverBar({ tableState, userId, send, onClickSeat, seatOffer }) {
         <span style={{ fontSize: 14 }}></span>
         <span style={{ color: '#B0B3B8', fontSize: 12, fontWeight: 600 }}>Watching</span>
         {tableState?.game?.phase && tableState.game.phase !== 'idle' && (
-          <span style={{ color: '#4ECDC4', fontSize: 11, fontWeight: 700 }}>LIVE</span>
+          <span style={{ color: '#5CC8FB', fontSize: 11, fontWeight: 700 }}>LIVE</span>
         )}
       </div>
 
@@ -3779,26 +3779,26 @@ function ObserverBar({ tableState, userId, send, onClickSeat, seatOffer }) {
           animate={{ scale: [1, 1.02, 1] }}
           transition={{ repeat: Infinity, duration: 1.5 }}
           style={{
-            background: 'linear-gradient(135deg, rgba(76,175,80,0.2), rgba(76,175,80,0.1))',
-            border: '2px solid #4caf50', borderRadius: 12,
+            background: 'linear-gradient(135deg, rgba(56,166,238,0.2), rgba(56,166,238,0.1))',
+            border: '2px solid #38a6ee', borderRadius: 12,
             padding: '10px 20px', display: 'flex', alignItems: 'center', gap: 12,
           }}
         >
           <div>
             <div style={{ color: '#fff', fontSize: 14, fontWeight: 800 }}>Seat Available!</div>
-            <div style={{ color: '#81C784', fontSize: 12 }}>Seat #{seatOffer.seatIndex + 1} Reserved For You</div>
+            <div style={{ color: '#5BBFF2', fontSize: 12 }}>Seat #{seatOffer.seatIndex + 1} Reserved For You</div>
           </div>
           <div style={{
-            fontSize: 22, fontWeight: 900, color: offerSecs < 10 ? '#FF6B6B' : '#4caf50',
+            fontSize: 22, fontWeight: 900, color: offerSecs < 10 ? '#FF6B6B' : '#38a6ee',
             fontVariantNumeric: 'tabular-nums', minWidth: 36, textAlign: 'center',
           }}>{offerSecs}s</div>
           <button
             onClick={() => onClickSeat(seatOffer.seatIndex)}
             style={{
-              background: 'linear-gradient(135deg, #31A24C, #268a3e)',
+              background: 'linear-gradient(135deg, #0369A1, #047cb8)',
               color: '#fff', border: 'none', borderRadius: 10,
               padding: '10px 20px', fontSize: 14, fontWeight: 800, cursor: 'pointer',
-              boxShadow: '0 3px 12px rgba(49,162,76,0.5)',
+              boxShadow: '0 3px 12px rgba(29,155,240,0.5)',
               animation: 'pulse 1s infinite',
             }}
           >Take Seat</button>
@@ -3848,7 +3848,7 @@ function ObserverBar({ tableState, userId, send, onClickSeat, seatOffer }) {
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ color: '#81C784', fontSize: 13 }}>
+          <div style={{ color: '#5BBFF2', fontSize: 13 }}>
             {emptySeats.length} seat{emptySeats.length !== 1 ? 's' : ''} Available
           </div>
           <button
@@ -3858,10 +3858,10 @@ function ObserverBar({ tableState, userId, send, onClickSeat, seatOffer }) {
               if (firstEmpty >= 0) onClickSeat(firstEmpty);
             }}
             style={{
-              background: 'linear-gradient(135deg, #31A24C, #268a3e)',
+              background: 'linear-gradient(135deg, #0369A1, #047cb8)',
               color: '#fff', border: 'none', borderRadius: 10,
               padding: '10px 24px', fontSize: 14, fontWeight: 800, cursor: 'pointer',
-              boxShadow: '0 3px 12px rgba(49,162,76,0.4)',
+              boxShadow: '0 3px 12px rgba(29,155,240,0.4)',
             }}
           >
             Sit Down
@@ -3921,7 +3921,7 @@ function RebuyModal({ currentStack, maxBuyIn, chipBalance, loading, error, onCon
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ color: '#B0B3B8' }}>Available Balance</div>
-            <div style={{ color: loading ? '#666' : (chipBalance ?? 0) < minAdd ? '#ef5350' : '#4caf50', fontWeight: 700 }}>
+            <div style={{ color: loading ? '#666' : (chipBalance ?? 0) < minAdd ? '#ef5350' : '#38a6ee', fontWeight: 700 }}>
               {loading ? '…' : (chipBalance ?? 0).toLocaleString()}
             </div>
           </div>
@@ -4042,7 +4042,7 @@ function BuyInDialog({ minBuyIn, maxBuyIn, bigBlind, chipBalance, isClubTable, o
           Buy-In: {minBuyIn.toLocaleString()} - {effectiveMax.toLocaleString()} Chips
         </p>
         {isClubTable && chipBalance !== null && (
-          <p style={{ color: insufficientChips ? '#FA383E' : '#31A24C', fontSize: 12, marginBottom: 16 }}>
+          <p style={{ color: insufficientChips ? '#FA383E' : '#1D9BF0', fontSize: 12, marginBottom: 16 }}>
             {insufficientChips
               ? `Insufficient chips (${chipBalance.toLocaleString()} available, need ${minBuyIn.toLocaleString()})`
               : `Balance: ${chipBalance.toLocaleString()} chips`
@@ -4109,7 +4109,7 @@ function BuyInDialog({ minBuyIn, maxBuyIn, bigBlind, chipBalance, isClubTable, o
               flex: 1,
               background: insufficientChips
                 ? 'rgba(255,255,255,0.1)'
-                : `linear-gradient(135deg, ${T.callGreen}, #15803d)`,
+                : `linear-gradient(135deg, ${T.callGreen}, #0369a1)`,
               color: insufficientChips ? T.textSecondary : '#fff',
               border: 'none',
               borderRadius: 10,
@@ -4480,8 +4480,8 @@ function TournamentHUD({ tournamentId, userId }) {
       <div
         onClick={() => setExpanded(!expanded)}
         style={{
-          background: isITM ? 'rgba(20,40,20,0.97)' : 'rgba(24,25,26,0.95)',
-          border: `1px solid ${isITM ? 'rgba(76,175,80,0.5)' : bubblePlayer ? 'rgba(134,218,255,0.6)' : 'rgba(134,218,255,0.3)'}`,
+          background: isITM ? 'rgba(17,35,55,0.97)' : 'rgba(24,25,26,0.95)',
+          border: `1px solid ${isITM ? 'rgba(56,166,238,0.5)' : bubblePlayer ? 'rgba(134,218,255,0.6)' : 'rgba(134,218,255,0.3)'}`,
           borderRadius: 10, padding: '6px 14px', cursor: 'pointer',
           backdropFilter: 'blur(10px)', boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
           display: 'flex', alignItems: 'center', gap: 10, minWidth: 220,
@@ -4489,24 +4489,24 @@ function TournamentHUD({ tournamentId, userId }) {
       >
         {isBreak ? (
           <>
-            <div style={{ fontSize: 10, fontWeight: 800, color: '#4ECDC4', textTransform: 'uppercase' }}>BREAK</div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: '#5CC8FB', textTransform: 'uppercase' }}>BREAK</div>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
               Next: {state.nextBlinds ? `${state.nextBlinds.smallBlind}/${state.nextBlinds.bigBlind}` : '-'}
             </div>
-            <div style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#4ECDC4', marginLeft: 'auto' }}>
+            <div style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#5CC8FB', marginLeft: 'auto' }}>
               {breakCountdown > 0 ? fmtTime(breakCountdown) : '--:--'}
             </div>
           </>
         ) : (
           <>
-            <div style={{ fontSize: 10, fontWeight: 800, color: isITM ? '#4caf50' : '#86daff', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 10, fontWeight: 800, color: isITM ? '#38a6ee' : '#86daff', textTransform: 'uppercase' }}>
               {isITM ? 'ITM' : `LVL ${state.currentLevel}`}
             </div>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{blinds.smallBlind || '?'}/{blinds.bigBlind || '?'}</div>
             {blinds.ante > 0 && <div style={{ fontSize: 11, color: '#B0B3B8' }}>A:{blinds.ante}</div>}
             <div style={{
               fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginLeft: 'auto',
-              color: isLow ? '#FF6B6B' : countdown > 0 ? '#4ECDC4' : '#666',
+              color: isLow ? '#FF6B6B' : countdown > 0 ? '#5CC8FB' : '#666',
             }}>
               {countdown > 0 ? fmtTime(countdown) : '--:--'}
             </div>
@@ -4559,7 +4559,7 @@ function TournamentHUD({ tournamentId, userId }) {
               {paidPlaces > 0 && (
                 <div style={{ gridColumn: '1/3' }}>
                   <span style={{ color: '#B0B3B8' }}>Paid: </span>
-                  <strong style={{ color: isITM ? '#4caf50' : '#B0B3B8' }}>
+                  <strong style={{ color: isITM ? '#38a6ee' : '#B0B3B8' }}>
                     Top {paidPlaces} {isITM ? '✓ You\'re in the money!' : `(${remaining - paidPlaces} eliminations to go)`}
                   </strong>
                 </div>
@@ -4569,7 +4569,7 @@ function TournamentHUD({ tournamentId, userId }) {
               {state.nextBlinds && (
                 <div style={{ gridColumn: '1/3' }}>
                   <span style={{ color: '#B0B3B8' }}>Next Level: </span>
-                  <strong style={{ color: '#81C784' }}>
+                  <strong style={{ color: '#5BBFF2' }}>
                     {state.nextBlinds.smallBlind}/{state.nextBlinds.bigBlind}
                     {state.nextBlinds.ante > 0 ? ` (A:${state.nextBlinds.ante})` : ''}
                   </strong>
@@ -4584,7 +4584,7 @@ function TournamentHUD({ tournamentId, userId }) {
                     <div key={i} style={{
                       display: 'flex', justifyContent: 'space-between', fontSize: 11,
                       padding: '2px 0', borderBottom: '1px solid rgba(255,255,255,0.05)',
-                      color: i === 0 ? '#4ECDC4' : '#B0B3B8',
+                      color: i === 0 ? '#5CC8FB' : '#B0B3B8',
                     }}>
                       <span>Lvl {(state.currentLevel || 0) + i + 1}</span>
                       <span>{lvl.smallBlind}/{lvl.bigBlind}{lvl.ante > 0 ? ` A:${lvl.ante}` : ''}</span>
@@ -4595,7 +4595,7 @@ function TournamentHUD({ tournamentId, userId }) {
               )}
 
               {state.lateRegOpen && (
-                <div style={{ gridColumn: '1/3', color: '#4ECDC4', fontWeight: 700 }}>
+                <div style={{ gridColumn: '1/3', color: '#5CC8FB', fontWeight: 700 }}>
                   Late Registration Open
                 </div>
               )}
@@ -4626,8 +4626,8 @@ function TournamentHUD({ tournamentId, userId }) {
                   const d = await res.json();
                   if (!d.success) alert(d.error || 'Add-on failed');
                 }} style={{
-                  flex: 1, padding: '6px 10px', background: 'rgba(76,175,80,0.2)', color: '#81C784',
-                  border: '1px solid rgba(76,175,80,0.4)', borderRadius: 6, fontSize: 11,
+                  flex: 1, padding: '6px 10px', background: 'rgba(56,166,238,0.2)', color: '#5BBFF2',
+                  border: '1px solid rgba(56,166,238,0.4)', borderRadius: 6, fontSize: 11,
                   fontWeight: 700, cursor: 'pointer',
                 }}>Add-On</button>
               )}
@@ -4824,7 +4824,7 @@ function HandHistoryRow({ hand, userId }) {
   const startStack = myPlayer?.initialStack || 0;
   const endStack = myPlayer?.stack || 0;
   const pnl = endStack - startStack;
-  const pnlColor = pnl > 0 ? '#4caf50' : pnl < 0 ? '#ef5350' : T.textMuted;
+  const pnlColor = pnl > 0 ? '#38a6ee' : pnl < 0 ? '#ef5350' : T.textMuted;
 
   return (
     <div style={{
@@ -4888,7 +4888,7 @@ function SessionStatsOverlay({ sessionStats, myStack, onClose }) {
     }).join(' ');
   })() : null;
 
-  const pnlColor = pnl > 0 ? '#4caf50' : pnl < 0 ? '#ef5350' : '#888';
+  const pnlColor = pnl > 0 ? '#38a6ee' : pnl < 0 ? '#ef5350' : '#888';
 
   const StatBox = ({ label, value, color = '#E4E6EB' }) => (
     <div style={{ textAlign: 'center', minWidth: 55 }}>
@@ -4924,7 +4924,7 @@ function SessionStatsOverlay({ sessionStats, myStack, onClose }) {
       <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 12 }}>
         <StatBox label="P&L" value={`${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}`} color={pnlColor} />
         <StatBox label="Hands" value={sessionStats.handsPlayed || 0} />
-        <StatBox label="VPIP" value={`${vpip}%`} color={parseInt(vpip) > 40 ? '#86daff' : '#4caf50'} />
+        <StatBox label="VPIP" value={`${vpip}%`} color={parseInt(vpip) > 40 ? '#86daff' : '#38a6ee'} />
         <StatBox label="PFR" value={`${pfr}%`} color={parseInt(pfr) > 30 ? '#ff8a93' : '#3b82f6'} />
         <StatBox label="H/Hr" value={handsPerHour} />
       </div>
@@ -5007,10 +5007,10 @@ function TableInfoBar({ tableState, onSitOut, onSitIn, onStandUp, onAddChips, is
           color: '#fff', fontSize: 10, fontWeight: 700,
           padding: '1px 6px', borderRadius: 4,
           background: ({
-            holdem: '#22c55e', omaha4: '#0866ff', omaha5: '#e67e22',
+            holdem: '#38bdf8', omaha4: '#0866ff', omaha5: '#e67e22',
             omaha6: '#e74c3c', omaha_hilo: '#ef4444', short_deck: '#8b5cf6',
-            pineapple: '#0e7490', flo: '#14b8a6', mixed: '#475569',
-          })[tableState?.config?.variant] || '#22c55e',
+            pineapple: '#0e7490', flo: '#0ea5e9', mixed: '#475569',
+          })[tableState?.config?.variant] || '#38bdf8',
         }}>
           {({
             holdem: 'NLH', omaha4: 'PLO4', omaha5: 'PLO5', omaha6: 'PLO6',
@@ -5035,7 +5035,7 @@ function TableInfoBar({ tableState, onSitOut, onSitIn, onStandUp, onAddChips, is
         {/* Session P&L — inline on same row */}
         {isSitting && sessionStats?.initialBuyIn > 0 && (() => {
           const pnl = myStack - sessionStats.initialBuyIn - (sessionStats.totalAdded || 0);
-          const color = pnl > 0 ? '#4caf50' : pnl < 0 ? '#ef5350' : T.textMuted;
+          const color = pnl > 0 ? '#38a6ee' : pnl < 0 ? '#ef5350' : T.textMuted;
           const hrs = sessionStats.sessionStart ? ((Date.now() - sessionStats.sessionStart) / 3600000).toFixed(1) : '0';
           return (
             <span style={{ color, fontSize: 10, fontWeight: 700, padding: '1px 5px', borderRadius: 4, background: 'rgba(255,255,255,0.05)', marginLeft: 'auto' }}>
@@ -5063,7 +5063,7 @@ function TableInfoBar({ tableState, onSitOut, onSitIn, onStandUp, onAddChips, is
             <SmallButton
               label={straddleOn ? '✓ Straddle' : 'Straddle'}
               onClick={onToggleStraddle}
-              color={straddleOn ? '#4ECDC4' : undefined}
+              color={straddleOn ? '#5CC8FB' : undefined}
             />
           )}
           <SmallButton label="Add Chips" onClick={onAddChips} />
@@ -5075,7 +5075,7 @@ function TableInfoBar({ tableState, onSitOut, onSitIn, onStandUp, onAddChips, is
           <SmallButton
             label={autoTopUpOn ? 'Auto Top-Up ✓' : 'Auto-Chip'}
             onClick={onToggleAutoTopUp}
-            color={autoTopUpOn ? '#34C759' : undefined}
+            color={autoTopUpOn ? '#0AB5F8' : undefined}
           />
           <SmallButton
             label={autoMuckOn ? '✓ Muck' : 'Muck'}
@@ -5113,7 +5113,7 @@ function TableInfoBar({ tableState, onSitOut, onSitIn, onStandUp, onAddChips, is
           <SmallButton
             label={fourColorDeck ? '✓ 4-Color' : '4-Color'}
             onClick={onToggleFourColor}
-            color={fourColorDeck ? '#34d399' : undefined}
+            color={fourColorDeck ? '#5cc8fb' : undefined}
           />
           <SmallButton
             label='Board'
@@ -5204,18 +5204,18 @@ function GTOCheckBadge({ result, heroAction, visible }) {
     }
     // Raise with premium = optimal
     if ((action === 'raise' || action === 'bet') && handStrength > 70) {
-      return { grade: 'optimal', label: '✓ Optimal', color: '#4caf50', tip: 'Value bet with strong hand - well played.' };
+      return { grade: 'optimal', label: '✓ Optimal', color: '#38a6ee', tip: 'Value bet with strong hand - well played.' };
     }
     // Fold with weak hand = optimal
     if (action === 'fold' && handStrength < 20) {
-      return { grade: 'optimal', label: '✓ Optimal', color: '#4caf50', tip: 'Good fold - limited equity vs. opponent range.' };
+      return { grade: 'optimal', label: '✓ Optimal', color: '#38a6ee', tip: 'Good fold - limited equity vs. opponent range.' };
     }
     // Default: slight leak for passive play
     if (action === 'check' && handStrength > 50 && phase === 'river') {
       return { grade: 'leak', label: '▲ Slight Leak', color: '#86daff', tip: 'Missed value bet on the river with a strong hand.' };
     }
     // Neutral/acceptable
-    return { grade: 'neutral', label: '✓ Acceptable', color: '#4caf50', tip: 'Play was within acceptable GTO range.' };
+    return { grade: 'neutral', label: '✓ Acceptable', color: '#38a6ee', tip: 'Play was within acceptable GTO range.' };
   };
 
   const { label, color, tip } = evaluate();
@@ -5739,7 +5739,7 @@ function ResultOverlay({ result, send, userId }) {
         </div>
       )}
       {cardsShown && (
-        <div style={{ marginTop: 6, color: '#4caf50', fontSize: 11, fontWeight: 600 }}>
+        <div style={{ marginTop: 6, color: '#38a6ee', fontSize: 11, fontWeight: 600 }}>
           Cards Revealed ✓
         </div>
       )}
@@ -5751,11 +5751,11 @@ function ResultOverlay({ result, send, userId }) {
           whileTap={{ scale: 0.95 }}
           onClick={handleShare}
           style={{
-            background: copied ? 'rgba(76,175,80,0.2)' : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${copied ? '#4caf50' : 'rgba(255,255,255,0.15)'}`,
+            background: copied ? 'rgba(56,166,238,0.2)' : 'rgba(255,255,255,0.06)',
+            border: `1px solid ${copied ? '#38a6ee' : 'rgba(255,255,255,0.15)'}`,
             borderRadius: 8,
             padding: '5px 14px',
-            color: copied ? '#4caf50' : '#B0B3B8',
+            color: copied ? '#38a6ee' : '#B0B3B8',
             fontSize: 11,
             fontWeight: 600,
             cursor: 'pointer',
@@ -7601,7 +7601,7 @@ function LivePokerTable({
                 : tableAlert.type === 'expired' ? 'rgba(244,67,54,0.95)'
                   : tableAlert.type === 'paused' ? 'rgba(33,150,243,0.95)'
                     : tableAlert.type === 'removed' ? 'rgba(244,67,54,0.95)'
-                      : 'rgba(76,175,80,0.95)',
+                      : 'rgba(29,78,216,0.95)',
               color: '#fff', fontSize: 13, fontWeight: 700,
               boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
               backdropFilter: 'blur(8px)',
@@ -7627,7 +7627,7 @@ function LivePokerTable({
             style={{
               position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
               zIndex: 300, padding: '12px 24px', borderRadius: 12,
-              background: sessionSummary.pnl >= 0 ? 'rgba(76,175,80,0.95)' : 'rgba(244,67,54,0.95)',
+              background: sessionSummary.pnl >= 0 ? 'rgba(3,105,161,0.95)' : 'rgba(244,67,54,0.95)',
               color: '#fff', fontSize: 14, fontWeight: 700,
               boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
               backdropFilter: 'blur(8px)', textAlign: 'center', maxWidth: 340,
@@ -7699,7 +7699,7 @@ function LivePokerTable({
           { min: 0, color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: '', label: 'Weak' },
           { min: 2, color: '#f97316', bg: 'rgba(249,115,22,0.12)', icon: '', label: 'Marginal' },
           { min: 4, color: '#86daff', bg: 'rgba(134,218,255,0.12)', icon: '', label: 'Medium' },
-          { min: 6, color: '#22c55e', bg: 'rgba(34,197,94,0.12)', icon: '', label: 'Strong' },
+          { min: 6, color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', icon: '', label: 'Strong' },
           { min: 8, color: '#f4f8ff', bg: 'rgba(244,248,255,0.15)', icon: '', label: 'Monster' },
         ];
         const tier = [...tiers].reverse().find(t => cat >= t.min) || tiers[0];
@@ -7782,7 +7782,7 @@ function LivePokerTable({
         }}>
           {timelineLog.slice(-8).map((action, i) => {
             const colors = {
-              bet: '#3b82f6', call: '#22c55e', raise: '#86daff',
+              bet: '#3b82f6', call: '#38bdf8', raise: '#86daff',
               fold: '#6b7280', check: '#8b5cf6', allIn: '#ef4444',
             };
             const actionColor = colors[action.type] || '#666';
@@ -8104,7 +8104,7 @@ function LivePokerTable({
                         <span style={{ color: '#E4E6EB', fontSize: 13, fontWeight: 600 }}>{p.name}</span>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ color: p.pnl >= 0 ? '#4ade80' : '#ef4444', fontSize: 14, fontWeight: 700 }}>
+                        <div style={{ color: p.pnl >= 0 ? '#7dd3fc' : '#ef4444', fontSize: 14, fontWeight: 700 }}>
                           {p.pnl >= 0 ? '+' : ''}{p.pnl.toLocaleString()}
                         </div>
                         <div style={{ color: '#65676B', fontSize: 10 }}>{p.hands}h | Stack: {p.stack.toLocaleString()}</div>
@@ -8247,7 +8247,7 @@ function LivePokerTable({
                 </div>
                 <div>
                   <div style={{ color: '#B0B3B8', fontSize: 11 }}>Winner Wins</div>
-                  <div style={{ color: '#4ade80', fontSize: 20, fontWeight: 700 }}>
+                  <div style={{ color: '#7dd3fc', fontSize: 20, fontWeight: 700 }}>
                     {Number(result.bbj.winnerPayout || 0).toLocaleString()}
                   </div>
                 </div>
@@ -8397,7 +8397,7 @@ function LivePokerTable({
               </div>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ color: '#65676B', fontSize: 10 }}>Max Insure</div>
-                <div style={{ color: '#4ade80', fontSize: 16, fontWeight: 700 }}>{(result.insuranceOffer.maxInsurance || 0).toLocaleString()}</div>
+                <div style={{ color: '#7dd3fc', fontSize: 16, fontWeight: 700 }}>{(result.insuranceOffer.maxInsurance || 0).toLocaleString()}</div>
               </div>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ color: '#65676B', fontSize: 10 }}>Premium Rate</div>
@@ -8494,7 +8494,7 @@ function LivePokerTable({
                       </motion.span>
                     ))}
                   </div>
-                  <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 700 }}>
+                  <div style={{ color: '#7dd3fc', fontSize: 13, fontWeight: 700 }}>
                     {(b.payout || 0).toLocaleString()}
                   </div>
                 </motion.div>
@@ -8515,7 +8515,7 @@ function LivePokerTable({
           {result.allInEquity.map((eq, i) => {
             const pct = typeof eq === 'object' ? (eq.equity || eq.winPct || 0) : eq;
             const pid = typeof eq === 'object' ? eq.playerId : null;
-            const colors = ['#4ade80', '#60a5fa', '#f472b6', '#facc15', '#a78bfa', '#fb923c', '#34d399', '#f87171', '#38bdf8'];
+            const colors = ['#7dd3fc', '#60a5fa', '#f472b6', '#facc15', '#a78bfa', '#fb923c', '#f4f8ff', '#f87171', '#38bdf8'];
             return (
               <div key={i} style={{ textAlign: 'center', minWidth: 50 }}>
                 <div style={{ fontSize: 9, color: '#B0B3B8', marginBottom: 2 }}>
@@ -8555,7 +8555,7 @@ function LivePokerTable({
             </div>
             <div style={{ color: '#E4E6EB', fontSize: 13 }}>
               {result.sevenDeuceBonus.winnerName || 'Player'} wins{' '}
-              <span style={{ color: '#4ade80', fontWeight: 700 }}>
+              <span style={{ color: '#7dd3fc', fontWeight: 700 }}>
                 {(result.sevenDeuceBonus.bonus || 0).toLocaleString()}
               </span>
               {' '}with 7-2 Offsuit!
@@ -8650,11 +8650,11 @@ function LivePokerTable({
             transition={{ duration: 0.3 }}
             style={{
               position: 'absolute', bottom: '18%', left: '50%', transform: 'translateX(-50%)',
-              background: 'rgba(0,0,0,0.85)', border: '1px solid rgba(78,205,196,0.4)',
+              background: 'rgba(0,0,0,0.85)', border: '1px solid rgba(92,200,251,0.4)',
               borderRadius: 10, padding: '8px 20px', zIndex: 88,
-              color: '#4ECDC4', fontSize: 13, fontWeight: 800,
+              color: '#5CC8FB', fontSize: 13, fontWeight: 800,
               letterSpacing: 0.5, whiteSpace: 'nowrap',
-              boxShadow: '0 4px 16px rgba(78,205,196,0.2)',
+              boxShadow: '0 4px 16px rgba(92,200,251,0.2)',
             }}
           >
             ✓ Auto-{preActionFired.action === 'fold' ? 'Folded' : preActionFired.action === 'check' ? 'Checked' : preActionFired.action === 'call' ? 'Called' : preActionFired.action.charAt(0).toUpperCase() + preActionFired.action.slice(1) + 'ed'}
@@ -8778,7 +8778,7 @@ function LivePokerTable({
                 <button
                   onClick={() => handleRITResponse('thrice')}
                   style={{
-                    background: 'linear-gradient(135deg, #22c55e, #16a34a)', border: 'none',
+                    background: 'linear-gradient(135deg, #0369a1, #075985)', border: 'none',
                     borderRadius: 10, color: '#fff', fontSize: 14, fontWeight: 800, padding: '10px 20px', cursor: 'pointer',
                   }}
                 >
@@ -8791,7 +8791,7 @@ function LivePokerTable({
                   <button
                     onClick={() => handleRITResponse('accept')}
                     style={{
-                      background: 'linear-gradient(135deg, #22c55e, #16a34a)', border: 'none',
+                      background: 'linear-gradient(135deg, #0369a1, #075985)', border: 'none',
                       borderRadius: 10, color: '#fff', fontSize: 14, fontWeight: 800, padding: '10px 28px', cursor: 'pointer',
                     }}
                   >
@@ -9073,10 +9073,10 @@ function LivePokerTable({
                 {[{ board: board1, won: heroWon1, label: 'Board 1' }, { board: board2, won: heroWon2, label: 'Board 2' }].map((b, bi) => (
                   <div key={bi} style={{
                     padding: '8px 12px', borderRadius: 10,
-                    border: `2px solid ${b.won ? 'rgba(34,197,94,0.5)' : 'rgba(239,68,68,0.3)'}`,
-                    background: b.won ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.05)',
+                    border: `2px solid ${b.won ? 'rgba(56,189,248,0.5)' : 'rgba(239,68,68,0.3)'}`,
+                    background: b.won ? 'rgba(56,189,248,0.08)' : 'rgba(239,68,68,0.05)',
                   }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, color: b.won ? '#4ade80' : '#ef5350', marginBottom: 6 }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: b.won ? '#7dd3fc' : '#ef5350', marginBottom: 6 }}>
                       {b.label} {b.won ? '✓ WIN' : '✕'}
                     </div>
                     <div style={{ display: 'flex', gap: 3 }}>
@@ -9115,10 +9115,10 @@ function LivePokerTable({
             exit={{ opacity: 0, y: -40 }}
             style={{
               position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)',
-              background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+              background: 'linear-gradient(135deg, #0369a1, #075985)',
               color: '#fff', padding: '10px 24px', borderRadius: 12,
               fontSize: 14, fontWeight: 800, zIndex: 250,
-              boxShadow: '0 4px 20px rgba(34,197,94,0.4)',
+              boxShadow: '0 4px 20px rgba(56,189,248,0.4)',
               display: 'flex', alignItems: 'center', gap: 8,
             }}
           >
@@ -9297,7 +9297,7 @@ function LivePokerTable({
         @keyframes yourTurnPulse { 0% { box-shadow: 0 4px 20px rgba(35,116,225,0.6); transform: translateX(-50%) scale(1); } 100% { box-shadow: 0 4px 30px rgba(99,102,241,0.9); transform: translateX(-50%) scale(1.05); } }
         @keyframes seatPulse { 0%, 100% { box-shadow: 0 0 12px rgba(35,116,225,0.3); } 50% { box-shadow: 0 0 28px rgba(35,116,225,0.7), 0 0 48px rgba(35,116,225,0.3); } }
         @keyframes cardSpotlight { 0% { filter: brightness(1); } 50% { filter: brightness(1.3) drop-shadow(0 0 12px rgba(134,218,255,0.6)); } 100% { filter: brightness(1); } }
-        @keyframes equityPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 8px rgba(34,197,94,0.3); } 50% { transform: scale(1.06); box-shadow: 0 0 16px rgba(34,197,94,0.6); } }
+        @keyframes equityPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 8px rgba(56,189,248,0.3); } 50% { transform: scale(1.06); box-shadow: 0 0 16px rgba(56,189,248,0.6); } }
       `}</style>
     </div>
   );

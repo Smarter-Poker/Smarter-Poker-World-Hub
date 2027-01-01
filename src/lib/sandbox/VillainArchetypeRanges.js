@@ -68,7 +68,7 @@ export const ARCHETYPE_CONFIG = {
         id: 'tag',
         name: 'TAG',
         icon: 'Target',
-        color: '#34d399',
+        color: '#5cc8fb',
         vpip: { UTG: 9, MP: 12, CO: 14, BTN: 21, SB: 12, BB: 13 },
         description: 'Tight-aggressive. Solid ranges, bets for value and bluff.',
         postflopTip: 'Play your best hands - they balance well. Respect 3-bets.',

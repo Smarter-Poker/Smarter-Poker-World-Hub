@@ -216,7 +216,7 @@ function ResearchIndexPage() {
             style={{
               padding: '9px 15px',
               borderRadius: 0,
-              background: '#10b981',
+              background: '#38bdf8',
               color: '#04131d',
               fontWeight: 700,
               fontSize: 13,
@@ -246,7 +246,7 @@ function ResearchIndexPage() {
               padding: '9px 15px',
               borderRadius: 0,
               background: '#0d1f33',
-              color: '#34d399',
+              color: '#5cc8fb',
               border: '1px solid #304d6b',
               fontWeight: 700,
               fontSize: 13,
@@ -267,7 +267,7 @@ function ResearchIndexPage() {
             marginBottom: 28,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', textTransform: 'uppercase', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', marginBottom: 8 }}>
             Open Datasets &amp; Self-Archived Registry (Zenodo DOIs &amp; Software Heritage)
           </div>
           <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.6, margin: '0 0 12px 0' }}>
@@ -287,7 +287,7 @@ function ResearchIndexPage() {
                 {'DOI: 10.5281/zenodo.24115636'}
               </a>{' '}
               •{' '}
-              <a href="https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp" target="_blank" rel="noopener noreferrer" style={{ color: '#10b981' }}>
+              <a href="https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8' }}>
                 Listed On Glama MCP Directory
               </a>
             </li>
@@ -387,7 +387,7 @@ function ResearchIndexPage() {
                 <Link href={researchPath(r.slug)} style={{ color: '#38bdf8', textDecoration: 'none' }}>
                   Read Full Report And Dataset Table
                 </Link>
-                <a href={`/api/seo/research-chart?slug=${encodeURIComponent(r.slug)}`} style={{ color: '#10b981', textDecoration: 'none' }}>
+                <a href={`/api/seo/research-chart?slug=${encodeURIComponent(r.slug)}`} style={{ color: '#38bdf8', textDecoration: 'none' }}>
                   View Vector SVG Chart
                 </a>
                 <a href={`${researchPath(r.slug)}.md`} rel="nofollow" style={{ color: '#94a3b8', textDecoration: 'none' }}>

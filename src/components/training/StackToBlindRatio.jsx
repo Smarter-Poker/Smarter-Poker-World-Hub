@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SBR_ZONES = [
-  { zone: 'Deep Stack (100+ BB)', range: '100-200+ BB', color: '#22c55e', icon: '■',
+  { zone: 'Deep Stack (100+ BB)', range: '100-200+ BB', color: '#38bdf8', icon: '■',
     strategy: 'Full poker. All streets matter. Speculative hands (suited connectors, small pairs) gain value.',
     preflop: 'Open wider. Implied odds are huge. Set mining is very profitable.',
     postflop: 'All 3 streets play. Can make multi-street bluffs. Position is maximally important.',
@@ -39,7 +39,7 @@ export default function StackToBlindRatio() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Stack-To-Blind Ratio
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Your Stack Size Dictates Your Entire Strategy.</p>
@@ -62,7 +62,7 @@ export default function StackToBlindRatio() {
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'Preflop', text: zone.preflop, color: '#3b82f6' },
-            { label: 'Postflop', text: zone.postflop, color: '#22c55e' },
+            { label: 'Postflop', text: zone.postflop, color: '#38bdf8' },
             { label: 'Avoid', text: zone.avoid, color: '#ef4444' },
           ].map((s, i) => (
             <div key={i} style={{ background: `${s.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${s.color}` }}>

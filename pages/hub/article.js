@@ -873,9 +873,9 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                             aria-label={isReadLater ? 'Remove From Read Later' : 'Save To Read Later'}
                             title={isReadLater ? 'Remove From Read Later' : 'Save To Read Later'}
                             aria-pressed={isReadLater}
-                            style={isReadLater ? { background: 'rgba(79,193,179,0.2)', borderColor: '#4fc1b3' } : {}}
+                            style={isReadLater ? { background: 'rgba(98,182,228,0.2)', borderColor: '#62b6e4' } : {}}
                         >
-                            <Clock size={18} color={isReadLater ? '#4fc1b3' : '#fff'} />
+                            <Clock size={18} color={isReadLater ? '#62b6e4' : '#fff'} />
                         </button>
                         <button
                             type="button"
@@ -1306,7 +1306,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                     .related-card-placeholder {
                         width: 100%;
                         aspect-ratio: 16/10;
-                        background: linear-gradient(135deg, rgba(79, 193, 179, 0.12), rgba(96, 165, 250, 0.12));
+                        background: linear-gradient(135deg, rgba(98, 182, 228, 0.12), rgba(96, 165, 250, 0.12));
                     }
 
                     .related-card span {

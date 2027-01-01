@@ -120,7 +120,7 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 72px',
@@ -144,7 +144,7 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: '48px',
-                color: '#34d399',
+                color: '#5cc8fb',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '15px',
@@ -163,7 +163,7 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                   minHeight: '46px',
                   padding: '0 16px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                   color: '#070b14',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -388,9 +388,9 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                           fontSize: '11.5px',
                           fontWeight: 800,
                           background: isPrizeInKind
-                            ? 'rgba(16, 185, 129, 0.16)'
+                            ? 'rgba(244, 248, 255, 0.16)'
                             : 'rgba(0, 212, 255, 0.15)',
-                          color: isPrizeInKind ? '#34d399' : '#38bdf8',
+                          color: isPrizeInKind ? '#f4f8ff' : '#38bdf8',
                         }}
                       >
                         {isPrizeInKind ? 'Donated Prize & Raffle Mode' : 'Cash Split Permit Format'}
@@ -459,12 +459,12 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                         minHeight: '46px',
                         borderRadius: '12px',
                         background: isPrizeInKind
-                          ? 'rgba(16, 185, 129, 0.16)'
+                          ? 'rgba(244, 248, 255, 0.16)'
                           : 'rgba(0, 212, 255, 0.15)',
                         border: isPrizeInKind
-                          ? '1px solid rgba(16, 185, 129, 0.45)'
+                          ? '1px solid rgba(244, 248, 255, 0.45)'
                           : '1px solid rgba(0, 212, 255, 0.45)',
-                        color: isPrizeInKind ? '#34d399' : '#38bdf8',
+                        color: isPrizeInKind ? '#f4f8ff' : '#38bdf8',
                         textDecoration: 'none',
                         fontWeight: 800,
                         fontSize: '13.5px',

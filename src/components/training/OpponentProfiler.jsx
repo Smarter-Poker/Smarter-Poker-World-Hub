@@ -51,7 +51,7 @@ const ARCHETYPES = {
         label: 'NIT',
         fullName: 'Tight-Passive',
         icon: '■',
-        color: '#22c55e',
+        color: '#f4f8ff',
         stats: { vpip: 14, pfr: 10, threeBet: 4, aggPct: 28, wtsd: 22 },
         description: 'Only plays premium hands and avoids confrontation. Very predictable and easy to play against.',
         adjustments: [

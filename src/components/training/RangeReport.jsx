@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 
 const CATEGORY_COLORS = {
-    made: { color: '#22c55e', label: 'Made Hands', gradient: 'linear-gradient(135deg, #16a34a, #22c55e)' },
+    made: { color: '#38bdf8', label: 'Made Hands', gradient: 'linear-gradient(135deg, #0284c7, #38bdf8)' },
     draw: { color: '#86daff', label: 'Draws', gradient: 'linear-gradient(135deg, #86daff, #86daff)' },
     air: { color: '#64748b', label: 'Air', gradient: 'linear-gradient(135deg, #475569, #64748b)' },
 };
@@ -253,7 +253,7 @@ export default function RangeReport({ classificationGroups = [], gridData = {}, 
                     <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>AVG RANGE EV</span>
                     <span style={{
                         fontSize: 13, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
-                        color: avgEV >= 0 ? '#4ade80' : '#f87171',
+                        color: avgEV >= 0 ? '#7dd3fc' : '#f87171',
                     }}>
                         {avgEV >= 0 ? '+' : ''}{avgEV.toFixed(2)} BB
                     </span>

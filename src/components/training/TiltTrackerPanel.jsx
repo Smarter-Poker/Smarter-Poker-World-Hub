@@ -25,8 +25,8 @@ const TRIGGERS = [
 ];
 
 const TILT_LEVELS = [
-  { name: 'Zen', range: [0, 15], color: '#22c55e', desc: 'Playing your A-game. Stay focused.' },
-  { name: 'Mild', range: [15, 35], color: '#84cc16', desc: 'Slight frustration. Take a deep breath.' },
+  { name: 'Zen', range: [0, 15], color: '#f4f8ff', desc: 'Playing your A-game. Stay focused.' },
+  { name: 'Mild', range: [15, 35], color: '#3ac2ff', desc: 'Slight frustration. Take a deep breath.' },
   { name: 'Rising', range: [35, 55], color: '#86daff', desc: 'Tilt building. Consider taking a break.' },
   { name: 'Tilted', range: [55, 75], color: '#86daff', desc: 'Decision quality declining. Stop and reset.' },
   { name: 'Full Tilt', range: [75, 100], color: '#ef4444', desc: 'STOP PLAYING. Leave the table immediately.' },
@@ -58,7 +58,7 @@ function TiltMeter({ score }) {
       <div style={{ height: 10, background: 'rgba(0,0,0,0.3)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
         <div style={{
           width: `${Math.min(100, score)}%`, height: '100%', borderRadius: 5,
-          background: `linear-gradient(90deg, #22c55e, #38bdf8, #ef4444)`,
+          background: `linear-gradient(90deg, #0284c7, #38bdf8, #ef4444)`,
           transition: 'width 0.5s ease',
         }} />
         {TILT_LEVELS.map((l, i) => (
@@ -169,23 +169,23 @@ export default function TiltTrackerPanel() {
         <div style={{ marginBottom: 16 }}>
           <button onClick={handleCoolDown} style={{
             width: '100%', padding: '10px 16px', borderRadius: 8, cursor: 'pointer',
-            background: tiltScore > 30 ? 'rgba(34,197,94,0.15)' : 'rgba(59,130,246,0.1)',
-            border: tiltScore > 30 ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(59,130,246,0.2)',
-            color: tiltScore > 30 ? '#22c55e' : '#3b82f6', fontSize: 12, fontWeight: 700,
+            background: tiltScore > 30 ? 'rgba(244,248,255,0.15)' : 'rgba(59,130,246,0.1)',
+            border: tiltScore > 30 ? '1px solid rgba(244,248,255,0.3)' : '1px solid rgba(59,130,246,0.2)',
+            color: tiltScore > 30 ? '#f4f8ff' : '#3b82f6', fontSize: 12, fontWeight: 700,
           }}>
             {tiltScore > 50 ? '▲ COOL DOWN NOW (-15)' : tiltScore > 30 ? '◇ Take a Breather (-15)' : '· Reset & Refocus (-15)'}
           </button>
 
           {showCoolDown && (
-            <div style={{ marginTop: 8, background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 12, border: '1px solid rgba(34,197,94,0.15)' }}>
-              <div style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>COOL-DOWN TIP</div>
+            <div style={{ marginTop: 8, background: 'rgba(244,248,255,0.06)', borderRadius: 8, padding: 12, border: '1px solid rgba(244,248,255,0.15)' }}>
+              <div style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>COOL-DOWN TIP</div>
               <div style={{ color: '#cbd5e1', fontSize: 12, lineHeight: 1.6 }}>{COOL_DOWN_TIPS[currentTip]}</div>
               <button onClick={() => {
                 setCurrentTip((currentTip + 1) % COOL_DOWN_TIPS.length);
               }} style={{
                 marginTop: 6, padding: '3px 8px', borderRadius: 4, cursor: 'pointer',
-                background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)',
-                color: '#22c55e', fontSize: 12, fontWeight: 600,
+                background: 'rgba(244,248,255,0.1)', border: '1px solid rgba(244,248,255,0.2)',
+                color: '#f4f8ff', fontSize: 12, fontWeight: 600,
               }}>Next Tip</button>
             </div>
           )}
@@ -217,9 +217,9 @@ export default function TiltTrackerPanel() {
                   <span style={{ color: '#64748b', fontSize: 12, width: 50, flexShrink: 0 }}>{entry.time}</span>
                   <span style={{
                     width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                    background: isCooldown ? '#22c55e' : entryLevel.color,
+                    background: isCooldown ? '#f4f8ff' : entryLevel.color,
                   }} />
-                  <span style={{ color: isCooldown ? '#22c55e' : '#94a3b8', fontSize: 12, flex: 1 }}>{entry.note}</span>
+                  <span style={{ color: isCooldown ? '#f4f8ff' : '#94a3b8', fontSize: 12, flex: 1 }}>{entry.note}</span>
                   <span style={{ color: entryLevel.color, fontSize: 12, fontWeight: 700, width: 24, textAlign: 'right' }}>{entry.score}</span>
                 </div>
               );

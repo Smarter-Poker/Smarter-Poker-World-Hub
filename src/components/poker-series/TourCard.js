@@ -12,15 +12,15 @@ export const TOUR_COLORS = {
     'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
     'WSOPC': { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
     'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
-    'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
+    'RGPS': { bg: 'linear-gradient(135deg, #1e293b, #1a2333)', text: '#fff', border: '#424b5a', fill: '#424b5a' },
     'PGT': { bg: 'linear-gradient(135deg, #7c3aed, #5b21b6)', text: '#fff', border: '#8b5cf6', fill: '#8b5cf6' },
     'TRITON': { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'NAPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#f87171', fill: '#f87171' },
-    'CPPT': { bg: 'linear-gradient(135deg, #0f766e, #134e4a)', text: '#fff', border: '#2dd4bf', fill: '#2dd4bf' },
+    'CPPT': { bg: 'linear-gradient(135deg, #475569, #394454)', text: '#fff', border: '#989fab', fill: '#989fab' },
     'FPN': { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
     'LIPS': { bg: 'linear-gradient(135deg, #be185d, #831843)', text: '#fff', border: '#ec4899', fill: '#ec4899' },
     'ROUGHRIDER': { bg: 'linear-gradient(135deg, #854d0e, #713f12)', text: '#fff', border: '#d97706', fill: '#d97706' },
-    'PAT': { bg: 'linear-gradient(135deg, #15803d, #166534)', text: '#fff', border: '#22c55e', fill: '#22c55e' },
+    'PAT': { bg: 'linear-gradient(135deg, #0c4a6e, #0a4160)', text: '#fff', border: '#58839b', fill: '#58839b' },
     'GCPT': { bg: 'linear-gradient(135deg, #0e7490, #155e75)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563', fill: '#6b7280' }
 };
@@ -29,7 +29,7 @@ export const TOUR_TYPE_INFO = {
     major: { label: 'Major Tour', color: '#86daff' },
     circuit: { label: 'Circuit', color: '#3b82f6' },
     high_roller: { label: 'High Roller', color: '#8b5cf6' },
-    regional: { label: 'Regional', color: '#10b981' },
+    regional: { label: 'Regional', color: '#38bdf8' },
     grassroots: { label: 'Grassroots', color: '#bdd0e2' },
     charity: { label: 'Charity', color: '#ec4899' },
 };
@@ -209,7 +209,7 @@ function TourCard({
                         <div className="tour-card-location-live">
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                 <PokerNearMeConsoleIcon name="location" className="tour-card-glyph" />
-                                <span style={{ color: stopInfo.isLive ? '#22c55e' : '#60a5fa', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
+                                <span style={{ color: stopInfo.isLive ? '#f4f8ff' : '#60a5fa', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
                                     {stopInfo.isLive ? 'LIVE NOW' : 'NEXT STOP'}
                                 </span>
                             </div>

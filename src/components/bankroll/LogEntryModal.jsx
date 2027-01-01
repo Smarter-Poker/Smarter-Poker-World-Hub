@@ -851,7 +851,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
             <div
               style={{
                 ...styles.netResult,
-                color: netResult >= 0 ? '#22c55e' : '#ef4444',
+                color: netResult >= 0 ? '#38bdf8' : '#ef4444',
               }}
             >
               {/* Entry form: the preview is the result as typed. A US dollar entry
@@ -962,7 +962,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
             {/* Bounties Collected - only for bounty types */}
             {['bounty', 'mystery_bounty', 'pko'].includes(formData.tournament_type) && (
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('bounties')} style={{ ...styles.label, color: '#22c55e' }}>Bounties Collected ({unit})</label>
+                <label htmlFor={fieldId('bounties')} style={{ ...styles.label, color: '#38bdf8' }}>Bounties Collected ({unit})</label>
                 <input
                   id={fieldId('bounties')}
                   type="number"
@@ -971,7 +971,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                   value={formData.bounties_collected}
                   onChange={(e) => handleInputChange('bounties_collected', e.target.value)}
                   placeholder="Total bounty $ received"
-                  style={{ ...styles.input, borderColor: 'rgba(34,197,94,0.3)' }}
+                  style={{ ...styles.input, borderColor: 'rgba(56,189,248,0.3)' }}
                 />
               </div>
             )}
@@ -1471,12 +1471,12 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
           {activeTrip && !isEditMode && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 10,
-              background: 'rgba(16, 185, 129, 0.1)',
-              border: '2px solid rgba(16, 185, 129, 0.25)',
+              background: 'rgba(56, 189, 248, 0.1)',
+              border: '2px solid rgba(56, 189, 248, 0.25)',
               borderRadius: 8, padding: '10px 14px', marginBottom: 12, marginTop: 12
             }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px rgba(16,185,129,0.5)', flexShrink: 0 }} />
-              <span style={{ fontSize: 14, color: '#10b981', fontWeight: 500 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#38bdf8', boxShadow: '0 0 6px rgba(56,189,248,0.5)', flexShrink: 0 }} />
+              <span style={{ fontSize: 14, color: '#38bdf8', fontWeight: 500 }}>
                 Adding To: <strong>{activeTrip.name}</strong>
               </span>
             </div>

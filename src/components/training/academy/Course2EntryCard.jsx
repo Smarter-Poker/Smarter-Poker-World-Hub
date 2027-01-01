@@ -34,7 +34,7 @@ export default function Course2EntryCard({ graduated = false, summary = null, co
         padding: compact ? 14 : 18,
         borderRadius: 8,
         background: 'rgba(11, 18, 32, 0.92)',
-        border: graduated ? '1px solid rgba(74, 222, 128, 0.42)' : '1px solid rgba(56, 189, 248, 0.3)',
+        border: graduated ? '1px solid rgba(125, 211, 252, 0.42)' : '1px solid rgba(56, 189, 248, 0.3)',
         display: 'grid',
         gap: 10,
       }}

@@ -459,7 +459,7 @@ export default function DocumentScanner({
                     ctx.moveTo(pts[0].x, pts[0].y);
                     for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
                     ctx.closePath();
-                    ctx.fillStyle = ready ? 'rgba(49,162,76,0.12)' : 'rgba(35,116,225,0.10)';
+                    ctx.fillStyle = ready ? 'rgba(29,155,240,0.12)' : 'rgba(35,116,225,0.10)';
                     ctx.fill();
                     ctx.strokeStyle = accent;
                     ctx.lineWidth = ready ? 4 : 3;

@@ -21,7 +21,7 @@
     --premium-platinum: hsl(220, 15%, 75%);
     --premium-diamond: hsl(195, 100%, 70%);
     --premium-ruby: hsl(350, 80%, 55%);
-    --premium-emerald: hsl(160, 70%, 45%);
+    --premium-emerald: hsl(198, 91%, 54%);
 
     /* Premium Typography */
     --font-premium-display: var(--font-space-grotesk), var(--font-rajdhani), sans-serif;

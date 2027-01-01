@@ -401,9 +401,9 @@ const styles = {
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    border: '1px solid #10b981',
-    color: '#10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
@@ -438,7 +438,7 @@ const styles = {
     textDecoration: 'none',
   },
   crossBtnEmerald: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
@@ -480,8 +480,8 @@ const styles = {
   readinessBadge: {
     fontSize: '11.5px',
     fontWeight: 700,
-    color: '#10b981',
-    border: '1px solid #10b981',
+    color: '#38bdf8',
+    border: '1px solid #38bdf8',
     padding: '4px 10px',
     borderRadius: 0,
   },
@@ -502,8 +502,8 @@ const styles = {
     cursor: 'pointer',
   },
   checkCardActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    border: '1px solid #10b981',
+    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+    border: '1px solid #38bdf8',
     borderRadius: 0,
     padding: '16px',
     cursor: 'pointer',
@@ -516,7 +516,7 @@ const styles = {
     flexWrap: 'wrap',
   },
   checkBoxOn: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#38bdf8',
     color: '#071321',
     fontSize: '11px',
     fontWeight: 800,
@@ -578,7 +578,7 @@ const styles = {
   },
   tdEmerald: {
     padding: '12px',
-    color: '#10b981',
+    color: '#38bdf8',
     fontWeight: 600,
   },
   tdCell: {
@@ -589,7 +589,7 @@ const styles = {
     padding: '12px',
   },
   guideLink: {
-    color: '#10b981',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 700,
     fontSize: '12.5px',
@@ -630,7 +630,7 @@ const styles = {
   cardWinBadge: {
     fontSize: '11.5px',
     fontWeight: 700,
-    color: '#10b981',
+    color: '#38bdf8',
   },
   h3Card: {
     fontSize: '18px',
@@ -672,7 +672,7 @@ const styles = {
     textDecoration: 'none',
   },
   toolLink: {
-    color: '#10b981',
+    color: '#38bdf8',
     fontSize: '12.5px',
     fontWeight: 700,
     textDecoration: 'none',

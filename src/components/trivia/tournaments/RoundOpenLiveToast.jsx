@@ -115,7 +115,7 @@ export default function RoundOpenLiveToast({
                     padding: '12px 14px',
                     marginBottom: '12px',
                     borderRadius: '10px',
-                    border: '1px solid #4ade80',
+                    border: '1px solid #5b9dff',
                     background: '#0a1829',
                 }}
             >

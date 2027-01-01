@@ -8,7 +8,7 @@
  * an ink-navy canvas, one continuous steel nine-slice rim per surface
  * (chrome-readout panels, chrome-stat wells, chrome-row controls), cobalt for
  * the selected or primary control, square corners, and white, silver, ice and
- * cyan type. Green and red are reserved for real gains, losses and errors.
+ * cyan type. Success ink and red are reserved for real gains, losses and errors.
  *
  * WHY THIS FILE EXISTS AT ALL. Until 2026-09-05 this component was 2,425 lines
  * carrying 171 inline `style={{}}` objects and not one stylesheet. Hard-coded

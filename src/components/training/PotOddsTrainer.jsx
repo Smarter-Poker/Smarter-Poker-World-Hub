@@ -33,7 +33,7 @@ export default function PotOddsTrainer() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Pot Odds Trainer
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Should You Call? Practice The Math That Wins Poker.</p>
@@ -42,7 +42,7 @@ export default function PotOddsTrainer() {
         {SCENARIOS.map((sc, i) => (
           <button key={i} onClick={() => { setScenarioIdx(i); setUserGuess(null); }}
             style={{ padding: '6px 10px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: scenarioIdx === i ? 'linear-gradient(135deg, #22c55e, #3b82f6)' : 'rgba(255,255,255,0.06)',
+              background: scenarioIdx === i ? 'linear-gradient(135deg, #0369a1, #3b82f6)' : 'rgba(255,255,255,0.06)',
               color: scenarioIdx === i ? '#fff' : '#94a3b8' }}>
             {sc.desc.substring(0, 15)}
           </button>
@@ -70,7 +70,7 @@ export default function PotOddsTrainer() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button onClick={() => setUserGuess(true)}
               style={{ padding: '10px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #22c55e, #10b981)', color: '#fff', fontSize: 14 }}>
+                background: 'linear-gradient(135deg, #0369a1, #075985)', color: '#fff', fontSize: 14 }}>
               ✓ Call
             </button>
             <button onClick={() => setUserGuess(false)}
@@ -82,10 +82,10 @@ export default function PotOddsTrainer() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <div style={{ textAlign: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: userGuess === analysis.profitable ? '#22c55e' : '#ef4444' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: userGuess === analysis.profitable ? '#38bdf8' : '#ef4444' }}>
                 {userGuess === analysis.profitable ? '✓ Correct!' : '✕ Wrong!'}
               </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: analysis.profitable ? '#22c55e' : '#ef4444' }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: analysis.profitable ? '#38bdf8' : '#ef4444' }}>
                 {analysis.profitable ? 'CALL - +EV' : 'FOLD - -EV'}
               </div>
             </div>
@@ -96,11 +96,11 @@ export default function PotOddsTrainer() {
               </div>
               <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Your Equity</div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#22c55e' }}>{analysis.equity}%</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>{analysis.equity}%</div>
               </div>
               <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>EV Of Call</div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: parseFloat(analysis.ev) > 0 ? '#22c55e' : '#ef4444' }}>{analysis.ev}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: parseFloat(analysis.ev) > 0 ? '#38bdf8' : '#ef4444' }}>{analysis.ev}</div>
               </div>
             </div>
           </motion.div>

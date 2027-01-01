@@ -106,7 +106,7 @@ function LeakFinderQuiz() {
 
   const next = () => { setIdx((idx + 1) % LEAKS.length); setSelected(null); };
 
-  const sevColors = { 'Critical': '#ef4444', 'High': '#38bdf8', 'Medium': '#38bdf8', 'Low': '#10b981' };
+  const sevColors = { 'Critical': '#ef4444', 'High': '#38bdf8', 'Medium': '#38bdf8', 'Low': '#f4f8ff' };
 
   try {
     return (
@@ -131,7 +131,7 @@ function LeakFinderQuiz() {
             const showResult = selected !== null;
             let bg = 'rgba(255,255,255,0.04)';
             let border = '1px solid rgba(255,255,255,0.06)';
-            if (showResult && opt.correct) { bg = 'rgba(16,185,129,0.1)'; border = '1px solid rgba(16,185,129,0.3)'; }
+            if (showResult && opt.correct) { bg = 'rgba(244,248,255,0.1)'; border = '1px solid rgba(244,248,255,0.3)'; }
             if (showResult && isSelected && !opt.correct) { bg = 'rgba(239,68,68,0.1)'; border = '1px solid rgba(239,68,68,0.3)'; }
             return (
               <button key={i} onClick={() => handleSelect(i)} style={{
@@ -147,17 +147,17 @@ function LeakFinderQuiz() {
             <div style={{
               padding: 16,
               background: answeredCorrectly
-                ? 'linear-gradient(145deg, rgba(8, 55, 42, 0.98), rgba(2, 20, 17, 0.98))'
+                ? 'linear-gradient(145deg, rgba(23, 48, 73, 0.98), rgba(8, 17, 28, 0.98))'
                 : 'linear-gradient(145deg, rgba(83, 18, 28, 0.98), rgba(25, 4, 9, 0.98))',
               borderRadius: 0,
-              border: `2px solid ${answeredCorrectly ? '#39f6b2' : '#ff5c74'}`,
+              border: `2px solid ${answeredCorrectly ? '#9bdefe' : '#ff5c74'}`,
               boxShadow: answeredCorrectly
-                ? '0 0 26px rgba(57, 246, 178, 0.28), inset 0 1px rgba(255,255,255,0.18)'
+                ? '0 0 26px rgba(155, 222, 254, 0.28), inset 0 1px rgba(255,255,255,0.18)'
                 : '0 0 26px rgba(255, 92, 116, 0.3), inset 0 1px rgba(255,255,255,0.16)',
               marginBottom: 12,
             }}>
               <div style={{
-                color: answeredCorrectly ? '#72ffd0' : '#ff8296',
+                color: answeredCorrectly ? '#bde9ff' : '#ff8296',
                 fontSize: 24,
                 fontWeight: 900,
                 letterSpacing: '0.08em',
@@ -170,11 +170,11 @@ function LeakFinderQuiz() {
               <div style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 12, lineHeight: 1.5 }}>
                 <div style={{ color: 'rgba(255,255,255,0.72)' }}><strong style={{ color: '#fff' }}>Your Answer:</strong> {selectedOption?.text}</div>
                 {!answeredCorrectly && (
-                  <div style={{ color: '#72ffd0' }}><strong>Correct Answer:</strong> {correctOption?.text}</div>
+                  <div style={{ color: '#bde9ff' }}><strong>Correct Answer:</strong> {correctOption?.text}</div>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6, marginBottom: 6 }}>{leak.explanation}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#10b981' }}>Fix: {leak.fix}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#f4f8ff' }}>Fix: {leak.fix}</div>
             </div>
             <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, lineHeight: 1.5, marginBottom: 10, textAlign: 'center' }}>
               Review The Explanation. This Result Will Stay Open Until You Click Next.

@@ -225,7 +225,7 @@ export default function SessionPlannerPage({
       <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>. A Session Stop-Loss Of <strong>2.5 To 3.0 Buy-Ins</strong> And A Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> Are Common Rules Of Thumb, Not Computed Guarantees.
     </p>
   );
-  // Green and red only for a real gain or loss.
+  // Success ink and red only for a real gain or loss.
   const signInk = (value) => {
     const n = Number(value);
     if (!Number.isFinite(n) || n === 0) return '';

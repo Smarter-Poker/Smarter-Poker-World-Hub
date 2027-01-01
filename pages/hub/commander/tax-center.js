@@ -1114,9 +1114,9 @@ export default function PlayerTaxCenterPage() {
                   role={banner.kind === 'error' ? 'alert' : 'status'}
                   className="rounded-lg p-3 flex items-center gap-2 text-xs font-semibold"
                   style={{
-                    background: banner.kind === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                    border: banner.kind === 'success' ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)',
-                    color: banner.kind === 'success' ? '#10B981' : '#EF4444',
+                    background: banner.kind === 'success' ? 'rgba(158, 227, 255, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                    border: banner.kind === 'success' ? '1px solid rgba(158, 227, 255, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)',
+                    color: banner.kind === 'success' ? '#9EE3FF' : '#EF4444',
                   }}
                 >
                   {banner.kind === 'success' ? (
@@ -1154,7 +1154,7 @@ export default function PlayerTaxCenterPage() {
                 >
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">
-                      <ShieldCheck className="w-6 h-6 text-[#10B981] shrink-0" aria-hidden="true" />
+                      <ShieldCheck className="w-6 h-6 text-[#9EE3FF] shrink-0" aria-hidden="true" />
                       <div>
                         <h2 id="cpa-cert-heading" className="font-bold text-[#F2F7FF] text-base">
                           {selectedYear} Certified Annual Win/Loss Statement
@@ -1183,7 +1183,7 @@ export default function PlayerTaxCenterPage() {
                           className="p-2 rounded bg-[#132A42] border border-[#1E3A5F] hover:border-[#3B82F6] print:hidden"
                         >
                           {copiedCode === activeStatement.verification_code ? (
-                            <CheckCircle className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
+                            <CheckCircle className="w-4 h-4 text-[#9EE3FF]" aria-hidden="true" />
                           ) : (
                             <Copy className="w-4 h-4 text-[#BDD0E2]" aria-hidden="true" />
                           )}
@@ -1223,7 +1223,7 @@ export default function PlayerTaxCenterPage() {
                       <div
                         data-testid="tax-statement-net-win-loss"
                         className="text-xl font-extrabold tabular-nums mt-1"
-                        style={{ color: netPositive ? '#10B981' : '#EF4444' }}
+                        style={{ color: netPositive ? '#9EE3FF' : '#EF4444' }}
                       >
                         {formatUsd(activeStatement.net_win_loss, true)}
                       </div>
@@ -1260,7 +1260,7 @@ export default function PlayerTaxCenterPage() {
                             </div>
                             <div
                               className="text-base font-extrabold tabular-nums"
-                              style={{ color: v.net_win_loss >= 0 ? '#10B981' : '#EF4444' }}
+                              style={{ color: v.net_win_loss >= 0 ? '#9EE3FF' : '#EF4444' }}
                             >
                               {formatUsd(v.net_win_loss, true)}
                             </div>
@@ -1347,7 +1347,7 @@ export default function PlayerTaxCenterPage() {
                             </div>
                             <div
                               className="text-base font-extrabold tabular-nums"
-                              style={{ color: cs.net_cash_result >= 0 ? '#10B981' : '#EF4444' }}
+                              style={{ color: cs.net_cash_result >= 0 ? '#9EE3FF' : '#EF4444' }}
                             >
                               {formatUsd(cs.net_cash_result, true)}
                             </div>
@@ -1406,7 +1406,7 @@ export default function PlayerTaxCenterPage() {
                           </div>
                           <div
                             className="text-sm font-extrabold tabular-nums"
-                            style={{ color: te.net_result >= 0 ? '#10B981' : '#EF4444' }}
+                            style={{ color: te.net_result >= 0 ? '#9EE3FF' : '#EF4444' }}
                           >
                             {formatUsd(te.net_result, true)}
                           </div>
@@ -1430,7 +1430,7 @@ export default function PlayerTaxCenterPage() {
                     >
                       <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-2">
-                          <DollarSign className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
+                          <DollarSign className="w-5 h-5 text-[#9EE3FF]" aria-hidden="true" />
                           <div>
                             <h2 id="promo-1099-misc-heading" className="font-semibold text-[#F2F7FF]">
                               {tr('tax_1099_title', 'IRS Form 1099-MISC Promotional Winnings (YTD)')}
@@ -1445,7 +1445,7 @@ export default function PlayerTaxCenterPage() {
                           data-testid="promo-1099-w9-status-badge"
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${
                             w9Verified
-                              ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                              ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/50 text-[#9EE3FF]'
                               : nearOrOverThreshold
                                 ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
                                 : 'bg-[#1054AE]/25 border-[#1054AE] text-[#F2F7FF]'
@@ -1505,7 +1505,7 @@ export default function PlayerTaxCenterPage() {
                               className={`h-full transition-all ${
                                 promo.threshold_reached && !w9Verified
                                   ? 'bg-[#EF4444]'
-                                  : 'bg-[#10B981]'
+                                  : 'bg-[#9EE3FF]'
                               }`}
                               style={{ width: `${promo.progress_pct}%` }}
                             />
@@ -1536,7 +1536,7 @@ export default function PlayerTaxCenterPage() {
                                     </div>
                                   )}
                                 </div>
-                                <div className="text-sm font-extrabold text-[#10B981] tabular-nums shrink-0">
+                                <div className="text-sm font-extrabold text-[#9EE3FF] tabular-nums shrink-0">
                                   {formatUsd(cat.amount_usd)}
                                 </div>
                               </div>
@@ -1587,7 +1587,7 @@ export default function PlayerTaxCenterPage() {
                                       data-testid={`promo-1099-venue-w9-${vRow.venue_id}`}
                                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                                         vRow.tin_on_file
-                                          ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                                          ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/50 text-[#9EE3FF]'
                                           : vRow.requires_1099_misc
                                             ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
                                             : 'bg-[#1054AE]/25 border-[#1054AE] text-[#F2F7FF]'
@@ -1684,7 +1684,7 @@ export default function PlayerTaxCenterPage() {
                             {ev.w2g_certified && (
                               <span
                                 data-testid={`w2g-certified-badge-${ev.id}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#9EE3FF]/15 border border-[#9EE3FF]/40 text-[#9EE3FF]"
                               >
                                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>IRS Form W-2G Certified</span>
@@ -1705,7 +1705,7 @@ export default function PlayerTaxCenterPage() {
                                 data-testid={`w2g-signed-badge-${ev.id}`}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#0C55C0]/25 border border-[#3B82F6]/40 text-[#BDD0E2]"
                               >
-                                <CheckCircle className="w-3 h-3 text-[#10B981]" aria-hidden="true" />
+                                <CheckCircle className="w-3 h-3 text-[#9EE3FF]" aria-hidden="true" />
                                 <span>{ev.signed_date_label}</span>
                               </span>
                             )}
@@ -1796,7 +1796,7 @@ export default function PlayerTaxCenterPage() {
                             <div className="flex items-center gap-3 shrink-0">
                               <div className="text-right">
                                 <div className="text-xs text-[#9FB3C8]">Seat Value</div>
-                                <div className="text-lg font-extrabold text-[#10B981] tabular-nums">
+                                <div className="text-lg font-extrabold text-[#9EE3FF] tabular-nums">
                                   {formatUsd(vc.value_amount)}
                                 </div>
                               </div>
@@ -1880,9 +1880,9 @@ export default function PlayerTaxCenterPage() {
                       data-testid="verify-tax-code-result"
                       className="rounded-lg p-3 flex items-center gap-2 text-xs font-semibold"
                       style={{
-                        background: lookupResult.valid ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                        border: lookupResult.valid ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
-                        color: lookupResult.valid ? '#10B981' : '#EF4444',
+                        background: lookupResult.valid ? 'rgba(158, 227, 255, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                        border: lookupResult.valid ? '1px solid rgba(158, 227, 255, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
+                        color: lookupResult.valid ? '#9EE3FF' : '#EF4444',
                       }}
                     >
                       {lookupResult.valid ? (

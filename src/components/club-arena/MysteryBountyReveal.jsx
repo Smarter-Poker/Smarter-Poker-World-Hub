@@ -21,7 +21,7 @@ const FB = {
 const TIER_COLORS = {
     min: '#6b7280',
     small: '#60a5fa',
-    medium: '#34d399',
+    medium: '#bdd0e2',
     large: '#22d3ee',
     huge: '#f97316',
     mega: '#ef4444',
@@ -113,7 +113,7 @@ function fireConfetti(isJackpot) {
             setTimeout(() => confetti({ particleCount: 100, spread: 200, origin: { y: 0.6 }, colors: gold, gravity: 0.5, ticks: 300 }), 1200);
         } else {
             // REGULAR — colorful 3-burst for bounty > 10K
-            const colors = ['#FFD700', '#FFA500', '#FF6347', '#9333ea', '#00E676'];
+            const colors = ['#FFD700', '#FFA500', '#FF6347', '#9333ea', '#5CC8FB'];
             confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors });
             setTimeout(() => confetti({ particleCount: 100, spread: 160, origin: { y: 0.3, x: 0.3 }, colors }), 300);
             setTimeout(() => confetti({ particleCount: 100, spread: 160, origin: { y: 0.3, x: 0.7 }, colors }), 600);

@@ -70,7 +70,7 @@
 
 .ice { color: var(--sd-ice, #86daff) !important; }
 .white { color: var(--sd-text, #f2f7ff) !important; }
-.up { color: #5ee08a !important; }
+.up { color: #5b9dff !important; }
 .down { color: #ff7a86 !important; }
 
 .rule {
@@ -136,7 +136,7 @@
 }
 
 .metricValue[data-tone='ice'] { color: var(--sd-ice, #86daff) !important; }
-.metricValue[data-tone='up'] { color: #5ee08a !important; }
+.metricValue[data-tone='up'] { color: #5b9dff !important; }
 .metricValue[data-tone='down'] { color: #ff7a86 !important; }
 
 /* ── Lists / rows ───────────────────────────────────────────────────── */
@@ -273,7 +273,7 @@ textarea.input { min-height: 96px; resize: vertical; }
   background: linear-gradient(180deg, #7fe7ff, #1d8fe0);
 }
 
-.fillUp { background: linear-gradient(180deg, #8cf0ae, #2fa45e); }
+.fillUp { background: linear-gradient(180deg, #a4e0fe, #0396d6); }
 .fillDown { background: linear-gradient(180deg, #ff9aa3, #c43a48); }
 
 /* ── Status / notes ─────────────────────────────────────────────────── */
@@ -528,9 +528,9 @@ textarea.input { min-height: 96px; resize: vertical; }
 .optionMark { font-weight: 800; font-size: 0.82rem; letter-spacing: 0.04em; }
 
 :global(body.world-training) .options .option.option[data-state='correct'] {
-  background: linear-gradient(180deg, rgba(47, 164, 94, 0.42), rgba(8, 40, 24, 0.9)) !important;
+  background: linear-gradient(180deg, rgba(3, 150, 214, 0.42), rgba(15, 34, 56, 0.9)) !important;
 }
-.option[data-state='correct'] .optionMark { color: #5ee08a; }
+.option[data-state='correct'] .optionMark { color: #5b9dff; }
 
 :global(body.world-training) .options .option.option[data-state='incorrect'] {
   background: linear-gradient(180deg, rgba(196, 58, 72, 0.42), rgba(44, 8, 14, 0.9)) !important;
@@ -547,7 +547,7 @@ textarea.input { min-height: 96px; resize: vertical; }
   background: #0a1d2e;
 }
 
-.verdict[data-correct='true'] { border-left-color: #5ee08a; }
+.verdict[data-correct='true'] { border-left-color: #5b9dff; }
 .verdict[data-correct='false'] { border-left-color: #ff7a86; }
 
 .score {

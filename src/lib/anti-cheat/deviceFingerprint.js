@@ -86,7 +86,7 @@ function getCanvasFingerprint() {
     ctx.fillRect(125, 1, 62, 20);
     ctx.fillStyle = '#069';
     ctx.fillText('SmarterPoker🃏', 2, 15);
-    ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+    ctx.fillStyle = 'rgba(31, 189, 255, 0.7)';
     ctx.fillText('AntiCheat', 4, 35);
 
     return canvas.toDataURL().slice(-50); // Last 50 chars are unique enough

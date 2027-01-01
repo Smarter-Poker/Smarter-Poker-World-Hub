@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SPIN_PHASES = [
-  { phase: 'Early Game (25-50bb)', icon: '●', color: '#22c55e',
+  { phase: 'Early Game (25-50bb)', icon: '●', color: '#38bdf8',
     detail: 'Play tight-aggressive. The blinds are small relative to stacks, so there\'s no rush. Build a chip lead through solid play.',
     opens: 'BTN: Open 50-60% of hands (2-2.5x). SB: Open 40-50% (2.5x). BB: Defend 40-50% vs BTN, tighter vs SB.',
     strategy: 'Avoid big pots without big hands. No need to gamble early. Let opponents make mistakes.',
@@ -39,7 +39,7 @@ export default function SpinAndGoStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Spin & Go Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Hyper-Turbo 3-Max Tournaments.</p>

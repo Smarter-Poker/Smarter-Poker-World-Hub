@@ -241,7 +241,7 @@ function actionBadgeTone(label) {
         return { bg: 'linear-gradient(180deg, #0e7490, #164e63)', border: '#67e8f9', color: '#ffffff' };
     }
     if (clean.includes('raise') || clean.includes('bet')) {
-        return { bg: 'linear-gradient(180deg, #15803d, #14532d)', border: '#86efac', color: '#ffffff' };
+        return { bg: 'linear-gradient(180deg, #475569, #384352)', border: '#acb3bc', color: '#ffffff' };
     }
     return { bg: 'linear-gradient(180deg, #0c55c0, #07377e)', border: '#83deff', color: '#ffffff' };
 }
@@ -820,8 +820,8 @@ export default function SandboxPokerTable({
                 <style>{`
                     @keyframes paCardHold { from { transform: scale(1); opacity: .35 } to { transform: scale(1.06); opacity: 1 } }
                     @keyframes paTurnPulse {
-                        0%, 100% { box-shadow: 0 0 0 2px rgba(77, 224, 165, 0.85), 0 0 18px rgba(86, 216, 255, 0.72); }
-                        50% { box-shadow: 0 0 0 4px rgba(86, 216, 255, 0.95), 0 0 26px rgba(77, 224, 165, 0.9); }
+                        0%, 100% { box-shadow: 0 0 0 2px rgba(244, 248, 255, 0.85), 0 0 18px rgba(86, 216, 255, 0.72); }
+                        50% { box-shadow: 0 0 0 4px rgba(86, 216, 255, 0.95), 0 0 26px rgba(244, 248, 255, 0.9); }
                     }
                     @media (prefers-reduced-motion: reduce) {
                         @keyframes paCardHold { from { opacity: 1 } to { opacity: 1 } }
@@ -1323,13 +1323,13 @@ export default function SandboxPokerTable({
                                     zIndex: 2,
                                     marginBottom: -Math.max(5, Math.round(avSize * 0.1)),
                                     border: isTurn
-                                        ? '3px solid #4DE0A5'
+                                        ? '3px solid #F4F8FF'
                                         : seat.isHero
                                             ? '3px solid #56D8FF'
                                             : '2.5px solid rgba(205, 222, 238, 0.52)',
                                     background: 'radial-gradient(circle at 35% 28%, #223b56, #081320)',
                                     boxShadow: isTurn
-                                        ? '0 0 0 2px rgba(77, 224, 165, 0.85), 0 0 20px rgba(86, 216, 255, 0.78)'
+                                        ? '0 0 0 2px rgba(244, 248, 255, 0.85), 0 0 20px rgba(86, 216, 255, 0.78)'
                                         : seat.isHero
                                             ? '0 4px 16px rgba(0,0,0,0.72), 0 0 14px rgba(86,216,255,0.42)'
                                             : '0 4px 12px rgba(0,0,0,0.65), inset 0 1px 2px rgba(255,255,255,0.12)',
@@ -1357,7 +1357,7 @@ export default function SandboxPokerTable({
                                         ? 'linear-gradient(180deg, rgba(16, 36, 58, 0.96) 0%, rgba(7, 15, 27, 0.98) 100%)'
                                         : 'linear-gradient(180deg, rgba(18, 26, 42, 0.94) 0%, rgba(9, 14, 24, 0.96) 100%)',
                                     border: isTurn
-                                        ? '1.5px solid #4DE0A5'
+                                        ? '1.5px solid #F4F8FF'
                                         : seat.isHero
                                             ? '1.5px solid rgba(86, 216, 255, 0.72)'
                                             : '1.5px solid rgba(174, 192, 208, 0.34)',
@@ -1368,7 +1368,7 @@ export default function SandboxPokerTable({
                                 }}>
                                     <div style={{
                                         fontSize: 'var(--table-seat-label, 12px)', fontWeight: 700, lineHeight: 1.2,
-                                        color: isTurn ? '#4DE0A5' : seat.isHero ? '#86DAFF' : '#F3F4F6',
+                                        color: isTurn ? '#5B9DFF' : seat.isHero ? '#86DAFF' : '#F3F4F6',
                                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                     }}>
                                         {seat.displayName}
@@ -1383,15 +1383,15 @@ export default function SandboxPokerTable({
                                                 onTapHeroStack();
                                             }}
                                             style={{
-                                                background: 'rgba(77, 224, 165, 0.12)',
-                                                border: '1px solid rgba(77, 224, 165, 0.38)',
+                                                background: 'rgba(244, 248, 255, 0.12)',
+                                                border: '1px solid rgba(244, 248, 255, 0.38)',
                                                 borderRadius: 6,
                                                 padding: '1px 6px',
                                                 marginTop: 2,
                                                 fontSize: 'var(--table-stack-label, 13px)',
                                                 fontWeight: 800,
                                                 lineHeight: 1.2,
-                                                color: '#4DE0A5',
+                                                color: '#F4F8FF',
                                                 fontVariantNumeric: 'tabular-nums',
                                                 cursor: 'pointer',
                                                 touchAction: 'manipulation',
@@ -1402,7 +1402,7 @@ export default function SandboxPokerTable({
                                     ) : (
                                         <div style={{
                                             fontSize: 'var(--table-stack-label, 13px)', fontWeight: 800, lineHeight: 1.2, marginTop: 1,
-                                            color: seat.isHero ? '#4DE0A5' : '#FFFFFF',
+                                            color: seat.isHero ? '#F4F8FF' : '#FFFFFF',
                                             fontVariantNumeric: 'tabular-nums',
                                         }}>
                                             {formatStakeAmount(seat.stack, stakesDisplay)}
@@ -1609,7 +1609,7 @@ export default function SandboxPokerTable({
                                             minHeight: 36,
                                             padding: '0 9px',
                                             borderRadius: 8,
-                                            border: selected ? '1px solid #4DE0A5' : '1px solid rgba(140, 161, 180, 0.34)',
+                                            border: selected ? '1px solid #F4F8FF' : '1px solid rgba(140, 161, 180, 0.34)',
                                             background: selected
                                                 ? 'linear-gradient(180deg, #125bba, #07377e)'
                                                 : 'rgba(13, 29, 46, 0.85)',
@@ -1635,9 +1635,9 @@ export default function SandboxPokerTable({
                                         minHeight: 36,
                                         padding: '0 10px',
                                         borderRadius: 8,
-                                        border: '1px solid #4DE0A5',
-                                        background: 'linear-gradient(180deg, rgba(22, 126, 90, 0.65), rgba(8, 52, 38, 0.92))',
-                                        color: '#D5FFF0',
+                                        border: '1px solid #F4F8FF',
+                                        background: 'linear-gradient(180deg, rgba(38, 113, 163, 0.65), rgba(22, 45, 69, 0.92))',
+                                        color: '#E7F7FF',
                                         fontSize: 12,
                                         fontWeight: 800,
                                         display: 'inline-flex',
@@ -1745,7 +1745,7 @@ export default function SandboxPokerTable({
                             style={{
                                 flex: 1,
                                 minWidth: 0,
-                                accentColor: '#4DE0A5',
+                                accentColor: '#F4F8FF',
                                 height: 32,
                                 cursor: actionsDisabled ? 'not-allowed' : 'pointer',
                             }}
@@ -1772,7 +1772,7 @@ export default function SandboxPokerTable({
                             textAlign: 'right',
                             fontSize: 12,
                             fontWeight: 800,
-                            color: '#4DE0A5',
+                            color: '#F4F8FF',
                             fontVariantNumeric: 'tabular-nums',
                         }}>
                             {betDisplayText}
@@ -1873,8 +1873,8 @@ export default function SandboxPokerTable({
                                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                                 borderRadius: 8,
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
-                                background: 'linear-gradient(180deg, #4dc660 0%, #3fb950 42%, #2ea043 100%)',
-                                boxShadow: '0 4px 0 #063317, 0 6px 16px rgba(63, 185, 80, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                                background: 'linear-gradient(180deg, #0369a1 0%, #075985 42%, #0c4a6e 100%)',
+                                boxShadow: '0 4px 0 #102b46, 0 6px 16px rgba(0, 169, 236, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
                                 color: '#FFFFFF',
                                 fontWeight: 800,
                                 letterSpacing: '0.08em',

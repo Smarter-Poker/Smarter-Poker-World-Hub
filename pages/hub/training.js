@@ -159,7 +159,7 @@ function sanitizeHubReturnTo(value) {
 const TRAINING_LIBRARY = catalog.filter(canStartTrainingGame);
 const CATEGORY_META = {
   MTT:        { label: 'Tournaments',  Icon: Trophy,     color: '#86daff', glow: 'rgba(134,218,255,0.22)' },
-  CASH:       { label: 'Cash Games',   Icon: DollarSign, color: '#4ADE80', glow: 'rgba(74,222,128,0.22)' },
+  CASH:       { label: 'Cash Games',   Icon: DollarSign, color: '#F4F8FF', glow: 'rgba(244,248,255,0.22)' },
   SPINS:      { label: 'Spins & SNGs', Icon: Rocket,     color: '#86daff', glow: 'rgba(134,218,255,0.16)' },
   PSYCHOLOGY: { label: 'Mental Game',  Icon: Brain,      color: '#86daff', glow: 'rgba(134,218,255,0.16)' },
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
@@ -840,8 +840,8 @@ export default function TrainingPage() {
                         : (pt ? 'Conclua um treino verificado para registrar o EV poupado.' : 'Finish A Verified Drill To Record Measured Weekly EV Saved.')}
                     </span>
                   </div>
-                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: weeklyDigest.shieldUnlocked ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: weeklyDigest.shieldUnlocked ? '#22C55E' : '#38BDF8' }}>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: weeklyDigest.shieldUnlocked ? '1px solid #F4F8FF' : '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: weeklyDigest.shieldUnlocked ? '#F4F8FF' : '#38BDF8' }}>
                       {pt ? 'Proteção de sequência' : 'Earned Streak Shield'}
                     </span>
                     <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
@@ -910,7 +910,7 @@ export default function TrainingPage() {
                             ))}
                           </div>
                           {pushPrefsNotice && (
-                            <span role="status" style={{ fontSize: 12, color: '#22C55E' }}>
+                            <span role="status" style={{ fontSize: 12, color: '#F4F8FF' }}>
                               {pushPrefsNotice}
                             </span>
                           )}
@@ -933,7 +933,7 @@ export default function TrainingPage() {
                   padding: '8px 14px',
                   borderRadius: 8,
                   background:
-                    'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(74, 222, 128, 0.12) 100%)',
+                    'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(244, 248, 255, 0.12) 100%)',
                   border: '1px solid rgba(0, 212, 255, 0.42)',
                   color: '#F8FAFC',
                   fontSize: 13.5,
@@ -2164,7 +2164,7 @@ function GlobalStyle() {
       }
       @media (max-width: 900px) { .sp-hero { grid-template-columns: 1fr; padding: 20px; } }
       .sp-hero-eyebrow { font-size: 12px; color: var(--sp-ink-2); margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
-      .sp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sp-good); box-shadow: 0 0 0 4px rgba(34,197,94,0.18); }
+      .sp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sp-good); box-shadow: 0 0 0 4px rgba(244,248,255,0.18); }
       .sp-hero-title { font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -0.4px; margin: 0 0 6px; color: var(--sp-ink-0); }
       .sp-hero-title em { font-style: normal; color: var(--sp-primary); }
       .sp-hero-sub { color: var(--sp-ink-2); font-size: 14px; margin: 0 0 18px; line-height: 1.55; max-width: 46ch; }
@@ -2304,7 +2304,7 @@ function GlobalStyle() {
       .sp-card-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; z-index: 2; align-items: flex-start; }
       .sp-cat-pill { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 9999px; background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); border: 1px solid var(--sp-line-2); color: var(--cat-color, var(--sp-primary)); flex: 0 0 auto; }
       .sp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; min-height: 22px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); border: 1px solid var(--sp-line); color: var(--sp-ink-0); }
-      .sp-badge-mastered { background: rgba(34,197,94,0.18); border-color: rgba(34,197,94,0.4); color: #BBF7D0; }
+      .sp-badge-mastered { background: rgba(244,248,255,0.18); border-color: rgba(244,248,255,0.4); color: #BAE6FD; }
       .sp-badge-new      { background: rgba(0,212,255,0.18); border-color: rgba(0,212,255,0.4); color: #BAE6FD; }
       .sp-badge-locked   { background: rgba(100,116,139,0.18); border-color: rgba(100,116,139,0.4); color: var(--sp-ink-2); }
       .sp-badge-rec      { background: rgba(0,212,255,0.18); border-color: rgba(0,212,255,0.4); color: #BAE6FD; }
@@ -2557,7 +2557,7 @@ function GlobalStyle() {
         box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 26px 48px rgba(0,0,0,.58), 0 0 28px rgba(8,124,250,.22);
       }
       .sp-card[data-category="mtt"] { --sector-accent: #86daff; }
-      .sp-card[data-category="cash"] { --sector-accent: #4ade80; }
+      .sp-card[data-category="cash"] { --sector-accent: #f4f8ff; }
       .sp-card[data-category="spins"] { --sector-accent: #86daff; }
       .sp-card[data-category="psychology"] { --sector-accent: #86daff; }
       .sp-card[data-category="advanced"] { --sector-accent: #60a5fa; }

@@ -11,7 +11,7 @@ const UTILITY_CONCEPTS = [
     example: 'With 10K chips, winning 10K more doesn\'t double your equity. But losing 10K eliminates you completely.',
     implication: 'Be more risk-averse in tournaments than in cash games. Avoid marginal coinflips.',
     math: 'First chip: maximum value. Each additional chip: slightly less value. Last chip: infinite value (survival).' },
-  { concept: 'Survival Premium', icon: '■', color: '#22c55e',
+  { concept: 'Survival Premium', icon: '■', color: '#38bdf8',
     detail: 'Simply staying alive in a tournament has value because other players bust. Your equity increases just by surviving.',
     example: 'With 1 BB left, your equity is still positive because you might double, double, double and run deep.',
     implication: 'Never give up. Even a tiny stack has value. Someone might bust before you.',
@@ -65,7 +65,7 @@ export default function ChipUtility() {
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'Example', text: concept.example, color: '#3b82f6' },
-            { label: 'Implication', text: concept.implication, color: '#22c55e' },
+            { label: 'Implication', text: concept.implication, color: '#38bdf8' },
             { label: 'The Math', text: concept.math, color: concept.color },
           ].map((s, i) => (
             <div key={i} style={{ background: `${s.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${s.color}` }}>

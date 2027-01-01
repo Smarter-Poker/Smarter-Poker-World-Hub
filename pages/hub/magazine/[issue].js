@@ -763,7 +763,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
             >
                 <span
                     style={{
-                        color: '#4fc1b3',
+                        color: '#62b6e4',
                         fontSize: '11.5px',
                         fontWeight: 800,
                         letterSpacing: '1.6px',
@@ -821,7 +821,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                         margin: '6px 0 14px 0',
                         padding: '18px 16px',
                         background: '#102131',
-                        border: '1px solid #4fc1b3',
+                        border: '1px solid #62b6e4',
                         borderRadius: 0,
                         color: '#ffffff',
                         fontSize: '17px',
@@ -900,7 +900,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                         margin: '0 0 14px 0',
                         padding: '12px 14px',
                         background: '#05070a',
-                        border: '1px solid #4fc1b3',
+                        border: '1px solid #62b6e4',
                         fontSize: '16px',
                         fontWeight: 800,
                         lineHeight: 1.5,
@@ -926,7 +926,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                     style={{
                         margin: '0 0 14px 0',
                         padding: '12px 16px',
-                        borderLeft: '4px solid #4fc1b3',
+                        borderLeft: '4px solid #62b6e4',
                         background: '#05070a',
                         borderRadius: 0,
                         fontSize: '16px',
@@ -958,7 +958,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                 padding: '10px 12px',
                             }}
                         >
-                            <div style={{ fontSize: '16px', fontWeight: 900, color: '#4fc1b3', lineHeight: 1.2 }}>
+                            <div style={{ fontSize: '16px', fontWeight: 900, color: '#62b6e4', lineHeight: 1.2 }}>
                                 {stripMagazineDashes(String(st?.value ?? '').replace(/\$/g, ''))}
                             </div>
                             <div style={{ fontSize: '12px', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
@@ -1024,12 +1024,12 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                                           ? 'rgba(248, 113, 113, 0.14)'
                                                           : '#0b1520',
                                                     color: showRight
-                                                        ? '#4fc1b3'
+                                                        ? '#62b6e4'
                                                         : isWrongPick
                                                           ? '#f87171'
                                                           : '#ffffff',
                                                     border: `1px solid ${
-                                                        showRight ? '#4fc1b3' : isWrongPick ? '#f87171' : '#1b2c3d'
+                                                        showRight ? '#62b6e4' : isWrongPick ? '#f87171' : '#1b2c3d'
                                                     }`,
                                                     fontSize: '14px',
                                                     fontWeight: 700,
@@ -1046,7 +1046,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                                             bottom: 0,
                                                             width: `${Math.min(100, Math.max(0, votePct))}%`,
                                                             background: isRight
-                                                                ? 'rgba(79, 193, 179, 0.12)'
+                                                                ? 'rgba(244, 248, 255, 0.12)'
                                                                 : 'rgba(96, 165, 250, 0.1)',
                                                             pointerEvents: 'none',
                                                         }}
@@ -1062,7 +1062,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                                         fontSize: '12px',
                                                         fontWeight: 800,
                                                         color: showRight
-                                                            ? '#4fc1b3'
+                                                            ? '#f4f8ff'
                                                             : isWrongPick
                                                               ? '#f87171'
                                                               : '#60a5fa',
@@ -1077,7 +1077,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                 </div>
                             )}
                             {spotPick && spot.solverFrequency && (
-                                <p style={{ margin: '0 0 10px 0', fontSize: '13.5px', fontWeight: 800, color: '#4fc1b3' }}>
+                                <p style={{ margin: '0 0 10px 0', fontSize: '13.5px', fontWeight: 800, color: '#62b6e4' }}>
                                     {`Solver Equilibrium: ${stripMagazineDashes(spot.solverFrequency)}`}
                                 </p>
                             )}
@@ -1085,7 +1085,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                     ) : (
                         <>
                             {spot.solverFrequency && (
-                                <div style={{ margin: '0 0 8px 0', fontSize: '14.5px', fontWeight: 800, color: '#4fc1b3' }}>
+                                <div style={{ margin: '0 0 8px 0', fontSize: '14.5px', fontWeight: 800, color: '#62b6e4' }}>
                                     {stripMagazineDashes(spot.solverFrequency)}
                                 </div>
                             )}
@@ -1104,7 +1104,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                         }
                         style={{
                             display: 'inline-block',
-                            background: '#4fc1b3',
+                            background: '#62b6e4',
                             color: '#05070a',
                             borderRadius: 0,
                             padding: '9px 16px',
@@ -1160,13 +1160,13 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                                               : '#0b1520',
                                                     color:
                                                         picked && isRight
-                                                            ? '#4fc1b3'
+                                                            ? '#62b6e4'
                                                             : isWrongPick
                                                               ? '#f87171'
                                                               : '#ffffff',
                                                     border: `1px solid ${
                                                         picked && isRight
-                                                            ? '#4fc1b3'
+                                                            ? '#62b6e4'
                                                             : isWrongPick
                                                               ? '#f87171'
                                                               : '#1b2c3d'
@@ -1186,7 +1186,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                         style={{
                                             marginTop: '8px',
                                             fontSize: '13.5px',
-                                            color: picked === correct ? '#4fc1b3' : '#f87171',
+                                            color: picked === correct ? '#62b6e4' : '#f87171',
                                         }}
                                     >
                                         {`Answer: ${correct}. ${stripMagazineDashes(q?.explanation || '')}`}
@@ -1246,7 +1246,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                         <Link
                                             href={itemHref}
                                             style={{
-                                                color: '#4fc1b3',
+                                                color: '#62b6e4',
                                                 fontSize: '13px',
                                                 fontWeight: 800,
                                                 textDecoration: 'none',
@@ -1329,7 +1329,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                                     )}
                                 </div>
                                 {metric ? (
-                                    <strong style={{ color: isKings ? '#4fc1b3' : '#60a5fa', flexShrink: 0, textAlign: 'right' }}>
+                                    <strong style={{ color: isKings ? '#f4f8ff' : '#60a5fa', flexShrink: 0, textAlign: 'right' }}>
                                         {metric}
                                     </strong>
                                 ) : null}
@@ -1348,7 +1348,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                         marginBottom: '14px',
                     }}
                 >
-                    <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#4fc1b3' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#62b6e4' }}>
                         {`Your Hand: ${(Array.isArray(handOfMonth.heroCards) ? handOfMonth.heroCards : []).map(magazineCardLabel).join(' ')}`}
                     </div>
                     <p style={{ margin: '8px 0 10px 0', fontSize: '16px', fontWeight: 800, lineHeight: 1.5, color: '#ffffff' }}>
@@ -1485,7 +1485,7 @@ function MagazinePreviewAccessNotice({ checking }) {
                 {!checking && (
                     <Link
                         href="/hub/magazine"
-                        style={{ color: '#4fc1b3', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}
+                        style={{ color: '#62b6e4', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}
                     >
                         &larr; All Issues
                     </Link>
@@ -2245,9 +2245,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             '@media (max-width: 1239px), (orientation: portrait) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
                             '.sp-mag-phone-reader-tip { display: none; }',
                             // Keyboard readers always see where they are.
-                            '.sp-mag-reader a:focus-visible, .sp-mag-reader button:focus-visible, .sp-mag-reader input:focus-visible, .sp-mag-reader select:focus-visible, .sp-mag-reader [tabindex]:focus-visible { outline: 2px solid #4fc1b3 !important; outline-offset: 2px; }',
+                            '.sp-mag-reader a:focus-visible, .sp-mag-reader button:focus-visible, .sp-mag-reader input:focus-visible, .sp-mag-reader select:focus-visible, .sp-mag-reader [tabindex]:focus-visible { outline: 2px solid #62b6e4 !important; outline-offset: 2px; }',
                             '.sp-mag-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }',
-                            '.sp-mag-skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; background: #4fc1b3; color: #05070a; font-weight: 900; padding: 10px 14px; text-decoration: none; }',
+                            '.sp-mag-skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; background: #62b6e4; color: #05070a; font-weight: 900; padding: 10px 14px; text-decoration: none; }',
                             '.sp-mag-skip-link:focus { top: 8px; }',
                             // Readers who ask for less motion get no slides or zoom easing.
                             '@media (prefers-reduced-motion: reduce) { .sp-mag-reader *, .sp-mag-reader *::before, .sp-mag-reader *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }',
@@ -2255,7 +2255,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             '.sp-mag-toolbar-actions button, .sp-mag-flipbook-nav button, .sp-mag-toc-drawer button, .sp-mag-thumbs button { min-height: 44px; }',
                             '.sp-mag-thumbs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }',
                             '.sp-mag-thumbs button { flex: 0 0 auto; width: 92px; padding: 0; background: #05070a; border: 1px solid #1b2c3d; color: #9fb3c8; cursor: pointer; display: flex; flex-direction: column; }',
-                            '.sp-mag-thumbs button[aria-current="true"] { border-color: #4fc1b3; color: #ffffff; }',
+                            '.sp-mag-thumbs button[aria-current="true"] { border-color: #62b6e4; color: #ffffff; }',
                             '.sp-mag-thumbs img, .sp-mag-thumbs .sp-mag-thumb-blank { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; background: #102131; }',
                             '.sp-mag-thumbs span { font-size: 11px; font-weight: 800; padding: 4px 2px; text-align: center; }',
                             '@media (max-width: 600px) { .sp-mag-toolbar-actions { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; width: 100%; padding-bottom: 2px; } .sp-mag-toolbar-actions::-webkit-scrollbar { display: none; } .sp-mag-toolbar-actions > * { flex: 0 0 auto; white-space: nowrap; } .sp-mag-phone-reader-tip { display: flex; } .sp-mag-flipbook-main { padding-top: 12px !important; } }',
@@ -2574,7 +2574,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span
                                     style={{
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         fontSize: '10.5px',
                                         fontWeight: 900,
@@ -2617,7 +2617,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                     type="button"
                                     onClick={handleAudioPlayPause}
                                     style={{
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         border: 'none',
                                         borderRadius: 0,
@@ -2697,7 +2697,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#4fc1b3' }}>
+                            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#62b6e4' }}>
                                 Table Of Contents
                             </h2>
                             <button
@@ -2745,7 +2745,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         <span style={{ fontSize: '13px', fontWeight: 700, lineHeight: 1.35 }}>
                                             {stripMagazineDashes(entry?.headline || entry?.title || `Page ${pNum}`)}
                                         </span>
-                                        <strong style={{ color: '#4fc1b3', fontSize: '12.5px', flexShrink: 0 }}>
+                                        <strong style={{ color: '#62b6e4', fontSize: '12.5px', flexShrink: 0 }}>
                                             {rangeLabel}
                                         </strong>
                                     </button>
@@ -2893,7 +2893,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         role="status"
                                         aria-live="polite"
                                         aria-atomic="true"
-                                        style={{ fontSize: '13.5px', fontWeight: 800, color: '#4fc1b3' }}
+                                        style={{ fontSize: '13.5px', fontWeight: 800, color: '#62b6e4' }}
                                     >
                                         {`${currentSpread.label} Of ${manifest.pageCount || pages.length} Pages`}
                                     </div>
@@ -2904,7 +2904,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         disabled={boundedSpreadIndex >= spreads.length - 1}
                                         aria-keyshortcuts="ArrowRight"
                                         style={{
-                                            background: boundedSpreadIndex >= spreads.length - 1 ? '#05070a' : '#4fc1b3',
+                                            background: boundedSpreadIndex >= spreads.length - 1 ? '#05070a' : '#62b6e4',
                                             color: boundedSpreadIndex >= spreads.length - 1 ? '#9fb3c8' : '#05070a',
                                             border: '1px solid #1b2c3d',
                                             borderRadius: 0,
@@ -2937,7 +2937,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                             }}
                                             aria-label="Scrub Magazine Spreads"
                                             aria-valuetext={currentSpread.label}
-                                            style={{ flex: 1, accentColor: '#4fc1b3', cursor: 'pointer' }}
+                                            style={{ flex: 1, accentColor: '#62b6e4', cursor: 'pointer' }}
                                         />
                                         <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#9fb3c8' }}>Back Cover</span>
                                     </div>
@@ -3000,7 +3000,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             style={{
                                 background: '#0b1520',
                                 border: '1px solid #1b2c3d',
-                                borderLeft: '4px solid #4fc1b3',
+                                borderLeft: '4px solid #62b6e4',
                                 borderRadius: 0,
                                 padding: '24px',
                                 marginBottom: '26px',
@@ -3012,7 +3012,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                     fontWeight: 800,
                                     letterSpacing: '2px',
                                     textTransform: 'uppercase',
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     marginBottom: '6px',
                                 }}
                             >

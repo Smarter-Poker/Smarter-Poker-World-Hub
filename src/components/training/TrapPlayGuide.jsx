@@ -66,7 +66,7 @@ export default function TrapPlayGuide() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4,
-              color: (guessed === 'trap' && isTrap) || (guessed === 'bet' && !isTrap) ? '#22c55e' : '#ef4444' }}>
+              color: (guessed === 'trap' && isTrap) || (guessed === 'bet' && !isTrap) ? '#38bdf8' : '#ef4444' }}>
               {(guessed === 'trap' && isTrap) || (guessed === 'bet' && !isTrap) ? '✓ Correct!' : '✕ Not Quite'}
             </div>
             <div style={{ fontSize: 15, fontWeight: 800, color: isTrap ? '#86daff' : '#86daff', marginBottom: 6 }}>{spot.action}</div>

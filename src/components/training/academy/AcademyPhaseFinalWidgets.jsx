@@ -174,9 +174,9 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
           style={{
             padding: '4px 10px',
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.14)',
-            border: '1px solid rgba(74, 222, 128, 0.35)',
-            color: '#86EFAC',
+            background: 'rgba(244, 248, 255, 0.14)',
+            border: '1px solid rgba(244, 248, 255, 0.35)',
+            color: '#F5F9FF',
             fontSize: 12,
             fontWeight: 800,
           }}
@@ -288,7 +288,7 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
               {activeSuit.symbol})
             </div>
             <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{activeRank.detail}</div>
-            <div style={{ fontSize: 12.5, color: '#86EFAC', fontWeight: 700 }}>
+            <div style={{ fontSize: 12.5, color: '#F4F8FF', fontWeight: 700 }}>
               {es ? "El as de picas y el as de corazones valen lo mismo. En Hold’em, el palo no deshace un empate." : "The ace of spades and ace of hearts have the same rank. Suits never break a Hold’em showdown tie."}
             </div>
           </div>
@@ -398,7 +398,7 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
               <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
                 {es ? 'Una pila (20 fichas)' : `1 Barrel (${countLabel(20, 'Chip')})`}
               </div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80', marginTop: 2 }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#F4F8FF', marginTop: 2 }}>
                 {es ? `Valor total: ${Number(activeChip.barrelTotal.replace(',', '')).toLocaleString('es')}` : `${activeChip.barrelTotal} Total Value`}
               </div>
             </div>
@@ -408,7 +408,7 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
             <strong style={{ color: '#00D4FF' }}>{es ? "Uso en la mesa:" : "Table Role:"}</strong> {activeChip.role}
           </div>
           <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-            <strong style={{ color: '#86EFAC' }}>{es ? `Ejemplo de entrada en ${buyInGame}:` : `Standard ${buyInGame} Buy-In Example:`}</strong>{' '}
+            <strong style={{ color: '#F4F8FF' }}>{es ? `Ejemplo de entrada en ${buyInGame}:` : `Standard ${buyInGame} Buy-In Example:`}</strong>{' '}
             {buyInGame === '1/2' ? activeChip.stack12 : activeChip.stack13}
           </div>
         </div>
@@ -793,7 +793,7 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
         padding: 18,
         borderRadius: 8,
         background: '#06101F',
-        border: '1px solid rgba(74, 222, 128, 0.34)',
+        border: '1px solid rgba(244, 248, 255, 0.34)',
         display: 'grid',
         gap: 14,
       }}
@@ -802,7 +802,7 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <Scale size={16} color="#4ADE80" aria-hidden="true" />
+          <Scale size={16} color="#F4F8FF" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
             {es ? "Etiqueta en la mesa: seis situaciones" : "Unwritten Live Poker Etiquette Meter (6 Scenarios)"}
           </h3>
@@ -811,9 +811,9 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
           style={{
             padding: '4px 10px',
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.14)',
-            border: '1px solid rgba(74, 222, 128, 0.32)',
-            color: '#86EFAC',
+            background: 'rgba(244, 248, 255, 0.14)',
+            border: '1px solid rgba(244, 248, 255, 0.32)',
+            color: '#F4F8FF',
             fontSize: 12,
             fontWeight: 800,
           }}
@@ -861,8 +861,8 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
             minHeight: 72,
             padding: 12,
             borderRadius: 6,
-            border: isPro ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.22)',
-            background: isPro ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
+            border: isPro ? '1px solid #F4F8FF' : '1px solid rgba(148, 163, 184, 0.22)',
+            background: isPro ? 'rgba(244, 248, 255, 0.14)' : '#0B1220',
             color: '#F8FAFC',
             textAlign: 'left',
             cursor: 'pointer',
@@ -870,7 +870,7 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
             gap: 4,
           }}
         >
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
             {es ? "Buena conducta" : "Pro Table Conduct"}
           </span>
           <span style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>{activeScenario.proMove}</span>
@@ -907,15 +907,15 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: isPro ? 'rgba(74, 222, 128, 0.12)' : 'rgba(248, 113, 113, 0.12)',
-          border: isPro ? '1px solid #4ADE80' : '1px solid #F87171',
+          background: isPro ? 'rgba(244, 248, 255, 0.12)' : 'rgba(248, 113, 113, 0.12)',
+          border: isPro ? '1px solid #F4F8FF' : '1px solid #F87171',
           display: 'grid',
           gap: 10,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800 }}>
           <span style={{ color: '#FCA5A5' }}>{es ? "Posible advertencia de sala" : "Floor Warning / Friction"}</span>
-          <span style={{ color: '#86EFAC' }}>{es ? "Conducta respetuosa" : "Pro Approval"}</span>
+          <span style={{ color: '#F4F8FF' }}>{es ? "Conducta respetuosa" : "Pro Approval"}</span>
         </div>
         <div
           style={{
@@ -930,7 +930,7 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
             style={{
               height: '100%',
               width: isPro ? '94%' : '18%',
-              background: isPro ? '#4ADE80' : '#F87171',
+              background: isPro ? '#F4F8FF' : '#F87171',
             }}
           />
         </div>
@@ -942,7 +942,7 @@ export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
             gap: 8,
             fontSize: 14,
             fontWeight: 900,
-            color: isPro ? '#86EFAC' : '#FCA5A5',
+            color: isPro ? '#F4F8FF' : '#FCA5A5',
           }}
         >
           {isPro ? <CheckCircle2 size={16} aria-hidden="true" /> : <ShieldAlert size={16} aria-hidden="true" />}
@@ -1087,7 +1087,7 @@ export function InlineFacingRaiseMatrix({ lang = 'en' } = {}) {
 
   const tonePalette = {
     cyan: { border: '#00D4FF', bg: 'rgba(0, 212, 255, 0.14)', text: '#00D4FF' },
-    emerald: { border: '#4ADE80', bg: 'rgba(74, 222, 128, 0.14)', text: '#86EFAC' },
+    emerald: { border: '#F4F8FF', bg: 'rgba(244, 248, 255, 0.14)', text: '#F5F9FF' },
     rose: { border: '#F87171', bg: 'rgba(248, 113, 113, 0.14)', text: '#FCA5A5' },
   }[decision.tone];
 
@@ -1214,9 +1214,9 @@ export function InlineFacingRaiseMatrix({ lang = 'en' } = {}) {
                     minHeight: 44,
                     padding: '6px 12px',
                     borderRadius: 6,
-                    border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.22)',
-                    background: active ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
-                    color: active ? '#86EFAC' : '#CBD5E1',
+                    border: active ? '1px solid #F4F8FF' : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: active ? 'rgba(244, 248, 255, 0.14)' : '#0B1220',
+                    color: active ? '#F4F8FF' : '#CBD5E1',
                     fontSize: 12.5,
                     fontWeight: 700,
                     textAlign: 'left',

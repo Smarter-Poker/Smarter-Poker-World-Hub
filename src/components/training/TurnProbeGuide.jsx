@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const PROBE_SPOTS = [
-  { spot: 'IP After Both Check Flop', board: 'K♠8♦3♣ → 2♥', color: '#22c55e', icon: '◆',
+  { spot: 'IP After Both Check Flop', board: 'K♠8♦3♣ → 2♥', color: '#38bdf8', icon: '◆',
     freq: '55-65%',
     why: 'Both players showed weakness on flop. The turn check gives you a chance to steal with any two cards.',
     sizing: '50% pot - standard probe. Don\'t need to go big when both ranges are weak.',
@@ -74,8 +74,8 @@ export default function TurnProbeGuide() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Sizing</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Sizing</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.sizing}</div>
           </div>
           <div style={{ background: `${spot.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${spot.color}` }}>

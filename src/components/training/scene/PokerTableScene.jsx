@@ -84,7 +84,7 @@ const styles = {
         bottom: 8,
         right: 8,
         background: 'rgba(0,0,0,0.8)',
-        color: '#0f0',
+        color: '#7df',
         fontSize: 12,
         fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         padding: '4px 8px',

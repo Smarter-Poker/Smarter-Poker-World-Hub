@@ -220,7 +220,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
               <thead role="rowgroup">
                 <tr role="row" style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.3)', textAlign: 'left' }}>
                   <th role="columnheader" style={{ padding: '10px', color: '#38BDF8' }}>Capability</th>
-                  <th role="columnheader" style={{ padding: '10px', color: '#86EFAC' }}>Smarter.Poker Academy</th>
+                  <th role="columnheader" style={{ padding: '10px', color: '#BAE6FD' }}>Smarter.Poker Academy</th>
                   <th role="columnheader" style={{ padding: '10px', color: '#94A3B8' }}>Paywalled Video Libraries</th>
                   <th role="columnheader" style={{ padding: '10px', color: '#94A3B8' }}>Static Poker Blogs</th>
                 </tr>
@@ -229,7 +229,7 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
                 {POKER_ACADEMY_COMPARISON_ROWS.map((row) => (
                   <tr role="row" key={row.capability} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.14)' }}>
                     <td role="cell" data-label="Capability" style={{ padding: '10px', fontWeight: 800, color: '#F8FAFC' }}>{row.capability}</td>
-                    <td role="cell" data-label="Smarter.Poker Academy" style={{ padding: '10px', fontWeight: 700, color: '#DCFCE7' }}>{row.academy}</td>
+                    <td role="cell" data-label="Smarter.Poker Academy" style={{ padding: '10px', fontWeight: 700, color: '#E0F2FE' }}>{row.academy}</td>
                     <td role="cell" data-label="Paywalled Video Libraries" style={{ padding: '10px', color: '#94A3B8' }}>{row.paidVideoSites}</td>
                     <td role="cell" data-label="Static Poker Blogs" style={{ padding: '10px', color: '#94A3B8' }}>{row.staticBlogs}</td>
                   </tr>

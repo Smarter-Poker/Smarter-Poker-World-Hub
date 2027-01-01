@@ -71,7 +71,7 @@ export default function LocationAnalytics({ entries = [], isLoading, displayEUR 
                     ...(sort === 'profit'
                       ? v.net < 0
                         ? { right: '50%', background: '#dc7882' }
-                        : { left: '50%', background: '#66c7a4' }
+                        : { left: '50%', background: '#66bdea' }
                       : {}),
                   }}
                 />

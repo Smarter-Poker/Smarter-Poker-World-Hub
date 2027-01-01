@@ -876,7 +876,7 @@ export default function StrategyTrivia({ mode }) {
                             particleCount: nextStreak >= 3 ? 32 : 16,
                             spread: 58,
                             origin: { y: 0.68 },
-                            colors: ['#4ade80', '#86daff', '#f2f7ff'],
+                            colors: ['#5b9dff', '#86daff', '#f2f7ff'],
                             disableForReducedMotion: true,
                         });
                     })

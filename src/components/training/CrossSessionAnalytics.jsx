@@ -35,7 +35,7 @@ const TIME_RANGES = [
 
 // ●● SVG Mini Line Chart ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-const MiniTrendChart = memo(({ data, color = '#22c55e', height = 60, valueKey = 'value' }) => {
+const MiniTrendChart = memo(({ data, color = '#f4f8ff', height = 60, valueKey = 'value' }) => {
     const svgW = 300, svgH = height;
     const pad = { t: 6, b: 14, l: 4, r: 4 };
     const cW = svgW - pad.l - pad.r;
@@ -84,7 +84,7 @@ const MiniTrendChart = memo(({ data, color = '#22c55e', height = 60, valueKey = 
             <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y}
                 r="3" fill={color} stroke="#0f172a" strokeWidth="1.5" />
             {/* Trend arrow */}
-            <text x={svgW - 8} y={12} fontSize='12px' fill={trending === 'up' ? '#22c55e' : trending === 'down' ? '#ef4444' : '#94a3b8'}
+            <text x={svgW - 8} y={12} fontSize='12px' fill={trending === 'up' ? '#f4f8ff' : trending === 'down' ? '#ef4444' : '#94a3b8'}
                 textAnchor="end" fontWeight="bold">
                 {trending === 'up' ? '↑' : trending === 'down' ? '↓' : '→'}
             </text>
@@ -135,7 +135,7 @@ const PositionHeatmap = memo(({ sessions, positionAccuracy }) => {
         <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
             {posData.map(p => {
                 const acc = p.accuracy;
-                const color = acc >= 0.75 ? '#22c55e' : acc >= 0.6 ? '#86daff' : acc >= 0.4 ? '#86daff' : '#ef4444';
+                const color = acc >= 0.75 ? '#f4f8ff' : acc >= 0.6 ? '#86daff' : acc >= 0.4 ? '#86daff' : '#ef4444';
                 return (
                     <div key={p.position} style={{
                         flex: 1, maxWidth: 65,
@@ -261,7 +261,7 @@ const LeakTimeline = memo(({ sessions }) => {
 
     if (leaks.length === 0) {
         return (
-            <div style={{ padding: 12, textAlign: 'center', color: '#22c55e', fontSize: 12 }}>
+            <div style={{ padding: 12, textAlign: 'center', color: '#f4f8ff', fontSize: 12 }}>
                 No Significant Leaks Detected. Keep It Up!
             </div>
         );
@@ -319,13 +319,13 @@ const MilestoneBadges = memo(({ sessions }) => {
         if (totalSessions >= 50) earned.push({ icon: '★', label: '50 Sessions', color: '#22d3ee' });
 
         // Score milestones
-        if (bestScore !== null && bestScore >= 70) earned.push({ icon: '★', label: 'Score 70+', color: '#22c55e' });
+        if (bestScore !== null && bestScore >= 70) earned.push({ icon: '★', label: 'Score 70+', color: '#f4f8ff' });
         if (bestScore !== null && bestScore >= 80) earned.push({ icon: '★', label: 'Score 80+', color: '#86daff' });
         if (bestScore !== null && bestScore >= 90) earned.push({ icon: '▲', label: 'Score 90+', color: '#ef4444' });
 
         // Hand count milestones
         if (totalHands >= 100) earned.push({ icon: '◇', label: '100 Hands', color: '#818cf8' });
-        if (totalHands >= 500) earned.push({ icon: '●', label: '500 Hands', color: '#22c55e' });
+        if (totalHands >= 500) earned.push({ icon: '●', label: '500 Hands', color: '#f4f8ff' });
         if (totalHands >= 1000) earned.push({ icon: '★', label: '1K Hands', color: '#86daff' });
 
         // Average score milestones
@@ -422,7 +422,7 @@ const RecentSessionsList = memo(({ sessions }) => {
             {recent.map((s, i) => {
                 const hasVerifiedScore = Number.isFinite(s.gtoScore);
                 const score = hasVerifiedScore ? Math.round(s.gtoScore) : null;
-                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#22c55e' : score >= 0 ? '#38bdf8' : '#ef4444';
+                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#f4f8ff' : score >= 0 ? '#38bdf8' : '#ef4444';
                 const accRaw = s.accuracy;
                 const acc = accRaw === null || accRaw === undefined
                     ? null
@@ -578,14 +578,14 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Avg Score</div>
                         <div style={{
                             fontSize: 18, fontWeight: 700,
-                            color: metrics.avgScore === null ? '#64748b' : metrics.avgScore >= 70 ? '#22c55e' : metrics.avgScore >= 55 ? '#86daff' : '#ef4444',
+                            color: metrics.avgScore === null ? '#64748b' : metrics.avgScore >= 70 ? '#f4f8ff' : metrics.avgScore >= 55 ? '#86daff' : '#ef4444',
                             fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}>
                             {metrics.avgScore === null ? '-' : metrics.avgScore.toFixed(0)}
                         </div>
                         <div style={{
                             fontSize: 12, fontWeight: 600,
-                            color: metrics.trend === null ? '#64748b' : metrics.trend >= 0 ? '#22c55e' : '#ef4444',
+                            color: metrics.trend === null ? '#64748b' : metrics.trend >= 0 ? '#f4f8ff' : '#ef4444',
                         }}>
                             {metrics.trend === null
                                 ? 'Not Enough Data'
@@ -637,10 +637,10 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
             {sessions.length > 0 && (
             <div style={{ padding: 12 }}>
                 {/* GTO Score Trend */}
-                <DashSection title="GTO Score Trend" icon="▲" color="#22c55e">
+                <DashSection title="GTO Score Trend" icon="▲" color="#f4f8ff">
                     <MiniTrendChart
                         data={filteredSessions.map(s => ({ value: s.gtoScore }))}
-                        color="#22c55e"
+                        color="#f4f8ff"
                         height={70}
                     />
                 </DashSection>

@@ -5,7 +5,7 @@
  * Each cell represents a hand (AA, AKs, AKo, etc.)
  * Colors indicate the optimal action:
  *   - Red/Pink = Raise/Bet
- *   - Green = Call/Check
+ *   - Chrome white = Call
  *   - Blue/Gray = Fold
  *   - Purple = 3-Bet
  *   - Yellow = Mixed strategy
@@ -27,7 +27,7 @@ const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 // Each bet size gets a DISTINCT color — not all red. This matches GTOW exactly.
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 const BET_SIZE_COLORS = {
-    // Small bets (16-33%) — Green spectrum
+    // Small bets (16-33%) — chrome white
     'b16': 'var(--sp-accent-green)', 'b20': 'var(--sp-accent-green)', 'b25': 'var(--sp-accent-emerald)', 'b33': 'var(--sp-accent-emerald)',
     // Medium bets (40-55%) — Teal/Cyan
     'b40': 'var(--sp-accent-cyan)', 'b45': 'var(--sp-accent-cyan)', 'b50': 'var(--sp-accent-cyan)', 'b55': 'var(--sp-accent-cyan)',
@@ -248,7 +248,8 @@ const GridCell = memo(({ hand, handType, freqs, isSelected, isHero, onClick, siz
                 border: isHero ? '2px solid #00d4ff' : isSelected ? '2px solid #00d4ff' : '1px solid rgba(255,255,255,0.08)',
                 backgroundColor: hasData ? color : '#0d0d1a',
                 opacity: hasData ? opacity : 0.2,
-                color: hasData ? '#fff' : '#444',
+                // Call and small bets are chrome white, so their letters are navy.
+                color: !hasData ? '#444' : /(green|emerald)\)$/.test(color) ? '#0a1829' : '#fff',
                 position: 'relative',
                 transition: 'all 0.15s ease',
                 transform: isHero ? 'scale(1.2)' : isSelected ? 'scale(1.15)' : 'scale(1)',

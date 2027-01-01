@@ -17,7 +17,7 @@ const STREET_CONFIG = {
 
 const CLASSIFICATION_COLORS = {
     best: '#3b82f6',
-    correct: '#22c55e',
+    correct: '#f4f8ff',
     inaccuracy: '#86daff',
     wrong: '#38bdf8',
     blunder: '#ef4444',
@@ -116,7 +116,7 @@ export default function StreetAccuracyPanel({ streetAccuracy }) {
                             <div style={styles.statsCol}>
                                 <span style={{
                                     ...styles.accuracyValue,
-                                    color: street.accuracy >= 75 ? '#22c55e' : street.accuracy >= 50 ? '#86daff' : '#ef4444',
+                                    color: street.accuracy >= 75 ? '#f4f8ff' : street.accuracy >= 50 ? '#86daff' : '#ef4444',
                                 }}>
                                     {street.accuracy}%
                                 </span>
@@ -144,7 +144,7 @@ export default function StreetAccuracyPanel({ streetAccuracy }) {
                 const strongest = sorted[sorted.length - 1];
                 return (
                     <div style={styles.insight}>
-                        <span style={{ color: '#22c55e' }}>Strongest: {strongest.config.label} ({strongest.accuracy}%)</span>
+                        <span style={{ color: '#f4f8ff' }}>Strongest: {strongest.config.label} ({strongest.accuracy}%)</span>
                         {' · '}
                         <span style={{ color: '#ef4444' }}>Focus On: {weakest.config.label} ({weakest.accuracy}%)</span>
                     </div>

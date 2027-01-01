@@ -201,7 +201,7 @@
   color: #06162a;
 }
 .art[data-asset='sports-themed'] {
-  --accent: #4dc660;
+  --accent: #f4f8ff;
 }
 .art[data-asset='blue-crystal'] {
   --accent: #42a5f5;
@@ -221,7 +221,7 @@
 }
 .art[data-asset^='jade'],
 .art[data-asset^='emerald'] {
-  --accent: #13b88b;
+  --accent: #26a9e7;
 }
 .art[data-asset^='ocean'],
 .art[data-asset^='platinum'] {

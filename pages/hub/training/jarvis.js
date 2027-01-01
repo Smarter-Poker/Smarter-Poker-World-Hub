@@ -497,7 +497,7 @@ export default function JarvisDashboard() {
               )}
               {coachAnswer && (
                 <div className={s.answerBlock} style={{ marginTop: 14 }}>
-                  <p className={s.eyebrow} style={{ color: '#22C55E', marginBottom: 6 }}>Jarvis Coaching Breakdown</p>
+                  <p className={s.eyebrow} style={{ color: '#38BDF8', marginBottom: 6 }}>Jarvis Coaching Breakdown</p>
                   <p className={s.answerText} style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
                     {coachAnswer}
                   </p>
@@ -520,7 +520,7 @@ export default function JarvisDashboard() {
             <div className={s.askBlock}>
               <div className={s.panelHead}>
                 <p className={s.eyebrow}>Priority Leak Curriculum</p>
-                <span className={s.tag} style={leakAnalysis.hasVerifiedLeak ? { color: '#5ee08a' } : undefined}>
+                <span className={s.tag} style={leakAnalysis.hasVerifiedLeak ? { color: '#6dcffe' } : undefined}>
                   {leakAnalysis.hasVerifiedLeak ? 'Verified Leak History' : 'Baseline Calibration'} · N = {topLeak.sampleSize}
                 </span>
               </div>

@@ -369,7 +369,7 @@ export default function ShareResultCardModal({
                                 padding: '10px 14px',
                                 minHeight: '44px',
                                 borderRadius: '8px',
-                                border: '1px solid #4ade80',
+                                border: '1px solid #5b9dff',
                                 background: '#050607',
                                 cursor: 'pointer',
                                 fontWeight: 700,

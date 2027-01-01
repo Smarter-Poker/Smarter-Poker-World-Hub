@@ -721,7 +721,7 @@ export default function TriviaStats() {
                                                         padding: '8px 10px',
                                                         borderRadius: 8,
                                                         background: '#050607',
-                                                        border: `1px solid ${weeklyImprovement.deltaPct >= 0 ? '#4ade80' : '#86daff'}`,
+                                                        border: `1px solid ${weeklyImprovement.deltaPct >= 0 ? '#5b9dff' : '#86daff'}`,
                                                         fontSize: '0.86rem',
                                                         color: '#f2f7ff',
                                                     }}
@@ -895,7 +895,7 @@ export default function TriviaStats() {
                                                             Copy Ledger Summary
                                                         </button>
                                                         {ledgerCopiedNote ? (
-                                                            <span role="status" style={{ fontSize: '0.82rem', color: '#4ade80' }}>
+                                                            <span role="status" style={{ fontSize: '0.82rem', color: '#5b9dff' }}>
                                                                 {ledgerCopiedNote}
                                                             </span>
                                                         ) : null}
@@ -917,7 +917,7 @@ export default function TriviaStats() {
                                                 </div>
                                                 <div className="sd-panel" style={{ padding: '10px 12px', border: '1px solid #445e77', borderRadius: 8, background: '#040d18' }}>
                                                     <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>Titles / ITM</div>
-                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#4ade80' }}>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#5b9dff' }}>
                                                         {formatTriviaDisplayNumber(nightlyCareer.titlesWon)} / {nightlyCareer.itmRatePct}%
                                                     </div>
                                                 </div>
@@ -1062,7 +1062,7 @@ export default function TriviaStats() {
                         border-radius: 999px;
                     }
                     .trivia-streak-milestone-fill[data-complete='true'] {
-                        background: #4ade80;
+                        background: #5b9dff;
                     }
                     .trivia-streak-calendar-grid {
                         display: grid;
@@ -1092,8 +1092,8 @@ export default function TriviaStats() {
                         color: #9ab0c7;
                     }
                     .trivia-streak-cell--played {
-                        border-color: #4ade80;
-                        background: rgba(74, 222, 128, 0.2);
+                        border-color: #5b9dff;
+                        background: rgba(91, 157, 255, 0.2);
                         color: #f2f7ff;
                     }
                     .trivia-streak-cell--freeze_saved {
@@ -1142,8 +1142,8 @@ export default function TriviaStats() {
                         border: 1px solid #445e77;
                     }
                     .trivia-streak-legend__swatch--played {
-                        background: #4ade80;
-                        border-color: #4ade80;
+                        background: #5b9dff;
+                        border-color: #5b9dff;
                     }
                     .trivia-streak-legend__swatch--freeze {
                         background: #86daff;

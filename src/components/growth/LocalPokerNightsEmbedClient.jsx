@@ -104,7 +104,7 @@ export default function LocalPokerNightsEmbedClient({
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Zero-Cookie Community Poker Calendar
           </div>
           <h1 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
@@ -241,7 +241,7 @@ export default function LocalPokerNightsEmbedClient({
                 minHeight: '40px',
                 padding: '0 16px',
                 borderRadius: '9px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 textDecoration: 'none',
                 fontWeight: 900,
@@ -276,9 +276,9 @@ export default function LocalPokerNightsEmbedClient({
                           padding: '2px 8px',
                           borderRadius: '999px',
                           background: isCharity
-                            ? 'rgba(16, 185, 129, 0.18)'
+                            ? 'rgba(244, 248, 255, 0.18)'
                             : 'rgba(56, 189, 248, 0.16)',
-                          color: isCharity ? '#10b981' : '#38bdf8',
+                          color: isCharity ? '#f4f8ff' : '#38bdf8',
                           fontSize: '10.5px',
                           fontWeight: 900,
                         }}
@@ -313,7 +313,7 @@ export default function LocalPokerNightsEmbedClient({
                       minHeight: '38px',
                       padding: '0 14px',
                       borderRadius: '9px',
-                      background: isCharity ? '#10b981' : '#1d4ed8',
+                      background: isCharity ? '#38bdf8' : '#1d4ed8',
                       color: isCharity ? '#060d1a' : '#f8fafc',
                       textDecoration: 'none',
                       fontWeight: 900,
@@ -397,7 +397,7 @@ export default function LocalPokerNightsEmbedClient({
           target="_blank"
           rel="noopener noreferrer"
           style={{
-            color: '#10b981',
+            color: '#38bdf8',
             fontWeight: 900,
             textDecoration: 'none',
           }}

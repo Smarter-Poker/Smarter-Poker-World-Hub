@@ -107,12 +107,12 @@ export default function OddsOracleWidget() {
                 display: 'grid', gridTemplateColumns: '60px 60px 1fr 50px', gap: 4,
                 padding: '6px 8px', borderRadius: 4, background: 'rgba(0,0,0,0.08)',
               }}>
-                <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 800 }}>{m.hero}</span>
+                <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 800 }}>{m.hero}</span>
                 <span style={{ color: '#ef4444', fontSize: 12, fontWeight: 800 }}>{m.villain}</span>
                 <span style={{ color: '#94a3b8', fontSize: 12 }}>{m.type}</span>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{
-                    color: m.equity >= 60 ? '#22c55e' : m.equity >= 50 ? '#86daff' : '#ef4444',
+                    color: m.equity >= 60 ? '#f4f8ff' : m.equity >= 50 ? '#86daff' : '#ef4444',
                     fontSize: 12, fontWeight: 800,
                   }}>{m.equity}%</span>
                 </div>
@@ -142,7 +142,7 @@ export default function OddsOracleWidget() {
                 </div>
                 <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
                   <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600 }}>TURN → RIVER (×2)</div>
-                  <div style={{ color: '#22c55e', fontSize: 20, fontWeight: 800 }}>{rule2}%</div>
+                  <div style={{ color: '#f4f8ff', fontSize: 20, fontWeight: 800 }}>{rule2}%</div>
                   <div style={{ color: '#64748b', fontSize: 12 }}>Actual: {typeof actualTurn === 'number' ? actualTurn.toFixed(1) : actualTurn}%</div>
                 </div>
               </div>
@@ -164,7 +164,7 @@ export default function OddsOracleWidget() {
                 }}>
                   <span style={{ color: '#86daff', fontSize: 12, fontWeight: 800 }}>{o.outs}</span>
                   <span style={{ color: '#3b82f6', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.flop}%</span>
-                  <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.turn}%</span>
+                  <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.turn}%</span>
                   <span style={{ color: '#64748b', fontSize: 12 }}>{o.desc}</span>
                 </div>
               ))}
@@ -183,12 +183,12 @@ export default function OddsOracleWidget() {
                 <div style={{ width: 60, height: 8, background: 'rgba(0,0,0,0.2)', borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
                   <div style={{
                     width: `${Math.min(100, p.prob)}%`, height: '100%', borderRadius: 4,
-                    background: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#38bdf8' : '#ef4444',
+                    background: p.prob > 30 ? '#f4f8ff' : p.prob > 10 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6,
                   }} />
                 </div>
                 <span style={{
-                  color: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#86daff' : '#ef4444',
+                  color: p.prob > 30 ? '#f4f8ff' : p.prob > 10 ? '#86daff' : '#ef4444',
                   fontSize: 12, fontWeight: 800, width: 40, textAlign: 'right', flexShrink: 0,
                 }}>{p.prob}%</span>
               </div>

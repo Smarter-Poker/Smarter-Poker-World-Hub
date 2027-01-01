@@ -26,7 +26,7 @@ function ProfileCompletionBar({ profile }) {
 
     if (percent >= 100) return null; // Don't show if complete
 
-    const barColor = percent >= 80 ? '#42B72A' : percent >= 50 ? '#1877F2' : '#ff6b6b';
+    const barColor = percent >= 80 ? '#1D9BF0' : percent >= 50 ? '#1877F2' : '#ff6b6b';
 
     return (
         <div style={{

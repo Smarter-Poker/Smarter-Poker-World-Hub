@@ -39,7 +39,7 @@ const StrategyCard = memo(({ numPlayers, strategy, isBaseline = false }) => {
     if (!strategy) return null;
     const betPct = (strategy.betFrequency * 100).toFixed(0);
     const checkPct = (strategy.checkFrequency * 100).toFixed(0);
-    const betColor = strategy.betFrequency >= 0.5 ? '#22c55e' : strategy.betFrequency >= 0.25 ? '#38bdf8' : '#ef4444';
+    const betColor = strategy.betFrequency >= 0.5 ? '#f4f8ff' : strategy.betFrequency >= 0.25 ? '#38bdf8' : '#ef4444';
 
     return (
         <div style={{
@@ -101,7 +101,7 @@ const StrategyCard = memo(({ numPlayers, strategy, isBaseline = false }) => {
                         </span>
                     )}
                     {strategy.adjustments.protectionMultiplier > 1.2 && (
-                        <span style={{ fontSize: 12, padding: '1px 4px', borderRadius: 2, background: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>
+                        <span style={{ fontSize: 12, padding: '1px 4px', borderRadius: 2, background: 'rgba(244,248,255,0.1)', color: '#f4f8ff' }}>
                             Protection ↑{((strategy.adjustments.protectionMultiplier - 1) * 100).toFixed(0)}%
                         </span>
                     )}
@@ -218,7 +218,7 @@ export default function MultiwayTrainer() {
                         {scenario.position}
                     </span>
                     {scenario.isPFR && (
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#22c55e', padding: '2px 6px', background: 'rgba(34,197,94,0.1)', borderRadius: 3 }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#f4f8ff', padding: '2px 6px', background: 'rgba(244,248,255,0.1)', borderRadius: 3 }}>
                             PFR
                         </span>
                     )}
@@ -274,7 +274,7 @@ export default function MultiwayTrainer() {
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 60 }}>
                         {[2, 3, 4, 5, 6].map(n => {
                             const freq = strategies[n]?.betFrequency || 0;
-                            const color = n === 2 ? '#3b82f6' : freq >= 0.5 ? '#22c55e' : freq >= 0.25 ? '#86daff' : '#ef4444';
+                            const color = n === 2 ? '#3b82f6' : freq >= 0.5 ? '#f4f8ff' : freq >= 0.25 ? '#86daff' : '#ef4444';
                             return (
                                 <div key={n} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                     <motion.div

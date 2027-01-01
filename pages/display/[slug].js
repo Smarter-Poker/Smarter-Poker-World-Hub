@@ -822,9 +822,9 @@ function ClubWallTvDisplayBoard() {
   const promoBadgeStyle = (accent) => {
     if (accent === 'emerald') {
       return {
-        background: 'rgba(16, 185, 129, 0.18)',
-        border: '1px solid rgba(52, 211, 153, 0.45)',
-        color: '#34D399',
+        background: 'rgba(244, 248, 255, 0.18)',
+        border: '1px solid rgba(245, 249, 255, 0.45)',
+        color: '#F5F9FF',
       };
     }
     if (accent === 'cyan') {
@@ -881,8 +881,8 @@ function ClubWallTvDisplayBoard() {
                   width: 14,
                   height: 14,
                   borderRadius: '50%',
-                  background: isOffline ? '#94A3B8' : '#34D399',
-                  boxShadow: isOffline ? 'none' : '0 0 12px rgba(52, 211, 153, 0.85)',
+                  background: isOffline ? '#94A3B8' : '#5CC8FB',
+                  boxShadow: isOffline ? 'none' : '0 0 12px rgba(92, 200, 251, 0.85)',
                   flexShrink: 0,
                 }}
               />
@@ -985,7 +985,7 @@ function ClubWallTvDisplayBoard() {
                       padding: '9px 14px',
                       borderRadius: 10,
                       border: borderCard,
-                      background: chimeEnabled ? '#0D9488' : bgSubcard,
+                      background: chimeEnabled ? '#0369A1' : bgSubcard,
                       color: '#FFFFFF',
                       fontSize: 13,
                       fontWeight: 700,
@@ -1047,9 +1047,9 @@ function ClubWallTvDisplayBoard() {
                     style={{
                       padding: '7px 14px',
                       borderRadius: 999,
-                      background: isOffline ? 'rgba(148, 163, 184, 0.16)' : 'rgba(16, 185, 129, 0.16)',
-                      border: isOffline ? '1px solid rgba(148, 163, 184, 0.45)' : '1px solid rgba(16, 185, 129, 0.45)',
-                      color: isOffline ? textSecondary : '#34D399',
+                      background: isOffline ? 'rgba(148, 163, 184, 0.16)' : 'rgba(244, 248, 255, 0.16)',
+                      border: isOffline ? '1px solid rgba(148, 163, 184, 0.45)' : '1px solid rgba(244, 248, 255, 0.45)',
+                      color: isOffline ? textSecondary : '#5CC8FB',
                       fontSize: 14,
                       fontWeight: 800,
                       letterSpacing: '0.03em',
@@ -1138,10 +1138,10 @@ function ClubWallTvDisplayBoard() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexShrink: 0 }}>
                 <h2 style={{ margin: 0, fontSize: isPhonePortrait ? 19 : 24, fontWeight: 900, color: textPrimary, display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Users size={22} color="#34D399" />
+                  <Users size={22} color="#5CC8FB" />
                   Live Cash Tables
                 </h2>
-                <span style={{ fontSize: isPhonePortrait ? 14 : 17, fontWeight: 800, color: '#34D399' }}>
+                <span style={{ fontSize: isPhonePortrait ? 14 : 17, fontWeight: 800, color: '#5CC8FB' }}>
                   {Number(summary.tables_running || 0)} Running · {Number(summary.open_seats || 0)} Open Seats
                 </span>
               </div>
@@ -1275,7 +1275,7 @@ function ClubWallTvDisplayBoard() {
               {tournaments.length > 0 && (
                 <div style={{ background: bgCard, border: borderCard, borderRadius: 14, padding: 20, flexShrink: 0 }}>
                   <h2 style={{ margin: '0 0 12px', fontSize: 21, fontWeight: 900, color: textPrimary, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Trophy size={20} color="#34D399" />
+                    <Trophy size={20} color="#5CC8FB" />
                     Live Tournaments
                   </h2>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1289,7 +1289,7 @@ function ClubWallTvDisplayBoard() {
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#34D399' }}>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#5CC8FB' }}>
                             {t.buyin_amount ? `$${Number(t.buyin_amount).toLocaleString()}` : 'Open'}
                           </div>
                           {Number(t.overlay_amount || 0) > 0 && (

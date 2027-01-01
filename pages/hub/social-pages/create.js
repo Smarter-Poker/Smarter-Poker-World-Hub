@@ -14,7 +14,7 @@ import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../src/lib/requestPace/pace
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', blueHover: '#166FE5', green: '#42B72A', red: '#FA383E',
+    border: '#DADDE1', blue: '#1877F2', blueHover: '#166FE5', green: '#1D9BF0', red: '#FA383E',
 };
 
 const PAGE_TYPES = [
@@ -521,7 +521,7 @@ export default function CreateSocialPage() {
                                     </p>
                                     <div style={{
                                         display: 'flex', alignItems: 'center', gap: 0,
-                                        border: `1px solid ${slugStatus === 'available' ? '#42B72A' : slugStatus === 'taken' || slugStatus === 'invalid' ? '#FA383E' : C.border}`,
+                                        border: `1px solid ${slugStatus === 'available' ? '#1D9BF0' : slugStatus === 'taken' || slugStatus === 'invalid' ? '#FA383E' : C.border}`,
                                         borderRadius: 8, overflow: 'hidden', background: C.bg,
                                         transition: 'border-color 0.2s',
                                     }}>
@@ -581,7 +581,7 @@ export default function CreateSocialPage() {
                                                 }} />
                                             )}
                                             {slugStatus === 'available' && (
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#42B72A" strokeWidth="3">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D9BF0" strokeWidth="3">
                                                     <polyline points="20 6 9 17 4 12" />
                                                 </svg>
                                             )}
@@ -599,7 +599,7 @@ export default function CreateSocialPage() {
                                         </p>
                                     )}
                                     {slugStatus === 'available' && (
-                                        <p style={{ fontSize: 11, marginTop: 4, marginBottom: 0, color: '#42B72A', fontWeight: 500 }}>
+                                        <p style={{ fontSize: 11, marginTop: 4, marginBottom: 0, color: '#1D9BF0', fontWeight: 500 }}>
                                             Available: Smarter.Poker/Hub/Social-Pages/{form.slug}
                                         </p>
                                     )}
@@ -721,7 +721,7 @@ export default function CreateSocialPage() {
                                         height: 80,
                                         background: coverPreview || form.cover_url
                                             ? `url(${coverPreview || form.cover_url}) center/cover`
-                                            : `linear-gradient(135deg, ${{ venue: C.blue, group: C.green, community: '#8b5cf6', brand: C.orange }[form.page_type] || C.blue}, #8b5cf6)`,
+                                            : `linear-gradient(135deg, ${{ venue: C.blue, group: '#475569', community: '#8b5cf6', brand: C.orange }[form.page_type] || C.blue}, #8b5cf6)`,
                                         position: 'relative',
                                     }}>
                                         <span style={{
@@ -739,7 +739,7 @@ export default function CreateSocialPage() {
                                             width: 36, height: 36, borderRadius: 8, border: `2px solid ${C.card}`,
                                             background: avatarPreview || form.avatar_url
                                                 ? `url(${avatarPreview || form.avatar_url}) center/cover`
-                                                : ({ venue: C.blue, group: C.green, community: '#8b5cf6', brand: C.orange }[form.page_type] || '#CCC'),
+                                                : ({ venue: C.blue, group: '#475569', community: '#8b5cf6', brand: C.orange }[form.page_type] || '#CCC'),
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: '#fff', fontWeight: 800, fontSize: 15,
                                         }}>

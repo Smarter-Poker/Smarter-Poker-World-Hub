@@ -54,7 +54,7 @@ const TURN_CATEGORIES = [
   {
     name: 'Straight Completes',
     example: 'Flop: T♥ 9♣ 3♦ → Turn: 8♠',
-    color: '#10b981',
+    color: '#38bdf8',
     icon: '→→',
     rangeImpact: 'Heavily favors defender. BB has many suited connectors (J7, 76, QJ) that complete straights.',
     forIP: { change: 'Negative', detail: 'Scary card. Many straight combos in defender range. Slow down with one-pair hands. Only continue with nutted hands.' },
@@ -112,14 +112,14 @@ function TurnCardImpactAnalyzer() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-          <div style={{ padding: 12, borderRadius: 8, borderLeft: '4px solid #10b981', background: cat.forIP.change === 'Positive' ? 'rgba(16,185,129,0.06)' : cat.forIP.change === 'Negative' ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: cat.forIP.change === 'Positive' ? '#10b981' : cat.forIP.change === 'Negative' ? '#ef4444' : '#86daff', marginBottom: 4 }}>
+          <div style={{ padding: 12, borderRadius: 8, borderLeft: '4px solid #38bdf8', background: cat.forIP.change === 'Positive' ? 'rgba(56,189,248,0.06)' : cat.forIP.change === 'Negative' ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: cat.forIP.change === 'Positive' ? '#38bdf8' : cat.forIP.change === 'Negative' ? '#ef4444' : '#86daff', marginBottom: 4 }}>
               For Aggressor (IP): {cat.forIP.change}
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.4 }}>{cat.forIP.detail}</div>
           </div>
-          <div style={{ padding: 12, borderRadius: 8, borderLeft: '4px solid #3b82f6', background: cat.forOOP.change === 'Positive' ? 'rgba(16,185,129,0.06)' : cat.forOOP.change === 'Negative' ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: cat.forOOP.change === 'Positive' ? '#10b981' : cat.forOOP.change === 'Negative' ? '#ef4444' : '#86daff', marginBottom: 4 }}>
+          <div style={{ padding: 12, borderRadius: 8, borderLeft: '4px solid #3b82f6', background: cat.forOOP.change === 'Positive' ? 'rgba(56,189,248,0.06)' : cat.forOOP.change === 'Negative' ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: cat.forOOP.change === 'Positive' ? '#38bdf8' : cat.forOOP.change === 'Negative' ? '#ef4444' : '#86daff', marginBottom: 4 }}>
               For Defender (OOP): {cat.forOOP.change}
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.4 }}>{cat.forOOP.detail}</div>

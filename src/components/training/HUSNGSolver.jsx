@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const STACK_DEPTHS = [
-  { bb: 25, label: '25bb', phase: 'Early', color: '#22c55e', icon: '●',
+  { bb: 25, label: '25bb', phase: 'Early', color: '#38bdf8', icon: '●',
     strategy: 'Play poker. Open normally. Don\'t shove yet.',
     openRange: '~45% from SB, ~35% from BB defense',
     notes: 'Full post-flop game applies. Position is king. Standard 2-2.5x opens.',
@@ -113,7 +113,7 @@ export default function HUSNGSolver() {
               <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700 }}>{row.hand}</span>
               {[row.sb10, row.bb10, row.sb7, row.bb7].map((v, j) => (
                 <span key={j} style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                  color: v === 'PUSH' ? '#ef4444' : v === 'CALL' ? '#22c55e' : '#64748b' }}>{v}</span>
+                  color: v === 'PUSH' ? '#ef4444' : v === 'CALL' ? '#38bdf8' : '#64748b' }}>{v}</span>
               ))}
             </div>
           ))}

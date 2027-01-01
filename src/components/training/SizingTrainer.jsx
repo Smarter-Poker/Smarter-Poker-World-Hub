@@ -13,7 +13,7 @@
 import React, { useState, useCallback } from 'react';
 
 const SIZINGS = [
-  { id: 'third', label: '33%', fraction: 0.33, color: '#22c55e' },
+  { id: 'third', label: '33%', fraction: 0.33, color: '#38bdf8' },
   { id: 'half', label: '50%', fraction: 0.50, color: '#3b82f6' },
   { id: 'twothirds', label: '67%', fraction: 0.67, color: '#86daff' },
   { id: 'pot', label: '100%', fraction: 1.00, color: '#86daff' },
@@ -262,14 +262,14 @@ export default function SizingTrainer() {
                   cursor: selectedSizing !== null ? 'default' : 'pointer',
                   background: showResult
                     ? isCorrect
-                      ? 'rgba(34,197,94,0.2)'
+                      ? 'rgba(56,189,248,0.2)'
                       : isSelected
                         ? 'rgba(239,68,68,0.2)'
                         : 'rgba(255,255,255,0.03)'
                     : 'rgba(255,255,255,0.06)',
                   border: showResult
                     ? isCorrect
-                      ? '2px solid rgba(34,197,94,0.4)'
+                      ? '2px solid rgba(56,189,248,0.4)'
                       : isSelected
                         ? '2px solid rgba(239,68,68,0.4)'
                         : '2px solid transparent'
@@ -278,7 +278,7 @@ export default function SizingTrainer() {
                 }}
               >
                 <div style={{
-                  color: showResult ? (isCorrect ? '#22c55e' : isSelected ? '#ef4444' : '#64748b') : s.color,
+                  color: showResult ? (isCorrect ? '#38bdf8' : isSelected ? '#ef4444' : '#64748b') : s.color,
                   fontSize: 18, fontWeight: 800, marginBottom: 2,
                 }}>
                   {s.label}
@@ -294,13 +294,13 @@ export default function SizingTrainer() {
       {selectedSizing !== null && (
         <div style={{
           background: selectedSizing === scenario.correctSizing
-            ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
+            ? 'rgba(56,189,248,0.08)' : 'rgba(239,68,68,0.08)',
           borderRadius: 10, padding: 16, marginBottom: 16,
-          border: `1px solid ${selectedSizing === scenario.correctSizing ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
+          border: `1px solid ${selectedSizing === scenario.correctSizing ? 'rgba(56,189,248,0.2)' : 'rgba(239,68,68,0.2)'}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <span style={{
-              color: selectedSizing === scenario.correctSizing ? '#22c55e' : '#ef4444',
+              color: selectedSizing === scenario.correctSizing ? '#38bdf8' : '#ef4444',
               fontSize: 14, fontWeight: 700,
             }}>
               {selectedSizing === scenario.correctSizing ? 'Correct!' : 'Incorrect'}

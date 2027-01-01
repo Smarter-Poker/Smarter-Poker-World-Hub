@@ -9,7 +9,7 @@ const CONCEPTS = [
   { title: 'What is Node Locking?', icon: '■', color: '#3b82f6',
     content: 'Node locking is a solver technique where you fix one player\'s strategy and let the solver find the best counter-strategy. This models how to exploit specific opponent tendencies.',
     example: 'Lock villain to "never fold river" → solver shows you should never bluff river against them.' },
-  { title: 'Lock: Villain Over-Folds', icon: '▼', color: '#22c55e',
+  { title: 'Lock: Villain Over-Folds', icon: '▼', color: '#38bdf8',
     content: 'When villain folds too much to c-bets (>55%), node lock their strategy and the solver will tell you to bluff more.',
     example: 'Villain folds 65% to flop c-bet → Lock to 65% fold → Solver says: c-bet 90%+ with any two cards.' },
   { title: 'Lock: Villain Over-Calls', icon: '▲', color: '#ef4444',

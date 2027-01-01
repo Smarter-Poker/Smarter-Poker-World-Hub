@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const LIMP_SCENARIOS = [
-  { title: 'SB Complete', verdict: 'OFTEN ✓', color: '#22c55e',
+  { title: 'SB Complete', verdict: 'OFTEN ✓', color: '#38bdf8',
     hands: ['Suited connectors (54s-98s)', 'Small pairs (22-66)', 'Suited Ax (A2s-A5s)', 'Suited broadways'],
     reason: 'Closing the action for 0.5 BB. Getting 3:1 odds. Complete wide and play post-flop.',
     tip: 'Complete ~60-70% of hands from SB in a limped pot. You get amazing odds.' },
@@ -30,7 +30,7 @@ export default function PreFlopLimpStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Pre-Flop Limp Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Limping Isn't Always Bad - Know When It's Profitable.</p>

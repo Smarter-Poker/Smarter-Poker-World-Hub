@@ -811,7 +811,7 @@ export async function sendInstantOwnerWhaleAlert(
 
       const quickContactHtml = [
         leadPhone
-          ? `<a href="sms:${escapeHtml(leadPhone)}" style="display:inline-block;padding:10px 16px;margin:0 8px 8px 0;background:#10b981;color:#04131d;font-weight:800;font-size:13px;text-decoration:none;">1-Tap SMS Lead</a>`
+          ? `<a href="sms:${escapeHtml(leadPhone)}" style="display:inline-block;padding:10px 16px;margin:0 8px 8px 0;background:#38bdf8;color:#04131d;font-weight:800;font-size:13px;text-decoration:none;">1-Tap SMS Lead</a>`
           : '',
         leadEmail
           ? `<a href="mailto:${escapeHtml(leadEmail)}?subject=${encodeURIComponent(`Your Smarter.Poker ${cfg.label} Setup`)}" style="display:inline-block;padding:10px 16px;margin:0 8px 8px 0;background:#1d4ed8;color:#f8fafc;font-weight:800;font-size:13px;text-decoration:none;">1-Tap Email Lead</a>`
@@ -854,7 +854,7 @@ export async function sendInstantOwnerWhaleAlert(
         `<div style="margin:0 0 18px;">${quickContactHtml}</div>`,
         '<div style="background:#081121;border:1px solid #1e293b;padding:12px 14px;margin:0 0 18px;">',
         '<div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:8px;">1-Tap Mobile Triage Actions</div>',
-        `<a href="${escapeHtml(triageUrls.contactedUrl)}" style="color:#34d399;margin-right:12px;font-size:13px;font-weight:700;">Mark Contacted</a>`,
+        `<a href="${escapeHtml(triageUrls.contactedUrl)}" style="color:#5cc8fb;margin-right:12px;font-size:13px;font-weight:700;">Mark Contacted</a>`,
         `<a href="${escapeHtml(triageUrls.vipStarredUrl)}" style="color:#38bdf8;margin-right:12px;font-size:13px;font-weight:700;">Star VIP</a>`,
         `<a href="${escapeHtml(triageUrls.snooze7dUrl)}" style="color:#cbd5e1;margin-right:12px;font-size:13px;">Snooze 7d</a>`,
         `<a href="${escapeHtml(triageUrls.suppressUrl)}" style="color:#f87171;font-size:13px;">Suppress</a>`,
@@ -3021,7 +3021,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
         `<div style="font-size:14px;font-weight:800;color:#f8fafc;">${escapeHtml(label)} (Score ${Number(c.whale_score || 68)} | ${escapeHtml(c.vertical)})</div>`,
         `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 8px;">${escapeHtml([c.email, c.phone_e164, c.city, c.state].filter(Boolean).join(' | '))}</div>`,
         `<a href="${escapeHtml(leadCrmUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Lead</a>`,
-        `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+        `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
         `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
         `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
         `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
@@ -3029,7 +3029,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       ].join('');
     };
 
-    const inboundRowsHtml = emailedInbound.map((entry) => renderDigestCapturedCard(entry, '#10b981')).join('');
+    const inboundRowsHtml = emailedInbound.map((entry) => renderDigestCapturedCard(entry, '#38bdf8')).join('');
     const scrapedRowsHtml = emailedScraped.map((entry) => renderDigestCapturedCard(entry, '#1e3a5f')).join('');
 
     const socialRowsHtml = emailedSocial
@@ -3041,7 +3041,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
           `<div style="font-size:14px;font-weight:800;color:#f8fafc;">@${escapeHtml(s.author_handle)} on ${escapeHtml(s.platform)} (Score ${Number(s.whale_score || 60)})</div>`,
           `<div style="font-size:12px;color:#94a3b8;margin:6px 0;"><strong>Disclosure Draft:</strong> ${escapeHtml(draft)}</div>`,
           `<a href="${escapeHtml(s.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:12px;">Open Thread</a>`,
-          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
           `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
           `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
           `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
@@ -3065,7 +3065,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(slotTitlePrefix.toUpperCase())} (8 AM / 12 PM / 5 PM CT)</div>`,
       `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${newInboundCount} Inbound Funnel Leads &amp; ${newScrapedContactsCount} Scraped Venue Contacts</h1>`,
       scorecardHtml,
-      `<h2 style="font-size:15px;color:#34d399;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
+      `<h2 style="font-size:15px;color:#5cc8fb;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Scraped Venue Contacts (${newScrapedContactsCount})</h2>${scrapedRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new background scraped venue contacts in this window.</p>'}`,
       socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads (${trueUndigestedSocialCount})</h2>${socialRowsHtml}` : '',
       `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
@@ -4774,7 +4774,7 @@ export async function runMorningLeadOutreachPlaybook(
           .slice(0, 6)
           .map(
             (b) =>
-              `<div style="background:#081121;border:1px solid #1e293b;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#cbd5e1;"><div style="font-weight:800;color:#f8fafc;">[${escapeHtml(b.kind === 'series' ? '30-90d Series' : 'Unclaimed Room')}] ${escapeHtml(b.name)} (${escapeHtml([b.city, b.state].filter(Boolean).join(', ') || 'US')})</div><div style="margin:4px 0;">${escapeHtml(b.outreachPitch)}</div><a href="${escapeHtml(b.fullClaimUrl)}" style="color:#34d399;font-weight:700;">Open Pre-Filled Claim Link</a></div>`
+              `<div style="background:#081121;border:1px solid #1e293b;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#cbd5e1;"><div style="font-weight:800;color:#f8fafc;">[${escapeHtml(b.kind === 'series' ? '30-90d Series' : 'Unclaimed Room')}] ${escapeHtml(b.name)} (${escapeHtml([b.city, b.state].filter(Boolean).join(', ') || 'US')})</div><div style="margin:4px 0;">${escapeHtml(b.outreachPitch)}</div><a href="${escapeHtml(b.fullClaimUrl)}" style="color:#5cc8fb;font-weight:700;">Open Pre-Filled Claim Link</a></div>`
           )
           .join('')
       : '<div style="font-size:12px;color:#94a3b8;">No First-Party B2B Venue Or Series Opportunities Found.</div>';
@@ -4819,7 +4819,7 @@ export async function runMorningLeadOutreachPlaybook(
           matchBadge
         )}) <a href="${escapeHtml(
           rfpCrmUrl
-        )}" style="color:#34d399;font-weight:700;margin-left:8px;">Open RFP</a></div>`;
+        )}" style="color:#5cc8fb;font-weight:700;margin-left:8px;">Open RFP</a></div>`;
       }),
       '</div>',
     ].join('');
@@ -4839,7 +4839,7 @@ export async function runMorningLeadOutreachPlaybook(
               `<div style="font-size:14px;font-weight:800;color:#f8fafc;">#${idx + 1} ${escapeHtml(name)} (Score ${Number(w.whale_score || 70)} | ${escapeHtml(w.vertical)})</div>`,
               `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 8px;">${escapeHtml([w.email, w.phone_e164, w.city, w.state].filter(Boolean).join(' | '))}</div>`,
               `<a href="${escapeHtml(leadCrmUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Lead</a>`,
-              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
               `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
               `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
               `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
@@ -4857,7 +4857,7 @@ export async function runMorningLeadOutreachPlaybook(
             const uRank = socialUrgencyRank(d, raw);
             const urgencyBadgeHtml =
               uRank === 2
-                ? '<span style="display:inline-block;padding:2px 8px;margin-right:8px;background:#10b981;color:#060d1a;font-size:11px;font-weight:900;">[URGENT-TONIGHT]</span>'
+                ? '<span style="display:inline-block;padding:2px 8px;margin-right:8px;background:#38bdf8;color:#060d1a;font-size:11px;font-weight:900;">[URGENT-TONIGHT]</span>'
                 : uRank === 1
                   ? '<span style="display:inline-block;padding:2px 8px;margin-right:8px;background:#1d4ed8;color:#f8fafc;font-size:11px;font-weight:800;">[THIS-WEEKEND]</span>'
                   : '';
@@ -4866,7 +4866,7 @@ export async function runMorningLeadOutreachPlaybook(
               `<div style="font-size:13px;font-weight:800;color:#f8fafc;">${urgencyBadgeHtml}@${escapeHtml(d.author_handle)} (${escapeHtml(d.platform)} | Score ${Number(d.whale_score || 60)})</div>`,
               `<div style="font-size:12px;color:#cbd5e1;margin:6px 0;">${escapeHtml(draft)}</div>`,
               `<a href="${escapeHtml(d.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Thread</a>`,
-              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;margin-right:10px;">Mark Contacted</a>`,
+              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;margin-right:10px;">Mark Contacted</a>`,
               `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
               '</div>',
             ].join('');
@@ -4895,7 +4895,7 @@ export async function runMorningLeadOutreachPlaybook(
               postHref
                 ? `<a href="${escapeHtml(postHref)}" style="color:#38bdf8;font-weight:700;margin-left:8px;">Open Thread</a>`
                 : '',
-              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-weight:700;margin-left:8px;">Mark Contacted</a>`,
+              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-weight:700;margin-left:8px;">Mark Contacted</a>`,
               '</div>',
             ].join('');
           }),
@@ -5187,7 +5187,7 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
       `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(eventTitle)} (${escapeHtml(targetCode)})</h1>`,
       `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(playerName)}, your confirmed seat for ${escapeHtml(String(row.event_date || 'tomorrow'))} is coming up. Confirm in one tap below, or release your seat so the next waitlisted player can step in.</p>`,
       '<div style="margin:0 0 20px;">',
-      `<a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Confirm My Seat</a>`,
+      `<a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Confirm My Seat</a>`,
       `<a href="${escapeHtml(declineUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#081121;border:1px solid #38bdf8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Release Seat To Waitlist</a>`,
       '</div>',
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
@@ -5360,11 +5360,11 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
       `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(eventTitle)} (${escapeHtml(code)})</h1>`,
       `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(hostName)}, share last night's public recap and podium card with your group chat, check updated season standings, or advance next week's game and blast roll-call in one tap.</p>`,
       '<div style="margin:0 0 18px;">',
-      `<a href="${escapeHtml(oneTapRolloverUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Schedule Next Week&#39;s Game &amp; Blast Roll-Call</a>`,
+      `<a href="${escapeHtml(oneTapRolloverUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Schedule Next Week&#39;s Game &amp; Blast Roll-Call</a>`,
       `<a href="${escapeHtml(publicRecapUrl)}" style="display:inline-block;padding:12px 18px;margin:0 0 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Public Night Recap</a>`,
       '</div>',
       '<div style="background:#081121;border:1px solid #1e3a5f;padding:16px;margin-bottom:18px;">',
-      `<p style="margin:0 0 12px;font-size:14px;"><strong>1. Schedule Next Week&#39;s Game &amp; Blast Roll-Call:</strong><br><a href="${escapeHtml(oneTapRolloverUrl)}" style="color:#34d399;font-weight:700;">${escapeHtml(oneTapRolloverUrl)}</a></p>`,
+      `<p style="margin:0 0 12px;font-size:14px;"><strong>1. Schedule Next Week&#39;s Game &amp; Blast Roll-Call:</strong><br><a href="${escapeHtml(oneTapRolloverUrl)}" style="color:#5cc8fb;font-weight:700;">${escapeHtml(oneTapRolloverUrl)}</a></p>`,
       `<p style="margin:0 0 12px;font-size:14px;"><strong>2. Public Game Night Recap Page:</strong><br><a href="${escapeHtml(publicRecapUrl)}" style="color:#38bdf8;">${escapeHtml(publicRecapUrl)}</a></p>`,
       `<p style="margin:0 0 12px;font-size:14px;"><strong>3. Season Points Leaderboard:</strong><br><a href="${escapeHtml(leagueUrl)}" style="color:#38bdf8;">${escapeHtml(leagueUrl)}</a></p>`,
       `<p style="margin:0 0 12px;font-size:14px;"><strong>4. Shareable Podium Brag Card:</strong><br><a href="${escapeHtml(podiumCardUrl)}" style="color:#38bdf8;">${escapeHtml(podiumCardUrl)}</a></p>`,
@@ -5556,7 +5556,7 @@ async function sendGuestRecapMessage(supabase, guest, { fetchImpl = globalThis.f
     `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(playerName)}, thanks for checking in at table ${escapeHtml(parentCode)}. View updated league standings and claim your free Smarter.Poker player profile to track lifetime tournament results, bounties, and bankroll sessions.</p>`,
     '<div style="margin:0 0 20px;">',
     `<a href="${escapeHtml(leagueUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:800;font-size:14px;text-decoration:none;">View League Standings</a>`,
-    `<a href="${escapeHtml(signupUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Claim Lifetime Player Stats</a>`,
+    `<a href="${escapeHtml(signupUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Claim Lifetime Player Stats</a>`,
     '</div>',
     '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
     `You are receiving this post-game receipt because you checked in at table ${escapeHtml(parentCode)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
@@ -5641,7 +5641,7 @@ async function sendStep1AbandonedRecoveryNudge(
       `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Finish Step 2 For Table ${escapeHtml(code)}</h1>`,
       `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(name)}, your Step-1 ${escapeHtml(cfg.label)} preset (${escapeHtml(code)}) is saved and waiting. Add your game date and seat cap in 30 seconds to activate your printable QR table-tent and automated 24-hour player roll-calls.</p>`,
       '<div style="margin:0 0 20px;">',
-      `<a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 18px;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Resume My ${escapeHtml(cfg.label)} Setup</a>`,
+      `<a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 18px;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Resume My ${escapeHtml(cfg.label)} Setup</a>`,
       '</div>',
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
       `One-time recovery reminder for saved table ${escapeHtml(code)}. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
@@ -5850,7 +5850,7 @@ export async function notifyTableRainoutRescuePlayers(
         '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">LIVE RAINOUT RESCUE ALERT</div>',
         `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(cleanTitle)} Is Moving Online</h1>`,
         `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(playerName)}, your host just opened a private Club Arena online rescue table for tonight&#39;s game (${escapeHtml(cleanCode)}). Tap below to take your seat immediately.</p>`,
-        `<div style="margin:0 0 20px;"><a href="${escapeHtml(clubArenaRescueUrl)}" style="display:inline-block;padding:12px 18px;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Join Private Online Rescue Table</a></div>`,
+        `<div style="margin:0 0 20px;"><a href="${escapeHtml(clubArenaRescueUrl)}" style="display:inline-block;padding:12px 18px;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Join Private Online Rescue Table</a></div>`,
         '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
         `Sent to confirmed players at table ${escapeHtml(cleanCode)}. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
         '</p>',
@@ -7188,9 +7188,9 @@ export async function notifyOwnerOnInboundGrowthReply(
           `<p style="font-size:13px;color:#94a3b8;margin:0 0 12px;">From: ${escapeHtml(String(replyEntry?.from || projected.email || ''))} | Intent: <strong>${escapeHtml(intentBadge)}</strong>${referredEmail ? ` | Referred Contact: <strong>${escapeHtml(referredEmail)}</strong>` : ''} | Subject: ${escapeHtml(subjectLine)}</p>`,
           `<div style="background:#081121;border:1px solid #1e3a5f;padding:14px;font-size:14px;line-height:1.6;color:#e2e8f0;margin-bottom:14px;">${escapeHtml(snippet || '(No snippet)')}</div>`,
           smartReplyDraft
-            ? `<div style="background:#081121;border:1px solid #10b981;padding:12px 14px;font-size:13px;line-height:1.55;color:#cbd5e1;margin-bottom:16px;"><div style="font-size:11px;font-weight:800;color:#34d399;text-transform:uppercase;margin-bottom:6px;">Suggested 1-Click Smart Reply Draft</div><div style="white-space:pre-line;">${escapeHtml(smartReplyDraft)}</div></div>`
+            ? `<div style="background:#081121;border:1px solid #38bdf8;padding:12px 14px;font-size:13px;line-height:1.55;color:#cbd5e1;margin-bottom:16px;"><div style="font-size:11px;font-weight:800;color:#5cc8fb;text-transform:uppercase;margin-bottom:6px;">Suggested 1-Click Smart Reply Draft</div><div style="white-space:pre-line;">${escapeHtml(smartReplyDraft)}</div></div>`
             : '',
-          `<a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#10b981;color:#04131d;font-weight:800;font-size:13px;text-decoration:none;">Open Conversation In Growth CRM</a>`,
+          `<a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#38bdf8;color:#04131d;font-weight:800;font-size:13px;text-decoration:none;">Open Conversation In Growth CRM</a>`,
           `<p style="font-size:12px;color:#94a3b8;border-top:1px solid #1e293b;padding-top:12px;margin:18px 0 0;">${escapeHtml(FOOTER_POSTAL_LINE)}</p>`,
           '</div>',
         ].join(''),
@@ -7280,7 +7280,7 @@ async function sendPreAnniversaryCloneDripMessage(
     '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">45-DAY ANNUAL EVENT CLONE KICKOFF</div>',
     `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Ready For Your ${escapeHtml(annivYear)} ${escapeHtml(orgTitle)}?</h1>`,
     `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(hostName)}, your annual event anniversary is 45 days away. Clone last year&#39;s table settings, blind structure, sponsor tiers, and QR check-in kit into a fresh ${escapeHtml(annivYear)} event in one click.</p>`,
-    `<div style="margin:0 0 20px;"><a href="${escapeHtml(cloneUrl)}" style="display:inline-block;padding:12px 18px;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">1-Click Clone Last Year&#39;s Event</a></div>`,
+    `<div style="margin:0 0 20px;"><a href="${escapeHtml(cloneUrl)}" style="display:inline-block;padding:12px 18px;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">1-Click Clone Last Year&#39;s Event</a></div>`,
     '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
     `Sent because you hosted table ${escapeHtml(code)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
     '</p>',
@@ -7360,7 +7360,7 @@ async function sendDormantHostReactivationMessage(
     `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Spin Up Your Next ${escapeHtml(eventLabel)} (${escapeHtml(code)})</h1>`,
     `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(hostName)}, your saved blind structure, player roster, and Smart TV clock for table ${escapeHtml(code)} are ready whenever your next game runs. Tap below to roll over your next game date in one click or open your live TV blind timer.</p>`,
     '<div style="margin:0 0 20px;">',
-    `<a href="${escapeHtml(rolloverUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">1-Tap Schedule Next Game</a>`,
+    `<a href="${escapeHtml(rolloverUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#38bdf8;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">1-Tap Schedule Next Game</a>`,
     `<a href="${escapeHtml(tvClockUrl)}" style="display:inline-block;padding:12px 18px;margin:0 0 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Smart TV Clock (${escapeHtml(code)})</a>`,
     '</div>',
     '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
@@ -11153,7 +11153,7 @@ export function buildCommanderOwnerProposalEmail({
     `<p style="margin:0 0 14px;">Here is the 1-page Club Commander room proposal and software savings model prepared for <strong>${escapeHtml(org)}</strong>${locLabel ? ` (${escapeHtml(locLabel)})` : ''}${escapeHtml(preparedByClause)}.</p>`,
     '<div style="background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;margin:0 0 16px;">',
     `<div style="font-size:13px;font-weight:700;color:#1e40af;text-transform:uppercase;letter-spacing:0.5px;">Modeled Annual Software Savings (${tables} Poker Table${tables === 1 ? '' : 's'})</div>`,
-    `<div style="font-size:22px;font-weight:800;color:#047857;margin:4px 0;">${escapeHtml(savingsText)} in legacy per-table software savings</div>`,
+    `<div style="font-size:22px;font-weight:800;color:#0369a1;margin:4px 0;">${escapeHtml(savingsText)} in legacy per-table software savings</div>`,
     '<div style="font-size:13px;color:#475569;">Flat-rate Club Commander licensing replaces per-table monthly fees while adding live mobile waitlists, Lobby TV blind clocks, and cashier cage tools.</div>',
     '</div>',
     '<p style="margin:0 0 10px;"><strong>1. 24/7 Live Club JAQK Floor (Zero Login, Staff PIN 1234):</strong><br>',
@@ -14043,7 +14043,7 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
         `<div style="font-size:14px;font-weight:800;color:#f8fafc;">${escapeHtml(label)} (Score ${Number(c.whale_score || 68)} | ${escapeHtml(c.vertical)})</div>`,
         `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 8px;">${escapeHtml([c.email, c.phone_e164, c.city, c.state].filter(Boolean).join(' | '))}</div>`,
         `<a href="${escapeHtml(leadCrmUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Lead</a>`,
-        `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+        `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
         `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
         `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
         `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
@@ -14052,7 +14052,7 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
     };
 
     const inboundRowsHtml = emailedInbound
-      .map((item) => renderCapturedDigestRow(item, '#10b981'))
+      .map((item) => renderCapturedDigestRow(item, '#38bdf8'))
       .join('');
     const scrapedRowsHtml = emailedScraped
       .map((item) => renderCapturedDigestRow(item, '#1e3a5f'))
@@ -14067,7 +14067,7 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
           `<div style="font-size:14px;font-weight:800;color:#f8fafc;">@${escapeHtml(s.author_handle)} on ${escapeHtml(s.platform)} (Score ${Number(s.whale_score || 60)})</div>`,
           `<div style="font-size:12px;color:#94a3b8;margin:6px 0;"><strong>Disclosure Draft:</strong> ${escapeHtml(draft)}</div>`,
           `<a href="${escapeHtml(s.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:12px;">Open Thread</a>`,
-          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#5cc8fb;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
           `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
           `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
           `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
@@ -14090,7 +14090,7 @@ export async function maybeTriggerScheduledOwnerDigestFromEvents(
       `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(slotTitlePrefix.toUpperCase())} (8 AM / 12 PM / 5 PM CT)</div>`,
       `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${newInboundCount} Inbound Funnel Leads &amp; ${newScrapedContactsCount} Scraped Venue Contacts</h1>`,
       scorecardHtml,
-      `<h2 style="font-size:15px;color:#34d399;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
+      `<h2 style="font-size:15px;color:#5cc8fb;margin:16px 0 8px;">Inbound Funnel Leads (${newInboundCount})</h2>${inboundRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new human inbound funnel leads in this window.</p>'}`,
       `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Scraped Venue Contacts (${newScrapedContactsCount})</h2>${scrapedRowsHtml || '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px;">Zero new background scraped venue contacts in this window.</p>'}`,
       socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads (${trueSocialCount})</h2>${socialRowsHtml}` : '',
       `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
@@ -14654,7 +14654,7 @@ export async function dispatchUpcomingSetupCallReminders(
         to: String(row.email).trim().toLowerCase(),
         subject: `Reminder: Your 10-Minute Club Commander Setup Call For ${cleanOrg}`,
         text: `Friendly Reminder: Your Requested 10-Minute Club Commander Setup Call For ${cleanOrg} (${slotLabel}) Is Coming Up In About 2 Hours.\n\nPreview Live 24/7 Sample Floor Before We Speak: https://smarter.poker/commander/demo\n\nUnsubscribe: ${unsubUrl}\n${FOOTER_POSTAL_LINE}`,
-        html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#38bdf8;">Upcoming 10-Minute Setup Call Reminder</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Requested Window: <strong>${safeSlotHtml}</strong> (Starting Soon)</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#34d399;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;"><a href="${escapeHtml(unsubUrl)}" style="color:#94a3b8;">Unsubscribe</a> | ${escapeHtml(FOOTER_POSTAL_LINE)}</p></div>`,
+        html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#38bdf8;">Upcoming 10-Minute Setup Call Reminder</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Requested Window: <strong>${safeSlotHtml}</strong> (Starting Soon)</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#5cc8fb;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;"><a href="${escapeHtml(unsubUrl)}" style="color:#94a3b8;">Unsubscribe</a> | ${escapeHtml(FOOTER_POSTAL_LINE)}</p></div>`,
         headers: {
           'List-Unsubscribe': `<${unsubUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -15401,7 +15401,7 @@ export async function dispatchSetupCallBookingReceipt({
       to: cleanTo,
       subject: `We Have Your Club Commander Setup Call Request For ${cleanOrg}`,
       text: `We Have Your Request For A 10-Minute Club Commander Setup Call For ${cleanOrg}.\nTime You Asked For: ${cleanSlot}.\nWe Will Contact You To Confirm It.\n\nExplore Live Club JAQK Floor Preview Anytime: https://smarter.poker/commander/demo\n\n${FOOTER_POSTAL_LINE}`,
-      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#34d399;">We Have Your Setup Call Request</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Time You Asked For: <strong>${safeSlotHtml}</strong><br/>We Will Contact You To Confirm It.</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
+      html: `<div style="background:#060d1a;color:#f8fafc;padding:24px;font-family:sans-serif;border:1px solid #1d4ed8;"><h2 style="margin:0 0 10px;color:#5cc8fb;">We Have Your Setup Call Request</h2><p style="margin:0 0 12px;color:#cbd5e1;">Room: <strong>${safeOrgHtml}</strong><br/>Time You Asked For: <strong>${safeSlotHtml}</strong><br/>We Will Contact You To Confirm It.</p><p style="margin:0 0 14px;"><a href="https://smarter.poker/commander/demo" style="color:#38bdf8;font-weight:700;">Open 24/7 Live Sample Floor Preview</a></p><p style="font-size:12px;color:#94a3b8;margin:0;">${safePostalHtml}</p></div>`,
       idempotencyKey,
       fetchImpl,
     });

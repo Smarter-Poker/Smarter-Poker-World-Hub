@@ -6,16 +6,16 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const OVERBET_SPOTS = [
-  { scenario: 'Nut flush on 3-flush river', sizing: '150% pot', type: 'VALUE', color: '#22c55e',
+  { scenario: 'Nut flush on 3-flush river', sizing: '150% pot', type: 'VALUE', color: '#38bdf8',
     reason: 'You have the nuts, villain\'s range is capped (no flush). They call with two pair, sets, straights.',
     key: 'Villain can\'t have the nuts → overbet for maximum value extraction.' },
-  { scenario: 'Full house vs missed draws', sizing: '125% pot', type: 'VALUE', color: '#22c55e',
+  { scenario: 'Full house vs missed draws', sizing: '125% pot', type: 'VALUE', color: '#38bdf8',
     reason: 'Board has completed draws but you have a boat. Villain may bluff-catch with flushes/straights.',
     key: 'When you unblock their calling range and have the nuts, size up.' },
   { scenario: 'Busted draw as bluff', sizing: '150-200% pot', type: 'BLUFF', color: '#ef4444',
     reason: 'Your draw missed but the board is scary. Overbet to tell a story of the nuts.',
     key: 'Only works if the board supports your nut story (flush/straight completing).' },
-  { scenario: 'Turned nut straight, brick river', sizing: '125% pot', type: 'VALUE', color: '#22c55e',
+  { scenario: 'Turned nut straight, brick river', sizing: '125% pot', type: 'VALUE', color: '#38bdf8',
     reason: 'You have the nuts and villain has been calling. Overbet to extract from two pair and sets.',
     key: 'Brick rivers are great for overbets - nothing changed, so villain\'s range is defined.' },
   { scenario: 'Top pair on dry board', sizing: 'DON\'T OVERBET', type: 'AVOID', color: '#64748b',
@@ -26,7 +26,7 @@ const OVERBET_SPOTS = [
 export default function RiverOverbetGuide() {
   const [spotIdx, setSpotIdx] = useState(0);
   const spot = OVERBET_SPOTS[spotIdx];
-  const typeColor = spot.type === 'VALUE' ? '#22c55e' : spot.type === 'BLUFF' ? '#ef4444' : '#64748b';
+  const typeColor = spot.type === 'VALUE' ? '#38bdf8' : spot.type === 'BLUFF' ? '#ef4444' : '#64748b';
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>

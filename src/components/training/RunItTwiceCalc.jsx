@@ -10,7 +10,7 @@ const RIT_SCENARIOS = [
     explain: 'With 35% equity, you win 35% of both runs on average. RIT doesn\'t change EV, only variance.',
     varianceReduction: '~50% less variance. You\'ll win one run and lose the other more often.',
     shouldRun: 'Yes - you\'re the underdog. RIT protects your stack when you miss.' },
-  { spot: 'Set vs Overpair', equity: 82, potSize: 350, color: '#22c55e',
+  { spot: 'Set vs Overpair', equity: 82, potSize: 350, color: '#f4f8ff',
     explain: 'Massive favorite. You\'ll win both runs most of the time, but occasionally split.',
     varianceReduction: '~50% less variance. Fewer cooler moments where you lose an 82% spot.',
     shouldRun: 'Optional - you\'re a big favorite. RIT slightly reduces your upside but protects downside.' },
@@ -61,9 +61,9 @@ export default function RunItTwiceCalc() {
             <div style={{ fontSize: 12, color: '#64748b' }}>Equity</div>
             <div style={{ fontSize: 18, fontWeight: 800, color: '#3b82f6' }}>{scen.equity}%</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(244,248,255,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Pot Size</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#22c55e' }}>${scen.potSize}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#f4f8ff' }}>${scen.potSize}</div>
           </div>
           <div style={{ background: 'rgba(56, 189, 248,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Your EV</div>

@@ -22,7 +22,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
     // 3 - 8% = Marginal (Yellow)
     // 8 - 15% = Leak (Orange)
     // > 15% = Major Leak (Red)
-    let color = '#22c55e'; // Green
+    let color = '#38bdf8'; // Blue
     if (absDelta >= 15) color = '#ef4444'; // Red
     else if (absDelta >= 8) color = '#86daff'; // Orange
     else if (absDelta >= 3) color = '#86daff'; // Yellow

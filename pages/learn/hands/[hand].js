@@ -357,7 +357,7 @@ export default function StartingHandDetailPage({ hand }) {
                 padding: '8px 14px',
                 borderRadius: 0,
                 border: '1px solid #38bdf8',
-                background: copiedHandCard === 'shareable-og' ? '#047857' : '#1d4ed8',
+                background: copiedHandCard === 'shareable-og' ? '#0369a1' : '#1d4ed8',
                 color: '#f2f7ff',
                 fontSize: 12.5,
                 fontWeight: 800,
@@ -384,7 +384,7 @@ export default function StartingHandDetailPage({ hand }) {
               const isSelected = seat.id === activeSeatProfile.id;
               const badgeColor =
                 seat.tone === 'pure'
-                  ? '#34d399'
+                  ? '#f4f8ff'
                   : seat.tone === 'mixed'
                     ? '#38bdf8'
                     : '#94a3b8';
@@ -597,7 +597,7 @@ export default function StartingHandDetailPage({ hand }) {
                   padding: '8px 14px',
                   fontSize: 12.5,
                   fontWeight: 700,
-                  background: copiedHandCard === 'discord' ? '#047857' : '#0284c7',
+                  background: copiedHandCard === 'discord' ? '#0369a1' : '#0284c7',
                   color: '#f2f7ff',
                   border: '1px solid #2b4663',
                   borderRadius: 0,
@@ -616,7 +616,7 @@ export default function StartingHandDetailPage({ hand }) {
                   padding: '8px 14px',
                   fontSize: 12.5,
                   fontWeight: 700,
-                  background: copiedHandCard === 'reddit' ? '#047857' : '#071321',
+                  background: copiedHandCard === 'reddit' ? '#0369a1' : '#071321',
                   color: copiedHandCard === 'reddit' ? '#f2f7ff' : '#86daff',
                   border: '1px solid #2b4663',
                   borderRadius: 0,
@@ -709,7 +709,7 @@ export default function StartingHandDetailPage({ hand }) {
                       m.villain
                     )}
                   </td>
-                  <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{m.heroEquity}</td>
+                  <td style={{ padding: '10px 14px', color: '#5cc8fb', fontWeight: 700 }}>{m.heroEquity}</td>
                   <td style={{ padding: '10px 14px', color: '#bdd0e2' }}>{m.villainEquity}</td>
                   <td style={{ padding: '10px 14px', color: '#bdd0e2' }}>{m.tie}</td>
                   <td style={{ padding: '10px 14px' }}>
@@ -749,7 +749,7 @@ export default function StartingHandDetailPage({ hand }) {
                   gap: 4,
                 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#34d399' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#5cc8fb' }}>
                   {m.handA} ({m.handAEquity.toFixed(1)}%) Vs {m.handB} ({m.handBEquity.toFixed(1)}%)
                 </span>
                 <span style={{ fontSize: 14, fontWeight: 700, color: '#86daff' }}>
@@ -825,14 +825,14 @@ export default function StartingHandDetailPage({ hand }) {
                 padding: 16,
                 background: '#071321',
                 borderRadius: 0,
-                border: `1px solid ${spotResult.isCorrect ? 'rgba(52, 211, 153, 0.45)' : 'rgba(248, 113, 113, 0.45)'}`,
+                border: `1px solid ${spotResult.isCorrect ? 'rgba(92, 200, 251, 0.45)' : 'rgba(248, 113, 113, 0.45)'}`,
               }}
             >
               <div
                 style={{
                   fontSize: 14,
                   fontWeight: 800,
-                  color: spotResult.isCorrect ? '#34d399' : '#f87171',
+                  color: spotResult.isCorrect ? '#5cc8fb' : '#f87171',
                   marginBottom: 6,
                 }}
               >

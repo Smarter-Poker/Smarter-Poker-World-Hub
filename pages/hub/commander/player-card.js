@@ -484,7 +484,7 @@ export default function PlayerCard() {
     { label: 'Join Waitlist', icon: Users, href: '/hub/commander/venues', color: '#0C55C0' },
     { label: 'My Rewards', icon: Gift, href: '/hub/commander/rewards', color: '#3B82F6' },
     { label: 'Tournaments', icon: Trophy, href: '/hub/commander/tournaments', color: '#2563EB' },
-    { label: 'Session History', icon: Clock, href: '/hub/commander/history', color: '#10B981' },
+    { label: 'Session History', icon: Clock, href: '/hub/commander/history', color: '#9EE3FF' },
     ...(recentVenueId
       ? [{ label: 'Rate Table', icon: Star, href: `/hub/commander/rate-table?${rateTableParams.toString()}`, color: '#EF4444' }]
       : []),
@@ -788,7 +788,7 @@ export default function PlayerCard() {
                 {walletProbe.liveUpdatesSupported && (
                   <span
                     data-testid="wallet-live-updates-pill"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-bold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#9EE3FF]/15 border border-[#9EE3FF]/50 text-[#9EE3FF] text-[11px] font-bold"
                   >
                     <CheckCircle size={12} aria-hidden="true" />
                     <span>{locale === 'en' ? 'PassKit APNs Auto-Update Active' : t('wallet_live_push_ready')}</span>
@@ -849,19 +849,19 @@ export default function PlayerCard() {
                 style={{
                   background:
                     walletBanner.kind === 'success'
-                      ? 'rgba(16, 185, 129, 0.12)'
+                      ? 'rgba(158, 227, 255, 0.12)'
                       : walletBanner.kind === 'info'
                         ? 'rgba(12, 85, 192, 0.18)'
                         : 'rgba(239, 68, 68, 0.12)',
                   border:
                     walletBanner.kind === 'success'
-                      ? '1px solid rgba(16, 185, 129, 0.4)'
+                      ? '1px solid rgba(158, 227, 255, 0.4)'
                       : walletBanner.kind === 'info'
                         ? '1px solid rgba(59, 130, 246, 0.45)'
                         : '1px solid rgba(239, 68, 68, 0.4)',
                   color:
                     walletBanner.kind === 'success'
-                      ? '#10B981'
+                      ? '#9EE3FF'
                       : walletBanner.kind === 'info'
                         ? '#BDD0E2'
                         : '#EF4444',

@@ -401,9 +401,9 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         style={{
           padding: '12px 14px',
           borderRadius: 6,
-          background: isBreakEven ? 'rgba(56, 189, 248, 0.14)' : isPlusEv ? 'rgba(74, 222, 128, 0.14)' : 'rgba(248, 113, 113, 0.14)',
-          border: isBreakEven ? '1px solid #38BDF8' : isPlusEv ? '1px solid #4ADE80' : '1px solid #F87171',
-          color: isBreakEven ? '#BAE6FD' : isPlusEv ? '#86EFAC' : '#FCA5A5',
+          background: isBreakEven ? 'rgba(56, 189, 248, 0.14)' : isPlusEv ? 'rgba(244, 248, 255, 0.14)' : 'rgba(248, 113, 113, 0.14)',
+          border: isBreakEven ? '1px solid #38BDF8' : isPlusEv ? '1px solid #F4F8FF' : '1px solid #F87171',
+          color: isBreakEven ? '#BAE6FD' : isPlusEv ? '#F4F8FF' : '#FCA5A5',
           fontSize: 13.5,
           fontWeight: 800,
           lineHeight: 1.5,
@@ -677,7 +677,7 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
             <div>
               <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Favorite Hand</div>
               <strong style={{ fontSize: 16, color: '#00D4FF' }}>{active.matchup.handA}</strong>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#4ADE80' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#F4F8FF' }}>
                 {active.matchup.equityA.toFixed(1)}% Equity
               </div>
             </div>
@@ -776,7 +776,7 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8' }}>Net EV In A 100 BB Pot</div>
-              <strong style={{ fontSize: 14, color: insights.netEv100BB < 0 ? '#F87171' : '#4ADE80' }}>{formatSigned(insights.netEv100BB)} BB</strong>
+              <strong style={{ fontSize: 14, color: insights.netEv100BB < 0 ? '#F87171' : '#F4F8FF' }}>{formatSigned(insights.netEv100BB)} BB</strong>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8' }}>Underdog Crack Rate</div>
@@ -921,7 +921,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
     .join(' ');
   const troughX = toX(sim.troughSession);
   const troughY = toY(sim.points[sim.troughSession] || 0);
-  const lineColor = sim.actualEnd >= 0 ? '#4ADE80' : '#F87171';
+  const lineColor = sim.actualEnd >= 0 ? '#F4F8FF' : '#F87171';
 
   return (
     <PracticeLanguage lang={lang}><section
@@ -987,7 +987,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
             <label htmlFor="sp-var-winrate" style={{ color: '#CBD5E1', fontWeight: 700 }}>
               True Win Rate
             </label>
-            <strong style={{ color: '#4ADE80' }}>+{winRate} BB/100</strong>
+            <strong style={{ color: '#F4F8FF' }}>+{winRate} BB/100</strong>
           </div>
           <input
             id="sp-var-winrate"
@@ -997,7 +997,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
             step={1}
             value={winRate}
             onChange={(e) => setWinRate(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#4ADE80', cursor: 'pointer' }}
+            style={{ width: '100%', accentColor: '#F4F8FF', cursor: 'pointer' }}
           />
         </div>
 
@@ -1110,7 +1110,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>100-Session Result</div>
-          <strong style={{ fontSize: 15, color: sim.actualEnd >= 0 ? '#4ADE80' : '#F87171' }}>
+          <strong style={{ fontSize: 15, color: sim.actualEnd >= 0 ? '#F4F8FF' : '#F87171' }}>
             {signedBuyIns(sim.actualEnd)}
           </strong>
         </div>
@@ -1128,7 +1128,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
         </div>
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>Diffusion Risk Of Ruin</div>
-          <strong style={{ fontSize: 15, color: rorFraction <= 0.05 ? '#4ADE80' : '#F87171' }}>
+          <strong style={{ fontSize: 15, color: rorFraction <= 0.05 ? '#F4F8FF' : '#F87171' }}>
             {pct(rorFraction, 1)}
           </strong>
         </div>
@@ -1139,14 +1139,14 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
         style={{
           padding: 12,
           borderRadius: 6,
-          background: survivedBankroll ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
-          border: survivedBankroll ? '1px solid rgba(74, 222, 128, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
+          background: survivedBankroll ? 'rgba(244, 248, 255, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+          border: survivedBankroll ? '1px solid rgba(244, 248, 255, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
           fontSize: 13,
           color: '#E2E8F0',
           lineHeight: 1.55,
         }}
       >
-        <strong style={{ color: survivedBankroll ? '#86EFAC' : '#FCA5A5' }}>
+        <strong style={{ color: survivedBankroll ? '#F4F8FF' : '#FCA5A5' }}>
           Simulated Bankroll ({countLabel(bankrollBuyIns, 'Buy-In')} Selected):
         </strong>{' '}
         {survivedBankroll
@@ -1378,9 +1378,9 @@ export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
             minHeight: 44,
             padding: '0 12px',
             borderRadius: 6,
-            border: showKickerProof ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
-            background: showKickerProof ? 'rgba(74, 222, 128, 0.18)' : 'rgba(0, 212, 255, 0.12)',
-            color: showKickerProof ? '#86EFAC' : '#BAE6FD',
+            border: showKickerProof ? '1px solid #F4F8FF' : '1px solid rgba(0, 212, 255, 0.35)',
+            background: showKickerProof ? 'rgba(244, 248, 255, 0.18)' : 'rgba(0, 212, 255, 0.12)',
+            color: showKickerProof ? '#F4F8FF' : '#BAE6FD',
             fontSize: 12,
             fontWeight: 700,
             cursor: 'pointer',
@@ -1495,13 +1495,13 @@ export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
             style={{
               padding: 12,
               borderRadius: 6,
-              background: 'rgba(74, 222, 128, 0.1)',
-              border: '1px solid rgba(74, 222, 128, 0.35)',
+              background: 'rgba(244, 248, 255, 0.1)',
+              border: '1px solid rgba(244, 248, 255, 0.35)',
               display: 'grid',
               gap: 4,
             }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
               Beats
             </div>
             <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>{active.beats}</div>
@@ -1534,18 +1534,18 @@ export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
             padding: 14,
             borderRadius: 8,
             background: '#040D18',
-            border: '1px solid rgba(74, 222, 128, 0.42)',
+            border: '1px solid rgba(244, 248, 255, 0.42)',
             display: 'grid',
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Kicker &amp; Tie-Breaker Proof - Best 5-Card Rule In Action
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
             <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>Hero (Ah Kd) - Wins</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF' }}>Hero (Ah Kd) - Wins</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {KICKER_PROOF_HERO.map((c) => (
                   <Card lang={lang}
@@ -1603,8 +1603,8 @@ export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-            <div style={{ padding: 10, borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
-              <strong style={{ fontSize: 13, color: '#86EFAC', display: 'block' }}>Hero Best 5 Cards: Ah - Ac - 8d - 8s - Kd</strong>
+            <div style={{ padding: 10, borderRadius: 6, background: 'rgba(244, 248, 255, 0.1)', border: '1px solid rgba(244, 248, 255, 0.3)' }}>
+              <strong style={{ fontSize: 13, color: '#F4F8FF', display: 'block' }}>Hero Best 5 Cards: Ah - Ac - 8d - 8s - Kd</strong>
               <span style={{ fontSize: 12.5, color: '#E2E8F0' }}>Two Pair (Aces And Eights) With King Kicker.</span>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
@@ -1768,7 +1768,7 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
             <label htmlFor="sp-bet-sim-raise" style={{ color: '#CBD5E1', fontWeight: 700 }}>
               Your Raise (Total To)
             </label>
-            <strong style={{ color: isLegalRaise ? '#4ADE80' : '#F87171' }}>{yourRaise} Chips</strong>
+            <strong style={{ color: isLegalRaise ? '#F4F8FF' : '#F87171' }}>{yourRaise} Chips</strong>
           </div>
           <input
             id="sp-bet-sim-raise"
@@ -1778,10 +1778,10 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
             step={1}
             value={yourRaise}
             onChange={(e) => setYourRaise(Number(e.target.value))}
-            style={{ width: '100%', accentColor: isLegalRaise ? '#4ADE80' : '#F87171', cursor: 'pointer' }}
+            style={{ width: '100%', accentColor: isLegalRaise ? '#F4F8FF' : '#F87171', cursor: 'pointer' }}
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
-            <span style={{ color: isLegalRaise ? '#86EFAC' : '#FCA5A5' }}>
+            <span style={{ color: isLegalRaise ? '#F4F8FF' : '#FCA5A5' }}>
               {isLegalRaise ? `Legal Raise (+${raiseIncrement} Chips Increment)` : `Below Min Legal Raise (${minLegalRaiseTo} Chips)`}
             </span>
             {!isLegalRaise && (
@@ -1817,9 +1817,9 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
           </div>
         </div>
 
-        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.28)' }}>
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(244, 248, 255, 0.08)', border: '1px solid rgba(244, 248, 255, 0.28)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Minimum Legal Re-Raise</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80', marginTop: 4 }}>{minLegalReRaise} Chips</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#F4F8FF', marginTop: 4 }}>{minLegalReRaise} Chips</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
             {effectiveRaise} + {raiseIncrement} Chips Increment
           </div>
@@ -1969,9 +1969,9 @@ export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
           style={{
             padding: '4px 10px',
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.14)',
-            border: '1px solid rgba(74, 222, 128, 0.35)',
-            color: '#86EFAC',
+            background: 'rgba(244, 248, 255, 0.14)',
+            border: '1px solid rgba(244, 248, 255, 0.35)',
+            color: '#F5F9FF',
             fontSize: 12,
             fontWeight: 700,
           }}
@@ -2050,14 +2050,14 @@ export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
           style={{
             padding: 14,
             borderRadius: 8,
-            background: 'rgba(74, 222, 128, 0.1)',
-            border: '1px solid rgba(74, 222, 128, 0.42)',
+            background: 'rgba(244, 248, 255, 0.1)',
+            border: '1px solid rgba(244, 248, 255, 0.42)',
             display: 'grid',
             gap: 8,
             alignContent: 'start',
           }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
             <CheckCircle2 size={15} aria-hidden="true" />
             <span>Say This In Turn</span>
           </div>
@@ -2254,7 +2254,7 @@ export function InlineFirstCasinoWalkthrough({ lang = 'en' } = {}) {
           </div>
           {active.dialogue.map((row, idx) => (
             <div key={idx} style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
-              <strong style={{ color: row.speaker === 'You' ? '#4ADE80' : '#38BDF8' }}>{row.speaker}:</strong>{' '}
+              <strong style={{ color: row.speaker === 'You' ? '#F4F8FF' : '#38BDF8' }}>{row.speaker}:</strong>{' '}
               <span>{row.line}</span>
             </div>
           ))}
@@ -2427,9 +2427,9 @@ export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
     spr < 4
       ? {
           label: 'Low SPR (< 4)',
-          color: '#4ADE80',
-          bg: 'rgba(74, 222, 128, 0.12)',
-          border: 'rgba(74, 222, 128, 0.38)',
+          color: '#F4F8FF',
+          bg: 'rgba(244, 248, 255, 0.12)',
+          border: 'rgba(244, 248, 255, 0.38)',
           guidance:
             'A small stack relative to the pot can make top pair worth playing for stacks. Check the board and likely opposing hands before committing.',
         }
@@ -2871,14 +2871,14 @@ export function InlineExploitAndPloWidget({ variant = 'exploit', lang = 'en' } =
                   border: selected
                     ? item.isTrap
                       ? '1px solid #F87171'
-                      : '1px solid #4ADE80'
+                      : '1px solid #F4F8FF'
                     : '1px solid rgba(148, 163, 184, 0.25)',
                   background: selected
                     ? item.isTrap
                       ? 'rgba(248, 113, 113, 0.16)'
-                      : 'rgba(74, 222, 128, 0.16)'
+                      : 'rgba(244, 248, 255, 0.16)'
                     : '#0B1220',
-                  color: selected ? (item.isTrap ? '#FCA5A5' : '#86EFAC') : '#CBD5E1',
+                  color: selected ? (item.isTrap ? '#FCA5A5' : '#F4F8FF') : '#CBD5E1',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -2955,13 +2955,13 @@ export function InlineExploitAndPloWidget({ variant = 'exploit', lang = 'en' } =
           style={{
             padding: 14,
             borderRadius: 8,
-            background: activePlo.isTrap ? 'rgba(248, 113, 113, 0.12)' : 'rgba(74, 222, 128, 0.12)',
-            border: activePlo.isTrap ? '1px solid #F87171' : '1px solid #4ADE80',
+            background: activePlo.isTrap ? 'rgba(248, 113, 113, 0.12)' : 'rgba(244, 248, 255, 0.12)',
+            border: activePlo.isTrap ? '1px solid #F87171' : '1px solid #F4F8FF',
             display: 'grid',
             gap: 6,
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 900, color: activePlo.isTrap ? '#FCA5A5' : '#86EFAC' }}>
+          <div style={{ fontSize: 14, fontWeight: 900, color: activePlo.isTrap ? '#FCA5A5' : '#F4F8FF' }}>
             {activePlo.verdictTitle}
           </div>
           <div style={{ fontSize: 12.5, fontWeight: 700, color: '#BAE6FD' }}>
@@ -3059,8 +3059,8 @@ export function InlineExploitAndPloWidget({ variant = 'exploit', lang = 'en' } =
           <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activeArchetype.bluffFreq}</div>
         </div>
 
-        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.38)', display: 'grid', gap: 4 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(244, 248, 255, 0.1)', border: '1px solid rgba(244, 248, 255, 0.38)', display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
             #1 Profit Lever
           </div>
           <div style={{ fontSize: 13, color: '#F8FAFC', fontWeight: 700, lineHeight: 1.55 }}>{activeArchetype.profitLever}</div>
@@ -3114,8 +3114,8 @@ const SEAT_RANGE_PROFILES = [
     seat: 'BTN',
     fullName: 'Dealer Button (Best Seat)',
     openFreq: '44%',
-    heatBg: 'rgba(74, 222, 128, 0.22)',
-    heatBorder: 'rgba(74, 222, 128, 0.6)',
+    heatBg: 'rgba(244, 248, 255, 0.22)',
+    heatBorder: 'rgba(244, 248, 255, 0.6)',
     sampleHands: ['AA - 22', 'All Suited Aces', 'KQs - K2s, QJs - Q6s', 'Suited Connectors 54s+ & One-Gappers', 'A2o+, K9o+, QTo+, JTo'],
     advantageRating: 5,
     advantageSummary: 'On The Button You Act Last On Each Postflop Street. You See Earlier Actions But The Other Hole Cards Stay Hidden.',
@@ -3220,7 +3220,7 @@ export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
               <span style={{ fontSize: 14, fontWeight: 900, color: isSelected ? '#00D4FF' : '#F8FAFC' }}>
                 {item.seat}
               </span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: item.seat === 'BTN' ? '#86EFAC' : '#BAE6FD' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: item.seat === 'BTN' ? '#F4F8FF' : '#BAE6FD' }}>
                 {item.openFreq}
               </span>
             </button>
@@ -3245,7 +3245,7 @@ export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Sample Range:</span>
-            <strong style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80' }}>{activeProfile.openFreq}</strong>
+            <strong style={{ fontSize: 20, fontWeight: 900, color: '#F4F8FF' }}>{activeProfile.openFreq}</strong>
           </div>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginTop: 4 }}>
             Sample Hands
@@ -3285,7 +3285,7 @@ export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
             <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
               Postflop Position Advantage
             </span>
-            <strong style={{ fontSize: 13, color: '#4ADE80' }}>
+            <strong style={{ fontSize: 13, color: '#F4F8FF' }}>
               {activeProfile.advantageRating} / 5 ({countLabel(activeProfile.advantageRating, 'Bar')})
             </strong>
           </div>
@@ -3297,7 +3297,7 @@ export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
               const filled = segment <= activeProfile.advantageRating;
               const barColor =
                 activeProfile.advantageRating >= 4
-                  ? '#4ADE80'
+                  ? '#F4F8FF'
                   : activeProfile.advantageRating === 1
                     ? '#F87171'
                     : '#00D4FF';
@@ -3599,13 +3599,13 @@ export function InlineTurnRiverDecisionTree({ lang = 'en' } = {}) {
           style={{
             padding: 14,
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.09)',
-            border: '1px solid rgba(74, 222, 128, 0.36)',
+            background: 'rgba(244, 248, 255, 0.09)',
+            border: '1px solid rgba(244, 248, 255, 0.36)',
             display: 'grid',
             gap: 6,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
             River Action Plan ({activeSizing.label})
           </div>
           <div style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.55 }}>{activePlan.river}</div>
@@ -3621,7 +3621,7 @@ export function InlineTurnRiverDecisionTree({ lang = 'en' } = {}) {
 const BOX_BREATH_PHASES = [
   { label: 'Inhale (4s)', cue: 'Breathe Slowly In Through Your Nose', color: '#00D4FF' },
   { label: 'Hold (4s)', cue: 'Hold Gently With Relaxed Shoulders', color: '#38BDF8' },
-  { label: 'Exhale (4s)', cue: 'Exhale Smoothly Through Your Mouth', color: '#4ADE80' },
+  { label: 'Exhale (4s)', cue: 'Exhale Smoothly Through Your Mouth', color: '#F4F8FF' },
   { label: 'Hold (4s)', cue: 'Pause Calmly Before Your Next Breath', color: '#60A5FA' },
 ];
 
@@ -3725,9 +3725,9 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
               minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
-              border: running ? '1px solid #4ADE80' : '1px solid #00D4FF',
-              background: running ? 'rgba(74, 222, 128, 0.16)' : 'rgba(0, 212, 255, 0.16)',
-              color: running ? '#86EFAC' : '#00D4FF',
+              border: running ? '1px solid #F4F8FF' : '1px solid #00D4FF',
+              background: running ? 'rgba(244, 248, 255, 0.16)' : 'rgba(0, 212, 255, 0.16)',
+              color: running ? '#F4F8FF' : '#00D4FF',
               fontSize: 12,
               fontWeight: 800,
               cursor: 'pointer',
@@ -3769,7 +3769,7 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
           padding: 14,
           borderRadius: 8,
           background: '#0B1220',
-          border: `1px solid ${secondsLeft === 0 ? '#4ADE80' : activePhase.color}`,
+          border: `1px solid ${secondsLeft === 0 ? '#F4F8FF' : activePhase.color}`,
           display: 'grid',
           gap: 10,
         }}
@@ -3783,7 +3783,7 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
               style={{
                 fontSize: 20,
                 fontWeight: 900,
-                color: secondsLeft === 0 ? '#4ADE80' : activePhase.color,
+                color: secondsLeft === 0 ? '#F4F8FF' : activePhase.color,
                 marginTop: 2,
               }}
             >
@@ -3859,7 +3859,7 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
               style={{
                 width: `${progressPct}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 55%, #4ADE80 100%)',
+                background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 55%, #0284C7 100%)',
                 transition: 'width 0.35s linear',
               }}
             />
@@ -3907,8 +3907,8 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
                   style={{
                     padding: '2px 8px',
                     borderRadius: 4,
-                    background: active ? 'rgba(248, 113, 113, 0.24)' : 'rgba(74, 222, 128, 0.14)',
-                    color: active ? '#FCA5A5' : '#86EFAC',
+                    background: active ? 'rgba(248, 113, 113, 0.24)' : 'rgba(244, 248, 255, 0.14)',
+                    color: active ? '#FCA5A5' : '#F4F8FF',
                     fontSize: 12,
                     fontWeight: 800,
                     flexShrink: 0,
@@ -3929,8 +3929,8 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
         style={{
           padding: '12px 14px',
           borderRadius: 6,
-          background: isTiltDetected ? 'rgba(248, 113, 113, 0.14)' : 'rgba(74, 222, 128, 0.14)',
-          border: isTiltDetected ? '1px solid #F87171' : '1px solid #4ADE80',
+          background: isTiltDetected ? 'rgba(248, 113, 113, 0.14)' : 'rgba(244, 248, 255, 0.14)',
+          border: isTiltDetected ? '1px solid #F87171' : '1px solid #F4F8FF',
           display: 'grid',
           gap: 4,
         }}
@@ -3942,7 +3942,7 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
             gap: 8,
             fontSize: 14,
             fontWeight: 900,
-            color: isTiltDetected ? '#FCA5A5' : '#86EFAC',
+            color: isTiltDetected ? '#FCA5A5' : '#F4F8FF',
           }}
         >
           {isTiltDetected ? (
@@ -3984,7 +3984,7 @@ const MTT_ICM_STAGES = [
     divisor: 1,
     factorText: '1.00x (Pure Chip-EV)',
     pressureLabel: 'Low ICM Pressure',
-    accent: '#4ADE80',
+    accent: '#F4F8FF',
   },
   {
     id: 'bubble',
@@ -4054,9 +4054,9 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
     if (stackBb <= 12) {
       return {
         label: 'Push Or Fold Example · 5-12BB',
-        badgeColor: '#4ADE80',
-        badgeBg: 'rgba(74, 222, 128, 0.14)',
-        badgeBorder: 'rgba(74, 222, 128, 0.42)',
+        badgeColor: '#F4F8FF',
+        badgeBg: 'rgba(244, 248, 255, 0.14)',
+        badgeBorder: 'rgba(244, 248, 255, 0.42)',
         plan: 'Try A Shove Or Fold Strategy Here. A Small Open Or Limp Can Also Work Depending On The Seat And Opponents.',
       };
     }
@@ -4223,7 +4223,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
         {/* Range Push vs Fold Bar */}
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700 }}>
-            <span style={{ color: '#86EFAC' }}>
+            <span style={{ color: '#F4F8FF' }}>
               {stackBb <= 12 ? `Push / Shove: ${computed.adjustedPct}%` : `Playable Open / Shove: ${computed.adjustedPct}%`}
             </span>
             <span style={{ color: '#94A3B8' }}>
@@ -4249,7 +4249,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             <div
               style={{
                 width: `${computed.adjustedPct}%`,
-                background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 100%)',
                 transition: 'width 0.2s ease',
               }}
             />
@@ -4365,13 +4365,13 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
           style={{
             padding: 12,
             borderRadius: 6,
-            background: 'rgba(74, 222, 128, 0.1)',
-            border: '1px solid rgba(74, 222, 128, 0.36)',
+            background: 'rgba(244, 248, 255, 0.1)',
+            border: '1px solid rgba(244, 248, 255, 0.36)',
             display: 'grid',
             gap: 4,
           }}
         >
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#F4F8FF', textTransform: 'uppercase' }}>
             {stackBb <= 12 ? 'Example Shoves' : 'Example Opens Or Shoves'}
           </span>
           <strong style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.45 }}>
@@ -4419,7 +4419,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
           <span>{zoneMeta.plan}</span>
         </div>
         <div>
-          <strong style={{ color: '#86EFAC' }}>Plain-English ICM Takeaway: </strong>
+          <strong style={{ color: '#F4F8FF' }}>Plain-English ICM Takeaway: </strong>
           <span>{computed.icmTakeaway}</span>
         </div>
       </div>

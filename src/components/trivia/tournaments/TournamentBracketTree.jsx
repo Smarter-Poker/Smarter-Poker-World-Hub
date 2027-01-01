@@ -253,14 +253,14 @@ export default function TournamentBracketTree({
             >
                 {nodes.map((node) => {
                     const borderColor = node.status === 'won'
-                        ? 'rgba(74, 222, 128, 0.6)'
+                        ? 'rgba(91, 157, 255, 0.6)'
                         : node.status === 'live'
                             ? '#86daff'
                             : node.status === 'lost'
                                 ? 'rgba(255, 91, 110, 0.65)'
                                 : '#445e77';
                     const statusColor = node.status === 'won'
-                        ? '#4ade80'
+                        ? '#5b9dff'
                         : node.status === 'live'
                             ? '#86daff'
                             : node.status === 'lost'
@@ -324,8 +324,8 @@ export default function TournamentBracketTree({
                                                         width: '8px',
                                                         height: '8px',
                                                         borderRadius: '999px',
-                                                        background: idx < node.answered ? '#4ade80' : '#243951',
-                                                        border: idx < node.answered ? '1px solid #4ade80' : '1px solid #445e77',
+                                                        background: idx < node.answered ? '#5b9dff' : '#243951',
+                                                        border: idx < node.answered ? '1px solid #5b9dff' : '1px solid #445e77',
                                                         display: 'inline-block',
                                                     }}
                                                 />

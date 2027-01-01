@@ -158,8 +158,8 @@ export default function CalendarSubscribeButton({
         >
           {copied ? (
             <>
-              <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
-              <span className="text-[#10B981]">{tr('calendar_copied_url', 'Feed URL Copied')}</span>
+              <CheckCircle className="w-4 h-4 text-[#5B9DFF] shrink-0" aria-hidden="true" />
+              <span className="text-[#5B9DFF]">{tr('calendar_copied_url', 'Feed URL Copied')}</span>
             </>
           ) : (
             <>

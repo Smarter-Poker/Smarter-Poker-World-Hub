@@ -15,7 +15,7 @@ const SECTIONS = [
   { title: 'vs BTN 3-Bet', icon: 'VS', color: '#86daff',
     content: 'BTN 3-bets wider than blinds. Defend more hands. Add some 4-bet bluffs (A5s, A4s). Call wider with hands that play well postflop.',
     range: { defend: 'All value hands + TT, 99, AQo, AJs, KQs, some SCs' } },
-  { title: 'Postflop IP', icon: '◆', color: '#22c55e',
+  { title: 'Postflop IP', icon: '◆', color: '#38bdf8',
     content: 'CO has position over UTG/HJ/blinds but not BTN. Play aggressively when heads-up. C-bet 55-65% of flops. Barrel turns with equity.',
     range: { cbet: '55-65% of flops, small sizing on dry, larger on wet' } },
 ];
@@ -63,7 +63,7 @@ export default function CutoffStrategy() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, fontSize: 12 }}>
           <div><span style={{ color: '#64748b' }}>Vs UTG Open</span><br/><span style={{ fontWeight: 700, color: '#ef4444' }}>Tight 3-Bet</span></div>
           <div><span style={{ color: '#64748b' }}>Vs HJ Open</span><br/><span style={{ fontWeight: 700, color: '#86daff' }}>Mixed</span></div>
-          <div><span style={{ color: '#64748b' }}>Steal Blinds</span><br/><span style={{ fontWeight: 700, color: '#22c55e' }}>Open Wide</span></div>
+          <div><span style={{ color: '#64748b' }}>Steal Blinds</span><br/><span style={{ fontWeight: 700, color: '#38bdf8' }}>Open Wide</span></div>
         </div>
       </div>
     </div>

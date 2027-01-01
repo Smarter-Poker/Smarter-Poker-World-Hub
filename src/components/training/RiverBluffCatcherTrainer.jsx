@@ -122,21 +122,21 @@ function RiverBluffCatcherTrainer() {
 
         {!choice && (
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 16 }}>
-            <button onClick={() => handleChoice('call')} style={{ padding: '14px 40px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#10b981', color: '#fff', flex: 1, maxWidth: 180 }}>Call</button>
+            <button onClick={() => handleChoice('call')} style={{ padding: '14px 40px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#0369a1', color: '#fff', flex: 1, maxWidth: 180 }}>Call</button>
             <button onClick={() => handleChoice('fold')} style={{ padding: '14px 40px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#ef4444', color: '#fff', flex: 1, maxWidth: 180 }}>Fold</button>
           </div>
         )}
 
         {choice && (
           <div>
-            <div style={{ padding: 10, borderRadius: 8, marginBottom: 10, textAlign: 'center', background: choice === spot.correct ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', border: `1px solid ${choice === spot.correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: choice === spot.correct ? '#10b981' : '#ef4444' }}>
+            <div style={{ padding: 10, borderRadius: 8, marginBottom: 10, textAlign: 'center', background: choice === spot.correct ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)', border: `1px solid ${choice === spot.correct ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
+              <span style={{ fontSize: 16, fontWeight: 800, color: choice === spot.correct ? '#38bdf8' : '#ef4444' }}>
                 {choice === spot.correct ? '✓ Correct!': `✕ Optimal: ${spot.correct.toUpperCase()}`}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-              <div style={{ flex: 1, padding: 8, borderRadius: 8, textAlign: 'center', background: 'rgba(16,185,129,0.06)' }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#10b981' }}>{spot.evCall}</div>
+              <div style={{ flex: 1, padding: 8, borderRadius: 8, textAlign: 'center', background: 'rgba(56,189,248,0.06)' }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>{spot.evCall}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Call</div>
               </div>
               <div style={{ flex: 1, padding: 8, borderRadius: 8, textAlign: 'center', background: 'rgba(239,68,68,0.06)' }}>

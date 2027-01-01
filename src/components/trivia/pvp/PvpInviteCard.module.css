@@ -38,12 +38,12 @@
 
 .badge {
     padding: 1px 6px;
-    border: 1px solid #4ade80;
+    border: 1px solid #5b9dff;
     border-radius: 999px;
     font-size: 0.68rem;
     font-weight: 800;
     line-height: 1.4;
-    color: #4ade80;
+    color: #5b9dff;
     white-space: nowrap;
 }
 
@@ -85,7 +85,7 @@
     font-size: 0.72rem;
     font-weight: 700;
     line-height: 1.25;
-    color: #4ade80;
+    color: #5b9dff;
     text-decoration: underline;
     text-underline-offset: 2px;
 }

@@ -408,7 +408,7 @@ export function AnimatedChip({
                 width: '40px',
                 height: '40px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                background: 'linear-gradient(135deg, #0369a1, #075985)',
                 border: '3px solid #fff',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
                 display: 'flex',

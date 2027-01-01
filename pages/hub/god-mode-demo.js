@@ -103,7 +103,7 @@ export default function GodModeDemoPage() {
                         <h1 style={{
                             fontSize: 48,
                             fontWeight: 800,
-                            background: 'linear-gradient(135deg, #00d4ff, #00ff88)',
+                            background: 'linear-gradient(135deg, #00d4ff, #74dfff)',
                             WebkitBackgroundClip: 'text',
                             WebkitTextFillColor: 'transparent',
                             marginBottom: 16,

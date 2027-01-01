@@ -160,7 +160,7 @@ export default function BragCardModal({
         {/* Top Bar */}
         <div className="px-5 py-3.5 bg-[#071422] border-b border-[#2A4560] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-[#38BDF8]" aria-hidden="true" />
             <span
               id="brag-card-modal-title"
               className="text-xs font-extrabold tracking-wider uppercase text-[#86DAFF]"
@@ -219,7 +219,7 @@ export default function BragCardModal({
                       <span>{payload.venueName}</span>
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]">
+                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8]">
                     {payload.eventDate}
                   </span>
                 </div>
@@ -253,7 +253,7 @@ export default function BragCardModal({
                 {/* QR + Cryptographic Seal Row */}
                 <div className="pt-3 border-t border-[#2A4560] flex items-center justify-between gap-3">
                   <div className="space-y-1 min-w-0">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#10B981]">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#38BDF8]">
                       <CheckCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{tr('brag_hmac_proof', 'HMAC-SHA256 Signed Proof')}</span>
                     </div>

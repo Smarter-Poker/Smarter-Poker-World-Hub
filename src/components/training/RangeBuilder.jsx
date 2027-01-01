@@ -89,7 +89,7 @@ const RangeCell = memo(({ hand, weight, solverWeight, isSelected, isDragging, on
     let bg;
     if (weight > 0) {
         const alpha = 0.15 + weight * 0.55;
-        bg = `rgba(34,197,94,${alpha})`;
+        bg = `rgba(56,189,248,${alpha})`;
     } else {
         bg = 'rgba(30,41,59,0.4)';
     }
@@ -122,7 +122,7 @@ const RangeCell = memo(({ hand, weight, solverWeight, isSelected, isDragging, on
             </div>
             {weight > 0 && weight < 1 && (
                 <div style={{
-                    fontSize: 12, fontWeight: 600, color: '#86efac',
+                    fontSize: 12, fontWeight: 600, color: '#bae6fd',
                     lineHeight: 1, marginTop: 1,
                 }}>
                     {(weight * 100).toFixed(0)}%
@@ -133,7 +133,7 @@ const RangeCell = memo(({ hand, weight, solverWeight, isSelected, isDragging, on
                 <div style={{
                     position: 'absolute', top: 0, right: 0,
                     width: 4, height: 4, borderRadius: '50%',
-                    background: Math.abs(diff) < 0.1 ? '#22c55e'
+                    background: Math.abs(diff) < 0.1 ? '#f4f8ff'
                         : diff > 0 ? '#38bdf8'
                         : '#ef4444',
                 }} />
@@ -176,7 +176,7 @@ const RangeStats = memo(({ range, solverRange }) => {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Combos</div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#22c55e', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#f4f8ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                     {stats.combos}
                 </div>
             </div>
@@ -189,8 +189,8 @@ const RangeStats = memo(({ range, solverRange }) => {
             {solverRange && (
                 <>
                     <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 12, color: '#22c55e' }}>Match</div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: '#22c55e', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
+                        <div style={{ fontSize: 12, color: '#f4f8ff' }}>Match</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: '#f4f8ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {stats.matching}
                         </div>
                     </div>
@@ -376,10 +376,10 @@ export default function RangeBuilder({ solverRange: propSolverRange, onRangeChan
                         type="range"
                         min="0" max="100" value={brushWeight * 100}
                         onChange={e => setBrushWeight(Number(e.target.value) / 100)}
-                        style={{ flex: 1, height: 4, accentColor: '#22c55e' }}
+                        style={{ flex: 1, height: 4, accentColor: '#f4f8ff' }}
                     />
                     <span style={{
-                        fontSize: 12, fontWeight: 700, color: '#22c55e',
+                        fontSize: 12, fontWeight: 700, color: '#f4f8ff',
                         fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", width: 35, textAlign: 'right',
                     }}>
                         {(brushWeight * 100).toFixed(0)}%
@@ -419,7 +419,7 @@ export default function RangeBuilder({ solverRange: propSolverRange, onRangeChan
                         marginTop: 8,
                     }}>
                         {[
-                            { label: 'Both', color: '#22c55e' },
+                            { label: 'Both', color: '#f4f8ff' },
                             { label: 'Missing', color: '#ef4444' },
                             { label: 'Extra', color: '#86daff' },
                         ].map(l => (

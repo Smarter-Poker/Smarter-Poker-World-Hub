@@ -52,7 +52,7 @@
 
 .cardTone_green {
     background:
-        radial-gradient(125% 85% at 50% -12%, rgba(74, 222, 128, 0.22), transparent 60%),
+        radial-gradient(125% 85% at 50% -12%, rgba(91, 157, 255, 0.22), transparent 60%),
         repeating-linear-gradient(
             90deg,
             rgba(255, 255, 255, 0.025) 0px,
@@ -63,8 +63,8 @@
         linear-gradient(168deg, #0e2236 0%, #0a1829 48%, #040d18 100%);
     box-shadow:
         0 24px 48px rgba(0, 0, 0, 0.7),
-        0 0 28px rgba(74, 222, 128, 0.16),
-        inset 0 1px 0 rgba(200, 255, 210, 0.28),
+        0 0 28px rgba(91, 157, 255, 0.16),
+        inset 0 1px 0 rgba(219, 232, 255, 0.28),
         inset 0 -2px 0 rgba(0, 0, 0, 0.74);
 }
 
@@ -156,8 +156,8 @@
 .emblemPlate_green {
     box-shadow:
         0 8px 18px rgba(0, 0, 0, 0.58),
-        0 0 16px rgba(74, 222, 128, 0.24),
-        inset 0 1px 0 rgba(200, 255, 210, 0.3),
+        0 0 16px rgba(91, 157, 255, 0.24),
+        inset 0 1px 0 rgba(219, 232, 255, 0.3),
         inset 0 -3px 6px rgba(0, 0, 0, 0.65);
 }
 
@@ -172,8 +172,8 @@
 }
 
 .emblemTone_green {
-    color: #4ade80;
-    filter: drop-shadow(0 0 8px rgba(74, 222, 128, 0.48));
+    color: #5b9dff;
+    filter: drop-shadow(0 0 8px rgba(91, 157, 255, 0.48));
 }
 
 .emblemTone_cyan {
@@ -232,10 +232,10 @@
 }
 
 .tierBadge_green {
-    background: linear-gradient(180deg, rgba(74, 222, 128, 0.22), rgba(34, 197, 94, 0.14));
-    border-color: rgba(74, 222, 128, 0.52);
-    color: #c8ffd2;
-    box-shadow: inset 0 1px 0 rgba(200, 255, 210, 0.28);
+    background: linear-gradient(180deg, rgba(91, 157, 255, 0.22), rgba(59, 130, 246, 0.14));
+    border-color: rgba(91, 157, 255, 0.52);
+    color: #dbe8ff;
+    box-shadow: inset 0 1px 0 rgba(219, 232, 255, 0.28);
 }
 
 .tierBadge_silver {
@@ -252,9 +252,9 @@
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.04em;
-    background: linear-gradient(180deg, rgba(74, 222, 128, 0.18), rgba(4, 13, 24, 0.45));
-    border: 1px solid rgba(74, 222, 128, 0.48);
-    color: #c8ffd2;
+    background: linear-gradient(180deg, rgba(91, 157, 255, 0.18), rgba(4, 13, 24, 0.45));
+    border: 1px solid rgba(91, 157, 255, 0.48);
+    color: #dbe8ff;
 }
 
 .flawlessBadge {
@@ -279,9 +279,9 @@
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.04em;
-    background: linear-gradient(180deg, rgba(74, 222, 128, 0.24), rgba(10, 24, 41, 0.45));
-    border: 1px solid rgba(74, 222, 128, 0.58);
-    color: #c8ffd2;
+    background: linear-gradient(180deg, rgba(91, 157, 255, 0.24), rgba(10, 24, 41, 0.45));
+    border: 1px solid rgba(91, 157, 255, 0.58);
+    color: #dbe8ff;
 }
 
 .dailyPercentileBadge {
@@ -294,7 +294,7 @@
     font-weight: 800;
     letter-spacing: 0.03em;
     font-variant-numeric: tabular-nums lining-nums;
-    background: linear-gradient(135deg, rgba(134, 218, 255, 0.24) 0%, rgba(74, 222, 128, 0.2) 55%, rgba(10, 24, 41, 0.72) 100%);
+    background: linear-gradient(135deg, rgba(134, 218, 255, 0.24) 0%, rgba(91, 157, 255, 0.2) 55%, rgba(10, 24, 41, 0.72) 100%);
     border: 1px solid rgba(158, 227, 255, 0.62);
     color: #f2f7ff;
     box-shadow:
@@ -349,11 +349,11 @@
 }
 
 .ringWrap_green {
-    border-color: rgba(74, 222, 128, 0.48);
+    border-color: rgba(91, 157, 255, 0.48);
     box-shadow:
         0 12px 28px rgba(0, 0, 0, 0.66),
-        0 0 20px rgba(74, 222, 128, 0.2),
-        inset 0 2px 2px rgba(200, 255, 210, 0.28),
+        0 0 20px rgba(91, 157, 255, 0.2),
+        inset 0 2px 2px rgba(219, 232, 255, 0.28),
         inset 0 -4px 10px rgba(0, 0, 0, 0.78);
 }
 
@@ -387,7 +387,7 @@
 }
 
 .ringTone_green {
-    filter: drop-shadow(0 0 7px rgba(74, 222, 128, 0.6));
+    filter: drop-shadow(0 0 7px rgba(91, 157, 255, 0.6));
 }
 
 .ringTone_cyan {
@@ -471,8 +471,8 @@
 }
 
 .statTone_green {
-    color: #4ade80;
-    text-shadow: 0 0 10px rgba(74, 222, 128, 0.34), 0 1px 2px rgba(0, 0, 0, 0.65);
+    color: #5b9dff;
+    text-shadow: 0 0 10px rgba(91, 157, 255, 0.34), 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
 .statTone_platinum {

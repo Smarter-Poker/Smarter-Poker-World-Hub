@@ -72,7 +72,7 @@ export default function PostSessionGtoFlywheelCard({
 
         <span
           data-testid="flywheel-loyalty-xp-badge"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] text-xs font-extrabold shrink-0"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8] text-xs font-extrabold shrink-0"
         >
           <Award className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{`+${payload.loyalty_xp_earned} Loyalty XP`}</span>
@@ -110,7 +110,7 @@ export default function PostSessionGtoFlywheelCard({
           className="w-full rounded-xl px-3.5 py-2.5 bg-[#040D18] hover:bg-[#132A42] border border-[#445E77] text-[#BDD0E2] text-xs font-bold flex items-center justify-between gap-2 transition-colors"
         >
           <span className="inline-flex items-center gap-2">
-            <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
+            <Play className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
             <span>Play Online In Club Arena</span>
           </span>
           <ChevronRight className="w-4 h-4 text-[#86DAFF] shrink-0" aria-hidden="true" />

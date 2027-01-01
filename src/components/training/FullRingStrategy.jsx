@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const FR_CONCEPTS = [
-  { concept: 'Tight is Right (Mostly)', icon: '■', color: '#22c55e',
+  { concept: 'Tight is Right (Mostly)', icon: '■', color: '#38bdf8',
     detail: 'Full ring rewards patience. With 8 opponents, someone usually has a hand. Play fewer, better hands.',
     ranges: 'UTG: ~13% | UTG+1: ~14% | MP: ~16% | MP+1: ~18% | HJ: ~22% | CO: ~27% | BTN: ~38% | SB: 3bet/fold ~30% | BB: defend ~40%',
     keyDiff: 'Compared to 6-max, every position opens ~5% tighter. UTG in full ring is the tightest open in poker.',
@@ -39,7 +39,7 @@ export default function FullRingStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Full Ring (9-Max) Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master 9-Handed Play - The Classic Poker Format.</p>

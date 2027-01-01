@@ -277,9 +277,9 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                     style={{
                                         padding: '2px 10px',
                                         borderRadius: 999,
-                                        border: '1px solid #4ade80',
-                                        background: 'rgba(74, 222, 128, 0.12)',
-                                        color: '#4ade80',
+                                        border: '1px solid #5b9dff',
+                                        background: 'rgba(91, 157, 255, 0.12)',
+                                        color: '#5b9dff',
                                         fontSize: 12,
                                         fontWeight: 700,
                                     }}
@@ -352,7 +352,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                 style={{
                                     width: `${Math.round((answeredCount / Math.max(1, topic.questions.length)) * 100)}%`,
                                     height: '100%',
-                                    background: allAnswered ? '#4ade80' : '#1981ec',
+                                    background: allAnswered ? '#5b9dff' : '#1981ec',
                                     borderRadius: 999,
                                 }}
                             />
@@ -408,12 +408,12 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                                         cursor: hasAnswered ? 'default' : 'pointer',
                                                         color: '#f2f7ff',
                                                         background: showRight
-                                                            ? 'rgba(74, 222, 128, 0.16)'
+                                                            ? 'rgba(91, 157, 255, 0.16)'
                                                             : showWrong
                                                                 ? 'rgba(239, 68, 68, 0.16)'
                                                                 : '#050607',
                                                         border: showRight
-                                                            ? '1px solid #4ade80'
+                                                            ? '1px solid #5b9dff'
                                                             : showWrong
                                                                 ? '1px solid #ef4444'
                                                                 : '1px solid #445e77',
@@ -423,7 +423,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                                         {String.fromCharCode(65 + optIdx)}.
                                                     </strong>
                                                     <TriviaCardText text={optionText} cardStyle="pill" />
-                                                    {showRight ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#4ade80' }}>[Correct]</span> : null}
+                                                    {showRight ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#5b9dff' }}>[Correct]</span> : null}
                                                     {showWrong ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#ef4444' }}>[Miss]</span> : null}
                                                 </button>
                                             );
@@ -437,13 +437,13 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                                 padding: '10px 12px',
                                                 borderRadius: 8,
                                                 background: '#050607',
-                                                border: `1px solid ${isCorrect ? '#4ade80' : '#ef4444'}`,
+                                                border: `1px solid ${isCorrect ? '#5b9dff' : '#ef4444'}`,
                                                 fontSize: 13,
                                                 lineHeight: 1.5,
                                                 color: '#bdd0e2',
                                             }}
                                         >
-                                            <strong style={{ color: isCorrect ? '#4ade80' : '#ef4444', marginRight: 6 }}>
+                                            <strong style={{ color: isCorrect ? '#5b9dff' : '#ef4444', marginRight: 6 }}>
                                                 {isCorrect ? 'Correct:' : 'Incorrect:'}
                                             </strong>
                                             <TriviaCardText text={q.explanation} cardStyle="pill" />
@@ -490,7 +490,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                         padding: '10px 16px',
                                         borderRadius: 8,
                                         background: '#0c4ea9',
-                                        border: '1px solid #4ade80',
+                                        border: '1px solid #5b9dff',
                                         color: '#f2f7ff',
                                         fontWeight: 700,
                                         fontSize: 14,
@@ -570,7 +570,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                             padding: '10px 16px',
                                             borderRadius: 8,
                                             background: '#0c4ea9',
-                                            border: '1px solid #4ade80',
+                                            border: '1px solid #5b9dff',
                                             color: '#f2f7ff',
                                             fontWeight: 700,
                                             fontSize: 14,
@@ -590,8 +590,8 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                             padding: '10px 16px',
                                         borderRadius: 8,
                                         background: '#050607',
-                                        border: '1px solid #4ade80',
-                                        color: '#4ade80',
+                                        border: '1px solid #5b9dff',
+                                        color: '#5b9dff',
                                         fontWeight: 700,
                                         fontSize: 14,
                                         cursor: 'pointer',
@@ -676,9 +676,9 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                             minHeight: 44,
                                             padding: '8px 14px',
                                             borderRadius: 8,
-                                            border: embedCopyState === 'copied' ? '1px solid #4ade80' : '1px solid #86daff',
+                                            border: embedCopyState === 'copied' ? '1px solid #5b9dff' : '1px solid #86daff',
                                             background: '#040d18',
-                                            color: embedCopyState === 'copied' ? '#4ade80' : '#86daff',
+                                            color: embedCopyState === 'copied' ? '#5b9dff' : '#86daff',
                                             fontSize: 13,
                                             fontWeight: 700,
                                             cursor: 'pointer',
@@ -691,7 +691,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                     <p
                                         role="status"
                                         aria-live="polite"
-                                        style={{ margin: 0, fontSize: 12, fontWeight: 700, color: embedCopyState === 'copied' ? '#4ade80' : '#ff5b6e' }}
+                                        style={{ margin: 0, fontSize: 12, fontWeight: 700, color: embedCopyState === 'copied' ? '#5b9dff' : '#ff5b6e' }}
                                     >
                                         {embedCopyState === 'copied'
                                             ? 'Embed Code Copied To Your Clipboard.'

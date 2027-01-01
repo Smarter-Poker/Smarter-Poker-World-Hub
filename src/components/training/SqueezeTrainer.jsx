@@ -145,10 +145,10 @@ function SqueezeTrainer() {
         {quizMode && guess && (
           <div style={{
             padding: 10, borderRadius: 8, marginBottom: 12, textAlign: 'center',
-            background: guess === getCorrectBracket(spot.squeezeFreq) ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-            border: `1px solid ${guess === getCorrectBracket(spot.squeezeFreq) ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+            background: guess === getCorrectBracket(spot.squeezeFreq) ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+            border: `1px solid ${guess === getCorrectBracket(spot.squeezeFreq) ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
           }}>
-            <span style={{ fontSize: 14, fontWeight: 800, color: guess === getCorrectBracket(spot.squeezeFreq) ? '#10b981' : '#ef4444' }}>
+            <span style={{ fontSize: 14, fontWeight: 800, color: guess === getCorrectBracket(spot.squeezeFreq) ? '#38bdf8' : '#ef4444' }}>
               {guess === getCorrectBracket(spot.squeezeFreq) ? '✓ Correct!': `✕ Answer: ${spot.squeezeFreq}%`}
             </span>
           </div>
@@ -167,7 +167,7 @@ function SqueezeTrainer() {
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Sizing</div>
               </div>
               <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#10b981' }}>{spot.evGain}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>{spot.evGain}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Gain</div>
               </div>
             </div>
@@ -191,7 +191,7 @@ function SqueezeTrainer() {
             {showRanges && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {[
-                  { label: 'Value Squeeze', range: spot.valueRange, color: '#10b981' },
+                  { label: 'Value Squeeze', range: spot.valueRange, color: '#38bdf8' },
                   { label: 'Bluff Squeeze', range: spot.bluffRange, color: '#86daff' },
                   { label: 'Flat Call', range: spot.flatRange, color: '#3b82f6' },
                   { label: 'Fold', range: spot.foldRange, color: '#ef4444' },

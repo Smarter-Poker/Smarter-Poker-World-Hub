@@ -127,7 +127,7 @@ const SCENARIOS = [
 ];
 
 function getRecColor(rec) {
-  if (rec === 'CALL') return '#22c55e';
+  if (rec === 'CALL') return '#f4f8ff';
   if (rec === 'FOLD') return '#ef4444';
   return '#38bdf8';
 }
@@ -145,7 +145,7 @@ function RangePie({ valueCombos, bluffCombos }) {
         <circle cx="30" cy="30" r="28" fill="none" stroke="#ef4444" strokeWidth="4"
           strokeDasharray={`${(vPct / 100) * 175.9} 175.9`}
           transform="rotate(-90 30 30)" strokeLinecap="round" />
-        <circle cx="30" cy="30" r="28" fill="none" stroke="#22c55e" strokeWidth="4"
+        <circle cx="30" cy="30" r="28" fill="none" stroke="#f4f8ff" strokeWidth="4"
           strokeDasharray={`${(bPct / 100) * 175.9} 175.9`}
           strokeDashoffset={`-${(vPct / 100) * 175.9}`}
           transform="rotate(-90 30 30)" strokeLinecap="round" />
@@ -157,8 +157,8 @@ function RangePie({ valueCombos, bluffCombos }) {
           <span style={{ color: '#ef4444', fontSize: 12, fontWeight: 700 }}>Value: {valueCombos} ({vPct.toFixed(0)}%)</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e' }} />
-          <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 700 }}>Bluffs: {bluffCombos} ({bPct.toFixed(0)}%)</span>
+          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#f4f8ff' }} />
+          <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700 }}>Bluffs: {bluffCombos} ({bPct.toFixed(0)}%)</span>
         </div>
       </div>
     </div>
@@ -216,7 +216,7 @@ export default function BluffCatcherAnalyzer() {
             { label: 'MDF', value: `${selectedScenario.mdf.toFixed(1)}%`, color: '#3b82f6', desc: 'Min Defense Freq' },
             { label: 'Pot Odds', value: `${selectedScenario.potOdds.toFixed(1)}%`, color: '#86daff', desc: 'Equity needed' },
             { label: 'Hand Rank', value: `Top ${selectedScenario.heroRanking}%`, color: '#86daff', desc: 'In our range' },
-            { label: 'EV of Call', value: `${selectedScenario.evCall >= 0 ? '+' : ''}${selectedScenario.evCall.toFixed(1)}`, color: selectedScenario.evCall >= 0 ? '#22c55e' : '#ef4444', desc: 'vs fold = 0' },
+            { label: 'EV of Call', value: `${selectedScenario.evCall >= 0 ? '+' : ''}${selectedScenario.evCall.toFixed(1)}`, color: selectedScenario.evCall >= 0 ? '#f4f8ff' : '#ef4444', desc: 'vs fold = 0' },
           ].map((m, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
               <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>{m.label}</div>
@@ -235,7 +235,7 @@ export default function BluffCatcherAnalyzer() {
             ))}
           </div>
           <div style={{ background: 'rgba(0,0,0,0.1)', borderRadius: 8, padding: 10 }}>
-            <div style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>BLUFFS ({selectedScenario.villainRange.bluffCombos})</div>
+            <div style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>BLUFFS ({selectedScenario.villainRange.bluffCombos})</div>
             {selectedScenario.villainRange.bluffs.map((b, i) => (
               <div key={i} style={{ color: '#94a3b8', fontSize: 12, marginBottom: 2 }}>• {b}</div>
             ))}

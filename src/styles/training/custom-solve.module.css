@@ -87,7 +87,7 @@
 
 /* Fill carries the meaning: aggressive lines tinted warm, passive lines cool. */
 .heatCell[data-tone='aggressive'] { background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), #0b1c2c 70%); }
-.heatCell[data-tone='passive'] { background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), #0b1c2c 70%); }
+.heatCell[data-tone='passive'] { background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), #0b1c2c 70%); }
 
 .heatTop {
   display: flex;

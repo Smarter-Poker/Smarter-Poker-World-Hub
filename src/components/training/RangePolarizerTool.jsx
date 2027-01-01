@@ -57,7 +57,7 @@ export default function RangePolarizerTool() {
             <div style={{ fontSize: 13, fontWeight: 700, color: '#e2e8f0', marginBottom: 8 }}>{r.action}</div>
             <div style={{ display: 'flex', height: 24, borderRadius: 6, overflow: 'hidden', marginBottom: 4 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: `${r.value}%` }} transition={{ duration: 0.6 }}
-                style={{ background: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
+                style={{ background: '#f4f8ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
                 {r.value > 8 && `${r.value}%`}
               </motion.div>
               <motion.div initial={{ width: 0 }} animate={{ width: `${r.medium}%` }} transition={{ duration: 0.6, delay: 0.1 }}
@@ -71,7 +71,7 @@ export default function RangePolarizerTool() {
               <div style={{ flex: 1, background: 'rgba(255,255,255,0.05)' }} />
             </div>
             <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#64748b' }}>
-              <span><span style={{ color: '#22c55e' }}>●</span> Value {r.value}%</span>
+              <span><span style={{ color: '#f4f8ff' }}>●</span> Value {r.value}%</span>
               <span><span style={{ color: '#86daff' }}>●</span> Medium {r.medium}%</span>
               <span><span style={{ color: '#ef4444' }}>●</span> Bluff {r.bluff}%</span>
               <span><span style={{ color: '#475569' }}>●</span> Check {r.check}%</span>

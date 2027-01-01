@@ -159,7 +159,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
                 <thead>
                   <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.28)', textAlign: 'left' }}>
                     <th style={{ padding: '8px 10px', color: '#38BDF8' }}>Feature</th>
-                    <th style={{ padding: '8px 10px', color: '#86EFAC' }}>Smarter.Poker Academy</th>
+                    <th style={{ padding: '8px 10px', color: '#BAE6FD' }}>Smarter.Poker Academy</th>
                     <th style={{ padding: '8px 10px', color: '#94A3B8' }}>Paid Video Sites</th>
                     <th style={{ padding: '8px 10px', color: '#94A3B8' }}>Static Poker Blogs</th>
                   </tr>
@@ -173,7 +173,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: '#F8FAFC' }}>
                         {row.capability}
                       </td>
-                      <td style={{ padding: '8px 10px', color: '#DCFCE7', fontWeight: 600 }}>
+                      <td style={{ padding: '8px 10px', color: '#E0F2FE', fontWeight: 600 }}>
                         {row.academy}
                       </td>
                       <td style={{ padding: '8px 10px', color: '#94A3B8' }}>{row.paidVideoSites}</td>
@@ -197,12 +197,12 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
                     padding: '10px 12px',
                     borderRadius: 6,
                     background: '#06101F',
-                    border: '1px solid rgba(74, 222, 128, 0.22)',
+                    border: '1px solid rgba(125, 211, 252, 0.22)',
                     display: 'grid',
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#7DD3FC' }}>
                     {prob.phaseLabel}
                   </span>
                   <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.4 }}>

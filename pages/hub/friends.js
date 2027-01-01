@@ -28,11 +28,11 @@ import useTrainingBus from '../../src/hooks/useTrainingBus';
 
 const C = {
     bg: '#0a0a0a', card: '#1a1a1a', cardHover: '#252525', text: '#FFFFFF', textSec: '#9ca3af',
-    border: '#2a2a2a', blue: '#3b82f6', teal: '#14b8a6', red: '#ef4444',
+    border: '#2a2a2a', blue: '#3b82f6', teal: '#0ea5e9', red: '#ef4444',
     grey: '#6b7280', silver: '#e5e7eb', orange: '#f97316', cyan: '#06b6d4',
     gradient1: 'linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)',
     gradient2: 'linear-gradient(135deg, #e5e7eb 0%, #9ca3af 100%)',
-    gradient3: 'linear-gradient(135deg, #14b8a6 0%, #06b6d4 100%)',
+    gradient3: 'linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)',
 };
 
 function Avatar({ src, name, size = 60, hasStory = false }) {
@@ -246,7 +246,7 @@ function UserCard({
                             width: 8, height: 8,
                             borderRadius: '50%',
                             background: C.teal,
-                            boxShadow: '0 0 6px rgba(20, 184, 166, 0.6)'
+                            boxShadow: '0 0 6px rgba(14, 165, 233, 0.6)'
                         }} />
                         Online Now
                     </div>
@@ -263,7 +263,7 @@ function UserCard({
                             padding: '6px 14px',
                             borderRadius: 20,
                             border: `1px solid ${C.teal}`,
-                            background: 'rgba(20, 184, 166, 0.15)',
+                            background: 'rgba(14, 165, 233, 0.15)',
                             color: C.teal,
                             fontWeight: 600,
                             fontSize: 12,

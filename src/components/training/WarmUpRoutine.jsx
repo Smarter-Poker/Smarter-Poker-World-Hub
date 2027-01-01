@@ -10,7 +10,7 @@ const ROUTINE_STEPS = [
     detail: 'Look at your last session\'s key hands. Remind yourself of mistakes you made and goals you set.',
     actions: ['Open last session notes', 'Review 3-5 key hands', 'Identify one leak to focus on today', 'Set a specific goal (e.g., "fold more to river raises")'],
     benefit: 'Primes your brain for pattern recognition. You\'re less likely to repeat yesterday\'s mistakes.' },
-  { step: 'Range Review', time: '5 min', icon: '■', color: '#22c55e',
+  { step: 'Range Review', time: '5 min', icon: '■', color: '#38bdf8',
     detail: 'Quiz yourself on opening ranges for each position. Use flashcards or a range trainer.',
     actions: ['Test UTG opening range', 'Test CO opening range', 'Test BTN opening range', 'Review 3-bet ranges vs each position'],
     benefit: 'Preflop decisions become automatic, freeing mental energy for tough postflop spots.' },
@@ -34,7 +34,7 @@ export default function WarmUpRoutine() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Pre-Session Warm-Up
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>20-Minute Routine For Peak Poker Performance.</p>
@@ -65,8 +65,8 @@ export default function WarmUpRoutine() {
             </div>
           ))}
         </div>
-        <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>WHY IT WORKS</div>
+        <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>WHY IT WORKS</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.benefit}</div>
         </div>
       </motion.div>

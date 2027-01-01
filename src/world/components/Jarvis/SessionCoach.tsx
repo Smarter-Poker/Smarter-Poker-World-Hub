@@ -40,7 +40,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
 
     // Tilt indicators
     const tiltColors = {
-        zen: '#4CAF50',
+        zen: '#38A6EE',
         mild: '#86daff',
         tilted: '#f44336'
     };
@@ -241,7 +241,7 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                     color: 'rgba(255, 255, 255, 0.7)'
                 }}>
                     <span>Hands: <strong>{sessionStats.handsPlayed}</strong></span>
-                    <span>Win Rate: <strong style={{ color: sessionStats.winRate > 0 ? '#4CAF50' : '#f44336' }}>
+                    <span>Win Rate: <strong style={{ color: sessionStats.winRate > 0 ? '#38A6EE' : '#f44336' }}>
                         {sessionStats.winRate.toFixed(1)}%
                     </strong></span>
                 </div>
@@ -257,10 +257,10 @@ export function SessionCoach({ onAskQuestion, onClose }: SessionCoachProps) {
                         style={{
                             flex: 1,
                             padding: '6px',
-                            background: 'rgba(100, 255, 100, 0.2)',
-                            border: '1px solid rgba(100, 255, 100, 0.3)',
+                            background: 'rgba(171, 227, 254, 0.2)',
+                            border: '1px solid rgba(171, 227, 254, 0.3)',
                             borderRadius: '4px',
-                            color: '#4CAF50',
+                            color: '#38A6EE',
                             fontSize: '10px',
                             cursor: 'pointer'
                         }}

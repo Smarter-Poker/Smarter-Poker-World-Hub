@@ -217,7 +217,7 @@ test('AcademyMasteryRadarCard renders the 5-Axis SVG Pentagon Radar and Command 
   ]) {
     assert.ok(radarSrc.includes(axis), `Radar must include axis label: ${axis}`);
   }
-  assert.match(radarSrc, /#10B981/);
+  assert.match(radarSrc, /#F4F8FF/, 'the mastered axis is chrome white, never green');
   assert.match(radarSrc, /#00D4FF/);
 
   assert.doesNotMatch(indexSrc, /5-Pillar Winning Player Readiness Meter/);

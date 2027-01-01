@@ -106,12 +106,12 @@ const DIFF_COLORS = {
   neutral: 'var(--sp-bg-elev2)',
 };
 
-// Grade letters: green and red only at the real ends of the scale; ice and
+// Grade letters: success ink and red only at the real ends of the scale; ice and
 // silver between (no amber or orange ink under #SMARTERDESIGN).
 const GRADE_COLORS = {
-  'A+': '#5ee08a',
-  A: '#5ee08a',
-  'A-': '#5ee08a',
+  'A+': '#f4f8ff',
+  A: '#f4f8ff',
+  'A-': '#f4f8ff',
   'B+': '#86daff',
   B: '#86daff',
   'B-': '#86daff',
@@ -725,7 +725,7 @@ export default function RangeBuilder() {
                     Export &amp; Copy
                   </button>
                   {rangeIoNotice && (
-                    <span role="status" className={at.small} style={{ color: '#34d399' }}>
+                    <span role="status" className={at.small} style={{ color: '#5cc8fb' }}>
                       {rangeIoNotice}
                     </span>
                   )}
@@ -809,7 +809,7 @@ export default function RangeBuilder() {
                       </button>
                     </form>
                     {libraryNotice && (
-                      <span role="status" className={at.small} style={{ color: '#22C55E' }}>
+                      <span role="status" className={at.small} style={{ color: '#38BDF8' }}>
                         {libraryNotice}
                       </span>
                     )}

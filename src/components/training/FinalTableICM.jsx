@@ -99,7 +99,7 @@ function FinalTableICM() {
     return heroEq > 0 ? (heroEq / chipEV) : 1;
   }, [equities, scenario, totalChips, totalPrizePool]);
 
-  const colors = ['#3b82f6', '#10b981', '#38bdf8', '#ef4444', '#60a5fa', '#1d8fe0', '#14b8a6', '#38bdf8', '#6366f1', '#06b6d4'];
+  const colors = ['#3b82f6', '#f4f8ff', '#38bdf8', '#ef4444', '#60a5fa', '#1d8fe0', '#bdd0e2', '#38bdf8', '#6366f1', '#06b6d4'];
 
   try {
     return (
@@ -168,7 +168,7 @@ function FinalTableICM() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
           {[
             { label: 'Hero Chip EV', value: `$${((scenario.stacks[scenario.heroSeat] / totalChips) * totalPrizePool).toFixed(0)}`, color: '#3b82f6' },
-            { label: 'Hero $EV (ICM)', value: `$${equities[scenario.heroSeat]?.toFixed(0) || '-'}`, color: '#10b981' },
+            { label: 'Hero $EV (ICM)', value: `$${equities[scenario.heroSeat]?.toFixed(0) || '-'}`, color: '#f4f8ff' },
             { label: 'Bubble Factor', value: bubbleFactor.toFixed(2), color: bubbleFactor > 1.3 ? '#ef4444' : '#86daff' },
             { label: 'ICM Tax', value: `${((1 - (equities[scenario.heroSeat] / ((scenario.stacks[scenario.heroSeat] / totalChips) * totalPrizePool))) * 100).toFixed(1)}%`, color: '#86daff' },
             { label: 'Players Left', value: scenario.stacks.length, color: '#86daff' },

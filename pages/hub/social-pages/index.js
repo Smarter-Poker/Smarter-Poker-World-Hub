@@ -46,7 +46,7 @@ const CATEGORIES = [
 
 
 function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followBusy }) {
-    const typeColor = { venue: C.blue, group: C.green, community: '#0EA5E9', brand: '#EA580C', club: '#0284C7', home_game: '#0F766E' };
+    const typeColor = { venue: C.blue, group: '#475569', community: '#0EA5E9', brand: '#EA580C', club: '#0284C7', home_game: '#0369A1' };
     const isOwn = page.viewer_is_owner === true;
     // #3: Featured detection
     const isFeatured = page.metadata?.featured || page.is_verified;
@@ -63,9 +63,9 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
             animate={{ opacity: 1, y: 0 }}
             style={{
                 background: C.card, borderRadius: 12,
-                border: tablesRunning > 0 ? '2px solid #10B981' : isFeatured ? '2px solid #1877F2' : `1px solid ${C.border}`,
+                border: tablesRunning > 0 ? '2px solid #38BDF8' : isFeatured ? '2px solid #1877F2' : `1px solid ${C.border}`,
                 overflow: 'hidden', cursor: 'pointer',
-                boxShadow: tablesRunning > 0 ? '0 4px 16px rgba(16,185,129,0.14)' : 'none',
+                boxShadow: tablesRunning > 0 ? '0 4px 16px rgba(56,189,248,0.14)' : 'none',
                 position: 'relative',
             }}
             onClick={onView}
@@ -101,8 +101,8 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
                     <span style={{
                         position: 'absolute', bottom: 8, right: 8,
                         padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800,
-                        background: 'rgba(15,23,42,0.9)', color: '#34D399',
-                        border: '1px solid rgba(52,211,153,0.5)',
+                        background: 'rgba(15,23,42,0.9)', color: '#5CC8FB',
+                        border: '1px solid rgba(92,200,251,0.5)',
                     }}>
                         ● {tablesRunning} Table{tablesRunning === 1 ? '' : 's'} Live
                     </span>
@@ -167,12 +167,12 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
                 {(tablesRunning > 0 || totalSeated > 0 || totalWaiting > 0) && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
                         {tablesRunning > 0 && (
-                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#0F172A', color: '#34D399' }}>
+                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#0F172A', color: '#5CC8FB' }}>
                                 {tablesRunning} Running · {totalSeated} Seated
                             </span>
                         )}
                         {openSeats > 0 && (
-                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#ECFDF5', color: '#059669' }}>
+                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#F0F9FF', color: '#0284c7' }}>
                                 {openSeats} Open
                             </span>
                         )}
@@ -223,7 +223,7 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
                                 flex: 1, padding: '8px 10px', borderRadius: 8,
                                 fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                 border: 'none', fontFamily: 'inherit',
-                                background: '#16A34A', color: '#FFFFFF',
+                                background: '#0369A1', color: '#FFFFFF',
                                 whiteSpace: 'nowrap',
                             }}
                         >
@@ -781,7 +781,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                 WebkitOverflowScrolling: 'touch',
                             }}>
                                 {trendingPages.map((tp, idx) => {
-                                    const tColor = { venue: C.blue, group: C.green, community: '#8b5cf6', brand: C.orange };
+                                    const tColor = { venue: C.blue, group: '#475569', community: '#8b5cf6', brand: C.orange };
                                     return (
                                         <div
                                           role="button"
@@ -925,7 +925,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                 WebkitOverflowScrolling: 'touch',
                             }}>
                                 {suggestedPages.map(sp => {
-                                    const spColor = { venue: C.blue, group: C.green, community: '#8b5cf6', brand: C.orange };
+                                    const spColor = { venue: C.blue, group: '#475569', community: '#8b5cf6', brand: C.orange };
                                     return (
                                         <div key={sp.id} style={{
                                             flexShrink: 0, width: 200, background: C.bg, borderRadius: 10,

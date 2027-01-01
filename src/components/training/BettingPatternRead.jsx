@@ -16,7 +16,7 @@ const PATTERNS = [
     vsStrong: 'Turn check caps their range somewhat. River bet is either thin value or a bluff with a missed draw.',
     frequency: 'Common line with overpairs on wet boards. Check turn for safety, value bet river when draw misses.',
     adjust: 'This line is harder to read. Weight toward thin value. Call with medium pairs.' },
-  { pattern: 'Check-Bet-Bet (Slow Play Line)', icon: '·', color: '#22c55e',
+  { pattern: 'Check-Bet-Bet (Slow Play Line)', icon: '·', color: '#38bdf8',
     meaning: 'Checked flop (trapping or drawing), then bet turn and river. Often indicates a strong hand that slowplayed.',
     vsStrong: 'They let you catch up on the flop, then started extracting value. Respect this line.',
     frequency: 'Classic trap line. Sets, two pair, and straights love this sequence.',
@@ -65,7 +65,7 @@ export default function BettingPatternRead() {
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'vs Strong Players', text: pat.vsStrong, color: '#3b82f6' },
-            { label: 'Typical Frequency', text: pat.frequency, color: '#22c55e' },
+            { label: 'Typical Frequency', text: pat.frequency, color: '#38bdf8' },
             { label: 'Your Adjustment', text: pat.adjust, color: '#86daff' },
           ].map((s, i) => (
             <div key={i} style={{ background: `${s.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${s.color}` }}>

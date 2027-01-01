@@ -34,7 +34,7 @@
       "id": "training",
       "label": "Training Games",
       "theme": "dark",
-      "accent": "#22e67a",
+      "accent": "#7cc9ff",
       "artwork": { "src": "/images/footers/world-hub/footer-training-games-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-training-games-v2-640.9f1b821df8.webp 640w, /images/footers/world-hub/footer-training-games-v2-960.36be323b80.webp 960w, /images/footers/world-hub/footer-training-games-v2-1280.a854fe3213.webp 1280w, /images/footers/world-hub/footer-training-games-v2-2081.4f10e4fb1b.webp 2081w", "sizes": "100.9vw" }], "generatedSources": true, "width": 2081, "height": 755, "sha256": "8e666dd3c7c623cc153b08a1499b3180611259dc33b70500268b862252163a6c", "cropToContentBounds": true, "contentBounds": { "x": 8, "y": 191, "width": 2063, "height": 347 } },
       "routePrefixes": ["/hub/training", "/hub/gto-trainer", "/pokerbrain"],
       "items": [

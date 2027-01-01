@@ -68,7 +68,7 @@ export async function generateShareCard({
     ctx.fillText(gameTitle.toUpperCase(), W - 24, 36);
 
     // Grade circle (#SmarterDesign palette: ice S, green A, blue B, silver C, red D)
-    const GRADE_COLORS = { S: '#86daff', A: '#22C55E', B: '#3B82F6', C: '#bdd0e2', D: '#EF4444' };
+    const GRADE_COLORS = { S: '#86daff', A: '#38BDF8', B: '#3B82F6', C: '#bdd0e2', D: '#EF4444' };
     const gc = GRADE_COLORS[grade] || '#fff';
 
     ctx.beginPath();

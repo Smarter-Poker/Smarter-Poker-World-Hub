@@ -7,7 +7,8 @@
 import { firstTouchMetadata } from '../acquisition/firstTouch.mjs';
 
 const NEW_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
-export const attributionSavedKey = (userId) => `sp:signup-attribution:v1:${userId}`;
+// v2: every v1 mark was made by a server that recorded nothing (see recentAccount).
+export const attributionSavedKey = (userId) => `sp:signup-attribution:v2:${userId}`;
 
 export async function persistSignupAttribution({
     win = typeof window !== 'undefined' ? window : null,

@@ -175,11 +175,11 @@ export default function TrainingTournamentDetail() {
                   letterSpacing: 1,
                   textTransform: 'uppercase',
                   background: isLive
-                    ? 'rgba(34,197,94,0.15)'
+                    ? 'rgba(56,189,248,0.15)'
                     : isComplete
                       ? 'rgba(148,163,184,0.15)'
                       : 'rgba(59,130,246,0.15)',
-                  color: isLive ? '#22c55e' : isComplete ? '#94a3b8' : '#3b82f6',
+                  color: isLive ? '#38bdf8' : isComplete ? '#94a3b8' : '#3b82f6',
                 }}
               >
                 {isLive ? 'Live now' : isComplete ? 'Completed' : 'Scheduled'}

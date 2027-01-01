@@ -11,7 +11,7 @@ const ANALYSIS_STEPS = [
     howto: 'Sort by pot size descending. Review your top 10 biggest winning and losing pots from the session.',
     why: 'Big pots have the biggest impact on your win rate. A single mistake in a big pot can erase hours of good play.',
     tool: 'Use your tracking software (PT4, HM3, Hand2Note) to filter by pot size > 50bb.' },
-  { step: '2. Check Your Preflop Ranges', icon: '□', color: '#22c55e',
+  { step: '2. Check Your Preflop Ranges', icon: '□', color: '#38bdf8',
     detail: 'Compare your actual preflop opens/calls/3-bets to GTO charts. Look for systematic deviations.',
     howto: 'Filter by position and action (open, 3-bet, cold call). Compare your frequencies to solver recommendations.',
     why: 'Preflop leaks compound over every hand. Opening 5% too wide from UTG affects hundreds of hands per session.',
@@ -64,8 +64,8 @@ export default function HandHistoryAnalysis() {
             <div style={{ fontSize: 12, fontWeight: 700, color: s.color }}>HOW TO DO IT</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.howto}</div>
           </div>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>WHY IT MATTERS</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>WHY IT MATTERS</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.why}</div>
           </div>
           <div style={{ background: 'rgba(59,130,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #3b82f6' }}>

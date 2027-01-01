@@ -79,7 +79,7 @@ export default function PokerResumeSection({ profile, updateField, saving, setPr
                                             localStorage.removeItem(cacheKey);
                                             broadcastSync('smarter_poker_cache_sync', { type: 'cache_sync', cacheKey, action: 'invalidate', ts: Date.now() });
                                         } catch { /* noop */ }
-                                        setMessage('✅ Stats refreshed successfully!');
+                                        setMessage('✓ Stats refreshed successfully!');
                                         setIsRefreshing(false);
                                         return;
                                     }
@@ -149,7 +149,7 @@ export default function PokerResumeSection({ profile, updateField, saving, setPr
                                             localStorage.removeItem(cacheKey);
                                             broadcastSync('smarter_poker_cache_sync', { type: 'cache_sync', cacheKey, action: 'invalidate', ts: Date.now() });
                                         } catch { /* noop */ }
-                                        setMessage('✅ Stats saved successfully! Your Poker Resume is now live.');
+                                        setMessage('✓ Stats saved successfully! Your Poker Resume is now live.');
                                     } else {
                                         setMessage(`❌ ${postData.error || 'Could not save stats.'}`);
                                     }

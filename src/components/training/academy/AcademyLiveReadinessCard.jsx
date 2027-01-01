@@ -62,10 +62,10 @@ function resolveVerdictTier(scorePct, isGraduated) {
     return {
       title: 'Zero-To-Hero Graduate Ready',
       subtitle: 'Use Your Practice Results To Choose What To Review',
-      accent: '#4ADE80',
-      badgeBg: 'rgba(74, 222, 128, 0.14)',
-      badgeBorder: 'rgba(74, 222, 128, 0.42)',
-      badgeText: '#86EFAC',
+      accent: '#F4F8FF',
+      badgeBg: 'rgba(244, 248, 255, 0.14)',
+      badgeBorder: 'rgba(244, 248, 255, 0.42)',
+      badgeText: '#F5F9FF',
     };
   }
   if (scorePct >= 65) {
@@ -258,7 +258,7 @@ export default function AcademyLiveReadinessCard({
             style={{
               width: `${metrics.scorePct}%`,
               height: '100%',
-              background: 'linear-gradient(90deg, #3B82F6 0%, #00D4FF 55%, #4ADE80 100%)',
+              background: 'linear-gradient(90deg, #3B82F6 0%, #00D4FF 55%, #38BDF8 100%)',
             }}
           />
         </div>
@@ -295,7 +295,7 @@ export default function AcademyLiveReadinessCard({
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
               Felt Lab Tiers (25% Weight)
             </div>
-            <strong style={{ fontSize: 15, color: '#4ADE80' }}>
+            <strong style={{ fontSize: 15, color: '#F4F8FF' }}>
               {metrics.clearedTiersCount} / 5 Cleared ({metrics.feltLabPct}%)
             </strong>
           </div>
@@ -440,13 +440,13 @@ export default function AcademyLiveReadinessCard({
               padding: '10px 12px',
               borderRadius: 6,
               background: '#0B1220',
-              border: '1px solid rgba(74, 222, 128, 0.3)',
+              border: '1px solid rgba(244, 248, 255, 0.3)',
             }}
           >
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
               Example Reserve
             </div>
-            <strong style={{ fontSize: 14.5, color: '#86EFAC', display: 'block', marginTop: 2 }}>
+            <strong style={{ fontSize: 14.5, color: '#BAE6FD', display: 'block', marginTop: 2 }}>
               {selectedFormat.cushionTarget}
             </strong>
           </div>
@@ -540,9 +540,9 @@ export default function AcademyLiveReadinessCard({
                   minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
-                  border: '1px solid rgba(74, 222, 128, 0.38)',
-                  background: 'rgba(74, 222, 128, 0.14)',
-                  color: '#86EFAC',
+                  border: '1px solid rgba(244, 248, 255, 0.38)',
+                  background: 'rgba(244, 248, 255, 0.14)',
+                  color: '#BAE6FD',
                   fontSize: 12.5,
                   fontWeight: 800,
                   textDecoration: 'none',
@@ -551,7 +551,7 @@ export default function AcademyLiveReadinessCard({
                   gap: 6,
                 }}
               >
-                <ClipboardCheck size={14} color="#4ADE80" aria-hidden="true" />
+                <ClipboardCheck size={14} color="#F4F8FF" aria-hidden="true" />
                 <span>First Session Checklist</span>
               </Link>
             ) : (

@@ -385,11 +385,11 @@ export default function AdminQuestionEditorModal({
                         style={{
                             padding: '12px 14px',
                             borderRadius: '8px',
-                            border: `1px solid ${feedback.kind === 'success' ? '#4ade80' : (feedback.kind === 'mfa' ? '#86daff' : '#ff5b6e')}`,
+                            border: `1px solid ${feedback.kind === 'success' ? '#5b9dff' : (feedback.kind === 'mfa' ? '#86daff' : '#ff5b6e')}`,
                             background: feedback.kind === 'success'
-                                ? 'rgba(74, 222, 128, 0.14)'
+                                ? 'rgba(91, 157, 255, 0.14)'
                                 : (feedback.kind === 'mfa' ? 'rgba(12, 85, 192, 0.24)' : 'rgba(239, 68, 68, 0.14)'),
-                            color: feedback.kind === 'success' ? '#bbf7d0' : (feedback.kind === 'mfa' ? '#f2f7ff' : '#fecaca'),
+                            color: feedback.kind === 'success' ? '#5b9dff' : (feedback.kind === 'mfa' ? '#f2f7ff' : '#fecaca'),
                             display: 'flex',
                             flexWrap: 'wrap',
                             alignItems: 'center',
@@ -478,9 +478,9 @@ export default function AdminQuestionEditorModal({
                                     width: '32px',
                                     minHeight: '44px',
                                     borderRadius: '8px',
-                                    background: idx === correctIndex ? '#166534' : '#040d18',
-                                    border: `1px solid ${idx === correctIndex ? '#4ade80' : '#445e77'}`,
-                                    color: idx === correctIndex ? '#bbf7d0' : '#86daff',
+                                    background: idx === correctIndex ? '#10305f' : '#040d18',
+                                    border: `1px solid ${idx === correctIndex ? '#5b9dff' : '#445e77'}`,
+                                    color: idx === correctIndex ? '#c7dcff' : '#86daff',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -637,14 +637,14 @@ export default function AdminQuestionEditorModal({
                             padding: '14px',
                             borderRadius: '8px',
                             background: '#040d18',
-                            border: `1px solid ${previewReport.errors.length > 0 ? '#ff5b6e' : '#4ade80'}`,
+                            border: `1px solid ${previewReport.errors.length > 0 ? '#ff5b6e' : '#5b9dff'}`,
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '10px',
                         }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                            <strong style={{ fontSize: '13px', color: previewReport.errors.length > 0 ? '#ff5b6e' : '#4ade80' }}>
+                            <strong style={{ fontSize: '13px', color: previewReport.errors.length > 0 ? '#ff5b6e' : '#5b9dff' }}>
                                 {previewReport.errors.length > 0
                                     ? `Validator Found ${previewReport.errors.length} Error(s)`
                                     : 'Validator Preview Passed With Zero Errors'}
@@ -678,7 +678,7 @@ export default function AdminQuestionEditorModal({
 
                         {previewReport.truthReport ? (
                             <div data-validator-truth-report="true">
-                                <div style={{ fontSize: '12px', fontWeight: 700, color: '#4ade80', marginBottom: '4px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: 700, color: '#5b9dff', marginBottom: '4px' }}>
                                     Truth Report
                                 </div>
                                 {typeof previewReport.truthReport === 'string' ? (
@@ -736,8 +736,8 @@ export default function AdminQuestionEditorModal({
                             minHeight: '44px',
                             padding: '8px 18px',
                             borderRadius: '8px',
-                            border: '1px solid #4ade80',
-                            background: reasonValid ? '#166534' : 'rgba(22, 101, 52, 0.4)',
+                            border: '1px solid #5b9dff',
+                            background: reasonValid ? '#075985' : 'rgba(7, 89, 133, 0.4)',
                             color: '#f2f7ff',
                             fontWeight: 700,
                             fontSize: '13px',

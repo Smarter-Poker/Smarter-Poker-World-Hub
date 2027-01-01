@@ -28,7 +28,7 @@ export default function DashboardOverview({ stats, isLoading }) {
             value: stats?.handsAnalyzed || 0,
             label: 'GTO Checked',
             Icon: Layers,
-            color: '#4CAF50',
+            color: '#38A6EE',
             onClick: () => router.push('/hub/personal-assistant/leaks'),
         },
         {

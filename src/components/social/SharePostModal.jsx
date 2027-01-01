@@ -30,7 +30,7 @@ import { PACED_SEND_BUDGET } from '../../lib/messenger/sendBudget.mjs';
 // ═══════════════════════════════════════════════════════════════════════════
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
-    border: '#DADDE1', blue: '#1877F2', green: '#22C55E', blueLight: '#E7F3FF',
+    border: '#DADDE1', blue: '#1877F2', green: '#38BDF8', blueLight: '#E7F3FF',
 };
 
 const EXTERNAL_PLATFORMS = [
@@ -61,7 +61,7 @@ const EXTERNAL_PLATFORMS = [
         action: (url, text) => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank')
     },
     {
-        id: 'whatsapp', label: 'WhatsApp', icon: '📱', color: '#25D366',
+        id: 'whatsapp', label: 'WhatsApp', icon: '📱', color: '#31C0FE',
         action: (url, text) => window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank')
     },
 ];
@@ -190,7 +190,7 @@ function ShareToFeedTab({ post, authorUsername, currentUser, onClose, onShared }
                 const { default: confetti } = await import('canvas-confetti');
                 confetti({
                     particleCount: 100, spread: 70, origin: { y: 0.6 },
-                    colors: ['#1877F2', '#22C55E', '#FFFFFF'],
+                    colors: ['#1877F2', '#38BDF8', '#FFFFFF'],
                 });
             } catch { /* non-critical celebration animation */ }
 
@@ -750,7 +750,7 @@ function GroupsTab({ post, onClose }) {
                                     <Avatar src={group.avatar_url} size={44} name={group.name} />
                                     <div style={{
                                         position: 'absolute', bottom: -2, right: -2, width: 16, height: 16,
-                                        borderRadius: '50%', background: group.type === 'announcement' ? '#FF9800' : '#4CAF50',
+                                        borderRadius: '50%', background: group.type === 'announcement' ? '#FF9800' : '#38A6EE',
                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                                         fontSize: 9, border: `2px solid ${C.bg}`
                                     }}>
@@ -827,7 +827,7 @@ function WhoSharedTab({ post }) {
     return (
         <div>
             {data.streak?.is_active && (
-                <div style={{ background: 'linear-gradient(135deg, #1877F2 0%, #22C55E 100%)', borderRadius: 10, padding: '12px 16px', color: '#fff', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ background: 'linear-gradient(135deg, #1877F2 0%, #0369A1 100%)', borderRadius: 10, padding: '12px 16px', color: '#fff', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div style={{ fontSize: 24 }}>🔥</div>
                     <div>
                         <div style={{ fontSize: 14, fontWeight: 700 }}>{data.streak.streak_days} Day Share Streak!</div>

@@ -20,7 +20,7 @@ import styles from './JarvisExplanationDialog.module.css';
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 const ACTION_COLORS = {
-  raise: '#39e9a5',
+  raise: '#7dd4ff',
   call: '#5aa9ff',
   fold: '#ef6464',
 };

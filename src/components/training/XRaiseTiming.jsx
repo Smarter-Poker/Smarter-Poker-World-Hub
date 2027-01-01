@@ -51,7 +51,7 @@ export default function XRaiseTiming() {
       <motion.div key={streetIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
         style={{ display: 'grid', gap: 8 }}>
         {street.scenarios.map((s, i) => {
-          const actionColor = s.action.includes('RAISE') ? '#22c55e' : s.action.includes('CALL') ? '#38bdf8' : s.action.includes('FOLD') ? '#ef4444' : '#3b82f6';
+          const actionColor = s.action.includes('RAISE') ? '#f4f8ff' : s.action.includes('CALL') ? '#38bdf8' : s.action.includes('FOLD') ? '#ef4444' : '#3b82f6';
           return (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12, borderLeft: `3px solid ${actionColor}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>

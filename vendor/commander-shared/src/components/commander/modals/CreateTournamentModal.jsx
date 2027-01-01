@@ -354,7 +354,7 @@ function CreateTournamentModal({ isOpen, onClose, onSubmit, venueId }) {
             {/* Template badge */}
             {selectedTemplate && (
               <div className="flex items-center gap-2 text-xs text-[#9FB3C8]">
-                <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                <Check className="w-3.5 h-3.5 text-[#38BDF8]" />
                 <span>Based On: <strong className="text-white">{selectedTemplate.name}</strong></span>
               </div>
             )}
@@ -519,7 +519,7 @@ function CreateTournamentModal({ isOpen, onClose, onSubmit, venueId }) {
                   <button
                     type="button"
                     onClick={() => setAllowsRebuys(!allowsRebuys)}
-                    className={`w-10 h-6 rounded-full transition-colors ${allowsRebuys ? 'bg-[#10B981]' : 'bg-[#1E3A5F]'}`}
+                    className={`w-10 h-6 rounded-full transition-colors ${allowsRebuys ? 'bg-[#38BDF8]' : 'bg-[#1E3A5F]'}`}
                   >
                     <div className={`w-4 h-4 bg-white rounded-full transition-transform ${allowsRebuys ? 'translate-x-5' : 'translate-x-1'}`}></div>
                   </button>
@@ -654,7 +654,7 @@ function CreateTournamentModal({ isOpen, onClose, onSubmit, venueId }) {
                   <button
                     type="button"
                     onClick={() => opt.setter(!opt.value)}
-                    className={`w-10 h-6 rounded-full transition-colors ${opt.value ? 'bg-[#10B981]' : 'bg-[#1E3A5F]'}`}
+                    className={`w-10 h-6 rounded-full transition-colors ${opt.value ? 'bg-[#38BDF8]' : 'bg-[#1E3A5F]'}`}
                   >
                     <div className={`w-4 h-4 bg-white rounded-full transition-transform ${opt.value ? 'translate-x-5' : 'translate-x-1'}`}></div>
                   </button>

@@ -872,7 +872,7 @@ export default function AcademyExamPage() {
               <div className="sd-panel" aria-live="polite" data-graded-summary="">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   {gradedPayload.graded.passed ? (
-                    <Award size={26} color="#4ADE80" aria-hidden="true" />
+                    <Award size={26} color="#7DD3FC" aria-hidden="true" />
                   ) : (
                     <RotateCcw size={24} color="#60A5FA" aria-hidden="true" />
                   )}
@@ -1006,7 +1006,7 @@ export default function AcademyExamPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
                     {conceptBreakdown.map((item) => {
                       const strong = item.accuracyPct >= 80;
-                      const barColor = strong ? '#4ADE80' : '#F87171';
+                      const barColor = strong ? '#7DD3FC' : '#F87171';
                       return (
                         <div
                           key={item.conceptTag}
@@ -1015,7 +1015,7 @@ export default function AcademyExamPage() {
                             borderRadius: 6,
                             background: '#06101F',
                             border: strong
-                              ? '1px solid rgba(74, 222, 128, 0.28)'
+                              ? '1px solid rgba(125, 211, 252, 0.28)'
                               : '1px solid rgba(248, 113, 113, 0.34)',
                             display: 'grid',
                             gap: 8,
@@ -1023,7 +1023,7 @@ export default function AcademyExamPage() {
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                             <strong style={{ fontSize: 13, color: '#F8FAFC' }}>{item.label}</strong>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: strong ? '#86EFAC' : '#FCA5A5', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: strong ? '#BAE6FD' : '#FCA5A5', whiteSpace: 'nowrap' }}>
                               {item.correctCount}/{item.totalCount} ({item.accuracyPct}%)
                             </span>
                           </div>
@@ -1153,13 +1153,13 @@ export default function AcademyExamPage() {
                     >
                       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
                         {r.isCorrect ? (
-                          <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                          <CheckCircle2 size={18} color="#7DD3FC" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         ) : (
                           <XCircle size={18} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         )}
                         <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>
                           {idx + 1}. {r.prompt}{' '}
-                          <span data-review-verdict="" style={{ fontSize: 12, fontWeight: 800, color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                          <span data-review-verdict="" style={{ fontSize: 12, fontWeight: 800, color: r.isCorrect ? '#BAE6FD' : '#FCA5A5' }}>
                             {r.isCorrect ? '(Correct)' : '(Missed)'}
                           </span>
                         </strong>
@@ -1168,14 +1168,14 @@ export default function AcademyExamPage() {
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
                           <strong>{ui.yourAnswer}</strong>{' '}
-                          <span data-chosen-answer style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                          <span data-chosen-answer style={{ color: r.isCorrect ? '#BAE6FD' : '#FCA5A5' }}>
                             {chosenOpt?.label || ui.unanswered}
                           </span>
                         </div>
                         {!r.isCorrect && (
                           <div>
                             <strong>{ui.bestAnswer}</strong>{' '}
-                            <span data-best-answer style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
+                            <span data-best-answer style={{ color: '#BAE6FD' }}>{correctOpt?.label}</span>
                           </div>
                         )}
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>

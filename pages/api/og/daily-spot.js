@@ -32,7 +32,7 @@ export default function handler(req, res) {
   const solved = String(req.query?.result || 'solved').toLowerCase() !== 'missed';
   const category = String(req.query?.category || '100BB Cash & Final-Table ICM').trim().slice(0, 48);
   const verdictText = solved ? 'SOLVER APPROVED LINE' : 'EV LEAK IDENTIFIED';
-  const verdictColor = solved ? '#34d399' : '#38bdf8';
+  const verdictColor = solved ? '#f4f8ff' : '#38bdf8';
   const catFontSize = category.length > 36 ? 34 : category.length > 26 ? 40 : 48;
   const streakLabel = `${streak} DAY${streak === 1 ? '' : 'S'}`;
   const streakFontSize = streakLabel.length >= 9 ? 42 : streakLabel.length >= 7 ? 52 : 66;

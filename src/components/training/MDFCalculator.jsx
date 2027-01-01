@@ -53,8 +53,8 @@ function MDFCalculator() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Pot Size</div>
-            <input type="range" min={2} max={100} value={pot} onChange={e => setPot(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#10b981' }} />
-            <div style={{ fontSize: 18, fontWeight: 900, color: '#10b981' }}>{pot} BB</div>
+            <input type="range" min={2} max={100} value={pot} onChange={e => setPot(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#38bdf8' }} />
+            <div style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8' }}>{pot} BB</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Bet Size</div>

@@ -320,7 +320,7 @@ export default function UsDailyTournamentsDirectory({
                     color: '#f8fafc',
                   }}
                 >
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#34d399', marginBottom: 4 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: '#5cc8fb', marginBottom: 4 }}>
                     ${t.guaranteed.toLocaleString()} Guaranteed
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
@@ -381,7 +381,7 @@ export default function UsDailyTournamentsDirectory({
             <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>
             <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Major Poker Tournament Series Schedule Hubs</Link></li>
             <li><Link href="/hub/tournaments/this-weekend" style={{ color: '#38bdf8' }}>Live Poker Tournaments This Weekend</Link></li>
-            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? List Your Tournaments Free, Or Run Your Floor With Club Commander</Link></li>
+            <li><Link href="/club-commander" style={{ color: '#5cc8fb' }}>Poker Room Operator? List Your Tournaments Free, Or Run Your Floor With Club Commander</Link></li>
           </ul>
         </section>
 

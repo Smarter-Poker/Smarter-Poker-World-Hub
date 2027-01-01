@@ -50,7 +50,7 @@ const SCENARIOS = [
     situation: 'Gutshot + backdoor flush. Facing a c-bet. GTO mixes between calling and check-raising.',
     actions: [
       { label: 'Check-Raise', freq: 22, ev: 0.25, color: '#86daff' },
-      { label: 'Call', freq: 58, ev: 0.18, color: '#22c55e' },
+      { label: 'Call', freq: 58, ev: 0.18, color: '#f4f8ff' },
       { label: 'Fold', freq: 20, ev: 0.00, color: '#64748b' },
     ],
   },
@@ -115,7 +115,7 @@ export default function MixedStrategyTrainer() {
   const driftStatus = scenarioHistory.length < 5 ? 'gathering' :
     maxDrift < 8 ? 'excellent' : maxDrift < 15 ? 'good' : maxDrift < 25 ? 'drifting' : 'off_track';
 
-  const driftColors = { gathering: '#64748b', excellent: '#22c55e', good: '#34d399', drifting: '#38bdf8', off_track: '#ef4444' };
+  const driftColors = { gathering: '#64748b', excellent: '#f4f8ff', good: '#bdd0e2', drifting: '#38bdf8', off_track: '#ef4444' };
   const driftLabels = { gathering: 'Gathering Data...', excellent: 'Excellent Execution', good: 'Good Frequency', drifting: 'Slight Drift', off_track: 'Off Track' };
 
   try {
@@ -252,7 +252,7 @@ export default function MixedStrategyTrainer() {
               <div key={i} style={{ marginBottom: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                   <span style={{ color: d.color, fontSize: 12, fontWeight: 600 }}>{d.action}</span>
-                  <span style={{ color: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#86daff' : '#ef4444', fontSize: 12 }}>
+                  <span style={{ color: d.drift < 10 ? '#f4f8ff' : d.drift < 20 ? '#86daff' : '#ef4444', fontSize: 12 }}>
                     {d.actual}% Actual Vs {d.target}% Target (Drift: {d.drift}%)
                   </span>
                 </div>
@@ -265,7 +265,7 @@ export default function MixedStrategyTrainer() {
                   {/* Actual bar */}
                   <div style={{
                     width: `${d.actual}%`, height: '100%', borderRadius: 6,
-                    background: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#38bdf8' : '#ef4444',
+                    background: d.drift < 10 ? '#f4f8ff' : d.drift < 20 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6, transition: 'width 0.3s',
                   }} />
                 </div>

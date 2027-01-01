@@ -76,14 +76,14 @@ function RiverProbeTrainer() {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#a3e635' }}>River Probe Trainer</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#8dd9fe' }}>River Probe Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{stats.correct}/{stats.total} ({accuracy}%) • Spot {currentIdx + 1}/{PROBE_SPOTS.length}</span>
         </div>
 
         {/* Scenario */}
-        <div style={{ padding: 14, background: 'rgba(163,230,53,0.06)', borderRadius: 10, border: '1px solid rgba(163,230,53,0.15)', marginBottom: 16, textAlign: 'center' }}>
+        <div style={{ padding: 14, background: 'rgba(141,217,254,0.06)', borderRadius: 10, border: '1px solid rgba(141,217,254,0.15)', marginBottom: 16, textAlign: 'center' }}>
           <div style={{ fontSize: 24, fontWeight: 900, color: '#fff', letterSpacing: 3, marginBottom: 6 }}>{spot.board}</div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#a3e635', marginBottom: 6 }}>Hero: {spot.hero}</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#8dd9fe', marginBottom: 6 }}>Hero: {spot.hero}</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>{spot.position}</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.5, maxWidth: 420, margin: '0 auto' }}>{spot.context}</div>
         </div>
@@ -91,7 +91,7 @@ function RiverProbeTrainer() {
         {/* Decision */}
         {!userChoice && (
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 16 }}>
-            <button onClick={() => handleChoice('probe')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#a3e635', color: '#000', flex: 1, maxWidth: 180 }}>Probe Bet</button>
+            <button onClick={() => handleChoice('probe')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#8dd9fe', color: '#000', flex: 1, maxWidth: 180 }}>Probe Bet</button>
             <button onClick={() => handleChoice('check')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#6b7280', color: '#fff', flex: 1, maxWidth: 180 }}>Check</button>
           </div>
         )}
@@ -99,15 +99,15 @@ function RiverProbeTrainer() {
         {/* Result */}
         {userChoice && (
           <div>
-            <div style={{ padding: 12, borderRadius: 8, marginBottom: 12, textAlign: 'center', background: userChoice === spot.correct ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', border: `1px solid ${userChoice === spot.correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: userChoice === spot.correct ? '#10b981' : '#ef4444' }}>
+            <div style={{ padding: 12, borderRadius: 8, marginBottom: 12, textAlign: 'center', background: userChoice === spot.correct ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)', border: `1px solid ${userChoice === spot.correct ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: userChoice === spot.correct ? '#38bdf8' : '#ef4444' }}>
                 {userChoice === spot.correct ? '✓ Correct!': `✕ Optimal: ${spot.action}`}
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-              <div style={{ flex: 1, padding: 10, borderRadius: 8, textAlign: 'center', background: spot.correct === 'probe' ? 'rgba(163,230,53,0.1)' : 'rgba(255,255,255,0.03)', border: spot.correct === 'probe' ? '1px solid rgba(163,230,53,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#a3e635' }}>{spot.evProbe}</div>
+              <div style={{ flex: 1, padding: 10, borderRadius: 8, textAlign: 'center', background: spot.correct === 'probe' ? 'rgba(141,217,254,0.1)' : 'rgba(255,255,255,0.03)', border: spot.correct === 'probe' ? '1px solid rgba(141,217,254,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#8dd9fe' }}>{spot.evProbe}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Probe</div>
               </div>
               <div style={{ flex: 1, padding: 10, borderRadius: 8, textAlign: 'center', background: spot.correct === 'check' ? 'rgba(107,114,128,0.1)' : 'rgba(255,255,255,0.03)', border: spot.correct === 'check' ? '1px solid rgba(107,114,128,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
@@ -117,16 +117,16 @@ function RiverProbeTrainer() {
             </div>
 
             <div style={{ display: 'flex', height: 20, borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}>
-              <div style={{ width: `${spot.probeFreq}%`, background: '#a3e635', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>Probe {spot.probeFreq}%</div>
+              <div style={{ width: `${spot.probeFreq}%`, background: '#8dd9fe', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>Probe {spot.probeFreq}%</div>
               <div style={{ width: `${spot.checkFreq}%`, background: '#4b5563', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Check {spot.checkFreq}%</div>
             </div>
 
-            <div style={{ padding: 12, background: 'rgba(163,230,53,0.06)', borderRadius: 8, border: '1px solid rgba(163,230,53,0.12)', marginBottom: 12 }}>
+            <div style={{ padding: 12, background: 'rgba(141,217,254,0.06)', borderRadius: 8, border: '1px solid rgba(141,217,254,0.12)', marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{spot.reasoning}</div>
             </div>
 
             <div style={{ textAlign: 'center' }}>
-              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#a3e635', color: '#000' }}>Next Spot →</button>
+              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#8dd9fe', color: '#000' }}>Next Spot →</button>
             </div>
           </div>
         )}

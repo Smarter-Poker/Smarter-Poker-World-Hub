@@ -44,7 +44,7 @@ const DEPTHS = [
     tip: 'This is where tournament poker lives. Master 25-50bb play for MTT success.',
   },
   {
-    label: 'Deep Stack', range: '50-150 bb', bb: 100, color: '#10b981',
+    label: 'Deep Stack', range: '50-150 bb', bb: 100, color: '#38bdf8',
     overview: 'Standard cash game depth. Full multi-street play. All bet sizes available.',
     preflop: [
       'Standard opening (2.5-3x)',
@@ -88,7 +88,7 @@ function StackDepthStrategyGuide() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#14b8a6' }}>Stack Depth Strategy</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#0ea5e9' }}>Stack Depth Strategy</h3>
 
         {/* Depth selector */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
@@ -125,9 +125,9 @@ function StackDepthStrategyGuide() {
             ))}
           </div>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 6 }}>Postflop</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>Postflop</div>
             {depth.postflop.map((p, i) => (
-              <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.6, paddingLeft: 8, borderLeft: '2px solid rgba(16,185,129,0.2)', marginBottom: 4 }}>{p}</div>
+              <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.6, paddingLeft: 8, borderLeft: '2px solid rgba(56,189,248,0.2)', marginBottom: 4 }}>{p}</div>
             ))}
           </div>
         </div>

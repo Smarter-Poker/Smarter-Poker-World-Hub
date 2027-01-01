@@ -103,7 +103,7 @@ Games are organized into 5 silos(20 games each):
                     - And 16 more advanced topics...
 
 ### How to Access
-1. From Hub, click the ** Training ** orb(green, target icon)
+1. From Hub, click the ** Training ** orb(target icon)
 2. Browse games by category or use the filter pills
 3. Click any game card to start playing
 4. Each game shows difficulty level and XP reward
@@ -254,7 +254,7 @@ Complete social media platform integrated into Smarter.Poker featuring:
 ### Friends System
     - ** Send Friend Request **: Visit user profile and click "Add Friend"
         - ** Accept / Decline **: Manage requests from notifications
-            - ** Online Status **: See who's online now with green dot
+            - ** Online Status **: See who's online now with blue dot
                 - ** Mutual Friends **: Prioritized in discovery
 
 ### Profile Customization
@@ -497,7 +497,7 @@ Access at `/hub/settings`:
 ### Training Questions
 
     ** Q: How do I start training games ?**
-        A : From the Hub, click the Training orb(green, target icon).Browse games and click any card to start.
+        A : From the Hub, click the Training orb(target icon).Browse games and click any card to start.
 
 ** Q: What's the difference between PRO and STANDARD view?**
 A: PRO uses GTO terminology(3 - bet, c - bet, etc.).STANDARD uses beginner - friendly language.Toggle in Training Home settings.
@@ -666,7 +666,7 @@ When responding to users:
 
         ** Jarvis **: "To access the GTO Training games:
 
-1. From the main Hub, click on the ** Training ** orb(the green orb with a target icon)
+1. From the main Hub, click on the ** Training ** orb(the orb with a target icon)
 2. You'll see all 100 training games organized by category
 3. Use the filter pills at the top to browse by type(MTT, Cash, SNGs, Mental, Advanced)
 4. Click any game card to start playing

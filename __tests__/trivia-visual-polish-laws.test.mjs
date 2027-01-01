@@ -109,13 +109,13 @@ test('Animations use composited transform/opacity, PrizeWheel has will-change: t
     assert.match(consoleCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,400}animation:\s*none/);
 });
 
-test('Admin Pool uses canonical #4ade80 green (zero #22c55e), >= 44px Reload & checkbox targets, and Admin Ops formats pills/holder', () => {
+test('Admin Pool uses the light cobalt success colour (zero green), >= 44px Reload & checkbox targets, and Admin Ops formats pills/holder', () => {
     const pool = read('pages/admin/trivia-pool.js');
     const ops = read('pages/admin/trivia-operations.js');
 
     assert.doesNotMatch(pool, /#22c55e/i, 'trivia-pool.js must not use forbidden #22c55e');
     assert.doesNotMatch(pool, /rgba\(\s*34\s*,\s*197\s*,\s*94/i, 'trivia-pool.js must not use rgba(34, 197, 94, ...)');
-    assert.match(pool, /rgba\(74,\s*222,\s*128,\s*0\.55\)/);
+    assert.match(pool, /rgba\(91,\s*157,\s*255,\s*0\.55\)/);
     assert.match(pool, /minWidth:\s*44,\s*minHeight:\s*44[\s\S]{0,80}>Reload</);
     assert.doesNotMatch(pool, /type=["']checkbox["']/, 'trivia-pool.js must use 44x44px accessible role="checkbox" buttons instead of raw 13px checkboxes');
     assert.match(pool, /role="checkbox"/);

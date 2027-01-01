@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const FIELD_SIZES = [
-  { size: 'Heads-Up (2 players)', icon: '●', color: '#22c55e',
+  { size: 'Heads-Up (2 players)', icon: '●', color: '#38bdf8',
     variance: 'Low - smallest field means most consistent results.',
     roi: 'Skilled players can achieve 3-5% ROI.',
     strategy: 'Pure poker skill. No ICM. Aggression and hand-reading are everything.',
@@ -64,7 +64,7 @@ export default function FieldSizeStrategy() {
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'Variance', text: field.variance, color: '#ef4444' },
-            { label: 'Expected ROI', text: field.roi, color: '#22c55e' },
+            { label: 'Expected ROI', text: field.roi, color: '#38bdf8' },
             { label: 'Strategy', text: field.strategy, color: '#3b82f6' },
             { label: 'Edge Factor', text: field.edge, color: field.color },
           ].map((s, i) => (

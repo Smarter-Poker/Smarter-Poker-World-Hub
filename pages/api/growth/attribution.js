@@ -7,7 +7,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { attributionRowFromMetadata } from '../../../src/lib/growth/signupAttribution.mjs';
+import { attributionRowFromMetadata, recentAccount } from '../../../src/lib/growth/signupAttribution.mjs';
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
@@ -28,14 +28,14 @@ export default async function handler(req, res) {
     if (status === 503) return res.status(503).json({ error: 'Your Session Could Not Be Checked. Please Try Again.' });
     if (authError || !user) return res.status(401).json({ error: 'Please Sign In' });
 
-    const created = Date.parse(user.created_at || '');
-    if (!Number.isFinite(created) || Date.now() - created > 30 * 24 * 60 * 60 * 1000) {
-        return res.status(200).json({ ok: true, skipped: 'existing_account' });
-    }
+    let account;
+    try { account = await recentAccount(supabase, user.id); }
+    catch { return res.status(503).json({ error: 'Your Account Could Not Be Read. Please Try Again.' }); }
+    if (!account) return res.status(200).json({ ok: true, skipped: 'existing_account' });
 
     // What signup saved on the account wins; this browser only fills what is missing.
     const sent = req.body?.attribution;
-    const row = attributionRowFromMetadata({ ...(sent && typeof sent === 'object' ? sent : {}), ...(user.user_metadata || {}) });
+    const row = attributionRowFromMetadata({ ...(sent && typeof sent === 'object' ? sent : {}), ...(account.user_metadata || {}) });
     if (!row) return res.status(200).json({ ok: true, skipped: 'empty' });
 
     const at = Date.parse(row.captured_at || '');

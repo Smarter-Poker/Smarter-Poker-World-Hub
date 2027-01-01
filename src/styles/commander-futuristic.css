@@ -24,7 +24,7 @@
   --cmd-text-muted: #9FB3C8;
 
   /* Status */
-  --cmd-success: #10B981;
+  --cmd-success: #F4F8FF;
   --cmd-warning: #22D3EE;
   --cmd-error: #EF4444;
 }
@@ -361,11 +361,11 @@ select.cmd-input option {
 }
 
 .cmd-btn-success {
-  background: linear-gradient(180deg, #064E3B 0%, #065F46 50%, #064E3B 100%);
+  background: linear-gradient(180deg, #0B1E3A 0%, #20314B 50%, #0B1E3A 100%);
   color: var(--cmd-text-white);
-  border-color: #10B981;
+  border-color: #F4F8FF;
   box-shadow:
-    0 0 15px rgba(16, 185, 129, 0.3),
+    0 0 15px rgba(244, 248, 255, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
@@ -437,10 +437,10 @@ select.cmd-input option {
 }
 
 .cmd-badge-live {
-  background: rgba(16, 185, 129, 0.15);
+  background: rgba(244, 248, 255, 0.15);
   color: var(--cmd-success);
   border-color: var(--cmd-success);
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 0 15px rgba(244, 248, 255, 0.3);
   animation: cmd-glow-pulse 2s ease-in-out infinite;
 }
 
