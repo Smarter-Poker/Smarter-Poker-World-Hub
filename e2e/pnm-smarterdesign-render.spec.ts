@@ -726,3 +726,34 @@ test('a room page shows its games before its map, and other rooms last', async (
   const tops = await page.evaluate((parts) => parts.map((part) => document.querySelector(part)!.getBoundingClientRect().top), order);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 });
+
+test('a room\u2019s card stays open when new table counts redraw the map', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.addInitScript((room) => {
+    localStorage.setItem('pnm_location_mode', 'manual');
+    localStorage.setItem('pnm_location_enabled', '1');
+    localStorage.setItem('pnm_last_location', JSON.stringify(room));
+  }, { lat: VENUES[2].latitude, lng: VENUES[2].longitude, source: 'manual' });
+  await page.goto('/hub/poker-near-me/venues', { waitUntil: 'load' });
+  const map = page.locator('.pnm-leaflet-map').first();
+  await map.scrollIntoViewIfNeeded();
+  await expect(map).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
+  const pin = map.locator('.leaflet-marker-icon[title^="Fixture"]').first();
+  await expect(pin).toBeVisible({ timeout: 30_000 });
+  const name = (await pin.getAttribute('title'))!;
+  await pin.click();
+  const card = page.locator('.venue-popup');
+  await expect(card).toContainText(name);
+  await page.waitForTimeout(1200);
+  await pin.evaluate((el) => { (window as any).__oldPin = el; });
+  await page.route('**/api/poker/live-tables*', (route) => route.fulfill({ json: { success: true, metadata: { stale_threshold_hours: 3, data_mode: 'estimated' }, venues: VENUES.map((room) => ({
+    venue_id: room.id, name: room.name, data_mode: 'estimated', live_count_known: true, is_simulated: true, tables_running: 7, tables_running_total: 7, tables_running_simulated: 7,
+    last_updated: new Date().toISOString(), last_activity_updated: new Date().toISOString(), games: [{ game: '1/3 No Limit Holdem', tables_running: 7, is_simulated: true }],
+  })) } }));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => page.evaluate(() => (window as any).__oldPin.isConnected), { message: 'the pins were redrawn', timeout: 15_000 }).toBe(false);
+  await page.waitForTimeout(600); // the old card fades out
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(name);
+});

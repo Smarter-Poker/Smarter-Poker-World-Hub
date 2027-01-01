@@ -26,6 +26,7 @@ import {
   addPokerMapLayers,
   createPokerMapSession,
   isTouchMap,
+  keepPokerPopupOpen,
   createPokerMarkerLayer,
   POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
@@ -619,6 +620,10 @@ export default function VenueMap({
     renderedSignatureRef.current = renderKey;
     if (homeGameDirectory && (radiusMiles || !drawnVenues.length)) fittedGeographyRef.current = null;
 
+    // New counts redraw every pin. The card a player is reading must outlive that.
+    const openCard = mapInstanceRef.current._popup;
+    const readingId = openCard?.isOpen?.() ? openCard._source?._venueData?.id : null;
+
     // Clear existing markers
     clusterGroup.clearLayers();
     if (circlesGroup) circlesGroup.clearLayers();
@@ -748,6 +753,8 @@ export default function VenueMap({
     });
     addPokerMapLayers(clusterGroup, clusteredMarkers);
     addPokerMapLayers(tourLayer, tourMarkers);
+    const reading = readingId == null ? null : [...clusteredMarkers, ...tourMarkers].find((marker) => marker._venueData.id === readingId);
+    if (reading) keepPokerPopupOpen(mapInstanceRef.current, reading);
     scheduleKeyboardTargetSync();
 
     // A caller that supplies neither a centre nor a radius (the global search
