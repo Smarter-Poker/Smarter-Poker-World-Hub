@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 1019,
-  "liveVerifiedTableCount": 1018,
+  "tableCount": 1020,
+  "liveVerifiedTableCount": 1019,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -9864,6 +9864,16 @@
         "revision",
         "updated_at",
         "user_id"
+      ]
+    },
+    "pnm_room_confirmations": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "answered_on",
+        "created_at",
+        "is_right",
+        "user_id",
+        "venue_id"
       ]
     },
     "pnm_search_gaps": {

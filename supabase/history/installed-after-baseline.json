@@ -3997,6 +3997,24 @@
       "sha256": "8a60f8ab7de3a3cd910c46731d40267a6952429224a313b8a12053b2911c04fa",
       "installedVersion": "20270101050349",
       "installedName": "friends_see_who_is_going_to_a_tournament"
+    },
+    {
+      "path": "supabase/migrations/20270101101648_players_say_whether_a_listing_is_right.sql",
+      "sha256": "db0b5ee2271ca3b9aabfb37c0a0fafef3abd3d007b23537257304feb678801d2",
+      "installedVersion": "20270101101648",
+      "installedName": "players_say_whether_a_listing_is_right"
+    },
+    {
+      "path": "supabase/migrations/20270101101649_a_held_review_waits_for_a_person_and_moves_no_score.sql",
+      "sha256": "0c147fd4641070838450ff22c6190e08e8fe7fe611d2b2618c14631e0aee49ce",
+      "installedVersion": "20270101101649",
+      "installedName": "a_held_review_waits_for_a_person_and_moves_no_score"
+    },
+    {
+      "path": "supabase/migrations/20270101101650_a_room_says_tournaments_only_while_some_are_listed.sql",
+      "sha256": "3c9871cab51a8b7967b562a7cdc6fcede2c8f76385e83203cf87c1b333543125",
+      "installedVersion": "20270101101650",
+      "installedName": "a_room_says_tournaments_only_while_some_are_listed"
     }
   ]
 }
