@@ -48,7 +48,7 @@ const STREET = /\b\d{1,6}\s+(?:[\w.'-]+\s+){0,4}(?:st|street|ave|avenue|rd|road|
 export function hostSentInput(input, actor, { id = randomUUID(), now = new Date() } = {}) {
   const [name, game, stakes, day, time, rate, heard] = ['name', 'game', 'stakes', 'day', 'time', 'rate', 'heard'].map((k) => clean(input?.[k]));
   const source = sourceInput({ ...input, url: HOST_SENT + id, format: 'text', authorized: input?.authorized === true,
-    permission: `The host asked us to list this game: ${heard}` }, actor);
+    permission: `The Host Asked Us To List This Game: ${heard}` }, actor);
   if (!source) return { error: 'Check The City, State, Time Zone And How The Host Told Us' };
   if (name.length < 3 || name.length > 80 || !game || game.length > 40 || stakes.length > 40) return { error: 'Check The Name, Game And Buy-In' };
   if (!DAYS.includes(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !RATES.includes(rate)) return { error: 'Choose The Day, Time And How Often' };
