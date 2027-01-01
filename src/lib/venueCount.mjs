@@ -144,7 +144,7 @@ export function publicVenueTotalFloor(listed) {
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 404;
+export const VERIFIED_VENUE_COUNT = 394;
 
 /**
  * Listed rooms per US state (two-letter code).
