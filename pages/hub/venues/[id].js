@@ -51,6 +51,7 @@ import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { captureInboundPnmReferral, countVenueView } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
+import { weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import PinToHubButton from '../../../src/components/hub/PinToHubButton';
 import { roomPlace } from '../../../src/lib/hub/shortcuts.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -2641,7 +2642,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     DAYS_ORDER.forEach(function (day) {
       if (grouped[day]) sorted[day] = grouped[day];
     });
-    Object.keys(grouped || {}).forEach(function (day) {
+    // Dated events follow in date order (an ISO date sorts as text).
+    Object.keys(grouped || {}).sort().forEach(function (day) {
       if (!sorted[day]) sorted[day] = grouped[day];
     });
     return sorted;
@@ -4090,7 +4092,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Weekly Events</div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{playbook.dated ? 'Events Listed' : 'Weekly Events'}</div>
                         <div style={{ fontSize: '15px', fontWeight: 800, color: '#f8fafc' }}>{playbook.totalEvents}</div>
                       </div>
                       <div>
@@ -4099,7 +4101,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </div>
                       {playbook.highestGtd > 0 && (
                         <div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Weekly GTD</div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>{playbook.dated ? 'Top GTD' : 'Top Weekly GTD'}</div>
                           <div style={{ fontSize: '15px', fontWeight: 800, color: '#7dd3fc' }}>${playbook.highestGtd.toLocaleString()}</div>
                         </div>
                       )}
@@ -4176,7 +4178,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           return (
                             <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
-                                {day}{isToday ? ' (Today)' : ''}
+                                {weekdayOfIsoDate(day) || day}{isToday ? ' (Today)' : ''}
                                 {scheduleDate && <div style={{ fontSize: '12px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
                               </th>
                               <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>

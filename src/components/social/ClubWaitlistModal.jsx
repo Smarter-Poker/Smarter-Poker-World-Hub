@@ -883,7 +883,7 @@ export default function ClubWaitlistModal({
                     padding: '6px 12px',
                     borderRadius: 8,
                     border: 'none',
-                    background: '#16A34A',
+                    background: '#0369a1',
                     color: '#FFFFFF',
                     fontSize: 12,
                     fontWeight: 700,
@@ -910,9 +910,9 @@ export default function ClubWaitlistModal({
                 gap: 8,
                 fontSize: 13,
                 fontWeight: 600,
-                background: feedback.type === 'success' ? 'rgba(16, 185, 129, 0.16)' : 'rgba(239, 68, 68, 0.16)',
-                border: `1px solid ${feedback.type === 'success' ? 'rgba(16, 185, 129, 0.45)' : 'rgba(239, 68, 68, 0.45)'}`,
-                color: feedback.type === 'success' ? '#34D399' : '#F87171',
+                background: feedback.type === 'success' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(239, 68, 68, 0.16)',
+                border: `1px solid ${feedback.type === 'success' ? 'rgba(56, 189, 248, 0.45)' : 'rgba(239, 68, 68, 0.45)'}`,
+                color: feedback.type === 'success' ? '#7dd3fc' : '#F87171',
               }}
             >
               {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
@@ -1062,7 +1062,7 @@ export default function ClubWaitlistModal({
                     padding: 14,
                     borderRadius: 12,
                     background: '#1E293B',
-                    border: isSelected ? '1px solid #22C55E' : isHighlighted ? '1px solid #22D3EE' : '1px solid #334155',
+                    border: isSelected ? '1px solid #7dd3fc' : isHighlighted ? '1px solid #22D3EE' : '1px solid #334155',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
@@ -1078,7 +1078,7 @@ export default function ClubWaitlistModal({
                             padding: 0,
                             border: 'none',
                             background: 'transparent',
-                            color: isSelected ? '#34D399' : '#64748B',
+                            color: isSelected ? '#7dd3fc' : '#64748B',
                             cursor: 'pointer',
                           }}
                         >
@@ -1095,8 +1095,8 @@ export default function ClubWaitlistModal({
                                 borderRadius: 999,
                                 fontSize: 11,
                                 fontWeight: 700,
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                color: '#34D399',
+                                background: 'rgba(56, 189, 248, 0.18)',
+                                color: '#7dd3fc',
                               }}
                             >
                               {opt.tables_running} {opt.tables_running === 1 ? 'Table' : 'Tables'} Live
@@ -1136,7 +1136,7 @@ export default function ClubWaitlistModal({
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                               <Users size={13} />
                               {opt.seated_count}/{opt.max_seats} Seated
-                              {opt.open_seats > 0 && <strong style={{ color: '#34D399' }}>({opt.open_seats} Open)</strong>}
+                              {opt.open_seats > 0 && <strong style={{ color: '#7dd3fc' }}>({opt.open_seats} Open)</strong>}
                             </span>
                           )}
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: opt.waitlist_count > 0 ? '#22D3EE' : '#94A3B8' }}>
@@ -1154,8 +1154,8 @@ export default function ClubWaitlistModal({
                             style={{
                               padding: '6px 10px',
                               borderRadius: 8,
-                              background: 'rgba(16, 185, 129, 0.18)',
-                              color: '#34D399',
+                              background: 'rgba(56, 189, 248, 0.18)',
+                              color: '#7dd3fc',
                               fontSize: 12,
                               fontWeight: 700,
                             }}
@@ -1203,9 +1203,9 @@ export default function ClubWaitlistModal({
                               style={{
                                 padding: '5px 9px',
                                 borderRadius: 7,
-                                border: '1px solid #22C55E',
-                                background: 'rgba(34, 197, 94, 0.18)',
-                                color: '#34D399',
+                                border: '1px solid #7dd3fc',
+                                background: 'rgba(56, 189, 248, 0.18)',
+                                color: '#7dd3fc',
                                 fontSize: 11,
                                 fontWeight: 700,
                                 cursor: 'pointer',
@@ -1283,7 +1283,7 @@ export default function ClubWaitlistModal({
                                 padding: '5px 8px',
                                 borderRadius: 6,
                                 border: 'none',
-                                background: '#16A34A',
+                                background: '#0369a1',
                                 color: '#FFFFFF',
                                 fontSize: 11,
                                 fontWeight: 700,
@@ -1359,9 +1359,9 @@ export default function ClubWaitlistModal({
                             borderRadius: 8,
                             fontSize: 12,
                             fontWeight: 600,
-                            background: pl.status === 'called' ? 'rgba(16, 185, 129, 0.2)' : '#0F172A',
-                            border: `1px solid ${pl.status === 'called' ? 'rgba(16, 185, 129, 0.5)' : '#334155'}`,
-                            color: pl.status === 'called' ? '#34D399' : '#E2E8F0',
+                            background: pl.status === 'called' ? 'rgba(56, 189, 248, 0.2)' : '#0F172A',
+                            border: `1px solid ${pl.status === 'called' ? 'rgba(56, 189, 248, 0.5)' : '#334155'}`,
+                            color: pl.status === 'called' ? '#7dd3fc' : '#E2E8F0',
                           }}
                         >
                           #{idx + 1} {pl.player_name}

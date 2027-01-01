@@ -46,7 +46,7 @@ const BUY_IN_TIER = (amount) => {
 
 const TIER_COLORS = {
   tbd:   { bg: 'rgba(100,116,139,0.2)',   color: '#94a3b8',  border: 'rgba(100,116,139,0.4)' },
-  value: { bg: 'rgba(34,197,94,0.15)',    color: '#22c55e',  border: 'rgba(34,197,94,0.3)' },
+  value: { bg: 'rgba(56,189,248,0.15)',    color: '#7dd3fc',  border: 'rgba(56,189,248,0.3)' },
   low:   { bg: 'rgba(0,212,255,0.12)',    color: '#00D4FF',  border: 'rgba(0,212,255,0.3)' },
   mid:   { bg: 'rgba(59,130,246,0.15)',   color: '#60a5fa',  border: 'rgba(59,130,246,0.3)' },
   midhi: { bg: 'rgba(139,92,246,0.15)',   color: '#a78bfa',  border: 'rgba(139,92,246,0.3)' },
@@ -57,7 +57,7 @@ const TIER_COLORS = {
 
 const GAME_COLORS = {
   NLH: '#00D4FF', PLO: '#a78bfa', O8: '#fb923c', HORSE: '#f4f8ff',
-  STUD: '#94a3b8', RAZZ: '#f43f5e', MIXED: '#10b981', LHE: '#6b7280',
+  STUD: '#94a3b8', RAZZ: '#f43f5e', MIXED: '#7dd3fc', LHE: '#6b7280',
 };
 
 function detectEventType(ev) {
@@ -535,7 +535,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
         }
         .ssm-badge-main   { background: rgba(134,218,255,0.2);   color: #86daff; }
         .ssm-badge-hr     { background: rgba(139,92,246,0.2);  color: #a78bfa; }
-        .ssm-badge-sat    { background: rgba(16,185,129,0.2);  color: #34d399; }
+        .ssm-badge-sat    { background: rgba(56,189,248,0.2);  color: #7dd3fc; }
         .ssm-badge-bounty { background: rgba(249,115,22,0.2);  color: #fb923c; }
         .ssm-badge-other  { background: rgba(148,163,184,0.1); color: #94a3b8; }
 
@@ -545,8 +545,8 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
           display: inline-block;
         }
         .ssm-gtd {
-          font-size: 12px; font-weight: 700; color: #34d399;
-          background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.2);
+          font-size: 12px; font-weight: 700; color: #7dd3fc;
+          background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.2);
           padding: 3px 7px; border-radius: 6px;
         }
         .ssm-chips { font-size: 12px; color: #94a3b8; font-weight: 500; }

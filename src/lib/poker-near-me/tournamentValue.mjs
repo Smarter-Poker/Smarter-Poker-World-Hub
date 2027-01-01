@@ -1,6 +1,7 @@
 import { formatPokerMoney, inferCurrencyForEvent } from './currencyFormat.mjs';
 import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import { hasContinuousHours } from './venueHours.mjs';
+import { weekdayOfIsoDate } from './pnmToday.mjs';
 /**
  * Tournament Value, Late-Reg Countdown & Venue Visitor Guidance Helpers.
  *
@@ -804,6 +805,7 @@ export function computeRoomPlaybook(tournaments = []) {
   let highestGtd = 0;
   let deepestStack = 0;
   let nightlyCount = 0;
+  let dated = false;
   const dayScores = new Map();
 
   for (const t of list) {
@@ -814,7 +816,11 @@ export function computeRoomPlaybook(tournaments = []) {
     if (stack > deepestStack) deepestStack = stack;
     const mins = parseTimeToMinutes(t.start_time);
     if (mins != null && mins >= 17 * 60) nightlyCount += 1;
-    const day = String(t.day_of_week || '').trim();
+    // A one-off event is filed under its date. Count it on the weekday it falls on.
+    const filed = String(t.day_of_week || '').trim();
+    const onDate = weekdayOfIsoDate(filed);
+    if (onDate) dated = true;
+    const day = onDate || filed;
     if (day && day.toLowerCase() !== 'daily') {
       const score = (gtd > 0 ? gtd / 1000 : 1) + (stack > 0 ? 1 : 0);
       dayScores.set(day, (dayScores.get(day) || 0) + score);
@@ -834,6 +840,7 @@ export function computeRoomPlaybook(tournaments = []) {
     deepestStack,
     nightlyCount,
     bestValueDay,
+    dated,
   };
 }
 
