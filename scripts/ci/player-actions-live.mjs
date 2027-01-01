@@ -98,6 +98,12 @@ export function invoiceChecks({ admin, outsider, fetchImpl = fetch }) {
         { action: 'history', scopeId: union.id, agentId }, { action: 'outstanding', clubId: union.union_clubs[0].club_id }, { action: 'balance_board', unionId: union.id }]) {
         for (const [who, token, want] of [['an outsider', outsider.token, 403], ['a signed-out caller', null, 401]]) {
           const answer = await fetchImpl(`${SITE}/api/messenger/receivables`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+          // The outstanding list answers everybody with what is theirs, so an outsider's is empty.
+          if (body.action === 'outstanding' && token && answer.status === 200) {
+            const { owed_to_club: owed, club_owes: owes, recently_paid: paid } = await answer.json();
+            assert.deepEqual([owed, owes, paid], [[], [], []], 'an outsider was shown a club\'s invoices');
+            continue;
+          }
           assert.equal(answer.status, want, `${who} asking ${body.action} got HTTP ${answer.status}`);
         }
       }
