@@ -145,8 +145,21 @@ const TOWNS = {
 const RADIANS = Math.PI / 180;
 
 /** Miles from a point to a town, or null when either is unknown. */
-export function milesToTown(from, city, state) {
-  const town = Object.hasOwn(TOWNS, state) && Object.hasOwn(TOWNS[state], city) ? TOWNS[state][city] : null;
+/** The list above, with every town looked up since (pnm_game_towns). Unread, the list stands alone. */
+export async function knownTowns(db) {
+  const { data, error } = await db.from('pnm_game_towns').select('state,city,lat,lng').order('state').order('city').range(0, HOME_GAME_DIRECTORY_PAGE_SIZE - 1);
+  if (error || !Array.isArray(data)) return TOWNS;
+  const towns = { ...TOWNS };
+  for (const { state, city, lat, lng } of data) if (Number.isFinite(lat) && Number.isFinite(lng)) towns[state] = { [city]: [lat, lng], ...towns[state] };
+  return towns;
+}
+export const townKnown = (state, city, towns = TOWNS) => Object.hasOwn(towns, state) && Object.hasOwn(towns[state], city);
+
+export function milesToTown(from, city, state, towns = TOWNS) {
+  return townKnown(state, city, towns) ? milesToPoint(from, towns[state][city]) : null;
+}
+/** Whole miles from a place to a [latitude, longitude]. */
+export function milesToPoint(from, town) {
   if (!town || !from) return null;
   const [lat, lng] = town;
   const half = Math.sin((lat - from.lat) * RADIANS / 2) ** 2
@@ -155,8 +168,8 @@ export function milesToTown(from, city, state) {
 }
 
 /** The states with a listed town inside the radius, so a nearby search reads only those. */
-export const statesWithin = (from, miles) => Object.keys(TOWNS)
-  .filter((state) => Object.keys(TOWNS[state]).some((city) => milesToTown(from, city, state) <= miles));
+export const statesWithin = (from, miles, towns = TOWNS) => Object.keys(towns)
+  .filter((state) => Object.keys(towns[state]).some((city) => milesToTown(from, city, state, towns) <= miles));
 
 /** Miles between two towns of one state, or null when either is unknown. */
 export const milesBetweenTowns = (state, a, b) => {
@@ -164,14 +177,16 @@ export const milesBetweenTowns = (state, a, b) => {
   return lat === undefined ? null : milesToTown({ lat, lng }, b, state);
 };
 
-/**
- * Every town with a game a player can reach, and how many it has: [{ state, city, count }].
- * Here and not in importServer.mjs: the sitemap builders also run where node: modules do not exist.
- */
-export async function publicGameTowns(db, states = null, now = new Date()) {
-  const towns = new Map();
+/** "Rock N Roll (RnR) Poker League" and "Rock N Roll Poker League" are one league at one address. */
+export const leagueSlug = (organizer) => String(organizer || '').replace(/\s*\([^()]*\)/g, '').toLowerCase().normalize('NFKD')
+  .replace(/['\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** A league has its own page from this many nights. Fewer is one bar. */
+export const LEAGUE_NIGHTS = 3;
+
+async function reachableGames(db, states, now) {
+  const rows = [];
   for (let start = 0, page; !page || page.length === HOME_GAME_DIRECTORY_PAGE_SIZE; start += HOME_GAME_DIRECTORY_PAGE_SIZE) {
-    let q = db.from('pnm_game_imports').select('id,state,city,pnm_game_sources!inner(enabled),pnm_game_contacts!inner(phone,email)')
+    let q = db.from('pnm_game_imports').select('id,state,city,pnm_game_sources!inner(enabled),pnm_game_contacts!inner(phone,email,organizer,kind)')
       .eq('status', 'published').eq('pnm_game_sources.enabled', true).gt('expires_at', now.toISOString())
       .or('phone.not.is.null,email.not.is.null', { referencedTable: 'pnm_game_contacts' });
     // in-list: bounded by the fifty states
@@ -179,10 +194,36 @@ export async function publicGameTowns(db, states = null, now = new Date()) {
     const { data, error } = await q.order('id').range(start, start + HOME_GAME_DIRECTORY_PAGE_SIZE - 1);
     if (error || !Array.isArray(data)) throw error || Error('Public Games Unavailable');
     page = data;
-    for (const { state, city } of page) {
-      const key = state + '|' + city;
-      towns.set(key, { state, city, count: (towns.get(key)?.count || 0) + 1 });
-    }
+    rows.push(...page);
+  }
+  return rows;
+}
+
+/**
+ * Every town with a game a player can reach, and how many it has: [{ state, city, count }].
+ * Here and not in importServer.mjs: the sitemap builders also run where node: modules do not exist.
+ */
+export async function publicGameTowns(db, states = null, now = new Date()) {
+  const towns = new Map();
+  for (const { state, city } of await reachableGames(db, states, now)) {
+    const key = state + '|' + city;
+    towns.set(key, { state, city, count: (towns.get(key)?.count || 0) + 1 });
   }
   return [...towns.values()];
+}
+
+/** Every poker league with a page of its own, the biggest first: [{ slug, organizer, count, states }]. */
+export async function publicGameLeagues(db, now = new Date()) {
+  const leagues = new Map();
+  for (const { state, pnm_game_contacts: contacts } of await reachableGames(db, null, now)) {
+    const contact = [contacts].flat()[0];
+    if (contact?.kind !== 'bar_league') continue;
+    const slug = leagueSlug(contact.organizer);
+    const league = leagues.get(slug) || { slug, organizer: contact.organizer.replace(/\s*\([^()]*\)/g, ''), count: 0, states: [] };
+    league.count += 1;
+    if (!league.states.includes(state)) league.states.push(state);
+    leagues.set(slug, league);
+  }
+  return [...leagues.values()].filter((league) => league.slug && league.count >= LEAGUE_NIGHTS)
+    .map((league) => ({ ...league, states: league.states.sort() })).sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
 }

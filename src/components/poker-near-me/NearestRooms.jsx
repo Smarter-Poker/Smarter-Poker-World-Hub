@@ -55,7 +55,7 @@ const SHOWN = 3;
 /** The closest public poker nights and home games a player can call or email, on the Poker Near Me lobby. */
 export function NearbyPokerNights({ center, radius }) {
   const from = coarsePoint(center);
-  const query = from ? new URLSearchParams({ limit: String(SHOWN), lat: String(from.lat), lng: String(from.lng), radius: String(radius) }).toString() : '';
+  const query = from ? new URLSearchParams({ limit: String(SHOWN), lat: String(from.lat), lng: String(from.lng), radius: String(radius), bars: '1' }).toString() : '';
   const [answer, setAnswer] = useState(null);
   useEffect(() => {
     if (!query) return undefined;
@@ -74,9 +74,7 @@ export function NearbyPokerNights({ center, radius }) {
   return <>
     <h2>Home Games <a href="/hub/home-games">{current?.total > SHOWN ? 'All ' + current.total + ' Nearby' : 'All Home Games'}</a></h2>
     {current?.rows?.map((row) => {
-      // A listing is named "Organizer At Bar, Friday 7:00 PM".
-      const cut = row.name.lastIndexOf(', ');
-      const [title, when] = cut > 0 ? [row.name.slice(0, cut), row.name.slice(cut + 2)] : [row.name, ''];
+      const { title = row.name, when } = row;
       return <a key={row.id} className="pnm-pick pnm-game" href={'/hub/home-games/imported/' + encodeURIComponent(row.id)}>
         <OrganizerMark cell={row.contact?.logo} size={44} />
         <span><strong>{title}</strong>{when}</span>

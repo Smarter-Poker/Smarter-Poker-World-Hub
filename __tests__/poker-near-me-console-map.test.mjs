@@ -36,6 +36,7 @@ test('saved map filters have real pressed controls and reset restores the same m
   new Function('require', 'module', 'exports', code)(name => {
     if (name === 'react') return { ...React, useMemo: fn => fn(), useState: initial=>[initial,()=>{}], useEffect:()=>{} };
     if (name.endsWith('/openNow.mjs')) return require('../src/lib/poker-near-me/openNow.mjs');
+    if (name.endsWith('/savedSearchMatch.mjs')) return { coarsePoint: () => null };
     if (name.endsWith('/tournamentValue.mjs')) return require('../src/lib/poker-near-me/tournamentValue.mjs');
     if (name.endsWith('/lobbyGames.mjs')) return { playingToday: () => [], scheduleRows: () => [] };
     if (name === 'next/dynamic') return () => Map;
@@ -554,6 +555,7 @@ test('saved rooms, legend and tour status tell the truth without drawn chrome', 
       ['poker_club', POKER_VENUE_TYPE_COLORS.poker_club.fill],
       ['tour_stop', POKER_VENUE_TYPE_COLORS.tour_stop.fill],
       ['charity', POKER_VENUE_TYPE_COLORS.charity.fill],
+      ['bar_game', POKER_VENUE_TYPE_COLORS.bar_game.fill],
       ['home_game', POKER_VENUE_TYPE_COLORS.home_game.fill],
     ],
   );

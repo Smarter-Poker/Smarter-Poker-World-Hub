@@ -342,6 +342,32 @@ export async function findPublicTestClubs(admin) {
   return groups.map((group) => group.name);
 }
 
+const DAY = 86400000;
+/**
+ * Why the public poker nights players browse are in trouble, or null. Every listing ends on
+ * its own date unless a daily job confirms it, so a job that quietly stops empties the
+ * directory a month later with no error anywhere (found 2027-01-01).
+ */
+export async function findPublicGameTrouble(admin, now = Date.now()) {
+  const count = async (rule) => {
+    const { count: n, error } = await rule(admin.from('pnm_game_imports').select('id', { count: 'exact', head: true }).eq('status', 'published'));
+    if (error || !Number.isInteger(n)) throw new Error(`the public poker nights could not be counted: ${error?.message || 'no answer'}`);
+    return n;
+  };
+  const at = (days) => new Date(now + days * DAY).toISOString();
+  const [listed, lost, ending, confirmed] = await Promise.all([
+    count((q) => q.gt('expires_at', at(0))),
+    count((q) => q.lte('expires_at', at(0)).gt('expires_at', at(-14))),
+    count((q) => q.gt('expires_at', at(0)).lte('expires_at', at(7))),
+    count((q) => q.gt('last_seen_at', at(-4))),
+  ]);
+  if (listed < 100) return `only ${listed} public poker nights are listed`;
+  if (lost > listed / 4) return `${lost} public poker nights left the directory in 14 days and ${listed} are left`;
+  if (ending > listed / 3) return `${ending} of ${listed} public poker nights end within 7 days unless they are confirmed`;
+  if (!confirmed) return 'no public poker night was confirmed in 4 days: the daily schedule check is not working';
+  return null;
+}
+
 /** Plays the notices the database sends on a schedule, for this pair only. Every row is undone. */
 export async function runHostLoopCanary(admin) {
   const ids = {};
@@ -380,6 +406,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (command === 'host-loop-canary') {
       const check = async () => {
         const shown = await findPublicTestClubs(admin);
+        const trouble = await findPublicGameTrouble(admin);
+        if (trouble) return { ok: false, failure: trouble };
         return shown.length ? { ok: false, failure: `a test club is public: ${shown.join(', ')}` } : runHostLoopCanary(admin);
       };
       const report = await check().catch((error) => ({ ok: false, failure: error.message }));

@@ -138,6 +138,31 @@ export function fakeRes() {
   };
 }
 
+/** Commas inside brackets belong to an in-list or an and(), not to the next term. */
+function splitTerms(text) {
+  const terms = [''];
+  let depth = 0;
+  for (const c of text) {
+    if (c === ',' && depth === 0) { terms.push(''); continue; }
+    depth += c === '(' ? 1 : c === ')' ? -1 : 0;
+    terms[terms.length - 1] += c;
+  }
+  return terms;
+}
+
+/** Whether a row meets one PostgREST term: eq, neq, is.null, in, not.in, or and(...) of them. */
+function holds(row, term) {
+  if (term.startsWith('and(')) return splitTerms(term.slice(4, -1)).every((one) => holds(row, one));
+  const [col, op, ...rest] = term.split('.');
+  const value = rest.join('.');
+  const list = (text) => text.slice(text.indexOf('(') + 1, -1).split(',');
+  if (op === 'is' && value === 'null') return row[col] == null;
+  if (op === 'neq') return row[col] != null && String(row[col]) !== value;
+  if (op === 'in') return row[col] != null && list(value).includes(String(row[col]));
+  if (op === 'not' && value.startsWith('in.')) return row[col] != null && !list(value).includes(String(row[col]));
+  return op === 'eq' && String(row[col]) === value;
+}
+
 /**
  * An in-memory stand-in for the Supabase query builder. `tables` maps a table
  * name to its rows. Filters are APPLIED (eq, neq, in, is, or of eq terms), so
@@ -166,13 +191,7 @@ export function fakeDb(tables = {}, { rpc = {}, errors = {} } = {}) {
       gt() { return api; }, gte() { return api; }, lt() { return api; }, lte() { return api; },
       ilike() { return api; }, like() { return api; }, not() { return api; }, contains() { return api; },
       or(expr) {
-        const terms = String(expr).split(',').map((t) => t.split('.'));
-        q.filters.push((r) => terms.some(([col, op, ...rest]) => {
-          const value = rest.join('.');
-          if (op === 'is' && value === 'null') return r[col] == null;
-          if (op === 'neq') return r[col] != null && String(r[col]) !== value;
-          return op === 'eq' && String(r[col]) === value;
-        }));
+        q.filters.push((r) => splitTerms(String(expr)).some((term) => holds(r, term)));
         return api;
       },
       order() { return api; },

@@ -22,12 +22,14 @@ import FaqSection from '../../../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { OrganizerMark } from '../../../../../src/components/poker-near-me/NearestRooms';
+import { BarPokerHelp, LeagueShell, ReachGame } from '../../../../../src/components/home-games/ImportedHomeGames';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../../../src/lib/security/imageHosts.js';
 import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
   homeGameDirectoryUnavailable,
+  LEAGUE_NIGHTS,
 } from '../../../../../src/lib/home-games/geoDirectoryServer.mjs';
 import { readNextHomeGames } from '../../../../../src/lib/home-games/publicScheduleServer.mjs';
 
@@ -35,7 +37,31 @@ import { readNextHomeGames } from '../../../../../src/lib/home-games/publicSched
 // copy-pasted byte-identically into three geo pages and MISSING from the
 // sitemap, which is how the sitemap ended up advertising 404s.
 
+/** /hub/home-games/in/league/<name>: every bar and night of one poker league. */
+async function leagueProps(raw, res) {
+  const slug = raw.toLowerCase();
+  if (!/^[a-z0-9-]{1,90}$/.test(slug)) return { notFound: true };
+  if (raw !== slug) return { redirect: { destination: `/hub/home-games/in/league/${slug}`, permanent: true } };
+  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');
+  try {
+    const { publicLeague, pokerNightEvents } = await import('../../../../../src/lib/home-games/importServer.mjs');
+    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, serviceRoleKeyOrNull('page:hub/home-games/in/league/[city]'));
+    const { games, nights } = await publicLeague(supabase, slug);
+    if (nights < LEAGUE_NIGHTS) return { notFound: true };
+    const canonical = `https://smarter.poker/hub/home-games/in/league/${slug}`;
+    return { props: { league: { slug, name: games[0].contact.organizer.replace(/\s*\([^()]*\)/g, ''), logo: games[0].contact.logo ?? null, url: games[0].contact.url || null, nights,
+      games: publicRows(games), events: pokerNightEvents(games, canonical) } } };
+  } catch (error) {
+    console.warn(`[home-games/in/league/${slug}] fetch failed:`, error?.message || error);
+    return homeGameDirectoryUnavailable(res, { league: { slug, name: 'Poker League', nights: 0, games: [], events: [], unavailable: true } });
+  }
+}
+/** Only what a row prints travels to the page. */
+const publicRows = (games) => games.map(({ id, title, city, state, when, nights, contact }) =>
+  ({ id, title, city, state, when, nights: nights.map(({ name }) => name), contact }));
+
 export async function getServerSideProps({ params, req, res, query }) {
+  if (params?.state === 'league') return leagueProps(String(params.city || ''), res);
   const stateCode = stateSlugToCode(params?.state);
   const rawCity = String(params?.city || '');
   const citySlug = rawCity.toLowerCase();
@@ -113,9 +139,11 @@ export async function getServerSideProps({ params, req, res, query }) {
   const matching = (pages || []).filter(p => cityTitleToSlug(p.location_city) === citySlug);
   // League nights, lodge games and senior tables make a town page too.
   let town;
+  let events;
   try {
-    const { publicGamesInTown } = await import('../../../../../src/lib/home-games/importServer.mjs');
+    const { publicGamesInTown, pokerNightEvents } = await import('../../../../../src/lib/home-games/importServer.mjs');
     town = await publicGamesInTown(supabase, stateCode, citySlug);
+    events = pokerNightEvents(town.games, `https://smarter.poker/hub/home-games/in/${stateCodeToSlug(stateCode)}/${citySlug}`);
   } catch (error) {
     console.warn(`[home-games/in/${stateCode}/${citySlug}] public games fetch failed:`, error?.message || error);
     return homeGameDirectoryUnavailable(res, unavailableProps);
@@ -206,9 +234,9 @@ export async function getServerSideProps({ params, req, res, query }) {
     const { renderHomeGamesDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
     const md = renderHomeGamesDirectoryMarkdown({
       title: `Poker Home Games In ${cityTitle}, ${stateCode}`,
-      description: `Browse ${games.length + town.games.length} Active Poker Home Game${games.length + town.games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}.`,
+      description: `Browse ${games.length + town.nights} Active Poker Home Game${games.length + town.nights === 1 ? '' : 's'} In ${cityTitle}, ${stateName}.`,
       canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`,
-      games: [...games, ...town.games.map(g => ({ name: g.name, href: `/hub/home-games/imported/${g.id}` }))]
+      games: [...games, ...town.games.map(g => ({ name: g.title, href: `/hub/home-games/imported/${g.id}` }))]
         .map(g => ({ ...g, city: cityTitle, state: stateCode })),
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -226,7 +254,9 @@ export async function getServerSideProps({ params, req, res, query }) {
       cityTitle,
       citySlug,
       games,
-      publicGames: town.games.map(({ id, name, contact }) => ({ id, name, contact })),
+      publicGames: publicRows(town.games),
+      publicNights: town.nights,
+      events,
       directoryUnavailable: false,
     },
   };
@@ -307,7 +337,61 @@ function GameCard({ game }) {
   );
 }
 
-export default function HomeGamesByCity({
+/** One bar: its next night, its other nights, and how to reach it. */
+function PublicBar({ game }) {
+  return (
+    <li className="flex min-w-0 items-start gap-3 rounded-xl border border-[#1E293B] bg-[#132240] p-4">
+      <OrganizerMark cell={game.contact?.logo} size={48} />
+      <div className="min-w-0 text-sm text-slate-200 [overflow-wrap:anywhere]">
+        <h3 className="text-base font-semibold leading-tight">
+          <Link href={`/hub/home-games/imported/${game.id}`} prefetch={false} className="text-white hover:text-[#86DAFF]">{game.title}</Link>
+        </h3>
+        <p>{game.nights.join(' · ')}</p>
+        <ReachGame id={game.id} contact={game.contact} />
+      </div>
+    </li>
+  );
+}
+const eventList = (events, name) => JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name,
+  itemListElement: events.slice(0, 50).map((item, i) => ({ '@type': 'ListItem', position: i + 1, item })) }).replace(/</g, '\\u003c');
+
+function LeaguePage({ league }) {
+  const canonical = `https://smarter.poker/hub/home-games/in/league/${league.slug}`;
+  const towns = new Map();
+  for (const game of league.games) { const key = `${game.city}, ${game.state}`; towns.set(key, [...(towns.get(key) || []), game]); }
+  const title = `${league.name} Poker Nights`.replace(/Poker (.*)Poker Nights$/, 'Poker $1Nights');
+  return (
+    <>
+      <SEOHead title={title} canonical={canonical} noindex={Boolean(league.unavailable)}
+        description={`Every ${league.name} Night We List: ${league.nights} Nights At ${league.games.length} Bars In ${towns.size} Towns, With Phone Numbers And Directions.`} />
+      {league.events.length > 0 && <Head><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: eventList(league.events, title) }} /></Head>}
+      <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />
+      <LeagueShell here={league.name}>
+          <header className="mb-8 flex flex-wrap items-center gap-4">
+            <OrganizerMark cell={league.logo} size={80} />
+            <div className="min-w-0">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{league.name}</h1>
+              <p className="mt-3 text-base text-[#94A3B8]">{league.unavailable ? 'This League Could Not Be Loaded. Please Try Again Shortly.'
+                : `${league.nights} Nights At ${league.games.length} ${league.games.length === 1 ? 'Bar' : 'Bars'}. Call Before You Go. The League Has Not Claimed This Page.`}</p>
+            </div>
+          </header>
+          <BarPokerHelp />
+          {[...towns].map(([town, games]) => (
+            <section key={town} aria-label={town} className="mt-8">
+              <h2 className="mb-3 text-xl font-bold"><Link href={`/hub/home-games/in/${stateCodeToSlug(games[0].state)}/${cityTitleToSlug(games[0].city)}`} prefetch={false} className="text-[#86DAFF]">{town}</Link></h2>
+              <ul className="grid gap-3 sm:grid-cols-2">{games.map((game) => <PublicBar key={game.id} game={game} />)}</ul>
+            </section>
+          ))}
+      </LeagueShell>
+    </>
+  );
+}
+
+export default function HomeGamesByCity({ league, ...town }) {
+  return league ? <LeaguePage league={league} /> : <CityPage {...town} />;
+}
+
+function CityPage({
   stateCode,
   stateName,
   stateSlug,
@@ -315,9 +399,11 @@ export default function HomeGamesByCity({
   citySlug,
   games,
   publicGames = [],
+  publicNights = 0,
+  events = [],
   directoryUnavailable = false,
 }) {
-  const total = games.length + publicGames.length;
+  const total = games.length + publicNights;
   // AEO phase 3 (2026-09-18): this hung " - Cash Games & Tournaments" off
   // the end, which pushed Las Vegas to 80 rendered characters and Oak Lawn to
   // 79 once SEOHead adds " | Smarter.Poker". The "&" alone costs four more
@@ -388,8 +474,8 @@ export default function HomeGamesByCity({
               name: pageTitle,
               description: pageDescription,
               url: canonical,
-              numberOfItems: total,
-              itemListElement: [...games, ...publicGames.map(g => ({ slug: `imported/${g.id}`, name: g.name }))].slice(0, 50).map((g, i) => ({
+              numberOfItems: games.length + publicGames.length,
+              itemListElement: [...games, ...publicGames.map(g => ({ slug: `imported/${g.id}`, name: g.title }))].slice(0, 50).map((g, i) => ({
                 '@type': 'ListItem',
                 position: i + 1,
                 url: `https://smarter.poker/hub/home-games/${g.slug}`,
@@ -398,6 +484,7 @@ export default function HomeGamesByCity({
             }).replace(/</g, '\\u003c'),
           }}
         />
+        {events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: eventList(events, `Poker Nights In ${cityTitle}, ${stateCode}`) }} />}
         <link
           rel="alternate"
           type="application/rss+xml"
@@ -588,23 +675,12 @@ export default function HomeGamesByCity({
               </ul>
             )}
             {publicGames.length > 0 && (
+              <>
               <ul data-testid="city-public-games" className="mt-6 grid gap-3 sm:grid-cols-2">
-                {publicGames.map(({ id, name, contact }) => {
-                  const digits = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(contact?.phone || '');
-                  return (
-                    <li key={id} className="flex min-w-0 items-center gap-3 rounded-xl border border-[#1E293B] bg-[#132240] p-4">
-                      <OrganizerMark cell={contact?.logo} size={48} />
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <h3 className="font-semibold leading-tight">
-                          <Link href={`/hub/home-games/imported/${id}`} prefetch={false} className="text-white hover:text-[#86DAFF]">{name}</Link>
-                        </h3>
-                        {digits && <a href={`tel:${contact.phone}`} className="inline-flex min-h-[44px] items-center text-[#86DAFF] underline">Call ({digits[1]}) {digits[2]}-{digits[3]}</a>}
-                        {!digits && contact?.email && <a href={`mailto:${contact.email}`} className="inline-flex min-h-[44px] items-center text-[#86DAFF] underline">{contact.email}</a>}
-                      </div>
-                    </li>
-                  );
-                })}
+                {publicGames.map((game) => <PublicBar key={game.id} game={game} />)}
               </ul>
+              <BarPokerHelp />
+              </>
             )}
           </section>
 

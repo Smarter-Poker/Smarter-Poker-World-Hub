@@ -4053,6 +4053,12 @@
       "installedName": "a_guarantee_in_the_name_is_saved"
     },
     {
+      "path": "supabase/migrations/20270101190645_public_game_places_votes_and_saves.sql",
+      "sha256": "80869808e95c74dee193cb8fb6d910ae153034d5941beceb4a988c710b2c3e28",
+      "installedVersion": "20270101190645",
+      "installedName": "public_game_places_votes_and_saves"
+    },
+    {
       "path": "supabase/migrations/20270101193333_who_reported_a_game_is_not_public.sql",
       "sha256": "45a690bdf1733398434a4b74971370ef810132669087f767172ad64803307b2f",
       "installedVersion": "20270101193333",
