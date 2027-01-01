@@ -70,6 +70,8 @@ const NOT_MONEY = new Set([
   'fn_union_club_invoice', 'fn_bbj_contributions_by_day', 'fn_bbj_credited_report', 'fn_union_rake_by_club',
   'fn_union_rake_by_day', 'fn_union_rake_ledger_reconciliation', 'fn_club_commission_accrued',
   'fn_union_patch_settings',
+  // Read 2027-01-01: adds up what a club still holds and writes nothing (STABLE).
+  'fn_club_union_join_blockers',
 ]);
 /** Moves chips, and asks fn_platform_frozen itself for the service key. */
 const ASKS_FOR_ITSELF = new Set(['fn_claim_club_invite_chip_offers']);
