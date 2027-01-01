@@ -107,6 +107,22 @@ export function allowedStoreUrl(raw) {
   return null;
 }
 
+/**
+ * The https page of the same app listing, its query kept (a partner's referrer
+ * rides there). Android trackers answer market://, which no iPhone, no computer
+ * and not every in-app browser can open, and which Club Arena refuses.
+ */
+export function storeListingUrl(raw) {
+  const safe = allowedStoreUrl(raw);
+  if (!safe) return null;
+  const url = new URL(safe);
+  if (url.protocol === 'market:' && url.hostname === 'details' && url.searchParams.get('id')) {
+    return `https://play.google.com/store/apps/details${url.search}`;
+  }
+  if (url.protocol === 'itms-apps:' && url.hostname) return `https://${url.hostname}${url.pathname}${url.search}`;
+  return safe;
+}
+
 export function isPrivateOrInternalHost(hostname) {
   const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) return true;
@@ -228,7 +244,7 @@ export async function inspectOfferLaunch({
   method = 'GET',
 } = {}) {
   const original = String(clickUrl || '').trim();
-  const directStore = allowedStoreUrl(original);
+  const directStore = storeListingUrl(original);
   if (directStore) {
     return { mode: 'store', storeUrl: directStore, frameBlocked: false, hops: 0 };
   }
@@ -289,7 +305,7 @@ export async function inspectOfferLaunch({
       } catch {
         resolved = location.trim();
       }
-      const storeMatch = allowedStoreUrl(resolved);
+      const storeMatch = storeListingUrl(resolved);
       if (storeMatch) {
         return { mode: 'store', storeUrl: storeMatch, frameBlocked: false, hops };
       }
