@@ -23,7 +23,6 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
-import { isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import {
   ALLOWED_VERTICALS,
   assignAndBalanceMultiTableSeats,
@@ -47,6 +46,27 @@ const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
 const SITE_ORIGIN = 'https://smarter.poker';
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
+const OWNER_PHONE_ENV_KEYS = [
+  'OWNER_ALERT_PHONE',
+  'OWNER_ALERT_SMS_TO',
+  'OWNER_ALERT_PHONE_E164',
+  'OWNER_FORWARD_SMS_PHONE',
+  'ALERT_SMS_TO',
+];
+
+function isProtectedOwnerHandset(phone, matchedProfiles, env = process.env) {
+  if (
+    Array.isArray(matchedProfiles) &&
+    matchedProfiles.some((p) => p && String(p.id || '').trim() === OWNER_USER_ID)
+  ) {
+    return true;
+  }
+  const norm = normalizePhoneE164(phone);
+  if (!norm) return false;
+  if (norm === DEFAULT_OWNER_SMS_PHONE) return true;
+  const src = env && typeof env === 'object' ? env : {};
+  return OWNER_PHONE_ENV_KEYS.some((k) => normalizePhoneE164(src[k]) === norm);
+}
 
 function escXml(raw) {
   return String(raw ?? '')
@@ -82,11 +102,7 @@ export async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optin
       .in('phone', candidates.slice(0, 3))
       .limit(20);
     const profiles = !profErr && Array.isArray(matchedProfiles) ? matchedProfiles : [];
-    const isOwnerHandset = isProtectedOwnerPhone({
-      phone: fromPhone,
-      matchedProfiles: profiles,
-      env: process.env,
-    });
+    const isOwnerHandset = isProtectedOwnerHandset(fromPhone, profiles, process.env);
 
     if (!optingOut || !isOwnerHandset) {
       const smsKey = `sms:${fromPhone}`.toLowerCase();

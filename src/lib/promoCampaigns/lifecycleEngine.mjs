@@ -602,25 +602,10 @@ export async function runLifecycleRetention(
     }
 
     // 4. Load SMS opt-outs, carrier refusals, and recent texts
+    // (Inactive sms:<phone> rows from newsletter_subscribers were already loaded in step 2,
+    // and filterSuppressedLifecyclePhones checks fn_sms_number_is_suppressed.)
     const recentlyTextedPhones = new Set();
     const recentSmsCutoffMs = nowMs - 7 * DAY_MS;
-    try {
-        const optedOutSmsSubs = await fetchPaged((offset, upper) =>
-            supabase
-                .from('newsletter_subscribers')
-                .select('email, is_active')
-                .eq('is_active', false)
-                .ilike('email', 'sms:%')
-                .order('id', { ascending: true })
-                .range(offset, upper)
-        );
-        for (const row of optedOutSmsSubs) {
-            const phone = sendablePhone(String(row?.email || '').replace(/^sms:/i, ''));
-            if (phone) suppressedPhones.add(phone);
-        }
-    } catch (_subOptOutErr) {
-        // Non-fatal in lightweight test mocks.
-    }
     try {
         const smsReceipts = await fetchPaged((offset, upper) =>
             supabase
