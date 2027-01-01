@@ -941,7 +941,7 @@ export default function DailyTournaments() {
         }
     };
 
-    // A drive needs a start.
+    // Needs a start.
     const driveSort = (sortBy !== 'start_time' ? sortBy : smartSearchParsed?.sortBy) === 'worth_the_drive';
     const chooseSort = (value) => {
         setSortBy(value);
