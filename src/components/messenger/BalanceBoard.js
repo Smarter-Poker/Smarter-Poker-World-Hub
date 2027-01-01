@@ -99,8 +99,8 @@ export default function BalanceBoard({ unionId, theme: C, active = true, refresh
         {loading && !data && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: C.textSec }}>Loading Balance Board...</p>}
         {data && <>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <Total label="Clubs Owe The Union" value={totals.owed_to_union} tone={INVOICE_TONES.paid} theme={C} />
-                <Total label="Union Owes Clubs" value={totals.union_owes} tone={INVOICE_TONES.danger} theme={C} />
+                <Total label="Clubs Owe The Union" value={totals.owed_to_union} tone={Number(totals.owed_to_union) > 0 ? INVOICE_TONES.paid : INVOICE_TONES.muted} theme={C} />
+                <Total label="Union Owes Clubs" value={totals.union_owes} tone={Number(totals.union_owes) > 0 ? INVOICE_TONES.danger : INVOICE_TONES.muted} theme={C} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{Number(totals.net) < 0 ? 'Union Owes Overall' : 'Net Owed To The Union'}</span>

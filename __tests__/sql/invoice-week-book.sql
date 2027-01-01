@@ -109,3 +109,7 @@ BEGIN
  IF refused<>15 THEN RAISE EXCEPTION 'Expected 15 refusals, got %',refused; END IF;
 END $$;
 SELECT 'Week book, Send Again, running week, history and reminder switches passed' result;
+-- The migration that switched the day before reminder on does exactly that, and twice is harmless.
+UPDATE invoice_reminder_settings SET before_due_enabled=false;
+\ir ../../supabase/migrations/20270101040500_the_day_before_reminder_is_on.sql
+\ir ../../supabase/migrations/20270101040500_the_day_before_reminder_is_on.sql

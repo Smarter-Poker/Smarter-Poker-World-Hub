@@ -669,7 +669,7 @@ export function ClubStatementCard({ meta, isOwn, theme: C = defaultTheme }) {
     const lines = meta?.lines || {};
     const outstanding = Number(meta?.outstanding || 0);
     const owes = outstanding < 0;
-    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : '#31A24C';
+    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : C.blue;
     const label = outstanding === 0 ? 'Square for the week' : owes ? 'Amount due' : 'Owed to you';
 
     const period = [meta?.period_start, meta?.period_end]
