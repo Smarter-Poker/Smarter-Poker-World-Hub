@@ -396,7 +396,7 @@ test('mobile survival bays and desktop Phase 9 composition have explicit breakpo
     const challengeCopy = summary.slice(summary.indexOf('  trivia: {'), summary.indexOf("  'trivia-pvp':"));
     assert.doesNotMatch(challengeCopy, /Free To Play|No Account|One Life|No Stop Condition|No Way To Lose|Skipping Is Free/);
     const entries = challengeCopy.split(/(?:^|\n)  (?:trivia|'trivia-[a-z-]+'): \{/).slice(1);
-    assert.equal(entries.length, 5);
+    assert.equal(entries.length, 9, 'the five challenges and the four strategy tables');
     for (const entry of entries) {
         assert.match(entry, /Sign In To Start Or Recover/);
         assert.match(entry, /Entry Cost/);

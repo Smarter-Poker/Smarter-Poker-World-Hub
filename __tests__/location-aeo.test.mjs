@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLocationPaaQuestions, buildLocationFaqJsonLd } from '../src/lib/seo/locationAeo.mjs';
@@ -50,4 +51,16 @@ test('buildLocationFaqJsonLd creates Schema.org compliant FAQPage structured dat
   assert.equal(schema.mainEntity.length, 3);
   assert.equal(schema.mainEntity[0]['@type'], 'Question');
   assert.equal(schema.mainEntity[0].acceptedAnswer['@type'], 'Answer');
+});
+
+test('a metro page says its rooms are near the city, never in it', () => {
+  // Chicago's answer put Rockford Charitable Games and Horseshoe Hammond "In Chicago, Illinois".
+  const [schema] = [buildLocationFaqJsonLd({
+    stateName: 'Illinois', stateCode: 'IL', city: 'Chicago', venueCount: 13, metro: true,
+    topVenues: [{ name: 'Horseshoe Hammond', games_offered: ['NLH'] }], canonicalUrl: 'https://smarter.poker/hub/poker-near-me/in/il/chicago',
+  })];
+  const text = schema.mainEntity.map((item) => `${item.name} ${item.acceptedAnswer.text}`).join('\n');
+  assert.match(text, /13 Listed Poker Rooms Near Chicago, Illinois/);
+  assert.doesNotMatch(text, / In Chicago/);
+  assert.match(readFileSync(new URL('../src/components/poker-near-me/PokerNearMeLocationPage.jsx', import.meta.url), 'utf8'), /metro: metroPage,/);
 });
