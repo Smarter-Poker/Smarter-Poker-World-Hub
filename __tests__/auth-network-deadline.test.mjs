@@ -115,10 +115,29 @@ describe('a web page is not an answer from the login service', () => {
     );
   });
 
-  test('both sign-in checks use it', () => {
-    for (const name of ['table-socket-probe', 'login-probe']) {
+  test('a plain-text or upstream gateway 502 error on /auth/v1/ names HTTP status, content-type, snippet, and sender headers', async () => {
+    globalThis.fetch = async () =>
+      new Response('upstream connect error or disconnect/reset before headers', {
+        status: 502,
+        headers: { 'content-type': 'text/plain; charset=utf-8', server: 'cloudflare', 'cf-ray': 'def-ORD' },
+      });
+    const probe = new AuthClient({ url: 'https://auth.test/auth/v1', persistSession: false, fetch: fetchNamingAuthPages });
+    const { data, error } = await probe.signInWithPassword({ email: 'p@probe.test', password: 'x' });
+    assert.equal(data.session, null);
+    assert.match(
+      error.message,
+      /did not answer with JSON \(HTTP 502, content-type=text\/plain\), body="upstream connect error.*server=cloudflare, cf-ray=def-ORD/
+    );
+  });
+
+  test('every synthetic auth probe wires fetchNamingAuthPages into every Supabase client it constructs', () => {
+    for (const name of ['table-socket-probe', 'login-probe', 'recovery-probe', 'signup-probe']) {
       const source = readFileSync(new URL(`../pages/api/cron/${name}.js`, import.meta.url), 'utf8');
-      assert.match(source, /_anon = createClient\(.*global: \{ fetch: fetchNamingAuthPages \}/, name);
+      const clientCalls = source.match(/createClient\([\s\S]*?\}\);/g) || [];
+      assert.ok(clientCalls.length >= 1, `${name} must construct at least one Supabase client`);
+      for (const call of clientCalls) {
+        assert.match(call, /fetch:\s*fetchNamingAuthPages/, `${name} createClient missing fetchNamingAuthPages: ${call}`);
+      }
     }
   });
 });

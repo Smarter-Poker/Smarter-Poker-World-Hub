@@ -48,6 +48,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
+import { fetchNamingAuthPages } from '../../../src/lib/authPageEvidence.mjs';
 import { checkLivePages, sweepOldProbeAccounts, walkSignupChain } from '../../../src/lib/signupChainProbe.mjs';
 
 let _admin = null;
@@ -56,7 +57,7 @@ function getAdmin() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!url || !key) return null;
-    _admin = createClient(url, key, { auth: { persistSession: false } });
+    _admin = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchNamingAuthPages } });
     return _admin;
 }
 
