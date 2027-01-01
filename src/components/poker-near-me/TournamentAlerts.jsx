@@ -129,9 +129,10 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
 
 // The alerts players ask for most, each one tap. The rest of the setup stays as it was.
 export const QUICK_ALERTS = [
-    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [] }],
-    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [] }],
-    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'] }],
+    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [], frequency: 'earliest' }],
+    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [], frequency: 'earliest' }],
+    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'], frequency: 'earliest' }],
+    ['The Week Ahead, Once A Week', { gameTypes: [], minBuyin: '', maxBuyin: '', days: [], frequency: 'weekly' }],
 ];
 
 const DEFAULT_ALERT_PREFS = {

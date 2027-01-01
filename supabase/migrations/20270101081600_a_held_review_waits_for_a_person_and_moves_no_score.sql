@@ -5,6 +5,11 @@
 -- public score: the function averaged every review, including the ones taken down.
 set local lock_timeout = '4s';
 
+do $$ begin
+  if md5(pg_get_functiondef('public.recalculate_venue_trust_score(text)'::regprocedure)) is distinct from '4180770dac830172f5f8690d754a71dd'
+  then raise exception 'Unexpected predecessor: recalculate_venue_trust_score'; end if;
+end $$;
+
 create or replace function public.recalculate_venue_trust_score(p_venue_id text)
 returns void language plpgsql set search_path to 'public' as $function$
 declare
@@ -29,7 +34,7 @@ end $function$;
 revoke all on function public.recalculate_venue_trust_score(text) from public, anon, authenticated;
 grant execute on function public.recalculate_venue_trust_score(text) to service_role;
 
-create or replace function public.fn_tell_owner_venue_review_waiting()
+create function public.fn_tell_owner_venue_review_waiting()
 returns trigger language plpgsql security definer set search_path to '' as $function$
 declare cfg public.bug_report_routing%rowtype; v_room text;
 begin

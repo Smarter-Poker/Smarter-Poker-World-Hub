@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { friendsGoingLine, tournamentPagePath, tournamentShareImage, tournamentShareText, tournamentTitle } from '../src/lib/poker-near-me/tournamentPage.mjs';
+import { askAFriendHref, friendsGoingLine, tournamentPagePath, tournamentShareImage, tournamentShareText, tournamentTitle } from '../src/lib/poker-near-me/tournamentPage.mjs';
 import { fetchPublicTournament } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -90,6 +90,23 @@ test('Just Me hides a plan from friends and keeps it for the player', async () =
   assert.deepEqual(await seen(mine), { success: true, going: [ID], only_me: [ID], friends: { [ID]: ['Ana'] } });
   assert.equal(tables.pnm_tournament_going[1].only_me, undefined, 'only the asker changes');
   assert.equal((await mine({ method: 'POST', body: { tournament: ID, going: true, only_me: true } })).code, 400, 'one thing at a time');
+});
+
+test('Ask A Friend lists accepted friends only, and writes an invitation the player still has to send', async () => {
+  const tables = {
+    friendships: [{ user_id: 'me', friend_id: 'ana', status: 'accepted' }, { user_id: 'ben', friend_id: 'me', status: 'accepted' }, { user_id: 'me', friend_id: 'cy', status: 'pending' }, { user_id: 'me', friend_id: 'dee', status: 'accepted' }],
+    blocked_users: [{ blocker_id: 'dee', blocked_id: 'me' }], profiles: ['ana', 'ben', 'cy', 'dee'].map((id) => ({ id, username: id })),
+  };
+  const res = await (await route(tables, { id: 'me' }))({ method: 'GET', query: { friends: '1' } });
+  assert.deepEqual(res.body.friends.map((f) => f.name), ['ana', 'ben']);
+  const long = { ...row, tournament_name: 'The Extremely Long Name Of A Festival Event '.repeat(4), venue_name: 'A Very Long Casino Name Resort And Spa' };
+  for (const event of [row, long]) {
+    const href = new URL(askAFriendHref('ana', event), 'https://x');
+    assert.equal(href.searchParams.get('recipientId'), 'ana');
+    const text = href.searchParams.get('suggest');
+    assert.ok(text.length <= 200, String(text.length));
+    assert.ok(text.endsWith(`https://smarter.poker/hub/poker-near-me/tournament/${ID}`), 'the link is never cut');
+  }
 });
 
 test('How Did It Go asks once, two hours after the start and for a week', async () => {

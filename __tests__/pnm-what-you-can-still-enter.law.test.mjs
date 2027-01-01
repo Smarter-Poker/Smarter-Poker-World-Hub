@@ -78,8 +78,10 @@ test('the popular alerts are one tap and use filters the alert already honours',
   const quick = new Function(`${source.match(/const QUICK_ALERTS = \[[\s\S]*?\n\];/)[0]} return QUICK_ALERTS;`)();
   const games = source.match(/const GAME_TYPES = \[(.*?)\]/)[1], days = source.match(/const DAYS = \[(.*?)\]/)[1];
   assert.ok(quick.length >= 3);
+  assert.equal(quick.filter(([, filters]) => filters.frequency === 'weekly').length, 1, 'the week ahead is one tap, and asked for');
   for (const [label, filters] of quick) {
-    assert.deepEqual(Object.keys(filters), ['gameTypes', 'minBuyin', 'maxBuyin', 'days'], label);
+    assert.deepEqual(Object.keys(filters), ['gameTypes', 'minBuyin', 'maxBuyin', 'days', 'frequency'], label);
+    assert.ok(['earliest', 'daily', 'weekly'].includes(filters.frequency));
     filters.gameTypes.forEach((game) => assert.ok(games.includes(`'${game}'`)));
     filters.days.forEach((day) => assert.ok(days.includes(`'${day}'`)));
   }

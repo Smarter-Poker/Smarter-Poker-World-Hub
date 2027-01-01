@@ -1411,7 +1411,7 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 
 /* A room's schedule: when, what and how much on two lines, and the rest on its own page. */
 .venue-row-page {display:block;color:#fff;font-weight:700;text-decoration:underline;text-decoration-color:#57a8e0;text-underline-offset:3px}
-.venue-row-remind {display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
+.venue-row-remind {display:flex;width:max-content;max-width:100%;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
 .venue-schedule-more {display:none}
 @media screen and (max-width:640px) {
   body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.is-later {display:none}
@@ -1482,7 +1482,7 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
   .dt-all-filters.dt-all-filters {display:flex!important;align-items:center;order:9}
   .filters-dropdown-group[data-all="false"] > :is(#dt-state-filter,#dt-type-filter,#dt-gtd-filter,#dt-sort-filter,#dt-time-slot-filter,#dt-grade-filter,
     [data-testid="late-reg-open-filter-btn"],[data-testid="daily-value-filter-btn"],[data-testid="daily-export-csv-btn"],[data-testid="daily-compare-top3-link"],
-    [data-testid="daily-webcal-subscribe-link"],.pnm-print-schedule-btn,[aria-label="Tournament Format"]) {display:none!important}
+    [data-testid="daily-webcal-subscribe-link"],.pnm-print-schedule-btn,[aria-label="Tournament Format"],.dt-plan-note) {display:none!important}
 }
 
 @media screen and (max-width:640px) {
@@ -1495,3 +1495,17 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 /* One slim row: an older rule still drew a grey box round two of its three words. */
 body.world-poker-near-me .pnm-console-card--venue .pnm-console-card__foot-zone .pnm-card-plate.pnm-card-plate.pnm-card-plate:not(:focus-visible) {outline:0!important}
 .pnm-console-card--venue :is(.pnm-console-card__signal,.pnm-console-card__venue-note,p) {overflow-wrap:anywhere}
+
+/* A room that spreads twenty games: five on a phone, and the rest with one tap. */
+.venue-all-games.section-action-btn {display:none}
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .venue-page .bravo-live-games-grid[data-all="false"] > :nth-child(n+6) {display:none}
+  .venue-all-games.section-action-btn {display:flex;justify-content:center;width:100%;min-height:48px;margin:6px 0}
+}
+
+/* A tournament card: the logo takes the width it needs, and its actions are one row. */
+body.world-poker-near-me .tournament-card .card-logo-wrap {flex:0 0 auto;width:auto;min-width:0}
+body.world-poker-near-me .tournament-card > .card-actions {display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+body.world-poker-near-me .tournament-card .card-link.card-link {display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 10px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;white-space:normal}
+body.world-poker-near-me .tournament-card .card-link[aria-pressed="true"] {border-color:#78c2ff;background:linear-gradient(180deg,#2c6ea5,#14406a)}
+body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open],[role="status"],.pnm-tournament-note) {grid-column:1/-1}

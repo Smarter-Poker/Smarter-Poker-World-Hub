@@ -488,7 +488,7 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
     if (seen.has(key)) continue;
     seen.add(key);
     const schedule = {};
-    for (const field of ['start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
+    for (const field of ['id', 'start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
       'starting_stack', 'blind_levels', 'level_duration_minutes', 'late_registration',
       'structure_sheet_url', 'bounty_amount', 'number_of_levels', 'max_entries',
       'game_type', 'format', 'guaranteed', 'event_date']) {

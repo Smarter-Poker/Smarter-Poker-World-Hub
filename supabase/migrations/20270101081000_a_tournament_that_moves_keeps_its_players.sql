@@ -12,6 +12,8 @@ do $$ begin
     or not exists (select from cron.job where jobname = 'pnm-tournament-digests' and active
       and command like '%pnm_queue_tournament_digests();%pnm_queue_tournament_reminders();')
   then raise exception 'Tournament reminder prerequisites changed'; end if;
+  if md5(pg_get_functiondef('smarter_private.pnm_queue_tournament_reminders(timestamptz)'::regprocedure)) is distinct from 'fbad46085f9db06668ed507ca2d1babc'
+  then raise exception 'Unexpected predecessor: pnm_queue_tournament_reminders'; end if;
 end $$;
 
 alter table public.pnm_tournament_reminders add column unlisted_since timestamptz;

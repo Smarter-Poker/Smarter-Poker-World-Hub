@@ -1360,6 +1360,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
+  const [allGames, setAllGames] = useState(false);
   const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
 
@@ -3515,7 +3516,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </div>
                       {stamp(live.spreadCheckedAt)}
                     </div>
-                    <div className="bravo-live-games-grid">
+                    <div className="bravo-live-games-grid" data-all={allGames || live.spread.length <= 6}>
                       {live.spread.map(function (g) {
                         var detail = [g.buyin, g.runs].filter(Boolean).join(' · ');
                         return (
@@ -3526,6 +3527,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         );
                       })}
                     </div>
+                    {!allGames && live.spread.length > 6 && <button type="button" className="section-action-btn venue-all-games" onClick={function () { setAllGames(true); }}>Show All {live.spread.length} Games</button>}
                     <p className="bravo-live-source">Source: PokerAtlas Listing. No Live Table Count.</p>
                   </div>
                 )}
@@ -4139,7 +4141,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   s.rebuy_addon ? `Rebuy/Addon: ${s.rebuy_addon}` : null,
                                   structGrade ? structGrade.label : null,
                                   s.notes,
-                                ].filter(Boolean).join(' • ') || '--'}
+                                ].filter(Boolean).join(' • ') || (ownPage ? '' : '--')}
                                 {ownPage && <TournamentReminderButton key={s.id} tournament={s} timeZone={venueZone} className="venue-row-remind" />}
                                 <div className="venue-row-more" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
                                   <a

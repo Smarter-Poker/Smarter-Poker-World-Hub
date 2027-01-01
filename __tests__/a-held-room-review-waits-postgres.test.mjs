@@ -14,6 +14,39 @@ import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const folder = resolve(import.meta.dirname, '../supabase/migrations');
 const migration = (name) => readFileSync(join(folder, readdirSync(folder).find((file) => file.endsWith(`_${name}.sql`))), 'utf8');
+/** As installed on 2027-01-01 (pg_get_functiondef); the migration pins it. */
+const INSTALLED = `CREATE OR REPLACE FUNCTION public.recalculate_venue_trust_score(p_venue_id text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_avg   numeric;
+  v_count integer;
+  v_vid   integer;
+BEGIN
+  -- Reject if the caller passed a non-integer string (defensive)
+  BEGIN
+    v_vid := p_venue_id::integer;
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN
+    RAISE EXCEPTION 'INVALID_VENUE_ID'
+          USING HINT = 'p_venue_id must parse as integer';
+  END;
+
+  SELECT AVG(rating)::numeric(3,2), COUNT(*)
+    INTO v_avg, v_count
+    FROM public.venue_reviews
+   WHERE venue_id = v_vid;
+
+  -- Only update if there are reviews (preserve old trust_score for zero-review venues)
+  IF v_count > 0 THEN
+    UPDATE public.poker_venues
+       SET trust_score = v_avg
+     WHERE id = v_vid;
+  END IF;
+END;
+$function$;
+`;
 const tool = (name) => [process.env.PNM_POSTGRES_BIN, process.env.PG17_BINDIR, '/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin']
   .filter(Boolean).map((dir) => join(dir, name)).find(existsSync);
 
@@ -43,6 +76,7 @@ test('a held review tells the owner once and moves no score until a person publi
       insert into poker_venues(id,name) values (1,'Lodge'),(2,'Aria');
       insert into auth.users values ('00000000-0000-4000-8000-000000000001');
     `);
+    sql(INSTALLED);
     sql(migration('a_held_review_waits_for_a_person_and_moves_no_score'));
     sql(migration('players_say_whether_a_listing_is_right'));
     const score = () => { sql("select recalculate_venue_trust_score('1')"); return Number(sql('select trust_score from poker_venues where id=1')); };

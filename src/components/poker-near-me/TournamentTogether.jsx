@@ -7,7 +7,7 @@ import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 import { buildBankrollSessionHandoffUrl } from '../../lib/poker-near-me/tournamentIntelligence.mjs';
 import { rememberAlerts, suggestAlerts } from '../../lib/poker-near-me/alertPrompt.mjs';
 import { remindMeToo } from './TournamentValueBadges';
-import { friendsGoingLine, tournamentPagePath, tournamentShareText } from '../../lib/poker-near-me/tournamentPage.mjs';
+import { askAFriendHref, friendsGoingLine, tournamentPagePath, tournamentShareText } from '../../lib/poker-near-me/tournamentPage.mjs';
 
 const API = '/api/poker/tournament-going';
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -183,6 +183,30 @@ export function AlertPrompt() {
         <a href="/hub/poker-near-me/alerts">Set An Alert</a>
         <button type="button" onClick={() => { rememberAlerts(account, 'no'); setAccount(null); }}>No Thanks</button>
       </div>
+    </div>
+  );
+}
+
+/** Ask A Friend: opens their chat with the invitation written. The player sends it, or does not. */
+export function AskAFriend({ tournament }) {
+  const [friends, setFriends] = useState(null);
+  const [note, setNote] = useState('');
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => { setSignedIn(Boolean(getAuthUserId())); }, []);
+  if (!signedIn || !tournamentPagePath(tournament?.id)) return null;
+  const open = async () => {
+    setNote('Finding Your Friends');
+    try {
+      const answer = await request(`${API}?friends=1`);
+      setFriends(answer.friends || []);
+      setNote('');
+    } catch (error) { setNote(error.message); }
+  };
+  if (!friends) return <><button type="button" data-testid="ask-a-friend" onClick={open}>Ask A Friend</button>{note && <span role="status" className="pnm-tournament-note">{note}</span>}</>;
+  return (
+    <div className="pnm-ask" role="group" aria-label="Ask A Friend To Come">
+      <strong>{friends.length ? 'Who Do You Want To Ask?' : 'No Friends Added Yet'}</strong>
+      <div>{friends.length ? friends.map((friend) => <a key={friend.id} href={askAFriendHref(friend.id, tournament)}>{friend.name}</a>) : <a href="/hub/friends">Find Friends</a>}</div>
     </div>
   );
 }

@@ -1235,6 +1235,9 @@
       "{ key: `review-moderation-model:day:${user_id}`, max: REVIEW_MODERATION_DAILY_MAX, windowSeconds: 86400, }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: REVIEW_MODERATION_DAILY_MAX, windowSeconds: 86400, }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "{ key: `venue-review-vote:${review_id}:${authUser.id}`, max: 1, windowSeconds: 86400, }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 1, windowSeconds: 86400, }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/poker/room-confirmation.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening room pages by hand or answering once after a check-in; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; one read per room page"
+    },
     "pages/api/poker/scraper-health.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: dashboard every 30 s (worst 2 a minute)"
     },

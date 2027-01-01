@@ -51,3 +51,10 @@ export function friendsGoingLine(names) {
   const more = list.length - 2;
   return `${list[0]}, ${list[1]} And ${more} More ${more === 1 ? 'Friend' : 'Friends'} Are Going`;
 }
+
+/** A friend's chat with the invitation in the box (the messenger takes 200 characters). */
+export function askAFriendHref(friendId, tournament) {
+  const link = `https://smarter.poker${tournamentPagePath(tournament.id)}`;
+  const text = `Want To Play? ${tournamentShareText(tournament)}`.slice(0, 199 - link.length).trim();
+  return `/hub/messenger?recipientId=${encodeURIComponent(friendId)}&suggest=${encodeURIComponent(`${text} ${link}`)}`;
+}

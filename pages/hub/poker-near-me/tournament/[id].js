@@ -13,7 +13,7 @@ import PokerNearMeFamilyNav from '../../../../src/components/poker-near-me/Poker
 import { PokerNearMePanelShell } from '../../../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerIdentityMark from '../../../../src/components/poker-near-me/PokerIdentityMark';
 import { TournamentReminderButton } from '../../../../src/components/poker-near-me/TournamentValueBadges';
-import { GoingButton, ShareTournamentButton } from '../../../../src/components/poker-near-me/TournamentTogether';
+import { AskAFriend, GoingButton, ShareTournamentButton } from '../../../../src/components/poker-near-me/TournamentTogether';
 import { buildVenueNavigationLinks, describeLateRegWindow } from '../../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { buildBankrollSessionHandoffUrl } from '../../../../src/lib/poker-near-me/tournamentIntelligence.mjs';
 import { calendarLinkForMatch } from '../../../../src/lib/poker-near-me/alertWindow.mjs';
@@ -110,6 +110,7 @@ export default function TournamentPage({ tournament: t, unavailable }) {
             <div className="pnm-tournament-page__actions">
               <GoingButton tournament={t} timeZone={t.venue_timezone} />
               <TournamentReminderButton tournament={t} timeZone={t.venue_timezone} />
+              <AskAFriend tournament={t} />
               <ShareTournamentButton tournament={t} />
               {go && <a href={go.appleMaps} target="_blank" rel="noopener noreferrer">Directions</a>}
               {calendar && <a href={calendar}>Add To Calendar</a>}

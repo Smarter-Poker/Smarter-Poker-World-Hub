@@ -5,6 +5,7 @@
  *                                  to, and which accepted friends are.
  * GET  ?recent=1                   tournaments of the last week the player went to and has
  *                                  not yet said how it went.
+ * GET  ?friends=1                  the player's accepted friends, to ask one to come.
  * POST { tournament, going }       says so, or takes it back.
  * POST { tournament, only_me }     whether accepted friends may see it.
  * POST { tournament, answered }    How Did It Go was answered or dismissed.
@@ -52,8 +53,8 @@ export async function toAskAbout(db, userId, now = Date.now()) {
   const mine = await rowsOf(db.from('pnm_tournament_going').select('tournament_id').eq('user_id', userId).is('answered_at', null)
     .order('created_at', { ascending: false }).limit(60));
   if (!mine.length) return [];
-  // in-list: bounded at 60 by the limit above
   const events = await rowsOf(db.from('venue_daily_tournaments').select('id, venue_id, venue_name, tournament_name, buy_in, game_type, event_date, start_time, timezone')
+    // in-list: bounded at 60 by the limit above
     .in('id', mine.map((row) => row.tournament_id).slice(0, 60)));
   const ids = [...new Set(events.map((row) => row.venue_id).filter(Boolean))].slice(0, 60);
   const rooms = ids.length ? await rowsOf(db.from('poker_venues').select('id, name, slug, timezone').in('id', ids.slice(0, 60))) : [];
@@ -83,6 +84,21 @@ export async function visibleFriends(db, userId, candidates) {
   }
   const blocked = await blockedCounterparts(db, userId, [...friends]);
   return [...friends].filter((id) => !blocked.has(String(id))).slice(0, 100);
+}
+
+/** Who may be asked to come: accepted friends, neither side blocked, by name. */
+export async function friendsToAsk(db, userId) {
+  const [asked, accepted] = await Promise.all([
+    rowsOf(db.from('friendships').select('friend_id').eq('status', 'accepted').eq('user_id', userId).limit(100)),
+    rowsOf(db.from('friendships').select('user_id').eq('status', 'accepted').eq('friend_id', userId).limit(100)),
+  ]);
+  const ids = [...new Set([...asked.map((row) => row.friend_id), ...accepted.map((row) => row.user_id)])].filter((id) => id !== userId);
+  const blocked = await blockedCounterparts(db, userId, ids);
+  const open = ids.filter((id) => !blocked.has(String(id))).slice(0, 100);
+  if (!open.length) return [];
+  const profiles = await rowsOf(db.from('profiles').select('id, username, display_name').in('id', open.slice(0, 100)));
+  return profiles.map((row) => ({ id: row.id, name: row.display_name || row.username })).filter((row) => row.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export default async function handler(req, res) {
@@ -126,6 +142,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, tournament: id, going: body.going });
     }
 
+    if (req.query.friends === '1') return res.status(200).json({ success: true, friends: await friendsToAsk(db, user.id) });
     if (req.query.recent === '1') return res.status(200).json({ success: true, recent: await toAskAbout(db, user.id) });
     const ids = parseTournamentIds(req.query.tournaments);
     if (!ids) return res.status(400).json({ success: false, error: 'Invalid tournaments' });
