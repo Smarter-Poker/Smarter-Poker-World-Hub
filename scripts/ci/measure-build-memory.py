@@ -220,6 +220,7 @@ def main():
     code = proc.wait()
     state['done'] = True
     thread.join(timeout=5)
+    subprocess.run(['node', 'scripts/ci/measure-outputs.mjs'], check=False)
 
     max_rss_single_kb = None
     try:
