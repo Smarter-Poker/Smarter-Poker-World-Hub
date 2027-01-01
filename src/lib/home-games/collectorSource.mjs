@@ -133,7 +133,8 @@ async function readPublicSource(url, format, agent, robots = false) {
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
     if (response.statusCode !== 200 || !media[format].includes(type)
         || (response.headers['content-encoding'] || 'identity') !== 'identity') {
-      throw Error('Unexpected Source Response');
+      // A page that is gone says something. A page that will not answer a robot says nothing.
+      throw Object.assign(Error('Unexpected Source Response'), { gone: [404, 410].includes(response.statusCode) });
     }
     let size = 0;
     const chunks = [];

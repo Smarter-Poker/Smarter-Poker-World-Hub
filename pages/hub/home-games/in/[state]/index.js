@@ -25,7 +25,8 @@ import {
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import LookingForGame from '../../../../../src/components/home-games/LookingForGame';
-import ImportedHomeGames from '../../../../../src/components/home-games/ImportedHomeGames';
+import { OrganizerMark } from '../../../../../src/components/poker-near-me/NearestRooms';
+import ImportedHomeGames, { LeagueShell } from '../../../../../src/components/home-games/ImportedHomeGames';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import { isHomeGameStatePageIndexable } from '../../../../../src/lib/seo/homeGameIndexing.mjs';
@@ -36,6 +37,7 @@ import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
   homeGameDirectoryUnavailable,
+  publicGameLeagues,
   publicGameTowns,
 } from '../../../../../src/lib/home-games/geoDirectoryServer.mjs';
 
@@ -148,6 +150,18 @@ async function countVisibleGamesByState(supabase, codes) {
 
 export async function getServerSideProps({ params, req, res, query }) {
   const raw = params?.state;
+  // /hub/home-games/in/league lists every poker league with a page of its own.
+  if (raw === 'league') {
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');
+    try {
+      const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, serviceRoleKeyOrNull('page:hub/home-games/in/league'));
+      const { organizerLogo } = await import('../../../../../src/lib/home-games/foundGames.mjs');
+      return { props: { leagues: (await publicGameLeagues(db)).map((league) => ({ ...league, logo: organizerLogo(league.organizer) })) } };
+    } catch (error) {
+      console.warn('[home-games/in/league] fetch failed:', error?.message || error);
+      return homeGameDirectoryUnavailable(res, { leagues: [] });
+    }
+  }
   const code = stateSlugToCode(raw);
 
   // Unknown state slug -> real 404
@@ -448,7 +462,35 @@ function GameCard({ game, stateSlug }) {
 // stateCode is still supplied by getServerSideProps (canonical URL / analytics)
 // but is no longer read here — the sidebar now uses the pre-resolved
 // neighborStates list instead of filtering the full state map client-side.
-export default function HomeGamesByState({
+function LeaguesPage({ leagues, directoryUnavailable }) {
+  return (
+    <>
+      <SEOHead title="Poker Leagues: Free Bar Poker Near You" canonical="https://smarter.poker/hub/home-games/in/league" noindex={Boolean(directoryUnavailable)}
+        description={`${leagues.length} Bar Poker Leagues With Every Night, Phone Number And Town We List.`} />
+      <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />
+      <LeagueShell>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Poker Leagues</h1>
+          <p className="mb-8 mt-3 text-base text-[#94A3B8]">{directoryUnavailable ? 'The Leagues Could Not Be Loaded. Please Try Again Shortly.' : 'Poker In Bars, Run By A League. Open One To See Every Night.'}</p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {leagues.map((league) => (
+              <li key={league.slug}>
+                <Link href={`/hub/home-games/in/league/${league.slug}`} prefetch={false} className="flex min-h-[72px] items-center gap-3 rounded-xl border border-[#1E293B] bg-[#132240] p-4 text-white [overflow-wrap:anywhere]">
+                  <OrganizerMark cell={league.logo} size={48} />
+                  <span><strong className="block">{league.organizer}</strong><span className="text-sm text-[#AFC6DF]">{league.count} Nights In {league.states.join(', ')}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+      </LeagueShell>
+    </>
+  );
+}
+
+export default function HomeGamesByState({ leagues, ...state }) {
+  return leagues ? <LeaguesPage leagues={leagues} directoryUnavailable={state.directoryUnavailable} /> : <StatePage {...state} />;
+}
+
+function StatePage({
   stateName,
   stateSlug,
   games,

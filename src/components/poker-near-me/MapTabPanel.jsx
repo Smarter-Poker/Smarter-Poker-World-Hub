@@ -5,6 +5,7 @@ import React from 'react';
 import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { playingToday, scheduleRows } from '../../lib/poker-near-me/lobbyGames.mjs';
+import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import dynamic from 'next/dynamic';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
@@ -79,12 +80,32 @@ export default function MapTabPanel({
             .catch(() => { if (here) setTodayRooms('failed'); });
         return () => { here = false; };
     }, [wantsToday]);
+    // Public poker nights with a street address: the fifty closest to the player. A private
+    // host has no address, so none can ever be a pin.
+    const [nights, setNights] = React.useState([]);
+    const from = coarsePoint(userLocation);
+    const near = from ? new URLSearchParams({ lat: String(from.lat), lng: String(from.lng), radius: String(Math.min(500, Math.max(1, Number(filters.radius) || 50))), bars: '1', limit: '50' }).toString() : '';
+    React.useEffect(() => {
+        setNights([]);
+        if (!near) return undefined;
+        const controller = new AbortController();
+        fetch('/api/public/home-games/imported?' + near, { signal: controller.signal })
+            .then((answer) => (answer.ok ? answer.json() : null))
+            .then((body) => setNights((body?.listings || []).filter((row) => row.contact?.address && Number.isFinite(row.contact.lat)).map((row) => ({
+                id: 'night-' + row.id, name: [row.title, row.when].filter(Boolean).join(', '), city: row.city, state: row.state, venue_type: 'bar_game',
+                latitude: row.contact.lat, longitude: row.contact.lng, address: row.contact.address, phone: row.contact.phone,
+                detailUrl: '/hub/home-games/imported/' + row.id,
+            }))))
+            .catch(() => { /* The rooms stand without them. */ });
+        return () => controller.abort();
+    }, [near]);
     // Apply map-specific filter chips:
     // Tours are MTTs — they survive cash-game chip filter, but NOT cash/stakes-only map chips.
     // PERF: memoized — an unmemoized chain handed VenueMap a fresh array identity on every
     // render, which tore down and rebuilt every marker (and slammed shut any open popup).
     const filteredVenues = React.useMemo(() => {
         let list = Array.isArray(allVenuesForMap) ? allVenuesForMap : [];
+        if (nights.length) list = [...list, ...nights];
         if (boundsFilter) {
             list = list.filter((v) => {
                 const lat = Number(v?.latitude ?? v?.lat);
@@ -118,7 +139,7 @@ export default function MapTabPanel({
         }
         if (mapFilters.is24Hours) {
             // Charity rooms and home games never run 24/7 (mirrors NEVER_24_7_TYPES in pnm-utils)
-            list = list.filter(v => !isTour(v) && !['charity', 'home_game'].includes(v.venue_type) && isOpen24Hours(v));
+            list = list.filter(v => !isTour(v) && !['charity', 'home_game', 'bar_game'].includes(v.venue_type) && isOpen24Hours(v));
         }
         if (mapFilters.plo) {
             list = list.filter(v => !isTour(v) && spreadsPlo(v));
@@ -138,7 +159,7 @@ export default function MapTabPanel({
             list = list.filter(v => !isTour(v) && Number(v.live_data?.tables_running) > 0);
         }
         return list;
-    }, [allVenuesForMap, mapFilters, boundsFilter, todayRooms]);
+    }, [allVenuesForMap, nights, mapFilters, boundsFilter, todayRooms]);
 
     // (Sidebar filters are now applied upstream in poker-near-me.js to keep feeds in sync)
 
