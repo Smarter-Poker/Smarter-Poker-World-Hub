@@ -150,7 +150,7 @@ export default function PokerWinrateCalculatorPage({
 
   const introText =
     'Poker Winrate Is Standardized In Big Blinds Won Per 100 Hands (BB/100) Online And Big Blinds Won Per Hour (BB/Hr) In Live Card Rooms. Enter Your Net Profit, Stake Size, Total Hours, And Table Pace Below To Convert Between $/Hour, BB/Hour, And BB/100 While Computing Your 95% Statistical Confidence Interval.';
-  // Green and red only for a real gain or loss; the values arrive as
+  // Success ink and red only for a real gain or loss; the values arrive as
   // formatted strings ("-1,234.50"), so the sign is read from the text.
   const signInk = (value) => {
     const n = Number(String(value).replace(/,/g, ''));

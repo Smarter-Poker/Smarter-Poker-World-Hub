@@ -197,7 +197,7 @@ export default function EsHerramientasPokerPage() {
             <Link href={`/hub/training${SRC_TAG}`} style={{ border: '1px solid rgba(148,184,224,0.36)', color: '#38bdf8', padding: '10px 18px', fontWeight: 600, textDecoration: 'none' }}>
               107 Juegos De Entrenamiento GTO
             </Link>
-            <Link href={`/es/poker-academy${SRC_TAG}`} style={{ border: '1px solid rgba(34,197,94,0.45)', color: '#22C55E', padding: '10px 18px', fontWeight: 600, textDecoration: 'none' }}>
+            <Link href={`/es/poker-academy${SRC_TAG}`} style={{ border: '1px solid rgba(56,189,248,0.45)', color: '#38BDF8', padding: '10px 18px', fontWeight: 600, textDecoration: 'none' }}>
               Academia De Poker En Espanol
             </Link>
           </div>

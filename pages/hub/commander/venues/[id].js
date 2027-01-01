@@ -562,7 +562,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
               data-testid="venue-active-yield-banner"
               className="cmd-panel p-4 border border-[#2563EB]"
               style={{
-                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.25), rgba(16, 185, 129, 0.16))',
+                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.25), rgba(158, 227, 255, 0.16))',
               }}
             >
               <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -584,7 +584,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   {activeYield.comp_multiplier > 1 && (
                     <span
                       data-testid="venue-yield-comp-multiplier-pill"
-                      className="px-2.5 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981] text-[#10B981] text-xs font-extrabold"
+                      className="px-2.5 py-1 rounded-full bg-[#9EE3FF]/20 border border-[#9EE3FF] text-[#9EE3FF] text-xs font-extrabold"
                     >
                       {`${activeYield.comp_multiplier}x Comps`}
                     </span>
@@ -659,7 +659,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   {timeActionBusy === 'comp' ? (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Gift className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
+                    <Gift className="w-4 h-4 text-[#9EE3FF]" aria-hidden="true" />
                   )}
                   <span>Apply Comp Balance</span>
                 </button>
@@ -671,7 +671,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   data-testid="prepaid-time-action-banner"
                   className={`rounded-xl p-2.5 text-xs font-bold flex items-center gap-2 border ${
                     timeActionBanner.kind === 'success'
-                      ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                      ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/50 text-[#9EE3FF]'
                       : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
                   }`}
                 >
@@ -735,7 +735,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                           </p>
                         </div>
                         {isLive ? (
-                          <span className="text-xs font-semibold text-[#10B981] border border-[#10B981] rounded px-2 py-1">LIVE</span>
+                          <span className="text-xs font-semibold text-[#9EE3FF] border border-[#9EE3FF] rounded px-2 py-1">LIVE</span>
                         ) : (
                           <span className="text-xs text-[#9FB3C8]">
                             {t.scheduled_start ? new Date(t.scheduled_start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}
@@ -896,7 +896,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                         <p className="text-sm text-[#9FB3C8]">{promo.frequency || promo.prize_description || ''}</p>
                       </div>
                       {hasPrize && (
-                        <span className="text-lg font-bold text-[#10B981]">
+                        <span className="text-lg font-bold text-[#9EE3FF]">
                           ${prizeNum.toLocaleString('en-US')}
                         </span>
                       )}
@@ -932,7 +932,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                         {game.waitlist_count > 0 && (
                           <span className="text-[#3B82F6]">{game.waitlist_count} Waiting</span>
                         )}
-                        <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#10B981]' : 'text-[#5AA9FF]'}`}>
+                        <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#F4F8FF]' : 'text-[#5AA9FF]'}`}>
                           {game.status === 'running' ? 'Running' : 'Starting'}
                         </span>
                       </div>

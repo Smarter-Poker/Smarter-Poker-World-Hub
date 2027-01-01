@@ -109,7 +109,7 @@ export default async function handler(req) {
                             left: 0,
                             right: 0,
                             height: 8,
-                            background: 'linear-gradient(90deg, #4fc1b3 0%, #60a5fa 100%)',
+                            background: 'linear-gradient(90deg, #62b6e4 0%, #60a5fa 100%)',
                         }}
                     />
 
@@ -139,7 +139,7 @@ export default async function handler(req) {
                                 style={{
                                     display: 'flex',
                                     marginLeft: 14,
-                                    background: '#4fc1b3',
+                                    background: '#62b6e4',
                                     color: '#05070a',
                                     padding: '5px 12px',
                                     borderRadius: 6,
@@ -156,8 +156,8 @@ export default async function handler(req) {
                             style={{
                                 display: 'flex',
                                 background: '#05070a',
-                                border: '1px solid #4fc1b3',
-                                color: '#4fc1b3',
+                                border: '1px solid #62b6e4',
+                                color: '#62b6e4',
                                 padding: '7px 16px',
                                 borderRadius: 999,
                                 fontSize: 14,
@@ -247,7 +247,7 @@ export default async function handler(req) {
                                 justifyContent: 'space-between',
                                 width: 228,
                                 background: '#05070a',
-                                border: '2px solid #4fc1b3',
+                                border: '2px solid #62b6e4',
                                 borderRadius: 14,
                                 padding: '20px 20px',
                                 flexShrink: 0,
@@ -265,7 +265,7 @@ export default async function handler(req) {
                                         fontSize: 12,
                                         fontWeight: 800,
                                         letterSpacing: 1.6,
-                                        color: '#4fc1b3',
+                                        color: '#62b6e4',
                                         marginBottom: 6,
                                     }}
                                 >
@@ -308,7 +308,7 @@ export default async function handler(req) {
                                         display: 'flex',
                                         fontSize: 12,
                                         fontWeight: 800,
-                                        color: '#4fc1b3',
+                                        color: '#62b6e4',
                                         letterSpacing: 1.2,
                                         marginBottom: 4,
                                     }}
@@ -345,7 +345,7 @@ export default async function handler(req) {
                                 alignItems: 'center',
                                 fontSize: 16,
                                 fontWeight: 700,
-                                color: '#4fc1b3',
+                                color: '#62b6e4',
                             }}
                         >
                             Read Two-Page Flipbook, GTO Solver Labs & Cardroom Print Editions

@@ -423,7 +423,7 @@ export default function GlossaryPage() {
               ))}
             </div>
             <div data-training-board-texture-explorer="true" style={{ display: 'grid', gap: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#6ee7b7' }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f4f8ff' }}>
                 Side-By-Side Board-Texture Comparison Explorer
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
@@ -447,7 +447,7 @@ export default function GlossaryPage() {
                       ))}
                     </select>
                     <div style={{ fontSize: 12, color: '#86daff', fontWeight: 700 }}>Range Edge: {profile.rangeEdge}</div>
-                    <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>C-Bet Profile: {profile.cbetProfile}</div>
+                    <div style={{ fontSize: 12, color: '#f4f8ff', fontWeight: 700 }}>C-Bet Profile: {profile.cbetProfile}</div>
                     <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>{profile.keyConcept}</p>
                     <Link href={`/hub/training/drills/${profile.recommendedGameId}`} className="sd-button" style={{ justifySelf: 'start', marginTop: 4 }}>
                       {profile.recommendedGameLabel}

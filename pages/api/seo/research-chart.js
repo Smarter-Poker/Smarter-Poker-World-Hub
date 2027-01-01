@@ -144,7 +144,7 @@ export function buildResearchChartSvg(report) {
   const startY = 128;
   const rowGap = 44;
 
-  const barColors = ['#38bdf8', '#10b981', '#f59e0b', '#60a5fa', '#34d399', '#a78bfa'];
+  const barColors = ['#38bdf8', '#f4f8ff', '#f59e0b', '#60a5fa', '#bdd0e2', '#a78bfa'];
 
   const barsSvg = parsedRows
     .map((item, idx) => {
@@ -207,8 +207,8 @@ export function buildResearchChartSvg(report) {
 
   <!-- Header Bar -->
   <text x="28" y="34" fill="#86daff" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="800" letter-spacing="1.1">SMARTER.POKER RESEARCH CHART • PUBLISHED ${escapeXml(pubDate)} • UPDATED ${escapeXml(modDate)}</text>
-  <rect x="644" y="16" width="208" height="24" rx="12" fill="#06281e" stroke="#10b981" stroke-width="1"/>
-  <text x="748" y="32" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono, monospace, sans-serif" font-size="10.5" font-weight="700">DOI: ${escapeXml(doiText)}</text>
+  <rect x="644" y="16" width="208" height="24" rx="12" fill="#112236" stroke="#38bdf8" stroke-width="1"/>
+  <text x="748" y="32" text-anchor="middle" fill="#5cc8fb" font-family="JetBrains Mono, monospace, sans-serif" font-size="10.5" font-weight="700">DOI: ${escapeXml(doiText)}</text>
 
   <text x="28" y="62" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18.5" font-weight="800">${escapeXml(truncateText(target.title, 76))}</text>
   <text x="28" y="84" fill="#38bdf8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Plotted Column: ${escapeXml(truncateText(primaryHeader, 44))} • Units: ${escapeXml(primaryUnit)}</text>
@@ -221,7 +221,7 @@ export function buildResearchChartSvg(report) {
   <!-- Methodology & Uncertainty Callout -->
   <rect x="28" y="394" width="824" height="44" rx="5" fill="#0b1324" stroke="#1e293b" stroke-width="1"/>
   <text x="40" y="411" fill="#cbd5e1" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11"><tspan fill="#38bdf8" font-weight="700">Methodology: </tspan>${escapeXml(methodologyLine)}</text>
-  <text x="40" y="429" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="10.5"><tspan fill="#10b981" font-weight="700">Uncertainty &amp; Range: </tspan>${escapeXml(uncertaintyNote)}</text>
+  <text x="40" y="429" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="10.5"><tspan fill="#38bdf8" font-weight="700">Uncertainty &amp; Range: </tspan>${escapeXml(uncertaintyNote)}</text>
 
   <!-- Attribution Footer -->
   <text x="28" y="460" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11">Dataset Source: Smarter.Poker Research (${escapeXml(canonicalUrl)}) • Download CSV/JSON At /api/datasets/catalog</text>

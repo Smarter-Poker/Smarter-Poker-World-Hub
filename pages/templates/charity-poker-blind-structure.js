@@ -411,7 +411,7 @@ export default function CharityPokerBlindStructureTemplatePage() {
         <section aria-label="60-Player Charity Revenue Benchmark" style={S.metricsGrid}>
           <div style={S.metricCard}>
             <div style={S.metricLabel}>Projected Net Charity Raise</div>
-            <div style={{ ...S.metricVal, color: '#34d399' }}>
+            <div style={{ ...S.metricVal, color: '#5cc8fb' }}>
               {`$${BENCHMARK_PLAN.netCharityRaise.toLocaleString()}`}
             </div>
             <div style={S.metricSub}>55% Entries + 7 Table Sponsors</div>
@@ -535,7 +535,7 @@ export default function CharityPokerBlindStructureTemplatePage() {
                   <strong>7 Table Sponsors At $250 (100% To Charity):</strong>{' '}
                   {`$${BENCHMARK_PLAN.sponsorDollars.toLocaleString()}`}
                 </li>
-                <li style={{ color: '#34d399', fontWeight: 800 }}>
+                <li style={{ color: '#5cc8fb', fontWeight: 800 }}>
                   <strong>Total Net Raised For Cause:</strong>{' '}
                   {`$${BENCHMARK_PLAN.netCharityRaise.toLocaleString()}`}
                 </li>
@@ -650,16 +650,16 @@ const S = {
   },
   hero: {
     background: '#0b192e',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
     borderRadius: 12,
     padding: '28px 26px',
     marginBottom: 22,
   },
   badge: {
     display: 'inline-block',
-    background: 'rgba(16, 185, 129, 0.16)',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
-    color: '#6ee7b7',
+    background: 'rgba(56, 189, 248, 0.16)',
+    border: '1px solid rgba(56, 189, 248, 0.45)',
+    color: '#a5dcfb',
     fontSize: 11,
     fontWeight: 800,
     textTransform: 'uppercase',
@@ -696,8 +696,8 @@ const S = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    background: '#10b981',
-    border: '1px solid #34d399',
+    background: '#38bdf8',
+    border: '1px solid #5cc8fb',
     color: '#060d1a',
     fontWeight: 900,
     fontSize: 14,
@@ -867,9 +867,9 @@ const S = {
     width: 32,
     height: 32,
     borderRadius: 999,
-    background: 'rgba(16, 185, 129, 0.2)',
-    border: '1px solid #34d399',
-    color: '#6ee7b7',
+    background: 'rgba(56, 189, 248, 0.2)',
+    border: '1px solid #5cc8fb',
+    color: '#a5dcfb',
     fontWeight: 800,
     fontSize: 14,
     display: 'flex',
@@ -878,7 +878,7 @@ const S = {
   },
   bottomCta: {
     background: 'linear-gradient(180deg, #0c2638 0%, #09182c 100%)',
-    border: '1px solid #34d399',
+    border: '1px solid #5cc8fb',
     borderRadius: 12,
     padding: '28px 24px',
     textAlign: 'center',

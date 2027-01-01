@@ -169,7 +169,7 @@ function unsubscribeHtml(message, verifiedToken = '') {
 <div style="max-width:520px;margin:0 auto;padding:64px 24px;text-align:center">
 <h1 style="font-size:22px;margin:0 0 12px">Smarter.Poker News</h1>
 <p style="font-size:16px;line-height:1.5;margin:0 0 28px;color:#9fb3c8">${message}</p>
-<a href="/hub/news" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:700">Back To The News Hub</a>
+<a href="/hub/news" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#62b6e4;color:#05070a;text-decoration:none;font-weight:700">Back To The News Hub</a>
 ${prefsLink}
 </div>
 </body>
@@ -187,9 +187,9 @@ function keepConfirmationHtml(title, message) {
 </head>
 <body style="margin:0;background:#05070a;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
 <div style="max-width:520px;margin:0 auto;padding:64px 24px;text-align:center">
-<h1 style="font-size:22px;margin:0 0 12px;color:#4fc1b3">${title}</h1>
+<h1 style="font-size:22px;margin:0 0 12px;color:#62b6e4">${title}</h1>
 <p style="font-size:16px;line-height:1.5;margin:0 0 28px;color:#9fb3c8">${message}</p>
-<a href="/hub/wire" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:700">Read The Weekly Wire</a>
+<a href="/hub/wire" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#62b6e4;color:#05070a;text-decoration:none;font-weight:700">Read The Weekly Wire</a>
 </div>
 </body>
 </html>`;

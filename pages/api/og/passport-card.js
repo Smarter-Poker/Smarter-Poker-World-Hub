@@ -131,7 +131,7 @@ export default function handler(req) {
                 border: '1px solid rgba(56, 189, 248, 0.35)',
               }}
             >
-              <div style={{ display: 'flex', fontSize: 64, fontWeight: 800, color: '#34d399' }}>{states}</div>
+              <div style={{ display: 'flex', fontSize: 64, fontWeight: 800, color: '#5cc8fb' }}>{states}</div>
               <div style={{ display: 'flex', fontSize: 24, fontWeight: 600, color: '#cbd5e1', marginTop: 4 }}>
                 {states === 1 ? 'State Played' : 'States Played'}
               </div>

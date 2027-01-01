@@ -447,7 +447,7 @@ export default async function handler(req) {
     const model = buildPodiumCardModel(searchParams, dbHydration);
 
     if (model.isVipPass) {
-      const badgeColor = model.isVerified ? '#10b981' : '#38bdf8';
+      const badgeColor = model.isVerified ? '#f4f8ff' : '#38bdf8';
       let qrSvgEl = null;
       try {
         const matrix = buildQrMatrix(model.scanTargetUrl);
@@ -524,7 +524,7 @@ export default async function handler(req) {
             left: 0,
             width: '100%',
             height: 8,
-            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
+            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #0284c7 100%)',
           }),
           box(
             {
@@ -609,8 +609,8 @@ export default async function handler(req) {
                   {
                     padding: '10px 18px',
                     background: '#060d1a',
-                    border: '2px solid #10b981',
-                    color: '#10b981',
+                    border: '2px solid #38bdf8',
+                    color: '#38bdf8',
                     fontSize: 24,
                     fontWeight: 900,
                     marginRight: 16,
@@ -681,9 +681,9 @@ export default async function handler(req) {
     }
 
     if (model.isPlayerRank) {
-      const accentColor = model.inPlayoffPosition ? '#10b981' : '#38bdf8';
+      const accentColor = model.inPlayoffPosition ? '#f4f8ff' : '#38bdf8';
       const accentBg = model.inPlayoffPosition
-        ? 'rgba(16,185,129,0.16)'
+        ? 'rgba(244,248,255,0.16)'
         : 'rgba(56,189,248,0.16)';
 
       return new ImageResponse(
@@ -706,7 +706,7 @@ export default async function handler(req) {
             left: 0,
             width: '100%',
             height: 8,
-            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
+            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #0284c7 100%)',
             display: 'flex',
           }),
           box(
@@ -795,7 +795,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 24,
                   fontWeight: 800,
-                  color: '#10b981',
+                  color: '#38bdf8',
                   marginTop: 14,
                   letterSpacing: 1.2,
                 },
@@ -883,7 +883,7 @@ export default async function handler(req) {
           left: 0,
           width: '100%',
           height: 10,
-          background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 52%, #34d399 100%)',
+          background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 52%, #0284c7 100%)',
           display: 'flex',
         }),
         box(
@@ -910,9 +910,9 @@ export default async function handler(req) {
                 display: 'flex',
                 padding: '10px 20px',
                 borderRadius: 0,
-                background: 'rgba(16,185,129,0.16)',
-                border: '2px solid #10b981',
-                color: '#10b981',
+                background: 'rgba(56,189,248,0.16)',
+                border: '2px solid #38bdf8',
+                color: '#38bdf8',
                 fontSize: 20,
                 fontWeight: 800,
                 letterSpacing: 1.5,
@@ -960,7 +960,7 @@ export default async function handler(req) {
               width: '100%',
               padding: '44px 48px',
               background: 'linear-gradient(135deg, #0f2642 0%, #0b1a2e 100%)',
-              border: '3px solid #10b981',
+              border: '3px solid #38bdf8',
               borderRadius: 0,
               marginBottom: 28,
             },
@@ -976,7 +976,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 22,
                   fontWeight: 900,
-                  color: '#10b981',
+                  color: '#38bdf8',
                   letterSpacing: 2,
                   textTransform: 'uppercase',
                 },
@@ -986,9 +986,9 @@ export default async function handler(req) {
                 {
                   display: 'flex',
                   padding: '6px 16px',
-                  background: 'rgba(16,185,129,0.16)',
-                  border: '1px solid #10b981',
-                  color: '#10b981',
+                  background: 'rgba(56,189,248,0.16)',
+                  border: '1px solid #38bdf8',
+                  color: '#38bdf8',
                   fontSize: 18,
                   fontWeight: 800,
                 },

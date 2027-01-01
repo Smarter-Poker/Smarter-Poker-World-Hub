@@ -341,7 +341,7 @@ export default function FormatMigrationGuidePage() {
               ))}
             </ul>
             <div style={styles.ruleBox}>
-              <strong style={{ color: '#34d399' }}>Causal Migration Rule:</strong>{' '}
+              <strong style={{ color: '#5cc8fb' }}>Causal Migration Rule:</strong>{' '}
               {activePlaybook.ifThenBecause}
             </div>
             <div style={{ marginTop: 14 }}>
@@ -492,15 +492,15 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: { fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 800, color: '#f2f7ff', lineHeight: 1.2, margin: '0 0 14px 0' },
   lead: { fontSize: 16, lineHeight: 1.68, color: '#bdd0e2', margin: '0 0 20px 0' },
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none', display: 'inline-block' },
-  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#10b981', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none', display: 'inline-block' },
+  crossBtnEmerald: { padding: '9px 15px', borderRadius: 0, background: '#38bdf8', color: '#071321', fontWeight: 700, fontSize: 13, textDecoration: 'none', display: 'inline-block' },
   crossBtnOutline: { padding: '9px 15px', borderRadius: 0, background: '#0d1f33', color: '#38bdf8', border: '1px solid #2b4663', fontWeight: 700, fontSize: 13, textDecoration: 'none', display: 'inline-block' },
   sectionPlate: { background: '#0a1a2b', border: '1px solid #2b4663', borderRadius: 0, padding: '24px 22px', marginBottom: 26 },
   h2: { fontSize: 21, fontWeight: 800, color: '#f2f7ff', margin: '0 0 16px 0' },
@@ -512,7 +512,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 800, color: '#f2f7ff' },
   td: { padding: '11px 12px', color: '#bdd0e2' },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700 },
-  tdEmerald: { padding: '11px 12px', color: '#34d399', fontWeight: 700 },
+  tdEmerald: { padding: '11px 12px', color: '#5cc8fb', fontWeight: 700 },
   filterPills: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
   pill: { padding: '7px 14px', borderRadius: 0, border: '1px solid #2b4663', background: '#0d1f33', color: '#bdd0e2', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   pillActive: { padding: '7px 14px', borderRadius: 0, border: '1px solid #38bdf8', background: '#38bdf8', color: '#071321', fontSize: 13, fontWeight: 800, cursor: 'pointer' },
@@ -520,7 +520,7 @@ const styles = {
   shockStrip: { fontSize: 13, color: '#f2f7ff', marginBottom: 10 },
   bulletList: { margin: '0 0 14px 0', paddingLeft: 18, display: 'grid', gap: 10 },
   bulletItem: { fontSize: 14, lineHeight: 1.62, color: '#bdd0e2' },
-  ruleBox: { background: '#071321', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: 0, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.58, color: '#d1fae5' },
+  ruleBox: { background: '#071321', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.58, color: '#e0f2fe' },
   cardGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 },
   card: { background: '#0d1f33', border: '1px solid #2b4663', borderRadius: 0, padding: 18 },
   smallLink: { fontSize: 13, fontWeight: 700, color: '#38bdf8', textDecoration: 'none' },

@@ -52,7 +52,7 @@ export default async function handler(req) {
     const offerBadge = rawOffer === 'ticket35'
         ? { label: 'NIGHTLY $35,000 GTD - FREE TICKET INCLUDED', color: '#38bdf8', border: 'rgba(56,189,248,0.75)', bg: 'rgba(56,189,248,0.14)' }
         : rawOffer === 'chips25'
-            ? { label: '25 FREE BANKROLL BUILDER CHIPS', color: '#34d399', border: 'rgba(52,211,153,0.75)', bg: 'rgba(16,185,129,0.14)' }
+            ? { label: '25 FREE BANKROLL BUILDER CHIPS', color: '#f4f8ff', border: 'rgba(244,248,255,0.75)', bg: 'rgba(214,217,224,0.14)' }
             : null;
     const lines = inviteFigureLines(invite?.club);
     const logoSize = (lines.length > 2 || offerBadge) ? 120 : 180;

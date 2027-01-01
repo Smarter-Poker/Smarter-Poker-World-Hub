@@ -171,7 +171,7 @@ function SessionCard({
             {isSyncedToBankroll ? (
               <span
                 data-testid={`synced-to-bankroll-badge-${session.id}`}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8]"
               >
                 <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{translate('history_synced_bankroll', 'Synced To Bankroll')}</span>
@@ -636,7 +636,7 @@ export function SignedReceiptsWalletSection({ defaultVenueId = null, venues = []
             data-testid="receipt-verify-result"
             className={`rounded-xl p-3 border text-xs font-bold flex items-start gap-2 ${
               verifyResult.authentic
-                ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#38BDF8]'
                 : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
             }`}
           >

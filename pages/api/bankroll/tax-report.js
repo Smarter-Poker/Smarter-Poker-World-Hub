@@ -247,7 +247,7 @@ async function generateTaxPDF(report, generatedDay) {
             ]),
         theme: 'grid',
         styles: { fontSize: 10 },
-        headStyles: { fillColor: [50, 150, 50] },
+        headStyles: { fillColor: [5, 135, 197] },
     });
 
     yPos = doc.lastAutoTable.finalY + 15;

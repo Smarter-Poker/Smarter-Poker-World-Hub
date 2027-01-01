@@ -340,7 +340,7 @@ export default function PokerMentalGamePage() {
                   <strong style={{ color: '#38bdf8' }}>Table Symptom:</strong> {t.symptom}
                 </p>
                 <p style={styles.tiltLine}>
-                  <strong style={{ color: '#34d399' }}>Proven Antidote:</strong> {t.antidote}
+                  <strong style={{ color: '#5cc8fb' }}>Proven Antidote:</strong> {t.antidote}
                 </p>
               </article>
             ))}
@@ -483,9 +483,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(26px, 3.6vw, 36px)',
@@ -513,7 +513,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#071321',
     fontWeight: 700,
     fontSize: 13,
@@ -552,9 +552,9 @@ const styles = {
     fontWeight: 800,
     padding: '5px 11px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.16)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
+    background: 'rgba(56, 189, 248, 0.16)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.4)',
   },
   statusCaution: {
     fontSize: 11.5,
@@ -574,8 +574,8 @@ const styles = {
     cursor: 'pointer',
   },
   checkCardActive: {
-    background: 'rgba(16, 185, 129, 0.08)',
-    border: '1px solid rgba(16, 185, 129, 0.45)',
+    background: 'rgba(56, 189, 248, 0.08)',
+    border: '1px solid rgba(56, 189, 248, 0.45)',
     borderRadius: 0,
     padding: '14px 16px',
     cursor: 'pointer',
@@ -586,7 +586,7 @@ const styles = {
     fontWeight: 800,
     padding: '3px 8px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#071321',
   },
   checkBoxOff: {
@@ -631,7 +631,7 @@ const styles = {
     display: 'inline-block',
     fontSize: 11,
     fontWeight: 800,
-    color: '#34d399',
+    color: '#5cc8fb',
     letterSpacing: '0.05em',
     marginBottom: 6,
   },

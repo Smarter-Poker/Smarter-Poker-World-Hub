@@ -214,7 +214,7 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                         <Link href="/hub/trivia/daily" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', border: '1px solid rgba(148,184,224,0.36)', color: '#38bdf8', padding: '10px 18px', borderRadius: 8, fontWeight: 600, textDecoration: 'none' }}>
                             Jogar Desafio Diario Gratis
                         </Link>
-                        <Link href="/hub/trivia/embeds" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', border: '1px solid rgba(74,222,128,0.45)', color: '#4ade80', padding: '10px 18px', borderRadius: 8, fontWeight: 600, textDecoration: 'none' }}>
+                        <Link href="/hub/trivia/embeds" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', border: '1px solid rgba(91,157,255,0.45)', color: '#5b9dff', padding: '10px 18px', borderRadius: 8, fontWeight: 600, textDecoration: 'none' }}>
                             Incorporar Quiz Ou Overlay OBS
                         </Link>
                     </div>
@@ -247,7 +247,7 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                             Mini-Quiz Interativo De Estrategia (3 Perguntas)
                         </h2>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                            <span role="status" aria-live="polite" style={{ fontSize: 13, fontWeight: 700, color: '#4ade80' }}>
+                            <span role="status" aria-live="polite" style={{ fontSize: 13, fontWeight: 700, color: '#5b9dff' }}>
                                 {`Acertos: ${correctCount} / ${PT_MINI_QUIZ.length} (${answeredCount} Respondidas)`}
                             </span>
                             {answeredCount > 0 ? (
@@ -308,12 +308,12 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                                                         color: '#f8fafc',
                                                         cursor: answered ? 'default' : 'pointer',
                                                         background: showRight
-                                                            ? 'rgba(74, 222, 128, 0.18)'
+                                                            ? 'rgba(91, 157, 255, 0.18)'
                                                             : showWrong
                                                                 ? 'rgba(239, 68, 68, 0.18)'
                                                                 : '#0a1a2b',
                                                         border: showRight
-                                                            ? '1px solid #4ade80'
+                                                            ? '1px solid #5b9dff'
                                                             : showWrong
                                                                 ? '1px solid #ef4444'
                                                                 : '1px solid rgba(148,184,224,0.32)',
@@ -335,13 +335,13 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                                                 padding: '8px 12px',
                                                 borderRadius: 8,
                                                 background: '#0a1a2b',
-                                                border: `1px solid ${isCorrect ? '#4ade80' : '#ef4444'}`,
+                                                border: `1px solid ${isCorrect ? '#5b9dff' : '#ef4444'}`,
                                                 fontSize: 13.5,
                                                 color: '#cbd5e1',
                                                 lineHeight: 1.5,
                                             }}
                                         >
-                                            <strong style={{ color: isCorrect ? '#4ade80' : '#ef4444', marginRight: 6 }}>
+                                            <strong style={{ color: isCorrect ? '#5b9dff' : '#ef4444', marginRight: 6 }}>
                                                 {isCorrect ? 'Correto:' : 'Incorreto:'}
                                             </strong>
                                             {item.explanation}

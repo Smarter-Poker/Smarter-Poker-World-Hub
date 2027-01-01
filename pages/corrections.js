@@ -142,7 +142,7 @@ const styles = {
   },
   badgeRow: { display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14, alignItems: 'center' },
   cyanBadge: { fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', padding: '4px 10px', background: 'rgba(56, 189, 248, 0.14)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' },
-  emeraldBadge: { fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', padding: '4px 10px', background: 'rgba(16, 185, 129, 0.14)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)' },
+  emeraldBadge: { fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', padding: '4px 10px', background: 'rgba(56, 189, 248, 0.14)', color: '#5cc8fb', border: '1px solid rgba(56, 189, 248, 0.35)' },
   toolChip: { fontSize: 12, fontWeight: 700, padding: '4px 10px', color: '#04131d', background: 'linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%)', textDecoration: 'none', boxShadow: '0 0 10px rgba(56, 189, 248, 0.35)' },
   h1: { fontSize: 'clamp(25px, 3.5vw, 35px)', fontWeight: 800, color: '#f8fafc', lineHeight: 1.2, margin: '0 0 14px 0' },
   h2: { fontSize: 20, fontWeight: 800, color: '#f8fafc', lineHeight: 1.3, margin: '0 0 14px 0' },

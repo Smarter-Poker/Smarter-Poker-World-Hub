@@ -619,7 +619,7 @@ export default function StudyGroupRoom() {
               </button>
             </form>
             {spotPinNotice && (
-              <span role="status" className={st.small} style={{ color: '#22C55E' }}>{spotPinNotice}</span>
+              <span role="status" className={st.small} style={{ color: '#F4F8FF' }}>{spotPinNotice}</span>
             )}
             {pinnedSpot && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 6, background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.35)' }}>
@@ -687,7 +687,7 @@ export default function StudyGroupRoom() {
                 </button>
               </form>
               {homeworkNotice && (
-                <p role="status" className={st.small} style={{ color: '#22C55E', marginTop: 8 }}>
+                <p role="status" className={st.small} style={{ color: '#F4F8FF', marginTop: 8 }}>
                   {homeworkNotice}
                 </p>
               )}
@@ -750,7 +750,7 @@ export default function StudyGroupRoom() {
                           aria-valuemax={100}
                           style={{ height: 8, borderRadius: 6, background: 'rgba(30, 41, 59, 0.9)', overflow: 'hidden' }}
                         >
-                          <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#22C55E' : '#00D4FF' }} />
+                          <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#F4F8FF' : '#00D4FF' }} />
                         </div>
                       </article>
                     );
@@ -858,7 +858,7 @@ export default function StudyGroupRoom() {
                 Export Weekly Coach Report (CSV)
               </button>
               {assignNotice && (
-                <span role="status" className={st.small} style={{ color: '#6ee7b7' }}>
+                <span role="status" className={st.small} style={{ color: '#a5dcfb' }}>
                   {assignNotice}
                 </span>
               )}
@@ -916,8 +916,8 @@ export default function StudyGroupRoom() {
                           style={{
                             padding: '2px 8px',
                             borderRadius: 4,
-                            background: ms.completed ? 'rgba(34, 197, 94, 0.2)' : 'rgba(30, 41, 59, 0.85)',
-                            color: ms.completed ? '#6ee7b7' : '#94a3b8',
+                            background: ms.completed ? 'rgba(244, 248, 255, 0.2)' : 'rgba(30, 41, 59, 0.85)',
+                            color: ms.completed ? '#a5dcfb' : '#94a3b8',
                             border: '1px solid rgba(148, 163, 184, 0.22)',
                           }}
                         >

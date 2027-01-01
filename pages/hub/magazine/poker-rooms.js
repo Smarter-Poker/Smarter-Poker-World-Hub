@@ -324,7 +324,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                     <div style={{ marginBottom: '18px', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
                         <Link
                             href="/hub/magazine"
-                            style={{ color: '#4fc1b3', fontSize: '13.5px', fontWeight: 800, textDecoration: 'none' }}
+                            style={{ color: '#62b6e4', fontSize: '13.5px', fontWeight: 800, textDecoration: 'none' }}
                         >
                             &larr; Back To Magazine Newsstand
                         </Link>
@@ -354,7 +354,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                 <span
                                     style={{
                                         display: 'inline-block',
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         fontSize: '11px',
                                         fontWeight: 900,
@@ -413,8 +413,8 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         justifyContent: 'center',
                                         minHeight: '44px',
                                         background: '#05070a',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
+                                        border: '1px solid #62b6e4',
+                                        color: '#62b6e4',
                                         borderRadius: 0,
                                         padding: '10px 18px',
                                         fontSize: '13.5px',
@@ -500,7 +500,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                 style={{
                                     background: '#0b1520',
                                     border: '1px solid #1b2c3d',
-                                    borderTop: `3px solid ${idx % 2 === 0 ? '#4fc1b3' : '#60a5fa'}`,
+                                    borderTop: `3px solid ${idx % 2 === 0 ? '#f4f8ff' : '#60a5fa'}`,
                                     borderRadius: 0,
                                     padding: '22px',
                                 }}
@@ -511,7 +511,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         fontWeight: 900,
                                         letterSpacing: '1.4px',
                                         textTransform: 'uppercase',
-                                        color: idx % 2 === 0 ? '#4fc1b3' : '#60a5fa',
+                                        color: idx % 2 === 0 ? '#f4f8ff' : '#60a5fa',
                                         marginBottom: '6px',
                                     }}
                                 >
@@ -528,7 +528,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         <Link
                                             href={card.ctaHref}
                                             style={{
-                                                color: '#4fc1b3',
+                                                color: '#62b6e4',
                                                 fontSize: '13px',
                                                 fontWeight: 800,
                                                 textDecoration: 'none',
@@ -556,7 +556,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                 <div
                                     style={{
                                         display: 'inline-block',
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         fontSize: '11.5px',
                                         fontWeight: 900,
@@ -576,10 +576,10 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                     {`Our Distribution Desk Received Your Request For ${submittedRecord.requestedCopies} Monthly Print Copies In ${submittedRecord.city}, ${submittedRecord.state}. Once Verified, Your Room Will Ship On The First Of Each Month.`}
                                 </p>
                                 {submittedRecord.matchedVenueSlug && (
-                                    <p style={{ margin: '0 auto 18px auto', fontSize: '13.5px', fontWeight: 700, color: '#4fc1b3' }}>
+                                    <p style={{ margin: '0 auto 18px auto', fontSize: '13.5px', fontWeight: 700, color: '#62b6e4' }}>
                                         <Link
                                             href={`/hub/venues/${encodeURIComponent(submittedRecord.matchedVenueSlug)}`}
-                                            style={{ color: '#4fc1b3', textDecoration: 'underline' }}
+                                            style={{ color: '#62b6e4', textDecoration: 'underline' }}
                                         >
                                             Linked To Your Verified Poker Near Me Venue Profile -&gt;
                                         </Link>
@@ -593,7 +593,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                             alignItems: 'center',
                                             justifyContent: 'center',
                                             minHeight: '44px',
-                                            background: '#4fc1b3',
+                                            background: '#62b6e4',
                                             color: '#05070a',
                                             borderRadius: 0,
                                             padding: '11px 22px',
@@ -876,7 +876,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         type="submit"
                                         disabled={submitting}
                                         style={{
-                                            background: '#4fc1b3',
+                                            background: '#62b6e4',
                                             color: '#05070a',
                                             border: 'none',
                                             borderRadius: 0,

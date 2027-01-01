@@ -114,7 +114,7 @@ export default function PremiumTableDemo() {
                 <button
                     onClick={() => logAction('Flop')}
                     style={{
-                        background: '#1e4d2e',
+                        background: '#1d4567',
                         border: 'none',
                         borderRadius: 6,
                         padding: '8px 12px',

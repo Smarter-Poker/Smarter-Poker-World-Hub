@@ -714,7 +714,7 @@ export default function GroupQuizPage() {
                                                                     style={{
                                                                         padding: '10px 12px',
                                                                         borderRadius: '8px',
-                                                                        border: item.wasCorrect ? '1px solid #4ade80' : '1px solid #ff5b6e',
+                                                                        border: item.wasCorrect ? '1px solid #5b9dff' : '1px solid #ff5b6e',
                                                                         background: '#040d18',
                                                                         display: 'flex',
                                                                         flexDirection: 'column',
@@ -730,7 +730,7 @@ export default function GroupQuizPage() {
                                                                     <p style={{ margin: 0, color: '#f2f7ff', fontWeight: 700, fontSize: '14px' }}>
                                                                         <TriviaCardText text={item.question} formatText={toTitleCase} cardStyle="mini" />
                                                                     </p>
-                                                                    <p style={{ margin: 0, color: '#4ade80', fontSize: '13px', fontWeight: 700 }}>
+                                                                    <p style={{ margin: 0, color: '#5b9dff', fontSize: '13px', fontWeight: 700 }}>
                                                                         {`Correct Answer: ${item.options?.[item.correctIndex] || ''}`}
                                                                     </p>
                                                                     {item.explanation ? (

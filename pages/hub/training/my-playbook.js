@@ -22,9 +22,11 @@ import st from '../../../src/styles/training/study-tools.module.css';
 // TRAIN-WIRE-EMPTY-3b - adoption: shared empty-state primitive
 
 // Tag swatches are fills that label a play, never text colours. Earlier
-// entries keep whatever colour they were saved with.
-const TAG_COLORS = ['#86daff', '#1981ec', '#5ee08a', '#ff7a86', '#bdd0e2', '#2ec8d8'];
-const TAG_COLOR_NAMES = { '#86daff': 'Ice', '#1981ec': 'Cobalt', '#5ee08a': 'Green', '#ff7a86': 'Red', '#bdd0e2': 'Silver', '#2ec8d8': 'Cyan' };
+// entries keep whatever colour they were saved with, except that a play
+// tagged before 2027 with the retired success colour is drawn white.
+const RETIRED_TAG = '#5ee08a';
+const TAG_COLORS = ['#86daff', '#1981ec', '#f4f8ff', '#ff7a86', '#bdd0e2', '#2ec8d8'];
+const TAG_COLOR_NAMES = { '#86daff': 'Ice', '#1981ec': 'Cobalt', '#f4f8ff': 'White', '#ff7a86': 'Red', '#bdd0e2': 'Silver', '#2ec8d8': 'Cyan' };
 
 
 async function syncPlaybook(plays) {
@@ -320,7 +322,7 @@ export default function MyPlaybookPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i, 8) * 0.05 }}
                   className={`sd-panel ${st.panel} ${st.playCard}`}
-                  style={{ '--play-tag': p.color }}
+                  style={{ '--play-tag': p.color === RETIRED_TAG ? '#f4f8ff' : p.color }}
                 >
                   <div className={st.playHead}>
                     <span className={st.playDot} aria-hidden />

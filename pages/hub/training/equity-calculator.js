@@ -1088,8 +1088,8 @@ export default function EquityCalculatorPage() {
               onClick={copyShareableSpotLink}
               style={{
                 borderRadius: 6,
-                borderColor: shareCopied ? '#22C55E' : '#00D4FF',
-                color: shareCopied ? '#22C55E' : '#00D4FF',
+                borderColor: shareCopied ? '#F4F8FF' : '#00D4FF',
+                color: shareCopied ? '#F4F8FF' : '#00D4FF',
                 fontWeight: 700,
               }}
             >
@@ -1301,7 +1301,7 @@ export default function EquityCalculatorPage() {
               </div>
               <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
                 <span className={at.metricLabel}>Per-Player MDF</span>
-                <strong className={at.metricValue} style={{ color: '#22C55E' }}>
+                <strong className={at.metricValue} style={{ color: '#F4F8FF' }}>
                   {multiwayMdf.perPlayerMdfPct.toFixed(1)}%
                 </strong>
               </div>
@@ -1432,7 +1432,7 @@ export default function EquityCalculatorPage() {
                       fontWeight: 700,
                       color:
                         ploTaxonomy.tier === 'Premium' || ploTaxonomy.tier === 'Strong'
-                          ? '#22C55E'
+                          ? '#F4F8FF'
                           : ploTaxonomy.tier === 'Trash'
                             ? '#EF4444'
                             : '#38BDF8',
@@ -1459,19 +1459,19 @@ export default function EquityCalculatorPage() {
                   </div>
                   <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
                     <span className={at.metricLabel}>Exact Wrap Outs</span>
-                    <strong style={{ fontSize: 14, color: ploTaxonomy.wrapOuts >= 8 ? '#22C55E' : '#38BDF8' }}>
+                    <strong style={{ fontSize: 14, color: ploTaxonomy.wrapOuts >= 8 ? '#F4F8FF' : '#38BDF8' }}>
                       {countLabel(ploTaxonomy.wrapOuts, 'Out')}
                     </strong>
                   </div>
                   <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
                     <span className={at.metricLabel}>Nut Flush Blocker</span>
-                    <strong style={{ fontSize: 13, color: ploTaxonomy.hasNutFlushBlocker ? '#22C55E' : '#94A3B8' }}>
+                    <strong style={{ fontSize: 13, color: ploTaxonomy.hasNutFlushBlocker ? '#F4F8FF' : '#94A3B8' }}>
                       {ploTaxonomy.hasNutFlushBlocker ? 'Yes' : 'No'}
                     </strong>
                   </div>
                   <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
                     <span className={at.metricLabel}>PLO8 Low Eligibility</span>
-                    <strong style={{ fontSize: 13, color: ploTaxonomy.lowEligible ? '#22C55E' : '#94A3B8' }}>
+                    <strong style={{ fontSize: 13, color: ploTaxonomy.lowEligible ? '#F4F8FF' : '#94A3B8' }}>
                       {ploTaxonomy.lowEligible ? 'Eligible' : 'Not Eligible'}
                     </strong>
                   </div>

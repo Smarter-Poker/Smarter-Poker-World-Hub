@@ -27,7 +27,7 @@ import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/reso
 const C = {
   bg: '#050810', card: 'rgba(15,23,42,.65)', border: 'rgba(148,163,184,.12)',
   text: '#e2e8f0', textSec: '#94a3b8', textMuted: '#475569',
-  teal: '#0d9488', tealDim: 'rgba(13,148,136,.15)', tealBorder: 'rgba(13,148,136,.35)',
+  teal: '#0284c7', tealDim: 'rgba(2,132,199,.15)', tealBorder: 'rgba(2,132,199,.35)',
   cyan: '#06b6d4', violet: '#8b5cf6',
 };
 
@@ -169,7 +169,7 @@ export default function PublicProfilePage() {
                       {g.profile_photo_url ? (
                         <img src={g.profile_photo_url} alt="" loading="lazy" style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />
                       ) : (
-                        <div style={{ width: 48, height: 48, borderRadius: 12, background: 'linear-gradient(135deg,#0d9488,#06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>🏠</div>
+                        <div style={{ width: 48, height: 48, borderRadius: 12, background: 'linear-gradient(135deg,#0284c7,#06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>🏠</div>
                       )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 15, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>

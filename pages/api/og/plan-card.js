@@ -57,13 +57,13 @@ export default function handler(req) {
             flexDirection: 'column',
             justifyContent: 'space-between',
             padding: isMobileLock ? '120px 64px 96px' : '54px 64px',
-            background: 'linear-gradient(135deg, #070d19 0%, #0f172a 58%, #064e3b 100%)',
+            background: 'linear-gradient(135deg, #070d19 0%, #0f172a 58%, #0c4a6e 100%)',
             color: '#f8fafc',
             fontFamily: 'system-ui, -apple-system, sans-serif',
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#34d399', letterSpacing: '0.08em' }}>
+            <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#5cc8fb', letterSpacing: '0.08em' }}>
               SMARTER.POKER TONIGHT&apos;S PLAN
             </div>
             <div
@@ -115,7 +115,7 @@ export default function handler(req) {
                     padding: '16px 26px',
                     borderRadius: 14,
                     background: 'rgba(15, 23, 42, 0.88)',
-                    border: '2px solid rgba(52, 211, 153, 0.45)',
+                    border: '2px solid rgba(92, 200, 251, 0.45)',
                     fontSize: 26,
                     fontWeight: 700,
                     color: '#ffffff',
@@ -131,7 +131,7 @@ export default function handler(req) {
             <div style={{ display: 'flex', fontSize: 22, color: '#cbd5e1' }}>
               Live Schedules, Late-Reg Windows &amp; Cash Tables
             </div>
-            <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#34d399', flexShrink: 0 }}>
+            <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#5cc8fb', flexShrink: 0 }}>
               Smarter.Poker Near Me
             </div>
           </div>

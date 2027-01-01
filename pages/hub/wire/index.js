@@ -350,7 +350,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                         >
                             <span
                                 style={{
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     fontSize: '12px',
                                     fontWeight: 800,
                                     letterSpacing: '2.8px',
@@ -367,7 +367,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                         alignItems: 'center',
                                         gap: '6px',
                                         color: '#05070a',
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         borderRadius: 0,
                                         padding: '4px 13px',
                                         fontSize: '12.5px',
@@ -405,13 +405,13 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                         textDecoration: 'none',
                                     }}
                                 >
-                                    <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
+                                    <span aria-hidden="true" style={{ color: '#62b6e4' }}>&#9679;</span>
                                     RSS Feed
                                 </a>
                                 <a
                                     href="/hub/club-arena/"
                                     style={{
-                                        color: '#4fc1b3',
+                                        color: '#62b6e4',
                                         fontSize: '13px',
                                         fontWeight: 700,
                                         textDecoration: 'none',
@@ -448,7 +448,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                             style={{
                                 background: '#101a24',
                                 border: '1px solid #1b2c3d',
-                                borderLeft: '4px solid #4fc1b3',
+                                borderLeft: '4px solid #62b6e4',
                                 borderRadius: 0,
                                 padding: '24px 24px',
                                 marginBottom: '28px',
@@ -466,7 +466,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                             >
                                 <span
                                     style={{
-                                        color: '#4fc1b3',
+                                        color: '#62b6e4',
                                         fontSize: '11.5px',
                                         fontWeight: 800,
                                         letterSpacing: '1.8px',
@@ -479,7 +479,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                     href={`/hub/wire/${livePreview.editionNumber}`}
                                     style={{
                                         display: 'inline-block',
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         textDecoration: 'none',
                                         fontSize: '13px',
@@ -528,7 +528,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                         )}
                                         {livePreview.leadStory?.title && (
                                             <div>
-                                                <strong style={{ color: '#4fc1b3' }}>Top Poker Story:</strong> {livePreview.leadStory.title} ({livePreview.leadStory.sourceName})
+                                                <strong style={{ color: '#62b6e4' }}>Top Poker Story:</strong> {livePreview.leadStory.title} ({livePreview.leadStory.sourceName})
                                             </div>
                                         )}
                                         {livePreview.toolTitle && (
@@ -631,7 +631,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                     type="button"
                                     onClick={() => setSearchQuery('')}
                                     style={{
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         border: 'none',
                                         color: '#05070a',
                                         borderRadius: 0,
@@ -697,7 +697,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                             >
                                                 <span
                                                     style={{
-                                                        color: '#4fc1b3',
+                                                        color: '#62b6e4',
                                                         fontSize: '12px',
                                                         fontWeight: 800,
                                                         letterSpacing: '1.5px',
@@ -739,7 +739,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                         }}
                     >
                         <div>
-                            <div style={{ color: '#4fc1b3', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
+                            <div style={{ color: '#62b6e4', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
                                 Train &amp; Play Free On Smarter.Poker
                             </div>
                             <div style={{ color: '#ffffff', fontSize: '18px', fontWeight: 800, marginTop: '4px' }}>
@@ -767,7 +767,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                 href="/hub/club-arena/"
                                 style={{
                                     display: 'inline-block',
-                                    background: '#4fc1b3',
+                                    background: '#62b6e4',
                                     color: '#05070a',
                                     textDecoration: 'none',
                                     fontWeight: 800,

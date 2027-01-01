@@ -65,7 +65,7 @@ export const BADGE_PRESETS = {
   'award-texas': {
     label: 'Texas Card Room Benchmark',
     value: 'Smarter.Poker Directory',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
   'award-vegas': {
     label: 'Las Vegas Room Benchmark',
@@ -85,7 +85,7 @@ export const BADGE_PRESETS = {
   'award-cpa': {
     label: 'Form W-2G Tax Ledger',
     value: 'Smarter.Poker Bankroll Tool',
-    accent: '#10b981',
+    accent: '#f4f8ff',
   },
   'award-dealer': {
     label: 'Dealer Toke & Shift Tool',
@@ -102,7 +102,7 @@ export const BADGE_PRESETS = {
 const PRESETS = BADGE_PRESETS;
 
 const THEME_ACCENTS = {
-  emerald: '#10b981',
+  emerald: '#f4f8ff',
   blue: '#3b82f6',
   sky: '#38bdf8',
   gold: '#86daff',
@@ -500,7 +500,7 @@ export function renderOgCardSvg({
     <linearGradient id="cyanBar" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#86daff"/>
       <stop offset="50%" stop-color="#00d4ff"/>
-      <stop offset="100%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#f4f8ff"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="#0a0f18"/>

@@ -28,7 +28,7 @@ const ORB_METADATA = {
     title: 'GTO Training',
     description: 'Master Game Theory Optimal Play with AI-powered Drills and Scenarios',
     emoji: '',
-    color: '#00ff66',
+    color: '#9edfff',
     features: [
       'GTO Drills',
       'Hand Analysis',

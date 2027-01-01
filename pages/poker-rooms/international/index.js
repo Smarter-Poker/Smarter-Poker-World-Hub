@@ -261,7 +261,7 @@ export default function InternationalPokerGuidesIndexPage() {
                       <strong style={{ color: '#38bdf8' }}>Rake Cap:</strong> {g.rakeCap}
                     </div>
                     <div style={{ marginTop: 4 }}>
-                      <strong style={{ color: '#34d399' }}>Major Series:</strong> {g.flagshipSeries}
+                      <strong style={{ color: '#5cc8fb' }}>Major Series:</strong> {g.flagshipSeries}
                     </div>
                   </div>
                 </div>
@@ -372,9 +372,9 @@ const styles = {
     letterSpacing: '0.06em',
     padding: '4px 10px',
     borderRadius: 0,
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#34d399',
-    border: '1px solid rgba(16, 185, 129, 0.35)',
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#5cc8fb',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
   },
   h1: {
     fontSize: 'clamp(26px, 3.6vw, 36px)',
@@ -402,7 +402,7 @@ const styles = {
   crossBtnEmerald: {
     padding: '9px 15px',
     borderRadius: 0,
-    background: '#10b981',
+    background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
     fontSize: 13,
@@ -433,7 +433,7 @@ const styles = {
   tdTitle: { padding: '11px 12px', fontWeight: 700 },
   td: { padding: '11px 12px', color: '#cbd5e1' },
   tdCyan: { padding: '11px 12px', color: '#38bdf8', fontWeight: 700 },
-  tdEmerald: { padding: '11px 12px', color: '#34d399', fontWeight: 700 },
+  tdEmerald: { padding: '11px 12px', color: '#5cc8fb', fontWeight: 700 },
   tableLink: { color: '#f8fafc', textDecoration: 'none' },
   filterBar: {
     display: 'flex',

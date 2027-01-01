@@ -3213,7 +3213,7 @@ export default function VirtualSandboxPage() {
           SPR {tableSpr != null && Number.isFinite(Number(tableSpr)) ? tableSpr : 'Not Available'}
         </span>
         {(anteBb > 0 || straddleBb > 0 || bombPotBb > 0) && (
-          <span style={{ color: '#4DE0A5', fontWeight: 700 }}>
+          <span style={{ color: '#6ECFFE', fontWeight: 700 }}>
             {[anteBb > 0 ? `Ante ${anteBb}` : null, straddleBb > 0 ? `Str ${straddleBb}` : null, bombPotBb > 0 ? `Bomb ${bombPotBb}` : null].filter(Boolean).join(' · ')}
           </span>
         )}

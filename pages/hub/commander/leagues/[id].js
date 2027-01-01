@@ -185,7 +185,7 @@ function BubbleWatchStrip({ bubbleWatch, t }) {
           <h3 className="text-sm font-semibold text-white">{t('Biggest Movers & Bubble Watch')}</h3>
         </div>
         {newlyClinched.length > 0 && (
-          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40 shrink-0">
+          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#5B9DFF]/20 text-[#5B9DFF] border border-[#5B9DFF]/40 shrink-0">
             {newlyClinched.length} Newly Clinched
           </span>
         )}
@@ -202,7 +202,7 @@ function BubbleWatchStrip({ bubbleWatch, t }) {
               >
                 <span className="truncate max-w-[140px]">{c.player_name}</span>
                 {c.rank_delta > 0 && (
-                  <span className="inline-flex items-center font-semibold text-[#4DC660]">
+                  <span className="inline-flex items-center font-semibold text-[#5B9DFF]">
                     <ArrowUp className="w-3 h-3" aria-hidden="true" />
                     {c.rank_delta}
                   </span>
@@ -479,7 +479,7 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [], la
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-white break-words min-w-0">{d.message}</p>
                 <span className={`px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${d.status === 'resolved'
-                  ? 'bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40'
+                  ? 'bg-[#5B9DFF]/20 text-[#5B9DFF] border border-[#5B9DFF]/40'
                   : d.status === 'dismissed'
                     ? 'bg-[#445E77]/20 text-[#9FB3C8] border border-[#445E77]'
                     : d.status === 'reviewing'
@@ -706,7 +706,7 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
                 </div>
               </div>
               {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
-              {savedMsg && !error && <p className="text-sm text-[#4DC660]" role="status">{savedMsg}</p>}
+              {savedMsg && !error && <p className="text-sm text-[#5B9DFF]" role="status">{savedMsg}</p>}
               <button
                 type="submit"
                 disabled={saving}
@@ -884,7 +884,7 @@ function TeamCaptainRosterRequestPanel({ leagueId, defaultTeamName = '', t }) {
             />
           </div>
           {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
-          {success && !error && <p className="text-sm text-[#4DC660]" role="status">{success}</p>}
+          {success && !error && <p className="text-sm text-[#5B9DFF]" role="status">{success}</p>}
           <button
             type="submit"
             disabled={sending || !teamName.trim() || !targetPlayer.trim()}
@@ -977,7 +977,7 @@ function MySeasonPanel({
             <h3 className="font-semibold text-white">{t('My Path To Clinch')}</h3>
           </div>
           <span className={`px-2 py-0.5 rounded text-xs font-semibold ${pathToClinch.status === 'clinched'
-            ? 'bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40'
+            ? 'bg-[#5B9DFF]/20 text-[#5B9DFF] border border-[#5B9DFF]/40'
             : pathToClinch.status === 'qualified'
               ? 'bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40'
               : 'bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50'
@@ -1215,7 +1215,7 @@ function RankDeltaBadge({ delta }) {
   if (delta === null || delta === undefined) return null;
   if (delta > 0) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#10B981]">
+      <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#F4F8FF]">
         <ArrowUp className="w-3 h-3" aria-hidden="true" />
         {delta}
       </span>
@@ -1239,7 +1239,7 @@ function RankDeltaBadge({ delta }) {
 function QualificationBadge({ qualified, clinched }) {
   if (clinched) {
     return (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40">
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#F4F8FF]/20 text-[#F4F8FF] border border-[#F4F8FF]/40">
         <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
         Clinched
       </span>
@@ -1332,7 +1332,7 @@ function StandingRow({ entry, rank, isCurrentUser, cfg, lang = 'en' }) {
         {champChips !== null && champChips > 0 ? (
           <p className="text-xs text-[#86DAFF]">{champChips.toLocaleString()} Chips</p>
         ) : earnings > 0 ? (
-          <p className="text-xs text-[#10B981]">{formatCurrency(earnings)}</p>
+          <p className="text-xs text-[#F4F8FF]">{formatCurrency(earnings)}</p>
         ) : null}
       </div>
     </div>
@@ -1388,7 +1388,7 @@ function EventCard({ event }) {
           )}
         </div>
         <span className={`px-2 py-1 rounded text-xs font-medium shrink-0 ${isLive
-          ? 'bg-[#10B981]/20 text-[#10B981]'
+          ? 'bg-[#F4F8FF]/20 text-[#F4F8FF]'
           : isPast
             ? 'bg-[#445E77]/20 text-[#9FB3C8]'
             : 'bg-[#22D3EE]/15 text-[#22D3EE]'
@@ -1878,7 +1878,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                 {totalEvents.toLocaleString()} {t('Events')}
               </span>
               {prize.primaryText && (
-                <span className="flex items-center gap-1 text-[#10B981] font-medium">
+                <span className="flex items-center gap-1 text-[#F4F8FF] font-medium">
                   <DollarSign className="w-4 h-4" aria-hidden="true" />
                   {prize.primaryText}
                   {prize.detailText ? ` / ${prize.detailText}` : ''}
@@ -1911,7 +1911,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
               {(cutLineStatusText || myProjectedChips !== null) && (
                 <div className="mt-3 pt-3 border-t border-[#445E77]/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                   {cutLineStatusText ? (
-                    <span className={myEntry.clinched ? 'text-[#10B981] font-semibold' : myEntry.qualified ? 'text-[#22D3EE] font-medium' : 'text-[#CBD5E1]'}>
+                    <span className={myEntry.clinched ? 'text-[#F4F8FF] font-semibold' : myEntry.qualified ? 'text-[#22D3EE] font-medium' : 'text-[#CBD5E1]'}>
                       {cutLineStatusText}
                     </span>
                   ) : <span />}
@@ -2108,7 +2108,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
             <p className="text-sm text-[#EF4444] text-center" role="alert">{joinError}</p>
           )}
           {joinSuccess && !joinError && (
-            <p className="flex items-center justify-center gap-1.5 text-sm text-[#10B981]" role="status">
+            <p className="flex items-center justify-center gap-1.5 text-sm text-[#F4F8FF]" role="status">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
               {joinSuccess}
             </p>
@@ -2442,7 +2442,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                               </p>
                             )}
                             {champ.prize > 0 && (
-                              <p className="text-xs text-[#10B981]">{formatCurrency(champ.prize)}</p>
+                              <p className="text-xs text-[#F4F8FF]">{formatCurrency(champ.prize)}</p>
                             )}
                           </div>
                         </div>
@@ -2604,7 +2604,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                           <span className="font-semibold text-white">
                             {tier.pct}%
                             {estPayout > 0 && (
-                              <span className="text-[#10B981] ml-1.5">({formatCurrency(estPayout)})</span>
+                              <span className="text-[#F4F8FF] ml-1.5">({formatCurrency(estPayout)})</span>
                             )}
                           </span>
                         </div>

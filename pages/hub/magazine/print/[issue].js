@@ -213,7 +213,7 @@ function RegistrationBullseye({ color = '#05070a', style = {} }) {
 }
 
 function VanguardColorBars({ style = {} }) {
-    const swatches = ['#05070a', '#0b1520', '#102131', '#2563eb', '#60a5fa', '#0d9488', '#4fc1b3', '#9fb3c8'];
+    const swatches = ['#05070a', '#0b1520', '#102131', '#2563eb', '#60a5fa', '#0284c7', '#62b6e4', '#9fb3c8'];
     return (
         <div
             aria-hidden="true"
@@ -415,7 +415,7 @@ function MagazinePreviewAccessNotice({ checking }) {
                     </p>
                 )}
                 {!checking && (
-                    <Link href="/hub/magazine" style={{ color: '#4fc1b3', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}>
+                    <Link href="/hub/magazine" style={{ color: '#62b6e4', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}>
                         &larr; All Issues
                     </Link>
                 )}
@@ -562,7 +562,7 @@ function MagazinePrintSheet({
                                 type="button"
                                 onClick={() => setImposition('reader')}
                                 style={{
-                                    background: !isBooklet ? '#4fc1b3' : '#05070a',
+                                    background: !isBooklet ? '#62b6e4' : '#05070a',
                                     color: !isBooklet ? '#05070a' : '#9fb3c8',
                                     border: 'none',
                                     padding: '8px 12px',
@@ -577,7 +577,7 @@ function MagazinePrintSheet({
                                 type="button"
                                 onClick={() => setImposition('booklet')}
                                 style={{
-                                    background: isBooklet ? '#4fc1b3' : '#05070a',
+                                    background: isBooklet ? '#62b6e4' : '#05070a',
                                     color: isBooklet ? '#05070a' : '#9fb3c8',
                                     border: 'none',
                                     borderLeft: '1px solid #1b2c3d',
@@ -613,8 +613,8 @@ function MagazinePrintSheet({
                             onClick={handlePdfDownloadClick}
                             style={{
                                 background: '#102131',
-                                border: '1px solid #4fc1b3',
-                                color: '#4fc1b3',
+                                border: '1px solid #62b6e4',
+                                color: '#62b6e4',
                                 borderRadius: '8px',
                                 padding: '8px 14px',
                                 fontSize: '12.5px',
@@ -631,7 +631,7 @@ function MagazinePrintSheet({
                                 if (typeof window !== 'undefined') window.print();
                             }}
                             style={{
-                                background: '#4fc1b3',
+                                background: '#62b6e4',
                                 color: '#05070a',
                                 border: 'none',
                                 borderRadius: '8px',
@@ -698,7 +698,7 @@ function MagazinePrintSheet({
                                               gap: '10px',
                                               fontSize: '11px',
                                               fontWeight: 800,
-                                              color: '#4fc1b3',
+                                              color: '#62b6e4',
                                               letterSpacing: '0.6px',
                                           }}
                                       >

@@ -312,7 +312,7 @@ function LeagueCard({ league, onView }) {
           </span>
         )}
         {championName && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/40">
             <Crown className="w-3 h-3" aria-hidden="true" />
             {league.status === 'completed' ? 'Champion' : 'Reigning Champion'}: {championName}
           </span>
@@ -333,7 +333,7 @@ function LeagueCard({ league, onView }) {
           {(Number(league.events_count) || 0).toLocaleString()} Events
         </span>
         {prize.primaryText && (
-          <span className="flex items-center gap-1 text-[#10B981] font-medium">
+          <span className="flex items-center gap-1 text-[#38BDF8] font-medium">
             <DollarSign className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{prize.primaryText}</span>
             {prize.detailText && (
@@ -378,7 +378,7 @@ function MyLeagueCard({ league, onView }) {
         <h3 className="font-semibold truncate">{safeText(league.name, 'League')}</h3>
         <div className="flex items-center gap-1.5 shrink-0">
           {league.clinched ? (
-            <span className="px-2 py-0.5 bg-[#10B981]/20 border border-[#10B981]/40 rounded text-xs font-medium text-[#10B981]">
+            <span className="px-2 py-0.5 bg-[#F4F8FF]/20 border border-[#F4F8FF]/40 rounded text-xs font-medium text-[#F4F8FF]">
               Clinched
             </span>
           ) : league.qualified ? (

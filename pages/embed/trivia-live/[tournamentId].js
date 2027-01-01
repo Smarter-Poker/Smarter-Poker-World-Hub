@@ -429,9 +429,9 @@ export default function EmbedTriviaLiveBroadcast() {
                                 style={{
                                     padding: '3px 9px',
                                     borderRadius: '999px',
-                                    border: `1px solid ${isLiveTone ? '#4ade80' : '#445e77'}`,
-                                    background: isLiveTone ? 'rgba(74, 222, 128, 0.16)' : '#0a1829',
-                                    color: isLiveTone ? '#4ade80' : '#86daff',
+                                    border: `1px solid ${isLiveTone ? '#5b9dff' : '#445e77'}`,
+                                    background: isLiveTone ? 'rgba(91, 157, 255, 0.16)' : '#0a1829',
+                                    color: isLiveTone ? '#5b9dff' : '#86daff',
                                     fontSize: '11.5px',
                                     fontWeight: 700,
                                 }}
@@ -458,7 +458,7 @@ export default function EmbedTriviaLiveBroadcast() {
                                 <span style={{ color: '#f2f7ff' }}>Field: {exactDiamonds(remainingCount)}</span>
                             ) : null}
                             {tournament && !hidePool ? (
-                                <span data-embed-prize-pool="true" style={{ color: '#4ade80' }}>
+                                <span data-embed-prize-pool="true" style={{ color: '#5b9dff' }}>
                                     Pool: {exactDiamonds(prizePool)}
                                 </span>
                             ) : null}
@@ -514,9 +514,9 @@ export default function EmbedTriviaLiveBroadcast() {
                                     style={{
                                         padding: '4px 10px',
                                         borderRadius: '999px',
-                                        border: `1px solid ${isLiveTone ? '#4ade80' : '#445e77'}`,
-                                        background: isLiveTone ? 'rgba(74, 222, 128, 0.16)' : '#0a1829',
-                                        color: isLiveTone ? '#4ade80' : '#86daff',
+                                        border: `1px solid ${isLiveTone ? '#5b9dff' : '#445e77'}`,
+                                        background: isLiveTone ? 'rgba(91, 157, 255, 0.16)' : '#0a1829',
+                                        color: isLiveTone ? '#5b9dff' : '#86daff',
                                         fontSize: '12px',
                                         fontWeight: 700,
                                     }}
@@ -592,7 +592,7 @@ export default function EmbedTriviaLiveBroadcast() {
                                     }}
                                 >
                                     <div style={{ fontSize: '11px', color: '#bdd0e2', fontWeight: 600 }}>Prize Pool</div>
-                                    <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#4ade80' }}>
+                                    <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#5b9dff' }}>
                                         {exactDiamonds(prizePool)}
                                     </div>
                                 </div>
@@ -632,8 +632,8 @@ export default function EmbedTriviaLiveBroadcast() {
                                     style={{
                                         padding: '12px 14px',
                                         borderRadius: '10px',
-                                        border: '1px solid #4ade80',
-                                        background: 'rgba(74, 222, 128, 0.12)',
+                                        border: '1px solid #5b9dff',
+                                        background: 'rgba(91, 157, 255, 0.12)',
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                         alignItems: 'center',
@@ -642,12 +642,12 @@ export default function EmbedTriviaLiveBroadcast() {
                                     }}
                                 >
                                     <div>
-                                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#4ade80' }}>Tournament Champion</div>
+                                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#5b9dff' }}>Tournament Champion</div>
                                         <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f2f7ff' }}>
                                             {participantLabel(champion)}
                                         </div>
                                     </div>
-                                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+                                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#5b9dff', fontVariantNumeric: 'tabular-nums' }}>
                                         {exactDiamonds(champion.payout || 0)} Diamonds
                                     </div>
                                 </div>
@@ -698,18 +698,18 @@ export default function EmbedTriviaLiveBroadcast() {
                                                     <span>{matchup.status === 'resolved' ? 'Final' : 'Live'}</span>
                                                 </div>
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.88rem' }}>
-                                                    <span style={{ fontWeight: homeWon ? 800 : 600, color: homeWon ? '#4ade80' : '#f2f7ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    <span style={{ fontWeight: homeWon ? 800 : 600, color: homeWon ? '#5b9dff' : '#f2f7ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                         {home?.seed ? `#${home.seed} ` : ''}{participantLabel(home, 'TBD')}
                                                     </span>
-                                                    <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: homeWon ? '#4ade80' : '#86daff' }}>
+                                                    <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: homeWon ? '#5b9dff' : '#86daff' }}>
                                                         {formatSeatScore(home)}
                                                     </span>
                                                 </div>
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.88rem' }}>
-                                                    <span style={{ fontWeight: awayWon ? 800 : 600, color: awayWon ? '#4ade80' : '#bdd0e2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    <span style={{ fontWeight: awayWon ? 800 : 600, color: awayWon ? '#5b9dff' : '#bdd0e2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                         {matchup.isBye ? 'Bye' : `${away?.seed ? `#${away.seed} ` : ''}${participantLabel(away, 'TBD')}`}
                                                     </span>
-                                                    <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: awayWon ? '#4ade80' : '#86daff' }}>
+                                                    <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: awayWon ? '#5b9dff' : '#86daff' }}>
                                                         {matchup.isBye ? 'Bye' : formatSeatScore(away)}
                                                     </span>
                                                 </div>

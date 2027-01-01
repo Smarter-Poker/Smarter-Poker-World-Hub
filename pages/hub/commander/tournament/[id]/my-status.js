@@ -294,7 +294,7 @@ export function TournamentSatisfactionPulseSection({ tournamentId, className = '
           <div
             role="status"
             data-testid="pulse-submitted-status"
-            className="rounded-xl p-3 bg-[#10B981]/15 border border-[#10B981]/50 text-xs font-bold text-[#10B981] flex items-center gap-2"
+            className="rounded-xl p-3 bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-xs font-bold text-[#38BDF8] flex items-center gap-2"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{tr('pulse_submitted_ok', 'Thank You For Rating This Tournament')}</span>
@@ -702,7 +702,7 @@ export default function MyTournamentStatus() {
                             <p className="text-xs text-[#BDD0E2]">
                                 {isLive ? (
                                     <span className="inline-flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#31A24C] animate-pulse" />
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#1D9BF0] animate-pulse" />
                                         Live
                                     </span>
                                 ) : t.status}
@@ -837,7 +837,7 @@ export default function MyTournamentStatus() {
                                     <p className="text-[9px] text-[#BDD0E2] uppercase">Table/Seat</p>
                                 </div>
                                 <div>
-                                    <TrendingUp className="w-5 h-5 text-[#31A24C] mx-auto mb-1" />
+                                    <TrendingUp className="w-5 h-5 text-[#1D9BF0] mx-auto mb-1" />
                                     <p className="text-lg font-bold text-white">
                                         {myEntry.finish_position ? `${myEntry.finish_position}` : isEliminated ? 'Out' : 'Active'}
                                     </p>
@@ -863,7 +863,7 @@ export default function MyTournamentStatus() {
                             <div className="mx-4 mt-3 bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-xl p-4 text-center">
                                 <p className="text-sm font-bold text-[#EF4444]">Eliminated, {myEntry.finish_position ? `Finished ${myEntry.finish_position}${myEntry.finish_position === 1 ? 'st' : myEntry.finish_position === 2 ? 'nd' : myEntry.finish_position === 3 ? 'rd' : 'th'}` : 'Better Luck Next Time'}</p>
                                 {myEntry.payout_amount > 0 && (
-                                    <p className="text-lg font-bold text-[#31A24C] mt-1">${myEntry.payout_amount.toLocaleString()}</p>
+                                    <p className="text-lg font-bold text-[#1D9BF0] mt-1">${myEntry.payout_amount.toLocaleString()}</p>
                                 )}
                             </div>
                         )}
@@ -888,7 +888,7 @@ export default function MyTournamentStatus() {
                                 <button
                                     onClick={handleUpdateChips}
                                     disabled={saving || !chipValue || saved}
-                                    className={`w-full mt-3 py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 ${saved ? 'bg-[#31A24C]/20 text-[#31A24C] border border-[#31A24C]/30' : 'bg-[#0C55C0] text-white active:bg-[#0A4AA8]'} disabled:opacity-50`}>
+                                    className={`w-full mt-3 py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 ${saved ? 'bg-[#1D9BF0]/20 text-[#1D9BF0] border border-[#1D9BF0]/30' : 'bg-[#0C55C0] text-white active:bg-[#0A4AA8]'} disabled:opacity-50`}>
                                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle2 className="w-4 h-4" /> : <Coins className="w-4 h-4" />}
                                     {saved ? 'Updated!' : saving ? 'Saving...' : 'Update Chips'}
                                 </button>
@@ -911,7 +911,7 @@ export default function MyTournamentStatus() {
                         {!isAlternate && (
                         <div className="mx-4 mt-3">
                             {storyShared ? (
-                                <div className="w-full py-3 bg-[#31A24C]/10 border border-[#31A24C]/30 rounded-xl text-sm text-[#31A24C] font-medium flex items-center justify-center gap-2">
+                                <div className="w-full py-3 bg-[#1D9BF0]/10 border border-[#1D9BF0]/30 rounded-xl text-sm text-[#1D9BF0] font-medium flex items-center justify-center gap-2">
                                     <CheckCircle2 className="w-4 h-4" /> Story Shared!
                                 </div>
                             ) : showStoryPreview ? (
@@ -969,7 +969,7 @@ export default function MyTournamentStatus() {
                     >
                         <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-2">
-                                <ShieldCheck className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
+                                <ShieldCheck className="w-5 h-5 text-[#38BDF8]" aria-hidden="true" />
                                 <h2 id="tournament-staking-splits-heading" className="text-sm font-bold text-[#F2F7FF]">
                                     Verified Tournament Staking Splits
                                 </h2>
@@ -978,7 +978,7 @@ export default function MyTournamentStatus() {
                                 <span className="px-2 py-0.5 rounded-full bg-[#0C55C0]/30 border border-[#86DAFF]/50 text-[#86DAFF]">
                                     {`Retained ${stakingSplits.player_retained_pct}%`}
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981]">
+                                <span className="px-2 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8]">
                                     {`Sold ${stakingSplits.total_sold_pct}%`}
                                 </span>
                             </div>
@@ -1000,7 +1000,7 @@ export default function MyTournamentStatus() {
                                     </div>
                                     <div className="text-right shrink-0">
                                         {sp.payout_amount != null && Number(sp.payout_amount) > 0 ? (
-                                            <p className="text-sm font-bold text-[#10B981] tabular-nums">
+                                            <p className="text-sm font-bold text-[#38BDF8] tabular-nums">
                                                 {`$${Number(sp.payout_amount).toLocaleString('en-US')}`}
                                             </p>
                                         ) : (

@@ -92,7 +92,7 @@ function renderHtmlPage({
   ctaLabel = 'Return To Smarter.Poker',
   confirmFormHtml = '',
 }) {
-  const accent = ok ? '#34d399' : '#f87171';
+  const accent = ok ? '#5cc8fb' : '#f87171';
   return `<!doctype html>
 <html lang="en">
 <head>

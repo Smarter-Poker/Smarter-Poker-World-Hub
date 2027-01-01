@@ -176,7 +176,7 @@ export default function ProfileEditPage() {
             </div>
           )}
           {success && (
-            <div className="p-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-sm">
+            <div className="p-3 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/30 text-[#38BDF8] text-sm">
               Profile Saved. Redirecting...
             </div>
           )}

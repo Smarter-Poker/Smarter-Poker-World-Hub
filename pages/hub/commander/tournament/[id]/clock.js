@@ -492,7 +492,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
           {/* Current Blinds */}
           {currentBlind && (
             <div className="mt-6 text-center">
-              <p className="text-3xl sm:text-5xl font-bold text-[#10B981]">
+              <p className="text-3xl sm:text-5xl font-bold text-[#38BDF8]">
                 {(currentBlind.smallBlind ?? 0).toLocaleString()} / {(currentBlind.bigBlind ?? 0).toLocaleString()}
                 {currentBlind.ante > 0 && ` / ${currentBlind.ante.toLocaleString()}`}
               </p>
@@ -649,7 +649,7 @@ function ChipsTab({ chips, t = (k) => k }) {
                 <td className="px-3 py-3 text-right">
                   {p.table_number != null ? `${p.table_number} / ${p.seat_number ?? '-'}` : '-'}
                 </td>
-                <td className="px-3 py-3 text-right font-bold text-[#10B981]">
+                <td className="px-3 py-3 text-right font-bold text-[#38BDF8]">
                   {(p.chips ?? 0).toLocaleString()}
                 </td>
               </tr>
@@ -676,7 +676,7 @@ function PayoutsTab({ payouts, fallbackPrizePool, t = (k) => k }) {
       {/* Prize Pool Headline */}
       <div className="text-center mb-6">
         <p className="text-xs text-[#9FB3C8] uppercase tracking-wide font-bold mb-1">{t('trn_clock_prize_pool')}</p>
-        <p className="text-4xl sm:text-5xl font-bold text-[#10B981]">
+        <p className="text-4xl sm:text-5xl font-bold text-[#38BDF8]">
           ${prizePool.toLocaleString()}
         </p>
         {guaranteed > 0 && (
@@ -723,7 +723,7 @@ function PayoutsTab({ payouts, fallbackPrizePool, t = (k) => k }) {
                       {p.percentage != null ? `${p.percentage}%` : '-'}
                     </td>
                   )}
-                  <td className="px-3 py-3 text-right font-bold text-[#10B981]">
+                  <td className="px-3 py-3 text-right font-bold text-[#38BDF8]">
                     ${num(p.amount).toLocaleString()}
                   </td>
                 </tr>

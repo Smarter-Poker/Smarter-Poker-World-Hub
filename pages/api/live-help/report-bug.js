@@ -216,7 +216,7 @@ export default async function handler(req, res) {
             const resend = new Resend(resendApiKey());
 
             const priorityColors = {
-                low: { bg: '#00ff88', text: 'black' },
+                low: { bg: '#74dfff', text: 'black' },
                 medium: { bg: '#ffa500', text: 'white' },
                 high: { bg: '#ff4444', text: 'white' },
             };

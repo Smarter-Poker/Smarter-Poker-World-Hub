@@ -31,7 +31,7 @@ function cleanAscii(raw, maxLen = 40) {
 function resolveGradeBadge(rawGrade) {
   const norm = cleanAscii(rawGrade, 20).toUpperCase();
   if (norm === 'PERFECT' || norm === 'OPTIMAL' || norm === 'BEST') {
-    return { label: 'PERFECT', color: '#22C55E', bg: 'rgba(34, 197, 94, 0.16)', blocks: [true, true, true] };
+    return { label: 'PERFECT', color: '#F4F8FF', bg: 'rgba(244, 248, 255, 0.16)', blocks: [true, true, true] };
   }
   if (norm === 'CLOSE' || norm === 'ACCEPTABLE' || norm === 'GOOD') {
     return { label: 'CLOSE', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.16)', blocks: [true, true, false] };
@@ -124,7 +124,7 @@ export default function handler(req, res) {
 
   <rect x="640" y="256" width="474" height="106" rx="8" fill="#0A0E17" stroke="#1E293B" stroke-width="2" />
   <text x="672" y="294" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="600" letter-spacing="1.5">DECISION STREET</text>
-  <text x="672" y="342" fill="#22C55E" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="36" font-weight="800">${safeStreet}</text>
+  <text x="672" y="342" fill="#F4F8FF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="36" font-weight="800">${safeStreet}</text>
 
   <rect x="86" y="384" width="1028" height="96" rx="8" fill="rgba(14, 165, 233, 0.1)" stroke="rgba(56, 189, 248, 0.35)" stroke-width="2" />
   <text x="118" y="424" fill="#38BDF8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="700">What Is Your GTO Line Here?</text>

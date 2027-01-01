@@ -307,9 +307,9 @@ export default function ShareHandPage({ initialQuery = {} }) {
         position: 'relative',
         borderRadius: 20,
         padding: '18px 20px 22px',
-        background: 'radial-gradient(ellipse at 50% 34%, #1b6b44 0%, #104b2e 58%, #072c1a 100%)',
+        background: 'radial-gradient(ellipse at 50% 34%, #1e608e 0%, #184266 58%, #0f253d 100%)',
         border: '1px solid rgba(204, 168, 78, 0.46)',
-        boxShadow: 'inset 0 0 0 5px rgba(7, 24, 15, 0.58), inset 0 10px 28px rgba(0, 0, 0, 0.48)',
+        boxShadow: 'inset 0 0 0 5px rgba(10, 21, 33, 0.58), inset 0 10px 28px rgba(0, 0, 0, 0.48)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -340,7 +340,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
         fontSize: 12,
         fontWeight: 800,
         letterSpacing: '0.16em',
-        color: 'rgba(220, 238, 232, 0.48)',
+        color: 'rgba(220, 236, 245, 0.48)',
         textTransform: 'uppercase',
         userSelect: 'none',
     };
@@ -487,7 +487,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
                             </div>
                             {boardCards.length > 0 && (
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                                    <div style={{ color: '#c4dbd0', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Board</div>
+                                    <div style={{ color: '#c2d9e4', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Board</div>
                                     <div style={{ display: 'flex', gap: 6 }} aria-label="Board">
                                         {boardCards.map((c, i) => (
                                             <PlayingCard key={i} card={c} variant="board" />
@@ -497,7 +497,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
                             )}
                             {heroCards.length > 0 ? (
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                                    <div style={{ color: '#c4dbd0', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Hole Cards</div>
+                                    <div style={{ color: '#c2d9e4', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Hole Cards</div>
                                     <div style={{ display: 'flex', gap: heroCards.length > 4 ? 6 : 8, flexWrap: 'wrap', justifyContent: 'center' }} aria-label="Hole Cards">
                                         {heroCards.map((c, i) => (
                                             <PlayingCard key={i} card={c} variant="hero" compact={heroCards.length > 4} />
@@ -507,7 +507,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
                             ) : (
                                 <div style={{ fontSize: 14, color: '#dce5ef', fontWeight: 600 }}>Hole Cards Hidden By The Player</div>
                             )}
-                            <div style={{ fontSize: 13, color: '#cfe0d8' }}>
+                            <div style={{ fontSize: 13, color: '#cedee7' }}>
                                 {reviewAnonymized ? 'Opponents: Anonymized Villain' : 'Opponent Names Are Not Included In This Link'}
                             </div>
                         </div>
@@ -536,7 +536,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
                             }}>
                                 {heroCards.length > 0 && (
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                                        <div style={{ color: '#c4dbd0', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Hole Cards</div>
+                                        <div style={{ color: '#c2d9e4', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Hole Cards</div>
                                         <div style={{ display: 'flex', gap: heroCards.length > 4 ? 6 : 8, flexWrap: 'wrap', justifyContent: 'center' }} aria-label="Hole Cards">
                                             {heroCards.map((c, i) => (
                                                 <PlayingCard key={i} card={c} variant="hero" compact={heroCards.length > 4} />
@@ -552,7 +552,7 @@ export default function ShareHandPage({ initialQuery = {} }) {
                                 )}
                                 {boardCards.length > 0 && (
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                                        <div data-testid="share-board-label" style={{ color: '#c4dbd0', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Board</div>
+                                        <div data-testid="share-board-label" style={{ color: '#c2d9e4', fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Board</div>
                                         <div style={{ display: 'flex', gap: 6 }} aria-label="Board">
                                             {boardCards.map((c, i) => (
                                                 <PlayingCard key={i} card={c} variant="board" />

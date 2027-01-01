@@ -107,7 +107,7 @@ function TableTentFaceCard({
                 height: compact ? '6in' : '7in',
                 background: '#05070a',
                 color: '#ffffff',
-                border: '2px solid #4fc1b3',
+                border: '2px solid #62b6e4',
                 borderRadius: '12px',
                 padding: compact ? '0.22in' : '0.28in',
                 boxSizing: 'border-box',
@@ -135,7 +135,7 @@ function TableTentFaceCard({
                             fontWeight: 900,
                             letterSpacing: '1.6px',
                             textTransform: 'uppercase',
-                            color: '#4fc1b3',
+                            color: '#62b6e4',
                         }}
                     >
                         Official Cardroom Partner
@@ -200,7 +200,7 @@ function TableTentFaceCard({
                         height: compact ? '68px' : '84px',
                         objectFit: 'cover',
                         borderRadius: '6px',
-                        border: '1px solid #4fc1b3',
+                        border: '1px solid #62b6e4',
                         background: '#102131',
                         flexShrink: 0,
                     }}
@@ -212,7 +212,7 @@ function TableTentFaceCard({
                             fontWeight: 900,
                             letterSpacing: '1.3px',
                             textTransform: 'uppercase',
-                            color: '#4fc1b3',
+                            color: '#62b6e4',
                             marginBottom: '3px',
                         }}
                     >
@@ -252,7 +252,7 @@ function TableTentFaceCard({
                 <div
                     style={{
                         background: '#0b1520',
-                        border: '1.5px solid #4fc1b3',
+                        border: '1.5px solid #62b6e4',
                         borderRadius: '10px',
                         padding: compact ? '8px' : '11px',
                         display: 'flex',
@@ -294,7 +294,7 @@ function TableTentFaceCard({
                         className="no-capitalize"
                         style={{
                             fontSize: compact ? '7.5px' : '8.5px',
-                            color: '#4fc1b3',
+                            color: '#62b6e4',
                             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                             marginTop: '3px',
                         }}
@@ -372,7 +372,7 @@ function TableTentFaceCard({
                     color: '#9fb3c8',
                 }}
             >
-                <span style={{ color: '#4fc1b3', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+                <span style={{ color: '#62b6e4', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
                     {MAGAZINE_MASTHEAD}
                 </span>
                 <span>Scan With Any Phone Camera &bull; Free Instant Access</span>
@@ -501,7 +501,7 @@ export default function CardroomTableTentKitPage({
                                     fontWeight: 900,
                                     letterSpacing: '1.6px',
                                     textTransform: 'uppercase',
-                                    color: '#4fc1b3',
+                                    color: '#62b6e4',
                                     marginBottom: '4px',
                                 }}
                             >
@@ -663,9 +663,9 @@ export default function CardroomTableTentKitPage({
                                 type="button"
                                 onClick={() => setSignSize('4x6')}
                                 style={{
-                                    background: is4x6 ? '#4fc1b3' : '#05070a',
+                                    background: is4x6 ? '#62b6e4' : '#05070a',
                                     color: is4x6 ? '#05070a' : '#ffffff',
-                                    border: '1px solid #4fc1b3',
+                                    border: '1px solid #62b6e4',
                                     borderRadius: '8px',
                                     padding: '10px 14px',
                                     fontSize: '13px',
@@ -680,9 +680,9 @@ export default function CardroomTableTentKitPage({
                                 type="button"
                                 onClick={() => setSignSize('5x7')}
                                 style={{
-                                    background: !is4x6 ? '#4fc1b3' : '#05070a',
+                                    background: !is4x6 ? '#62b6e4' : '#05070a',
                                     color: !is4x6 ? '#05070a' : '#ffffff',
-                                    border: '1px solid #4fc1b3',
+                                    border: '1px solid #62b6e4',
                                     borderRadius: '8px',
                                     padding: '10px 14px',
                                     fontSize: '13px',

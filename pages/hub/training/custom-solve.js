@@ -928,7 +928,7 @@ export default function CustomSolvePage() {
               <>
                 <div className={cs.heatLegend} aria-hidden>
                   <span><i className={cs.heatSwatch} style={{ background: 'rgba(239, 68, 68, 0.6)' }} />Bet / Raise Lines</span>
-                  <span><i className={cs.heatSwatch} style={{ background: 'rgba(16, 185, 129, 0.6)' }} />Check / Call Lines</span>
+                  <span><i className={cs.heatSwatch} style={{ background: 'rgba(56, 189, 248, 0.6)' }} />Check / Call Lines</span>
                 </div>
 
                 <div className={cs.heatGrid}>
@@ -981,15 +981,15 @@ export default function CustomSolvePage() {
                 flexWrap: 'wrap',
                 padding: '10px 12px',
                 borderRadius: 8,
-                background: realtimeReadyJob ? 'rgba(34, 197, 94, 0.14)' : 'rgba(15, 23, 42, 0.78)',
-                border: realtimeReadyJob ? '1px solid #22C55E' : '1px solid rgba(56, 189, 248, 0.28)',
+                background: realtimeReadyJob ? 'rgba(244, 248, 255, 0.14)' : 'rgba(15, 23, 42, 0.78)',
+                border: realtimeReadyJob ? '1px solid #F4F8FF' : '1px solid rgba(56, 189, 248, 0.28)',
                 marginBottom: 10,
               }}
             >
               {realtimeReadyJob ? (
                 <>
                   <div style={{ display: 'grid', gap: 2 }}>
-                    <strong style={{ fontSize: 13, color: '#22C55E' }}>
+                    <strong style={{ fontSize: 13, color: '#F4F8FF' }}>
                       Solve Ready: Open In Spot Lab
                     </strong>
                     <span style={{ fontSize: 12, color: '#E4E6EB' }}>
@@ -1024,7 +1024,7 @@ export default function CustomSolvePage() {
               ) : (
                 <>
                   <span style={{ fontSize: 12, color: '#E4E6EB' }}>
-                    <strong style={{ color: realtimeConnected ? '#22C55E' : '#38BDF8' }}>
+                    <strong style={{ color: realtimeConnected ? '#F4F8FF' : '#38BDF8' }}>
                       {realtimeConnected ? 'Realtime Queue Stream Live' : 'M1/M2 Queue Monitor'}
                     </strong>{' '}
                     · {countLabel(activeQueueMeta.pendingCount, 'Pending Job')}

@@ -60,7 +60,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
 
       {/* Status banner */}
       {isLive && (
-        <div className="bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981] text-center py-1.5 text-xs font-bold uppercase tracking-wider">
+        <div className="bg-[#38BDF8]/20 border-b-2 border-[#38BDF8] text-[#38BDF8] text-center py-1.5 text-xs font-bold uppercase tracking-wider">
           LIVE NOW{tournament.players_remaining != null && ` - ${tournament.players_remaining} Players Remaining`}
         </div>
       )}
@@ -107,7 +107,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
         <div className="cmd-divider" style={{ margin: '12px 0' }} />
         <div className="flex items-center justify-between py-2 mb-4">
           <span className="text-sm text-[#9FB3C8] uppercase tracking-wide font-bold">{t('trn_card_prize_pool')}</span>
-          <span className="text-lg font-bold text-[#10B981]">
+          <span className="text-lg font-bold text-[#38BDF8]">
             ${(tournament.actual_prizepool || guarantee || 0).toLocaleString()}
             {Boolean(guarantee) && !tournament.actual_prizepool && ' GTD'}
           </span>
@@ -137,7 +137,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
           </button>
         ) : isLive ? (
           <button onClick={() => router.push('/hub/commander/tournament/' + tournament.id + '/clock')} className="cmd-btn cmd-btn-success w-full justify-center">
-            <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
             {t('trn_card_view_live')}
           </button>
         ) : tournament.status === 'completed' ? (

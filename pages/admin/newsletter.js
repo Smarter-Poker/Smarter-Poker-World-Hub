@@ -115,9 +115,9 @@ function preparePreviewHtml(rawHtml) {
 function previewToggleStyle(active) {
     return {
         cursor: 'pointer',
-        background: active ? 'rgba(79, 193, 179, 0.16)' : '#0b1520',
-        border: active ? '1px solid #4fc1b3' : '1px solid #254052',
-        color: active ? '#4fc1b3' : '#e2e8f0',
+        background: active ? 'rgba(98, 182, 228, 0.16)' : '#0b1520',
+        border: active ? '1px solid #62b6e4' : '1px solid #254052',
+        color: active ? '#62b6e4' : '#e2e8f0',
         borderRadius: 999,
         padding: '5px 12px',
         fontSize: 12,
@@ -203,8 +203,8 @@ function ReadinessBadge({ ok, label, detail = '' }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                background: ok ? 'rgba(79, 193, 179, 0.12)' : 'rgba(96, 165, 250, 0.10)',
-                border: ok ? '1px solid #4fc1b3' : '1px solid #60a5fa',
+                background: ok ? 'rgba(244, 248, 255, 0.12)' : 'rgba(96, 165, 250, 0.10)',
+                border: ok ? '1px solid #f4f8ff' : '1px solid #60a5fa',
                 color: '#e2e8f0',
                 borderRadius: 999,
                 padding: '4px 11px',
@@ -212,7 +212,7 @@ function ReadinessBadge({ ok, label, detail = '' }) {
                 fontWeight: 700,
             }}
         >
-            <span aria-hidden="true" style={{ color: ok ? '#4fc1b3' : '#60a5fa' }}>&#9679;</span>
+            <span aria-hidden="true" style={{ color: ok ? '#f4f8ff' : '#60a5fa' }}>&#9679;</span>
             {label}
         </span>
     );
@@ -1186,7 +1186,7 @@ export default function NewsletterOperations() {
   @page { size: 4in 6in; margin: 0.18in; }
   body { margin: 0; padding: 20px; background: #05070a; color: #05070a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
   .toolbar { max-width: 780px; margin: 0 auto 18px auto; background: #0b1520; border: 1px solid #1b2c3d; border-radius: 10px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; color: #ffffff; }
-  .toolbar button { background: #4fc1b3; color: #05070a; border: none; border-radius: 7px; padding: 9px 16px; font-weight: 900; cursor: pointer; }
+  .toolbar button { background: #62b6e4; color: #05070a; border: none; border-radius: 7px; padding: 9px 16px; font-weight: 900; cursor: pointer; }
   .grid { display: flex; flex-direction: column; align-items: center; gap: 18px; }
   .box-label { width: 3.64in; height: 5.64in; background: #ffffff; border: 2px solid #05070a; border-radius: 8px; padding: 0.2in; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; break-after: page; }
   .box-label:last-child { page-break-after: auto; break-after: auto; }
@@ -1288,8 +1288,8 @@ export default function NewsletterOperations() {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
-                                background: 'rgba(79, 193, 179, 0.12)',
-                                border: '1px solid #4fc1b3',
+                                background: 'rgba(98, 182, 228, 0.12)',
+                                border: '1px solid #62b6e4',
                                 color: '#e2e8f0',
                                 borderRadius: 999,
                                 padding: '5px 14px',
@@ -1297,7 +1297,7 @@ export default function NewsletterOperations() {
                                 fontWeight: 700,
                             }}
                         >
-                            <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
+                            <span aria-hidden="true" style={{ color: '#62b6e4' }}>&#9679;</span>
                             Attributed Signups: <strong style={{ color: '#ffffff', marginLeft: 4 }}>{data.attributionSummary.totalSignups ?? 0}</strong>
                         </span>
                         <span
@@ -1322,8 +1322,8 @@ export default function NewsletterOperations() {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
-                                background: 'rgba(79, 193, 179, 0.10)',
-                                border: '1px solid #4fc1b3',
+                                background: 'rgba(98, 182, 228, 0.10)',
+                                border: '1px solid #62b6e4',
                                 color: '#e2e8f0',
                                 borderRadius: 999,
                                 padding: '5px 14px',
@@ -1331,7 +1331,7 @@ export default function NewsletterOperations() {
                                 fontWeight: 700,
                             }}
                         >
-                            <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
+                            <span aria-hidden="true" style={{ color: '#62b6e4' }}>&#9679;</span>
                             Monthly Magazine Signups: <strong style={{ color: '#ffffff', marginLeft: 4 }}>{data.attributionSummary.bySource?.monthly_magazine ?? 0}</strong>
                         </span>
                     </div>
@@ -1358,7 +1358,7 @@ export default function NewsletterOperations() {
 
                             <div style={{ background: '#07121c', border: '1px solid #1b2c3d', borderRadius: 10, padding: '12px 14px', margin: '14px 0' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                                    <span style={{ color: '#4fc1b3', fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                                    <span style={{ color: '#62b6e4', fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
                                         Save Promo Draft
                                     </span>
                                 </div>
@@ -1418,8 +1418,8 @@ export default function NewsletterOperations() {
                                                             onClick={() => loadPromoDraft(d)}
                                                             style={{
                                                                 background: '#101a24',
-                                                                border: '1px solid #4fc1b3',
-                                                                color: '#4fc1b3',
+                                                                border: '1px solid #62b6e4',
+                                                                color: '#62b6e4',
                                                                 borderRadius: 6,
                                                                 padding: '4px 10px',
                                                                 fontSize: 12,
@@ -1769,7 +1769,7 @@ export default function NewsletterOperations() {
                                                         }}
                                                     />
                                                     <div style={{ minWidth: 0 }}>
-                                                        <div style={{ color: '#4fc1b3', fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                        <div style={{ color: '#62b6e4', fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
                                                             {item.source_name || 'Poker Wire'}
                                                         </div>
                                                         <div style={{ color: '#ffffff', fontSize: 13.5, fontWeight: 700, lineHeight: 1.3 }}>
@@ -1847,7 +1847,7 @@ export default function NewsletterOperations() {
                                 <span style={{ display: 'block', color: '#9fb3c8', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
                                     Current Period
                                 </span>
-                                <strong style={{ display: 'block', marginTop: 4, color: '#4fc1b3', fontSize: 19 }}>
+                                <strong style={{ display: 'block', marginTop: 4, color: '#62b6e4', fontSize: 19 }}>
                                     {magazineSummary?.selectedPeriod || magazineSummary?.currentPeriod || activeMagPeriod}
                                 </strong>
                             </div>
@@ -1871,7 +1871,7 @@ export default function NewsletterOperations() {
                                 <span style={{ display: 'block', color: '#9fb3c8', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
                                     Strategy &amp; Trivia Items
                                 </span>
-                                <strong style={{ display: 'block', marginTop: 4, color: '#4fc1b3', fontSize: 19 }}>
+                                <strong style={{ display: 'block', marginTop: 4, color: '#62b6e4', fontSize: 19 }}>
                                     {statValue(magStrategyTrivia)}
                                 </strong>
                             </div>
@@ -1997,7 +1997,7 @@ export default function NewsletterOperations() {
                                     onClick={() => runMagazineAction('publish', { sendEmail: false })}
                                     disabled={Boolean(running) || !token || magGateBlocksPublish}
                                     title={magGateBlocksPublish ? 'This issue has not passed the layout and fact checks yet.' : undefined}
-                                    style={{ borderColor: '#4fc1b3', color: '#4fc1b3' }}
+                                    style={{ borderColor: '#62b6e4', color: '#62b6e4' }}
                                 >
                                     {running === 'mag-publish-online' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="check" size={15} />}
                                     Publish Issue Online
@@ -2022,8 +2022,8 @@ export default function NewsletterOperations() {
                                         padding: '8px 12px',
                                         borderRadius: 7,
                                         background: '#0b1520',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
+                                        border: '1px solid #62b6e4',
+                                        color: '#62b6e4',
                                         fontWeight: 700,
                                     }}
                                 >
@@ -2065,8 +2065,8 @@ export default function NewsletterOperations() {
                                         padding: '8px 12px',
                                         borderRadius: 7,
                                         background: '#0b1520',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
+                                        border: '1px solid #62b6e4',
+                                        color: '#62b6e4',
                                         fontWeight: 700,
                                     }}
                                 >
@@ -2123,7 +2123,7 @@ export default function NewsletterOperations() {
                                         marginTop: 10,
                                         padding: '10px 12px',
                                         borderRadius: 10,
-                                        border: `1px solid ${activeMagGate.passed ? 'rgba(79, 193, 179, 0.45)' : 'rgba(255, 138, 101, 0.55)'}`,
+                                        border: `1px solid ${activeMagGate.passed ? 'rgba(98, 182, 228, 0.45)' : 'rgba(255, 138, 101, 0.55)'}`,
                                         background: 'rgba(8, 20, 30, 0.55)',
                                         display: 'grid',
                                         gap: 6,
@@ -2220,7 +2220,7 @@ export default function NewsletterOperations() {
                                                     gap: 10,
                                                     padding: '9px 11px',
                                                     background: cand.is_excluded ? 'rgba(5, 7, 10, 0.55)' : '#0b1520',
-                                                    border: cand.is_pinned ? '1px solid #4fc1b3' : '1px solid #254052',
+                                                    border: cand.is_pinned ? '1px solid #62b6e4' : '1px solid #254052',
                                                     borderRadius: 8,
                                                     opacity: cand.is_excluded ? 0.6 : 1,
                                                 }}
@@ -2250,14 +2250,14 @@ export default function NewsletterOperations() {
                                                     />
                                                     <div style={{ minWidth: 0 }}>
                                                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                                                            <span style={{ color: '#4fc1b3', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                            <span style={{ color: '#62b6e4', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase' }}>
                                                                 {String(cand.section || 'news_brief').replace(/_/g, ' ')}
                                                             </span>
                                                             <span style={{ color: '#9fb3c8', fontSize: 10.5 }}>
                                                                 Score: {Math.round(Number(cand.editorial_score) || 0)}
                                                             </span>
                                                             {cand.is_pinned && (
-                                                                <span style={{ color: '#05070a', background: '#4fc1b3', borderRadius: 4, padding: '1px 6px', fontSize: 10, fontWeight: 800 }}>
+                                                                <span style={{ color: '#05070a', background: '#62b6e4', borderRadius: 4, padding: '1px 6px', fontSize: 10, fontWeight: 800 }}>
                                                                     PINNED COVER
                                                                 </span>
                                                             )}
@@ -2273,9 +2273,9 @@ export default function NewsletterOperations() {
                                                         onClick={() => toggleMagazineVaultCandidate(cand, 'pin')}
                                                         disabled={Boolean(running)}
                                                         style={{
-                                                            background: cand.is_pinned ? 'rgba(79, 193, 179, 0.18)' : '#05070a',
-                                                            border: '1px solid #4fc1b3',
-                                                            color: '#4fc1b3',
+                                                            background: cand.is_pinned ? 'rgba(98, 182, 228, 0.18)' : '#05070a',
+                                                            border: '1px solid #62b6e4',
+                                                            color: '#62b6e4',
                                                             borderRadius: 6,
                                                             padding: '5px 9px',
                                                             fontSize: 11.5,
@@ -2361,7 +2361,7 @@ export default function NewsletterOperations() {
                                 />
                             ) : (
                                 <div style={{ padding: '18px 16px', background: '#0b1520', border: '1px solid #254052', borderRadius: 10 }}>
-                                    <div style={{ color: '#4fc1b3', fontSize: 11.5, fontWeight: 800, letterSpacing: 1.5, textTransform: 'uppercase' }}>
+                                    <div style={{ color: '#62b6e4', fontSize: 11.5, fontWeight: 800, letterSpacing: 1.5, textTransform: 'uppercase' }}>
                                         SMARTER.POKER MAGAZINE
                                     </div>
                                     <div style={{ color: '#ffffff', fontSize: 16, fontWeight: 700, marginTop: 6 }}>
@@ -2374,8 +2374,8 @@ export default function NewsletterOperations() {
                             )}
 
                             {magazineResult?.issue && (
-                                <div style={{ padding: '12px 14px', background: '#0b1520', border: '1px solid #4fc1b3', borderRadius: 8 }}>
-                                    <div style={{ color: '#4fc1b3', fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
+                                <div style={{ padding: '12px 14px', background: '#0b1520', border: '1px solid #62b6e4', borderRadius: 8 }}>
+                                    <div style={{ color: '#62b6e4', fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
                                         Active Studio Issue Snapshot
                                     </div>
                                     <div style={{ color: '#ffffff', fontSize: 13.5, fontWeight: 700, marginTop: 4 }}>
@@ -2426,8 +2426,8 @@ export default function NewsletterOperations() {
                                                         }}
                                                         style={{
                                                             background: '#05070a',
-                                                            border: '1px solid #4fc1b3',
-                                                            color: '#4fc1b3',
+                                                            border: '1px solid #62b6e4',
+                                                            color: '#62b6e4',
                                                             borderRadius: 6,
                                                             padding: '4px 9px',
                                                             fontSize: 11.5,
@@ -2457,8 +2457,8 @@ export default function NewsletterOperations() {
                                                         onClick={downloadDraftMagazinePdf}
                                                         style={{
                                                             background: '#05070a',
-                                                            border: '1px solid #4fc1b3',
-                                                            color: '#4fc1b3',
+                                                            border: '1px solid #62b6e4',
+                                                            color: '#62b6e4',
                                                             borderRadius: 6,
                                                             padding: '4px 9px',
                                                             fontSize: 11.5,
@@ -2491,7 +2491,7 @@ export default function NewsletterOperations() {
                                     type="button"
                                     className={styles.rowAction}
                                     onClick={exportMagazineFulfillmentCsv}
-                                    style={{ borderColor: '#4fc1b3', color: '#4fc1b3', padding: '6px 11px' }}
+                                    style={{ borderColor: '#62b6e4', color: '#62b6e4', padding: '6px 11px' }}
                                 >
                                     Export Shipping CSV
                                 </button>
@@ -2507,7 +2507,7 @@ export default function NewsletterOperations() {
                                     href={`/api/news/magazine-pdf?issue=${encodeURIComponent(activeMagPeriod)}&download=1&preview=1`}
                                     onClick={downloadDraftMagazinePdf}
                                     className={styles.rowAction}
-                                    style={{ borderColor: '#4fc1b3', color: '#4fc1b3', padding: '6px 11px', textDecoration: 'none' }}
+                                    style={{ borderColor: '#62b6e4', color: '#62b6e4', padding: '6px 11px', textDecoration: 'none' }}
                                 >
                                     Download Issue PDF
                                 </a>
@@ -2553,12 +2553,12 @@ export default function NewsletterOperations() {
                                 <span style={{ display: 'block', color: '#9fb3c8', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.7 }}>
                                     +10% Newsstand Overage
                                 </span>
-                                <strong style={{ display: 'block', marginTop: 4, color: '#4fc1b3', fontSize: 18 }}>
+                                <strong style={{ display: 'block', marginTop: 4, color: '#62b6e4', fontSize: 18 }}>
                                     +{fulfillmentPlan.overageCopies}
                                 </strong>
                             </div>
-                            <div style={{ padding: '10px 12px', background: '#0b1520', border: '1px solid #4fc1b3', borderRadius: 8 }}>
-                                <span style={{ display: 'block', color: '#4fc1b3', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.7 }}>
+                            <div style={{ padding: '10px 12px', background: '#0b1520', border: '1px solid #62b6e4', borderRadius: 8 }}>
+                                <span style={{ display: 'block', color: '#62b6e4', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.7 }}>
                                     Total Recommended Press Run
                                 </span>
                                 <strong style={{ display: 'block', marginTop: 4, color: '#ffffff', fontSize: 18 }}>
@@ -2604,7 +2604,7 @@ export default function NewsletterOperations() {
                                                 color: '#ffffff',
                                             }}
                                         >
-                                            <div style={{ color: '#4fc1b3', fontSize: 10.5, fontWeight: 800 }}>
+                                            <div style={{ color: '#62b6e4', fontSize: 10.5, fontWeight: 800 }}>
                                                 Carton #{lIdx + 1} ({lbl.copies} Copies)
                                             </div>
                                             <div style={{ fontWeight: 800, marginTop: 3 }}>{lbl.roomName}</div>
@@ -2747,7 +2747,7 @@ export default function NewsletterOperations() {
                                                             className={styles.rowAction}
                                                             onClick={() => saveMagazineRoomDetails(room)}
                                                             disabled={Boolean(running)}
-                                                            style={{ borderColor: '#4fc1b3', color: '#4fc1b3' }}
+                                                            style={{ borderColor: '#62b6e4', color: '#62b6e4' }}
                                                         >
                                                             Save
                                                         </button>
@@ -2772,7 +2772,7 @@ export default function NewsletterOperations() {
                                                             className={styles.rowAction}
                                                             onClick={() => updateMagazineRoomStatus(room, 'active')}
                                                             disabled={Boolean(running) || room.status === 'active'}
-                                                            style={{ borderColor: '#4fc1b3', color: '#4fc1b3' }}
+                                                            style={{ borderColor: '#62b6e4', color: '#62b6e4' }}
                                                         >
                                                             Activate
                                                         </button>
@@ -2796,7 +2796,7 @@ export default function NewsletterOperations() {
                                                         <Link
                                                             href={tentKitHref}
                                                             className={styles.rowAction}
-                                                            style={{ borderColor: '#4fc1b3', color: '#4fc1b3', textDecoration: 'none' }}
+                                                            style={{ borderColor: '#62b6e4', color: '#62b6e4', textDecoration: 'none' }}
                                                         >
                                                             Table-Tent QR Kit
                                                         </Link>
@@ -2931,7 +2931,7 @@ export default function NewsletterOperations() {
                                 </div>
                                 <div>
                                     BIMI DNS TXT Record:
-                                    <code style={{ display: 'block', marginTop: 6, padding: '8px 10px', background: '#07121c', border: '1px solid #254052', borderRadius: 6, color: '#4fc1b3', fontSize: 11, wordBreak: 'break-all' }}>
+                                    <code style={{ display: 'block', marginTop: 6, padding: '8px 10px', background: '#07121c', border: '1px solid #254052', borderRadius: 6, color: '#62b6e4', fontSize: 11, wordBreak: 'break-all' }}>
                                         {data?.deliverability?.bimiDnsRecord || 'v=BIMI1; l=https://smarter.poker/brand/bimi-logo.svg;'}
                                     </code>
                                 </div>
@@ -3001,7 +3001,7 @@ export default function NewsletterOperations() {
                                             {campaign.telemetry?.sections && (
                                                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
                                                     {Boolean(campaign.telemetry.sections.spot) && (
-                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #4fc1b3', color: '#4fc1b3' }}>
+                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #62b6e4', color: '#62b6e4' }}>
                                                             Spot: {campaign.telemetry.sections.spot}
                                                         </span>
                                                     )}
@@ -3016,7 +3016,7 @@ export default function NewsletterOperations() {
                                                         </span>
                                                     )}
                                                     {Boolean(campaign.telemetry.sections.kings_club || campaign.telemetry.sections['kings club'] || campaign.telemetry.sections.kingsClub) && (
-                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #4fc1b3', color: '#4fc1b3' }}>
+                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #62b6e4', color: '#62b6e4' }}>
                                                             Kings Club: {campaign.telemetry.sections.kings_club || campaign.telemetry.sections['kings club'] || campaign.telemetry.sections.kingsClub}
                                                         </span>
                                                     )}
@@ -3026,7 +3026,7 @@ export default function NewsletterOperations() {
                                                         </span>
                                                     )}
                                                     {Boolean(campaign.telemetry.sections.trivia) && (
-                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #4fc1b3', color: '#4fc1b3' }}>
+                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #62b6e4', color: '#62b6e4' }}>
                                                             Trivia: {campaign.telemetry.sections.trivia}
                                                         </span>
                                                     )}
@@ -3036,7 +3036,7 @@ export default function NewsletterOperations() {
                                                         </span>
                                                     )}
                                                     {Boolean(campaign.telemetry.sections.magazine) && (
-                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #4fc1b3', color: '#4fc1b3' }}>
+                                                        <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#101a24', border: '1px solid #62b6e4', color: '#62b6e4' }}>
                                                             Magazine: {campaign.telemetry.sections.magazine}
                                                         </span>
                                                     )}

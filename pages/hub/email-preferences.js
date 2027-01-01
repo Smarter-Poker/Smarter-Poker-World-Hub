@@ -240,7 +240,7 @@ export default function EmailPreferencesPage() {
                 >
                     <div
                         style={{
-                            color: '#4fc1b3',
+                            color: '#62b6e4',
                             fontSize: '12px',
                             fontWeight: 800,
                             letterSpacing: '2.8px',
@@ -299,7 +299,7 @@ export default function EmailPreferencesPage() {
                                     href="/hub/wire"
                                     style={{
                                         display: 'inline-block',
-                                        background: '#4fc1b3',
+                                        background: '#62b6e4',
                                         color: '#05070a',
                                         textDecoration: 'none',
                                         fontWeight: 800,
@@ -315,8 +315,8 @@ export default function EmailPreferencesPage() {
                                     style={{
                                         display: 'inline-block',
                                         background: '#101a24',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
+                                        border: '1px solid #62b6e4',
+                                        color: '#62b6e4',
                                         textDecoration: 'none',
                                         fontWeight: 800,
                                         fontSize: '13.5px',
@@ -370,9 +370,9 @@ export default function EmailPreferencesPage() {
                                     </div>
                                     <span
                                         style={{
-                                            background: 'rgba(79, 193, 179, 0.14)',
-                                            border: '1px solid rgba(79, 193, 179, 0.4)',
-                                            color: '#4fc1b3',
+                                            background: 'rgba(98, 182, 228, 0.14)',
+                                            border: '1px solid rgba(98, 182, 228, 0.4)',
+                                            color: '#62b6e4',
                                             fontSize: '12px',
                                             fontWeight: 800,
                                             padding: '5px 12px',
@@ -388,9 +388,9 @@ export default function EmailPreferencesPage() {
                                 <div
                                     role="status"
                                     style={{
-                                        background: 'rgba(79, 193, 179, 0.14)',
-                                        border: '1px solid rgba(79, 193, 179, 0.45)',
-                                        color: '#4fc1b3',
+                                        background: 'rgba(98, 182, 228, 0.14)',
+                                        border: '1px solid rgba(98, 182, 228, 0.45)',
+                                        color: '#62b6e4',
                                         padding: '12px 16px',
                                         borderRadius: '10px',
                                         fontSize: '14px',
@@ -437,7 +437,7 @@ export default function EmailPreferencesPage() {
                                                 width: '100%',
                                                 textAlign: 'left',
                                                 background: isSelected ? '#101a24' : '#05070a',
-                                                border: isSelected ? '2px solid #4fc1b3' : '1px solid #1b2c3d',
+                                                border: isSelected ? '2px solid #62b6e4' : '1px solid #1b2c3d',
                                                 borderRadius: '12px',
                                                 padding: '16px 18px',
                                                 color: '#ffffff',
@@ -465,7 +465,7 @@ export default function EmailPreferencesPage() {
                                                         textTransform: 'uppercase',
                                                         padding: '3px 9px',
                                                         borderRadius: '999px',
-                                                        background: isSelected ? '#4fc1b3' : '#1b2c3d',
+                                                        background: isSelected ? '#62b6e4' : '#1b2c3d',
                                                         color: isSelected ? '#05070a' : '#60a5fa',
                                                     }}
                                                 >
@@ -495,10 +495,10 @@ export default function EmailPreferencesPage() {
                             fontSize: '13px',
                         }}
                     >
-                        <Link href="/hub/wire" style={{ color: '#4fc1b3', textDecoration: 'none', fontWeight: 700 }}>
+                        <Link href="/hub/wire" style={{ color: '#62b6e4', textDecoration: 'none', fontWeight: 700 }}>
                             Weekly Wire Web Archive
                         </Link>
-                        <Link href="/hub/magazine" style={{ color: '#4fc1b3', textDecoration: 'none', fontWeight: 700 }}>
+                        <Link href="/hub/magazine" style={{ color: '#62b6e4', textDecoration: 'none', fontWeight: 700 }}>
                             Monthly Magazine
                         </Link>
                         <Link href="/hub/news" style={{ color: '#60a5fa', textDecoration: 'none', fontWeight: 700 }}>
