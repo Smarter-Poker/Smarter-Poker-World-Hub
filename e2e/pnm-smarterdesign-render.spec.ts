@@ -582,3 +582,24 @@ test('the lobby puts a player\u2019s saved room first, with its tables and next 
   await expect(mine.locator('a.pnm-pick')).toHaveCount(1);
   await expect(mine).toContainText(VENUES[2].name);
 });
+
+test('with text enlarged to 150% on a phone no word is broken or cut off', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 262, height: 568 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
+  await expect(page.locator('.day-tab').first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready);
+  const found = await page.evaluate(() => {
+    const title = document.querySelector('h1')!;
+    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    const broken = [...text.data.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange();
+      range.setStart(text, word.index!);
+      range.setEnd(text, word.index! + word[0].length);
+      return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+    }).map((word) => word[0]);
+    const cut = [...document.querySelectorAll<HTMLElement>('.day-tab')].filter((tab) => tab.scrollWidth > tab.clientWidth + 1).map((tab) => tab.innerText);
+    return { broken, cut, wide: document.documentElement.scrollWidth > innerWidth };
+  });
+  expect(found).toEqual({ broken: [], cut: [], wide: false });
+});

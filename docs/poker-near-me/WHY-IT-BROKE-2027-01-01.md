@@ -1,0 +1,20 @@
+# Poker Near Me: why each thing broke, and what stops it breaking again (2027-01-01)
+
+Each line: what a player saw, why, and the test that fails if it comes back.
+
+| What was wrong | Why it happened | Guard |
+| --- | --- | --- |
+| Live games showed no table counts | Two readers each decided what counts as an estimate, and the shared one dropped everything that came from a listing | `__tests__/pnm-live-games-show-about-how-many-tables.law.test.mjs` |
+| A room page said "Approx. 0 Tables" above "About 3 Tables" | A missing number was turned into zero, and the header read a field the shared reader does not return | `__tests__/pnm-best-nearby-tonight.law.test.mjs` |
+| Prize guarantees in a tournament's name were not saved | Each collector had its own reader for the name | `__tests__/a-guarantee-in-the-name-is-saved-postgres.test.mjs` |
+| Check-ins told strangers who was in a room | The public answer was the whole row, so every new column became public | `__tests__/pnm-watch-learn-and-private-checkins.law.test.mjs` |
+| Two bars sat on top of each other on a room page | The offer and the action bar each fixed themselves to the bottom without knowing of the other | `e2e/pnm-smarterdesign-render.spec.ts` |
+| The map's full screen control was hard to find, and controls were covered | Nothing measured whether a control could be touched | `e2e/pnm-smarterdesign-render.spec.ts` |
+| An icon or tab could change and every check stay green | Rules were measured, looks were not | `e2e/pnm-pictures.spec.ts` |
+| A blank feed went unnoticed | The scraper was watched, the answer players get was not | `__tests__/pnm-watch-learn-and-private-checkins.law.test.mjs` |
+| The best tournament was hidden in the daily message | It led with the earliest start | `__tests__/pnm-tournament-digests-postgres.test.mjs` |
+| A room page downloaded the messenger, wallet and map at once | They were marked lazy but mounted straight away, and mounting is what downloads | `__tests__/pnm-room-page-downloads-what-it-shows.law.test.mjs` |
+| Every first visit downloaded 1,261 files (9.5 MB) that were never used, and offline pages and notifications waited for all of them | Code is asked for as `file?dpl=...` and was stored without it, so nothing matched; the only check was a 15 MB ceiling | `__tests__/public-shell-precache.test.mjs`, `scripts/ci/check-sw-precache.mjs` |
+| Words broke or were cut off with enlarged text | No test ever used a narrow screen | `e2e/pnm-smarterdesign-render.spec.ts` |
+| Pushes failed in CI on rules nobody had run | The rules were only in CI | `scripts/check-poker-near-me.mjs` |
+| Two agents built the same thing twice (usual nights, this day) | The search was for the new name, not for what the page already shows | `__tests__/pnm-usual-weekly-tournaments.law.test.mjs` |

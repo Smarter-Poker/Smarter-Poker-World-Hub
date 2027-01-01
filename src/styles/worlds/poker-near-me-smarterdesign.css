@@ -1532,3 +1532,9 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
 .pnm-report-tables p {margin:8px 0 0;font-size:14px;color:#c9e5ff}
 .pnm-closed-room {margin:0 0 16px;padding:14px 16px;border:1px solid #6d8bab;border-radius:14px;background:linear-gradient(164deg,#1d3a5c,#0a1a2c)}
 .pnm-closed-room > strong {display:block;font-size:16px;color:#fff}
+/* Text enlarged to 150% on a phone leaves about 262px: no word breaks in the middle, no day is cut off. */
+@media (max-width:320px) {
+  body.world-poker-near-me [class*="BankrollImageHeader"] h1,
+  body.world-poker-near-me .pnm-sd-header h1 {font-size:1.3rem!important;overflow-wrap:normal;word-break:normal}
+  body.world-poker-near-me .day-tabs .day-tab.day-tab {padding-inline:0!important;letter-spacing:0!important;border-width:1px!important}
+}

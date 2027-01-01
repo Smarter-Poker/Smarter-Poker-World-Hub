@@ -13,7 +13,7 @@ const tests = fs.readdirSync('__tests__').filter((file) => file.endsWith('.test.
   // Starts test runs of its own, and one holds itself to a clock: neither is fair in a crowd.
   && !/a-simple-change-runs-the-tests-it-can-break|check-vercelignore-parity-batch/.test(file));
 const text = Object.fromEntries(tests.map((file) => [file, fs.readFileSync(`__tests__/${file}`, 'utf8')]));
-const ours = /poker-near-me|hub\/venues|daily-tournaments|live-tables|critical-pager|supabase\/migrations|guestOffers|businessHubGuide|package\.json|search-telemetry|venue_checkins/;
+const ours = /poker-near-me|hub\/venues|daily-tournaments|live-tables|critical-pager|supabase\/migrations|guestOffers|businessHubGuide|package\.json|search-telemetry|venue_checkins|next\.config|browser-gates|\.github\/workflows/;
 // A test that reads whole folders can refuse any change, whatever it is about.
 const sweeps = /readdirSync\(|ls-files|globSync/;
 const files = tests.filter((file) => /pnm|near-me/.test(file) || ours.test(text[file]) || (/law/.test(file) && sweeps.test(text[file]))).map((file) => `__tests__/${file}`);
