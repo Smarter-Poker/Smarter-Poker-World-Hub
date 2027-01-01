@@ -62,7 +62,6 @@ function DockAudio({ url }) {
 function DockBugScreenshot({ url }) {
     const { src, status } = useMessageAttachmentSrc(url);
     const [viewing, setViewing] = useState(false);
-    const [recordClub, setRecordClub] = useState(null);
     if (!url) return null;
     if (status === 'pending') return <div className="dock-official-screenshot-pending">Loading Screenshot...</div>;
     if (!src) return null;
@@ -454,6 +453,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const [officialStatusById, setOfficialStatusById] = useState({});
     const [clearingResolved, setClearingResolved] = useState(false);
     const [batchCopied, setBatchCopied] = useState(false);
+    const [recordClub, setRecordClub] = useState(null);
     const incidentResultsRef = useRef({});
     const syncedTicketKeysRef = useRef(new Set());
     const batchCopyTimerRef = useRef(null);

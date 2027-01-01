@@ -299,6 +299,9 @@ test('a name in a chat opens the record in the club chosen there, and nobody els
         const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
         assert.match(source, /onClub=\{setRecordClub\} \/>/, path);
         assert.match(source, /= dockAccount\([^)]+, recordClub\)/, path);
+        // Declared in the component that uses it: in any other one the chat would crash as it opens.
+        const owner = found => source.slice(0, source.search(found)).match(/^(?:export default )?function \w+/gm).at(-1);
+        assert.equal(owner(/const \[recordClub, setRecordClub\] = useState\(null\)/), owner(/onClub=\{setRecordClub\}/), path);
     }
 });
 
