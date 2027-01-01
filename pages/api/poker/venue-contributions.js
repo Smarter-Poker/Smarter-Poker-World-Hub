@@ -18,6 +18,11 @@ export default async function handler(req, res) {
         if (error) throw error;
         return res.status(200).json({ success: true, operation: data || null });
       }
+      if (req.query.report === 'week') {
+        if (!session.user) return res.status(401).json({ success: false, error: 'Authentication required' });
+        const week = await contributionRpc(session.client, 'pnm_room_week', { p_venue_id: contributionId(req.query.venue_id) });
+        return res.status(200).json({ success: true, week });
+      }
       const access = await contributionAccess(session, contributionId(req.query.venue_id));
       return res.status(200).json({ success: true, access });
     }

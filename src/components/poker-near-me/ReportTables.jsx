@@ -37,7 +37,7 @@ export default function ReportTables({ venueId, games, onReported, onOther }) {
       const body = await answer.json().catch(() => null);
       if (!answer.ok || !body?.success) throw new Error('Not Sent. Please Try Again.');
       trackPnmAttribution('tables_reported', { surface: 'venue-page', venueId });
-      setNote('Thanks. Players Can See It For The Next 4 Hours.');
+      setNote(body.diamonds > 0 ? `Another Player Agrees. You Both Earned Diamonds: ${body.diamonds} For You.` : 'Thanks. Players Can See It For The Next 4 Hours. If A Second Player Agrees Within An Hour, You Both Earn Diamonds.');
       setGame(null);
       setOpen(false);
       onReported();
