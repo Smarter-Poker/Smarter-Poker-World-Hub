@@ -4009,6 +4009,12 @@
       "sha256": "ccb139970f6b14ba40b15d29d93aa157749ec89fca103c3cd08a67a893d6af1d",
       "installedVersion": "20270101101858",
       "installedName": "own_phone_and_number_is_never_flagged_in_the_hub"
+    },
+    {
+      "path": "supabase/migrations/20270101073525_a_reversal_never_leaves_its_pack_counting.sql",
+      "sha256": "67ffc817732ad279b04a9309d13b471cfc05dcd7b94fc233a2c575f0c9dc4b57",
+      "installedVersion": "20270101160604",
+      "installedName": "a_reversal_never_leaves_its_pack_counting"
     }
   ]
 }
