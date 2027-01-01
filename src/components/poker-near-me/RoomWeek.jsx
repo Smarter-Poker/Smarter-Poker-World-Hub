@@ -26,10 +26,9 @@ export default function RoomWeek({ venueId }) {
   return (
     <section className="pnm-closed-room pnm-room-week" data-testid="room-week" aria-label="Your Room This Week">
       <strong>{`Your Room This Week \u00b7 ${spoken(week.from)} To ${spoken(week.to)}`}</strong>
-      <table>
-        <thead><tr><th scope="col">What Players Did</th><th scope="col">This Week</th><th scope="col">Week Before</th></tr></thead>
-        <tbody>{ROWS.map(([key, label]) => <tr key={key}><th scope="row">{label}</th><td>{Number(week[key]?.[0] || 0).toLocaleString('en-US')}</td><td>{Number(week[key]?.[1] || 0).toLocaleString('en-US')}</td></tr>)}</tbody>
-      </table>
+      <ul>{ROWS.map(([key, label]) => (
+        <li key={key}><span>{label}</span><b>{Number(week[key]?.[0] || 0).toLocaleString('en-US')}</b>
+          <small>{`${Number(week[key]?.[1] || 0).toLocaleString('en-US')} The Week Before`}</small></li>))}</ul>
     </section>
   );
 }

@@ -31,6 +31,7 @@ export async function rewardAgreement({ supabase, award, mine, now = new Date() 
     const other = error ? null : agreeingReport(mine, data);
     if (!other) return 0;
     const players = [mine.user_id, other.user_id];
+    // in-list: bounded to the two players who agree
     const { data: profiles, error: profileError } = await supabase.from('profiles').select('id, created_at').in('id', players);
     const settled = new Set((profileError ? [] : profiles || []).filter((profile) => now - Date.parse(profile.created_at) >= DAY_MS).map((profile) => profile.id));
     // A day-old second account cannot confirm a first one.

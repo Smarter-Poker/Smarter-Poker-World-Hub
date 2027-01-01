@@ -1538,7 +1538,7 @@ body.world-poker-near-me .tournament-card > .card-actions > :is(.card-more[open]
   body.world-poker-near-me .pnm-sd-header h1 {font-size:1.3rem!important;overflow-wrap:normal;word-break:normal}
   body.world-poker-near-me .day-tabs .day-tab.day-tab {padding-inline:0!important;letter-spacing:0!important;border-width:1px!important}
 }
-.pnm-room-week table {width:100%;margin-top:10px;border-collapse:collapse;font-size:15px;color:#fff}
-.pnm-room-week :is(th,td) {padding:9px 4px;text-align:right;font-weight:650}
-.pnm-room-week :is(th:first-child) {text-align:left;color:#c9e5ff}
-.pnm-room-week thead th {color:#adc5da;font-size:13px}
+.pnm-room-week ul {list-style:none;margin:10px 0 0;padding:0}
+.pnm-room-week li {display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;font-size:15px;color:#c9e5ff}
+.pnm-room-week li b {color:#fff;font-size:18px}
+.pnm-room-week li small {grid-column:1 / -1;color:#adc5da;font-size:13px}
