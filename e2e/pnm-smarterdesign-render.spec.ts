@@ -496,3 +496,22 @@ test('saved venue schedules keep hours, notes and tournament actions inside phon
     }), { message: 'All tournament actions fit without sideways scrolling at ' + width }).toBe(true);
   }
 });
+
+test('a room page loads its lower half when the player gets near it, and loses none of it', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const lower = ['/api/poker/checkins/leaderboard', '/api/poker/activity', '/api/poker/game-predictions', '/api/poker/venue-photos', '/api/poker/venue-notes'];
+  const count = () => lower.filter((path) => asked.includes(path)).length;
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  expect(count(), `asked before any scroll: ${lower.filter((path) => asked.includes(path)).join(', ')}`).toBe(0);
+  await scrollThrough(page);
+  await expect.poll(count, { message: 'every lower section arrives' }).toBe(lower.length);
+  // A link straight to the reviews does not wait to be scrolled to.
+  asked.length = 0;
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID + '?action=review', { waitUntil: 'load' });
+  await expect.poll(() => asked.includes('/api/poker/venue-notes'), { timeout: 30_000 }).toBe(true);
+});
