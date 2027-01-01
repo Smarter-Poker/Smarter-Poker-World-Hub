@@ -343,7 +343,8 @@ function allowFeedRequest(env, now) {
   return true;
 }
 
-async function fetchJson(fetchImpl, requestUrl) {
+/** `missed(reason)` says why there is no list: a silent failure reads as "no tasks". */
+async function fetchJson(fetchImpl, requestUrl, missed) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_MS);
   try {
@@ -356,14 +357,17 @@ async function fetchJson(fetchImpl, requestUrl) {
     if (!response?.ok) {
       const named = gemiadFeedErrorName(status);
       if (named) console.warn('[offerwall] gemiad feed', named);
+      missed(named ? `gemiad_${named}` : `gemiad_http_${status}`);
       return null;
     }
     try {
       return await response.json();
     } catch {
+      missed('gemiad_unreadable');
       return null;
     }
   } catch {
+    missed(controller.signal.aborted ? 'gemiad_timeout' : 'gemiad_unreachable');
     return null;
   } finally {
     clearTimeout(timer);
@@ -375,12 +379,19 @@ async function fetchGemiadPayload(ctx) {
   const now = Number(ctx?.now) || Date.now();
   const cached = readCachedFeed(env, now);
   if (cached) return cached;
-  if (!allowFeedRequest(env, now)) return readCachedFeed(env, now);
+  const missed = (reason) => ctx?.onIncomplete?.(reason);
+  if (!allowFeedRequest(env, now)) {
+    missed('gemiad_own_rate_limit');
+    return null;
+  }
   const fetchImpl = typeof ctx?.fetchImpl === 'function' ? ctx.fetchImpl : fetch;
   const httpsUrl = gemiadOfferRequestUrl({ env });
   if (!httpsUrl) return null;
-  const payload = await fetchJson(fetchImpl, httpsUrl);
-  if (!payloadUsable(payload)) return null;
+  const payload = await fetchJson(fetchImpl, httpsUrl, missed);
+  if (!payloadUsable(payload)) {
+    if (payload) missed('gemiad_refused');
+    return null;
+  }
   writeCachedFeed(env, payload, now);
   return payload;
 }

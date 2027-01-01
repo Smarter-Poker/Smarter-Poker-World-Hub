@@ -2194,6 +2194,7 @@ jobs:
             __tests__/torox-uses-the-same-publication-path.law.test.mjs \
             __tests__/offer-quality-and-real-value.law.test.mjs \
             __tests__/micro-task-list-stays-true.law.test.mjs \
+            __tests__/a-partner-feed-that-fails-says-why.law.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
