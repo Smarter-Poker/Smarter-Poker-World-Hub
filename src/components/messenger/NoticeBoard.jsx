@@ -22,6 +22,7 @@ import {
     normalizeReactions,
     formatMemberSummary,
 } from '../../lib/clubNoticeBoard.mjs';
+import { usePresence } from '../../hooks/usePresence';
 import { NOTICE_BOARD_REFRESH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 function compressImageIfSupported(file) {
@@ -1419,7 +1420,11 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
             .slice(0, 6);
     }, [members, userId, mentionFilter]);
 
-    const memberSummary = formatMemberSummary(roleCounts, memberCount);
+    // Online is the one presence answer every surface uses, never the raw flag
+    // the board's rows carry, which stays set long after somebody leaves.
+    const presenceIds = useMemo(() => members.map(m => m.user_id), [members]);
+    const onlineIds = usePresence(presenceIds);
+    const memberSummary = formatMemberSummary({ ...roleCounts, online: onlineIds.size }, memberCount);
     const sortedSlaAgents = useMemo(() => {
         const list = members.filter(m => m && m.sla && typeof m.sla === 'object');
         return [...list].sort((a, b) => {
@@ -3173,7 +3178,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                     ? <img src={member.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     : initialsOf(member.display_name || member.username)}
                                             </div>
-                                            {member.is_online && (
+                                            {onlineIds.has(String(member.user_id).toLowerCase()) && (
                                                 <span
                                                     aria-label="Online"
                                                     style={{

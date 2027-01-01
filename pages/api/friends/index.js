@@ -104,7 +104,7 @@ export default async function handler(req, res) {
         if (!safeQ) return res.status(200).json({ success: true, data: [] });
         const { data, error } = await getSupabase()
           .from('hub_listed_profiles')
-          .select('id, username, display_name, avatar_url, favorite_game, is_vip, is_online')
+          .select('id, username, display_name, avatar_url, favorite_game, is_vip')
           // A stranger is found by the names they chose to show - never by
           // their legal name (owner-only since 2026-09-30, profileColumns.js).
           .or(`username.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%`)
@@ -196,9 +196,10 @@ export default async function handler(req, res) {
         if (action === 'full') {
           // ═══ FULL DATA for friends page ═══
           // Friends, followers and suggestions are other people: no legal name,
-          // no whereabouts, no last-seen (OWNER_ONLY_PROFILE_COLUMNS). Presence
-          // is the public is_online flag.
-          const fullFields = 'id, username, display_name, avatar_url, favorite_game, is_vip, is_online';
+          // no whereabouts, no last-seen (OWNER_ONLY_PROFILE_COLUMNS). Who is
+          // online is the page's to ask (usePresence): the raw flag stays set
+          // after somebody leaves, and 1,188 players read Online with 11 here.
+          const fullFields = 'id, username, display_name, avatar_url, favorite_game, is_vip';
           const friends = await resolveFriendIds(allFriendIds, fullFields);
 
           // 3. Pending incoming requests (with requester profiles)
