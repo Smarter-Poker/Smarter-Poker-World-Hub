@@ -89,6 +89,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { useNearBelow } from '../../../src/lib/poker-near-me/useNearBelow';
 import UsualDay from '../../../src/components/poker-near-me/UsualDay';
 import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
@@ -1274,7 +1275,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Enhancement suite state
   const [venueLeaderboard, setVenueLeaderboard] = useState([]);
   const [venueActivity, setVenueActivity] = useState({ days: [], maxCount: 1 });
-  const [popularHours, setPopularHours] = useState({ hours: [], maxCount: 1, peakHour: '' });
   const [checkinError, setCheckinError] = useState('');
 
   // Reviews state
@@ -1310,6 +1310,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // has finished loading and found nothing is ever listed as unavailable.
   const [quietWidgets, setQuietWidgets] = useState({});
   const [reviewOpenRequest, setReviewOpenRequest] = useState(0);
+  const [lowerMark, lowerNear] = useNearBelow(Boolean(action || tab || reviewOpenRequest));
   const markQuietWidget = useCallback(function (key, value) {
     setQuietWidgets(function (prev) {
       if (JSON.stringify(prev[key] || false) === JSON.stringify(value || false)) return prev;
@@ -1748,9 +1749,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .catch(function() { /* silent */ });
   }, [id]);
 
-  // Fetch venue enhancement data (leaderboard, activity, popular hours)
+  // Fetch venue enhancement data (leaderboard, activity)
   useEffect(function () {
-    if (!id) return;
+    if (!id || !lowerNear) return;
     // Leaderboard
     fetch('/api/poker/checkins/leaderboard?venue_id=' + id + '&period=month')
       .then(function(r) { return r.json(); })
@@ -1761,12 +1762,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .then(function(r) { return r.json(); })
       .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-    // Popular hours
-    fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-      .then(function(r) { return r.json(); })
-      .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
-      .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-  }, [id]);
+  }, [id, lowerNear]);
 
   // Fetch reviews
   var fetchReviews = async function () {
@@ -1805,9 +1801,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   };
 
   useEffect(function () {
-    if (!id) return;
+    if (!id || !lowerNear) return;
     fetchActivities();
-  }, [id]);
+  }, [id, lowerNear]);
 
   // The page draws the room it was sent, then reads it again. The second copy is
   // a new object for the same room: only a home game's own content is a reason to
@@ -2061,10 +2057,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           fetch('/api/poker/checkins/activity?venue_id=' + id)
             .then(function(r) { return r.json(); })
             .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
-            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-          fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-            .then(function(r) { return r.json(); })
-            .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
       })
@@ -2556,10 +2548,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           fetch('/api/poker/checkins/activity?venue_id=' + id)
             .then(function(r) { return r.json(); })
             .then(function(j) { if (j.success) setVenueActivity({ days: j.days || [], maxCount: j.maxCount || 1 }); })
-            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-          fetch('/api/poker/checkins/popular-hours?venue_id=' + id)
-            .then(function(r) { return r.json(); })
-            .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
         setTimeout(function () { setCheckinConfirm(false); }, 20000);
@@ -4007,7 +3995,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* BEST TIME TO GO WIDGET                      */}
             {/* ============================================ */}
-            <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />
+            <div ref={lowerMark} aria-hidden="true" />
+            {lowerNear && <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />}
 
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
@@ -4860,7 +4849,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </h3>
               
               {/* While the server has not said no, the heatmap shows its own loading line. */}
-              {!isVip && !vipLoading && !vipUnread ? (
+              {!lowerNear ? null : !isVip && !vipLoading && !vipUnread ? (
                 <div style={{ position: 'relative', minHeight: 220 }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
                     <PeakHoursHeatmap venueId={id} behindLock onAvailabilityChange={onPopularTimesAvailability} />
@@ -4947,9 +4936,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* REVIEWS & RATINGS SECTION (REPLACED WITH VenueReviews) */}
             {/* ============================================ */}
-            {/^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
+            {lowerNear && /^\d+$/.test(String(venue?.id ?? '')) && venue.venue_type !== 'home_game' && <VenuePhotos venueId={venue.id} venueName={venue.name} />}
             <section id={reviewsQuiet ? undefined : 'reviews-section'} hidden={reviewsQuiet || undefined} className="reviews-section">
-              <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />
+              {lowerNear && <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />}
             </section>
 
             {/* ============================================ */}
@@ -5045,7 +5034,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* LIVE CLUB COMMANDER FREEROLLS SECTION         */}
             {/* ============================================ */}
-            {venue?.id && (
+            {lowerNear && venue?.id && (
               <LiveClubFreerollsBanner
                 venueId={venue.id}
                 title="Live Club Freerolls At This Room"
@@ -5107,7 +5096,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* PLAYER NOTES (2026-12-01): recent-visit notes, newest first.
                 Names follow the check-in privacy rule (venuePlayerNotes.mjs). */}
-            {id && (
+            {lowerNear && id && (
               <VenuePlayerNotes
                 venueId={id}
                 timeZone={venueZone}
@@ -5276,7 +5265,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
-            {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
+            {lowerNear && venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
               <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}
             {venue.venue_type !== 'home_game' && (
