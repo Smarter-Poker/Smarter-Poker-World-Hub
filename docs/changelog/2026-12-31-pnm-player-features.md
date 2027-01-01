@@ -11,7 +11,7 @@
   and "Near" a city whose card rooms are all outside it, such as Chicago.
 - **Alerts.** Under $200, PLO and Weekends near me are one tap each.
 - **Home Games.** An empty search leads with hosting, then the three closest card rooms.
-- **Room pages.** Two owner sections and two sign-up sections became one of each, after the
+- **Room pages.** Two owner sections became one, and the sign-up sections come after the
   games instead of above them. Share opens the phone's own share sheet.
 - **Weak signal.** One bar still counts as online, so after 12 hours saved rooms, and room,
   series and tour pages already opened, came up empty in a card room. When the read fails

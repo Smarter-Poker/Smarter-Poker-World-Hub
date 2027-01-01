@@ -2762,7 +2762,7 @@ function buildSeriesPreview(rows, generatedAt) {
  * cheaper than the alternative of the sitemap inviting a crawler to pages
  * no road leads to.
  */
-function buildSeriesIndex(rows, today = new Date().toISOString().slice(0, 10)) {
+function buildSeriesIndex(rows, today) {
     const seen = new Set();
     const out = [];
     for (const series of rows) {
@@ -2848,7 +2848,7 @@ export async function getStaticProps() {
 
         const cleaned = allData.map(withCleanCity);
         const initialSeries = buildSeriesPreview(cleaned, generatedAt);
-        const seriesIndex = buildSeriesIndex(cleaned);
+        const seriesIndex = buildSeriesIndex(cleaned, new Date().toISOString().slice(0, 10));
         return {
             props: {
                 initialSeries,

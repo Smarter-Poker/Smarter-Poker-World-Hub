@@ -93,10 +93,12 @@ test('a search with no home game offers hosting first and then the closest rooms
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
 
-test('a room page asks its owner once and its player once, after the games', () => {
+test('a room page asks its owner once, and asks for a sign-up after the games and not before', () => {
   const page = read('pages/hub/venues/[id].js');
   assert.equal(page.match(/<(?:VenueOwnerClaimCard|UnclaimedVenueB2BClaimCard)/g).length, 1);
-  assert.equal(page.match(/<(?:SmarterAccountUnlockGate|SmarterConversionCta)/g).length, 1);
-  assert.ok(page.indexOf('<SmarterConversionCta') > page.indexOf('Daily Tournament Schedule</h2>'));
+  for (const ask of ['<SmarterAccountUnlockGate', '<SmarterConversionCta']) {
+    assert.equal(page.split(ask).length, 2, ask);
+    assert.ok(page.indexOf(ask) > page.indexOf('Daily Tournament Schedule</h2>'), ask);
+  }
   assert.match(read('src/components/poker-near-me/VenueOwnerClaimCard.jsx'), /Is This Your Room\?/);
 });

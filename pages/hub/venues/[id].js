@@ -8,6 +8,7 @@
 import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
@@ -5246,10 +5247,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
-            {/* One invitation, after the room itself. It used to be two, above the games. */}
+            {/* The sign-up invitation comes after the room itself. It used to sit above the games. */}
+            <SmarterAccountUnlockGate
+              variant="live-venue-intel"
+              context={`venue-${String(id || 'detail')}`}
+              title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
+              redirectPath={`/hub/venues/${id || ''}`}
+            />
             <SmarterConversionCta
               eyebrow="Free Live Poker Room Companion"
-              title={`Get Seat And Tournament Alerts At ${venue?.name || 'This Poker Room'} Free`}
+              title="Check In Live, Track Waitlists & Log Sessions Free"
               description="Join Smarter.Poker Free To Check In, Save Rooms, See Which Friends Are Going, And Track Your Results."
               primaryLabel="Create Free Account"
               primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
