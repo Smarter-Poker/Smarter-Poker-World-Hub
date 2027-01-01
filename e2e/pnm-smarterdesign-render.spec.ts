@@ -642,7 +642,7 @@ test('the events page on a phone has one filter box, and no button against the e
   expect(found).toEqual({ boxes: [], edge: [] });
 });
 
-test('the daily list shows a lone tournament once, and the week on one row', async ({ page, context, baseURL }) => {
+test('the daily list shows a lone tournament once, and no day of the week alone', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await installPnmOffline(context, page, new URL(baseURL!).origin, false);
   const only = { ...TOURNAMENTS[0], start_time: '23:59' };
@@ -650,10 +650,14 @@ test('the daily list shows a lone tournament once, and the week on one row', asy
   await page.goto('/hub/poker-near-me/daily-tournaments', { waitUntil: 'load' });
   const days = page.locator('.day-selector .day-btn');
   await expect(days.first()).toBeVisible({ timeout: 30_000 });
-  expect(await days.evaluateAll((all) => ({
-    rows: new Set(all.map((day) => Math.round(day.getBoundingClientRect().top))).size,
-    cut: all.filter((day) => day.scrollWidth > day.clientWidth + 1).map((day) => day.textContent),
-  }))).toEqual({ rows: 1, cut: [] });
+  expect(await days.evaluateAll((all) => {
+    const boxes = all.map((day) => day.getBoundingClientRect());
+    return {
+      firstRow: boxes.filter((box) => Math.round(box.top) === Math.round(boxes[0].top)).length,
+      full: Math.abs(boxes[3].right - boxes[6].right) < 2,
+      small: boxes.filter((box) => box.width < 44 || box.height < 44).length,
+    };
+  })).toEqual({ firstRow: 4, full: true, small: 0 });
   await page.goto('/hub/daily-tournaments', { waitUntil: 'load' });
   await expect(page.locator('.tournament-card').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.tournament-card')).toHaveCount(1);

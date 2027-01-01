@@ -375,10 +375,10 @@ body.world-poker-near-me :is(.load-more-btn, .pnm-empty-state button, .empty-sta
     font-size: 11px !important;
   }
 
-  /* The week is one row, so no day is left alone underneath the others. */
+  /* Four days, then three, each row full: no day is left alone, and every day is a full 44px touch target. */
   body.world-poker-near-me .day-selector .day-btn {
-    width: calc((100% - 24px) / 7);
-    padding-inline: 0 !important;
+    flex: 1 1 calc(25% - 3px);
+    width: auto;
   }
 
   body.world-poker-near-me .daily-filter-input,
