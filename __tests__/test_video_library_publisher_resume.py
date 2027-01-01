@@ -2466,13 +2466,14 @@ class VideoLibraryPublisherResumeTest(unittest.TestCase):
             'source_post_id': '44444444-4444-4444-8444-444444444444',
             'caption': asset['title'],
         }
-        for is_public, held, blocked, publishes in (
-            (False, set(), False, True),
-            (True, set(), False, False),
-            (False, {key}, False, False),
-            (False, set(), True, False),
+        for is_public, deleted, held, blocked, publishes in (
+            (False, False, set(), False, True),
+            (True, False, set(), False, False),
+            (False, True, set(), False, False),
+            (False, False, {key}, False, False),
+            (False, False, set(), True, False),
         ):
-            with self.subTest(is_public=is_public, held=bool(held), blocked=blocked):
+            with self.subTest(is_public=is_public, deleted=deleted, held=bool(held), blocked=blocked):
                 published = []
                 self._configure_ops07_run(
                     [asset],
@@ -2488,7 +2489,7 @@ class VideoLibraryPublisherResumeTest(unittest.TestCase):
                     {asset['id']} if published or is_public else set()
                 )
                 self.bridge._load_existing_publications = lambda: {
-                    asset['id']: {**reel, 'is_public': is_public}
+                    asset['id']: {**reel, 'is_public': is_public, 'is_deleted': deleted}
                 }
                 self.bridge._load_reconciliation_held_keys = lambda: held
                 if blocked:
@@ -2509,6 +2510,13 @@ class VideoLibraryPublisherResumeTest(unittest.TestCase):
         self.bridge._select_page = lambda table, select, *_rest: selected.append(select) or []
         self.bridge._load_existing_publications()
         self.assertIn('is_public', selected[0].split(','))
+        self.assertIn('is_deleted', selected[0].split(','))
+
+    def test_a_video_taken_down_is_never_read_for_publication(self):
+        asked = []
+        self.bridge._select_page = lambda _table, _select, filters, *_rest: asked.append(filters) or []
+        list(self.bridge._catalog_pages())
+        self.assertEqual(asked[0]['moderation_state'], 'eq.active')
 
     def test_a_reel_not_held_still_fails_when_the_feed_cannot_show_it(self):
         asset = self._held_asset()

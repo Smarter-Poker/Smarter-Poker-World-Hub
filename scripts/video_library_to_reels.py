@@ -1541,7 +1541,7 @@ def _load_existing_publications():
     while True:
         rows = _select_page(
             'social_reels',
-            'id,source_asset_id,source_post_id,caption,is_public',
+            'id,source_asset_id,source_post_id,caption,is_public,is_deleted',
             {'origin_type': 'eq.video_library', 'source_asset_id': 'not.is.null'},
             'created_at.desc,id.asc',
             EXISTING_PAGE_SIZE,
@@ -1678,7 +1678,10 @@ def _load_platform_supply_rows(exclude_video_ids=None):
 
 
 def _catalog_pages(source=None):
-    filters = {'type': 'in.(cash,tournament,slots)'}
+    # A video taken down for rights is never checked or published again. Its
+    # catalogue row can read verified later, and publish_video_library_reel does
+    # not look at the takedown itself.
+    filters = {'type': 'in.(cash,tournament,slots)', 'moderation_state': 'eq.active'}
     if source:
         filters['source_id'] = f'eq.{source}'
     offset = 0
@@ -1983,6 +1986,7 @@ def _new_stats():
         'deadline_phase': None,
         'reconciliation_held_keys': 0,
         'reconciliation_held': 0,
+        'removed_reels': 0,
         'catalog_scan_complete': False,
         'aborted_reason': None,
         'publication_controls': None,
@@ -2210,6 +2214,10 @@ def run_bridge(args):
                 _record_ops07(stats, 'stale', row)
 
             current = existing.get(asset_id)
+            if current and current.get('is_deleted') is True:
+                # Removed by a person. It is not checked, published or proved visible.
+                stats['removed_reels'] += 1
+                continue
             caption = (row.get('title') or row.get('source_name') or '').strip()
             caption_matches = bool(current and (current.get('caption') or '').strip() == caption)
             verification_fresh = _verification_is_fresh(row, freshness_now)

@@ -10,3 +10,6 @@ The publisher then saw a recent good check and treated the Reel as up to date, w
 checked and published again, ahead of routine renewals. A Reel on a reconciliation hold, or with a confirmed playback failure, stays hidden.
 
 Test: `__tests__/test_video_library_publisher_resume.py`.
+
+**Hardened January 1.** A rights takedown also makes a Reel private, and the publish function does not check for one. So a video
+that was taken down is no longer read at all, and a deleted Reel is never treated as hidden by mistake.
