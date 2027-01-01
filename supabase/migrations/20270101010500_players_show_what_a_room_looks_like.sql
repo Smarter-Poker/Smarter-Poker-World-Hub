@@ -8,7 +8,8 @@
 -- only photo table was read by one page and held eight placeholder pictures
 -- belonging to no room. A player's photo waits here until the owner approves
 -- it. Only the server reads or writes this table. The owner is told once an
--- hour at most, and never about the test players.
+-- hour at most, and never about the test players. user_id has no foreign key: a
+-- link to a live table locks it while this is installed.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 DO $pre$ BEGIN
@@ -20,7 +21,7 @@ END $pre$;
 CREATE TABLE public.pnm_venue_photos(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  venue_id integer NOT NULL REFERENCES public.poker_venues(id) ON DELETE CASCADE,
- user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL,
  path text NOT NULL UNIQUE CHECK(path ~ '^venue-photos/[0-9]+/[0-9a-f-]{36}\.(jpg|png|webp)$'),
  status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
  created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz, decided_by uuid,
