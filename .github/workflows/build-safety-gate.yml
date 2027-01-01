@@ -2322,6 +2322,10 @@ jobs:
         # Alert 459468: questions that had just arrived were reported as waiting 48 h.
         run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
+      - name: Poker Near Me Plans Follow A Moved Tournament And A Held Review Waits
+        # Both proofs were in the tree and no check named them.
+        run: node --test __tests__/pnm-moved-tournaments-postgres.test.mjs __tests__/a-held-room-review-waits-postgres.test.mjs
+
       # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
       # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
       # instead of ~8m45s sequentially. Every suite keeps its own isolated
