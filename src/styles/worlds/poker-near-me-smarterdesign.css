@@ -1111,6 +1111,11 @@ body.world-poker-near-me .pnm-map-surface__tap-hint {
   display: none;
 }
 
+/* A pin is a button to a screen reader, and the site slides every button's transform for
+   0.3s. So each pin trailed the map after a zoom, and the player's own stood in the lake.
+   The map's own zoom and cluster animations keep theirs. */
+.leaflet-map-pane:not(.leaflet-zoom-anim,.leaflet-cluster-anim) .leaflet-marker-icon {transition:none}
+
 @media (max-width: 768px), (pointer: coarse) {
   body.world-poker-near-me .pnm-map-surface[data-map-fullscreen='false'] .pnm-map-surface__tap-hint {
     position: absolute;

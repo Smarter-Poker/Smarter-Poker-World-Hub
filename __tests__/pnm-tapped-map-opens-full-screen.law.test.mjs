@@ -97,6 +97,11 @@ test('on a phone the small map keeps nothing over its rooms that the full map al
     /data-map-tap-opens='true'\]\[data-map-fullscreen='false'\] :is\([^{]*\.leaflet-control-zoom[^{]*\{\s*display: none !important/);
 });
 
+test('a pin moves with the map, never 0.3 seconds behind it', () => {
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'),
+    /\.leaflet-map-pane:not\(\.leaflet-zoom-anim,\.leaflet-cluster-anim\) \.leaflet-marker-icon \{transition:none\}/);
+});
+
 test('on a phone the map never reopens at an old zoom, and its header clears the clock', () => {
   const map = read('src/components/poker-near-me/VenueMap.jsx');
   assert.match(map, /setCameraMoved, \{ restore: !isTouchMap\(\) \}/);
