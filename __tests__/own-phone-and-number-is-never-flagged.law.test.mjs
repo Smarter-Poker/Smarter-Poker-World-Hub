@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 const DIR = join(process.cwd(), 'supabase/migrations');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
+assert.ok(files.length > 100, 'the migrations folder was read');
 
 function newest(name) {
     let body = null;
