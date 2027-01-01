@@ -85,6 +85,20 @@ function localDate(value, includeTime) {
   });
 }
 
+const safePage = value => typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/.test(value) ? value : null;
+const phoneLabel = value => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(value || ''); return m && `(${m[1]}) ${m[2]}-${m[3]}`; };
+function Organizer({ contact }) {
+  const page = safePage(contact?.url);
+  const phone = phoneLabel(contact?.phone);
+  if (!page && !phone) return null;
+  const link = 'inline-flex min-h-[44px] items-center font-semibold text-sky-300 underline';
+  return <p className="flex flex-wrap items-center gap-x-4">
+    <span>{contact.organizer}</span>
+    {phone && <a className={link} href={'tel:' + contact.phone}>Call {phone}</a>}
+    {page && <a className={link} href={page} target="_blank" rel="noopener noreferrer nofollow">Organizer Page<span className="sr-only"> For {contact.organizer}, Opens In A New Tab</span></a>}
+  </p>;
+}
+
 function ListingCard({ row, detail = false }) {
   const starts = localDate(row.starts_at, true);
   const seen = localDate(row.last_seen_at, false);
@@ -94,6 +108,7 @@ function ListingCard({ row, detail = false }) {
     <h2 className="text-lg font-bold text-white">{row.name}</h2>
     <p>{[row.game_type, row.stakes, row.frequency?.replace(/^./, letter => letter.toUpperCase())].filter(Boolean).join(' · ')}</p>
     {starts && <p>Advertised Start · {starts}</p>}
+    <Organizer contact={row.contact} />
     {freshness && <p className="text-slate-300" title={'Ad Last Seen ' + seen}>
       {freshness.aging && <strong className="text-white">Needs Confirmation · </strong>}Ad {freshness.label}
     </p>}
@@ -238,12 +253,12 @@ function Directory({ defaultState }) {
         </LobbyPodField>
       </div>
       {invalid && <p role="alert">Enter Just The City Name. Leave Out ZIP Codes And Addresses.</p>}
-      <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Unclaimed Games</LobbyPodAction></div>
+      <div className="pnm-lobby-pod__actions"><LobbyPodAction type="submit">Find Games</LobbyPodAction></div>
     </form>
     <SuggestHomeGame defaultState={defaultState} />
     <Status reply={reply} refresh={refresh} />
     {reply?.rows && <>
-      <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Unclaimed Games Found'}
+      <p role="status">{reply.rows.length ? 'Page ' + (1 + filters.offset / PAGE_SIZE) : 'No Games Found Here Yet'}
         {' · '}{[filters.city, filters.state].filter(Boolean).join(', ') || 'All Locations'}</p>
       {reply.rows.map(row => <ListingCard key={row.id} row={row} />)}
     </>}
@@ -255,13 +270,13 @@ function Directory({ defaultState }) {
   </div>;
 }
 
-export default function ImportedHomeGames({ defaultState }) {
-  const [open, setOpen] = useState(false);
+export default function ImportedHomeGames({ defaultState, startOpen = false }) {
+  const [open, setOpen] = useState(startOpen);
   const initial = PNM_US_STATE_CODES.includes(defaultState) ? defaultState : '';
   return <LobbyPodPanel>
     <button type="button" className="min-h-[44px] w-full text-left font-bold text-sky-300"
       aria-expanded={open} onClick={() => setOpen(previous => !previous)}>
-      {open ? 'Hide Unclaimed Listings' : 'Browse Unclaimed Home Games'}
+      {open ? 'Hide Public Poker Nights' : 'Browse Public Poker Nights And Home Games'}
     </button>
     {open && <Directory key={initial} defaultState={initial} />}
   </LobbyPodPanel>;

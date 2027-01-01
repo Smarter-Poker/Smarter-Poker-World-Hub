@@ -1512,7 +1512,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     ]);
     env.server = () => externalAnswer([]);
     await search();
-    assert.match(view.text(), /No Unclaimed Games Found/);
+    assert.match(view.text(), /No Games Found Here Yet/);
     assert.doesNotMatch(view.text(), /Thursday Game/);
   } finally { await view.close(); }
 });

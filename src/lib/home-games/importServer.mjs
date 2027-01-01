@@ -88,6 +88,7 @@ const EMPTY_FEED = 'Feed Returned No Eligible Games. Current Listings Were Kept.
 const reasons = {
   'Disabled': 'This Source Is Paused.',
   'Host Sent': 'The Host Sent Us This Game. There Is No Page To Collect.',
+  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself Every Two Weeks.',
   'Check Feed Format': 'More Than 200 Games Returned. Check The Feed Address And Format.',
   'Unreadable Event Feed': 'The Feed Is Not Readable JSON. Check The Format.',
   'Invalid Event Feed': 'The Feed Has No Event List. Check The Address And Format.',
@@ -175,6 +176,8 @@ export async function renewListing(db, id, now = new Date()) {
 export async function refreshSource(db, source, run) {
   if (!source?.enabled) throw Error('Disabled');
   if (source.url?.startsWith(HOST_SENT)) throw Error('Host Sent');
+  // Collecting it would expire every game the person read from it.
+  if (source.read_by === 'person') throw Error('Read By A Person');
   const started = new Date().toISOString();
   let batch;
   try {
@@ -226,7 +229,7 @@ export async function publicImports(db, filters, now = new Date()) {
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
   let q = db
     .from('pnm_game_imports')
-    .select(fields + ',pnm_game_sources!inner(enabled)')
+    .select(fields + ',pnm_game_sources!inner(enabled),pnm_game_contacts(organizer,phone,contact_url)')
     .eq('status', 'published')
     .eq('pnm_game_sources.enabled', true)
     .gt('expires_at', now.toISOString());
@@ -241,7 +244,12 @@ export async function publicImports(db, filters, now = new Date()) {
   return {
     listings: data
       .slice(0, limit)
-      .map((row) => Object.fromEntries(fields.split(',').map((k) => [k, row[k]]))),
+      .map((row) => {
+        // The organizer's email stays with staff. Players get the published phone and page.
+        const contact = [row.pnm_game_contacts].flat()[0];
+        return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
+          ...(contact && { contact: { organizer: contact.organizer, phone: contact.phone, url: contact.contact_url } }) };
+      }),
     hasMore: data.length > limit,
   };
 }
