@@ -3657,7 +3657,7 @@ export async function fetchPublicOrgWebsiteSafe(
         status: 0,
         finalUrl: currentUrl,
         html: '',
-        error: String(err?.name || err?.message || 'fetch_failed').slice(0, 80),
+        error: String(err?.cause?.code || err?.name || err?.message || 'fetch_failed').slice(0, 80),
       };
     }
 
@@ -3785,6 +3785,7 @@ export async function crawlWebsiteForVerifiedContacts(
     return {
       ok: false,
       httpStatus: home.status || 0,
+      error: home.error || null,
       homepageHtml: '',
       finalUrl: home.finalUrl || rawUrl,
       primaryEmail: null,
@@ -6032,7 +6033,14 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
                 venue.name
               )));
 
-        if (failedHttpOrDns || failedHomepageValidity) {
+        // Refused, slow or failing is not gone. On 2027-01-01 ninety-six rooms, the
+        // Bellagio, Borgata and every Hollywood casino among them, were marked dead
+        // because their websites turn robots away, and a website marked dead may be
+        // replaced. Only a missing page or a name that no longer exists is gone.
+        const gone = [404, 410].includes(crawled.httpStatus) || crawled.error === 'ENOTFOUND';
+        if (failedHttpOrDns && !gone) {
+          websiteHealthStatus = venue.website_health_status === 'verified_poker' ? 'verified_poker' : 'unreachable';
+        } else if (failedHttpOrDns || failedHomepageValidity) {
           const isParkedPage =
             failedHttpOrDns || PARKED_OR_FOR_SALE_DOMAIN_RE.test(crawled.homepageHtml || '');
           websiteHealthStatus = isParkedPage ? 'dead_or_parked' : 'healed_off_topic';

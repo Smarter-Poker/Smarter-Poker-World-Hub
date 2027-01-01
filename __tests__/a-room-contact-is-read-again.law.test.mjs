@@ -31,9 +31,9 @@ function world(rows, refused = []) {
   };
   return { patches, db: { from, rpc: async () => ({ data: null, error: null }) } };
 }
-async function crawl(row, { html = '', refused = [] } = {}) {
+async function crawl(row, { html = '', refused = [], status = 503, fail = null } = {}) {
   const w = world([row], refused); const asked = [];
-  const fetchImpl = async (url) => { asked.push(String(url)); return new Response(html, { status: html ? 200 : 503, headers: { 'content-type': 'text/html' } }); };
+  const fetchImpl = async (url) => { asked.push(String(url)); if (fail) throw fail; return new Response(html, { status: html ? 200 : status, headers: { 'content-type': 'text/html' } }); };
   const dnsResolver = { resolveMx: async () => [{ exchange: 'mail.example.net', priority: 10 }], resolve4: async () => ['93.184.216.34'] };
   await crawlUnclaimedPokerVenuesForOutreach(w.db, { batchSize: 1, fetchImpl, dnsResolver, nowIso: NOW });
   return { patch: w.patches[0], asked };
@@ -63,6 +63,21 @@ test('one bad answer never replaces a website that worked last time', async () =
   const down = await crawl(room({ email: null, outreach_email_source: null }));
   assert.equal(down.patch.website, undefined);
   assert.ok(!down.asked.some((url) => url.includes('bing.')), 'no search for another website');
+});
+
+test('a website that refuses, stalls or fails is not dead: it keeps its place and its email', async () => {
+  const before = { email: null, outreach_email_source: null, website_health_status: null };
+  const cases = { refused: { status: 403 }, busy: { status: 429 }, failing: { status: 503 }, slow: { fail: Object.assign(new Error('x'), { name: 'TimeoutError' }) },
+    dropped: { fail: Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }) } };
+  for (const [why, over] of Object.entries(cases)) {
+    const seen = await crawl(room(before), over);
+    assert.equal(seen.patch.website_health_status, 'unreachable', why); assert.equal(seen.patch.website, undefined, why);
+    assert.ok(!seen.asked.some((url) => url.includes('bing.')), why + ': no other website is looked for');
+    assert.ok(!('email' in seen.patch), why);
+  }
+  for (const over of [{ status: 404 }, { status: 410 }, { fail: Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }) }]) {
+    assert.equal((await crawl(room(before), over)).patch.website_health_status, 'dead_or_parked');
+  }
 });
 
 test('a hard bounce clears the room that used the address, never a claimed one', () => {

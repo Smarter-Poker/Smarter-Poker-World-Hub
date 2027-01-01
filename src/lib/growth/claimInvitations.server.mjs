@@ -16,7 +16,7 @@ import { idBatches } from '../inBatches.mjs';
 import { contactOperation } from '../poker-near-me/organizerContactServer.mjs';
 import { collectOrganizerContacts } from '../poker-near-me/organizerContacts.mjs';
 import { staffOperation } from '../poker-near-me/organizerInviteServer.mjs';
-import { STARTER_SOURCES } from '../home-games/starterSources.mjs';
+import { STARTER_CONTACTS, STARTER_SOURCES } from '../home-games/starterSources.mjs';
 
 // The platform's own account issues; the owner's personal accounts never do.
 const ISSUER = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
@@ -193,15 +193,18 @@ export async function queueGameInvitations(db, { now = Date.now(), check = check
     if (!checked.ok) return { queued, reason: 'claim_path_failed', step: checked.step, error: checked.error };
     const website = new URL(listing.pnm_game_sources.url).origin + '/';
     // A website that refuses to be read is an ordinary answer, never a reason to look elsewhere.
-    const contacts = await collect({ website, kind: 'lead', type: 'bar_leagues' }).then((found) => found.contacts, () => []);
-    const mail = contacts.find((item) => item.type === 'email' && item.value.split('@')[1] === host);
+    const contacts = await collect({ website, kind: 'lead', type: 'bar_leagues' }).then((found) => found.contacts, () => null);
+    if (!contacts) continue;
+    const read = Object.hasOwn(STARTER_CONTACTS, host) ? STARTER_CONTACTS[host] : null;
+    const mail = contacts.find((item) => item.type === 'email' && item.value.split('@')[1] === host) || (read && { value: read.email, sourceUrl: read.proof, read: read.checked });
     if (!mail) continue;
     const organizer = STARTER_SOURCES.find((source) => hostOf(source.url) === host)?.organizer || host;
     if (!await enqueue(db, mail.value, {
       prospect_name: organizer, organization_name: organizer, vertical: 'bar_leagues', source_type: 'league_website',
       source_url: mail.sourceUrl, website_url: website, city: listing.city, state: listing.state,
       metadata: { extractionMethod: 'mailto', claim: { kind: 'import', id: listing.id, listing: listing.name,
-        evidence: `Automated: ${mail.value} is published on the organizer website ${mail.sourceUrl}`.slice(0, 500) } },
+        evidence: (mail.read ? `Read ${mail.read}: ${mail.value} is published at ${mail.sourceUrl}`
+          : `Automated: ${mail.value} is published on the organizer website ${mail.sourceUrl}`).slice(0, 500) } },
     })) continue;
     queued += 1;
     room -= 1;
