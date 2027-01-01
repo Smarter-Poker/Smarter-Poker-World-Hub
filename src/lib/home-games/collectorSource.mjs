@@ -17,7 +17,8 @@ const media = {
   html: ['text/html'],
 };
 
-export const PAGE_QUERY = /\?(?:ical=1|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
+// World Tavern Poker's finder names one area in its address ("?findagame=1083").
+export const PAGE_QUERY = /\?(?:ical=1|findagame=\d{1,6}|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
       // Two queries are permitted: the export switch WordPress calendars use, and one
@@ -91,6 +92,12 @@ export async function readSource(source, run = new Map()) {
   return readPublicSource(url, format, GAME_AGENT);
 }
 
+/** A league's own published week, at an address written in our code and never one anybody typed. */
+export async function readLeagueFeed(url, format, run = new Map()) {
+  await robotsAllow(url, run);
+  return readPublicSource(url, format, GAME_AGENT);
+}
+
 // Contact discovery uses the same socket-bound public resolver and body limits.
 // Only a missing robots file can mean no directives. One redirect is followed,
 // between a website's own www and bare address, with the path unchanged. Any
@@ -131,7 +138,10 @@ async function readPublicSource(url, format, agent, robots = false) {
       throw Error(DISALLOWED);
     }
     const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
-    if (response.statusCode !== 200 || !media[format].includes(type)
+    // Some websites answer every unknown address with their home page. That is no rules file,
+    // unless the page is one that stops a visitor to check it.
+    const home = robots && type === 'text/html';
+    if (response.statusCode !== 200 || !(home || media[format].includes(type))
         || (response.headers['content-encoding'] || 'identity') !== 'identity') {
       // A page that is gone says something. A page that will not answer a robot says nothing.
       throw Object.assign(Error('Unexpected Source Response'), { gone: [404, 410].includes(response.statusCode) });
@@ -146,7 +156,10 @@ async function readPublicSource(url, format, agent, robots = false) {
     }
     // An empty robots file is a complete answer: it sets no rule.
     if ((!size && !robots) || !response.complete) throw Error('Incomplete Source');
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    if (!home) return body;
+    if (/verify(?:ing)? (?:that )?you|checking your (?:browser|connection)|cf-challenge|access denied/i.test(body)) throw Error('Website Refused The Visit');
+    return '';
   } finally {
     response.destroy();
   }
