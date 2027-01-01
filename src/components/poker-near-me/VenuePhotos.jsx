@@ -64,7 +64,7 @@ export default function VenuePhotos({ venueId, venueName }) {
           ))}
         </div>
       )}
-      <p className={styles.small}>{photos.length ? '' : 'No Photos Yet. Been Here? Show Other Players What It Looks Like. '}Use Your Own Photo, Ask Before You Show A Face, And Follow The Room&apos;s Camera Rules.</p>
+      <p className={styles.small}>{photos.length ? '' : 'No Photos Yet. Been Here? Show Other Players What It Looks Like. '}Use Your Own Photo, Ask Before You Show A Face, And Follow The House Camera Rules.</p>
       <p role="status" className={note ? (note.bad ? styles.bad : styles.good) : styles.none}>{note?.text}</p>
       {open && (
         <div className={styles.viewer} role="dialog" aria-modal="true" aria-label="Room Photo" onClick={() => setOpen(null)}>
