@@ -1408,3 +1408,20 @@ body.world-poker-near-me .pnm-filter-toggle.pnm-filter-toggle[aria-pressed="true
 .pnm-nearest-rooms span {flex:1;min-width:0}
 .pnm-nearest-rooms strong {display:block;font-size:16px;color:#fff}
 .pnm-nearest-rooms b {white-space:nowrap;color:#fff}
+
+/* A room's schedule: when, what and how much on two lines, and the rest on its own page. */
+.venue-row-page {display:block;color:#fff;font-weight:700;text-decoration:underline;text-decoration-color:#57a8e0;text-underline-offset:3px}
+.venue-row-remind {display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;padding:4px 14px;border:1px solid #497497;border-radius:12px;background:linear-gradient(164deg,#254771,#102745 60%,#071321);color:#f3faff;font:650 14px/1.2 system-ui;text-decoration:none;cursor:pointer}
+.venue-schedule-more {display:none}
+@media screen and (max-width:640px) {
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.is-later {display:none}
+  .venue-schedule-more.section-action-btn {display:flex;justify-content:center;width:100%;min-height:48px;margin-top:4px}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page {grid-template-columns:auto auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 12px;margin-bottom:8px}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > * {grid-column:auto}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > *::before {content:none!important}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > th {gap:0 6px;justify-content:flex-start}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > td:nth-child(3) {text-align:right;font-size:17px}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page > td:is(:nth-child(4),:last-child) {grid-column:1/-1;font-size:14px}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page .venue-row-page {padding:4px 0;font-size:16px}
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr.has-page .venue-row-more {display:none!important}
+}

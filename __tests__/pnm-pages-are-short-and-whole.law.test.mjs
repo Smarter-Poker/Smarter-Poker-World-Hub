@@ -60,3 +60,40 @@ test('upcoming series come first and finished ones are apart', () => {
   assert.deepEqual(rows.filter((r) => r.ahead).map((r) => r.id), [2]);
   assert.match(source, /\[seriesAhead, seriesFinished\]\.map/);
 });
+
+test('a room prints each tournament once, in the order they happen', async () => {
+  const { feedOnlyRows, roomScheduleGroups } = await import('../src/lib/poker-near-me/roomSchedule.mjs');
+  const feed = [
+    { id: 'a', event_date: '2027-01-14', start_time: '6:00PM', buy_in: 200, tournament_name: 'Bounty' },
+    { id: 'z', event_date: '2027-01-02', start_time: '7:00 PM', buy_in: 50 },
+  ];
+  const own = [
+    { day_of_week: '2027-01-18', event_date: '2027-01-18', start_time: '10:00 AM', buy_in: 135 },
+    { day_of_week: '2027-01-14', event_date: '2027-01-14', start_time: '18:00', buy_in: 200 },
+    { day_of_week: '2027-01-14', event_date: '2027-01-14', start_time: '9:00 AM', buy_in: 65 },
+    { day_of_week: 'Friday', event_date: null, start_time: '7:00 PM', buy_in: 80 },
+  ];
+  const groups = roomScheduleGroups(own, feed);
+  assert.deepEqual(Object.keys(groups), ['2027-01-14', '2027-01-18', 'Friday']);
+  assert.deepEqual(groups['2027-01-14'].map((row) => [row.start_time, row.day_of_week, row.id, row.tournament_name]), [['9:00 AM', 'Thursday', undefined, undefined], ['18:00', 'Thursday', 'a', 'Bounty']]);
+  assert.deepEqual(feedOnlyRows(groups, feed).map((row) => row.id), ['z'], 'the other table keeps only what this one lacks');
+  const page = read('pages/hub/venues/[id].js');
+  assert.match(page, /\.\.\.feedOnlyRows\(groupedSchedules, tournamentSchedule\)/);
+  assert.match(page, /Show All \{Object\.values\(groupedSchedules\)\.flat\(\)\.length\} Tournaments/, 'the rest are counted and one tap away');
+});
+
+test('a saved room is still there when the signal is weak and the copy is old', async () => {
+  const store = new Map([['sp_pnm_offline_v1:favorites_venues', JSON.stringify({ v: 1, data: [{ id: 3 }], cachedAt: '2026-12-01T00:00:00Z', expiresAt: 1 })]]);
+  globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  try {
+    const { readPnmOfflineCache } = await import('../src/lib/poker-near-me/offlineCache.js');
+    assert.equal(readPnmOfflineCache('favorites_venues'), null, 'an old copy is not shown as current');
+    const copy = readPnmOfflineCache('favorites_venues', { allowExpired: true });
+    assert.deepEqual([copy.data[0].id, copy.expired], [3, true]);
+  } finally { delete globalThis.window; }
+  for (const file of ['pages/hub/venues/[id].js', 'pages/hub/series/[id].js', 'pages/hub/tours/[code].js']) assert.match(read(file), /allowExpired: Boolean\(error\)/, file);
+  const saved = read('src/components/poker-near-me/FavoritesTabPanel.jsx');
+  assert.match(saved, /allowExpired: true/);
+  assert.match(saved, /if \(!fromCopy\) writePnmOfflineCache/, 'a copy of a copy must not look newly read');
+  assert.match(saved, /Saved Copy From/);
+});

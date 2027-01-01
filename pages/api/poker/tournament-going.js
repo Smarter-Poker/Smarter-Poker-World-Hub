@@ -94,10 +94,11 @@ export default async function handler(req, res) {
 
     const ids = parseTournamentIds(req.query.tournaments);
     if (!ids) return res.status(400).json({ success: false, error: 'Invalid tournaments' });
+    // in-list: bounded at MAX_TOURNAMENTS (60) tournament ids
     const going = await rowsOf(db.from('pnm_tournament_going').select('user_id, tournament_id').in('tournament_id', ids).limit(1000));
     const friendIds = await visibleFriends(db, user.id, going.map((row) => row.user_id));
     const profiles = friendIds.length
-      ? await rowsOf(db.from('profiles').select('id, username, display_name').in('id', friendIds))
+      ? await rowsOf(db.from('profiles').select('id, username, display_name').in('id', friendIds.slice(0, 100)))
       : [];
     const names = new Map(profiles.map((row) => [row.id, row.display_name || row.username]).filter(([, name]) => name));
     const friends = {};

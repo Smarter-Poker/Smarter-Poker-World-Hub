@@ -91,6 +91,8 @@ import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveG
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getClockedOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+import { feedOnlyRows, roomScheduleGroups } from '../../../src/lib/poker-near-me/roomSchedule.mjs';
+import { tournamentPagePath } from '../../../src/lib/poker-near-me/tournamentPage.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { operatorCalendar } from '../../../src/lib/poker-near-me/operatorCalendar.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
@@ -897,7 +899,6 @@ const VENUE_HERO_PLATES = {
   poker_club: '/images/pnm-redesign/casino-command-map-v1.webp',
 };
 
-const DAYS_ORDER = ['Daily', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function formatScheduleOccurrenceDate(value) {
   if (typeof value !== 'string') return null;
@@ -912,6 +913,8 @@ function formatScheduleOccurrenceDate(value) {
   var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return { iso: iso, label: months[month - 1] + ' ' + day + ', ' + year };
 }
+
+const FIRST_SCHEDULE_ROWS = 10;
 
 function scheduleGroupIsToday(day, schedules, today) {
   if (!today) return false;
@@ -931,12 +934,6 @@ function scheduleVenueToday(timezone, now) {
   }
   var part = function (type) { return parts.find(function (item) { return item.type === type; }).value; };
   return { iso: part('year') + '-' + part('month') + '-' + part('day'), day: part('weekday') };
-}
-
-function compareScheduleOccurrences(a, b) {
-  var first = formatScheduleOccurrenceDate(a.event_date), second = formatScheduleOccurrenceDate(b.event_date);
-  var dates = (first ? first.iso : '').localeCompare(second ? second.iso : '');
-  return dates;
 }
 
 function formatTime(timeStr) {
@@ -1356,6 +1353,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Tournament Schedule state (scraped tournament listings)
   const [tournamentSchedule, setTournamentSchedule] = useState([]);
+  // A phone starts with the next ten and counts the rest; a computer and print show all.
+  const [allSchedule, setAllSchedule] = useState(false);
   const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
   // Report A Problem: null when closed, else { field, tournament }.
   const [reportTarget, setReportTarget] = useState(null);
@@ -1430,7 +1429,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         ...(ssrVenueId && ssrVenueId !== String(routeId) ? ['venue:' + ssrVenueId] : []),
       ];
       for (const k of candidateKeys) {
-        const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true });
+        const cached = readPnmOfflineCache(k, { allowExpiredWhenOffline: true, allowExpired: Boolean(error) });
         if (cached && cached.data) {
           setOfflineFallback(cached);
           break;
@@ -2628,21 +2627,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     });
     if (!allSchedules.length) return null;
-    var grouped = {};
-    allSchedules.forEach(function (s) {
-      var day = s.day_of_week || 'Unknown';
-      if (!grouped[day]) grouped[day] = [];
-      grouped[day].push(s);
-    });
-    Object.values(grouped).forEach(function (schedules) { schedules.sort(compareScheduleOccurrences); });
-    var sorted = {};
-    DAYS_ORDER.forEach(function (day) {
-      if (grouped[day]) sorted[day] = grouped[day];
-    });
-    Object.keys(grouped || {}).forEach(function (day) {
-      if (!sorted[day]) sorted[day] = grouped[day];
-    });
-    return sorted;
+    return roomScheduleGroups(allSchedules, tournamentSchedule);
   };
 
   var groupedSchedules = venue ? getGroupedSchedules() : null;
@@ -3853,7 +3838,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 : [];
               const combinedUpcoming = [
                 ...cmdUpcoming,
-                ...(tournamentSchedule || []).filter((ts) => !cmdUpcoming.some((cu) =>
+                ...feedOnlyRows(groupedSchedules, tournamentSchedule).filter((ts) => !cmdUpcoming.some((cu) =>
                   String(cu.day_of_week).toLowerCase() === String(ts.day_of_week || '').toLowerCase()
                   && normStartTime(cu.start_time) === normStartTime(ts.start_time)
                 )),
@@ -4093,6 +4078,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 })()}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
+                  {lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone }) && (
+                    <span className="bravo-live-updated" data-last-checked="true"><time dateTime={tournamentScheduleCheckedAt}>{lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone })}</time></span>
+                  )}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                     <button
                       type="button"
@@ -4136,8 +4124,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </tr>
                     </thead>
                     <tbody>
-                      {Object.entries(groupedSchedules || {}).map(function ([day, schedules]) {
+                      {Object.entries(groupedSchedules || {}).map(function ([day, schedules], groupIndex, groups) {
                         var isToday = scheduleGroupIsToday(day, schedules, scheduleToday);
+                        var before = groups.slice(0, groupIndex).reduce(function (sum, group) { return sum + group[1].length; }, 0);
+                        var dayName = schedules[0]?.day_of_week || day;
                         if (nightlyOnly) {
                           schedules = schedules.filter(function (row) {
                             var st = String(row.start_time || '').toLowerCase();
@@ -4152,10 +4142,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         return schedules.map(function (s, idx) {
                           var scheduleDate = formatScheduleOccurrenceDate(s.event_date);
                           var structGrade = gradeTournamentStructure(s);
+                          var ownPage = tournamentPagePath(s.id);
                           return (
-                            <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
+                            <tr key={`${day}-${idx}`} className={(ownPage ? 'has-page' : '') + (!allSchedule && !nightlyOnly && before + idx >= FIRST_SCHEDULE_ROWS ? ' is-later' : '')} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
-                                {day}{isToday ? ' (Today)' : ''}
+                                {dayName}{isToday ? ' (Today)' : ''}
                                 {scheduleDate && <div style={{ fontSize: '12px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
                               </th>
                               <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
@@ -4165,6 +4156,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                 {s.buy_in ? formatMoney(s.buy_in) : 'TBD'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                                {ownPage && <Link className="venue-row-page" href={ownPage}>{s.tournament_name || 'Poker Tournament'}</Link>}
                                 {s.game_type ? formatGameType(s.game_type) : 'Game Not Listed'}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
@@ -4178,7 +4170,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   structGrade ? structGrade.label : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                                {ownPage && <TournamentReminderButton key={s.id} tournament={s} timeZone={venueZone} className="venue-row-remind" />}
+                                <div className="venue-row-more" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
                                   <a
                                     href={`/hub/bankroll-manager?view=log-session&category=tournament${venue?.id ? `&venue_id=${encodeURIComponent(String(venue.id))}` : ''}&venue_name=${encodeURIComponent(venue?.name || '')}${Number(s.buy_in) > 0 ? `&buy_in=${encodeURIComponent(String(s.buy_in))}` : ''}${(s.tournament_name || s.name) ? `&description=${encodeURIComponent(s.tournament_name || s.name)}` : ''}`}
                                     style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
@@ -4195,7 +4188,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                       Structure PDF
                                     </a>
                                   )}
-                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
+                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [dayName, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
                                     Report
                                   </button>
                                 </div>
@@ -4207,6 +4200,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </tbody>
                   </table>
                 </div>
+                {!allSchedule && !nightlyOnly && Object.values(groupedSchedules).flat().length > FIRST_SCHEDULE_ROWS && (
+                  <button type="button" className="section-action-btn venue-schedule-more" onClick={() => setAllSchedule(true)}>
+                    Show All {Object.values(groupedSchedules).flat().length} Tournaments
+                  </button>
+                )}
               </PokerNearMePanelShell>
             )}
 
