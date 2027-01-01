@@ -10,7 +10,7 @@ const AIEV_CONCEPTS = [
     detail: 'All-In EV shows what you SHOULD have won based on equity at the time of the all-in. If you\'re 80% to win a $100 pot, your EV is $80 - regardless of the actual outcome.',
     example: 'You get it in with AA vs KK (80/20). You win $0 when they hit a K. But your All-In EV is +$80. Over time, results converge to EV.',
     tip: 'Track All-In EV in your poker tracker. The gap between actual results and EV = your "luck" factor.' },
-  { concept: 'Running Above EV', icon: '▲', color: '#22c55e',
+  { concept: 'Running Above EV', icon: '▲', color: '#38bdf8',
     detail: 'When your actual winnings exceed your All-In EV, you\'re running hot. This is unsustainable and will correct over time.',
     example: 'You\'re up $5,000 but your All-In EV shows +$3,200. You\'re running $1,800 above expectation.',
     tip: 'Don\'t assume you\'re better than you are. Running hot masks leaks. Keep studying.' },
@@ -20,7 +20,7 @@ const AIEV_CONCEPTS = [
     tip: 'Focus on decisions, not results. If your EV line is positive, you\'re playing well.' },
   { concept: 'EV Graph Reading', icon: '▲', color: '#86daff',
     detail: 'The EV line is your "true" winrate stripped of variance. A rising EV line means you\'re making good decisions even when results are bad.',
-    example: 'Red line (actual) is choppy. Green line (EV) steadily climbs. You\'re a winning player running normally.',
+    example: 'Red line (actual) is choppy. Blue line (EV) steadily climbs. You\'re a winning player running normally.',
     tip: 'Over 50,000+ hands, actual results should closely track EV. Shorter samples = more variance.' },
   { concept: 'Non-All-In Decisions', icon: '◇', color: '#86daff',
     detail: 'All-In EV only measures all-in spots. Your non-all-in play (postflop decisions, fold equity, thin value) is where most edge comes from.',
@@ -34,7 +34,7 @@ export default function AllInEVDashboard() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         All-In EV Dashboard
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Separate Skill From Luck. Track Your True Winrate.</p>

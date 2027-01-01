@@ -89,7 +89,7 @@ interface RoundSummaryProps {
 // ============================================================================
 
 const Confetti: React.FC<{ count: number }> = ({ count }) => {
-    const colors = ['#86daff', '#38bdf8', '#00d4ff', '#00ff88', '#60a5fa'];
+    const colors = ['#86daff', '#38bdf8', '#00d4ff', '#f4f8ff', '#60a5fa'];
     const pieces = Array.from({ length: count }, (_, i) => ({
         id: i,
         x: Math.random() * 100,
@@ -517,7 +517,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                                         {aiCoaching.strengths?.length > 0 && (
                                             <div style={{ flex: 1, minWidth: 140 }}>
-                                                <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e', marginBottom: 4 }}>
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
                                                     ✓ STRENGTHS
                                                 </div>
                                                 {aiCoaching.strengths.slice(0, 2).map((s, i) => (
@@ -621,7 +621,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                             <div style={styles.blunderAction}>
                                                 You: <span style={{ color: '#ff4444' }}>{blunder.userAction}</span>
                                                 {' → '}
-                                                Correct: <span style={{ color: '#00ff88' }}>{blunder.correctAction}</span>
+                                                Correct: <span style={{ color: '#f4f8ff' }}>{blunder.correctAction}</span>
                                             </div>
                                             <div style={styles.blunderDamage}>
                                                 -{blunder.damage} HP

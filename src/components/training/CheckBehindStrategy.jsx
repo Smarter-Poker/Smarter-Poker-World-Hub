@@ -20,7 +20,7 @@ const SPOTS = [
     hand: 'K♠ K♥ on Q♣ 7♦ 2♠ | 4♣',
     street: 'Turn',
     action: 'Check Behind',
-    color: '#10b981',
+    color: '#38bdf8',
     reason: 'Overpair on a dry board. Villain\'s range is weak after calling flop. Check turn to induce river bluffs from missed draws and weak hands that would fold to a bet.',
     benefit: 'Extract extra value from villain\'s bluff range on river',
   },
@@ -93,8 +93,8 @@ function CheckBehindStrategy() {
             <div style={{ padding: 10, background: `${spot.color}08`, borderRadius: 8, border: `1px solid ${spot.color}22`, marginBottom: 8 }}>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{spot.reason}</div>
             </div>
-            <div style={{ padding: 8, background: 'rgba(16,185,129,0.06)', borderRadius: 6, border: '1px solid rgba(16,185,129,0.12)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 2 }}>Key Benefit</div>
+            <div style={{ padding: 8, background: 'rgba(56,189,248,0.06)', borderRadius: 6, border: '1px solid rgba(56,189,248,0.12)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 2 }}>Key Benefit</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{spot.benefit}</div>
             </div>
           </div>

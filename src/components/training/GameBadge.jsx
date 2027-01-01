@@ -14,7 +14,7 @@ export const PLAY_STATUS = {
     NEW: { id: 'new', label: 'NEW', color: '#00D4FF', glow: 'rgba(0, 212, 255, 0.5)' },
     LOCKED: { id: 'locked', label: '■', color: '#666', glow: 'none' },
     IN_PROGRESS: { id: 'in_progress', label: 'PLAYING', color: '#86daff', glow: 'rgba(86, 216, 255, 0.5)' },
-    COMPLETED: { id: 'completed', label: '✓', color: '#4CAF50', glow: 'rgba(76, 175, 80, 0.5)' },
+    COMPLETED: { id: 'completed', label: '✓', color: '#F4F8FF', glow: 'rgba(244, 248, 255, 0.5)' },
     MASTERED: { id: 'mastered', label: '', color: '#86daff', glow: 'rgba(86, 216, 255, 0.6)' },
     BOSS_DEFEATED: { id: 'boss_defeated', label: '', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.6)' },
 };

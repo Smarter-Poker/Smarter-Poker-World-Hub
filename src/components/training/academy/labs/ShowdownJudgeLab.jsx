@@ -1157,7 +1157,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                 .sj-progress-fill {
                     height: 100%;
                     border-radius: 4px;
-                    background: linear-gradient(90deg, #00D4FF, #4ADE80);
+                    background: linear-gradient(90deg, #00D4FF, #38BDF8);
                     transition: width 0.25s ease;
                 }
                 .sj-complete-banner {
@@ -1169,9 +1169,9 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     padding: 12px 14px;
                     margin-bottom: 14px;
                     border-radius: 8px;
-                    background: rgba(74, 222, 128, 0.12);
-                    border: 1px solid rgba(74, 222, 128, 0.4);
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.12);
+                    border: 1px solid rgba(125, 211, 252, 0.4);
+                    color: #7DD3FC;
                     font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
@@ -1251,8 +1251,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     transition: border-color 0.2s ease, box-shadow 0.2s ease;
                 }
                 .sj-player-box.is-winner {
-                    border-color: #4ADE80;
-                    box-shadow: 0 0 18px rgba(74, 222, 128, 0.2);
+                    border-color: #7DD3FC;
+                    box-shadow: 0 0 18px rgba(125, 211, 252, 0.2);
                 }
                 .sj-player-box.is-split {
                     border-color: #38BDF8;
@@ -1340,9 +1340,9 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     cursor: default;
                 }
                 .sj-choice-btn.correct {
-                    background: rgba(74, 222, 128, 0.16);
-                    border-color: #4ADE80;
-                    color: #4ADE80;
+                    background: rgba(125, 211, 252, 0.16);
+                    border-color: #7DD3FC;
+                    color: #7DD3FC;
                 }
                 .sj-choice-btn.wrong {
                     background: rgba(248, 113, 113, 0.16);
@@ -1356,7 +1356,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     padding: 14px;
                 }
                 .sj-feedback.ok {
-                    border-color: rgba(74, 222, 128, 0.5);
+                    border-color: rgba(125, 211, 252, 0.5);
                 }
                 .sj-feedback.bad {
                     border-color: rgba(248, 113, 113, 0.5);
@@ -1465,9 +1465,9 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     gap: 6px;
                 }
                 .sj-duel-btn.copied {
-                    border-color: #4ADE80;
-                    background: rgba(74, 222, 128, 0.16);
-                    color: #86EFAC;
+                    border-color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.16);
+                    color: #BAE6FD;
                 }
                 @media (prefers-reduced-motion: reduce) {
                     .sj-lab *, .sj-lab *::before, .sj-lab *::after {
@@ -1504,7 +1504,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     </span>
                     {isEndless && personalBestStreak > 0 && (
                         <span className="sj-stat-pill">
-                            <Award size={14} color="#4ADE80" />
+                            <Award size={14} color="#7DD3FC" />
                             {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                         </span>
                     )}
@@ -1798,7 +1798,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                 <div className={`sj-feedback ${isCorrectAnswer ? 'ok' : 'bad'}`} role="status">
                     <div
                         className="sj-feedback-head"
-                        style={{ color: isCorrectAnswer ? '#4ADE80' : '#F87171' }}
+                        style={{ color: isCorrectAnswer ? '#7DD3FC' : '#F87171' }}
                     >
                         {isCorrectAnswer ? <CheckCircle2 size={19} /> : <XCircle size={19} />}
                         <span>
@@ -1854,7 +1854,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                                     className="sj-feedback-body"
                                     style={{
                                         marginTop: 10,
-                                        color: oddChipChoice === puzzle.oddChipWinner ? '#4ADE80' : '#38BDF8',
+                                        color: oddChipChoice === puzzle.oddChipWinner ? '#7DD3FC' : '#38BDF8',
                                     }}
                                 >
                                     <Info size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />

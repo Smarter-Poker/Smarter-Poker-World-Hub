@@ -68,7 +68,7 @@ function TrendArrow({ current, previous }) {
         <span style={{
             fontSize: 12,
             fontWeight: 'bold',
-            color: isPositive ? '#22c55e' : '#ef4444',
+            color: isPositive ? '#38bdf8' : '#ef4444',
             marginLeft: 4
         }}>
             {isPositive ? '↑' : '↓'}
@@ -191,7 +191,7 @@ export default function EVGraph({ handHistory = [], title = 'EV by Street', prev
                     {streetData.map((data, idx) => {
                         const isPositive = data.avgEV >= 0;
                         const barHeight = Math.max((Math.abs(data.avgEV) / maxEV) * 60, 4);
-                        const color = isPositive ? '#22c55e' : '#ef4444';
+                        const color = isPositive ? '#38bdf8' : '#ef4444';
                         const hasDecisions = data.decisions > 0;
 
                         // Get historical data for this street

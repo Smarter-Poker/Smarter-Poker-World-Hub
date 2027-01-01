@@ -8,7 +8,7 @@ import { motion } from 'framer-motion';
 import { CLASSIFICATION_CONFIG, MOVE_CLASSIFICATIONS } from '../../hooks/useGTOWScore';
 
 const POSITION_COLORS = {
-    BTN: '#22c55e',
+    BTN: '#f4f8ff',
     CO: '#3b82f6',
     HJ: '#60a5fa',
     MP: '#38bdf8',
@@ -113,12 +113,12 @@ export default function PositionStatsPanel({ handHistory }) {
 
                             {/* Stats */}
                             <div style={styles.posStats}>
-                                <span style={{ color: accuracy >= 70 ? '#22c55e' : accuracy >= 40 ? '#86daff' : '#ef4444', fontWeight: 'bold' }}>
+                                <span style={{ color: accuracy >= 70 ? '#f4f8ff' : accuracy >= 40 ? '#86daff' : '#ef4444', fontWeight: 'bold' }}>
                                     {accuracy}%
                                 </span>
                             </div>
                             <div style={styles.posEV}>
-                                <span style={{ color: stat.totalEVLoss > 0 ? '#ef4444' : '#22c55e' }}>
+                                <span style={{ color: stat.totalEVLoss > 0 ? '#ef4444' : '#f4f8ff' }}>
                                     -{avgEV}
                                 </span>
                             </div>
@@ -174,7 +174,7 @@ export default function PositionStatsPanel({ handHistory }) {
                         <>
                             <div style={styles.extremeItem}>
                                 <span style={styles.extremeLabel}>Strongest</span>
-                                <span style={{ color: POSITION_COLORS[best] || '#22c55e', fontWeight: 'bold' }}>
+                                <span style={{ color: POSITION_COLORS[best] || '#f4f8ff', fontWeight: 'bold' }}>
                                     {best} ({bestAcc}%)
                                 </span>
                             </div>

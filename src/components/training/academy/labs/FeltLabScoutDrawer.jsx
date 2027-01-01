@@ -179,7 +179,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
             padding: 10,
             borderRadius: 6,
             background: '#0B1220',
-            border: '1px solid rgba(74, 222, 128, 0.32)',
+            border: '1px solid rgba(125, 211, 252, 0.32)',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
@@ -191,7 +191,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
               fontWeight: 800,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
-              color: '#86EFAC',
+              color: '#BAE6FD',
             }}
           >
             Exact Counter-Play Adjustment

@@ -7,7 +7,7 @@
    flop card), a console checkbox, suit inks, a copy-link state and the
    hand-grid frequency scale. Local classes only, shipped with these pages.
    Rims: chrome-stat (cards), chrome-row (checkbox). Inks: white, silver, ice;
-   green and red only where the number is a real gain or loss, and the four
+   success ink and red only where the number is a real gain or loss, and the four
    suit inks of the four-colour deck.
    Law: __tests__/tool-pages-smarterdesign-rollout-R5.law.test.mjs */
 
@@ -113,7 +113,7 @@
 
 /* Shareable scenario link: the done state carries a check mark as well as
    the green ink, so it never relies on colour alone. */
-.copied::before { content: '\2713'; margin-right: 6px; color: #4dc660; }
+.copied::before { content: '\2713'; margin-right: 6px; color: #5b9dff; }
 
 /* A small console sub-heading above a preset row. */
 .subhead {
@@ -139,7 +139,7 @@
 .calloutTitle { display: block; margin-bottom: 4px; color: #86daff; font: 700 0.95rem/1.25 var(--sd-type, sans-serif); }
 
 /* Real gains and losses (EV sign) only. */
-.gain { color: #4dc660 !important; }
+.gain { color: #5b9dff !important; }
 .loss { color: #ff8a93 !important; }
 
 /* Hand grid with frequency steps: none, part, most, all. The pilot's

@@ -320,7 +320,7 @@ export default function LeaguesDirectoryClient({
                 minHeight: '46px',
                 padding: '0 16px',
                 borderRadius: '12px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 textDecoration: 'none',
                 fontWeight: 900,
@@ -379,9 +379,9 @@ export default function LeaguesDirectoryClient({
               display: 'inline-block',
               padding: '5px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
-              color: '#10b981',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
+              color: '#38bdf8',
               fontSize: '12px',
               fontWeight: 800,
               textTransform: 'uppercase',
@@ -559,7 +559,7 @@ export default function LeaguesDirectoryClient({
 
             {availableCircuits.length > 0 || selectedCircuit ? (
               <>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', marginLeft: '6px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', marginLeft: '6px' }}>
                   Regional Circuit:
                 </span>
                 {selectedCircuit && !availableCircuits.includes(selectedCircuit) ? (
@@ -570,9 +570,9 @@ export default function LeaguesDirectoryClient({
                       minHeight: '34px',
                       padding: '0 12px',
                       borderRadius: '999px',
-                      border: '1px solid #10b981',
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      color: '#10b981',
+                      border: '1px solid #38bdf8',
+                      background: 'rgba(56, 189, 248, 0.2)',
+                      color: '#38bdf8',
                       fontSize: '12px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -592,8 +592,8 @@ export default function LeaguesDirectoryClient({
                         minHeight: '34px',
                         padding: '0 12px',
                         borderRadius: '999px',
-                        border: active ? '1px solid #10b981' : '1px solid rgba(56, 189, 248, 0.35)',
-                        background: active ? '#10b981' : '#0c192e',
+                        border: active ? '1px solid #f4f8ff' : '1px solid rgba(56, 189, 248, 0.35)',
+                        background: active ? '#38bdf8' : '#0c192e',
                         color: active ? '#060d1a' : '#38bdf8',
                         fontSize: '12px',
                         fontWeight: 900,
@@ -615,7 +615,7 @@ export default function LeaguesDirectoryClient({
           data-testid="directory-player-capture-bar"
           style={{
             background: 'linear-gradient(135deg, #0c192e 0%, #081121 100%)',
-            border: '1px solid rgba(16, 185, 129, 0.45)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '16px',
             padding: '16px 18px',
             marginBottom: '22px',
@@ -638,7 +638,7 @@ export default function LeaguesDirectoryClient({
                 style={{
                   fontSize: '11.5px',
                   fontWeight: 800,
-                  color: '#10b981',
+                  color: '#38bdf8',
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                 }}
@@ -661,12 +661,12 @@ export default function LeaguesDirectoryClient({
                 justifyContent: 'space-between',
                 gap: '12px',
                 background: '#060d1a',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: '12px',
                 padding: '12px 14px',
               }}
             >
-              <span style={{ fontSize: '14px', fontWeight: 800, color: '#34d399' }}>
+              <span style={{ fontSize: '14px', fontWeight: 800, color: '#5cc8fb' }}>
                 Local League Alerts Activated! Jump Into Practice &amp; Warmup Tables Anytime.
               </span>
               <a
@@ -678,7 +678,7 @@ export default function LeaguesDirectoryClient({
                   minHeight: '44px',
                   padding: '0 18px',
                   borderRadius: '10px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -748,7 +748,7 @@ export default function LeaguesDirectoryClient({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -825,7 +825,7 @@ export default function LeaguesDirectoryClient({
                     minHeight: '46px',
                     padding: '0 18px',
                     borderRadius: '12px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     textDecoration: 'none',
                     fontWeight: 900,
@@ -967,7 +967,7 @@ export default function LeaguesDirectoryClient({
                       padding: '0 16px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: '#10b981',
+                      background: '#38bdf8',
                       color: '#060d1a',
                       fontWeight: 900,
                       fontSize: '13.5px',
@@ -988,7 +988,7 @@ export default function LeaguesDirectoryClient({
                 {demandResult ? (
                   <div
                     role="status"
-                    style={{ fontSize: '13.5px', fontWeight: 900, color: '#10b981' }}
+                    style={{ fontSize: '13.5px', fontWeight: 900, color: '#38bdf8' }}
                   >
                     {`${demandResult.playerRequestCount} Local ${
                       demandResult.playerRequestCount === 1 ? 'Player' : 'Players'
@@ -1042,9 +1042,9 @@ export default function LeaguesDirectoryClient({
                             style={{
                               padding: '4px 10px',
                               borderRadius: '999px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              border: '1px solid rgba(16, 185, 129, 0.45)',
-                              color: '#34d399',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              color: '#5cc8fb',
                               fontSize: '11px',
                               fontWeight: 900,
                             }}
@@ -1062,9 +1062,9 @@ export default function LeaguesDirectoryClient({
                             style={{
                               padding: '4px 10px',
                               borderRadius: '999px',
-                              border: '1px solid rgba(16, 185, 129, 0.45)',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              color: '#10b981',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              color: '#38bdf8',
                               fontSize: '11.5px',
                               fontWeight: 900,
                               cursor: 'pointer',
@@ -1100,7 +1100,7 @@ export default function LeaguesDirectoryClient({
                           fontSize: '12.5px',
                         }}
                       >
-                        <span style={{ color: '#10b981', fontWeight: 800 }}>
+                        <span style={{ color: '#38bdf8', fontWeight: 800 }}>
                           {`Playoff Cutline: Top ${lg.qualifyingSpots}`}
                         </span>
                         <span style={{ color: '#cbd5e1', fontWeight: 700 }}>
@@ -1141,7 +1141,7 @@ export default function LeaguesDirectoryClient({
                             justifyContent: 'center',
                             minHeight: '44px',
                             borderRadius: '10px',
-                            background: '#10b981',
+                            background: '#38bdf8',
                             color: '#060d1a',
                             textDecoration: 'none',
                             fontWeight: 900,
@@ -1192,7 +1192,7 @@ export default function LeaguesDirectoryClient({
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
               No-Cost League Organizer Suite
             </div>
             <h2 style={{ margin: '4px 0 6px', fontSize: '22px', fontWeight: 900, color: '#f8fafc' }}>
@@ -1218,7 +1218,7 @@ export default function LeaguesDirectoryClient({
                 justifyContent: 'center',
                 minHeight: '48px',
                 borderRadius: '12px',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 textDecoration: 'none',
                 fontWeight: 900,
@@ -1392,7 +1392,7 @@ export default function LeaguesDirectoryClient({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -1406,7 +1406,7 @@ export default function LeaguesDirectoryClient({
               <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fca5a5' }}>{demandError}</div>
             ) : null}
             {demandResult ? (
-              <div role="status" style={{ fontSize: '13px', fontWeight: 900, color: '#10b981' }}>
+              <div role="status" style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8' }}>
                 {`${demandResult.playerRequestCount} local players waiting in ${demandResult.city}`}
               </div>
             ) : null}

@@ -500,7 +500,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                   {t('Question')} {questionIndex + 1} {t('Of')} {questions.length} · {t(axisLabel)}
                 </span>
                 {selectedOptionId && (
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
                     {t('Selection Saved')}
                   </span>
                 )}
@@ -559,8 +559,8 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
 
         {result && (
           <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.35)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4ADE80', fontWeight: 800, fontSize: 14 }}>
+            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(125, 211, 252, 0.12)', border: '1px solid rgba(125, 211, 252, 0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#7DD3FC', fontWeight: 800, fontSize: 14 }}>
                 <CheckCircle2 size={18} aria-hidden="true" />
                 <span>
                   {t('Score:')} {result.graded.correctCount}/{result.graded.totalCount} ({result.graded.scorePct}%)
@@ -597,9 +597,9 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                         style={{
                           padding: '10px 12px',
                           borderRadius: 6,
-                          background: item.isCorrect ? 'rgba(74, 222, 128, 0.08)' : 'rgba(248, 113, 113, 0.08)',
+                          background: item.isCorrect ? 'rgba(125, 211, 252, 0.08)' : 'rgba(248, 113, 113, 0.08)',
                           border: item.isCorrect
-                            ? '1px solid rgba(74, 222, 128, 0.3)'
+                            ? '1px solid rgba(125, 211, 252, 0.3)'
                             : '1px solid rgba(248, 113, 113, 0.32)',
                           display: 'grid',
                           gap: 6,
@@ -614,11 +614,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                               gap: 4,
                               fontSize: 12,
                               fontWeight: 800,
-                              color: item.isCorrect ? '#86EFAC' : '#FCA5A5',
+                              color: item.isCorrect ? '#BAE6FD' : '#FCA5A5',
                             }}
                           >
                             {item.isCorrect ? (
-                              <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
+                              <CheckCircle2 size={14} color="#7DD3FC" aria-hidden="true" />
                             ) : (
                               <XCircle size={14} color="#F87171" aria-hidden="true" />
                             )}

@@ -76,7 +76,7 @@ const infoBoxStyle = {
     borderRadius: 12, padding: 20, marginBottom: 20,
 };
 const activeBoxStyle = {
-    background: 'rgba(0, 255, 0, 0.1)', border: '1px solid rgba(0, 255, 0, 0.3)',
+    background: 'rgba(119, 221, 255, 0.1)', border: '1px solid rgba(119, 221, 255, 0.3)',
     borderRadius: 12, padding: 20, marginBottom: 20, textAlign: 'center',
 };
 const dangerBoxStyle = { background: 'rgba(255, 71, 87, 0.1)', border: '1px solid rgba(255, 71, 87, 0.3)', borderRadius: 10, padding: 16, marginBottom: 12 };
@@ -104,9 +104,9 @@ const dangerButton = (busy) => ({
 const linkButton = { fontFamily: 'inherit', background: 'transparent', border: 'none', color: '#00D4FF', fontSize: 13, cursor: 'pointer', textDecoration: 'underline', padding: 0 };
 const feedbackStyle = (type) => ({
     padding: '8px 12px', marginTop: 12,
-    background: type === 'success' ? 'rgba(49, 162, 76, 0.15)' : 'rgba(255, 71, 87, 0.15)',
-    border: `1px solid ${type === 'success' ? 'rgba(49, 162, 76, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`,
-    borderRadius: 8, color: type === 'success' ? '#31A24C' : '#ff4757', fontSize: 13,
+    background: type === 'success' ? 'rgba(29, 155, 240, 0.15)' : 'rgba(255, 71, 87, 0.15)',
+    border: `1px solid ${type === 'success' ? 'rgba(29, 155, 240, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`,
+    borderRadius: 8, color: type === 'success' ? '#1D9BF0' : '#ff4757', fontSize: 13,
 });
 
 export default function AuthenticatorAppModal({
@@ -350,7 +350,7 @@ export default function AuthenticatorAppModal({
 
                 {stage === 'done' && (
                     <div style={activeBoxStyle}>
-                        <h3 style={{ color: '#0f0', fontSize: 18, marginBottom: 8 }}>Authenticator App Is On</h3>
+                        <h3 style={{ color: '#7df', fontSize: 18, marginBottom: 8 }}>Authenticator App Is On</h3>
                         <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
                             Sign-Ins And Sensitive Actions Now Ask For A Code From Your App. This Device Is Remembered For 30 Days.
                         </p>
@@ -360,7 +360,7 @@ export default function AuthenticatorAppModal({
                 {stage === 'manage' && (
                     <>
                         <div style={activeBoxStyle}>
-                            <h3 style={{ color: '#0f0', fontSize: 18, marginBottom: 8 }}>Authenticator App Is On</h3>
+                            <h3 style={{ color: '#7df', fontSize: 18, marginBottom: 8 }}>Authenticator App Is On</h3>
                             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, margin: 0 }}>
                                 It Is Asked For First When Something Sensitive Needs Confirming.
                             </p>
@@ -410,7 +410,7 @@ export default function AuthenticatorAppModal({
                             <button
                                 type="button"
                                 onClick={copyCodes}
-                                style={{ padding: '4px 12px', background: copied ? 'rgba(49, 162, 76, 0.2)' : 'rgba(0, 212, 255, 0.15)', border: `1px solid ${copied ? 'rgba(49, 162, 76, 0.4)' : 'rgba(0, 212, 255, 0.3)'}`, borderRadius: 20, color: copied ? '#31A24C' : '#00D4FF', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                                style={{ padding: '4px 12px', background: copied ? 'rgba(29, 155, 240, 0.2)' : 'rgba(0, 212, 255, 0.15)', border: `1px solid ${copied ? 'rgba(29, 155, 240, 0.4)' : 'rgba(0, 212, 255, 0.3)'}`, borderRadius: 20, color: copied ? '#1D9BF0' : '#00D4FF', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                             >
                                 {copied ? 'Copied!' : 'Copy All'}
                             </button>

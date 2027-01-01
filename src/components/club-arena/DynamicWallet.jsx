@@ -178,7 +178,7 @@ export default function DynamicWallet({
       <Slot top="52%" value={clubsWalletBalance || 0} color="#B0B3B8" fontSize={fs(14)} onClick={() => onTapSlot?.('clubsWallet')} />
 
       {/* Promo */}
-      <Slot top="62%" value={promoBalance} color={promoBalance > 0 ? '#4ECDC4' : '#65676B'}
+      <Slot top="62%" value={promoBalance} color={promoBalance > 0 ? '#5CC8FB' : '#65676B'}
         glow={promoBalance > 0} fontSize={fs(14)} onClick={() => onTapSlot?.('promo')} />
 
       {/* Backup BBJ */}
@@ -226,7 +226,7 @@ export default function DynamicWallet({
       )}
 
       {/* Row 3: Promo */}
-      <Slot top="82.5%" value={promoBalance} color={promoBalance > 0 ? '#4ECDC4' : '#65676B'}
+      <Slot top="82.5%" value={promoBalance} color={promoBalance > 0 ? '#5CC8FB' : '#65676B'}
         glow={promoBalance > 0} fontSize={fs(14)} onClick={() => onTapSlot?.('promo')} />
 
     </div>

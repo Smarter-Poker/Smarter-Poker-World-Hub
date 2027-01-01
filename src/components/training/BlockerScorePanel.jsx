@@ -241,7 +241,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
         );
     }
 
-    const compositeColor = analysis.compositeScore >= 70 ? '#22c55e'
+    const compositeColor = analysis.compositeScore >= 70 ? '#f4f8ff'
         : analysis.compositeScore >= 40 ? '#38bdf8' : '#ef4444';
 
     return (
@@ -298,7 +298,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
             <ScoreBar
                 label="Blocks Bluff Hands"
                 score={analysis.bluffBlocker}
-                color="#22c55e"
+                color="#f4f8ff"
                 detail={`${analysis.bluffCombos} bluff combos in range`}
             />
             <ScoreBar
@@ -315,7 +315,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
                 fontSize: 12, color: '#64748b', lineHeight: 1.5,
             }}>
                 <strong style={{ color: '#94a3b8' }}>How To Read:</strong> Blocking villain's{' '}
-                <span style={{ color: '#22c55e' }}>Bluffs</span> Is Good (They Can't Bluff As Often).
+                <span style={{ color: '#f4f8ff' }}>Bluffs</span> Is Good (They Can't Bluff As Often).
                 Blocking Their <span style={{ color: '#ef4444' }}>Value</span> Means They Fold Those Combos
                 (Bad For Your Bluff Catch Equity). High Composite = Strong Blocker Hand.
             </div>

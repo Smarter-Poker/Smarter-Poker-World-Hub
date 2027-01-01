@@ -480,7 +480,7 @@ export default function LeagueStandingsClient({
               display: 'inline-flex',
               alignItems: 'center',
               minHeight: '46px',
-              color: '#10b981',
+              color: '#38bdf8',
               textDecoration: 'none',
               fontWeight: 800,
               fontSize: '14.5px',
@@ -519,7 +519,7 @@ export default function LeagueStandingsClient({
               minHeight: '44px',
               padding: '0 16px',
               borderRadius: '12px',
-              background: '#10b981',
+              background: '#38bdf8',
               color: '#060d1a',
               textDecoration: 'none',
               fontWeight: 900,
@@ -621,9 +621,9 @@ export default function LeagueStandingsClient({
               minHeight: '44px',
               padding: '0 16px',
               borderRadius: '12px',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
               background: '#081121',
-              color: '#10b981',
+              color: '#38bdf8',
               textDecoration: 'none',
               fontWeight: 800,
               fontSize: '13.5px',
@@ -640,9 +640,9 @@ export default function LeagueStandingsClient({
             style={{
               padding: '5px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              color: '#10b981',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              color: '#38bdf8',
               fontSize: '12px',
               fontWeight: 800,
               textTransform: 'uppercase',
@@ -684,9 +684,9 @@ export default function LeagueStandingsClient({
             style={{
               padding: '5px 12px',
               borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.38)',
-              color: '#10b981',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
+              color: '#38bdf8',
               fontSize: '12px',
               fontWeight: 900,
             }}
@@ -742,7 +742,7 @@ export default function LeagueStandingsClient({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: 'none',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -813,8 +813,8 @@ export default function LeagueStandingsClient({
               marginBottom: '16px',
               padding: '14px 16px',
               borderRadius: '14px',
-              background: 'rgba(16, 185, 129, 0.16)',
-              border: '1.5px solid #10b981',
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1.5px solid #38bdf8',
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
@@ -827,7 +827,7 @@ export default function LeagueStandingsClient({
             </span>
             <Link
               href={`/tv/${encodeURIComponent(claimResult.tableCode)}`}
-              style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#10b981', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 16px', borderRadius: '10px', background: '#38bdf8', color: '#060d1a', fontWeight: 900, fontSize: '13.5px', textDecoration: 'none' }}
             >
               Launch 4K TV Clock
             </Link>
@@ -884,7 +884,7 @@ export default function LeagueStandingsClient({
                 padding: '0 16px',
                 borderRadius: '9px',
                 border: 'none',
-                background: rollupMode === 'circuit' ? '#10b981' : 'transparent',
+                background: rollupMode === 'circuit' ? '#38bdf8' : 'transparent',
                 color: rollupMode === 'circuit' ? '#060d1a' : '#38bdf8',
                 fontWeight: 900,
                 fontSize: '13.5px',
@@ -908,12 +908,12 @@ export default function LeagueStandingsClient({
         <div
           style={{
             background: '#081121',
-            border: '1px solid rgba(16, 185, 129, 0.38)',
+            border: '1px solid rgba(56, 189, 248, 0.38)',
             borderRadius: '16px',
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Current Points Leader
           </div>
           <div style={{ fontSize: '22px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
@@ -1008,7 +1008,7 @@ export default function LeagueStandingsClient({
                 padding: '0 14px',
                 borderRadius: '10px',
                 border: 'none',
-                background: '#10b981',
+                background: '#38bdf8',
                 color: '#060d1a',
                 fontWeight: 900,
                 fontSize: '13px',
@@ -1039,7 +1039,7 @@ export default function LeagueStandingsClient({
         </div>
 
         {loading && standings.length === 0 ? (
-          <div style={{ padding: '28px', textAlign: 'center', color: '#10b981', fontWeight: 800 }}>
+          <div style={{ padding: '28px', textAlign: 'center', color: '#38bdf8', fontWeight: 800 }}>
             Loading Official League Standings...
           </div>
         ) : standings.length === 0 ? (
@@ -1146,7 +1146,7 @@ export default function LeagueStandingsClient({
                           background: isSelectedRow
                             ? 'rgba(29, 78, 216, 0.28)'
                             : row.rank === 1
-                              ? 'rgba(16, 185, 129, 0.1)'
+                              ? 'rgba(56, 189, 248, 0.1)'
                               : 'transparent',
                           cursor: 'pointer',
                         }}
@@ -1155,7 +1155,7 @@ export default function LeagueStandingsClient({
                           style={{
                             padding: '12px 14px',
                             fontWeight: 900,
-                            color: isTop3 ? '#10b981' : '#cbd5e1',
+                            color: isTop3 ? '#38bdf8' : '#cbd5e1',
                           }}
                         >
                           {`#${row.rank}`}
@@ -1173,9 +1173,9 @@ export default function LeagueStandingsClient({
                                   borderRadius: '999px',
                                   fontSize: '10.5px',
                                   fontWeight: 900,
-                                  background: 'rgba(16, 185, 129, 0.2)',
-                                  border: '1px solid #10b981',
-                                  color: '#10b981',
+                                  background: 'rgba(56, 189, 248, 0.2)',
+                                  border: '1px solid #38bdf8',
+                                  color: '#38bdf8',
                                 }}
                               >
                                 Verified Claimed Profile
@@ -1192,12 +1192,12 @@ export default function LeagueStandingsClient({
                               fontSize: '11.5px',
                               fontWeight: 900,
                               background: isQualified
-                                ? 'rgba(16, 185, 129, 0.18)'
+                                ? 'rgba(244, 248, 255, 0.18)'
                                 : 'rgba(56, 189, 248, 0.14)',
                               border: isQualified
-                                ? '1px solid rgba(16, 185, 129, 0.45)'
+                                ? '1px solid rgba(244, 248, 255, 0.45)'
                                 : '1px solid rgba(56, 189, 248, 0.35)',
-                              color: isQualified ? '#10b981' : '#38bdf8',
+                              color: isQualified ? '#f4f8ff' : '#38bdf8',
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -1220,7 +1220,7 @@ export default function LeagueStandingsClient({
                         <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc' }}>
                           {row.podiums}
                         </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#10b981' }}>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#38bdf8' }}>
                           {row.bounties}
                         </td>
                         <td style={{ padding: '12px 14px', color: '#cbd5e1' }}>
@@ -1240,7 +1240,7 @@ export default function LeagueStandingsClient({
                                 borderRadius: '8px',
                                 border: '1px solid rgba(56, 189, 248, 0.45)',
                                 background:
-                                  copiedRankRowKey === rowKey ? '#10b981' : '#1d4ed8',
+                                  copiedRankRowKey === rowKey ? '#38bdf8' : '#1d4ed8',
                                 color:
                                   copiedRankRowKey === rowKey ? '#060d1a' : '#f8fafc',
                                 fontWeight: 800,
@@ -1262,9 +1262,9 @@ export default function LeagueStandingsClient({
                                 minHeight: '34px',
                                 padding: '0 10px',
                                 borderRadius: '8px',
-                                border: '1px solid rgba(16, 185, 129, 0.45)',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
                                 background: '#081121',
-                                color: '#10b981',
+                                color: '#38bdf8',
                                 textDecoration: 'none',
                                 fontWeight: 800,
                                 fontSize: '12px',
@@ -1283,10 +1283,10 @@ export default function LeagueStandingsClient({
                             colSpan={9}
                             style={{
                               padding: '8px 14px',
-                              background: 'rgba(16, 185, 129, 0.16)',
-                              borderTop: '2px dashed #10b981',
-                              borderBottom: '2px dashed #10b981',
-                              color: '#10b981',
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              borderTop: '2px dashed #38bdf8',
+                              borderBottom: '2px dashed #38bdf8',
+                              color: '#38bdf8',
                               fontWeight: 900,
                               fontSize: '12.5px',
                               textAlign: 'center',
@@ -1354,9 +1354,9 @@ export default function LeagueStandingsClient({
                       style={{
                         padding: '4px 10px',
                         borderRadius: '999px',
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        border: '1px solid #10b981',
-                        color: '#10b981',
+                        background: 'rgba(56, 189, 248, 0.2)',
+                        border: '1px solid #38bdf8',
+                        color: '#38bdf8',
                         fontSize: '11.5px',
                         fontWeight: 900,
                       }}
@@ -1422,8 +1422,8 @@ export default function LeagueStandingsClient({
                   {selectedPlayer.gamesPlayed}
                 </div>
               </div>
-              <div style={{ background: '#081121', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '12px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>Nightly Wins</div>
+              <div style={{ background: '#081121', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>Nightly Wins</div>
                 <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
                   {selectedPlayer.wins}
                 </div>
@@ -1434,9 +1434,9 @@ export default function LeagueStandingsClient({
                   {selectedPlayer.podiums}
                 </div>
               </div>
-              <div style={{ background: '#081121', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '12px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>KO Bounties</div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+              <div style={{ background: '#081121', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '12px', padding: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>KO Bounties</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
                   {selectedPlayer.bounties}
                 </div>
               </div>
@@ -1444,7 +1444,7 @@ export default function LeagueStandingsClient({
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
                   {`Cutline Delta (Top ${safeCutline})`}
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: selectedPlayer.rank <= safeCutline ? '#10b981' : '#38bdf8', marginTop: '6px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: selectedPlayer.rank <= safeCutline ? '#f4f8ff' : '#38bdf8', marginTop: '6px' }}>
                   {selectedPlayer.rank <= safeCutline
                     ? `Playoff Lock (+${Math.max(0, selectedPlayer.seasonPoints - cutlinePoints)} Pts)`
                     : `+${Math.max(1, cutlinePoints - selectedPlayer.seasonPoints)} Pts To Cutline`}
@@ -1505,7 +1505,7 @@ export default function LeagueStandingsClient({
                   minHeight: '44px',
                   padding: '0 16px',
                   borderRadius: '10px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   textDecoration: 'none',
                   fontWeight: 900,
@@ -1614,14 +1614,14 @@ export default function LeagueStandingsClient({
         <div
           style={{
             background: '#060d1a',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
             borderRadius: '16px',
             padding: '18px',
             display: 'grid',
             gap: '12px',
           }}
         >
-          <div style={{ fontSize: '13px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
             Check Nightly Points Earned
           </div>
 
@@ -1749,7 +1749,7 @@ export default function LeagueStandingsClient({
             <span style={{ fontSize: '13px', color: '#cbd5e1', fontWeight: 700 }}>
               {`${simPoints.participationPoints} Base + ${simPoints.placementPoints} Finish + ${simPoints.bountyPoints} KO`}
             </span>
-            <span style={{ fontSize: '22px', fontWeight: 900, color: '#10b981' }}>
+            <span style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8' }}>
               {`${simPoints.totalPoints} Pts`}
             </span>
           </div>
@@ -1761,7 +1761,7 @@ export default function LeagueStandingsClient({
         data-testid="league-year-round-warmup-card"
         style={{
           background: '#0c192e',
-          border: '1.5px solid rgba(16, 185, 129, 0.45)',
+          border: '1.5px solid rgba(56, 189, 248, 0.45)',
           borderRadius: '18px',
           padding: '20px 22px',
           marginBottom: '26px',
@@ -1773,7 +1773,7 @@ export default function LeagueStandingsClient({
         }}
       >
         <div style={{ maxWidth: '680px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
             Between-Game Online League Club
           </div>
           <h2 style={{ margin: '4px 0 4px', fontSize: '19px', fontWeight: 900, color: '#f8fafc' }}>
@@ -1793,7 +1793,7 @@ export default function LeagueStandingsClient({
             minHeight: '46px',
             padding: '0 20px',
             borderRadius: '12px',
-            background: '#10b981',
+            background: '#38bdf8',
             color: '#060d1a',
             textDecoration: 'none',
             fontWeight: 900,
@@ -1897,7 +1897,7 @@ export default function LeagueStandingsClient({
         style={{
           marginBottom: '26px',
           background: '#081121',
-          border: '1px solid rgba(16, 185, 129, 0.35)',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
           borderRadius: '18px',
           padding: '22px',
           display: 'flex',
@@ -1946,7 +1946,7 @@ export default function LeagueStandingsClient({
               minHeight: '46px',
               padding: '0 20px',
               borderRadius: '12px',
-              background: '#10b981',
+              background: '#38bdf8',
               color: '#060d1a',
               textDecoration: 'none',
               fontWeight: 900,

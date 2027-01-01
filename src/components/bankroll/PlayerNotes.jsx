@@ -73,7 +73,7 @@ export default function PlayerNotes({ userId }) {
 
     function getPlayerTypeColor(type) {
         switch (type) {
-            case 'fish': return '#22c55e';
+            case 'fish': return '#f4f8ff';
             case 'reg': return '#61d0e8';
             case 'shark': return '#ef4444';
             case 'unknown': return '#666';

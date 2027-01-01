@@ -9,7 +9,7 @@ const STAKES = [
   { name: 'NL2', bb: '$0.02', bi: '$2', color: '#94a3b8', skill: 'Beginner',
     moveUp: ['30+ buy-ins for NL5 ($150)', 'Winning at 5+ bb/100 over 30k hands', 'Understand basic preflop ranges'],
     expect: 'Very soft. Players make massive mistakes. Focus on value betting and avoiding bluffs.' },
-  { name: 'NL5', bb: '$0.05', bi: '$5', color: '#22c55e', skill: 'Beginner+',
+  { name: 'NL5', bb: '$0.05', bi: '$5', color: '#38bdf8', skill: 'Beginner+',
     moveUp: ['30+ buy-ins for NL10 ($300)', 'Winning at 4+ bb/100 over 50k hands', 'C-bet strategy and pot control mastered'],
     expect: 'Still soft but some players know basics. Tighten up slightly and exploit the limp-callers.' },
   { name: 'NL10', bb: '$0.10', bi: '$10', color: '#3b82f6', skill: 'Intermediate',
@@ -63,10 +63,10 @@ export default function StakesLadderGuide() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{stake.expect}</p>
 
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e', marginBottom: 6 }}>✓ Move Up When:</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>✓ Move Up When:</div>
         {stake.moveUp.map((m, i) => (
           <div key={i} style={{ fontSize: 12, color: '#94a3b8', padding: '2px 0', display: 'flex', gap: 6 }}>
-            <span style={{ color: '#22c55e' }}>→</span> {m}
+            <span style={{ color: '#38bdf8' }}>→</span> {m}
           </div>
         ))}
       </motion.div>

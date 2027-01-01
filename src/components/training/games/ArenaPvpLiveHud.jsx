@@ -182,7 +182,7 @@ export default function ArenaPvpLiveHud({
   const deltaColor = accuracyDelta === null
     ? '#94A3B8'
     : accuracyDelta > 0
-      ? '#22C55E'
+      ? '#F4F8FF'
       : accuracyDelta < 0
         ? '#EF4444'
         : '#38BDF8';

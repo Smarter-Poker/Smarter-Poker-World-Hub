@@ -399,7 +399,7 @@ export default function TournamentLiveMediaCard({
         >
           {copiedShare ? (
             <>
-              <CheckCircle className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
+              <CheckCircle className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
               <span data-testid="tournament-share-card-copied-status">
                 {tr('media_feed_copied', 'Share Card Copied')}
               </span>
@@ -474,7 +474,7 @@ export default function TournamentLiveMediaCard({
                   </p>
                 </div>
                 {feed.shareCard.payout_formatted && (
-                  <span className="text-base font-extrabold text-[#10B981] tabular-nums">
+                  <span className="text-base font-extrabold text-[#38BDF8] tabular-nums">
                     {feed.shareCard.payout_formatted}
                   </span>
                 )}
@@ -538,7 +538,7 @@ export default function TournamentLiveMediaCard({
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-extrabold text-[#10B981] tabular-nums">
+                      <p className="text-sm font-extrabold text-[#38BDF8] tabular-nums">
                         {leader.chips.toLocaleString('en-US')}
                       </p>
                       {leader.big_blinds != null && (
@@ -595,8 +595,8 @@ export default function TournamentLiveMediaCard({
           {feed.rfidHands.length > 0 && (
             <div className="p-4" data-testid="tournament-media-rfid-hands">
               <div className="flex items-center gap-2 mb-3">
-                <Spade className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-[#10B981]">
+                <Spade className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#38BDF8]">
                   {tr('media_feed_rfid_hands', 'Embargo-Cleared RFID Feature Hands')}
                 </h3>
               </div>
@@ -611,7 +611,7 @@ export default function TournamentLiveMediaCard({
                         <span className="text-xs font-bold text-[#86DAFF]">
                           {hand.hand_number != null ? `RFID Hand #${hand.hand_number}` : 'RFID Feature Hand'}
                         </span>
-                        <span className="text-xs font-semibold text-[#10B981]">
+                        <span className="text-xs font-semibold text-[#38BDF8]">
                           Winner: {hand.winner_name}
                         </span>
                         {hand.pot_size > 0 && (

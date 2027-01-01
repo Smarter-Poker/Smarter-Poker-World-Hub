@@ -136,7 +136,7 @@ export async function studio(canvas, plan, backdrop, signal, director) {
   // for all bodies and one for their segmented rims.
   const stackLimit = Math.max(0,...plan.beats.map(beat => beat.count || 0));
   const countChips = Math.max(18,stackLimit);
-  const stackColours = {1:0xf4f6ff,5:0xaf1625,25:0x047755,100:0x0c0c14};
+  const stackColours = {1:0xf4f6ff,5:0xaf1625,25:0x206a9c,100:0x0c0c14};
   const bodies = new T.InstancedMesh(own(new T.CylinderGeometry(.47,.47,.106,64)),own(new T.MeshPhysicalMaterial({roughness:.34,clearcoat:.55})),countChips);
   const inserts = new T.InstancedMesh(own(new T.BoxGeometry(.084,.111,.13)),silver,countChips*12);
   const rims = new T.InstancedMesh(own(new T.TorusGeometry(.335,.012,6,64)),gold,countChips*2);

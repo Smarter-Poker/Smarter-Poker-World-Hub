@@ -131,7 +131,7 @@ const TextureRow = memo(({ texture, board, heroCards, position, isSelected, onCl
         );
     }
 
-    const betColor = analysis.betFreq >= 0.7 ? '#22c55e' : analysis.betFreq >= 0.4 ? '#38bdf8' : '#ef4444';
+    const betColor = analysis.betFreq >= 0.7 ? '#f4f8ff' : analysis.betFreq >= 0.4 ? '#38bdf8' : '#ef4444';
 
     return (
         <motion.div
@@ -341,7 +341,7 @@ export default function BoardExplorer() {
                 <div style={{ fontSize: 12 }}>
                     <span style={{ color: '#64748b' }}>Avg Bet Weight: </span>
                     <span style={{
-                        color: stats.avgBet >= 0.6 ? '#22c55e' : stats.avgBet >= 0.35 ? '#86daff' : '#ef4444',
+                        color: stats.avgBet >= 0.6 ? '#f4f8ff' : stats.avgBet >= 0.35 ? '#86daff' : '#ef4444',
                         fontWeight: 700, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         {(stats.avgBet * 100).toFixed(0)}%

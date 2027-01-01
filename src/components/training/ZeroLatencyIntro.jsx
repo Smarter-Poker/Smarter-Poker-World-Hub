@@ -229,7 +229,7 @@ export default function ZeroLatencyIntro({ isVisible, game, onComplete, onLevelR
 function getCategoryColor(category) {
     const colors = {
         MTT: '#1d8fe0',
-        CASH: '#4CAF50',
+        CASH: '#F4F8FF',
         SPINS: '#38bdf8',
         PSYCHOLOGY: '#60a5fa',
         ADVANCED: '#0c4ea9',
@@ -356,7 +356,7 @@ const styles = {
     },
     skillCheck: {
         fontSize: 14,
-        color: '#4CAF50',
+        color: '#F4F8FF',
         fontWeight: 700,
     },
     skillText: {

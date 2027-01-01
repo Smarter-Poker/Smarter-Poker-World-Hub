@@ -1338,7 +1338,7 @@ export default function StartHomeGamePage() {
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 45%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.11), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 45%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.11), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: fullScreenClock ? '16px' : '20px 16px 64px',
@@ -1364,7 +1364,7 @@ export default function StartHomeGamePage() {
                     display: 'inline-flex',
                     alignItems: 'center',
                     minHeight: '48px',
-                    color: '#34d399',
+                    color: '#5cc8fb',
                     textDecoration: 'none',
                     fontWeight: 800,
                     fontSize: '15px',
@@ -1379,7 +1379,7 @@ export default function StartHomeGamePage() {
                     display: 'inline-flex',
                     alignItems: 'center',
                     minHeight: '48px',
-                    color: '#34d399',
+                    color: '#5cc8fb',
                     textDecoration: 'none',
                     fontWeight: 800,
                     fontSize: '15px',
@@ -1460,8 +1460,8 @@ export default function StartHomeGamePage() {
                 marginTop: '16px',
                 padding: '14px 18px',
                 borderRadius: '14px',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1.5px solid #10b981',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1.5px solid #38bdf8',
                 color: '#f8fafc',
                 fontSize: '14.5px',
                 fontWeight: 900,
@@ -1514,8 +1514,8 @@ export default function StartHomeGamePage() {
               role="status"
               style={{
                 marginTop: '16px',
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 borderRadius: '16px',
                 padding: '14px 18px',
                 display: 'flex',
@@ -1526,7 +1526,7 @@ export default function StartHomeGamePage() {
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                   Next-Game Instant Rebook Ready
                 </div>
                 <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
@@ -1561,7 +1561,7 @@ export default function StartHomeGamePage() {
                     minHeight: '42px',
                     padding: '0 16px',
                     borderRadius: '10px',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#070b14',
                     textDecoration: 'none',
                     fontWeight: 900,
@@ -1586,9 +1586,9 @@ export default function StartHomeGamePage() {
                   style={{
                     padding: '5px 12px',
                     borderRadius: '999px',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                    color: '#34d399',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    color: '#5cc8fb',
                     fontSize: '12px',
                     fontWeight: 800,
                     textTransform: 'uppercase',
@@ -1625,7 +1625,7 @@ export default function StartHomeGamePage() {
             <section
               style={{
                 background: 'linear-gradient(160deg, #0b1324 0%, #111827 100%)',
-                border: '2px solid rgba(16, 185, 129, 0.5)',
+                border: '2px solid rgba(56, 189, 248, 0.5)',
                 borderRadius: '22px',
                 padding: fullScreenClock ? '32px 28px' : '24px 20px',
                 marginBottom: '26px',
@@ -1649,8 +1649,8 @@ export default function StartHomeGamePage() {
                         display: 'inline-block',
                         padding: '4px 10px',
                         borderRadius: '8px',
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        color: '#34d399',
+                        background: 'rgba(56, 189, 248, 0.2)',
+                        color: '#5cc8fb',
                         fontSize: '12px',
                         fontWeight: 800,
                       }}
@@ -1674,9 +1674,9 @@ export default function StartHomeGamePage() {
                       minHeight: '48px',
                       padding: '0 14px',
                       borderRadius: '12px',
-                      border: soundEnabled ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.2)',
-                      background: soundEnabled ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
-                      color: soundEnabled ? '#34d399' : '#cbd5e1',
+                      border: soundEnabled ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.2)',
+                      background: soundEnabled ? 'rgba(56, 189, 248, 0.2)' : '#070b14',
+                      color: soundEnabled ? '#5cc8fb' : '#cbd5e1',
                       fontWeight: 800,
                       fontSize: '13.5px',
                       cursor: 'pointer',
@@ -1732,9 +1732,9 @@ export default function StartHomeGamePage() {
                       minHeight: '48px',
                       padding: '0 16px',
                       borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.5)',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#34d399',
+                      border: '1px solid rgba(56, 189, 248, 0.5)',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#5cc8fb',
                       fontWeight: 800,
                       fontSize: '14px',
                       cursor: 'pointer',
@@ -1792,7 +1792,7 @@ export default function StartHomeGamePage() {
                     style={{
                       fontSize: fullScreenClock ? 'clamp(56px, 10vw, 104px)' : 'clamp(46px, 8vw, 72px)',
                       fontWeight: 900,
-                      color: clockRunning ? '#34d399' : '#ffffff',
+                      color: clockRunning ? '#5cc8fb' : '#ffffff',
                       fontVariantNumeric: 'tabular-nums',
                       letterSpacing: '2px',
                       margin: '8px 0',
@@ -1831,7 +1831,7 @@ export default function StartHomeGamePage() {
                         padding: '0 22px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: clockRunning ? '#00d4ff' : '#10b981',
+                        background: clockRunning ? '#00d4ff' : '#f4f8ff',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '15px',
@@ -1907,7 +1907,7 @@ export default function StartHomeGamePage() {
                 <div
                   style={{
                     background: '#070b14',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     borderRadius: '18px',
                     padding: '22px',
                     display: 'flex',
@@ -1920,7 +1920,7 @@ export default function StartHomeGamePage() {
                     style={{
                       fontSize: '13px',
                       fontWeight: 800,
-                      color: '#34d399',
+                      color: '#5cc8fb',
                       textTransform: 'uppercase',
                       marginBottom: '10px',
                     }}
@@ -1962,9 +1962,9 @@ export default function StartHomeGamePage() {
                         minHeight: '46px',
                         padding: '0 16px',
                         borderRadius: '12px',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
-                        color: '#34d399',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#5cc8fb',
                         textDecoration: 'none',
                         fontWeight: 800,
                         fontSize: '14px',
@@ -2028,8 +2028,8 @@ export default function StartHomeGamePage() {
                     style={{
                       padding: '4px 10px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#34d399',
+                      background: 'rgba(56, 189, 248, 0.16)',
+                      color: '#5cc8fb',
                       fontSize: '12px',
                       fontWeight: 800,
                     }}
@@ -2079,7 +2079,7 @@ export default function StartHomeGamePage() {
                       minHeight: '44px',
                       padding: '0 16px',
                       borderRadius: '10px',
-                      background: '#10b981',
+                      background: '#38bdf8',
                       color: '#070b14',
                       textDecoration: 'none',
                       fontWeight: 900,
@@ -2158,9 +2158,9 @@ export default function StartHomeGamePage() {
                         minHeight: '44px',
                         padding: '0 16px',
                         borderRadius: '10px',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
                         background: '#081121',
-                        color: '#10b981',
+                        color: '#38bdf8',
                         textDecoration: 'none',
                         fontWeight: 900,
                         fontSize: '13.5px',
@@ -2192,7 +2192,7 @@ export default function StartHomeGamePage() {
                     <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#38bdf8' }}>
                       {"Tonight's Live Roster Roll-Call Blast"}
                     </div>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>
                       {`${rollCallBlast.confirmedCount} Confirmed · ${rollCallBlast.seatsRemaining} Open${
                         liveWaitlistCount > 0 ? ` · ${liveWaitlistCount} Waitlist` : ''
                       }`}
@@ -2246,7 +2246,7 @@ export default function StartHomeGamePage() {
                         minHeight: '44px',
                         padding: '0 16px',
                         borderRadius: '10px',
-                        background: '#10b981',
+                        background: '#38bdf8',
                         color: '#060d1a',
                         textDecoration: 'none',
                         fontWeight: 900,
@@ -2415,7 +2415,7 @@ export default function StartHomeGamePage() {
               <div
                 style={{
                   background: '#111827',
-                  border: '2px solid rgba(16, 185, 129, 0.55)',
+                  border: '2px solid rgba(56, 189, 248, 0.55)',
                   borderRadius: '20px',
                   padding: '24px',
                   maxWidth: '640px',
@@ -2462,7 +2462,7 @@ export default function StartHomeGamePage() {
                       width: '100%',
                       minHeight: '46px',
                       borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.5)',
+                      border: '1px solid rgba(56, 189, 248, 0.5)',
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 14px',
@@ -2517,7 +2517,7 @@ export default function StartHomeGamePage() {
                         minHeight: '48px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '15px',
@@ -2637,9 +2637,9 @@ export default function StartHomeGamePage() {
                       style={{
                         minHeight: '44px',
                         borderRadius: '10px',
-                        border: gameMode === 'tournament' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                        background: gameMode === 'tournament' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                        color: gameMode === 'tournament' ? '#34d399' : '#cbd5e1',
+                        border: gameMode === 'tournament' ? '2px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                        background: gameMode === 'tournament' ? 'rgba(56, 189, 248, 0.18)' : '#070b14',
+                        color: gameMode === 'tournament' ? '#5cc8fb' : '#cbd5e1',
                         fontWeight: 900,
                         fontSize: '13px',
                         cursor: 'pointer',
@@ -2677,9 +2677,9 @@ export default function StartHomeGamePage() {
                         flex: 1,
                         minHeight: '42px',
                         borderRadius: '10px',
-                        border: soundEnabled ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                        background: soundEnabled ? 'rgba(16, 185, 129, 0.16)' : '#070b14',
-                        color: soundEnabled ? '#34d399' : '#cbd5e1',
+                        border: soundEnabled ? '1.5px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.16)',
+                        background: soundEnabled ? 'rgba(56, 189, 248, 0.16)' : '#070b14',
+                        color: soundEnabled ? '#5cc8fb' : '#cbd5e1',
                         fontWeight: 800,
                         fontSize: '12.5px',
                         cursor: 'pointer',
@@ -2835,7 +2835,7 @@ export default function StartHomeGamePage() {
                             style={{
                               minHeight: '40px',
                               borderRadius: '8px',
-                              border: '1px solid rgba(16, 185, 129, 0.35)',
+                              border: '1px solid rgba(56, 189, 248, 0.35)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
@@ -2874,7 +2874,7 @@ export default function StartHomeGamePage() {
                         borderRadius: '10px',
                         padding: '10px 12px',
                         border: cashSettlement.balanced
-                          ? '1px solid rgba(16, 185, 129, 0.4)'
+                          ? '1px solid rgba(56, 189, 248, 0.4)'
                           : '1px solid rgba(248, 113, 113, 0.4)',
                       }}
                     >
@@ -2882,7 +2882,7 @@ export default function StartHomeGamePage() {
                         <span style={{ color: '#cbd5e1' }}>
                           {`Bank: $${cashSettlement.totalBuyIn.toLocaleString()} In / $${cashSettlement.totalCashOut.toLocaleString()} Out`}
                         </span>
-                        <span style={{ color: cashSettlement.balanced ? '#34d399' : '#f87171' }}>
+                        <span style={{ color: cashSettlement.balanced ? '#5cc8fb' : '#f87171' }}>
                           {cashSettlement.balanced
                             ? 'Zero-Sum Balanced'
                             : `Discrepancy: $${cashSettlement.discrepancy}`}
@@ -2893,7 +2893,7 @@ export default function StartHomeGamePage() {
                           Enter Buy-In And Cash-Out Totals To Solve Minimum Venmo Or Zelle Transfers.
                         </div>
                       ) : (
-                        <div style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
+                        <div style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 800, color: '#5cc8fb' }}>
                           {cashSettlement.transfers.map((trItem, idx) => (
                             <div key={idx}>{`${idx + 1}. ${trItem.formatted}`}</div>
                           ))}
@@ -2908,7 +2908,7 @@ export default function StartHomeGamePage() {
                   <div
                     style={{
                       background: '#070b14',
-                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
                       borderRadius: '14px',
                       padding: '14px',
                       marginBottom: '16px',
@@ -2917,7 +2917,7 @@ export default function StartHomeGamePage() {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         Exact Malmuth-Harville ICM Vs. Chip Chop
                       </span>
                       <div style={{ display: 'flex', gap: '4px' }}>
@@ -2930,9 +2930,9 @@ export default function StartHomeGamePage() {
                               minHeight: '32px',
                               padding: '0 9px',
                               borderRadius: '6px',
-                              border: chopPlayerCount === cnt ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.16)',
-                              background: chopPlayerCount === cnt ? 'rgba(16,185,129,0.2)' : '#111827',
-                              color: chopPlayerCount === cnt ? '#34d399' : '#cbd5e1',
+                              border: chopPlayerCount === cnt ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.16)',
+                              background: chopPlayerCount === cnt ? 'rgba(56,189,248,0.2)' : '#111827',
+                              color: chopPlayerCount === cnt ? '#5cc8fb' : '#cbd5e1',
                               fontWeight: 800,
                               fontSize: '12px',
                               cursor: 'pointer',
@@ -2979,7 +2979,7 @@ export default function StartHomeGamePage() {
                             style={{
                               minHeight: '40px',
                               borderRadius: '8px',
-                              border: '1px solid rgba(16,185,129,0.35)',
+                              border: '1px solid rgba(56,189,248,0.35)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
@@ -2996,7 +2996,7 @@ export default function StartHomeGamePage() {
                           <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
                             <th style={{ padding: '6px 8px' }}>Seat</th>
                             <th style={{ padding: '6px 8px' }}>Chips</th>
-                            <th style={{ padding: '6px 8px', color: '#34d399' }}>ICM Chop</th>
+                            <th style={{ padding: '6px 8px', color: '#5cc8fb' }}>ICM Chop</th>
                             <th style={{ padding: '6px 8px', color: '#38bdf8' }}>Chip Chop</th>
                           </tr>
                         </thead>
@@ -3005,7 +3005,7 @@ export default function StartHomeGamePage() {
                             <tr key={p.seat} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                               <td style={{ padding: '6px 8px', fontWeight: 800 }}>{`#${p.seat}`}</td>
                               <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>{`${p.chipSharePct.toFixed(1)}%`}</td>
-                              <td style={{ padding: '6px 8px', fontWeight: 900, color: '#34d399' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: 900, color: '#5cc8fb' }}>
                                 {`$${Math.round(p.icmChop).toLocaleString()}`}
                               </td>
                               <td style={{ padding: '6px 8px', fontWeight: 800, color: '#38bdf8' }}>
@@ -3025,7 +3025,7 @@ export default function StartHomeGamePage() {
                       <label htmlFor="hg-players" style={{ fontSize: '14px', fontWeight: 700, color: '#cbd5e1' }}>
                         {tr('Expected Players', 'Jugadores Esperados', 'Jogadores Esperados')}
                       </label>
-                      <span style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>
+                      <span style={{ fontSize: '15px', fontWeight: 800, color: '#5cc8fb' }}>
                         {`${plan.players} (${plan.tablesNeeded} ${plan.tablesNeeded === 1 ? tr('Table', 'Mesa', 'Mesa') : tr('Tables', 'Mesas', 'Mesas')})`}
                       </span>
                     </div>
@@ -3039,7 +3039,7 @@ export default function StartHomeGamePage() {
                         setHydratedBlindLevels(null);
                         setPlayers(Number(e.target.value));
                       }}
-                      style={{ width: '100%', minHeight: '48px', accentColor: '#10b981', cursor: 'pointer' }}
+                      style={{ width: '100%', minHeight: '48px', accentColor: '#38bdf8', cursor: 'pointer' }}
                     />
                   </div>
 
@@ -3151,10 +3151,10 @@ export default function StartHomeGamePage() {
                             borderRadius: '12px',
                             border:
                               smallestChip === denom
-                                ? '2px solid #10b981'
+                                ? '2px solid #38bdf8'
                                 : '1px solid rgba(255, 255, 255, 0.14)',
-                            background: smallestChip === denom ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                            color: smallestChip === denom ? '#34d399' : '#e2e8f0',
+                            background: smallestChip === denom ? 'rgba(56, 189, 248, 0.18)' : '#070b14',
+                            color: smallestChip === denom ? '#5cc8fb' : '#e2e8f0',
                             fontWeight: 800,
                             fontSize: '15px',
                             cursor: 'pointer',
@@ -3181,7 +3181,7 @@ export default function StartHomeGamePage() {
                     <span style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1' }}>
                       {tr('Starting Stack Per Player', 'Fichas Iniciales Por Jugador', 'Stack Inicial Por Jogador')}
                     </span>
-                    <span style={{ fontSize: '20px', fontWeight: 900, color: '#34d399' }}>
+                    <span style={{ fontSize: '20px', fontWeight: 900, color: '#5cc8fb' }}>
                       {`${plan.startingStack.toLocaleString()} ${tr('Chips', 'Fichas', 'Fichas')}`}
                     </span>
                   </div>
@@ -3251,7 +3251,7 @@ export default function StartHomeGamePage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                         Instant Structure Importer
                       </div>
                       <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
@@ -3291,11 +3291,11 @@ export default function StartHomeGamePage() {
                         gap: '8px',
                         padding: '8px 10px',
                         borderRadius: '9px',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        border: '1px solid #10b981',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        border: '1px solid #38bdf8',
                         fontSize: '12.5px',
                         fontWeight: 800,
-                        color: '#34d399',
+                        color: '#5cc8fb',
                       }}
                     >
                       <span>{`Custom Structure Active: ${importedStructureMeta.summaryLabel}`}</span>
@@ -3336,9 +3336,9 @@ export default function StartHomeGamePage() {
                             minHeight: '32px',
                             padding: '0 10px',
                             borderRadius: '7px',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            color: '#34d399',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            color: '#5cc8fb',
                             fontWeight: 800,
                             fontSize: '12px',
                             cursor: 'pointer',
@@ -3391,8 +3391,8 @@ export default function StartHomeGamePage() {
                                   style={{
                                     padding: '3px 8px',
                                     borderRadius: '6px',
-                                    background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(16, 185, 129, 0.14)',
-                                    border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(16, 185, 129, 0.4)',
+                                    background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(244, 248, 255, 0.14)',
+                                    border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(244, 248, 255, 0.4)',
                                     color: item.isBreak ? '#38bdf8' : '#e2e8f0',
                                     fontSize: '11.5px',
                                     fontWeight: 700,
@@ -3414,7 +3414,7 @@ export default function StartHomeGamePage() {
                               minHeight: '42px',
                               borderRadius: '10px',
                               border: 'none',
-                              background: parsedFlyerStructure.parsedLevelCount > 0 ? '#10b981' : '#1e293b',
+                              background: parsedFlyerStructure.parsedLevelCount > 0 ? '#38bdf8' : '#1e293b',
                               color: parsedFlyerStructure.parsedLevelCount > 0 ? '#070b14' : '#64748b',
                               fontWeight: 900,
                               fontSize: '13.5px',
@@ -3459,7 +3459,7 @@ export default function StartHomeGamePage() {
                       <tbody>
                         {activeBlindLevels.map((lvl) => (
                           <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                            <td style={{ padding: '8px 12px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                            <td style={{ padding: '8px 12px', fontWeight: 800, color: '#5cc8fb' }}>{lvl.level}</td>
                             <td style={{ padding: '8px 12px', fontWeight: 700 }}>
                               {`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}
                             </td>
@@ -3479,7 +3479,7 @@ export default function StartHomeGamePage() {
               <section
                 style={{
                   background: '#111827',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
                   borderRadius: '18px',
                   padding: '24px 22px',
                   boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
@@ -3503,8 +3503,8 @@ export default function StartHomeGamePage() {
                         display: 'inline-block',
                         padding: '4px 10px',
                         borderRadius: '8px',
-                        background: 'rgba(16, 185, 129, 0.16)',
-                        color: '#34d399',
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        color: '#5cc8fb',
                         fontSize: '12px',
                         fontWeight: 800,
                         marginBottom: '10px',
@@ -3626,9 +3626,9 @@ export default function StartHomeGamePage() {
                               minHeight: '48px',
                               padding: '0 14px',
                               borderRadius: '10px',
-                              border: '1px solid #34d399',
-                              background: 'rgba(16, 185, 129, 0.2)',
-                              color: '#34d399',
+                              border: '1px solid #5cc8fb',
+                              background: 'rgba(56, 189, 248, 0.2)',
+                              color: '#5cc8fb',
                               fontWeight: 800,
                               cursor: 'pointer',
                             }}
@@ -3722,7 +3722,7 @@ export default function StartHomeGamePage() {
                           type="checkbox"
                           checked={smsOptIn}
                           onChange={(e) => setSmsOptIn(e.target.checked)}
-                          style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                          style={{ width: '20px', height: '20px', accentColor: '#38bdf8', flexShrink: 0 }}
                         />
                         <span>
                           {tr(
@@ -3741,7 +3741,7 @@ export default function StartHomeGamePage() {
                           minHeight: '52px',
                           borderRadius: '14px',
                           border: 'none',
-                          background: 'linear-gradient(135deg, #10b981, #34d399)',
+                          background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                           color: '#070b14',
                           fontWeight: 900,
                           fontSize: '16px',
@@ -3808,9 +3808,9 @@ export default function StartHomeGamePage() {
                       {step2Saved && (
                         <div
                           style={{
-                            background: 'rgba(16, 185, 129, 0.16)',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
-                            color: '#34d399',
+                            background: 'rgba(56, 189, 248, 0.16)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            color: '#5cc8fb',
                             padding: '12px 14px',
                             borderRadius: '12px',
                             fontSize: '13.5px',
@@ -3936,7 +3936,7 @@ export default function StartHomeGamePage() {
                           </div>
 
                           <div>
-                            <label htmlFor="hg-max-seats" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#34d399', marginBottom: '4px' }}>
+                            <label htmlFor="hg-max-seats" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#5cc8fb', marginBottom: '4px' }}>
                               Max Seats
                             </label>
                             <input
@@ -3950,7 +3950,7 @@ export default function StartHomeGamePage() {
                                 width: '100%',
                                 minHeight: '46px',
                                 borderRadius: '10px',
-                                border: '1px solid rgba(16, 185, 129, 0.4)',
+                                border: '1px solid rgba(56, 189, 248, 0.4)',
                                 background: '#070b14',
                                 color: '#ffffff',
                                 padding: '0 10px',
@@ -4029,7 +4029,7 @@ export default function StartHomeGamePage() {
                             minHeight: '48px',
                             borderRadius: '12px',
                             border: 'none',
-                            background: 'linear-gradient(135deg, #10b981, #34d399)',
+                            background: 'linear-gradient(135deg, #0284c7, #5cc8fb)',
                             color: '#070b14',
                             fontWeight: 900,
                             fontSize: '15px',
@@ -4092,7 +4092,7 @@ export default function StartHomeGamePage() {
                         <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{rosterError}</div>
                       )}
                       {rosterResult && (
-                        <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                        <div style={{ color: '#5cc8fb', fontSize: '13px', fontWeight: 800 }}>
                           {`Imported ${rosterResult.imported} Opted-In Players (${rosterResult.rejected} Skipped).`}
                         </div>
                       )}
@@ -4124,7 +4124,7 @@ export default function StartHomeGamePage() {
                           padding: '8px 10px',
                           borderRadius: '10px',
                           background: '#081121',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
                           fontSize: '12.5px',
                           color: '#cbd5e1',
                           cursor: 'pointer',
@@ -4134,7 +4134,7 @@ export default function StartHomeGamePage() {
                           type="checkbox"
                           checked={optedInConfirmed}
                           onChange={(e) => setOptedInConfirmed(e.target.checked)}
-                          style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                          style={{ width: '18px', height: '18px', accentColor: '#38bdf8', flexShrink: 0 }}
                         />
                         <span>I Confirm Every Imported Player Contact Explicitly Opted In</span>
                       </label>
@@ -4236,7 +4236,7 @@ export default function StartHomeGamePage() {
                               minHeight: '44px',
                               borderRadius: '10px',
                               border: 'none',
-                              background: '#10b981',
+                              background: '#38bdf8',
                               color: '#060d1a',
                               fontWeight: 900,
                               fontSize: '13.5px',
@@ -4258,15 +4258,15 @@ export default function StartHomeGamePage() {
                               style={{
                                 padding: '10px 12px',
                                 borderRadius: '10px',
-                                background: 'rgba(16, 185, 129, 0.16)',
-                                border: '1px solid #10b981',
+                                background: 'rgba(56, 189, 248, 0.16)',
+                                border: '1px solid #38bdf8',
                                 fontSize: '12.5px',
                                 color: '#f8fafc',
                                 display: 'grid',
                                 gap: '6px',
                               }}
                             >
-                              <div style={{ fontWeight: 900, color: '#10b981' }}>
+                              <div style={{ fontWeight: 900, color: '#38bdf8' }}>
                                 {`Imported ${importedStandingsResult.importedCount} Ranked Players Into Live Leaderboard!`}
                               </div>
                               <Link
@@ -4301,7 +4301,7 @@ export default function StartHomeGamePage() {
             }}
           >
             <div>
-              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Host-Get-Host Referral Ladder &amp; Instant Online Backup Table
               </div>
               <h2 style={{ margin: '4px 0 6px', fontSize: '20px', fontWeight: 900, color: '#f8fafc' }}>
@@ -4328,12 +4328,12 @@ export default function StartHomeGamePage() {
                   key={stepItem.count}
                   style={{
                     background: '#060d1a',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     borderRadius: '12px',
                     padding: '12px 14px',
                   }}
                 >
-                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399' }}>{stepItem.count}</div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb' }}>{stepItem.count}</div>
                   <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#f8fafc', marginTop: '3px' }}>
                     {stepItem.reward}
                   </div>
@@ -4365,7 +4365,7 @@ export default function StartHomeGamePage() {
                   padding: '0 16px',
                   borderRadius: '11px',
                   border: '1px solid #38bdf8',
-                  background: hostRefCopied ? '#10b981' : '#1d4ed8',
+                  background: hostRefCopied ? '#38bdf8' : '#1d4ed8',
                   color: hostRefCopied ? '#060d1a' : '#f8fafc',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -4387,7 +4387,7 @@ export default function StartHomeGamePage() {
                   minHeight: '46px',
                   padding: '0 18px',
                   borderRadius: '11px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',

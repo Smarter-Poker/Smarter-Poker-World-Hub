@@ -243,7 +243,7 @@ export function StatsCard3D({
                 {trend && (
                     <div style={{
                         fontSize: 12,
-                        color: trend > 0 ? '#00ff88' : '#ff4444',
+                        color: trend > 0 ? '#74dfff' : '#ff4444',
                         fontWeight: 600,
                     }}>
                         {trend > 0 ? '↑' : '↓'} {Math.abs(trend)}%

@@ -198,7 +198,7 @@ export function renderMonthlyMagazineCoverEmail({
   <td style="padding:10px 0;border-bottom:1px solid #0b1520;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
       <tr>
-        <td width="54" valign="top" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;font-weight:700;color:#4fc1b3;padding-top:2px;">
+        <td width="54" valign="top" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;font-weight:700;color:#62b6e4;padding-top:2px;">
           P. ${item.pageNumber}
         </td>
         <td valign="top" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
@@ -228,10 +228,10 @@ export function renderMonthlyMagazineCoverEmail({
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#05070a;">
     <tr>
       <td align="center" style="padding:28px 12px 44px;">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#0b1520;border:1px solid #4fc1b3;border-radius:14px;overflow:hidden;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#0b1520;border:1px solid #62b6e4;border-radius:14px;overflow:hidden;">
           <!-- Masthead -->
           <tr>
-            <td style="padding:22px 26px;background-color:#05070a;border-bottom:2px solid #4fc1b3;">
+            <td style="padding:22px 26px;background-color:#05070a;border-bottom:2px solid #62b6e4;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td width="52" valign="middle">
@@ -240,7 +240,7 @@ export function renderMonthlyMagazineCoverEmail({
                     </a>
                   </td>
                   <td valign="middle">
-                    <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#4fc1b3;font-weight:700;">
+                    <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#62b6e4;font-weight:700;">
                       Vol. ${volNum} &bull; Issue #${issueNum} &bull; ${escapeHtml(periodLabel)}
                     </div>
                     <a href="${escapeHtml(mastheadLinkUrl)}" style="font-size:20px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:0.4px;">
@@ -267,7 +267,7 @@ export function renderMonthlyMagazineCoverEmail({
           <!-- Cover Story & Primary CTA -->
           <tr>
             <td style="padding:26px 26px 20px;">
-              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:#4fc1b3;margin-bottom:8px;">
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:#62b6e4;margin-bottom:8px;">
                 Cover Reveal &bull; ${escapeHtml(periodLabel)} Edition
               </div>
               <h1 style="margin:0 0 12px;font-size:24px;line-height:1.28;font-weight:800;color:#ffffff;">
@@ -278,7 +278,7 @@ export function renderMonthlyMagazineCoverEmail({
               </p>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td align="center" style="border-radius:8px;background-color:#4fc1b3;">
+                  <td align="center" style="border-radius:8px;background-color:#62b6e4;">
                     <a href="${escapeHtml(issueUrl)}" style="display:inline-block;padding:14px 24px;font-size:15px;font-weight:800;color:#05070a;text-decoration:none;border-radius:8px;">
                       ${escapeHtml(ctaLabelText)}
                     </a>
@@ -308,13 +308,13 @@ export function renderMonthlyMagazineCoverEmail({
           <!-- Cardroom Print Distribution Callout -->
           <tr>
             <td style="padding:0 26px 26px;">
-              <div style="padding:16px 18px;background-color:#05070a;border-left:3px solid #4fc1b3;border-radius:6px;">
+              <div style="padding:16px 18px;background-color:#05070a;border-left:3px solid #62b6e4;border-radius:6px;">
                 <div style="font-size:14px;font-weight:700;color:#ffffff;margin-bottom:4px;">
                   Manage A Poker Room? Stock Monthly Print Copies Free
                 </div>
                 <div style="font-size:13px;line-height:1.5;color:#9fb3c8;">
                   Request bulk glossy 8.375x10.875 cardroom bundles (5 to 1,000 copies) plus QR table tents at
-                  <a href="${escapeHtml(cardroomBundleUrl)}" style="color:#4fc1b3;font-weight:700;text-decoration:underline;">Smarter.Poker Cardroom Distribution</a>.
+                  <a href="${escapeHtml(cardroomBundleUrl)}" style="color:#62b6e4;font-weight:700;text-decoration:underline;">Smarter.Poker Cardroom Distribution</a>.
                 </div>
               </div>
             </td>
@@ -329,7 +329,7 @@ export function renderMonthlyMagazineCoverEmail({
                 &nbsp;&bull;&nbsp;
                 <a href="${escapeHtml(safeUnsub)}" style="color:#9fb3c8;text-decoration:underline;">Unsubscribe</a>
                 &nbsp;&bull;&nbsp;
-                <a href="${escapeHtml(mastheadLinkUrl)}" style="color:#4fc1b3;text-decoration:underline;">Magazine Archive</a>
+                <a href="${escapeHtml(mastheadLinkUrl)}" style="color:#62b6e4;text-decoration:underline;">Magazine Archive</a>
               </div>
             </td>
           </tr>

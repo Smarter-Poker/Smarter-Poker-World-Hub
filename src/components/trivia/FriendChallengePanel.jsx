@@ -356,7 +356,7 @@ export default function FriendChallengePanel({
                     style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        border: '1px solid #4ade80',
+                        border: '1px solid #5b9dff',
                         background: '#0a1829',
                     }}
                 >

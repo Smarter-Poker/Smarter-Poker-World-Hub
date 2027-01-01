@@ -9,7 +9,7 @@ const LATE_REG_FACTORS = [
   { factor: 'Field Size Matters', icon: '', color: '#3b82f6',
     pro: 'Bigger fields = more value in late-regging. The fish who bust early can re-enter.',
     con: 'Very small fields - every chip matters from the start. Don\'t miss early levels.' },
-  { factor: 'Structure Quality', icon: '', color: '#22c55e',
+  { factor: 'Structure Quality', icon: '', color: '#38bdf8',
     pro: 'Deep structures (200BB+): Late reg is fine. You still have plenty of play.',
     con: 'Turbo/hyper structures: Every blind level matters. Late reg means starting short.' },
   { factor: 'Starting Stack vs Avg', icon: '', color: '#86daff',
@@ -29,7 +29,7 @@ export default function LateRegStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ⏰ Late Registration Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>When To Late-Reg Tournaments And How To Play When You Do.</p>
@@ -52,8 +52,8 @@ export default function LateRegStrategy() {
           <span style={{ fontSize: 16, fontWeight: 800, color: factor.color }}>{factor.factor}</span>
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e'}}>Late Reg ✓</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8'}}>Late Reg ✓</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{factor.pro}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const THIN_VALUE_SPOTS = [
-  { spot: 'Second Pair on Dry River', hand: 'KQ on A♠K♦7♣ 2♥ 4♦', color: '#22c55e', icon: '◆',
+  { spot: 'Second Pair on Dry River', hand: 'KQ on A♠K♦7♣ 2♥ 4♦', color: '#38bdf8', icon: '◆',
     sizing: '33-40% pot',
     why: 'Second pair is ahead of all Ax-missed, Jx, Tx, pocket pairs below kings. Lots of worse calls.',
     getCalledBy: 'Pocket pairs (88-QQ), Ax with weak kickers, random floats that paired.',
@@ -39,7 +39,7 @@ export default function ThinValueGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Thin Value Mastery
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Extract Max Value From Medium-Strength Hands.</p>
@@ -70,8 +70,8 @@ export default function ThinValueGuide() {
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>Gets Called By</div>
+          <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>Gets Called By</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.getCalledBy}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>

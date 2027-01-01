@@ -453,9 +453,9 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                             {selected && (
                                 <span style={{
                                     padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800, textTransform: 'uppercase',
-                                    background: selected.resolved ? 'rgba(16,185,129,0.18)' : 'rgba(239,68,68,0.18)',
-                                    border: `1px solid ${selected.resolved ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)'}`,
-                                    color: selected.resolved ? '#34d399' : '#f87171',
+                                    background: selected.resolved ? 'rgba(56,189,248,0.18)' : 'rgba(239,68,68,0.18)',
+                                    border: `1px solid ${selected.resolved ? 'rgba(56,189,248,0.45)' : 'rgba(239,68,68,0.45)'}`,
+                                    color: selected.resolved ? '#5cc8fb' : '#f87171',
                                 }}>{selected.resolved ? 'Resolved' : 'Open'}</span>
                             )}
                             <button
@@ -543,8 +543,8 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                                 onClick={() => void handleResolveReport(selected, false)}
                                                 style={{
                                                     flex: '1 1 130px', minHeight: 42, padding: '8px 12px', borderRadius: 10,
-                                                    border: '1px solid rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.14)',
-                                                    color: '#6ee7b7', fontSize: 13, fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
+                                                    border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)',
+                                                    color: '#a5dcfb', fontSize: 13, fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
                                                 }}
                                             >Resolve Ticket</button>
                                             {selected.reporterUserId && selected.reporterUserId !== currentViewerId && (
@@ -555,15 +555,15 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                                     onClick={() => void handleResolveReport(selected, true)}
                                                     style={{
                                                         flex: '1 1 150px', minHeight: 42, padding: '8px 12px', borderRadius: 10,
-                                                        border: '1px solid rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.08)',
-                                                        color: '#a7f3d0', fontSize: 13, fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
+                                                        border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.08)',
+                                                        color: '#bae6fd', fontSize: 13, fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
                                                     }}
                                                 >Resolve &amp; Notify</button>
                                             )}
                                         </div>
                                     )}
                                     {resolveNotice && (
-                                        <div role="status" style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: '#6ee7b7' }}>
+                                        <div role="status" style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: '#a5dcfb' }}>
                                             {resolveNotice}
                                         </div>
                                     )}
@@ -629,7 +629,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                             >
                                                 <span aria-hidden="true" style={{
                                                     width: 8, height: 8, borderRadius: 4, marginTop: 6, flexShrink: 0,
-                                                    background: report.unread ? '#3b82f6' : (report.resolved ? '#10b981' : 'transparent'),
+                                                    background: report.unread ? '#3b82f6' : (report.resolved ? '#38bdf8' : 'transparent'),
                                                 }} />
                                                 <span style={{ flex: 1, minWidth: 0 }}>
                                                     <span style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>

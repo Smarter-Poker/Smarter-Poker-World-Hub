@@ -29,7 +29,7 @@ export const SP_COLORS = {
   shadow: '0 1px 2px rgba(0, 0, 0, 0.1)',
   // Poker accents (subtle)
   pokerOrange: '#FF6B35',
-  pokerGreen: '#22C55E',
+  pokerGreen: '#38BDF8',
   pokerGold: '#86daff',
 };
 
@@ -57,7 +57,7 @@ export const SPAvatar = ({ src, name, size = 40, online = false }) => (
           right: 0,
           width: 12,
           height: 12,
-          background: '#31A24C',
+          background: '#1D9BF0',
           border: '2px solid white',
           borderRadius: '50%',
         }}
@@ -152,7 +152,7 @@ export const CreatePostBox = ({ user, onPost }) => (
             }
 
             .sp-create-btn.live .icon { color: #F02849; }
-            .sp-create-btn.photo .icon { color: #45BD62; }
+            .sp-create-btn.photo .icon { color: #38BDF8; }
             .sp-create-btn.hand .icon { color: ${SP_COLORS.pokerOrange}; }
 
             .sp-create-btn .icon {

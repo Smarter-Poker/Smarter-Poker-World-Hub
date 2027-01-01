@@ -140,7 +140,7 @@ function optionStyle({ enabled, chosen, correct, wrong }) {
   }
   if (correct) {
     border = C.green;
-    background = '#E9F7E6';
+    background = '#E3F6FF';
   }
   if (wrong) {
     border = C.red;
@@ -326,7 +326,7 @@ export default function PuzzleAnswerCard({ puzzle, postId, authorId, viewerId })
             <span
               style={{
                 ...KEY_BADGE,
-                background: isCorrect ? C.green : chosen ? C.blue : C.border,
+                background: isCorrect ? '#0369A1' : chosen ? C.blue : C.border,
                 color: isCorrect || chosen ? '#FFFFFF' : C.text,
               }}
             >

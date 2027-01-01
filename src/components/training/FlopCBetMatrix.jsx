@@ -91,7 +91,7 @@ function FlopCBetMatrix() {
         {/* Strategy */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 28, fontWeight: 900, color: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#86daff' : '#ef4444' }}>{strat.freq}%</div>
+            <div style={{ fontSize: 28, fontWeight: 900, color: strat.freq > 50 ? '#f4f8ff' : strat.freq > 30 ? '#86daff' : '#ef4444' }}>{strat.freq}%</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>C-Bet Frequency</div>
           </div>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
@@ -100,7 +100,7 @@ function FlopCBetMatrix() {
           </div>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, marginBottom: 8, marginTop: 10 }}>
-              <div style={{ width: `${strat.freq}%`, height: '100%', background: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#38bdf8' : '#ef4444', borderRadius: 4 }} />
+              <div style={{ width: `${strat.freq}%`, height: '100%', background: strat.freq > 50 ? '#f4f8ff' : strat.freq > 30 ? '#38bdf8' : '#ef4444', borderRadius: 4 }} />
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Frequency Bar</div>
           </div>

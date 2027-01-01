@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DONK_TYPES = [
-  { type: 'Small Donk (25-33%)', color: '#22c55e', icon: '●',
+  { type: 'Small Donk (25-33%)', color: '#f4f8ff', icon: '●',
     meaning: 'Usually a weak hand trying to "see where they\'re at" or a weak draw.',
     response: [
       { action: 'Raise 3x', hands: 'Strong hands (sets, two pair) - punish the small bet' },
@@ -66,7 +66,7 @@ export default function FlopDonkDefense() {
 
         <div style={{ display: 'grid', gap: 8 }}>
           {donk.response.map((r, i) => {
-            const actionColor = r.action.includes('Raise') || r.action.includes('all-in') ? '#22c55e' : r.action.includes('Call') ? '#38bdf8' : '#ef4444';
+            const actionColor = r.action.includes('Raise') || r.action.includes('all-in') ? '#f4f8ff' : r.action.includes('Call') ? '#38bdf8' : '#ef4444';
             return (
               <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12, borderLeft: `3px solid ${actionColor}` }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: actionColor, marginBottom: 2 }}>{r.action}</div>

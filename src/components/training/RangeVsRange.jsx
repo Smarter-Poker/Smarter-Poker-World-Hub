@@ -12,7 +12,7 @@ const RVR_MATCHUPS = [
     equity: 'UTG: ~47% | BTN: ~53%',
     insight: 'BTN\'s 3-bet range is slightly ahead. UTG should 4-bet AA-QQ, AKs, and fold the bottom of their range.',
     key: 'The 3-bettor has a tighter, stronger range. Don\'t defend too wide from UTG.' },
-  { matchup: 'BTN Open vs BB Defend', color: '#22c55e', icon: '■',
+  { matchup: 'BTN Open vs BB Defend', color: '#38bdf8', icon: '■',
     range1: 'BTN: 22+, A2s+, K5s+, Q8s+, J9s+, A4o+, KTo+ (~40%)',
     range2: 'BB Defend: 22+, A2s+, K7s+, Q9s+, JTs, A7o+, KJo+ (~35%)',
     equity: 'BTN: ~53% | BB: ~47%',

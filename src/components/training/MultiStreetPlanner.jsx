@@ -101,7 +101,7 @@ function MultiStreetPlanner() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
           {[
             { label: 'Flop Bet %', value: flopPct, set: setFlopPct, color: '#3b82f6' },
-            { label: 'Turn Bet %', value: turnPct, set: setTurnPct, color: '#10b981' },
+            { label: 'Turn Bet %', value: turnPct, set: setTurnPct, color: '#f4f8ff' },
             { label: 'River Bet %', value: riverPct, set: setRiverPct, color: '#86daff' },
           ].map(s => (
             <div key={s.label} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
@@ -118,11 +118,11 @@ function MultiStreetPlanner() {
             <div key={s.street} style={{
               display: 'grid', gridTemplateColumns: '70px 1fr 80px 80px 60px', alignItems: 'center', gap: 8,
               padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8,
-              borderLeft: `3px solid ${['#3b82f6', '#10b981', '#38bdf8'][i]}`,
+              borderLeft: `3px solid ${['#3b82f6', '#f4f8ff', '#38bdf8'][i]}`,
             }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: ['#3b82f6', '#10b981', '#86daff'][i] }}>{s.street}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: ['#3b82f6', '#f4f8ff', '#86daff'][i] }}>{s.street}</span>
               <div style={{ height: 10, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.min((s.bet / effectiveStack) * 100 * 3, 100)}%`, background: ['#3b82f6', '#10b981', '#38bdf8'][i], borderRadius: 4 }} />
+                <div style={{ height: '100%', width: `${Math.min((s.bet / effectiveStack) * 100 * 3, 100)}%`, background: ['#3b82f6', '#f4f8ff', '#38bdf8'][i], borderRadius: 4 }} />
               </div>
               <span style={{ fontSize: 12, color: '#fff', fontWeight: 600, textAlign: 'right' }}>
                 {s.bet > 0 ? `${s.bet.toFixed(1)} bb` : 'Check'}
@@ -141,9 +141,9 @@ function MultiStreetPlanner() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
           {[
             { label: 'Total Invested', value: `${plan.totalInvested.toFixed(1)} bb`, color: '#86daff' },
-            { label: 'Stack Committed', value: `${plan.commitPct}%`, color: plan.commitPct > 80 ? '#ef4444' : plan.commitPct > 50 ? '#86daff' : '#10b981' },
+            { label: 'Stack Committed', value: `${plan.commitPct}%`, color: plan.commitPct > 80 ? '#ef4444' : plan.commitPct > 50 ? '#86daff' : '#f4f8ff' },
             { label: 'Stack Remaining', value: `${Math.max(0, effectiveStack - plan.totalInvested).toFixed(1)} bb`, color: '#3b82f6' },
-            { label: 'All-In?', value: plan.isAllIn ? 'YES' : 'No', color: plan.isAllIn ? '#ef4444' : '#10b981' },
+            { label: 'All-In?', value: plan.isAllIn ? 'YES' : 'No', color: plan.isAllIn ? '#ef4444' : '#f4f8ff' },
           ].map(s => (
             <div key={s.label} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: s.color }}>{s.value}</div>

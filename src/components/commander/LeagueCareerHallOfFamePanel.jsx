@@ -359,7 +359,7 @@ export default function LeagueCareerHallOfFamePanel({
                       <p className="text-xs text-[#9FB3C8] mt-0.5">{season.season_label}</p>
                     )}
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981] inline-flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-full bg-[#5B9DFF]/15 border border-[#5B9DFF]/40 text-xs font-bold text-[#5B9DFF] inline-flex items-center gap-1">
                     <Crown className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{`Champion: ${season.champion_name}`}</span>
                   </span>
@@ -370,7 +370,7 @@ export default function LeagueCareerHallOfFamePanel({
                     <span>{`${season.points.toLocaleString('en-US')} Season Pts`}</span>
                   )}
                   {season.prize_won > 0 && (
-                    <span className="font-bold text-[#10B981]">
+                    <span className="font-bold text-[#5B9DFF]">
                       {`${formatMoneyCompact(season.prize_won)} Championship Prize`}
                     </span>
                   )}

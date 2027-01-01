@@ -370,12 +370,12 @@ function renderEmailShell({
 </tr></table>
 <h1 style="margin:10px 0 10px 0;color:#ffffff;font-size:23px;line-height:1.25;font-weight:800;">${escapeHtml(heading)}</h1>
 <p style="margin:0 0 18px 0;color:#b7cadc;font-size:15px;line-height:1.6;">Hi ${escapeHtml(greetingName)}, ${escapeHtml(intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101a24;border:1px solid #255c56;border-radius:10px;margin-bottom:18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101a24;border:1px solid #355570;border-radius:10px;margin-bottom:18px;">
 <tr><td style="padding:20px;">
-<div style="color:#4fc1b3;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">${escapeHtml(cardEyebrow)}</div>
+<div style="color:#62b6e4;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">${escapeHtml(cardEyebrow)}</div>
 <h2 style="margin:6px 0 8px 0;color:#ffffff;font-size:18px;font-weight:800;line-height:1.3;">${escapeHtml(cardTitle)}</h2>
-<p style="margin:0 0 16px 0;color:#d1e3e0;font-size:14px;line-height:1.55;">${escapeHtml(cardBody)}</p>
-<a href="${escapeHtml(primaryCtaUrl)}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:14px;padding:12px 20px;border-radius:6px;margin-right:10px;">${escapeHtml(primaryCtaLabel)}</a>
+<p style="margin:0 0 16px 0;color:#d2e1e9;font-size:14px;line-height:1.55;">${escapeHtml(cardBody)}</p>
+<a href="${escapeHtml(primaryCtaUrl)}" style="display:inline-block;background:#62b6e4;color:#0e1a28;text-decoration:none;font-weight:800;font-size:14px;padding:12px 20px;border-radius:6px;margin-right:10px;">${escapeHtml(primaryCtaLabel)}</a>
 ${secondaryCtaUrl ? `<a href="${escapeHtml(secondaryCtaUrl)}" style="display:inline-block;background:#1b2c3d;color:#ffffff;text-decoration:none;font-weight:700;font-size:13.5px;padding:12px 18px;border-radius:6px;margin-top:8px;">${escapeHtml(secondaryCtaLabel)}</a>` : ''}
 </td></tr>
 </table>

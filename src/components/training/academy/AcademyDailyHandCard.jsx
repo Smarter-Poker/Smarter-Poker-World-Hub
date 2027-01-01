@@ -1546,7 +1546,7 @@ export default function AcademyDailyHandCard() {
   }
 
   const shareGridText = useMemo(() => {
-    const squares = streetResults.map((ok) => (ok ? '🟩' : '🟧')).join('');
+    const squares = streetResults.map((ok) => (ok ? '🟦' : '🟧')).join('');
     return `Smarter.Poker Daily Hand #${dayCtx.puzzleNumber} (${dayCtx.dateKey}) - ${optimalCount}/${streetResults.length} Coach Picks Matched ${squares}`;
   }, [dayCtx.puzzleNumber, dayCtx.dateKey, optimalCount, streetResults]);
 
@@ -1578,7 +1578,7 @@ export default function AcademyDailyHandCard() {
         padding: 20,
         borderRadius: 8,
         background:
-          'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(11, 18, 32, 0.96) 52%, rgba(74, 222, 128, 0.1) 100%)',
+          'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(11, 18, 32, 0.96) 52%, rgba(244, 248, 255, 0.1) 100%)',
         border: '1px solid rgba(0, 212, 255, 0.36)',
         display: 'grid',
         gap: 14,
@@ -1661,7 +1661,7 @@ export default function AcademyDailyHandCard() {
                   cursor: canJump ? 'pointer' : 'default',
                   border:
                     res === true
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : res === false
                         ? '1px solid #F87171'
                         : isActive
@@ -1669,7 +1669,7 @@ export default function AcademyDailyHandCard() {
                           : '1px solid rgba(148, 163, 184, 0.24)',
                   background:
                     res === true
-                      ? 'rgba(74, 222, 128, 0.16)'
+                      ? 'rgba(244, 248, 255, 0.16)'
                       : res === false
                         ? 'rgba(248, 113, 113, 0.16)'
                         : isActive
@@ -1677,7 +1677,7 @@ export default function AcademyDailyHandCard() {
                           : '#06101F',
                   color:
                     res === true
-                      ? '#86EFAC'
+                      ? '#F4F8FF'
                       : res === false
                         ? '#FCA5A5'
                         : isActive
@@ -1734,13 +1734,13 @@ export default function AcademyDailyHandCard() {
                   cursor: revealed ? 'default' : 'pointer',
                   border:
                     revealed && isOptimalChoice
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #F4F8FF'
                       : isPicked && !isOptimalChoice
                         ? '1px solid #F87171'
                         : '1px solid rgba(0, 212, 255, 0.34)',
                   background:
                     revealed && isOptimalChoice
-                      ? 'rgba(74, 222, 128, 0.18)'
+                      ? 'rgba(244, 248, 255, 0.18)'
                       : isPicked && !isOptimalChoice
                         ? 'rgba(248, 113, 113, 0.18)'
                         : 'rgba(0, 212, 255, 0.08)',
@@ -1760,10 +1760,10 @@ export default function AcademyDailyHandCard() {
               padding: 14,
               borderRadius: 6,
               background: isCurrentOptimal
-                ? 'rgba(74, 222, 128, 0.12)'
+                ? 'rgba(244, 248, 255, 0.12)'
                 : 'rgba(248, 113, 113, 0.12)',
               border: isCurrentOptimal
-                ? '1px solid rgba(74, 222, 128, 0.38)'
+                ? '1px solid rgba(244, 248, 255, 0.38)'
                 : '1px solid rgba(248, 113, 113, 0.38)',
               display: 'grid',
               gap: 8,
@@ -1776,7 +1776,7 @@ export default function AcademyDailyHandCard() {
                 gap: 8,
                 fontSize: 14,
                 fontWeight: 800,
-                color: isCurrentOptimal ? '#86EFAC' : '#FCA5A5',
+                color: isCurrentOptimal ? '#F4F8FF' : '#FCA5A5',
               }}
             >
               {isCurrentOptimal ? (
@@ -1829,14 +1829,14 @@ export default function AcademyDailyHandCard() {
             padding: 16,
             borderRadius: 6,
             background: '#06101F',
-            border: '1px solid rgba(74, 222, 128, 0.42)',
+            border: '1px solid rgba(244, 248, 255, 0.42)',
             display: 'grid',
             gap: 12,
           }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Trophy size={22} color="#4ADE80" aria-hidden="true" />
+              <Trophy size={22} color="#F4F8FF" aria-hidden="true" />
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
                   Daily Hand #{dayCtx.puzzleNumber} Complete · {dayCtx.dateKey}
@@ -1848,7 +1848,7 @@ export default function AcademyDailyHandCard() {
             </div>
 
             <div style={{ fontSize: 22, letterSpacing: 4 }} role="img" aria-label={`Matched ${optimalCount} of ${streetResults.length} coach picks`}>
-              {streetResults.map((ok) => (ok ? '🟩' : '🟧')).join('')}
+              {streetResults.map((ok) => (ok ? '🟦' : '🟧')).join('')}
             </div>
           </div>
 

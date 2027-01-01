@@ -290,7 +290,7 @@ export function LiveStreamCard({ stream, onClick }) {
                     <div style={{
                         position: 'absolute', top: 10, right: 10,
                         background: 'rgba(0,0,0,0.6)',
-                        color: '#00FF88',
+                        color: '#74DFFF',
                         padding: '3px 8px',
                         borderRadius: 4,
                         fontSize: 10,
@@ -303,8 +303,8 @@ export function LiveStreamCard({ stream, onClick }) {
                     }}>
                         <span style={{
                             width: 6, height: 6, borderRadius: '50%',
-                            background: '#00FF88',
-                            boxShadow: '0 0 4px #00FF88',
+                            background: '#74DFFF',
+                            boxShadow: '0 0 4px #74DFFF',
                             display: 'inline-block',
                         }} />
                         LIVE

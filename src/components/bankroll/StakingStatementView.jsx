@@ -15,7 +15,7 @@ const usd = (dollars) => formatCurrency(dollars, false, { cents: true });
 const usdSigned = (dollars) => formatCurrencyWithSign(dollars, false, { cents: true });
 const dayText = (day) => parseLedgerDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const gameText = (category) => CATEGORY_NAMES[category] || 'Session';
-const tone = (cents) => (cents > 0 ? '#4ade80' : cents < 0 ? '#f87171' : '#e7ebf2');
+const tone = (cents) => (cents > 0 ? '#7dd3fc' : cents < 0 ? '#f87171' : '#e7ebf2');
 
 export default function StakingStatementView({ status, rows = [] }) {
     const totals = statementTotals(rows);

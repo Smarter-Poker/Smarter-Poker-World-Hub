@@ -17,7 +17,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: 'Postflop Adjustments', color: '#10b981',
+    title: 'Postflop Adjustments', color: '#38bdf8',
     content: [
       { label: 'C-Bet Frequency IP', value: '55-65%', detail: 'Bet most flops in position. Check back marginal hands for pot control and bluff-catching.' },
       { label: 'C-Bet Frequency OOP', value: '30-40%', detail: 'Lower c-bet frequency out of position. Check-raise more often with strong hands and draws.' },
@@ -48,7 +48,7 @@ const SECTIONS = [
 const RANGES_HU = [
   { position: 'SB Open', pct: 75, hands: 'Any pair, any suited hand, any Ax, any Kx, Q2o+, J4o+, T6o+, 97o+, 87o', color: '#3b82f6' },
   { position: 'BB 3-Bet', pct: 20, hands: 'AA-66, AKs-A2s, KQs-K8s, QJs-Q9s, JTs-J9s, T9s, AKo-ATo, KQo-KJo, some bluffs', color: '#ef4444' },
-  { position: 'BB Call', pct: 45, hands: 'Rest of playable hands - small pairs, suited connectors, weak broadways, Kx suited', color: '#10b981' },
+  { position: 'BB Call', pct: 45, hands: 'Rest of playable hands - small pairs, suited connectors, weak broadways, Kx suited', color: '#38bdf8' },
   { position: 'BB Fold', pct: 10, hands: '72o, 82o, 83o, 92o, 93o, 94o - true garbage', color: '#6b7280' },
 ];
 

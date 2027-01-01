@@ -97,7 +97,7 @@ export default function WinRateProjector() {
         {/* Inputs */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
           {[
-            { label: 'Win Rate (bb/100)', value: winRate, set: setWinRate, min: -10, max: 20, step: 0.5, color: '#22c55e', suffix: ' bb/100' },
+            { label: 'Win Rate (bb/100)', value: winRate, set: setWinRate, min: -10, max: 20, step: 0.5, color: '#f4f8ff', suffix: ' bb/100' },
             { label: 'Std Deviation', value: stdDev, set: setStdDev, min: 40, max: 150, step: 5, color: '#86daff', suffix: ' bb/100' },
             { label: 'Hours/Week', value: hoursPerWeek, set: setHoursPerWeek, min: 2, max: 60, step: 2, color: '#3b82f6', suffix: 'h' },
             { label: 'Hands/Hour', value: handsPerHour, set: setHandsPerHour, min: 25, max: 300, step: 25, color: '#86daff', suffix: '' },
@@ -130,20 +130,20 @@ export default function WinRateProjector() {
         <div style={{ background: 'rgba(0,0,0,0.1)', borderRadius: 6, padding: 8, marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
             <span style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Bankroll</span>
-            <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 800 }}>${bankroll.toLocaleString()}</span>
+            <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 800 }}>${bankroll.toLocaleString()}</span>
           </div>
           <input type="range" min={500} max={100000} step={500} value={bankroll}
             onChange={e => setBankroll(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#22c55e', height: 4, cursor: 'pointer' }} />
+            style={{ width: '100%', accentColor: '#f4f8ff', height: 4, cursor: 'pointer' }} />
         </div>
 
         {/* Earnings projections */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
           {[
-            { label: '$/Hour', value: `$${projections.dollarPerHour.toFixed(0)}`, color: projections.dollarPerHour >= 0 ? '#22c55e' : '#ef4444' },
-            { label: '$/Week', value: `$${projections.weeklyEarnings.toFixed(0)}`, color: projections.weeklyEarnings >= 0 ? '#22c55e' : '#ef4444' },
-            { label: '$/Month', value: `$${projections.monthlyEarnings.toFixed(0)}`, color: projections.monthlyEarnings >= 0 ? '#22c55e' : '#ef4444' },
-            { label: '$/Year', value: `$${projections.yearlyEarnings.toFixed(0)}`, color: projections.yearlyEarnings >= 0 ? '#22c55e' : '#ef4444' },
+            { label: '$/Hour', value: `$${projections.dollarPerHour.toFixed(0)}`, color: projections.dollarPerHour >= 0 ? '#f4f8ff' : '#ef4444' },
+            { label: '$/Week', value: `$${projections.weeklyEarnings.toFixed(0)}`, color: projections.weeklyEarnings >= 0 ? '#f4f8ff' : '#ef4444' },
+            { label: '$/Month', value: `$${projections.monthlyEarnings.toFixed(0)}`, color: projections.monthlyEarnings >= 0 ? '#f4f8ff' : '#ef4444' },
+            { label: '$/Year', value: `$${projections.yearlyEarnings.toFixed(0)}`, color: projections.yearlyEarnings >= 0 ? '#f4f8ff' : '#ef4444' },
           ].map((p, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
               <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>{p.label}</div>
@@ -160,14 +160,14 @@ export default function WinRateProjector() {
             <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
               <div style={{
                 position: 'absolute', left: '20%', right: '20%', top: 0, bottom: 0,
-                background: 'linear-gradient(90deg, #ef4444, #38bdf8, #22c55e)', opacity: 0.4, borderRadius: 5,
+                background: 'linear-gradient(90deg, #ef4444, #38bdf8, #0284c7)', opacity: 0.4, borderRadius: 5,
               }} />
               <div style={{
                 position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2,
                 background: '#f1f5f9', transform: 'translateX(-1px)',
               }} />
             </div>
-            <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 800 }}>${projections.monthlyHigh.toFixed(0)}</span>
+            <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 800 }}>${projections.monthlyHigh.toFixed(0)}</span>
           </div>
           <div style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 4 }}>
             Expected: ${projections.monthlyEarnings.toFixed(0)}/Month At {STAKES[selectedStake].label}
@@ -187,7 +187,7 @@ export default function WinRateProjector() {
           </div>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Risk Of Ruin</div>
-            <div style={{ color: projections.ror < 1 ? '#22c55e' : projections.ror < 5 ? '#86daff' : '#ef4444', fontSize: 14, fontWeight: 800 }}>
+            <div style={{ color: projections.ror < 1 ? '#f4f8ff' : projections.ror < 5 ? '#86daff' : '#ef4444', fontSize: 14, fontWeight: 800 }}>
               {projections.ror < 0.01 ? '<0.01%' : `${projections.ror.toFixed(1)}%`}
             </div>
             <div style={{ color: '#475569', fontSize: 12 }}>At ${bankroll.toLocaleString()} Roll</div>
@@ -211,12 +211,12 @@ export default function WinRateProjector() {
                 <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 3, overflow: 'hidden' }}>
                   <div style={{
                     width: `${bp.prob}%`, height: '100%', borderRadius: 3,
-                    background: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#38bdf8' : '#ef4444',
+                    background: bp.prob > 80 ? '#f4f8ff' : bp.prob > 60 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6, transition: 'width 0.3s',
                   }} />
                 </div>
                 <span style={{
-                  color: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#86daff' : '#ef4444',
+                  color: bp.prob > 80 ? '#f4f8ff' : bp.prob > 60 ? '#86daff' : '#ef4444',
                   fontSize: 12, fontWeight: 800, width: 36, textAlign: 'right',
                 }}>{bp.prob}%</span>
               </div>

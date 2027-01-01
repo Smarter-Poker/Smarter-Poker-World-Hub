@@ -59,7 +59,7 @@ const COACHING_FOCUS = [
     tip: 'Folding too much on rivers. You\'re being exploited by river bluffs.' },
   { area: '3-Bet %', your: '5%', gto: '8%', status: 'under', color: '#3b82f6',
     tip: 'Add more 3-bet bluffs. You\'re too passive preflop - opponents play freely against you.' },
-  { area: 'WTSD', your: '28%', gto: '26%', status: 'ok', color: '#22c55e',
+  { area: 'WTSD', your: '28%', gto: '26%', status: 'ok', color: '#f4f8ff',
     tip: 'Your showdown frequency is near optimal. Keep it up.' },
 ];
 
@@ -69,7 +69,7 @@ export default function SessionCoachingEngine() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #22c55e, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Session Coach
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 14 }}>Real-Time Coaching Engine Analyzing Every Decision. Learn While You Play.</p>
@@ -91,7 +91,7 @@ export default function SessionCoachingEngine() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 14 }}>
         {[
           { label: 'Hands', value: SESSION_STATS.handsPlayed, color: '#e2e8f0' },
-          { label: 'Profit', value: `+${SESSION_STATS.profit}bb`, color: '#22c55e' },
+          { label: 'Profit', value: `+${SESSION_STATS.profit}bb`, color: '#f4f8ff' },
           { label: 'Mistakes', value: SESSION_STATS.mistakeCount, color: '#ef4444' },
           { label: 'EV Lost', value: `${SESSION_STATS.evLostTotal}bb`, color: '#dc2626' },
         ].map((s, i) => (
@@ -112,7 +112,7 @@ export default function SessionCoachingEngine() {
                 <span style={{ fontSize: 12, fontWeight: 700, color: f.color }}>{f.area}</span>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <span style={{ fontSize: 12, color: '#ef4444' }}>You: {f.your}</span>
-                  <span style={{ fontSize: 12, color: '#22c55e' }}>GTO: {f.gto}</span>
+                  <span style={{ fontSize: 12, color: '#f4f8ff' }}>GTO: {f.gto}</span>
                 </div>
               </div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>{f.tip}</div>
@@ -127,14 +127,14 @@ export default function SessionCoachingEngine() {
         {(showAllTips ? RECENT_TIPS : RECENT_TIPS.slice(0, 3)).map((tip, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
             style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12,
-              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#22c55e' : tip.type === 'warning' ? '#38bdf8' : '#3b82f6'}` }}>
+              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#f4f8ff' : tip.type === 'warning' ? '#38bdf8' : '#3b82f6'}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{tip.icon} {tip.hand} - {tip.street}</span>
               <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                color: tip.evImpact.startsWith('-') ? '#ef4444' : tip.evImpact === '0' ? '#64748b' : '#22c55e' }}>{tip.evImpact}</span>
+                color: tip.evImpact.startsWith('-') ? '#ef4444' : tip.evImpact === '0' ? '#64748b' : '#f4f8ff' }}>{tip.evImpact}</span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 4 }}>{tip.message}</div>
-            <div style={{ fontSize: 12, color: '#22c55e', fontWeight: 600 }}> {tip.advice}</div>
+            <div style={{ fontSize: 12, color: '#f4f8ff', fontWeight: 600 }}> {tip.advice}</div>
           </motion.div>
         ))}
       </div>

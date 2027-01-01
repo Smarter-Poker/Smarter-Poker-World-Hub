@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const SH_CONCEPTS = [
-  { concept: '6-Max vs Full Ring Ranges', icon: '', color: '#22c55e',
+  { concept: '6-Max vs Full Ring Ranges', icon: '', color: '#38bdf8',
     detail: 'With 3 fewer players, you open wider from every position. UTG in 6-max ≈ MP in full ring.',
     ranges: 'UTG: ~18% | MP: ~22% | CO: ~28% | BTN: ~42% | SB: 3bet/fold ~38% | BB: defend ~45%',
     keyDiff: 'The biggest change: UTG opens 18% instead of 13%. Every position opens ~5% wider.',
@@ -39,7 +39,7 @@ export default function ShortHandedGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         6 6-Max Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Short-Handed Play - The Most Popular Online Format.</p>

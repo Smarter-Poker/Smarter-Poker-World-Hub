@@ -258,7 +258,7 @@ export default function GameCarousel({ games, onGameSelect }) {
                 const opacity = 1 - (absOffset * 0.15);
                 
                 // Dim non-active cards
-                const filter = isActive ? 'brightness(1) drop-shadow(0 0 20px rgba(0,255,136,0.15))' : 'brightness(0.5)';
+                const filter = isActive ? 'brightness(1) drop-shadow(0 0 20px rgba(116,223,255,0.15))' : 'brightness(0.5)';
 
                 return (
                     <div

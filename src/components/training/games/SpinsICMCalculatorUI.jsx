@@ -29,7 +29,7 @@ export default function SpinsICMCalculatorUI({ question, onAnswer, showFeedback,
 
     // ICM pressure colors
     const pressureColors = {
-        'Low': '#22c55e',
+        'Low': '#f4f8ff',
         'Medium': '#38bdf8',
         'High': '#ef4444',
         'Critical': '#dc2626'
@@ -165,12 +165,12 @@ const styles = {
 
     survivalBadge: {
         padding: '8px 16px',
-        background: 'rgba(34, 197, 94, 0.2)',
-        border: '1px solid #22c55e',
+        background: 'rgba(244, 248, 255, 0.2)',
+        border: '1px solid #f4f8ff',
         borderRadius: 8,
         fontSize: 12,
         fontWeight: 700,
-        color: '#22c55e',
+        color: '#f4f8ff',
         textAlign: 'center',
     },
 };

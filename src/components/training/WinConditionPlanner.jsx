@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const WIN_CONDITIONS = [
-  { condition: 'Win at Showdown (Value)', icon: '◆', color: '#22c55e',
+  { condition: 'Win at Showdown (Value)', icon: '◆', color: '#38bdf8',
     hands: 'AA, KK, sets, two pair, strong top pair',
     plan: 'Your plan is simple: build the pot across streets. Bet-bet-bet for value. Size up on later streets.',
     streets: 'Flop: 33-50% pot → Turn: 66-75% pot → River: 75-100% pot',
@@ -39,7 +39,7 @@ export default function WinConditionPlanner() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Win Condition Planner
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Plan HOW You'll Win Each Hand Before You Play It.</p>

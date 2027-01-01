@@ -778,7 +778,7 @@ function MessageStatusIcon({ isOwn, status, message, onRetry }) {
         return <span key="read" style={{ color: '#0084FF', fontSize: 10 }} title="Read">{'\u2713\u2713'}</span>;
     }
     if (status === 'delivered') {
-        return <span key="delivered" style={{ color: '#31A24C', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
+        return <span key="delivered" style={{ color: '#7F97B0', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
     }
     return <span key="sent" style={{ color: '#65676B', fontSize: 10 }} title="Sent">{'\u2713'}</span>;
 }
@@ -1585,7 +1585,7 @@ export function MessageBubble({
                                                         setResolvingBug(false);
                                                     }
                                                 }}
-                                                style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                style={{ ...actionControlStyle, color: '#38bdf8', opacity: resolvingBug ? 0.65 : 1 }}>
                                                 {resolvingBug ? 'Resolving...' : 'Resolve Ticket'}
                                             </button>
                                             {parsedBug.reporterUserId && parsedBug.reporterUserId !== currentUserId && (
@@ -1610,7 +1610,7 @@ export function MessageBubble({
                                                             setResolvingBug(false);
                                                         }
                                                     }}
-                                                    style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                    style={{ ...actionControlStyle, color: '#38bdf8', opacity: resolvingBug ? 0.65 : 1 }}>
                                                     {resolvingBug ? 'Resolving...' : 'Resolve & Notify'}
                                                 </button>
                                             )}

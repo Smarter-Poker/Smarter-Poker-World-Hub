@@ -17,10 +17,10 @@ const C = {
     line: '#1e2632',
     text: '#e7edf3',
     muted: '#8a97a8',
-    teal: '#4fc1b3',
+    teal: '#62b6e4',
     red: '#ef4444',
     amber: '#86daff',
-    green: '#22c55e',
+    green: '#f4f8ff',
 };
 
 export function esc(v) {
@@ -543,7 +543,7 @@ export function attentionHtml(digest) {
     const fleetItems = openItems.filter((it) => !isOwnerActionAttentionItem(it) && !isBusinessOpsAttentionItem(it));
     const allFixed = openItems.length === 0 && fixedItems.length > 0;
     const borderColor = allFixed ? C.green : C.red;
-    const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
+    const bgColor = allFixed ? '#0f1722' : '#1a0d10';
     const titleColor = allFixed ? C.green : C.red;
     const investigatingRecovered = items.filter(recoveredUnderInvestigation).length;
     const investigationDetail = investigatingRecovered ? ` (including ${fmtInt(investigatingRecovered)} recovered)` : '';
@@ -1687,7 +1687,7 @@ export function buildHtml(digest, opts = {}) {
 
     const viewUrl = opts.viewUrl ? `<a href="${esc(opts.viewUrl)}" style="display:inline-block;margin:0 8px 8px 0;background:transparent;color:${C.teal};border:1px solid ${C.teal};text-decoration:none;font-weight:700;font-size:14px;padding:13px 22px;border-radius:8px;">View This Digest Online</a>` : '';
     const buttons = `<tr><td style="padding:26px 0 10px 0;">`
-        + `<a href="${esc(opts.dashboardUrl || 'https://smarter.poker/admin')}" style="display:inline-block;margin:0 8px 8px 0;background:${C.teal};color:#05221f;text-decoration:none;font-weight:700;font-size:14px;padding:14px 24px;border-radius:8px;">Open The Admin Dashboard</a>${viewUrl}</td></tr>`;
+        + `<a href="${esc(opts.dashboardUrl || 'https://smarter.poker/admin')}" style="display:inline-block;margin:0 8px 8px 0;background:${C.teal};color:#101e2d;text-decoration:none;font-weight:700;font-size:14px;padding:14px 24px;border-radius:8px;">Open The Admin Dashboard</a>${viewUrl}</td></tr>`;
 
     const footer = `<tr><td style="padding:18px 0 0 0;border-top:1px solid ${C.line};color:${C.muted};font-size:11px;line-height:1.6;">`
         + `Data window: ${esc(get(digest, 'metrics.window.start'))} to ${esc(get(digest, 'metrics.window.end'))} (Central day ${esc(digest.day)}). `

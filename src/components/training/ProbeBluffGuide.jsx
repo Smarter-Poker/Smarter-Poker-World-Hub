@@ -8,19 +8,19 @@ import { motion } from 'framer-motion';
 const PROBE_SCENARIOS = [
   { board: 'K♠ 7♦ 3♣ → J♥', position: 'BB vs BTN', action: 'PROBE 50%',
     reason: 'BTN checked flop = no Kx or strong hand. J turn changes nothing. Probe to take it down.',
-    sizing: '55-66% pot', color: '#22c55e' },
+    sizing: '55-66% pot', color: '#38bdf8' },
   { board: 'A♥ T♣ 5♦ → 2♠', position: 'BB vs CO', action: 'PROBE 33%',
     reason: 'Brick turn after checked A-high flop. CO likely has medium pairs. Small probe folds them out.',
-    sizing: '40-50% pot', color: '#22c55e' },
+    sizing: '40-50% pot', color: '#38bdf8' },
   { board: 'Q♠ J♥ 8♣ → 9♦', position: 'BB vs BTN', action: 'CHECK ',
     reason: '4 to a straight on board. Too dangerous to probe - villain could easily have a straight or strong draw.',
     sizing: 'N/A', color: '#ef4444' },
   { board: 'T♦ 6♦ 2♣ → K♠', position: 'SB vs HJ', action: 'PROBE 66%',
     reason: 'King on turn is a great scare card. HJ checked a draw-heavy flop. Now bluff the K arrival.',
-    sizing: '66-75% pot', color: '#22c55e' },
+    sizing: '66-75% pot', color: '#38bdf8' },
   { board: '9♣ 8♠ 4♦ → A♥', position: 'BB vs CO', action: 'PROBE 75%',
     reason: 'Ace on turn is the best card to probe. CO checked flop = no overpair. The A scares everything.',
-    sizing: '60-75% pot', color: '#22c55e' },
+    sizing: '60-75% pot', color: '#38bdf8' },
 ];
 
 const PROBE_FACTORS = [
@@ -36,7 +36,7 @@ export default function ProbeBluffGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #10b981, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Probe Bluff Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Attack When The PFR Shows Weakness By Checking Back.</p>
@@ -75,8 +75,8 @@ export default function ProbeBluffGuide() {
 
       <div style={{ display: 'grid', gap: 6 }}>
         {PROBE_FACTORS.map((f, i) => (
-          <div key={i} style={{ background: 'rgba(16,185,129,0.06)', borderRadius: 8, padding: '8px 12px', display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#10b981', background: 'rgba(16,185,129,0.15)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>{f.weight}</span>
+          <div key={i} style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: '8px 12px', display: 'flex', gap: 10, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', background: 'rgba(56,189,248,0.15)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>{f.weight}</span>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>{f.factor}</div>
               <div style={{ fontSize: 12, color: '#64748b' }}>{f.desc}</div>

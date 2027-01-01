@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const STREET_PLANS = [
-  { hand: 'Top Pair Top Kicker', example: 'AK on A♠9♦4♣', color: '#22c55e', icon: '▲',
+  { hand: 'Top Pair Top Kicker', example: 'AK on A♠9♦4♣', color: '#38bdf8', icon: '▲',
     flop: 'Bet 50% pot. You have the best one-pair hand. Build the pot for value.',
     turn: 'Bet 66% on safe turns (2-8). Check back on scary turns (K, Q, J that bring straights).',
     river: 'Value bet 75% on blank rivers. Check-call if turn was scary. Fold to big raises.',
@@ -39,7 +39,7 @@ export default function MultiStreetPlan() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Multi-Street Planner
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Plan All Three Streets Before Acting On The Flop.</p>
@@ -61,7 +61,7 @@ export default function MultiStreetPlan() {
         <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{plan.example}</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {[
-            { label: 'Flop Plan', text: plan.flop, color: '#22c55e' },
+            { label: 'Flop Plan', text: plan.flop, color: '#38bdf8' },
             { label: 'Turn Plan', text: plan.turn, color: '#86daff' },
             { label: 'River Plan', text: plan.river, color: '#ef4444' },
             { label: 'Common Pitfall', text: plan.pitfall, color: '#86daff' },

@@ -218,12 +218,12 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             background:
               refresherCount > 0
                 ? 'rgba(56, 189, 248, 0.14)'
-                : 'rgba(74, 222, 128, 0.14)',
+                : 'rgba(244, 248, 255, 0.14)',
             border:
               refresherCount > 0
                 ? '1px solid rgba(56, 189, 248, 0.42)'
-                : '1px solid rgba(74, 222, 128, 0.4)',
-            color: refresherCount > 0 ? '#BAE6FD' : '#86EFAC',
+                : '1px solid rgba(244, 248, 255, 0.4)',
+            color: refresherCount > 0 ? '#BAE6FD' : '#F4F8FF',
             fontSize: 12,
             fontWeight: 800,
             display: 'inline-flex',
@@ -285,7 +285,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                   key={`ring-${ringPct}`}
                   points={buildPentagonPoints(ringPct)}
                   fill={ringPct === 100 ? 'rgba(15, 23, 42, 0.45)' : 'none'}
-                  stroke={isGradRing ? '#10B981' : 'rgba(148, 163, 184, 0.26)'}
+                  stroke={isGradRing ? '#F4F8FF' : 'rgba(148, 163, 184, 0.26)'}
                   strokeWidth={isGradRing ? '1.6' : '1'}
                   strokeDasharray={isGradRing ? '5 4' : undefined}
                 />
@@ -309,7 +309,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             <text x={RADAR_CX + 4} y={RADAR_CY - RADAR_MAX_R * 0.5 + 3} fill="#94A3B8" fontSize="9" fontWeight="700">
               50%
             </text>
-            <text x={RADAR_CX + 4} y={RADAR_CY - RADAR_MAX_R * 0.85 - 3} fill="#10B981" fontSize="9.5" fontWeight="800">
+            <text x={RADAR_CX + 4} y={RADAR_CY - RADAR_MAX_R * 0.85 - 3} fill="#F4F8FF" fontSize="9.5" fontWeight="800">
               85% Pass
             </text>
 
@@ -356,7 +356,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                     x={axis.labelPos.x + dx}
                     y={axis.labelPos.y + dy + 13}
                     textAnchor={anchor}
-                    fill={axis.scorePct >= 85 ? '#10B981' : '#00D4FF'}
+                    fill={axis.scorePct >= 85 ? '#F4F8FF' : '#00D4FF'}
                     fontSize="10"
                     fontWeight="800"
                   >
@@ -397,10 +397,10 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                 style={{
                   width: 14,
                   height: 0,
-                  borderTop: '2px dashed #10B981',
+                  borderTop: '2px dashed #F4F8FF',
                 }}
               />
-              <span style={{ color: '#86EFAC' }}>85% Graduation Ring</span>
+              <span style={{ color: '#F4F8FF' }}>85% Graduation Ring</span>
             </span>
           </div>
         </div>
@@ -420,7 +420,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             ? 'rgba(148, 163, 184, 0.35)'
             : isDecayed
               ? '#38BDF8'
-              : '#4ADE80';
+              : '#F4F8FF';
 
           return (
             <div
@@ -458,7 +458,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                         ? '#94A3B8'
                         : isDecayed
                           ? '#BAE6FD'
-                          : '#86EFAC',
+                          : '#F4F8FF',
                     }}
                   >
                     {hasStarted ? `${pillar.freshnessPct}%` : 'New'}
@@ -700,10 +700,10 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
           padding: 16,
           borderRadius: 8,
           background: isClubArenaUnlocked
-            ? 'linear-gradient(135deg, rgba(74, 222, 128, 0.14) 0%, rgba(6, 16, 31, 0.94) 60%, rgba(0, 212, 255, 0.12) 100%)'
+            ? 'linear-gradient(135deg, rgba(244, 248, 255, 0.14) 0%, rgba(6, 16, 31, 0.94) 60%, rgba(0, 212, 255, 0.12) 100%)'
             : 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(6, 16, 31, 0.94) 65%)',
           border: isClubArenaUnlocked
-            ? '1px solid rgba(74, 222, 128, 0.45)'
+            ? '1px solid rgba(244, 248, 255, 0.45)'
             : '1px solid rgba(0, 212, 255, 0.3)',
           display: 'flex',
           flexWrap: 'wrap',
@@ -720,7 +720,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
               gap: 6,
               fontSize: 12,
               fontWeight: 800,
-              color: isClubArenaUnlocked ? '#86EFAC' : '#38BDF8',
+              color: isClubArenaUnlocked ? '#F4F8FF' : '#38BDF8',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
             }}
@@ -771,7 +771,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
                   borderRadius: 4,
                   background:
                     arenaTheme?.feltGradient ||
-                    'linear-gradient(135deg, #166534 0%, #14532d 100%)',
+                    'linear-gradient(135deg, #075985 0%, #0c4a6e 100%)',
                   border: '1px solid rgba(255, 255, 255, 0.45)',
                   flexShrink: 0,
                 }}
@@ -790,7 +790,7 @@ export default function AcademyMasteryRadarCard({ progress = null }) {
             minHeight: 46,
             padding: '0 18px',
             borderRadius: 8,
-            background: isClubArenaUnlocked ? '#4ADE80' : '#00D4FF',
+            background: isClubArenaUnlocked ? '#F4F8FF' : '#00D4FF',
             color: '#06101F',
             fontWeight: 900,
             fontSize: 13.5,

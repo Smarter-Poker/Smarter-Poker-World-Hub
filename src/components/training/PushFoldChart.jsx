@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const PUSHFOLD_RANGES = [
-  { stack: '15 BB - Button', color: '#22c55e', icon: '★',
+  { stack: '15 BB - Button', color: '#38bdf8', icon: '★',
     shoveRange: 'Any pair, A2s+, K5s+, Q8s+, J8s+, T8s+, 98s, A2o+, K9o+, QTo+, JTo',
     percentage: '~42%',
     reasoning: 'On the button with 15 BB, you only have SB and BB to get through. Wide shoving is very +EV.',

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const INDIFF_SPOTS = [
-  { bet: '33% Pot', mdf: '75%', bluffFreq: '25%', color: '#22c55e', icon: '●',
+  { bet: '33% Pot', mdf: '75%', bluffFreq: '25%', color: '#38bdf8', icon: '●',
     explain: 'When you bet 1/3 pot, villain needs to defend 75% of their range to prevent you from auto-profiting.',
     implication: 'This means you can bluff 25% of the time. For every 3 value bets, include 1 bluff.',
     practical: 'Small bets are great for range-betting. You deny equity cheaply with your entire range.' },
@@ -54,9 +54,9 @@ export default function IndifferenceCalc() {
         style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: spot.color, marginBottom: 8 }}>Bet: {spot.bet}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
-          <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(56,189,248,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Villain Must Defend</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: '#22c55e' }}>{spot.mdf}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8' }}>{spot.mdf}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Your Bluff Frequency</div>

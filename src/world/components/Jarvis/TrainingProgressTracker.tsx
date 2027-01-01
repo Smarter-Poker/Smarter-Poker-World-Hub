@@ -159,7 +159,7 @@ What specific training games should I play next to improve fastest?`;
                                 fontSize: '20px',
                                 fontWeight: 700,
                                 color: hasOverallAccuracy
-                                    ? (stats.totalAccuracy >= 70 ? '#4CAF50' : '#86daff')
+                                    ? (stats.totalAccuracy >= 70 ? '#38A6EE' : '#86daff')
                                     : 'rgba(255, 255, 255, 0.55)'
                             }}>
                                 {hasOverallAccuracy ? `${stats.totalAccuracy}%` : '-'}
@@ -210,7 +210,7 @@ What specific training games should I play next to improve fastest?`;
                                         width: `${cat.accuracy}%`,
                                         height: '100%',
                                         background: cat.accuracy >= 75
-                                            ? 'linear-gradient(90deg, #4CAF50, #8BC34A)'
+                                            ? 'linear-gradient(90deg, #38A6EE, #21BDFF)'
                                             : cat.accuracy >= 60
                                                 ? 'linear-gradient(90deg, #86daff, #5fa8d3)'
                                                 : 'linear-gradient(90deg, #f44336, #FF5722)',
@@ -247,7 +247,7 @@ What specific training games should I play next to improve fastest?`;
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     color: hasAccuracy
-                                        ? (session.accuracy >= 70 ? '#4CAF50' : '#86daff')
+                                        ? (session.accuracy >= 70 ? '#38A6EE' : '#86daff')
                                         : 'rgba(255, 255, 255, 0.55)'
                                 }}>
                                     {hasAccuracy ? `${session.accuracy}%` : 'Not Available'}
@@ -287,12 +287,12 @@ What specific training games should I play next to improve fastest?`;
                     </div>
                     <div style={{
                         padding: '12px',
-                        background: 'rgba(100, 255, 100, 0.1)',
-                        border: '1px solid rgba(100, 255, 100, 0.3)',
+                        background: 'rgba(171, 227, 254, 0.1)',
+                        border: '1px solid rgba(171, 227, 254, 0.3)',
                         borderRadius: '8px',
                         marginBottom: '10px'
                     }}>
-                        <div style={{ fontSize: '10px', color: '#4CAF50', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '10px', color: '#38A6EE', marginBottom: '4px' }}>
                             ✓ Strongest Area
                         </div>
                         <div style={{ fontSize: '14px', color: '#fff', fontWeight: 600 }}>

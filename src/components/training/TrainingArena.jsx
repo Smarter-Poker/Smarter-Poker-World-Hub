@@ -172,7 +172,7 @@ export default function TrainingArena({
             // Emit screen effects
             if (result.isCorrect) {
                 busEmit.decisionCorrect(10, result.streak);
-                busEmit.screenFlash('#22C55E', 200);
+                busEmit.screenFlash('#F4F8FF', 200);
             } else {
                 busEmit.decisionIncorrect(true);
                 busEmit.screenFlash('#EF4444', 300);
@@ -208,7 +208,7 @@ export default function TrainingArena({
     // Timer color based on remaining time
     const getTimerColor = () => {
         const percent = (timeRemaining / RUN_RULES.TIME_PER_QUESTION) * 100;
-        if (percent > 60) return '#22C55E';
+        if (percent > 60) return '#F4F8FF';
         if (percent > 30) return '#38bdf8';
         return '#EF4444';
     };
@@ -242,13 +242,13 @@ export default function TrainingArena({
             <div style={styles.completeContainer}>
                 <div style={{
                     ...styles.completeIcon,
-                    color: passed ? '#22C55E' : '#EF4444',
+                    color: passed ? '#F4F8FF' : '#EF4444',
                 }}>
                     {passed ? '★' : '↻'}
                 </div>
                 <h1 style={{
                     ...styles.completeTitle,
-                    color: passed ? '#22C55E' : '#fff',
+                    color: passed ? '#F4F8FF' : '#fff',
                 }}>
                     {passed ? 'LEVEL PASSED!' : 'TRY AGAIN'}
                 </h1>
@@ -256,7 +256,7 @@ export default function TrainingArena({
                     <span style={styles.scoreLabel}>SCORE</span>
                     <span style={{
                         ...styles.scoreValue,
-                        color: passed ? '#22C55E' : '#ff7a86',
+                        color: passed ? '#F4F8FF' : '#ff7a86',
                     }}>
                         {runState.score}%
                     </span>
@@ -376,15 +376,15 @@ export default function TrainingArena({
                                                         cy="38"
                                                         r="34"
                                                         fill="none"
-                                                        stroke="rgba(0, 255, 0, 0.8)"
+                                                        stroke="rgba(119, 221, 255, 0.8)"
                                                         strokeWidth="6"
                                                         strokeDasharray={`${2 * Math.PI * 34}`}
                                                         strokeDashoffset={`${2 * Math.PI * 34 * (1 - timePercent / 100)}`}
                                                         strokeLinecap="round"
                                                         style={{
-                                                            filter: 'drop-shadow(0 0 8px rgba(0, 255, 0, 0.8))',
+                                                            filter: 'drop-shadow(0 0 8px rgba(119, 221, 255, 0.8))',
                                                             transition: 'stroke-dashoffset 0.1s linear, stroke 0.3s ease',
-                                                            stroke: timePercent > 30 ? 'rgba(0, 255, 0, 0.9)' : 'rgba(255, 0, 0, 0.9)',
+                                                            stroke: timePercent > 30 ? 'rgba(119, 221, 255, 0.9)' : 'rgba(255, 0, 0, 0.9)',
                                                         }}
                                                     />
                                                 </svg>
@@ -484,7 +484,7 @@ export default function TrainingArena({
                         <div style={{
                             ...styles.resultHeader,
                             background: resultData?.isCorrect
-                                ? 'linear-gradient(135deg, #22C55E, #10B981)'
+                                ? 'linear-gradient(135deg, #0369A1, #075985)'
                                 : 'linear-gradient(135deg, #EF4444, #DC2626)',
                         }}>
                             <span style={styles.resultIcon}>
@@ -671,7 +671,7 @@ const styles = {
     },
 
     correctCounter: {
-        color: '#22C55E',
+        color: '#F4F8FF',
         fontWeight: 600,
     },
 
@@ -687,7 +687,7 @@ const styles = {
     tableOuter: {
         width: 500,
         height: 340,
-        background: 'linear-gradient(135deg, #1a472a, #2d5a3d)',
+        background: 'linear-gradient(135deg, #1a3f60, #2c5273)',
         borderRadius: '50%',
         padding: 8,
         boxShadow: '0 0 60px rgba(0,0,0,0.5), inset 0 0 40px rgba(0,0,0,0.3)',
@@ -696,7 +696,7 @@ const styles = {
     tableInner: {
         width: '100%',
         height: '100%',
-        background: 'linear-gradient(135deg, #1e5631, #2d7a47)',
+        background: 'linear-gradient(135deg, #1b4d74, #1e6fa2)',
         borderRadius: '50%',
         position: 'relative',
         display: 'flex',

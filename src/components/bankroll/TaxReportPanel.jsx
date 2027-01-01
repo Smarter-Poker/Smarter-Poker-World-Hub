@@ -914,7 +914,7 @@ const styles = {
     dropZoneHasFile: {
         borderColor: METAL.success,
         borderStyle: 'solid',
-        background: 'rgba(49,162,76,0.06)',
+        background: 'rgba(29,155,240,0.06)',
     },
     metaRow: {
         display: 'flex',
@@ -1317,7 +1317,7 @@ const styles = {
         padding: '16px',
         border: `2px solid ${METAL.success}`,
         borderRadius: 12,
-        background: 'rgba(49,162,76,0.06)',
+        background: 'rgba(29,155,240,0.06)',
         marginBottom: 16,
     },
     w2gPreviewImage: {

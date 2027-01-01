@@ -41,13 +41,13 @@ function KellyBetCalculator() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Kelly Criterion Calculator</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#38bdf8' }}>Kelly Criterion Calculator</h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
           {[
-            { label: 'Bankroll ($)', value: bankroll, set: setBankroll, min: 100, max: 100000, step: 100, color: '#10b981', display: `$${bankroll.toLocaleString()}` },
+            { label: 'Bankroll ($)', value: bankroll, set: setBankroll, min: 100, max: 100000, step: 100, color: '#38bdf8', display: `$${bankroll.toLocaleString()}` },
             { label: 'Win Rate (%)', value: winRate, set: setWinRate, min: 40, max: 80, step: 1, color: '#3b82f6', display: `${winRate}%` },
-            { label: 'Avg Win (units)', value: avgWin, set: setAvgWin, min: 0.5, max: 10, step: 0.5, color: '#10b981', display: `${avgWin}x` },
+            { label: 'Avg Win (units)', value: avgWin, set: setAvgWin, min: 0.5, max: 10, step: 0.5, color: '#38bdf8', display: `${avgWin}x` },
             { label: 'Avg Loss (units)', value: avgLoss, set: setAvgLoss, min: 0.5, max: 10, step: 0.5, color: '#ef4444', display: `${avgLoss}x` },
           ].map(s => (
             <div key={s.label} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
@@ -59,9 +59,9 @@ function KellyBetCalculator() {
         </div>
 
         {/* Edge Display */}
-        <div style={{ textAlign: 'center', padding: 14, borderRadius: 10, marginBottom: 16, background: calc.hasEdge ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${calc.hasEdge ? 'rgba(16,185,129,0.25)' : 'rgba(239,68,68,0.25)'}` }}>
+        <div style={{ textAlign: 'center', padding: 14, borderRadius: 10, marginBottom: 16, background: calc.hasEdge ? 'rgba(56,189,248,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${calc.hasEdge ? 'rgba(56,189,248,0.25)' : 'rgba(239,68,68,0.25)'}` }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Your Edge</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: calc.hasEdge ? '#10b981' : '#ef4444' }}>
+          <div style={{ fontSize: 28, fontWeight: 900, color: calc.hasEdge ? '#38bdf8' : '#ef4444' }}>
             {calc.hasEdge ? `+${calc.edge}` : calc.edge}
           </div>
           {!calc.hasEdge && <div style={{ fontSize: 12, color: '#ef4444', marginTop: 4 }}>No Edge - Do Not Play! Kelly Says Bet $0.</div>}
@@ -74,20 +74,20 @@ function KellyBetCalculator() {
               {[
                 { label: 'Full Kelly', pct: calc.kellyPct, bet: calc.kellyBet, ruin: calc.ruinFull, color: '#ef4444', rec: 'Aggressive' },
                 { label: 'Half Kelly', pct: calc.halfKellyPct, bet: calc.halfKellyBet, ruin: calc.ruinHalf, color: '#86daff', rec: 'Recommended' },
-                { label: 'Quarter Kelly', pct: calc.quarterKellyPct, bet: calc.quarterKellyBet, ruin: calc.ruinQuarter, color: '#10b981', rec: 'Conservative' },
+                { label: 'Quarter Kelly', pct: calc.quarterKellyPct, bet: calc.quarterKellyBet, ruin: calc.ruinQuarter, color: '#38bdf8', rec: 'Conservative' },
               ].map(k => (
                 <div key={k.label} style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center', borderTop: `3px solid ${k.color}` }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: k.color, marginBottom: 4 }}>{k.label}</div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: '#fff' }}>${k.bet.toLocaleString()}</div>
                   <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{k.pct}% Of Bankroll</div>
-                  <div style={{ fontSize: 12, color: k.ruin > 10 ? '#ef4444' : '#10b981', marginTop: 4 }}>Ruin Risk: ~{k.ruin}%</div>
+                  <div style={{ fontSize: 12, color: k.ruin > 10 ? '#ef4444' : '#38bdf8', marginTop: 4 }}>Ruin Risk: ~{k.ruin}%</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: k.color, marginTop: 2 }}>{k.rec}</div>
                 </div>
               ))}
             </div>
 
-            <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Best Practice</div>
+            <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, border: '1px solid rgba(56,189,248,0.12)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Best Practice</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>
                 Use Half Kelly For The Best Risk/Reward Balance. Full Kelly Maximizes Long-Term Growth But Has High Variance.
                 Quarter Kelly Is Ultra-Safe But Slower Growth. Never Bet More Than Full Kelly - It Actually Reduces Expected Growth.

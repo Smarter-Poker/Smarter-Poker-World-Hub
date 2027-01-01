@@ -43,9 +43,9 @@ const ROW_CARD = {
 const BADGE_THEMES = Object.freeze({
   'Season Champion': {
     Icon: Crown,
-    bg: 'rgba(77, 198, 96, 0.16)',
-    border: 'rgba(77, 198, 96, 0.5)',
-    color: '#4DC660',
+    bg: 'rgba(91, 157, 255, 0.16)',
+    border: 'rgba(91, 157, 255, 0.5)',
+    color: '#5B9DFF',
   },
   'Clinched Finalist': {
     Icon: CheckCircle2,
@@ -260,7 +260,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
             }}
           >
             <div style={STAT_TILE}>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: '#4DC660', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: '#5B9DFF', fontVariantNumeric: 'tabular-nums' }}>
                 {Number(summary.titles || 0).toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>

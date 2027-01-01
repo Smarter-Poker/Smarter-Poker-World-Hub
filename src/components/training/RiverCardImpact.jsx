@@ -16,7 +16,7 @@ const RIVER_IMPACTS = [
     valueLine: 'Overbet with made flushes. Villain is polarized between flush and nothing.',
     bluffLine: 'If you have the blocker (A♥ without flush), bluff representing the flush.',
     trapAlert: 'Small bets on flush rivers are suspicious - often thin value, not bluffs.' },
-  { card: 'Board Pairing River', icon: '8♠8♣', color: '#22c55e',
+  { card: 'Board Pairing River', icon: '8♠8♣', color: '#38bdf8',
     whoItHelps: 'Player who bet flop (more sets that become full houses)',
     valueLine: 'Value bet full houses. Villain\'s flushes and straights just got devalued.',
     bluffLine: 'Excellent bluff card - represent the full house. Flushes and straights will fold.',
@@ -62,7 +62,7 @@ export default function RiverCardImpact() {
 
         <div style={{ display: 'grid', gap: 8 }}>
           {[
-            { label: 'Value Line', text: card.valueLine, color: '#22c55e' },
+            { label: 'Value Line', text: card.valueLine, color: '#38bdf8' },
             { label: 'Bluff Line', text: card.bluffLine, color: '#86daff' },
             { label: 'Trap Alert', text: card.trapAlert, color: '#ef4444' },
           ].map((s, i) => (

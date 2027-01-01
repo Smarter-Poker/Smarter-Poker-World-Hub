@@ -45,7 +45,7 @@ export default function IncomingCallScreen({ call, onAccept, onDecline }) {
                 </div>
                 <div style={{ textAlign: 'center' }}>
                     <button type="button" aria-label="Accept Call" onClick={onAccept} style={{
-                        width: 72, height: 72, borderRadius: '50%', border: 'none', background: '#22B35E', color: 'white',
+                        width: 72, height: 72, borderRadius: '50%', border: 'none', background: '#0369A1', color: 'white',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                         touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent',
                     }}>{isVideo ? <Video size={30} /> : <Phone size={30} />}</button>

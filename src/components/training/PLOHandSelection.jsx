@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const HAND_TIERS = [
-  { tier: 'Tier 1 - Premium', color: '#22c55e', icon: '',
+  { tier: 'Tier 1 - Premium', color: '#38bdf8', icon: '',
     hands: ['AAKKds', 'AAJTds', 'AAQQ', 'AAJJ', 'KKQQds', 'KKJTds'],
     traits: 'Double-suited aces with broadway connectors. High pairs with connectivity. These are raise/3-bet in any position.',
     vpip: '~5% of all PLO hands. Open-raise from any position. 3-bet vs opens. 4-bet vs 3-bets.',
@@ -39,7 +39,7 @@ export default function PLOHandSelection() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          PLO Hand Selection
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know Which Starting Hands To Play In Pot Limit Omaha.</p>

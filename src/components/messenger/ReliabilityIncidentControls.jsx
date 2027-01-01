@@ -118,7 +118,7 @@ export default function ReliabilityIncidentControls({
             <button type="button" data-testid="resolve-reliability-incident"
                 disabled={Boolean(triageBusy)}
                 onClick={(e) => void runTriage(e, 'resolved')}
-                style={{ ...control, flex: '0 1 auto', minWidth: 96, color: C.green || '#10b981', opacity: triageBusy ? 0.65 : 1 }}>
+                style={{ ...control, flex: '0 1 auto', minWidth: 96, color: C.green || '#38bdf8', opacity: triageBusy ? 0.65 : 1 }}>
                 {triageBusy === 'resolved' ? 'Resolving...' : 'Resolve'}
             </button>
         )}
@@ -158,7 +158,7 @@ export function OfficialBugReportControls({ queueHref, content, getHandoffText, 
 }
 
 const BADGE_PALETTE = {
-    resolved: { bg: 'rgba(16,185,129,0.16)', border: 'rgba(16,185,129,0.45)', color: '#10b981' },
+    resolved: { bg: 'rgba(56,189,248,0.16)', border: 'rgba(56,189,248,0.45)', color: '#38bdf8' },
     claimed: { bg: 'rgba(0, 132, 255, 0.16)', border: 'rgba(0, 132, 255, 0.45)', color: '#0084FF' },
     open: { bg: 'rgba(239,68,68,0.16)', border: 'rgba(239,68,68,0.45)', color: '#ef4444' },
 };

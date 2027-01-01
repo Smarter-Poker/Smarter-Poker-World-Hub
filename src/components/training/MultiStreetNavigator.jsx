@@ -28,7 +28,7 @@ import { getPostflopStrategy } from '../../engines/PostflopStrategyEngine';
 const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
 const STREET_META = {
     preflop: { color: '#86daff', bg: 'rgba(96, 165, 250, 0.12)', label: 'Preflop', boardCards: 0 },
-    flop: { color: '#4ade80', bg: 'rgba(74,222,128,0.12)', label: 'Flop', boardCards: 3 },
+    flop: { color: '#f4f8ff', bg: 'rgba(244,248,255,0.12)', label: 'Flop', boardCards: 3 },
     turn: { color: '#86daff', bg: 'rgba(56, 189, 248, 0.12)', label: 'Turn', boardCards: 4 },
     river: { color: '#f87171', bg: 'rgba(248,113,113,0.12)', label: 'River', boardCards: 5 },
 };
@@ -191,14 +191,14 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                     display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8,
                     padding: '4px 8px', borderRadius: 4,
                     background: handData.classification === 'correct' || handData.classification === 'best'
-                        ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
+                        ? 'rgba(244,248,255,0.08)' : 'rgba(239,68,68,0.08)',
                 }}>
                     <div>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>YOU</div>
                         <div style={{
                             fontSize: 13, fontWeight: 700,
                             color: handData.classification === 'correct' || handData.classification === 'best'
-                                ? '#22c55e' : '#38bdf8',
+                                ? '#f4f8ff' : '#38bdf8',
                         }}>
                             {handData.action}
                         </div>
@@ -208,7 +208,7 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                             <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
                                 {handData.solverVerified === true ? 'VERIFIED SOLVER' : 'REFERENCE'}
                             </div>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e' }}>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: '#f4f8ff' }}>
                                 {handData.correctAction}
                             </div>
                         </div>
@@ -242,7 +242,7 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                                 key={action}
                                 action={action.replace(/_/g, ' ').replace('bet ', '')}
                                 freq={data.frequency}
-                                color={action === strategy.bestAction ? '#22c55e' : meta.color}
+                                color={action === strategy.bestAction ? '#f4f8ff' : meta.color}
                             />
                         ))
                     }
@@ -265,7 +265,7 @@ const SPRBadge = memo(({ potSize, effectiveStack = 100 }) => {
     if (!potSize) return null;
     const spr = effectiveStack / potSize;
     const sprLabel = spr > 10 ? 'Deep' : spr > 4 ? 'Medium' : spr > 2 ? 'Shallow' : 'Committed';
-    const sprColor = spr > 10 ? '#22c55e' : spr > 4 ? '#38bdf8' : spr > 2 ? '#38bdf8' : '#ef4444';
+    const sprColor = spr > 10 ? '#f4f8ff' : spr > 4 ? '#38bdf8' : spr > 2 ? '#38bdf8' : '#ef4444';
     return (
         <div style={{
             display: 'flex', alignItems: 'center', gap: 4,
@@ -536,7 +536,7 @@ export default function MultiStreetNavigator({ handHistory = [] }) {
                                     style={{
                                         padding: '6px 4px', borderRadius: 6, textAlign: 'center',
                                         cursor: 'pointer',
-                                        background: sd ? (isOk ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)') : 'rgba(30,41,59,0.3)',
+                                        background: sd ? (isOk ? 'rgba(244,248,255,0.06)' : 'rgba(239,68,68,0.06)') : 'rgba(30,41,59,0.3)',
                                         border: `1px solid ${s === effectiveActive ? meta.color + '33' : 'rgba(100,116,139,0.06)'}`,
                                     }}
                                 >
@@ -545,7 +545,7 @@ export default function MultiStreetNavigator({ handHistory = [] }) {
                                     </div>
                                     {sd ? (
                                         <>
-                                            <div style={{ fontSize: 12, fontWeight: 700, color: isOk ? '#22c55e' : '#86daff', marginTop: 2 }}>
+                                            <div style={{ fontSize: 12, fontWeight: 700, color: isOk ? '#f4f8ff' : '#86daff', marginTop: 2 }}>
                                                 {sd.action || '-'}
                                             </div>
                                             {sd.evLoss > 0 && (

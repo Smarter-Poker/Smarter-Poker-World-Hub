@@ -13,7 +13,7 @@ const BLUFF_SPOTS = [
     color: '#86daff', story: 'Ace on river is perfect to overbet. You rep AQ/AJ/AK. Villain folds Qx, Jx, pocket pairs.',
     foldEq: 55, neededFoldEq: 38 },
   { title: 'Straight Completing River', board: 'T♥ 8♣ 3♦ 6♠ 7♣', hand: 'A♦K♦', sizing: '150% pot',
-    color: '#22c55e', story: '4-straight on board. Overbet rep the straight. Villain can\'t call with overpairs.',
+    color: '#f4f8ff', story: '4-straight on board. Overbet rep the straight. Villain can\'t call with overpairs.',
     foldEq: 65, neededFoldEq: 43 },
   { title: 'Board Pairs on River', board: 'K♠ Q♦ 8♣ 5♥ K♥', hand: 'J♠T♠', sizing: '125% pot',
     color: '#86daff', story: 'K pairs on river. Overbet rep trips/full house. Your missed straight draw becomes a powerful bluff.',
@@ -67,16 +67,16 @@ export default function OverbetBluffGuide() {
         {showMath && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginTop: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+              <div style={{ background: 'rgba(244,248,255,0.08)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Expected Fold %</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#22c55e' }}>{spot.foldEq}%</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: '#f4f8ff' }}>{spot.foldEq}%</div>
               </div>
               <div style={{ background: 'rgba(56, 189, 248,0.08)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Need To Fold</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#86daff' }}>{spot.neededFoldEq}%</div>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: '#22c55e', textAlign: 'center', marginTop: 6, fontWeight: 700 }}>
+            <div style={{ fontSize: 12, color: '#f4f8ff', textAlign: 'center', marginTop: 6, fontWeight: 700 }}>
               ✓ +EV Bluff ({spot.foldEq}% Fold &gt; {spot.neededFoldEq}% Needed)
             </div>
           </motion.div>

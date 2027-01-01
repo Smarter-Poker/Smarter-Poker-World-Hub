@@ -83,9 +83,9 @@ export default function ThirtyDayCalendarStrip({
           let border = '1px solid rgba(148,163,184,0.18)';
           let color = '#CBD5E1';
           if (isComplete) {
-            bg = 'rgba(74, 222, 128, 0.16)';
-            border = '1px solid rgba(74, 222, 128, 0.45)';
-            color = '#86EFAC';
+            bg = 'rgba(189, 208, 226, 0.16)';
+            border = '1px solid rgba(189, 208, 226, 0.45)';
+            color = '#5B9DFF';
           } else if (isToday) {
             bg = 'rgba(0, 212, 255, 0.18)';
             border = '1px solid #00D4FF';
@@ -132,7 +132,7 @@ export default function ThirtyDayCalendarStrip({
             >
               <span>D{day}</span>
               {isComplete ? (
-                <CheckCircle2 size={12} color="#4ADE80" aria-hidden="true" />
+                <CheckCircle2 size={12} color="#BDD0E2" aria-hidden="true" />
               ) : exam ? (
                 <Award size={12} color="#38BDF8" aria-hidden="true" />
               ) : null}
@@ -174,8 +174,8 @@ export default function ThirtyDayCalendarStrip({
                   minHeight: 44,
                   padding: '8px 12px',
                   borderRadius: 6,
-                  border: done ? '1px solid rgba(74, 222, 128, 0.32)' : '1px solid rgba(148,163,184,0.18)',
-                  background: done ? 'rgba(74, 222, 128, 0.08)' : 'rgba(255,255,255,0.03)',
+                  border: done ? '1px solid rgba(189, 208, 226, 0.32)' : '1px solid rgba(148,163,184,0.18)',
+                  background: done ? 'rgba(189, 208, 226, 0.08)' : 'rgba(255,255,255,0.03)',
                   color: '#F1F5F9',
                   textDecoration: 'none',
                   fontSize: 13,
@@ -188,7 +188,7 @@ export default function ThirtyDayCalendarStrip({
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {done ? (
-                    <CheckCircle2 size={15} color="#4ADE80" aria-hidden="true" />
+                    <CheckCircle2 size={15} color="#BDD0E2" aria-hidden="true" />
                   ) : !available ? <Lock size={14} aria-hidden="true" /> : (
                     <Play size={14} color="#00D4FF" aria-hidden="true" />
                   )}

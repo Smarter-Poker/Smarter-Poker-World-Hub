@@ -9,7 +9,7 @@ const SIZES = [
   {
     name: '25-33% Pot',
     label: 'Small',
-    color: '#10b981',
+    color: '#38bdf8',
     icon: '',
     when: 'Thin value on dry boards',
     logic: 'Use when your hand is good but not great. Small bets get called by the widest range of worse hands. Ideal for top pair on dry boards, or when villain\'s range is mostly weak.',
@@ -87,8 +87,8 @@ function RiverSizingGuide() {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{s.logic}</div>
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)', marginBottom: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Good Examples</div>
+        <div style={{ padding: 10, background: 'rgba(56,189,248,0.06)', borderRadius: 8, border: '1px solid rgba(56,189,248,0.12)', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Good Examples</div>
           {s.examples.map((ex, i) => (
             <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 2, lineHeight: 1.5 }}>• {ex}</div>
           ))}

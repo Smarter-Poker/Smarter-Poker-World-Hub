@@ -57,7 +57,7 @@ export default function PostGraduationRoadmapCard({
         background:
           'linear-gradient(135deg, rgba(11, 18, 32, 0.94) 0%, rgba(6, 16, 31, 0.92) 60%, rgba(56, 189, 248, 0.1) 100%)',
         border: isGraduated
-          ? '1px solid rgba(74, 222, 128, 0.42)'
+          ? '1px solid rgba(125, 211, 252, 0.42)'
           : '1px solid rgba(56, 189, 248, 0.28)',
         display: 'grid',
         gap: 14,
@@ -104,12 +104,12 @@ export default function PostGraduationRoadmapCard({
               padding: '6px 12px',
               borderRadius: 6,
               background: isGraduated
-                ? 'rgba(74, 222, 128, 0.14)'
+                ? 'rgba(125, 211, 252, 0.14)'
                 : 'rgba(56, 189, 248, 0.12)',
               border: isGraduated
-                ? '1px solid rgba(74, 222, 128, 0.4)'
+                ? '1px solid rgba(125, 211, 252, 0.4)'
                 : '1px solid rgba(56, 189, 248, 0.34)',
-              color: isGraduated ? '#86EFAC' : '#BAE6FD',
+              color: isGraduated ? '#F4F8FF' : '#BAE6FD',
               fontSize: 12,
               fontWeight: 800,
               display: 'inline-flex',
@@ -145,9 +145,9 @@ export default function PostGraduationRoadmapCard({
                 minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
-                border: '1px solid rgba(74, 222, 128, 0.45)',
-                background: 'rgba(74, 222, 128, 0.14)',
-                color: '#86EFAC',
+                border: '1px solid rgba(125, 211, 252, 0.45)',
+                background: 'rgba(125, 211, 252, 0.14)',
+                color: '#F4F8FF',
                 fontSize: 12.5,
                 fontWeight: 800,
                 textDecoration: 'none',

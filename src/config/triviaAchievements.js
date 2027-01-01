@@ -323,7 +323,7 @@ export const ACHIEVEMENT_CATEGORIES = [
     { id: 'basics', name: 'Basics', icon: 'BookOpen', color: '#60a5fa' },
     { id: 'mastery', name: 'Mastery', icon: 'GraduationCap', color: '#86daff' },
     { id: 'streaks', name: 'Streaks', icon: 'Flame', color: '#38bdf8' },
-    { id: 'speed', name: 'Speed', icon: 'Zap', color: '#22c55e' },
+    { id: 'speed', name: 'Speed', icon: 'Zap', color: '#3b82f6' },
     { id: 'arcade', name: 'Arcade', icon: 'Gem', color: '#0ea5e9' },
     { id: 'special', name: 'Special', icon: 'Star', color: '#f2f7ff' }
 ];

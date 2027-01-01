@@ -363,9 +363,9 @@ export default function PrintableTableTentPage({
                     minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    color: '#10b981',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#38bdf8',
                     textDecoration: 'none',
                     fontWeight: 800,
                     fontSize: '13.5px',
@@ -442,7 +442,7 @@ export default function PrintableTableTentPage({
                     padding: '0 20px',
                     borderRadius: '12px',
                     border: 'none',
-                    background: '#10b981',
+                    background: '#38bdf8',
                     color: '#060d1a',
                     fontWeight: 900,
                     fontSize: '14.5px',
@@ -491,9 +491,9 @@ export default function PrintableTableTentPage({
                       minHeight: '44px',
                       padding: '0 10px',
                       borderRadius: '10px',
-                      border: qrMode === 'web' ? '2px solid #10b981' : '1px solid rgba(148, 184, 224, 0.28)',
-                      background: qrMode === 'web' ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
-                      color: qrMode === 'web' ? '#10b981' : '#cbd5e1',
+                      border: qrMode === 'web' ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+                      background: qrMode === 'web' ? 'rgba(56, 189, 248, 0.18)' : '#060d1a',
+                      color: qrMode === 'web' ? '#38bdf8' : '#cbd5e1',
                       fontWeight: 800,
                       fontSize: '12.5px',
                       cursor: 'pointer',
@@ -524,7 +524,7 @@ export default function PrintableTableTentPage({
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <label htmlFor="tent-packet-count" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                  <label htmlFor="tent-packet-count" style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
                     {tr(
                       `Multi-Table Tent Packet (1 To ${safePacketCount})`,
                       `Paquete De Mesas (1 A ${safePacketCount})`,
@@ -543,7 +543,7 @@ export default function PrintableTableTentPage({
                     max="30"
                     value={safePacketCount}
                     onChange={(e) => setPacketTableCount(Number(e.target.value))}
-                    style={{ flex: 1, accentColor: '#10b981', cursor: 'pointer', fontSize: '16px' }}
+                    style={{ flex: 1, accentColor: '#38bdf8', cursor: 'pointer', fontSize: '16px' }}
                   />
                   <input
                     type="number"
@@ -558,7 +558,7 @@ export default function PrintableTableTentPage({
                       width: '64px',
                       minHeight: '44px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
                       background: '#060d1a',
                       color: '#f8fafc',
                       padding: '0 10px',
@@ -651,7 +651,7 @@ export default function PrintableTableTentPage({
                     padding: '0 14px',
                     borderRadius: '8px',
                     border: 'none',
-                    background: layout === '4up' ? '#10b981' : 'transparent',
+                    background: layout === '4up' ? '#38bdf8' : 'transparent',
                     color: layout === '4up' ? '#060d1a' : '#38bdf8',
                     fontWeight: 900,
                     fontSize: '12.5px',
@@ -677,7 +677,7 @@ export default function PrintableTableTentPage({
                   type="checkbox"
                   checked={includeTdaPlacard}
                   onChange={(e) => setIncludeTdaPlacard(e.target.checked)}
-                  style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
+                  style={{ width: '18px', height: '18px', accentColor: '#38bdf8', fontSize: '16px' }}
                 />
                 <span>
                   {tr(
@@ -756,7 +756,7 @@ export default function PrintableTableTentPage({
               <div style={{ minWidth: 0 }}>
                 <label
                   htmlFor="tent-house-rule"
-                  style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#10b981', marginBottom: '5px' }}
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#38bdf8', marginBottom: '5px' }}
                 >
                   House Rule Note
                 </label>
@@ -770,7 +770,7 @@ export default function PrintableTableTentPage({
                     width: '100%',
                     minHeight: '42px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
                     background: '#060d1a',
                     color: '#f8fafc',
                     padding: '0 12px',
@@ -1279,7 +1279,7 @@ export default function PrintableTableTentPage({
             }}
           >
             <div>
-              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb', textTransform: 'uppercase' }}>
                 Host-Get-Host Referral Ladder &amp; Mid-Week Online Backup
               </div>
               <h2 style={{ margin: '4px 0 4px', fontSize: '19px', fontWeight: 900, color: '#f8fafc' }}>
@@ -1306,12 +1306,12 @@ export default function PrintableTableTentPage({
                   key={item.tier}
                   style={{
                     background: '#060d1a',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     borderRadius: '10px',
                     padding: '10px 12px',
                   }}
                 >
-                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399' }}>{item.tier}</div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#5cc8fb' }}>{item.tier}</div>
                   <div style={{ fontSize: '13px', fontWeight: 800, color: '#f8fafc', marginTop: '2px' }}>
                     {item.perk}
                   </div>
@@ -1342,7 +1342,7 @@ export default function PrintableTableTentPage({
                   padding: '0 16px',
                   borderRadius: '10px',
                   border: '1px solid #38bdf8',
-                  background: copiedHostReferral ? '#10b981' : '#1d4ed8',
+                  background: copiedHostReferral ? '#38bdf8' : '#1d4ed8',
                   color: copiedHostReferral ? '#060d1a' : '#f8fafc',
                   fontWeight: 900,
                   fontSize: '13.5px',
@@ -1364,7 +1364,7 @@ export default function PrintableTableTentPage({
                   minHeight: '44px',
                   padding: '0 16px',
                   borderRadius: '10px',
-                  background: '#10b981',
+                  background: '#38bdf8',
                   color: '#060d1a',
                   fontWeight: 900,
                   fontSize: '13.5px',

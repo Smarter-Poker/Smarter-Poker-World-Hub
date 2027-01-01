@@ -26,7 +26,7 @@ const COMBOS = [
     ],
   },
   {
-    category: 'Offsuit Hands', color: '#10b981',
+    category: 'Offsuit Hands', color: '#38bdf8',
     hands: [
       { hand: 'AKo', total: 12, note: '4×4 - 4 suited = 12 offsuit combos' },
       { hand: 'AKo (with K♠ on board)', total: 9, note: 'K♠ removes 3 AKo combos. 12 - 3 = 9 remaining.' },

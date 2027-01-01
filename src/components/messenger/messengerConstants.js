@@ -12,7 +12,7 @@ export const C = {
     textSecDark: '#B0B3B8',
     blue: '#0084FF',
     blueHover: '#0073E6',
-    green: '#31A24C',
+    green: '#1D9BF0',
     purple: '#8A2BE2',
     red: '#E41E3F',
     border: '#E4E6EB',
@@ -22,8 +22,8 @@ export const C = {
     ownBubble: 'linear-gradient(135deg, #0084FF 0%, #0066CC 100%)',
     otherBubble: '#E4E6EB',
     otherBubbleDark: '#3A3B3C',
-    pokerGreen: '#35654d',
-    pokerFelt: '#1a472a',
+    pokerGreen: '#385d7c',
+    pokerFelt: '#1a3f60',
     cardRed: '#E41E3F',
 };
 

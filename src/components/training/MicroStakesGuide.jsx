@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const MICRO_TIPS = [
-  { title: 'Value Bet Relentlessly', icon: '●', color: '#22c55e',
+  { title: 'Value Bet Relentlessly', icon: '●', color: '#38bdf8',
     detail: 'At micros, players call too much. Bet thinner for value than you would at higher stakes. Top pair good kicker is often 3 streets of value.',
     mistake: 'Checking back rivers with strong hands "to be safe" - you\'re leaving money on the table.',
     adjustment: 'If villain calls 2 streets, they\'ll usually call 3. Size up on value bets (75-100% pot).' },
@@ -34,7 +34,7 @@ export default function MicroStakesGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #0284c7, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Micro Stakes Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Beat NL2-NL25 With Rock-Solid Fundamentals.</p>
@@ -58,8 +58,8 @@ export default function MicroStakesGuide() {
           <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>COMMON MISTAKE</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{tip.mistake}</div>
         </div>
-        <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>ADJUSTMENT</div>
+        <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>ADJUSTMENT</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{tip.adjustment}</div>
         </div>
       </motion.div>

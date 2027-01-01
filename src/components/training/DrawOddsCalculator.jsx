@@ -58,14 +58,14 @@ function DrawOddsCalculator() {
   try {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#34d399' }}>Draw Odds Calculator</h3>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#f4f8ff' }}>Draw Odds Calculator</h3>
 
         {/* Street Toggle */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
           {[{ id: 'flop', label: 'Flop (2 cards to come)' }, { id: 'turn', label: 'Turn (1 card to come)' }].map(s => (
             <button key={s.id} onClick={() => setStreet(s.id)} style={{
               padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: street === s.id ? '#34d399' : 'rgba(255,255,255,0.06)',
+              background: street === s.id ? '#f4f8ff' : 'rgba(255,255,255,0.06)',
               color: street === s.id ? '#000' : 'rgba(255,255,255,0.6)', border: 'none', flex: 1,
             }}>{s.label}</button>
           ))}
@@ -76,15 +76,15 @@ function DrawOddsCalculator() {
           {DRAW_TYPES.map((d, i) => (
             <button key={d.name} onClick={() => { setSelectedDraw(i); setCustomOuts(null); }} style={{
               padding: '4px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedDraw === i && customOuts === null ? '#34d399' : 'rgba(255,255,255,0.06)',
+              background: selectedDraw === i && customOuts === null ? '#f4f8ff' : 'rgba(255,255,255,0.06)',
               color: selectedDraw === i && customOuts === null ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{d.icon} {d.name}</button>
           ))}
         </div>
 
         {/* Draw Info */}
-        <div style={{ padding: 10, background: 'rgba(52,211,153,0.06)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #34d399' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#34d399', marginBottom: 4 }}>
+        <div style={{ padding: 10, background: 'rgba(244,248,255,0.06)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #f4f8ff' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#f4f8ff', marginBottom: 4 }}>
             {DRAW_TYPES[selectedDraw].name} - {outs} Outs
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>{DRAW_TYPES[selectedDraw].description}</div>
@@ -94,14 +94,14 @@ function DrawOddsCalculator() {
         {/* Custom Outs Slider */}
         <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 16 }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Custom Outs (Override)</div>
-          <input type="range" min={1} max={20} step={0.5} value={outs} onChange={e => setCustomOuts(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#34d399' }} />
-          <div style={{ fontSize: 16, fontWeight: 800, color: '#34d399', textAlign: 'center' }}>{outs} Outs</div>
+          <input type="range" min={1} max={20} step={0.5} value={outs} onChange={e => setCustomOuts(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#f4f8ff' }} />
+          <div style={{ fontSize: 16, fontWeight: 800, color: '#f4f8ff', textAlign: 'center' }}>{outs} Outs</div>
         </div>
 
         {/* Results */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8, marginBottom: 16 }}>
           {[
-            { label: 'Exact Equity', value: `${calc.equityPct}%`, color: '#34d399' },
+            { label: 'Exact Equity', value: `${calc.equityPct}%`, color: '#f4f8ff' },
             { label: `Rule of ${street === 'flop' ? '4' : '2'}`, value: `~${calc.ruleOf}%`, color: '#86daff' },
             { label: 'Pot Odds', value: `${calc.potOddsPct}%`, color: '#3b82f6' },
             { label: 'Odds Ratio', value: calc.ratio, color: '#86daff' },
@@ -116,16 +116,16 @@ function DrawOddsCalculator() {
         {/* Bet Size & Profitability */}
         <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 16 }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Villain Bet Size (% Pot)</div>
-          <input type="range" min={10} max={200} step={5} value={betPct} onChange={e => setBetPct(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#34d399' }} />
+          <input type="range" min={10} max={200} step={5} value={betPct} onChange={e => setBetPct(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#f4f8ff' }} />
           <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{betPct}% Pot</div>
         </div>
 
         <div style={{
           padding: 14, borderRadius: 10, textAlign: 'center',
-          background: calc.profitable ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-          border: `1px solid ${calc.profitable ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+          background: calc.profitable ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+          border: `1px solid ${calc.profitable ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
         }}>
-          <div style={{ fontSize: 18, fontWeight: 800, color: calc.profitable ? '#10b981' : '#ef4444' }}>
+          <div style={{ fontSize: 18, fontWeight: 800, color: calc.profitable ? '#38bdf8' : '#ef4444' }}>
             {calc.profitable ? '✓ PROFITABLE CALL': '✕ UNPROFITABLE (need implied odds)'}
           </div>
           {!calc.profitable && (

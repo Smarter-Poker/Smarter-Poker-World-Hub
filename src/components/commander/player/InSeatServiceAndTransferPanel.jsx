@@ -289,7 +289,7 @@ export default function InSeatServiceAndTransferPanel({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {parsedPresence.valid && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981]">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#9EE3FF]/15 border border-[#9EE3FF]/50 text-[#9EE3FF]">
               Verified
             </span>
           )}
@@ -316,7 +316,7 @@ export default function InSeatServiceAndTransferPanel({
               {parsedPresence.valid && (
                 <span
                   data-testid="table-presence-verified-pill"
-                  className="text-[11px] font-bold text-[#10B981]"
+                  className="text-[11px] font-bold text-[#9EE3FF]"
                 >
                   {`Table ${parsedPresence.tableNumber} Active (${Math.max(1, Math.ceil(parsedPresence.remainingSeconds / 60))} Min Window)`}
                 </span>
@@ -355,7 +355,7 @@ export default function InSeatServiceAndTransferPanel({
               data-testid="table-transfer-banner"
               className={`rounded-xl p-3 flex items-center gap-2 text-xs font-bold border ${
                 banner.kind === 'success'
-                  ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                  ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/50 text-[#9EE3FF]'
                   : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
               }`}
             >
@@ -529,7 +529,7 @@ export default function InSeatServiceAndTransferPanel({
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
                           item.status === 'called'
-                            ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
+                            ? 'bg-[#9EE3FF]/20 border-[#9EE3FF] text-[#9EE3FF]'
                             : item.status === 'completed'
                               ? 'bg-[#1E293B] border-[#334155] text-[#CBD5E1]'
                               : 'bg-[#2563EB]/20 border-[#3B82F6] text-[#F8FAFC]'
@@ -603,7 +603,7 @@ export default function InSeatServiceAndTransferPanel({
                               isCurrent
                                 ? 'bg-[#2563EB]/25 border-[#3B82F6] text-[#F8FAFC]'
                                 : isReached
-                                  ? 'bg-[#10B981]/15 border-[#10B981]/60 text-[#10B981]'
+                                  ? 'bg-[#9EE3FF]/15 border-[#9EE3FF]/60 text-[#9EE3FF]'
                                   : 'bg-[#111827] border-[#1E293B] text-[#A9BDD1]'
                             }`}
                           >

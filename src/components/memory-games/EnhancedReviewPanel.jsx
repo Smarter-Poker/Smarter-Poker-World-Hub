@@ -15,7 +15,7 @@ import { normalizeRangeAction } from '../../lib/preflopRangeLab';
 
 const ACTION_COLORS_REF = {
     raise: { bg: 'rgba(239, 68, 68, 0.3)', border: '#EF4444', label: 'Raise', textColor: '#FCA5A5' },
-    call: { bg: 'rgba(34, 197, 94, 0.3)', border: '#22C55E', label: 'Call', textColor: '#86EFAC' },
+    call: { bg: 'rgba(56, 189, 248, 0.3)', border: '#38BDF8', label: 'Call', textColor: '#BAE6FD' },
     fold: { bg: 'rgba(100, 116, 139, 0.2)', border: '#64748B', label: 'Fold', textColor: '#94A3B8' },
     '3bet': { bg: 'rgba(168, 85, 247, 0.3)', border: '#A855F7', label: '3-Bet', textColor: '#f2f7ff' },
     allin: { bg: 'rgba(220, 38, 128, 0.3)', border: '#DC2680', label: 'All-In', textColor: '#f2f7ff' },
@@ -136,7 +136,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
             <section ref={(el) => { sectionRefs.current.overview = el; }} id="preflop-review-overview" aria-labelledby="preflop-review-overview-title" style={sectionStyle}>
                 <h3 id="preflop-review-overview-title" style={headingStyle}>Overview</h3>
                 <div style={{ ...SD_SURFACE, padding: 20, marginBottom: 16, textAlign: 'center' }}>
-                    <div style={{ fontFamily: SD_TYPE, fontSize: 52, fontWeight: 700, lineHeight: 1, color: gradeResult.score >= 85 ? '#6ef0b5' : '#ff5c74' }}>
+                    <div style={{ fontFamily: SD_TYPE, fontSize: 52, fontWeight: 700, lineHeight: 1, color: gradeResult.score >= 85 ? '#f4f8ff' : '#ff5c74' }}>
                         {gradeResult.score}%
                     </div>
                     <div style={{ fontFamily: SD_TYPE, fontSize: 18, color: '#f2f7ff', fontWeight: 700, margin: '4px 0 8px' }}>
@@ -149,7 +149,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
                     {[
-                        { label: 'Correct', value: gradeResult.correctHands, color: '#22C55E' },
+                        { label: 'Correct', value: gradeResult.correctHands, color: '#38BDF8' },
                         { label: 'Missed', value: gradeResult.missedHands.length, color: '#3B82F6' },
                         { label: 'Extra', value: gradeResult.extraHands.length, color: '#EF4444' },
                         { label: 'Wrong Action', value: gradeResult.wrongActionHands.length, color: '#ff8a3d' },
@@ -164,7 +164,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
                 <div style={{ ...SD_ROW, padding: 14, marginBottom: 16 }}>
                     <div style={{ fontFamily: SD_TYPE, fontSize: 14, color: '#86daff', marginBottom: 8, fontWeight: 700 }}>Range Accuracy</div>
                     <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', gap: 1 }}>
-                        {gradeResult.correctHands > 0 && <div style={{ flex: gradeResult.correctHands, background: '#22C55E' }} />}
+                        {gradeResult.correctHands > 0 && <div style={{ flex: gradeResult.correctHands, background: '#38BDF8' }} />}
                         {gradeResult.missedHands.length > 0 && <div style={{ flex: gradeResult.missedHands.length, background: '#3B82F6' }} />}
                         {gradeResult.extraHands.length > 0 && <div style={{ flex: gradeResult.extraHands.length, background: '#EF4444' }} />}
                         {gradeResult.wrongActionHands.length > 0 && <div style={{ flex: gradeResult.wrongActionHands.length, background: '#ff8a3d' }} />}
@@ -182,7 +182,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
                             {(sessionHistory || []).slice(-10).map((s, i, arr) => (
                                 <div key={i} style={{
                                     flex: 1, height: `${Math.max(4, s.score * 0.4)}px`,
-                                    background: s.score >= 85 ? '#22C55E' : s.score >= 70 ? '#ff8a3d' : '#EF4444',
+                                    background: s.score >= 85 ? '#38BDF8' : s.score >= 70 ? '#ff8a3d' : '#EF4444',
                                     borderRadius: 2, minHeight: 4, opacity: i === arr.length - 1 ? 1 : 0.5
                                 }} />
                             ))}
@@ -198,7 +198,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
             <section ref={(el) => { sectionRefs.current.mistakes = el; }} id="preflop-review-mistakes" aria-labelledby="preflop-review-mistakes-title" style={sectionStyle}>
                 <h3 id="preflop-review-mistakes-title" style={headingStyle}>Mistakes{mistakes.length > 0 ? ` (${mistakes.length})` : ''}</h3>
                 {mistakes.length === 0 ? (
-                    <div style={{ ...SD_ROW, textAlign: 'center', padding: '24px 16px', color: '#6ef0b5' }}>
+                    <div style={{ ...SD_ROW, textAlign: 'center', padding: '24px 16px', color: '#f4f8ff' }}>
                         <div style={{ fontFamily: SD_TYPE, fontSize: 20, fontWeight: 700 }}>Flawless</div>
                         <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 8 }}>No Mistakes. You Nailed This Range Perfectly.</div>
                     </div>
@@ -265,9 +265,9 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
                                                         {userRef?.label || m.userAction || 'Fold'}
                                                     </div>
                                                 </div>
-                                                <div style={{ flex: 1, background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+                                                <div style={{ flex: 1, background: 'rgba(56,189,248,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
                                                     <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Correct</div>
-                                                    <div style={{ fontSize: 14, fontWeight: 700, color: correctRef?.textColor || '#86EFAC' }}>
+                                                    <div style={{ fontSize: 14, fontWeight: 700, color: correctRef?.textColor || '#BAE6FD' }}>
                                                         {correctRef?.label || m.correctAction || 'Fold'}
                                                     </div>
                                                 </div>

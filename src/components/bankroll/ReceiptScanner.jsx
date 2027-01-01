@@ -190,7 +190,7 @@ export default function ReceiptScanner({
     }, []);
 
     const getConfidenceLabel = (score) => {
-        if (score >= 75) return { label: 'HIGH', color: '#4ade80', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)' };
+        if (score >= 75) return { label: 'HIGH', color: '#f4f8ff', bg: 'rgba(214,217,223,0.1)', border: 'rgba(214,217,223,0.3)' };
         if (score >= 40) return { label: 'MEDIUM', color: '#94e7ff', bg: 'rgba(148, 231, 255,0.1)', border: 'rgba(148, 231, 255,0.3)' };
         return { label: 'LOW', color: '#f87171', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.3)' };
     };
@@ -807,7 +807,7 @@ export default function ReceiptScanner({
                                     <span style={styles.dataLabel}>
                                         AMOUNT {parseFloat(extractedData.amount) <= 0 && <span style={{ color: '#f87171', fontSize: 12 }}>REVIEW</span>}
                                     </span>
-                                    <span style={{ ...styles.dataValue, color: '#4ade80' }}>
+                                    <span style={{ ...styles.dataValue, color: '#f4f8ff' }}>
                                         {/* A scan fills an entry form: stored and shown in US dollars, never converted. */}
                                         ${parseFloat(extractedData.amount).toFixed(2)}
                                     </span>

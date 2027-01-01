@@ -20,7 +20,7 @@ const MATCHUPS = [
   },
   {
     name: 'CO Open vs BTN Flat',
-    range1: { label: 'CO (22%)', color: '#10b981', hands: 'AA-22, AKs-A7s, A5s-A4s, KQs-KTs, QJs-QTs, JTs, T9s, 98s, 87s, 76s, AKo-ATo, KQo-KJo, QJo' },
+    range1: { label: 'CO (22%)', color: '#38bdf8', hands: 'AA-22, AKs-A7s, A5s-A4s, KQs-KTs, QJs-QTs, JTs, T9s, 98s, 87s, 76s, AKo-ATo, KQo-KJo, QJo' },
     range2: { label: 'BTN Flat (18%)', color: '#86daff', hands: 'TT-22, AQs-A9s, A5s-A4s, KQs-K9s, QJs-Q9s, JTs-J9s, T9s-T8s, 98s-97s, 87s-86s, 76s, 65s, AQo-AJo, KQo' },
     boards: [
       { texture: 'K♠ 8♦ 3♣', eq1: 53, eq2: 47, note: 'K-high dry - CO has more Kx combos, range advantage' },

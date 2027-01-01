@@ -372,8 +372,8 @@ export default function DailyTournamentFilterHubPage({
             {cfg.lead}
           </p>
           {events[0] && (
-            <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.4)', padding: '10px 14px', marginBottom: 16, fontSize: 13.5, color: '#e2e8f0' }}>
-              <strong style={{ color: '#34d399' }}>Updated Today ({updatedDate}):</strong>{' '}
+            <div style={{ background: '#06101f', border: '1px solid rgba(92, 200, 251, 0.4)', padding: '10px 14px', marginBottom: 16, fontSize: 13.5, color: '#e2e8f0' }}>
+              <strong style={{ color: '#5cc8fb' }}>Updated Today ({updatedDate}):</strong>{' '}
               Top Featured Event:{' '}
               <Link href={`/hub/venues/${events[0].venueId}`} style={{ color: '#00d4ff', fontWeight: 800, textDecoration: 'none' }}>
                 {events[0].buyIn > 0 ? `$${events[0].buyIn} ` : ''}{events[0].tournamentName} At {events[0].venueName}
@@ -387,7 +387,7 @@ export default function DailyTournamentFilterHubPage({
               <div style={{ fontSize: 12, color: '#94a3b8' }}>{cfg.metricLabel}</div>
             </div>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: '10px 14px' }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#34d399' }}>{totalVenues.toLocaleString()}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#5cc8fb' }}>{totalVenues.toLocaleString()}</div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>Participating U.S. Venues</div>
             </div>
           </div>
@@ -488,7 +488,7 @@ export default function DailyTournamentFilterHubPage({
                       {e.buyIn > 0 ? `$${e.buyIn.toLocaleString()} Buy-In` : 'See Venue'}
                     </span>
                     {e.guaranteed > 0 ? (
-                      <span style={{ fontSize: 13, fontWeight: 800, color: '#34d399' }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: '#5cc8fb' }}>
                         ${e.guaranteed.toLocaleString()} GTD
                       </span>
                     ) : null}

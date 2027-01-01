@@ -6,7 +6,7 @@ import { formatChicagoTime, reliabilityScopeEntries } from '../../lib/messenger/
 // Read-only view of one reliability incident. It renders what the authorized
 // read returned and nothing else: every state other than "ready" carries no
 // incident field at all.
-const C = { bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1', blue: '#0084FF', red: '#B42318', green: '#10B981' };
+const C = { bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1', blue: '#0084FF', red: '#B42318', green: '#38BDF8' };
 
 const STATE_COPY = {
     loading: ['Loading Incident', 'Reading The Incident With Your Account.'],

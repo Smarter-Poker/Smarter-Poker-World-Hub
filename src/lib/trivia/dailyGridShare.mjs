@@ -46,7 +46,7 @@ export function buildDailyEmojiGrid({ answers = null, grid = '', correctCount = 
     }
 
     const emojiRow = codes
-        .map((c) => (c === 'C' ? '🟩' : c === 'S' ? '⬜' : '🟥'))
+        .map((c) => (c === 'C' ? '🟦' : c === 'S' ? '⬜' : '🟥'))
         .join('');
     return {
         emojiRow,

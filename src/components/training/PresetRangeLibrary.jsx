@@ -65,7 +65,7 @@ function RangeGrid({ hands, size }) {
             <div key={`${r}-${c}`} style={{
               width: cellSize, height: cellSize, display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: cellSize < 24 ? 7 : 9, fontWeight: 600, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-              background: inRange ? (r === c ? 'rgba(239,68,68,0.5)' : r < c ? 'rgba(59,130,246,0.5)' : 'rgba(16,185,129,0.5)') : 'rgba(255,255,255,0.03)',
+              background: inRange ? (r === c ? 'rgba(239,68,68,0.5)' : r < c ? 'rgba(59,130,246,0.5)' : 'rgba(56,189,248,0.5)') : 'rgba(255,255,255,0.03)',
               color: inRange ? '#fff' : 'rgba(255,255,255,0.15)',
               borderRadius: 2,
             }}>
@@ -164,7 +164,7 @@ function PresetRangeLibrary() {
                 <div style={{ display: 'flex', gap: 8 }}>
                   <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 2, background: 'rgba(239,68,68,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Pairs</span>
                   <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 2, background: 'rgba(59,130,246,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Suited</span>
-                  <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 2, background: 'rgba(16,185,129,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Offsuit</span>
+                  <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 2, background: 'rgba(56,189,248,0.5)' }} /> <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Offsuit</span>
                 </div>
               </div>
             </div>

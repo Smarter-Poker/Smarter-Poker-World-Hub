@@ -337,13 +337,13 @@ function HeroHandBadge({ hand, scenarioText = '', board = null, size = 'md', tes
                     gap: size === 'sm' ? 8 : 14,
                     padding: size === 'sm' ? '6px 8px' : '10px 12px',
                     borderRadius: 8,
-                    border: '1px solid rgba(112, 168, 148, 0.34)',
-                    background: 'radial-gradient(ellipse at 50% 25%, rgba(20, 88, 62, 0.65) 0%, rgba(10, 44, 32, 0.85) 62%, rgba(5, 22, 17, 0.96) 100%)',
+                    border: '1px solid rgba(114, 161, 190, 0.34)',
+                    background: 'radial-gradient(ellipse at 50% 25%, rgba(33, 78, 115, 0.65) 0%, rgba(20, 38, 58, 0.85) 62%, rgba(10, 19, 30, 0.96) 100%)',
                     boxShadow: 'inset 0 2px 10px rgba(0, 0, 0, 0.55)',
                 }}
             >
                 <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#b6dbee', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
                         Your Hand
                     </span>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -354,7 +354,7 @@ function HeroHandBadge({ hand, scenarioText = '', board = null, size = 'md', tes
                 </div>
                 {boardCards.length > 0 && (
                     <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#b6dbee', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
                             Board
                         </span>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -1481,7 +1481,7 @@ export default function QuickSpotDrill({
 
                     {levelChange === 'up' && (
                         <div style={{
-                            background: T.successSoft, border: '1px solid rgba(77,224,165,0.4)', borderRadius: R.sm,
+                            background: T.successSoft, border: '1px solid rgba(110,207,254,0.4)', borderRadius: R.sm,
                             padding: S.md, fontSize: F.bodySm, fontWeight: 700, color: T.success, textAlign: 'center',
                         }}>
                             Level {level} Unlocked
@@ -1735,7 +1735,7 @@ export default function QuickSpotDrill({
                                 let colour = T.text;
 
                                 if (revealed) {
-                                    if (isCorrectOpt) { background = T.successSoft; borderColor = 'rgba(77,224,165,0.5)'; colour = T.success; }
+                                    if (isCorrectOpt) { background = T.successSoft; borderColor = 'rgba(110,207,254,0.5)'; colour = T.success; }
                                     else if (isUserPick) { background = T.dangerSoft; borderColor = 'rgba(255,107,122,0.5)'; colour = T.danger; }
                                     else { colour = T.textDim; }
                                 }

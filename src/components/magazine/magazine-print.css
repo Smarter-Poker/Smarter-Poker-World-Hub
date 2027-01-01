@@ -21,8 +21,8 @@
     --spm-navy-2: #0b1520;
     --spm-navy-3: #102131;
     --spm-steel: #1b2c3d;
-    --spm-teal: #4fc1b3;
-    --spm-teal-ink: #0e7c70;
+    --spm-teal: #62b6e4;
+    --spm-teal-ink: #35719b;
     --spm-blue: #60a5fa;
     --spm-blue-ink: #1d4ed8;
     --spm-display: var(--font-roboto-condensed), 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
@@ -967,7 +967,7 @@
 
 .spm-option--correct {
     border-color: var(--spm-teal);
-    background: rgba(79, 193, 179, 0.12);
+    background: rgba(98, 182, 228, 0.12);
 }
 
 .spm-option--correct .spm-option__key {
@@ -1116,7 +1116,7 @@
     font-size: 1.7cqw;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #7fe3d6;
+    color: #8edafe;
     /* Coverline labels sit on photography, so they carry their own shadow to stay legible. */
     text-shadow: 0 0.2cqw 0.9cqw rgba(0, 0, 0, 0.95), 0 0 0.3cqw rgba(0, 0, 0, 0.8);
 }
@@ -1169,7 +1169,7 @@
     display: flex;
     flex-direction: column;
     background: radial-gradient(120% 80% at 100% 0%, rgba(96, 165, 250, 0.22) 0%, rgba(5, 7, 10, 0) 60%),
-        radial-gradient(90% 70% at 0% 100%, rgba(79, 193, 179, 0.2) 0%, rgba(5, 7, 10, 0) 60%), var(--spm-navy);
+        radial-gradient(90% 70% at 0% 100%, rgba(98, 182, 228, 0.2) 0%, rgba(5, 7, 10, 0) 60%), var(--spm-navy);
 }
 
 .spm-ad__art {

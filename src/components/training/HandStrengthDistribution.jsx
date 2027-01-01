@@ -22,18 +22,18 @@ const SCENARIOS = [
     hero: 'BTN',
     villain: 'BB',
     heroDistribution: [
-      { bucket: '90-100%', pct: 8, hands: 'Sets, Two Pair', color: '#16a34a' },
-      { bucket: '75-90%', pct: 15, hands: 'Top Pair Good Kicker', color: '#22c55e' },
-      { bucket: '60-75%', pct: 12, hands: 'Top Pair Weak, Middle Pair', color: '#84cc16' },
+      { bucket: '90-100%', pct: 8, hands: 'Sets, Two Pair', color: '#0284c7' },
+      { bucket: '75-90%', pct: 15, hands: 'Top Pair Good Kicker', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 12, hands: 'Top Pair Weak, Middle Pair', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 14, hands: 'Gutshots, Overcards', color: '#86daff' },
       { bucket: '30-45%', pct: 18, hands: 'Backdoor Draws', color: '#86daff' },
       { bucket: '15-30%', pct: 15, hands: 'Low Pairs', color: '#ef4444' },
       { bucket: '0-15%', pct: 18, hands: 'Complete Air', color: '#991b1b' },
     ],
     villainDistribution: [
-      { bucket: '90-100%', pct: 5, hands: 'Sets, Two Pair', color: '#16a34a' },
-      { bucket: '75-90%', pct: 10, hands: 'Top Pair', color: '#22c55e' },
-      { bucket: '60-75%', pct: 15, hands: 'Middle Pair, Pair+Draw', color: '#84cc16' },
+      { bucket: '90-100%', pct: 5, hands: 'Sets, Two Pair', color: '#0284c7' },
+      { bucket: '75-90%', pct: 10, hands: 'Top Pair', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 15, hands: 'Middle Pair, Pair+Draw', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 18, hands: 'Weak Pairs, Draws', color: '#86daff' },
       { bucket: '30-45%', pct: 20, hands: 'Gutshots, Backdoors', color: '#86daff' },
       { bucket: '15-30%', pct: 16, hands: 'Weak Draws', color: '#ef4444' },
@@ -52,18 +52,18 @@ const SCENARIOS = [
     hero: 'CO',
     villain: 'BB',
     heroDistribution: [
-      { bucket: '90-100%', pct: 5, hands: 'Sets, Straights', color: '#16a34a' },
-      { bucket: '75-90%', pct: 10, hands: 'Overpairs, Top Pair', color: '#22c55e' },
-      { bucket: '60-75%', pct: 14, hands: 'Middle Pair+Draw', color: '#84cc16' },
+      { bucket: '90-100%', pct: 5, hands: 'Sets, Straights', color: '#0284c7' },
+      { bucket: '75-90%', pct: 10, hands: 'Overpairs, Top Pair', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 14, hands: 'Middle Pair+Draw', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 20, hands: 'Flush Draws, OESDs', color: '#86daff' },
       { bucket: '30-45%', pct: 22, hands: 'Gutshots, Overcards', color: '#86daff' },
       { bucket: '15-30%', pct: 15, hands: 'Backdoor Draws', color: '#ef4444' },
       { bucket: '0-15%', pct: 14, hands: 'No Equity', color: '#991b1b' },
     ],
     villainDistribution: [
-      { bucket: '90-100%', pct: 7, hands: 'Sets, Two Pair, Straights', color: '#16a34a' },
-      { bucket: '75-90%', pct: 12, hands: 'Top Pair, Overpairs', color: '#22c55e' },
-      { bucket: '60-75%', pct: 16, hands: 'Middle Pair+FD', color: '#84cc16' },
+      { bucket: '90-100%', pct: 7, hands: 'Sets, Two Pair, Straights', color: '#0284c7' },
+      { bucket: '75-90%', pct: 12, hands: 'Top Pair, Overpairs', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 16, hands: 'Middle Pair+FD', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 22, hands: 'Draws, Combo Draws', color: '#86daff' },
       { bucket: '30-45%', pct: 20, hands: 'Gutshots, Pair+Backdoor', color: '#86daff' },
       { bucket: '15-30%', pct: 13, hands: 'Weak Hands', color: '#ef4444' },
@@ -82,18 +82,18 @@ const SCENARIOS = [
     hero: 'BTN',
     villain: 'BB',
     heroDistribution: [
-      { bucket: '90-100%', pct: 10, hands: 'Sets, Two Pair', color: '#16a34a' },
-      { bucket: '75-90%', pct: 18, hands: 'Top Pair Good Kicker', color: '#22c55e' },
-      { bucket: '60-75%', pct: 12, hands: 'Top Pair Weak Kicker', color: '#84cc16' },
+      { bucket: '90-100%', pct: 10, hands: 'Sets, Two Pair', color: '#0284c7' },
+      { bucket: '75-90%', pct: 18, hands: 'Top Pair Good Kicker', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 12, hands: 'Top Pair Weak Kicker', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 10, hands: 'Middle Pair, Pocket Pairs', color: '#86daff' },
       { bucket: '30-45%', pct: 12, hands: 'Low Pairs', color: '#86daff' },
       { bucket: '15-30%', pct: 18, hands: 'Overcards', color: '#ef4444' },
       { bucket: '0-15%', pct: 20, hands: 'Air', color: '#991b1b' },
     ],
     villainDistribution: [
-      { bucket: '90-100%', pct: 4, hands: 'Sets, Two Pair', color: '#16a34a' },
-      { bucket: '75-90%', pct: 12, hands: 'Top Pair', color: '#22c55e' },
-      { bucket: '60-75%', pct: 10, hands: 'Ace Weak Kicker', color: '#84cc16' },
+      { bucket: '90-100%', pct: 4, hands: 'Sets, Two Pair', color: '#0284c7' },
+      { bucket: '75-90%', pct: 12, hands: 'Top Pair', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 10, hands: 'Ace Weak Kicker', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 14, hands: 'Middle Pair+', color: '#86daff' },
       { bucket: '30-45%', pct: 18, hands: 'Low Pairs, Gutshots', color: '#86daff' },
       { bucket: '15-30%', pct: 20, hands: 'Weak Holdings', color: '#ef4444' },
@@ -112,18 +112,18 @@ const SCENARIOS = [
     hero: 'SB',
     villain: 'BTN',
     heroDistribution: [
-      { bucket: '90-100%', pct: 6, hands: 'Sets, Straights, Flushes', color: '#16a34a' },
-      { bucket: '75-90%', pct: 12, hands: 'Two Pair, Top Pair+FD', color: '#22c55e' },
-      { bucket: '60-75%', pct: 14, hands: 'Top Pair Good Kicker', color: '#84cc16' },
+      { bucket: '90-100%', pct: 6, hands: 'Sets, Straights, Flushes', color: '#0284c7' },
+      { bucket: '75-90%', pct: 12, hands: 'Two Pair, Top Pair+FD', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 14, hands: 'Top Pair Good Kicker', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 16, hands: 'Flush Draws, OESDs', color: '#86daff' },
       { bucket: '30-45%', pct: 20, hands: 'Weak Top Pair, Gutshots', color: '#86daff' },
       { bucket: '15-30%', pct: 16, hands: 'Bottom Pair', color: '#ef4444' },
       { bucket: '0-15%', pct: 16, hands: 'Missed Draws, Air', color: '#991b1b' },
     ],
     villainDistribution: [
-      { bucket: '90-100%', pct: 8, hands: 'Sets, Straights, Two Pair', color: '#16a34a' },
-      { bucket: '75-90%', pct: 14, hands: 'Overpairs, Strong TP', color: '#22c55e' },
-      { bucket: '60-75%', pct: 16, hands: 'Top Pair, Strong Draws', color: '#84cc16' },
+      { bucket: '90-100%', pct: 8, hands: 'Sets, Straights, Two Pair', color: '#0284c7' },
+      { bucket: '75-90%', pct: 14, hands: 'Overpairs, Strong TP', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 16, hands: 'Top Pair, Strong Draws', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 18, hands: 'Combo Draws, Medium Hands', color: '#86daff' },
       { bucket: '30-45%', pct: 18, hands: 'Weak Draws, Floats', color: '#86daff' },
       { bucket: '15-30%', pct: 14, hands: 'Backdoors Gone', color: '#ef4444' },
@@ -142,18 +142,18 @@ const SCENARIOS = [
     hero: 'BTN',
     villain: 'BB',
     heroDistribution: [
-      { bucket: '90-100%', pct: 12, hands: 'Straights, Sets+', color: '#16a34a' },
-      { bucket: '75-90%', pct: 14, hands: 'Two Pair, Overpairs', color: '#22c55e' },
-      { bucket: '60-75%', pct: 16, hands: 'Top Pair Strong', color: '#84cc16' },
+      { bucket: '90-100%', pct: 12, hands: 'Straights, Sets+', color: '#0284c7' },
+      { bucket: '75-90%', pct: 14, hands: 'Two Pair, Overpairs', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 16, hands: 'Top Pair Strong', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 14, hands: 'Top Pair Weak', color: '#86daff' },
       { bucket: '30-45%', pct: 12, hands: 'Middle Pair', color: '#86daff' },
       { bucket: '15-30%', pct: 14, hands: 'Low Pair, Missed Draws', color: '#ef4444' },
       { bucket: '0-15%', pct: 18, hands: 'Busted Draws, Air', color: '#991b1b' },
     ],
     villainDistribution: [
-      { bucket: '90-100%', pct: 6, hands: 'Straights, Sets', color: '#16a34a' },
-      { bucket: '75-90%', pct: 10, hands: 'Two Pair', color: '#22c55e' },
-      { bucket: '60-75%', pct: 14, hands: 'Top Pair', color: '#84cc16' },
+      { bucket: '90-100%', pct: 6, hands: 'Straights, Sets', color: '#0284c7' },
+      { bucket: '75-90%', pct: 10, hands: 'Two Pair', color: '#f4f8ff' },
+      { bucket: '60-75%', pct: 14, hands: 'Top Pair', color: '#3ac2ff' },
       { bucket: '45-60%', pct: 18, hands: 'Second Pair, Third Pair', color: '#86daff' },
       { bucket: '30-45%', pct: 20, hands: 'Weak Showdown', color: '#86daff' },
       { bucket: '15-30%', pct: 16, hands: 'Missed Draws', color: '#ef4444' },
@@ -197,11 +197,11 @@ function NutAdvantageBar({ heroNuts, villainNuts, heroLabel, villainLabel }) {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 700 }}>{heroLabel}: {heroNuts}%</span>
+        <span style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700 }}>{heroLabel}: {heroNuts}%</span>
         <span style={{ color: '#ef4444', fontSize: 12, fontWeight: 700 }}>{villainLabel}: {villainNuts}%</span>
       </div>
       <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden' }}>
-        <div style={{ width: `${(heroNuts / total) * 100}%`, background: '#22c55e', opacity: 0.7, transition: 'width 0.3s' }} />
+        <div style={{ width: `${(heroNuts / total) * 100}%`, background: '#f4f8ff', opacity: 0.7, transition: 'width 0.3s' }} />
         <div style={{ width: `${(villainNuts / total) * 100}%`, background: '#ef4444', opacity: 0.7, transition: 'width 0.3s' }} />
       </div>
     </div>
@@ -263,7 +263,7 @@ export default function HandStrengthDistribution() {
         {/* Summary stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
           {[
-            { label: `${selectedScenario.hero} Strong`, value: `${heroStrong}%`, color: '#22c55e' },
+            { label: `${selectedScenario.hero} Strong`, value: `${heroStrong}%`, color: '#f4f8ff' },
             { label: `${selectedScenario.villain} Strong`, value: `${villainStrong}%`, color: '#ef4444' },
             { label: `${selectedScenario.hero} Weak`, value: `${heroWeak}%`, color: '#86daff' },
             { label: `${selectedScenario.villain} Weak`, value: `${villainWeak}%`, color: '#64748b' },
@@ -294,13 +294,13 @@ export default function HandStrengthDistribution() {
                 <div key={i} style={{ marginBottom: 6 }}>
                   <div style={{ color: '#94a3b8', fontSize: 12, marginBottom: 2 }}>{d.bucket}</div>
                   <div style={{ position: 'relative', height: 14 }}>
-                    <div style={{ position: 'absolute', top: 0, left: 0, width: `${d.pct * 2.5}%`, height: 6, background: '#22c55e', opacity: 0.6, borderRadius: 3 }} />
+                    <div style={{ position: 'absolute', top: 0, left: 0, width: `${d.pct * 2.5}%`, height: 6, background: '#f4f8ff', opacity: 0.6, borderRadius: 3 }} />
                     <div style={{ position: 'absolute', top: 8, left: 0, width: `${vd.pct * 2.5}%`, height: 6, background: '#ef4444', opacity: 0.6, borderRadius: 3 }} />
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-                    <span style={{ color: '#22c55e', fontSize: 12 }}>{selectedScenario.hero}: {d.pct}%</span>
+                    <span style={{ color: '#f4f8ff', fontSize: 12 }}>{selectedScenario.hero}: {d.pct}%</span>
                     <span style={{ color: '#ef4444', fontSize: 12 }}>{selectedScenario.villain}: {vd.pct}%</span>
-                    <span style={{ color: d.pct > vd.pct ? '#22c55e' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
+                    <span style={{ color: d.pct > vd.pct ? '#f4f8ff' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
                       Δ {d.pct > vd.pct ? '+' : ''}{d.pct - vd.pct}%
                     </span>
                   </div>
@@ -309,7 +309,7 @@ export default function HandStrengthDistribution() {
             })}
             <div style={{ display: 'flex', gap: 10, marginTop: 8, justifyContent: 'center' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                <div style={{ width: 8, height: 4, borderRadius: 2, background: '#22c55e' }} />
+                <div style={{ width: 8, height: 4, borderRadius: 2, background: '#f4f8ff' }} />
                 <span style={{ color: '#94a3b8', fontSize: 12 }}>{selectedScenario.hero}</span>
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -325,7 +325,7 @@ export default function HandStrengthDistribution() {
           <div style={{ color: '#64748b', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>Nut Advantage</div>
           <NutAdvantageBar heroNuts={selectedScenario.heroNuts} villainNuts={selectedScenario.villainNuts} heroLabel={selectedScenario.hero} villainLabel={selectedScenario.villain} />
           <div style={{ marginTop: 6, display: 'flex', gap: 10 }}>
-            <span style={{ padding: '3px 8px', borderRadius: 4, background: selectedScenario.nutAdvantage === 'hero' ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', color: selectedScenario.nutAdvantage === 'hero' ? '#22c55e' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
+            <span style={{ padding: '3px 8px', borderRadius: 4, background: selectedScenario.nutAdvantage === 'hero' ? 'rgba(244,248,255,0.1)' : 'rgba(239,68,68,0.1)', color: selectedScenario.nutAdvantage === 'hero' ? '#f4f8ff' : '#ef4444', fontSize: 12, fontWeight: 700 }}>
               {selectedScenario.nutAdvantage === 'hero' ? selectedScenario.hero : selectedScenario.villain} Has Nut Advantage
             </span>
             <span style={{ padding: '3px 8px', borderRadius: 4, background: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', fontSize: 12, fontWeight: 600 }}>

@@ -31,7 +31,7 @@ export function Avatar({ src, name, size = 40, online, showOnline = true, theme:
                         borderRadius: '50%',
                         background: online ? C.green : '#E41E3F',
                         border: '2px solid white',
-                        boxShadow: online ? '0 0 4px rgba(49,162,76,0.6)' : '0 0 4px rgba(228,30,63,0.4)',
+                        boxShadow: online ? '0 0 4px rgba(29,155,240,0.6)' : '0 0 4px rgba(228,30,63,0.4)',
                     }}
                 />
             )}

@@ -9,14 +9,14 @@ import React, { useState, useMemo } from 'react';
 const POSITIONS_6MAX = [
   { pos: 'UTG', expected: -2.5, color: '#ef4444', hands: '15-18%', notes: 'Tightest position. Expected to lose from here. Minimize losses by playing premium hands only.' },
   { pos: 'HJ', expected: -0.5, color: '#86daff', hands: '18-22%', notes: 'Slightly wider than UTG. Still a losing position overall but less so.' },
-  { pos: 'CO', expected: 3.0, color: '#84cc16', hands: '25-30%', notes: 'First profitable position. Open wider, steal blinds effectively.' },
-  { pos: 'BTN', expected: 8.0, color: '#10b981', hands: '40-50%', notes: 'Most profitable seat. Positional advantage is massive. Open WIDE.' },
+  { pos: 'CO', expected: 3.0, color: '#f4f8ff', hands: '25-30%', notes: 'First profitable position. Open wider, steal blinds effectively.' },
+  { pos: 'BTN', expected: 8.0, color: '#f4f8ff', hands: '40-50%', notes: 'Most profitable seat. Positional advantage is massive. Open WIDE.' },
   { pos: 'SB', expected: -15.0, color: '#dc2626', hands: '30-40%', notes: 'Worst position long-term. Forced to post blind, always OOP postflop.' },
   { pos: 'BB', expected: -8.0, color: '#ef4444', hands: '35-50%', notes: 'Second worst. Forced blind but has closing action preflop. Defend wisely.' },
 ];
 
 const BENCHMARKS = [
-  { level: 'Elite (10bb/100+)', color: '#10b981', minWR: 10 },
+  { level: 'Elite (10bb/100+)', color: '#f4f8ff', minWR: 10 },
   { level: 'Strong (5-10bb/100)', color: '#3b82f6', minWR: 5 },
   { level: 'Winning (1-5bb/100)', color: '#86daff', minWR: 1 },
   { level: 'Breakeven (0bb/100)', color: '#6b7280', minWR: 0 },
@@ -46,7 +46,7 @@ function PositionProfitTracker() {
           <h3 style={{ margin: 0, fontSize: 18, color: '#22d3ee' }}>Position Profit Tracker</h3>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Overall WR</div>
-            <div style={{ fontSize: 20, fontWeight: 900, color: totalWR >= 5 ? '#10b981' : totalWR >= 0 ? '#86daff' : '#ef4444' }}>{totalWR > 0 ? '+' : ''}{totalWR} BB/100</div>
+            <div style={{ fontSize: 20, fontWeight: 900, color: totalWR >= 5 ? '#f4f8ff' : totalWR >= 0 ? '#86daff' : '#ef4444' }}>{totalWR > 0 ? '+' : ''}{totalWR} BB/100</div>
           </div>
         </div>
 
@@ -66,11 +66,11 @@ function PositionProfitTracker() {
                     </div>
                     <div style={{ width: 1, background: 'rgba(255,255,255,0.2)' }} />
                     <div style={{ width: '50%' }}>
-                      {isPositive && <div style={{ width: `${barWidth}%`, background: '#10b981', borderRadius: '0 4px 4px 0', transition: 'width 0.3s' }} />}
+                      {isPositive && <div style={{ width: `${barWidth}%`, background: '#f4f8ff', borderRadius: '0 4px 4px 0', transition: 'width 0.3s' }} />}
                     </div>
                   </div>
                   <div style={{ width: 80, textAlign: 'right' }}>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: isPositive ? '#10b981' : '#ef4444' }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: isPositive ? '#f4f8ff' : '#ef4444' }}>
                       {isPositive ? '+' : ''}{rate} BB
                     </span>
                   </div>

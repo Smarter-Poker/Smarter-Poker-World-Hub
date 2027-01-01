@@ -147,7 +147,7 @@ function DeletedRow({ row, displayEUR, busy, onRestore, onForget }) {
           <div style={styles.rowMeta}>{day}</div>
           {foreign && <div style={styles.foreign}>{foreign}</div>}
         </div>
-        <div style={{ ...styles.amount, color: isExpense || cents < 0 ? '#f87171' : '#4ade80' }}>{amount}</div>
+        <div style={{ ...styles.amount, color: isExpense || cents < 0 ? '#f87171' : '#7dd3fc' }}>{amount}</div>
       </div>
       <div style={styles.rowMeta}>
         Deleted {changedAtLabel(row.changed_at)}. {left > 0 ? `Listed For ${left} More ${left === 1 ? 'Day' : 'Days'}.` : 'Last Day On This List.'}

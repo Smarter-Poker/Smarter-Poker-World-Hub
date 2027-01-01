@@ -258,10 +258,10 @@ For each street (flop, turn, river), what should my default plan be? Include:
             }}>
                 <div style={{
                     padding: '8px',
-                    background: 'rgba(100, 255, 100, 0.1)',
+                    background: 'rgba(171, 227, 254, 0.1)',
                     borderRadius: '8px'
                 }}>
-                    <div style={{ fontSize: '10px', color: '#4CAF50', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#38A6EE', marginBottom: '4px' }}>
                         ✓ Turn (Good Card)
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px' }}>

@@ -129,7 +129,7 @@ input {
 .social .facebook { background:#1059ba; border-color:#659adf; color:#fff; }
 .social button:hover { filter:brightness(.95); }
 .social button:active { transform:translateY(1px); }
-#alias-status[data-state="available"] { color:#89e7aa; }
+#alias-status[data-state="available"] { color:#8fdaff; }
 #alias-status[data-state="taken"] { color:#ff9da4; }
 .browser-help { margin-top:12px; padding-top:12px; border-top:1px solid #334956; }
 .browser-help p {margin:4px 0 9px;}

@@ -22,8 +22,8 @@ export const METAL = {
     cyan: ice,
     cyanGlow: iceGlow,
     cyanDim: 'rgba(56, 143, 216, .17)',
-    success: '#60dc9f',
-    successGlow: 'rgba(45, 185, 112, .25)',
+    success: '#f4f8ff',
+    successGlow: 'rgba(6, 169, 236, .25)',
     warning: ice,
     warn: ice,
     warningGlow: iceGlow,
@@ -101,9 +101,9 @@ export const ANIMATIONS = `
         100% { transform: scale(1); }
     }
     @keyframes successFlash {
-        0% { background-color: rgba(34, 197, 94, 0); }
-        50% { background-color: rgba(34, 197, 94, 0.3); }
-        100% { background-color: rgba(34, 197, 94, 0); }
+        0% { background-color: rgba(56, 189, 248, 0); }
+        50% { background-color: rgba(56, 189, 248, 0.3); }
+        100% { background-color: rgba(56, 189, 248, 0); }
     }
     @keyframes borderGlow {
         0%, 100% { border-color: rgba(0, 212, 255, 0.3); }
@@ -279,8 +279,8 @@ export const metalStyles = {
         color: METAL.gold,
     },
     badgeSuccess: {
-        background: 'rgba(34, 197, 94, 0.15)',
-        border: '1px solid rgba(34, 197, 94, 0.3)',
+        background: 'rgba(56, 189, 248, 0.15)',
+        border: '1px solid rgba(56, 189, 248, 0.3)',
         color: METAL.success,
     },
 

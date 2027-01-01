@@ -49,8 +49,8 @@ export default function ActionButtons({
         onClick={onCheckCall}
         disabled={disabled}
         className="flex-1 h-11 sm:h-12 rounded-lg font-bold text-white text-sm sm:text-base
-          bg-gradient-to-b from-green-500 to-green-700
-          active:from-green-700 active:to-green-800 active:scale-[0.97]
+          bg-gradient-to-b from-sky-700 to-sky-800
+          active:from-sky-800 active:to-sky-900 active:scale-[0.97]
           disabled:opacity-40 disabled:pointer-events-none
           transition-all duration-100 shadow-md"
       >

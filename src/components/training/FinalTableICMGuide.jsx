@@ -79,10 +79,10 @@ function FinalTableICMGuide() {
             return (
               <div key={s.seat} style={{ flex: 1, padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{s.position}</div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: pct > 30 ? '#10b981' : pct > 15 ? '#86daff' : '#ef4444' }}>{s.chips}bb</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: pct > 30 ? '#f4f8ff' : pct > 15 ? '#86daff' : '#ef4444' }}>{s.chips}bb</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{pct}%</div>
                 <div style={{ height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2, marginTop: 4 }}>
-                  <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: pct > 30 ? '#10b981' : pct > 15 ? '#38bdf8' : '#ef4444' }} />
+                  <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: pct > 30 ? '#f4f8ff' : pct > 15 ? '#38bdf8' : '#ef4444' }} />
                 </div>
               </div>
             );
@@ -139,7 +139,7 @@ function FinalTableICMGuide() {
             <span style={{ fontWeight: 700, color: '#86daff' }}>Adjustment: </span>{scenario.adjustment}
           </div>
           <div style={{ textAlign: 'right', marginTop: 6 }}>
-            <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: scenario.impact === 'Very High' ? 'rgba(239,68,68,0.15)' : scenario.impact === 'High' ? 'rgba(56, 189, 248, 0.15)' : scenario.impact === 'Medium' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(16,185,129,0.15)', color: scenario.impact === 'Very High' ? '#ef4444' : scenario.impact === 'High' ? '#38bdf8' : scenario.impact === 'Medium' ? '#38bdf8' : '#10b981' }}>
+            <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: scenario.impact === 'Very High' ? 'rgba(239,68,68,0.15)' : scenario.impact === 'High' ? 'rgba(56, 189, 248, 0.15)' : scenario.impact === 'Medium' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(244,248,255,0.15)', color: scenario.impact === 'Very High' ? '#ef4444' : scenario.impact === 'High' ? '#38bdf8' : scenario.impact === 'Medium' ? '#38bdf8' : '#f4f8ff' }}>
               ICM Impact: {scenario.impact}
             </span>
           </div>

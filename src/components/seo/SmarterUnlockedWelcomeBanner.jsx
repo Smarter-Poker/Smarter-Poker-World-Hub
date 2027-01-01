@@ -811,7 +811,7 @@ export default function SmarterUnlockedWelcomeBanner() {
             {`Day-0 First 3 Wins (${completedCount}/3 Completed)`}
           </span>
           {syncedSpotCount > 0 ? (
-            <span style={{ color: '#22c55e', fontSize: 11, fontWeight: 700 }}>
+            <span style={{ color: '#38bdf8', fontSize: 11, fontWeight: 700 }}>
               {`${syncedSpotCount} Saved Spot${syncedSpotCount === 1 ? '' : 's'} Synced`}
             </span>
           ) : null}
@@ -836,8 +836,8 @@ export default function SmarterUnlockedWelcomeBanner() {
                 gap: 8,
                 padding: '7px 10px',
                 borderRadius: 0,
-                border: `1px solid ${item.completed ? '#22c55e' : '#2b4663'}`,
-                background: item.completed ? 'rgba(22, 101, 52, 0.25)' : 'rgba(11, 17, 32, 0.85)',
+                border: `1px solid ${item.completed ? '#38bdf8' : '#2b4663'}`,
+                background: item.completed ? 'rgba(7, 89, 133, 0.25)' : 'rgba(11, 17, 32, 0.85)',
                 color: '#f2f7ff',
                 fontSize: 12,
                 fontWeight: 600,
@@ -848,7 +848,7 @@ export default function SmarterUnlockedWelcomeBanner() {
               <span
                 aria-hidden="true"
                 style={{
-                  color: item.completed ? '#22c55e' : '#38bdf8',
+                  color: item.completed ? '#f4f8ff' : '#38bdf8',
                   fontWeight: 800,
                   flex: 'none',
                 }}
@@ -907,7 +907,7 @@ export default function SmarterUnlockedWelcomeBanner() {
             style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
           >
             <span>Zero-To-Hero Poker Academy</span>
-            <span style={{ color: '#4ade80', fontSize: 11 }}>· Always Free Course</span>
+            <span style={{ color: '#7dd3fc', fontSize: 11 }}>· Always Free Course</span>
           </Link>
         </div>
       </div>

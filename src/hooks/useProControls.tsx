@@ -177,7 +177,7 @@ export function ActionButton({
 }: ActionButtonProps) {
     const colors = {
         fold: { bg: 'linear-gradient(135deg, #ef4444, #dc2626)', border: '#ef4444' },
-        call: { bg: 'linear-gradient(135deg, #22c55e, #16a34a)', border: '#22c55e' },
+        call: { bg: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: '#5b9dff' },
         raise: { bg: 'linear-gradient(135deg, #f59e0b, #d97706)', border: '#f59e0b' },
         next: { bg: 'linear-gradient(135deg, #00d4ff, #0099cc)', border: '#00d4ff' }
     };

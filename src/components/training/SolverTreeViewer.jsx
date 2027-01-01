@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 const ACTION_STYLES = {
     raise: { color: '#ef4444', label: 'Raise', abbr: 'R' },
     bet: { color: '#ef4444', label: 'Bet', abbr: 'B' },
-    call: { color: '#22c55e', label: 'Call', abbr: 'C' },
+    call: { color: '#38bdf8', label: 'Call', abbr: 'C' },
     check: { color: '#3b82f6', label: 'Check', abbr: 'X' },
     fold: { color: '#64748b', label: 'Fold', abbr: 'F' },
     allin: { color: '#86daff', label: 'All-In', abbr: 'A' },
@@ -119,7 +119,7 @@ function generateVillainResponses(heroAction, street, heroFreq) {
 
         responses.push(
             { id: `v-fold-${heroAction}`, type: 'terminal', action: 'fold', label: `Fold (${foldPct}%)`, abbr: 'F', frequency: foldPct, color: '#64748b', children: [], depth: 2 },
-            { id: `v-call-${heroAction}`, type: 'chance', action: 'call', label: `Call (${callPct}%)`, abbr: 'C', frequency: callPct, color: '#22c55e', children: [], depth: 2 },
+            { id: `v-call-${heroAction}`, type: 'chance', action: 'call', label: `Call (${callPct}%)`, abbr: 'C', frequency: callPct, color: '#38bdf8', children: [], depth: 2 },
             { id: `v-raise-${heroAction}`, type: 'decision', action: 'raise', label: `Raise (${raisePct}%)`, abbr: 'R', frequency: raisePct, color: '#ef4444', children: [], depth: 2 },
         );
     } else if (heroAction === 'call') {
@@ -354,7 +354,7 @@ export default function SolverTreeViewer({ spotDetail, width = 600, height = 400
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
                     {[
                         { color: '#ef4444', label: 'Bet/Raise' },
-                        { color: '#22c55e', label: 'Call' },
+                        { color: '#38bdf8', label: 'Call' },
                         { color: '#3b82f6', label: 'Check' },
                         { color: '#64748b', label: 'Fold' },
                     ].map(l => (

@@ -171,7 +171,7 @@ Compare this to a standard ${compareTo} range and tell me:
             }}>
                 <span style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>Mode:</span>
                 {[
-                    { id: 'add', label: '➕ Add', color: '#4CAF50' },
+                    { id: 'add', label: '➕ Add', color: '#38A6EE' },
                     { id: 'remove', label: '➖ Remove', color: '#f44336' },
                     { id: 'mixed', label: '🔄 Cycle', color: '#86daff' }
                 ].map(mode => (
@@ -274,10 +274,10 @@ Compare this to a standard ${compareTo} range and tell me:
                         let diffIndicator = '';
                         let diffColor = 'transparent';
                         if (customFreq > 0 && gtoFreq > 0) {
-                            if (diff > 0.2) { diffIndicator = '▲'; diffColor = '#4CAF50'; }
+                            if (diff > 0.2) { diffIndicator = '▲'; diffColor = '#38A6EE'; }
                             else if (diff < -0.2) { diffIndicator = '▼'; diffColor = '#f44336'; }
                         } else if (customFreq > 0 && gtoFreq === 0) {
-                            diffIndicator = '+'; diffColor = '#4CAF50';
+                            diffIndicator = '+'; diffColor = '#38A6EE';
                         } else if (customFreq === 0 && gtoFreq > 0) {
                             diffIndicator = '-'; diffColor = '#f44336';
                         }
@@ -386,8 +386,8 @@ Compare this to a standard ${compareTo} range and tell me:
                         flex: 1,
                         padding: '10px',
                         background: Object.keys(customRange || {}).length > 0
-                            ? 'linear-gradient(135deg, #22c55e, #16a34a)'
-                            : 'rgba(34, 197, 94, 0.2)',
+                            ? 'linear-gradient(135deg, #38bdf8, #0284c7)'
+                            : 'rgba(56, 189, 248, 0.2)',
                         border: 'none',
                         borderRadius: '8px',
                         color: Object.keys(customRange || {}).length > 0 ? '#fff' : 'rgba(255, 255, 255, 0.3)',
@@ -423,8 +423,8 @@ Compare this to a standard ${compareTo} range and tell me:
             {gradeResult && (
                 <div style={{
                     padding: '12px',
-                    background: 'rgba(34, 197, 94, 0.1)',
-                    border: `1px solid ${gradeResult.score >= 80 ? 'rgba(34, 197, 94, 0.4)' : gradeResult.score >= 60 ? 'rgba(134, 218, 255, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
+                    background: 'rgba(56, 189, 248, 0.1)',
+                    border: `1px solid ${gradeResult.score >= 80 ? 'rgba(56, 189, 248, 0.4)' : gradeResult.score >= 60 ? 'rgba(134, 218, 255, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
                     borderRadius: '8px',
                     marginBottom: '8px'
                 }}>
@@ -433,7 +433,7 @@ Compare this to a standard ${compareTo} range and tell me:
                         <span style={{
                             fontSize: '20px',
                             fontWeight: 800,
-                            color: gradeResult.score >= 80 ? '#22c55e' : gradeResult.score >= 60 ? '#86daff' : '#ef4444'
+                            color: gradeResult.score >= 80 ? '#38bdf8' : gradeResult.score >= 60 ? '#86daff' : '#ef4444'
                         }}>
                             {Math.round(gradeResult.score)}%
                         </span>
@@ -443,7 +443,7 @@ Compare this to a standard ${compareTo} range and tell me:
                             {Object.entries(gradeResult.categoryBreakdown || {}).map(([cat, data]: [string, any]) => (
                                 <span key={cat} style={{
                                     padding: '2px 6px',
-                                    background: data.score >= 80 ? 'rgba(34, 197, 94, 0.2)' : data.score >= 60 ? 'rgba(134, 218, 255, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                                    background: data.score >= 80 ? 'rgba(56, 189, 248, 0.2)' : data.score >= 60 ? 'rgba(134, 218, 255, 0.2)' : 'rgba(239, 68, 68, 0.2)',
                                     borderRadius: '4px',
                                     fontSize: '9px',
                                     color: 'rgba(255, 255, 255, 0.8)'

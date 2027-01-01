@@ -25,7 +25,7 @@ const TYPE_COLORS = {
     weak_street: '#3b82f6',
     mistake_pattern: '#ef4444',
     spaced_review: '#60a5fa',
-    level_up: '#22c55e',
+    level_up: '#f4f8ff',
     general: '#64748b',
 };
 
@@ -74,7 +74,7 @@ function RecommendationCard({ rec, isPrimary = false, onStart }) {
                 {rec.stats && (
                     <div style={styles.recStats}>
                         {rec.stats.accuracy !== undefined && (
-                            <span style={{ color: rec.stats.accuracy >= 60 ? '#22c55e' : '#ef4444', fontWeight: 'bold', fontSize: 12 }}>
+                            <span style={{ color: rec.stats.accuracy >= 60 ? '#f4f8ff' : '#ef4444', fontWeight: 'bold', fontSize: 12 }}>
                                 {rec.stats.accuracy}%
                             </span>
                         )}

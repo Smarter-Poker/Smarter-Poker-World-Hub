@@ -71,11 +71,11 @@ export default function EmbedCharityCalculatorClient() {
           alignItems: 'center',
           gap: '10px',
           paddingBottom: '10px',
-          borderBottom: '1px solid rgba(16, 185, 129, 0.32)',
+          borderBottom: '1px solid rgba(56, 189, 248, 0.32)',
         }}
       >
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Zero-Cookie Nonprofit Fundraiser Widget
           </div>
           <h1 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
@@ -91,7 +91,7 @@ export default function EmbedCharityCalculatorClient() {
             minHeight: '42px',
             padding: '0 14px',
             borderRadius: '10px',
-            background: '#10b981',
+            background: '#38bdf8',
             color: '#060d1a',
             fontSize: '13.5px',
             fontWeight: 900,
@@ -111,9 +111,9 @@ export default function EmbedCharityCalculatorClient() {
           style={{
             minHeight: '42px',
             borderRadius: '10px',
-            border: prizeMode === 'prize_in_kind' ? '2px solid #10b981' : '1px solid rgba(148, 184, 224, 0.28)',
-            background: prizeMode === 'prize_in_kind' ? 'rgba(16, 185, 129, 0.18)' : '#081121',
-            color: prizeMode === 'prize_in_kind' ? '#10b981' : '#cbd5e1',
+            border: prizeMode === 'prize_in_kind' ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+            background: prizeMode === 'prize_in_kind' ? 'rgba(56, 189, 248, 0.18)' : '#081121',
+            color: prizeMode === 'prize_in_kind' ? '#38bdf8' : '#cbd5e1',
             fontWeight: 800,
             fontSize: '13px',
             cursor: 'pointer',
@@ -150,12 +150,12 @@ export default function EmbedCharityCalculatorClient() {
         <div
           style={{
             background: '#081121',
-            border: '1px solid rgba(16, 185, 129, 0.4)',
+            border: '1px solid rgba(56, 189, 248, 0.4)',
             borderRadius: '12px',
             padding: '12px',
           }}
         >
-          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
             Projected Net Charity Raise
           </div>
           <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
@@ -216,7 +216,7 @@ export default function EmbedCharityCalculatorClient() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700 }}>
               <label htmlFor="emb-ch-players">Expected Donor Players</label>
-              <span style={{ color: '#10b981' }}>{plan.expectedPlayers}</span>
+              <span style={{ color: '#38bdf8' }}>{plan.expectedPlayers}</span>
             </div>
             <input
               id="emb-ch-players"
@@ -226,7 +226,7 @@ export default function EmbedCharityCalculatorClient() {
               step="9"
               value={expectedPlayers}
               onChange={(e) => setExpectedPlayers(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#10b981' }}
+              style={{ width: '100%', accentColor: '#38bdf8' }}
             />
           </div>
 
@@ -325,7 +325,7 @@ export default function EmbedCharityCalculatorClient() {
                   borderBottom: '1px solid rgba(148, 184, 224, 0.1)',
                 }}
               >
-                <span style={{ color: '#10b981', fontWeight: 800 }}>{`Lvl ${lvl.level}`}</span>
+                <span style={{ color: '#38bdf8', fontWeight: 800 }}>{`Lvl ${lvl.level}`}</span>
                 <span style={{ fontWeight: 700 }}>{`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}</span>
                 <span style={{ color: '#cbd5e1' }}>{`${lvl.minutes}m`}</span>
               </div>
@@ -377,7 +377,7 @@ export default function EmbedCharityCalculatorClient() {
             href={poweredByHref}
             target="_blank"
             rel="noopener"
-            style={{ color: '#10b981', fontWeight: 800, textDecoration: 'none' }}
+            style={{ color: '#38bdf8', fontWeight: 800, textDecoration: 'none' }}
           >
             Powered By Smarter.Poker - Run Your Own No-Cost Charity Poker Night
           </a>

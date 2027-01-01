@@ -99,7 +99,7 @@ function ContinuationBetTrainer() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>C-Bet Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
-            Score: <span style={{ color: '#10b981', fontWeight: 700 }}>{score.correct}</span>/{score.total}
+            Score: <span style={{ color: '#38bdf8', fontWeight: 700 }}>{score.correct}</span>/{score.total}
           </span>
         </div>
 
@@ -121,7 +121,7 @@ function ContinuationBetTrainer() {
           <div style={{ display: 'flex', justifyContent: 'center', gap: 24, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
             <span>{scenario.position}</span>
             <span>SPR: <span style={{ color: '#86daff', fontWeight: 700 }}>{scenario.spr}</span></span>
-            <span>Advantage: <span style={{ color: '#10b981', fontWeight: 700 }}>{scenario.rangeAdvantage}</span></span>
+            <span>Advantage: <span style={{ color: '#38bdf8', fontWeight: 700 }}>{scenario.rangeAdvantage}</span></span>
           </div>
         </div>
 
@@ -147,10 +147,10 @@ function ContinuationBetTrainer() {
           <div style={{ marginBottom: 16 }}>
             <div style={{
               padding: 12, borderRadius: 8, marginBottom: 12, textAlign: 'center',
-              background: userDecision === bestAction ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${userDecision === bestAction ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: userDecision === bestAction ? 'rgba(56,189,248,0.1)' : 'rgba(239,68,68,0.1)',
+              border: `1px solid ${userDecision === bestAction ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)'}`,
             }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: userDecision === bestAction ? '#10b981' : '#ef4444' }}>
+              <span style={{ fontSize: 16, fontWeight: 800, color: userDecision === bestAction ? '#38bdf8' : '#ef4444' }}>
                 {userDecision === bestAction ? '✓ Correct!': '✕ Incorrect'}
               </span>
               <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginLeft: 12 }}>
@@ -174,7 +174,7 @@ function ContinuationBetTrainer() {
             {/* Key Hands */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
               {[
-                { label: 'Value Bet', hands: scenario.keyHands.valueBet, color: '#10b981' },
+                { label: 'Value Bet', hands: scenario.keyHands.valueBet, color: '#38bdf8' },
                 { label: 'Bluff', hands: scenario.keyHands.bluff, color: '#86daff' },
                 { label: 'Check', hands: scenario.keyHands.check, color: '#6b7280' },
               ].map(k => (

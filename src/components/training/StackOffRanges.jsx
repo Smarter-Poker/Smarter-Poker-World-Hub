@@ -21,7 +21,7 @@ const STACKOFF_SPOTS = [
     why: 'Deep enough that one-pair hands shouldn\'t play for stacks. Need two pair or better.',
     example: 'Pot $100, you have $800 behind (SPR 8). Top pair = bet two streets, check-call river.',
     avoid: 'Don\'t build a massive pot with one pair at this depth. You\'ll only get stacked by better.' },
-  { spr: 'SPR 13+ (Deep Stack)', color: '#22c55e', icon: '■',
+  { spr: 'SPR 13+ (Deep Stack)', color: '#38bdf8', icon: '■',
     stackOff: 'Sets, straights, flushes, full houses. Only the nuts or near-nuts.',
     why: 'Very deep stacks mean implied odds are huge. Speculative hands gain value.',
     example: 'Pot $100, you have $1500 behind (SPR 15). TPTK is just a bluff-catcher at this depth.',
@@ -39,7 +39,7 @@ export default function StackOffRanges() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Stack-Off Ranges
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Which Hands To Commit Your Stack With By SPR.</p>

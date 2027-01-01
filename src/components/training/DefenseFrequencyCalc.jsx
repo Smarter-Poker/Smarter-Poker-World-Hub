@@ -53,10 +53,10 @@ function DefenseFrequencyCalc() {
     return (
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#2dd4bf' }}>Defense Frequency Calculator</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#38bdf8' }}>Defense Frequency Calculator</h3>
           <button onClick={() => setShowScenarios(!showScenarios)} style={{
             padding: '5px 12px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-            background: showScenarios ? '#2dd4bf' : 'rgba(255,255,255,0.08)',
+            background: showScenarios ? '#38bdf8' : 'rgba(255,255,255,0.08)',
             color: showScenarios ? '#000' : 'rgba(255,255,255,0.7)',
           }}>Scenarios</button>
         </div>
@@ -66,7 +66,7 @@ function DefenseFrequencyCalc() {
           {COMMON_SIZINGS.map(s => (
             <button key={s.label} onClick={() => setBetPct(s.pct)} style={{
               padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: betPct === s.pct ? '#2dd4bf' : 'rgba(255,255,255,0.06)',
+              background: betPct === s.pct ? '#38bdf8' : 'rgba(255,255,255,0.06)',
               color: betPct === s.pct ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{s.label}</button>
           ))}
@@ -76,12 +76,12 @@ function DefenseFrequencyCalc() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Bet Size (% Of Pot)</div>
-            <input type="range" min={10} max={300} step={5} value={betPct} onChange={e => setBetPct(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#2dd4bf' }} />
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#2dd4bf', textAlign: 'center' }}>{betPct}%</div>
+            <input type="range" min={10} max={300} step={5} value={betPct} onChange={e => setBetPct(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#38bdf8' }} />
+            <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', textAlign: 'center' }}>{betPct}%</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Pot Size (BB)</div>
-            <input type="range" min={2} max={100} step={1} value={potSize} onChange={e => setPotSize(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#2dd4bf' }} />
+            <input type="range" min={2} max={100} step={1} value={potSize} onChange={e => setPotSize(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#38bdf8' }} />
             <div style={{ fontSize: 20, fontWeight: 800, color: '#fff', textAlign: 'center' }}>{potSize} BB</div>
           </div>
         </div>
@@ -89,11 +89,11 @@ function DefenseFrequencyCalc() {
         {/* MDF Visual Bar */}
         <div style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#2dd4bf' }}>Minimum Defense Frequency</span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#2dd4bf' }}>{calc.mdfPct}%</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#38bdf8' }}>Minimum Defense Frequency</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>{calc.mdfPct}%</span>
           </div>
           <div style={{ height: 24, borderRadius: 6, overflow: 'hidden', display: 'flex' }}>
-            <div style={{ width: `${calc.mdfPct}%`, background: 'linear-gradient(90deg, #2dd4bf, #14b8a6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
+            <div style={{ width: `${calc.mdfPct}%`, background: 'linear-gradient(90deg, #38bdf8, #0ea5e9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
               Defend {calc.mdfPct}%
             </div>
             <div style={{ width: `${calc.foldPct}%`, background: 'linear-gradient(90deg, #ef4444, #dc2626)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>
@@ -110,7 +110,7 @@ function DefenseFrequencyCalc() {
             { label: 'Break-Even Eq', value: `${calc.breakEvenEquity}%`, color: '#86daff' },
             { label: 'Alpha (Fold%)', value: `${calc.alphaPct}%`, color: '#ef4444' },
             { label: 'Pot Odds Ratio', value: calc.ratio, color: '#86daff' },
-            { label: 'Bluff Profit', value: `${calc.bluffProfit} bb`, color: calc.bluffProfitable ? '#10b981' : '#ef4444' },
+            { label: 'Bluff Profit', value: `${calc.bluffProfit} bb`, color: calc.bluffProfitable ? '#38bdf8' : '#ef4444' },
           ].map(s => (
             <div key={s.label} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
               <div style={{ fontSize: 15, fontWeight: 800, color: s.color }}>{s.value}</div>
@@ -122,7 +122,7 @@ function DefenseFrequencyCalc() {
         {/* Scenarios */}
         {showScenarios && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#2dd4bf', marginBottom: 4 }}>Common Scenarios</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>Common Scenarios</div>
             {STREET_SCENARIOS.map((s, i) => {
               const bet = s.potSize * s.betPct / 100;
               const alpha = bet / (s.potSize + bet);
@@ -134,7 +134,7 @@ function DefenseFrequencyCalc() {
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{s.name}</span>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#2dd4bf' }}>MDF: {mdf}%</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>MDF: {mdf}%</span>
                   </div>
                   <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Villain Range: {s.villainRange}</div>
                   <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{s.heroDefense}</div>

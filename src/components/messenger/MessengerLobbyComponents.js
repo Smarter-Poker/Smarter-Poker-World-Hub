@@ -21,7 +21,7 @@ export function Toast({ toast, onDismiss, theme: C = defaultTheme }) {
             bottom: 130,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: toast.type === 'error' ? C.red : toast.type === 'success' ? C.green : C.blue,
+            background: toast.type === 'error' ? C.red : toast.type === 'success' ? '#0369A1' : C.blue,
             color: 'white',
             padding: '12px 24px',
             borderRadius: 12,

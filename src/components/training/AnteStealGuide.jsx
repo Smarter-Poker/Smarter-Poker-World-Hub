@@ -10,7 +10,7 @@ const ANTE_MATH = [
     explain: 'Standard blinds only. Steal profit is the SB + BB (1.5 BB). Standard opening ranges.' },
   { scenario: '10% Ante (6-max)', deadMoney: '2.1 BB', stealProfit: '+2.1 BB', openPct: '~35% CO', color: '#3b82f6',
     explain: '0.6 BB extra dead money. You risk 2.2x to win 2.1 BB. Opens become much more profitable.' },
-  { scenario: '12.5% BB Ante (MTT)', deadMoney: '2.25 BB', stealProfit: '+2.25 BB', openPct: '~38% CO', color: '#22c55e',
+  { scenario: '12.5% BB Ante (MTT)', deadMoney: '2.25 BB', stealProfit: '+2.25 BB', openPct: '~38% CO', color: '#38bdf8',
     explain: 'Common MTT format. Tons of dead money. Open wider and steal aggressively.' },
   { scenario: '25% Ante (Hyper)', deadMoney: '3.0 BB', stealProfit: '+3.0 BB', openPct: '~45% CO', color: '#86daff',
     explain: 'Huge antes = massive dead money. You should be stealing extremely wide in late position.' },
@@ -22,7 +22,7 @@ export default function AnteStealGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0284c7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         □‍▼ Ante Steal Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Antes Change Everything - Steal Wider When There's Dead Money.</p>
@@ -41,7 +41,7 @@ export default function AnteStealGuide() {
         style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           {[
-            { label: 'Dead Money', val: scen.deadMoney, color: '#22c55e' },
+            { label: 'Dead Money', val: scen.deadMoney, color: '#38bdf8' },
             { label: 'Steal Profit', val: scen.stealProfit, color: '#86daff' },
             { label: 'CO Open %', val: scen.openPct, color: '#3b82f6' },
           ].map((s, i) => (

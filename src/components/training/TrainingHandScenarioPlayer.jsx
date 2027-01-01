@@ -203,14 +203,14 @@ export default function TrainingHandScenarioPlayer({
                     >
                         <div style={{
                             ...styles.feedbackCard,
-                            borderColor: feedbackResult === 'correct' ? '#22c55e' : '#ef4444',
+                            borderColor: feedbackResult === 'correct' ? '#38bdf8' : '#ef4444',
                         }}>
                             <div style={styles.feedbackIcon}>
                                 {feedbackResult === 'correct'? '✓': '✕'}
                             </div>
                             <div style={{
                                 ...styles.feedbackTitle,
-                                color: feedbackResult === 'correct' ? '#22c55e' : '#ef4444',
+                                color: feedbackResult === 'correct' ? '#38bdf8' : '#ef4444',
                             }}>
                                 {feedbackResult === 'correct' ? 'Correct!' : 'Incorrect'}
                             </div>
@@ -357,7 +357,7 @@ const styles = {
         borderRadius: 8,
         fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontSize: 12,
-        color: '#0f0',
+        color: '#7df',
     },
 
     feedbackOverlay: {
@@ -420,7 +420,7 @@ const styles = {
         bottom: 80,
         left: 8,
         background: 'rgba(0,0,0,0.9)',
-        color: '#0f0',
+        color: '#7df',
         fontSize: 12,
         fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         padding: 8,

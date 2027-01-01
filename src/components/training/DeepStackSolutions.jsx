@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const DEPTH_LEVELS = [
-  { depth: '100bb', label: 'Standard', color: '#22c55e', icon: '■',
+  { depth: '100bb', label: 'Standard', color: '#38bdf8', icon: '■',
     openSize: '2.5x', threeBet: '3x open', fourBet: '2.3x 3bet',
     spr_srp: '~6', spr_3bp: '~2.5',
     adjustments: [

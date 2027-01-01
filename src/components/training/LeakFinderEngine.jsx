@@ -15,7 +15,7 @@ import React, { useState, useMemo } from 'react';
 // ●●● LEAK CATEGORIES ●●●
 const LEAK_CATEGORIES = [
   { id: 'preflop', label: 'Preflop', color: '#3b82f6' },
-  { id: 'postflop', label: 'Postflop', color: '#22c55e' },
+  { id: 'postflop', label: 'Postflop', color: '#f4f8ff' },
   { id: 'aggression', label: 'Aggression', color: '#ef4444' },
   { id: 'defense', label: 'Defense', color: '#86daff' },
   { id: 'sizing', label: 'Sizing', color: '#86daff' },
@@ -134,7 +134,7 @@ export default function LeakFinderEngine() {
             { label: 'Total EV Cost', value: `${totalEVCost.toFixed(1)}bb/100`, color: '#ef4444' },
             { label: 'Leaks Found', value: DETECTED_LEAKS.length, color: '#86daff' },
             { label: 'Critical', value: criticalCount, color: '#ef4444' },
-            { label: 'Fix Progress', value: `${avgProgress}%`, color: '#22c55e' },
+            { label: 'Fix Progress', value: `${avgProgress}%`, color: '#f4f8ff' },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
               <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>{s.label}</div>
@@ -206,7 +206,7 @@ export default function LeakFinderEngine() {
                   <div style={{ flex: 1, height: 6, background: 'rgba(0,0,0,0.3)', borderRadius: 3, overflow: 'hidden' }}>
                     <div style={{
                       width: `${leak.progress}%`, height: '100%', borderRadius: 3,
-                      background: leak.progress > 60 ? '#22c55e' : leak.progress > 30 ? '#38bdf8' : '#ef4444',
+                      background: leak.progress > 60 ? '#f4f8ff' : leak.progress > 30 ? '#38bdf8' : '#ef4444',
                       transition: 'width 0.3s',
                     }} />
                   </div>
@@ -225,8 +225,8 @@ export default function LeakFinderEngine() {
                     </div>
 
                     {/* Fix recommendation */}
-                    <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 6, padding: 10, border: '1px solid rgba(34,197,94,0.1)' }}>
-                      <div style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Recommended Fix</div>
+                    <div style={{ background: 'rgba(244,248,255,0.06)', borderRadius: 6, padding: 10, border: '1px solid rgba(244,248,255,0.1)' }}>
+                      <div style={{ color: '#f4f8ff', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Recommended Fix</div>
                       <div style={{ color: '#94a3b8', fontSize: 12, lineHeight: 1.5 }}>{leak.fix}</div>
                     </div>
 

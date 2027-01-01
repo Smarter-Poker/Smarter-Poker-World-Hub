@@ -135,7 +135,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         <div
                             role="status"
                             aria-live="polite"
-                            style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#4ade80' : '#ff5b6e' }}
+                            style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#5b9dff' : '#ff5b6e' }}
                         >
                             {preflight.ok
                                 ? `GO FOR ${activeSlotBanner} (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
@@ -160,7 +160,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                                 style={{
                                     width: `${passPct}%`,
                                     height: '100%',
-                                    background: preflight.ok ? '#4ade80' : '#ff5b6e',
+                                    background: preflight.ok ? '#5b9dff' : '#ff5b6e',
                                     borderRadius: '999px',
                                 }}
                             />
@@ -172,11 +172,11 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                                     style={{
                                         padding: '10px 12px',
                                         borderRadius: '8px',
-                                        border: `1px solid ${chk.passed ? 'rgba(74, 222, 128, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
+                                        border: `1px solid ${chk.passed ? 'rgba(91, 157, 255, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
                                         background: '#040d18',
                                     }}
                                 >
-                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: chk.passed ? '#4ade80' : '#ff5b6e' }}>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: chk.passed ? '#5b9dff' : '#ff5b6e' }}>
                                         {chk.passed ? 'PASS' : 'FAIL'} | {chk.label}
                                     </div>
                                     <div style={{ fontSize: '0.8rem', color: '#bdd0e2', marginTop: '3px' }}>{chk.detail}</div>
@@ -285,7 +285,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         style={{
                             padding: '10px 12px',
                             borderRadius: '8px',
-                            border: `1px solid ${lintResult.valid ? 'rgba(74, 222, 128, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
+                            border: `1px solid ${lintResult.valid ? 'rgba(91, 157, 255, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
                             background: '#040d18',
                             fontSize: '0.85rem',
                             color: '#f2f7ff',

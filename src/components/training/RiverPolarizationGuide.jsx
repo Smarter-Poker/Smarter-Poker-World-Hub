@@ -21,7 +21,7 @@ const CONCEPTS = [
     visual: { value: 40, bluff: 25, check: 35 },
   },
   {
-    type: 'Linear (Merged)', color: '#10b981',
+    type: 'Linear (Merged)', color: '#38bdf8',
     definition: 'Betting with a range of hands from strong to medium-strong. Few or no bluffs.',
     when: ['Small bet sizes (25-33% pot)', 'When opponent calls too wide', 'Multiway pots', 'When opponent doesnt fold to big bets'],
     example: {
@@ -73,7 +73,7 @@ function RiverPolarizationGuide() {
         <div style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 4 }}>Range Composition:</div>
           <div style={{ display: 'flex', height: 24, borderRadius: 6, overflow: 'hidden', marginBottom: 4 }}>
-            <div style={{ width: `${concept.visual.value}%`, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: `${concept.visual.value}%`, background: '#0369a1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Value {concept.visual.value}%</span>
             </div>
             <div style={{ width: `${concept.visual.bluff}%`, background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -111,15 +111,15 @@ function RiverPolarizationGuide() {
               {['Polarized', 'Linear'].map(a => (
                 <button key={a} onClick={() => setQuizAnswer(a)} style={{
                   flex: 1, padding: 6, borderRadius: 6, border: 'none', cursor: 'pointer',
-                  background: a === 'Polarized' ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)',
-                  color: a === 'Polarized' ? '#ef4444' : '#10b981', fontSize: 12, fontWeight: 700,
+                  background: a === 'Polarized' ? 'rgba(239,68,68,0.15)' : 'rgba(56,189,248,0.15)',
+                  color: a === 'Polarized' ? '#ef4444' : '#38bdf8', fontSize: 12, fontWeight: 700,
                 }}>{a}</button>
               ))}
             </div>
           )}
           {quizAnswer && (
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: quizAnswer === QUIZ[quizIdx].a ? '#10b981' : '#ef4444', marginBottom: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: quizAnswer === QUIZ[quizIdx].a ? '#38bdf8' : '#ef4444', marginBottom: 4 }}>
                 {quizAnswer === QUIZ[quizIdx].a ? '✓ Correct!': `✕ Answer: ${QUIZ[quizIdx].a}`}
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>{QUIZ[quizIdx].reason}</div>

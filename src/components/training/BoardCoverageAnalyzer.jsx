@@ -19,7 +19,7 @@ const POSITIONS = [
     ],
   },
   {
-    name: 'BTN', color: '#10b981',
+    name: 'BTN', color: '#f4f8ff',
     coverage: [
       { board: 'A-high dry', pct: 75, note: 'Wide Ax range but also weak Ax' },
       { board: 'K-high dry', pct: 72, note: 'Many Kx hands - good coverage' },
@@ -77,10 +77,10 @@ function BoardCoverageAnalyzer() {
             <div key={c.board} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{c.board}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: c.pct >= 70 ? '#10b981' : c.pct >= 50 ? '#86daff' : '#ef4444' }}>{c.pct}%</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: c.pct >= 70 ? '#f4f8ff' : c.pct >= 50 ? '#86daff' : '#ef4444' }}>{c.pct}%</span>
               </div>
               <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden', marginBottom: 4 }}>
-                <div style={{ height: '100%', width: `${c.pct}%`, borderRadius: 4, background: c.pct >= 70 ? '#10b981' : c.pct >= 50 ? '#38bdf8' : '#ef4444', transition: 'width 0.3s' }} />
+                <div style={{ height: '100%', width: `${c.pct}%`, borderRadius: 4, background: c.pct >= 70 ? '#f4f8ff' : c.pct >= 50 ? '#38bdf8' : '#ef4444', transition: 'width 0.3s' }} />
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{c.note}</div>
             </div>
