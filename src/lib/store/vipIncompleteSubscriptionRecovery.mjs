@@ -352,7 +352,10 @@ export async function sweepExpiredVipClaimsAndIncompleteSubscriptions({
   summary.scanned = expiredClaims.length;
   const userIds = [...new Set(expiredClaims.map((row) => row?.user_id).filter(Boolean))];
   const { data: profiles, error: profilesError } = userIds.length
-    ? await supabase.from('profiles').select('id, stripe_customer_id').in('id', userIds)
+    ? await supabase
+        .from('profiles')
+        .select('id, stripe_customer_id')
+        .in('id', userIds.slice(0, boundedLimit))
     : { data: [], error: null };
 
   if (profilesError) {
