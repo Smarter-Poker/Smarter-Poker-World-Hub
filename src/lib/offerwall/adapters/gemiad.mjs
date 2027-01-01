@@ -30,6 +30,7 @@ import { ipAllowed, safeEqual, sha256Hex } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
+  fillPlayerPlaceholder,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -128,7 +129,7 @@ export function gemiadClickUrl(raw, { userId, sub1, sub2 } = {}) {
   if (!uid) return '';
   let href = String(raw || '').trim();
   if (!href) return '';
-  href = href.replace(/\[USER_ID\]/gi, uid).replace(/\{USER_ID\}/gi, uid);
+  href = fillPlayerPlaceholder(href, uid);
   try {
     const url = new URL(href.startsWith('http') ? href : `https://${href}`);
     if (!url.searchParams.get('userId') && !url.searchParams.get('user_id') && !href.includes(uid)) {
