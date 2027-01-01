@@ -6,14 +6,15 @@
  *
  * DEFAULT-ON STORAGE: only explicit `false` entries are persisted. Enabling a
  * type DELETES its key rather than storing `true`, so the jsonb stays small and
- * a type added to PUSH_TYPES later is automatically on for everyone.
+ * a type added to PUSH_TYPES later is automatically on for everyone. The
+ * exception is OPT_IN_PUSH_TYPES: those are off until `true` is stored.
  *
  * Saves instantly -- there is no Save button on the categories list.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN, OPS_PREF_KEY_RE, DEFAULT_QUIET_HOURS, choseQuietHours } from '../../../src/lib/push/push-prefs';
+import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, OPT_IN_PUSH_TYPES, LEGACY_PREF_COLUMN, OPS_PREF_KEY_RE, DEFAULT_QUIET_HOURS, choseQuietHours } from '../../../src/lib/push/push-prefs';
 
 let _supabase = null;
 function getSupabase() {
@@ -192,6 +193,10 @@ export default async function handler(req, res) {
             return res.status(500).json({ error: 'Could not save that preference' });
         }
         mergedPrefs = merged;
+        if (enabled && OPT_IN_PUSH_TYPES.has(k)) {
+            mergedPrefs = await storeOptIn(supabase, user.id, k, merged || {});
+            if (!mergedPrefs) return res.status(500).json({ error: 'Could not save that preference' });
+        }
         if (enabled && LEGACY_PREF_COLUMN[k]) {
             legacyUnblockCols.add(LEGACY_PREF_COLUMN[k]);
             if (k === 'daily_challenge') legacyUnblockCols.add('daily_challenges');
@@ -253,6 +258,30 @@ export default async function handler(req, res) {
 // set_notification_snooze / set_notification_phone_pref with the player's JWT.
 function isSwitchableKey(key) {
     return PUSH_TYPE_KEYS.has(key) || OPS_PREF_KEY_RE.test(key);
+}
+
+/**
+ * set_push_type_pref turns a type on by deleting its key, which for an opt-in type means off. This
+ * stores `true`, only over the value it read, so a switch tapped at the same moment is never lost.
+ */
+async function storeOptIn(supabase, userId, key, merged) {
+    let current = merged;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const { data, error } = await supabase
+            .from('notification_preferences')
+            .update({ push_type_prefs: { ...current, [key]: true }, updated_at: new Date().toISOString() })
+            .eq('user_id', userId)
+            .eq('push_type_prefs', JSON.stringify(current))
+            .select('push_type_prefs')
+            .maybeSingle();
+        if (error) { console.warn('[push-types] opt-in failed:', error.message); return null; }
+        if (data) return data.push_type_prefs;
+        const { data: row, error: readErr } = await supabase
+            .from('notification_preferences').select('push_type_prefs').eq('user_id', userId).maybeSingle();
+        if (readErr || !row) { console.warn('[push-types] opt-in re-read failed:', readErr?.message || 'no row'); return null; }
+        current = row.push_type_prefs || {};
+    }
+    return null;
 }
 
 function safeParse(s) {

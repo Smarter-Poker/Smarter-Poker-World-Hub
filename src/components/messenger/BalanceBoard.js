@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BALANCE_BOARD_POLL_MS, INVOICE_TONES, balanceDirectionDisplay, balanceLastPaymentLine, balanceNetAmount, balanceOpenLabel,
     balanceOverdueLabel, balanceUpdatedLabel, balanceWeekLines, invoiceWeekLabel, formatInvoiceAmount, formatInvoiceChips } from '../../lib/invoiceDisplay.mjs';
+import { metalCard, metalWell } from '../../lib/invoiceSkin.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
 
 function Total({ label, value, tone, theme: C }) {
-    return <div style={{ flex: '1 1 0', minWidth: 0, padding: '10px 8px', border: `1px solid ${C.border}`, borderRadius: 10, background: C.card }}>
+    return <div style={{ flex: '1 1 0', minWidth: 0, padding: '10px 10px', ...metalWell(C), borderRadius: 11 }}>
         <div style={{ fontSize: 11, color: C.textSec, lineHeight: 1.3 }}>{label}</div>
         <div style={{ fontSize: 17, fontWeight: 800, color: tone, marginTop: 3, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{formatInvoiceAmount(value)}</div>
     </div>;
@@ -39,7 +40,7 @@ function ClubRow({ club, theme: C, onSelect }) {
         </div>
         {selectable && <div style={{ fontSize: 12, color: C.blue, marginTop: 4 }}>View Invoices</div>}
     </>;
-    return <li data-balance-club={club.club_id || 'unassigned'} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}` }}>
+    return <li data-balance-club={club.club_id || 'unassigned'} style={{ ...metalCard(C), listStyle: 'none', borderRadius: 12, padding: '2px 12px', marginTop: 10 }}>
         {selectable
             ? <button type="button" data-balance-select={club.club_id} onClick={() => onSelect(club)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', color: C.text, padding: '10px 0', cursor: 'pointer', font: 'inherit' }}>{body}</button>
             : <div style={{ padding: '10px 0' }}>{body}</div>}
@@ -98,8 +99,8 @@ export default function BalanceBoard({ unionId, theme: C, active = true, refresh
         {loading && !data && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: C.textSec }}>Loading Balance Board...</p>}
         {data && <>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <Total label="Clubs Owe The Union" value={totals.owed_to_union} tone={INVOICE_TONES.paid} theme={C} />
-                <Total label="Union Owes Clubs" value={totals.union_owes} tone={INVOICE_TONES.danger} theme={C} />
+                <Total label="Clubs Owe The Union" value={totals.owed_to_union} tone={Number(totals.owed_to_union) > 0 ? INVOICE_TONES.paid : INVOICE_TONES.muted} theme={C} />
+                <Total label="Union Owes Clubs" value={totals.union_owes} tone={Number(totals.union_owes) > 0 ? INVOICE_TONES.danger : INVOICE_TONES.muted} theme={C} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{Number(totals.net) < 0 ? 'Union Owes Overall' : 'Net Owed To The Union'}</span>

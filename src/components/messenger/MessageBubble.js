@@ -669,7 +669,7 @@ export function ClubStatementCard({ meta, isOwn, theme: C = defaultTheme }) {
     const lines = meta?.lines || {};
     const outstanding = Number(meta?.outstanding || 0);
     const owes = outstanding < 0;
-    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : '#31A24C';
+    const accent = outstanding === 0 ? C.textSec : owes ? '#E41E3F' : C.blue;
     const label = outstanding === 0 ? 'Square for the week' : owes ? 'Amount due' : 'Owed to you';
 
     const period = [meta?.period_start, meta?.period_end]
@@ -1301,7 +1301,7 @@ export function MessageBubble({
                             return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} key="accounting-invoice" />;
                         }
-                        if (isVipOffer) return <VipOfferCard key="vip-offer" />;
+                        if (isVipOffer) return <VipOfferCard key="vip-offer" message={message} />;
                         // 48 hour nudge and 5 day flag for unpaid invoices.
                         const reminderMeta = invoiceReminderMessageMeta(message);
                         if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} key="invoice-reminder" />;

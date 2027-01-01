@@ -346,7 +346,7 @@ export default function PodHomeGames({
         </div>
       </LobbyPodControlPanel>
 
-      <ImportedHomeGames defaultState={hgState} />
+      <ImportedHomeGames defaultState={hgState} near={userLocation} startOpen />
       {hgHasSearched ? (
         <>
           {controls}

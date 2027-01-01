@@ -6,7 +6,7 @@
   --chrome: #dce9ef;
   --cyan: #00c8ff;
   --cyan-soft: rgba(0, 200, 255, 0.14);
-  --gold: #d7a928;
+  --gold: #ff8a93;
   color: #edf5f8;
   min-width: 0;
 }
@@ -78,7 +78,7 @@
   text-transform: uppercase;
 }
 .providerReady, .ready, .mapped { color: #74f1b2 !important; background: rgba(57,211,135,0.08); }
-.providerBlocked, .warning, .unmapped { color: #ffd76a !important; background: rgba(215,169,40,0.09); }
+.providerBlocked, .warning, .unmapped { color: #ff8a93 !important; background: rgba(255,138,147,0.09); }
 .archived { color: #a8b2bd !important; background: rgba(168,178,189,0.08); }
 
 .primaryButton,

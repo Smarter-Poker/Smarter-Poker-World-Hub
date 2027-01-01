@@ -59,7 +59,7 @@ test('automatic nearby tournament digests respect explicit consent, local starts
         is_suppressed boolean default false,is_sandbox boolean,canonical_venue_id int,venue_type text default 'casino',
         source text,data_quality text,latitude numeric,longitude numeric);
       create table venue_daily_tournaments(id uuid default gen_random_uuid(),venue_id int,tournament_name text,
-        buy_in int,game_type text,day_of_week text,event_date date,is_recurring boolean,start_time text,timezone text,
+        buy_in int,guaranteed int,game_type text,day_of_week text,event_date date,is_recurring boolean,start_time text,timezone text,
         is_active boolean default true,is_suppressed boolean,pnm_reader_static_servable boolean default true,
         data_quality text default 'scraped_verified',last_scraped timestamptz,scrape_timestamp timestamptz,flags jsonb);
       create table tournament_alert_preferences(user_id uuid primary key default gen_random_uuid(),
@@ -90,6 +90,7 @@ test('automatic nearby tournament digests respect explicit consent, local starts
     `);
     sql(readFileSync(migration,'utf8'));
     sql(readFileSync(join(root,'supabase/migrations/20261229053030_pnm_digest_delivery_options.sql'),'utf8'));
+    sql(readFileSync(join(root,'supabase/migrations/20270101200407_the_daily_message_leads_with_the_biggest_guarantee.sql'),'utf8'));
     assert.equal(sql("select digest_frequency || ':' || digest_paused::text from tournament_alert_preferences"),'earliest:false');
     assert.throws(()=>sql("update tournament_alert_preferences set digest_frequency='hourly'"),/pnm_valid_digest_delivery/);
     const tick = "select smarter_private.pnm_queue_tournament_digests(now()+interval '2 minutes')";
@@ -164,6 +165,16 @@ test('automatic nearby tournament digests respect explicit consent, local starts
     assert.equal(check('06 07:59'),'0');
     sql("update tournament_alert_preferences set digest_frequency='earliest'");
     assert.equal(check('06 07:59'),'1');
+    // Daily leads with the biggest guarantee; earliest still leads with the first start.
+    sql(`insert into venue_daily_tournaments(venue_id,tournament_name,buy_in,guaranteed,game_type,event_date,start_time,timezone,flags)
+      values (1,'Small Morning',75,null,'NLH','2099-02-01','13:00','UTC','[]'),(1,'Big Night',75,10000,'NLH','2099-02-01','19:00','UTC','[]')`);
+    const lead = (frequency) => {
+      sql(`delete from notifications; delete from pnm_follow_alert_deliveries; update tournament_alert_preferences set digest_frequency='${frequency}'`);
+      assert.equal(sql("select smarter_private.pnm_queue_tournament_digests('2099-02-01 09:00+00')"),'1');
+      return sql("select title || ' | ' || message from notifications");
+    };
+    assert.match(lead('daily'),/^Biggest Of 2 Nearby Tournaments .*Big Night · \$10,000 GTD$/);
+    assert.match(lead('earliest'),/^2 Nearby Tournaments .*Small Morning$/);
     sql("update tournament_alert_preferences set digest_paused=true,snoozed_until=null; update tournament_alert_preferences set enabled=false");
     assert.equal(sql('select not digest_paused and snoozed_until is null and center_lat is null from tournament_alert_preferences'),'t');
   } finally {

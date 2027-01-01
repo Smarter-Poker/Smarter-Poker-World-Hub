@@ -505,7 +505,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     }
     if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
       const cached = typeof readPnmOfflineCache === 'function'
-        ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })
+        ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true, allowExpired: Boolean(error) })
         : null;
       if (cached?.data) setOfflineTourFallback(cached);
     }

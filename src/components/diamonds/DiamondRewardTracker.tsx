@@ -102,8 +102,8 @@ const EGG_CATEGORY_COLORS: Record<string, string> = {
     timing_loyalty: '#00ff88',
     strategy_mastery: '#8a2be2',
     social_viral: '#ff6b9d',
-    discovery: '#ffa500',
-    legacy_milestones: '#FFD700',
+    discovery: '#5aa9ff',
+    legacy_milestones: '#f4f8ff',
 };
 
 function fmt(n: number): string {
@@ -201,7 +201,7 @@ function RarityBadge({ rarity }: { rarity: string }) {
         uncommon: { bg: 'rgba(0,255,136,0.2)', text: '#00ff88' },
         rare: { bg: 'rgba(138,43,226,0.2)', text: '#8a2be2' },
         epic: { bg: 'rgba(255,107,157,0.2)', text: '#ff6b9d' },
-        legendary: { bg: 'rgba(255,215,0,0.2)', text: '#FFD700' },
+        legendary: { bg: 'rgba(134,218,255,0.2)', text: '#86daff' },
     };
 
     const style = colors[rarity] || colors.common;
@@ -478,7 +478,7 @@ const styles: Record<string, React.CSSProperties> = {
         fontFamily: 'Rajdhani, sans-serif',
         fontSize: 36,
         fontWeight: 700,
-        color: '#FFD700',
+        color: '#86daff',
     },
     streakLabel: {
         fontSize: 12,
@@ -567,8 +567,8 @@ const styles: Record<string, React.CSSProperties> = {
     rulesSummary: {
         marginTop: 16,
         padding: 16,
-        background: 'rgba(255, 215, 0, 0.1)',
-        border: '1px solid rgba(255, 215, 0, 0.3)',
+        background: 'rgba(134, 218, 255, 0.1)',
+        border: '1px solid rgba(134, 218, 255, 0.3)',
         borderRadius: 10,
     },
     rule: {
@@ -649,7 +649,7 @@ const styles: Record<string, React.CSSProperties> = {
     totalEggs: {
         textAlign: 'center' as const,
         padding: 16,
-        background: 'rgba(255, 215, 0, 0.1)',
+        background: 'rgba(134, 218, 255, 0.1)',
         borderRadius: 10,
         fontSize: 14,
         color: 'rgba(255, 255, 255, 0.8)',

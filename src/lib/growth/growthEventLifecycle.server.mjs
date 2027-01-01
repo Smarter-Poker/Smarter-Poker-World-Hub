@@ -90,6 +90,7 @@ import {
   generateTableCode,
   harvestPublicCreatorYoutubeLeads,
   harvestPublicNewsOrganizerLeads,
+  runsAGame,
   inferOrganizerHarvestVertical,
   isAgilePlanningPokerNoise,
   isAutonomousScraperCapturedRow,
@@ -110,6 +111,7 @@ import {
   selectHourlyMetroQueryShard,
   serializeSocialLeadMeta,
   slugifyCharityEvent,
+  toDbGrowthRoleType,
   toDbGrowthVertical,
   toDbSocialPlatform,
   toDbSocialSourceKind,
@@ -503,6 +505,31 @@ async function isContactSuppressed(supabase, email, phoneE164) {
     /* continue to carrier opt-out check */
   }
   if (cleanPhone) {
+    try {
+      if (typeof supabase.rpc === 'function') {
+        const { data: rpcSup, error: rpcErr } = await Promise.resolve(
+          supabase.rpc('fn_sms_number_is_suppressed', { p_phone: cleanPhone })
+        );
+        if (!rpcErr && rpcSup === true) {
+          return true;
+        }
+      }
+    } catch {
+      /* fallback to table checks in lightweight unit mocks */
+    }
+    try {
+      const { data: subOptOut, error: subErr } = await supabase
+        .from('newsletter_subscribers')
+        .select('id')
+        .eq('email', `sms:${cleanPhone}`.toLowerCase())
+        .eq('is_active', false)
+        .limit(1);
+      if (!subErr && Array.isArray(subOptOut) && subOptOut.length > 0) {
+        return true;
+      }
+    } catch {
+      /* fail-soft in lightweight unit mocks */
+    }
     try {
       const { data: smsSup, error: smsErr } = await supabase
         .from('sms_delivery_receipts')
@@ -1933,6 +1960,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       seenKey.add(dedupKey);
 
       const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      if (vertical === 'home_games' && !runsAGame(rawText)) continue;
       const reviewPublishedAt = rev.date || null;
       const { whaleScore, leadTier } = scoreSocialLead({
         vertical,
@@ -2024,6 +2052,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     if (seenKey.has(dedupKey)) continue;
     seenKey.add(dedupKey);
 
+    // Most questions there are about rules and odds. Only a host's own is a lead.
+    if (!runsAGame(rawText)) continue;
     const vertical = inferHarvestVertical(rawText, 'home_games');
     const sePublishedAt = Number.isFinite(Number(item.creation_date))
       ? new Date(Number(item.creation_date) * 1000)
@@ -8262,6 +8292,14 @@ export async function runGrowthEventLifecycle(
     fetchImpl,
   }).catch(() => ({ ok: false, remindersSentCount: 0 }));
 
+  const postGalaSaveTheDateRecaps = coldNurturesPaused
+    ? { ok: true, skippedPaused: true, candidatesCount: 0, sentCount: 0 }
+    : await dispatchPostGalaSaveTheDateRecaps(supabase, {
+        dryRun,
+        referenceDate: refDate,
+        fetchImpl,
+      }).catch(() => ({ ok: false, candidatesCount: 0, sentCount: 0 }));
+
   const trialRetentionAutopilot = await runCommanderTrialRetentionAutopilot(supabase, {
     dryRun,
     referenceDate: refDate,
@@ -8348,6 +8386,8 @@ export async function runGrowthEventLifecycle(
     rollcallClaimed,
     rollcallEmailsSent,
     rollcallSmsSent,
+    postGalaSaveTheDateRecaps,
+    postGalaSaveTheDateSent: Number(postGalaSaveTheDateRecaps?.sentCount || 0),
     recapCandidates: eligibleRecaps.length,
     recapClaimed,
     recapEmailsSent,
@@ -14259,6 +14299,228 @@ async function maybeRunScheduledWatchdogCheck(
   };
 }
 
+export async function dispatchPostGalaSaveTheDateRecaps(
+  supabase,
+  {
+    dryRun = false,
+    referenceDate = new Date(),
+    fetchImpl = globalThis.fetch,
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, candidatesCount: 0, sentCount: 0 };
+  }
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const nowMs = refDate.getTime();
+  const nowIso = refDate.toISOString();
+
+  let charityHosts = [];
+  try {
+    let q = supabase
+      .from('growth_captured_leads')
+      .select(
+        'id, table_code, parent_table_code, vertical, role_type, email, phone_e164, sms_opt_in, online_opt_in, contact_key, display_name, organization_name, state, event_date, expected_players, triage_status, roster_quarantined_at, utm_source, tool_config, created_at, updated_at'
+      )
+      .eq('vertical', 'charities')
+      .is('parent_table_code', null);
+    if (typeof q.order === 'function') {
+      q = q.order('created_at', { ascending: false });
+    }
+    const res = await q.limit(100);
+    charityHosts = !res?.error && Array.isArray(res?.data) ? res.data : [];
+  } catch {
+    charityHosts = [];
+  }
+
+  const eligible = [];
+  for (const host of charityHosts) {
+    if (!host?.id || !host?.table_code) continue;
+    if (isScrapedColdLead(host)) continue;
+    if (isSyntheticGrowthRecord(host) || host?.tool_config?.isSyntheticProbe === true) continue;
+    if (host.triage_status === 'suppressed' || host?.tool_config?.triageStatus === 'suppressed') {
+      continue;
+    }
+    if (host.roster_quarantined_at) continue;
+    if (host.online_opt_in === false) continue;
+
+    const cleanEmail =
+      typeof host.email === 'string' && host.email.includes('@')
+        ? host.email.trim().toLowerCase()
+        : '';
+    if (!cleanEmail) continue;
+
+    const tc =
+      host.tool_config && typeof host.tool_config === 'object' && !Array.isArray(host.tool_config)
+        ? host.tool_config
+        : {};
+    if (tc.postGalaSaveTheDateSentAt) continue;
+
+    let completedReferenceMs = NaN;
+    const explicitCompletedIso = tc.eventCompletedAt || tc.galaCompletedAt || tc.completedAt || null;
+    if (explicitCompletedIso) {
+      completedReferenceMs = Date.parse(String(explicitCompletedIso));
+    } else {
+      const eventDateStr = String(host.event_date || tc.eventDate || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(eventDateStr)) {
+        // End of event day UTC (`YYYY-MM-DD` + 24h), requiring +18h elapsed after gala night
+        completedReferenceMs = Date.parse(`${eventDateStr}T00:00:00Z`) + 24 * 60 * 60 * 1000;
+      }
+    }
+
+    if (!Number.isFinite(completedReferenceMs)) continue;
+    const elapsedSinceCompletionMs = nowMs - completedReferenceMs;
+    if (
+      elapsedSinceCompletionMs < 18 * 60 * 60 * 1000 ||
+      elapsedSinceCompletionMs > 14 * 24 * 60 * 60 * 1000
+    ) {
+      continue;
+    }
+
+    eligible.push({ host, cleanEmail, tc });
+  }
+
+  if (dryRun) {
+    return {
+      ok: true,
+      dryRun: true,
+      candidatesCount: eligible.length,
+      sentCount: 0,
+    };
+  }
+
+  let sentCount = 0;
+  for (const { host, cleanEmail, tc } of eligible) {
+    if (isScrapedColdLead(host)) continue;
+    if (!inSendHours(host.state || null, refDate)) continue;
+    const cleanPhone =
+      typeof host.phone_e164 === 'string' && host.phone_e164.trim() ? host.phone_e164.trim() : null;
+    if (await isContactSuppressed(supabase, cleanEmail, cleanPhone)) continue;
+
+    const code = String(host.table_code || '').trim().toUpperCase();
+    let clockRow = null;
+    try {
+      const { data: cRows } = await supabase
+        .from('growth_live_clocks')
+        .select('table_code, event_title, total_entrants, sponsor_banners')
+        .eq('table_code', code)
+        .limit(1);
+      clockRow = Array.isArray(cRows) ? cRows[0] || null : cRows || null;
+    } catch {
+      clockRow = null;
+    }
+
+    const nextTc = {
+      ...tc,
+      postGalaSaveTheDateSentAt: nowIso,
+    };
+    const { data: claimedRows, error: claimErr } = await supabase
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', host.id)
+      .select('id');
+    if (claimErr || !Array.isArray(claimedRows) || claimedRows.length === 0) continue;
+
+    const hostFallbackKey = `email:${cleanEmail}`;
+    const resolvedKey =
+      (typeof host.contact_key === 'string' && host.contact_key.trim()) || hostFallbackKey;
+    const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey, hostFallbackKey);
+    const tableScanUrl = buildPublicUrl(`/table-scan/${encodeURIComponent(code)}`);
+    const saveTheDateUrl = buildPublicUrl(
+      `/start/charity-poker?rebook=${encodeURIComponent(code)}`
+    );
+    const orgLabel = sanitizeDashes(
+      String(host.organization_name || clockRow?.event_title || tc.eventTitle || 'Charity Poker Gala')
+        .trim()
+        .slice(0, 120)
+    );
+    const hostName = sanitizeDashes(
+      String(host.display_name || host.organization_name || 'Organizer').trim().slice(0, 80)
+    );
+    const sponsorList = Array.isArray(clockRow?.sponsor_banners) && clockRow.sponsor_banners.length > 0
+      ? clockRow.sponsor_banners
+      : Array.isArray(tc.sponsorBanners)
+        ? tc.sponsorBanners
+        : [];
+    const sponsorNames = sponsorList
+      .map((s) => String(s?.businessName || s?.name || '').trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    const sponsorSummaryLine =
+      sponsorNames.length > 0
+        ? `Showcased Table Sponsors (${sponsorNames.length}): ${sponsorNames.join(', ')}.`
+        : 'Lock In Your Presenting, Final Table, And Table Sponsors Early For Next Season.';
+
+    const subject = `${orgLabel} Recap & Annual Save-The-Date (${code}) - Smarter.Poker`;
+    const html = [
+      '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #0ea5e9;">',
+      '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">POST-GALA ORGANIZER RECAP &amp; SAVE-THE-DATE</div>',
+      `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(orgLabel)} (${escapeHtml(code)})</h1>`,
+      `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 16px;">Hi ${escapeHtml(hostName)}, thank you for running your charity poker fundraiser on Smarter.Poker. ${escapeHtml(sponsorSummaryLine)}</p>`,
+      '<div style="margin:0 0 18px;">',
+      `<a href="${escapeHtml(saveTheDateUrl)}" style="display:inline-block;padding:12px 18px;margin:0 10px 10px 0;background:#0ea5e9;color:#04101d;font-weight:900;font-size:14px;text-decoration:none;">Clone Settings &amp; Save Next Year&#39;s Gala Date</a>`,
+      `<a href="${escapeHtml(tableScanUrl)}" style="display:inline-block;padding:12px 18px;margin:0 0 10px 0;background:#081526;border:1px solid #38bdf8;color:#38bdf8;font-weight:800;font-size:14px;text-decoration:none;">Open Donor Seat &amp; Event Pass</a>`,
+      '</div>',
+      '<div style="background:#081526;border:1px solid #1e3a5f;padding:16px;margin-bottom:18px;">',
+      `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Annual Save-The-Date Gala Setup:</strong><br><a href="${escapeHtml(saveTheDateUrl)}" style="color:#38bdf8;">${escapeHtml(saveTheDateUrl)}</a></p>`,
+      `<p style="margin:0;font-size:14px;"><strong>2. Donor Check-In &amp; Table Pass:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#38bdf8;">${escapeHtml(tableScanUrl)}</a></p>`,
+      '</div>',
+      '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+      `You are receiving this post-gala organizer recap because you created charity event ${escapeHtml(code)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      '</p>',
+      '</div>',
+    ].join('');
+
+    const text = [
+      'SMARTER.POKER POST-GALA ORGANIZER RECAP & ANNUAL SAVE-THE-DATE',
+      `${orgLabel} (Table ${code})`,
+      '',
+      `Hi ${hostName}, thank you for hosting your charity poker fundraiser on Smarter.Poker.`,
+      sponsorSummaryLine,
+      '',
+      `- Clone Settings & Save Next Year's Gala Date: ${saveTheDateUrl}`,
+      `- Donor Check-In & Table Pass: ${tableScanUrl}`,
+      '',
+      `One-Click Unsubscribe: ${unsubscribeUrl}`,
+      FOOTER_POSTAL_LINE,
+    ].join('\n');
+
+    const cycleKey = String(host.event_date || tc.eventDate || nowIso.slice(0, 10));
+    const mailRes = await sendTransactionalEmail({
+      to: cleanEmail,
+      subject,
+      html,
+      text,
+      idempotencyKey: `growth-post-gala-save-date-${host.id}-${cycleKey}`,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      fetchImpl,
+    });
+
+    if (mailRes && mailRes.ok) {
+      sentCount += 1;
+    } else {
+      const rollbackTc = { ...tc };
+      delete rollbackTc.postGalaSaveTheDateSentAt;
+      await Promise.resolve(
+        supabase
+          .from('growth_captured_leads')
+          .update({ tool_config: rollbackTc, updated_at: nowIso })
+          .eq('id', host.id)
+          .select('id')
+      ).catch(() => null);
+    }
+  }
+
+  return {
+    ok: true,
+    dryRun: false,
+    candidatesCount: eligible.length,
+    sentCount,
+  };
+}
+
 export function resolveBookedSetupCallTargetMs(bookedAtIso, slotKeyOrText) {
   const bookedMs = Date.parse(String(bookedAtIso || ''));
   if (!Number.isFinite(bookedMs)) return null;
@@ -14266,30 +14528,62 @@ export function resolveBookedSetupCallTargetMs(bookedAtIso, slotKeyOrText) {
   const rawSlot = String(slotKeyOrText || '').trim().toLowerCase();
   if (!rawSlot) return null;
 
-  const ctDayOffsetAndHour = (() => {
-    if (rawSlot.includes('tomorrow') && rawSlot.includes('morning')) return { addDays: 1, hour: 10 };
-    if (rawSlot.includes('tomorrow') && (rawSlot.includes('afternoon') || rawSlot.includes('2:00') || rawSlot.includes('2 pm'))) {
-      return { addDays: 1, hour: 14 };
+  const ctTarget = (() => {
+    const explicitClockMatch = /\b(\d{1,2})(?::(\d{2}))\s*(am|pm)\b/i.exec(rawSlot) ||
+      /\b(\d{1,2})\s*(am|pm)\b/i.exec(rawSlot);
+    if (explicitClockMatch) {
+      const hasMinutes = explicitClockMatch.length === 4;
+      let hour = Number(explicitClockMatch[1]);
+      const minute = hasMinutes ? Number(explicitClockMatch[2]) : 0;
+      const meridiem = String(explicitClockMatch[hasMinutes ? 3 : 2] || '').toLowerCase();
+      if (hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59) {
+        if (meridiem === 'pm' && hour < 12) hour += 12;
+        if (meridiem === 'am' && hour === 12) hour = 0;
+        const addDays = rawSlot.includes('tomorrow') ? 1 : 0;
+        return { addDays, hour, minute };
+      }
     }
-    if (rawSlot.includes('tomorrow')) return { addDays: 1, hour: 10 };
-    if (rawSlot.includes('today') && rawSlot.includes('morning')) return { addDays: 0, hour: 10 };
-    if (rawSlot.includes('today') || rawSlot === 'today_afternoon') return { addDays: 0, hour: 14 };
-    if (rawSlot.includes('evening') || rawSlot === 'this_week_evening') return { addDays: 0, hour: 17 };
+    if (rawSlot.includes('tomorrow') && rawSlot.includes('morning')) {
+      return { addDays: 1, hour: 10, minute: 0 };
+    }
+    if (rawSlot.includes('tomorrow') && rawSlot.includes('afternoon')) {
+      return { addDays: 1, hour: 14, minute: 0 };
+    }
+    if (rawSlot.includes('tomorrow') && rawSlot.includes('evening')) {
+      return { addDays: 1, hour: 17, minute: 0 };
+    }
+    if (rawSlot.includes('tomorrow')) return { addDays: 1, hour: 10, minute: 0 };
+    if (rawSlot.includes('today') && rawSlot.includes('morning')) {
+      return { addDays: 0, hour: 10, minute: 0 };
+    }
+    if (rawSlot.includes('today') && rawSlot.includes('evening')) {
+      return { addDays: 0, hour: 17, minute: 0 };
+    }
+    if (rawSlot.includes('today') || rawSlot === 'today_afternoon') {
+      return { addDays: 0, hour: 14, minute: 0 };
+    }
+    if (rawSlot.includes('evening') || rawSlot === 'this_week_evening') {
+      return { addDays: 0, hour: 17, minute: 0 };
+    }
     return null;
   })();
 
-  if (!ctDayOffsetAndHour) return null;
-  const targetIsoDate = addCalendarDaysIso(bookedCt.isoDate, ctDayOffsetAndHour.addDays);
-  // Probe UTC timestamp corresponding to targetIsoDate at ctDayOffsetAndHour.hour America/Chicago
-  const approxUtcMs = Date.parse(
-    `${targetIsoDate}T${String(ctDayOffsetAndHour.hour).padStart(2, '0')}:00:00Z`
-  );
+  if (!ctTarget) return null;
+  const targetIsoDate = addCalendarDaysIso(bookedCt.isoDate, ctTarget.addDays);
+  const hh = String(ctTarget.hour).padStart(2, '0');
+  const mm = String(ctTarget.minute || 0).padStart(2, '0');
+  // Probe UTC timestamp corresponding to targetIsoDate at ctTarget.hour:ctTarget.minute America/Chicago
+  const approxUtcMs = Date.parse(`${targetIsoDate}T${hh}:${mm}:00Z`);
   if (!Number.isFinite(approxUtcMs)) return null;
   // Adjust for Chicago UTC offset (-5 CDT or -6 CST)
   for (const offsetHours of [5, 6]) {
     const candidateMs = approxUtcMs + offsetHours * 3600000;
     const candidateCt = getChicagoCalendarParts(new Date(candidateMs));
-    if (candidateCt.isoDate === targetIsoDate && candidateCt.hour === ctDayOffsetAndHour.hour) {
+    if (
+      candidateCt.isoDate === targetIsoDate &&
+      candidateCt.hour === ctTarget.hour &&
+      candidateCt.minute === (ctTarget.minute || 0)
+    ) {
       return candidateMs;
     }
   }
@@ -14778,8 +15072,40 @@ export async function runGrowthPipelineWatchdog(
         detail: `jaqk-demo-heartbeat stale (${(ageMs / 3_600_000).toFixed(1)}h > 2h)`,
       });
       if (!dryRun) {
+        const healStartedMs = Date.now();
         const healRes = await runClubJaqk24x7FloorHeartbeatFromHub(supabase).catch(() => null);
         jaqkSelfHealed = Boolean(healRes?.ok);
+        if (jaqkSelfHealed) {
+          try {
+            const q = supabase.from('cron_health_log');
+            if (q && typeof q.upsert === 'function') {
+              const healIso = new Date().toISOString();
+              const healDurationMs = Math.max(0, Date.now() - healStartedMs);
+              const ups = q.upsert(
+                {
+                  cron_name: 'jaqk-demo-heartbeat',
+                  last_run_at: healIso,
+                  last_status: 'success',
+                  last_duration_ms: healDurationMs,
+                  error_message: null,
+                  metadata: {
+                    mode: 'watchdog_self_heal',
+                    recordedAt: healIso,
+                    durationMs: healDurationMs,
+                    selfHealedBy: 'growth-pipeline-watchdog',
+                    venueId: healRes?.venueId || 1996,
+                    runningCashGames: Number(healRes?.runningCashGames || 0),
+                  },
+                },
+                { onConflict: 'cron_name' }
+              );
+              const op = ups && typeof ups.select === 'function' ? ups.select('cron_name') : ups;
+              await Promise.resolve(op).catch(() => null);
+            }
+          } catch {
+            /* fail-open cron_health_log update */
+          }
+        }
       }
     }
   }
@@ -15536,18 +15862,88 @@ export async function verifyPlayerToHostClockBounty(
   const cleanTableCode = tableCode ? String(tableCode).trim().toUpperCase() : null;
   const cleanLeadId = leadId ? String(leadId).trim() : null;
   const cleanReferrer = referringUserId ? String(referringUserId).trim() : null;
+  const BOUNTY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  const lookupProfileByIdOrHandle = async (identifier) => {
+    const cleanId = String(identifier || '').trim();
+    if (!cleanId) return null;
+    try {
+      if (BOUNTY_UUID_RE.test(cleanId)) {
+        const { data: byId } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, alias, email, phone')
+          .eq('id', cleanId)
+          .maybeSingle();
+        if (byId?.id) return byId;
+      }
+      const lowerId = cleanId.toLowerCase();
+      for (const col of ['username', 'display_name', 'alias']) {
+        try {
+          const q = supabase
+            .from('profiles')
+            .select('id, username, display_name, alias, email, phone');
+          const res =
+            typeof q.ilike === 'function'
+              ? await q.ilike(col, cleanId.replace(/[%_\\]/g, '\\$&')).limit(5)
+              : await q.eq(col, cleanId).limit(5);
+          const hit = (Array.isArray(res?.data) ? res.data : []).find(
+            (r) => r?.[col] && String(r[col]).trim().toLowerCase() === lowerId
+          );
+          if (hit?.id) return hit;
+        } catch {
+          /* continue to next column */
+        }
+      }
+      // Fallback bounded scan for in-memory test mocks where `.eq` is case-sensitive and `.ilike` is absent
+      const { data: fallbackRows } = await supabase
+        .from('profiles')
+        .select('id, username, display_name, alias, email, phone')
+        .limit(200);
+      const found = (Array.isArray(fallbackRows) ? fallbackRows : []).find((r) => {
+        if (!r) return false;
+        return [r.id, r.username, r.display_name, r.alias]
+          .filter(Boolean)
+          .some((v) => String(v).trim().toLowerCase() === lowerId);
+      });
+      return found || null;
+    } catch {
+      return null;
+    }
+  };
+
+  let callerProfile = null;
+  const callerAliasSet = new Set();
+  if (cleanReferrer) {
+    callerAliasSet.add(cleanReferrer.toLowerCase());
+    callerProfile = await lookupProfileByIdOrHandle(cleanReferrer);
+    if (callerProfile) {
+      for (const val of [
+        callerProfile.id,
+        callerProfile.username,
+        callerProfile.display_name,
+        callerProfile.alias,
+      ]) {
+        if (val && String(val).trim()) {
+          callerAliasSet.add(String(val).trim().toLowerCase());
+        }
+      }
+    }
+  }
 
   let candidateHosts = [];
   try {
     let q = supabase
       .from('growth_captured_leads')
       .select(
-        'id, table_code, vertical, role_type, email, phone_e164, contact_key, converted_user_id, source_ref_code, tool_config'
+        'id, table_code, vertical, role_type, email, phone_e164, contact_key, converted_user_id, source_ref_code, tool_config, created_at'
       )
       .is('parent_table_code', null);
     if (cleanLeadId) q = q.eq('id', cleanLeadId);
     else if (cleanTableCode) q = q.eq('table_code', cleanTableCode);
-    const res = await q.limit(50);
+    if (typeof q.order === 'function') {
+      q = q.order('created_at', { ascending: false });
+    }
+    const res = await q.limit(500);
     candidateHosts = !res?.error && Array.isArray(res?.data) ? res.data : [];
   } catch {
     candidateHosts = [];
@@ -15563,6 +15959,8 @@ export async function verifyPlayerToHostClockBounty(
       tc.ref_player ||
       tc.referringPlayerId ||
       tc.refPlayerUserId ||
+      tc.ref_handle ||
+      tc.refHandle ||
       (typeof row?.source_ref_code === 'string' && row.source_ref_code.startsWith('ref_player:')
         ? row.source_ref_code.slice('ref_player:'.length)
         : null);
@@ -15572,7 +15970,16 @@ export async function verifyPlayerToHostClockBounty(
   let matchingHosts = candidateHosts.filter((row) => {
     const rowRef = extractRefPlayerFromHost(row);
     if (!rowRef) return false;
-    if (cleanReferrer && rowRef !== cleanReferrer) return false;
+    if (cleanReferrer) {
+      const tc =
+        row?.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+          ? row.tool_config
+          : {};
+      const rowHandles = [rowRef, tc.ref_handle, tc.refHandle]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toLowerCase());
+      if (!rowHandles.some((h) => callerAliasSet.has(h))) return false;
+    }
     return Boolean(row?.table_code);
   });
 
@@ -15587,7 +15994,7 @@ export async function verifyPlayerToHostClockBounty(
 
   const results = [];
   for (const hostRow of matchingHosts) {
-    const refPlayerId = extractRefPlayerFromHost(hostRow);
+    const refPlayerRaw = extractRefPlayerFromHost(hostRow);
     const tc =
       hostRow.tool_config &&
       typeof hostRow.tool_config === 'object' &&
@@ -15595,8 +16002,31 @@ export async function verifyPlayerToHostClockBounty(
         ? hostRow.tool_config
         : {};
 
+    const refProf =
+      callerProfile ||
+      (await lookupProfileByIdOrHandle(refPlayerRaw)) ||
+      (tc.ref_handle || tc.refHandle
+        ? await lookupProfileByIdOrHandle(tc.ref_handle || tc.refHandle)
+        : null);
+    const resolvedUserId = String(refProf?.id || refPlayerRaw || '').trim();
+    const refIdentityLowerSet = new Set(
+      [
+        resolvedUserId,
+        refPlayerRaw,
+        refProf?.id,
+        refProf?.username,
+        refProf?.display_name,
+        refProf?.alias,
+      ]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toLowerCase())
+    );
+
     // Self-referral guard: host !== referring player
-    if (hostRow.converted_user_id && String(hostRow.converted_user_id) === refPlayerId) {
+    if (
+      hostRow.converted_user_id &&
+      refIdentityLowerSet.has(String(hostRow.converted_user_id).trim().toLowerCase())
+    ) {
       results.push({
         hostLeadId: hostRow.id,
         tableCode: hostRow.table_code,
@@ -15606,21 +16036,8 @@ export async function verifyPlayerToHostClockBounty(
       continue;
     }
 
-    let refProfileEmail = '';
-    let refProfilePhone = '';
-    try {
-      const { data: refProf } = await supabase
-        .from('profiles')
-        .select('id, email, phone')
-        .eq('id', refPlayerId)
-        .maybeSingle();
-      if (refProf) {
-        refProfileEmail = String(refProf.email || '').trim().toLowerCase();
-        refProfilePhone = normalizePhoneE164(refProf.phone || '') || '';
-      }
-    } catch {
-      /* optional profile cross-check */
-    }
+    const refProfileEmail = refProf?.email ? String(refProf.email).trim().toLowerCase() : '';
+    const refProfilePhone = refProf?.phone ? normalizePhoneE164(refProf.phone) || '' : '';
 
     const hostEmail = String(hostRow.email || '').trim().toLowerCase();
     const hostPhone = normalizePhoneE164(hostRow.phone_e164 || '') || '';
@@ -15675,7 +16092,12 @@ export async function verifyPlayerToHostClockBounty(
       if (!p || typeof p !== 'object') continue;
       if (p.seat_status === 'declined' || p.triage_status === 'suppressed') continue;
       if (p.tool_config?.isSyntheticProbe === true) continue;
-      if (p.converted_user_id && String(p.converted_user_id) === refPlayerId) continue;
+      if (
+        p.converted_user_id &&
+        refIdentityLowerSet.has(String(p.converted_user_id).trim().toLowerCase())
+      ) {
+        continue;
+      }
       if (
         hostRow.converted_user_id &&
         p.converted_user_id &&
@@ -15713,11 +16135,69 @@ export async function verifyPlayerToHostClockBounty(
       continue;
     }
 
+    const ensureBountyRewardReceiptRow = async (verifiedStampIso) => {
+      const rewardContactKey = `host_bounty_reward:${resolvedUserId}:${hostRow.table_code}`;
+      try {
+        const { data: existingRewardRows } = await Promise.resolve(
+          supabase
+            .from('growth_captured_leads')
+            .select('id, table_code')
+            .eq('vertical', 'online_players')
+            .eq('contact_key', rewardContactKey)
+            .limit(1)
+        ).catch(() => ({ data: [] }));
+        const existingReward = Array.isArray(existingRewardRows)
+          ? existingRewardRows[0] || null
+          : existingRewardRows || null;
+        const rewardTokenHash = createHash('sha256')
+          .update(`bounty_receipt:${rewardContactKey}`)
+          .digest('hex');
+        const rewardTableCode =
+          existingReward?.table_code || generateTableCode('online_players');
+        await Promise.resolve(
+          supabase
+            .from('growth_captured_leads')
+            .upsert(
+              {
+                capture_token_hash: rewardTokenHash,
+                table_code: rewardTableCode,
+                vertical: 'online_players',
+                role_type: toDbGrowthRoleType('online_player', 'online_players'),
+                contact_key: rewardContactKey,
+                ...(BOUNTY_UUID_RE.test(resolvedUserId)
+                  ? { converted_user_id: resolvedUserId }
+                  : {}),
+                source_ref_code: `ref_player:${String(refPlayerRaw || resolvedUserId).slice(0, 48)}`,
+                step_completed: 2,
+                triage_status: 'converted',
+                tool_config: {
+                  bountyCredited: true,
+                  tableCode: hostRow.table_code,
+                  hostLeadId: hostRow.id,
+                  referringUserId: resolvedUserId,
+                  refPlayerRaw,
+                  distinctCheckIns: distinctPlayers.size,
+                  verifiedAt: verifiedStampIso,
+                },
+                updated_at: nowIso,
+              },
+              { onConflict: 'vertical,contact_key' }
+            )
+            .select('id')
+        ).catch(() => null);
+      } catch {
+        /* non-fatal bounty receipt upsert */
+      }
+      return rewardContactKey;
+    };
+
     if (tc.playerHostBountyVerifiedAt) {
+      const rewardContactKey = await ensureBountyRewardReceiptRow(tc.playerHostBountyVerifiedAt);
       results.push({
         hostLeadId: hostRow.id,
         tableCode: hostRow.table_code,
-        referringUserId: refPlayerId,
+        referringUserId: resolvedUserId,
+        rewardContactKey,
         qualified: true,
         alreadyVerified: true,
         playerHostBountyVerifiedAt: tc.playerHostBountyVerifiedAt,
@@ -15729,7 +16209,7 @@ export async function verifyPlayerToHostClockBounty(
     const nextTc = {
       ...tc,
       playerHostBountyVerifiedAt: nowIso,
-      playerHostBountyReferrerId: refPlayerId,
+      playerHostBountyReferrerId: resolvedUserId,
       playerHostBountyDistinctPlayers: distinctPlayers.size,
     };
 
@@ -15741,10 +16221,13 @@ export async function verifyPlayerToHostClockBounty(
         .select('id')
     ).catch(() => null);
 
+    const rewardContactKey = await ensureBountyRewardReceiptRow(nowIso);
+
     results.push({
       hostLeadId: hostRow.id,
       tableCode: hostRow.table_code,
-      referringUserId: refPlayerId,
+      referringUserId: resolvedUserId,
+      rewardContactKey,
       qualified: true,
       alreadyVerified: false,
       playerHostBountyVerifiedAt: nowIso,

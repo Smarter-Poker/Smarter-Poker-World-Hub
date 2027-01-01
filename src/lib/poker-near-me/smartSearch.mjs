@@ -174,6 +174,8 @@ export function parseSmartDiscoveryQuery(rawQuery) {
     sortBy = 'guaranteed_desc';
   } else if (/\b(?:cheapest|lowest)\s+(?:buy[-\s]?in|tournament|entry)\b/i.test(lower)) {
     sortBy = 'buyin_asc';
+  } else if (/\bworth (?:the|a) (?:drive|trip)\b/i.test(lower)) {
+    sortBy = 'worth_the_drive';
   }
 
   let dayIntent = null;

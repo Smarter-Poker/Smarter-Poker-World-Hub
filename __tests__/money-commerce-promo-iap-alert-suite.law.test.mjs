@@ -1308,9 +1308,20 @@ test('estate-wide PL/pgSQL subtransaction concurrency & lock-order law across ha
     /\b(?:chip_ledger|diamond_transactions|diamond_purchases|diamond_purchase_lots|vip_subscriptions|vip_signup_promo_awards|vip_renewal_promo_awards|fn_promo_disburse|fn_ca_mint|award_diamonds_v2|add_diamonds_to_balance|financial_alerts)\b/i;
   const fnRe =
     /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+((?:public|smarter_private)\.[a-z0-9_]+)\s*\([^)]*\)[\s\S]*?AS\s+(\$[a-zA-Z0-9_]*\$)([\s\S]*?)\2/gi;
+  // An installed file can never be edited, so the body in force is judged: the
+  // last file that defines each signature. An older body is excused only by a
+  // later one that passes this same check.
+  const inForce = new Map();
   for (const file of postCutoffFiles) {
     const cleanSql = stripRollbackComment(readFileSync(join(MIGRATIONS_DIR, file), 'utf8')).replace(/--[^\n]*/g, '');
     for (const m of cleanSql.matchAll(fnRe)) {
+      const signature = m[0].slice(m[0].search(/FUNCTION/i), m[0].indexOf(')') + 1).replace(/\s+/g, ' ').toLowerCase();
+      inForce.set(signature, { file, definitions: [m] });
+    }
+  }
+  assert.ok(inForce.size >= 2, 'Expected money functions to judge');
+  for (const { file, definitions } of inForce.values()) {
+    for (const m of definitions) {
       const fnFullName = m[1];
       const fnBody = m[3];
       if (!moneyLedgerRegex.test(fnBody) || !/\bEXCEPTION\b[\s\S]*?\bWHEN\s+OTHERS\s+THEN\b/i.test(fnBody)) continue;

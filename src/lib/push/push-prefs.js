@@ -65,13 +65,17 @@ export const PUSH_TYPES = [
 
     // -- Poker and Clubs ------------------------------------------------------
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
+    // Club Arena's Member Attention Alerts (2027-01-01): a club owner switched
+    // them on in Club Settings, and a member is stuck or is at the Cashier with
+    // an empty wallet. Its own key, so muting it never mutes the club's news.
+    { key: 'member_attention', group: 'Poker and Clubs', label: 'Member Attention Alerts', desc: 'A member of a club you own is stuck, or is at the cashier with an empty wallet' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
     { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for is about to begin' },
     // Its own switch (2026-12-31): a player can keep the reminders for events
     // they are in and silence the ones for events they only starred, or the
     // reverse. Removing the star stops it for that event alone.
-    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite starts in 3 minutes' },
+    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite is about to start' },
     // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
     // 30-minute call, sent only to players who have not entered tonight. Its own
     // default-on toggle so muting invites never mutes the start reminders of an

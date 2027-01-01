@@ -95,3 +95,12 @@ arenas keep freed native memory. One pair, target 2d5e7a79, warm from 861f7ddb:
 | two arenas (run 51846475306) | 5,689 MB | 4,922 MB | 355.9 s |
 
 Pinned by `__tests__/the-build-compiles-in-a-worker.law.test.mjs`.
+
+## 2027-01-01: the file trace beside the static workers
+
+After the browser compiler stopped loading a restored cache, the peak moved to static generation (5,635 MB). Next's file
+trace ran in the main process (3,143 MB, about 740 MB of it live) while three static workers were alive (2,118 MB). The
+trace now starts after the workers exit: 4,315 MB, no slower. Measurements and the output comparison:
+`docs/changelog/2027-01-01-the-file-trace-waits-for-the-static-workers.md`.
+
+Pinned by `__tests__/the-build-compiles-in-a-worker.law.test.mjs`.

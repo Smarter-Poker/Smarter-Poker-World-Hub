@@ -6,6 +6,7 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import TaskSheet, { ThumbKeys } from './TaskSheet';
+import ProblemSheet from './ProblemSheet';
 import TaskFrame from './TaskFrame';
 import useTaskLaunch, { readToken } from './useTaskLaunch';
 import { CompletedTasks, HoldScreen, InProgressTasks } from './TaskProgress';
@@ -47,6 +48,7 @@ const TO_SEND_KEY = 'smarter-earn-feed-favorites-to-send';
 
 export default function UnifiedEarnFeed() {
   const [reloadKey, setReloadKey] = useState(0);
+  const [alertsUnsaved, setAlertsUnsaved] = useState(false);
   const [state, setState] = useState({ status: 'loading', error: '', feed: null });
   // Until the player presses one, the first key is lit.
   const [pressedKey, setPressedKey] = useState('');
@@ -65,7 +67,7 @@ export default function UnifiedEarnFeed() {
   const [claimingId, setClaimingId] = useState('');
   const [claimedIds, setClaimedIds] = useState([]);
   const [claimMessage, setClaimMessage] = useState('');
-  const [problemNotice, setProblemNotice] = useState('');
+  const [problemOffer, setProblemOffer] = useState(null);
   const [spendNotice, setSpendNotice] = useState('');
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingNotice, setRatingNotice] = useState('');
@@ -485,9 +487,14 @@ export default function UnifiedEarnFeed() {
     }
   }
 
-  async function handleOfferProblem(offer) {
-    if (!offer) return;
-    setProblemNotice('');
+  /** The report is asked for on its own sheet, which also gives the answer. */
+  function askOfferProblem(offer) {
+    launch.reset();
+    setSelected(null);
+    setProblemOffer(offer);
+  }
+
+  async function sendOfferProblem({ reason, note }) {
     try {
       const token = await readToken();
       if (!token) throw new Error('Sign In Required To Report A Problem.');
@@ -495,17 +502,18 @@ export default function UnifiedEarnFeed() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          provider: offer.provider,
-          offerId: rawOfferIdOf(offer),
-          clickTime: new Date().toISOString(),
+          provider: problemOffer.provider, offerId: rawOfferIdOf(problemOffer), reason, note,
         }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body?.error || 'Could Not Open A Support Ticket.');
-      const ticket = body?.ticket ? ` Ticket ${body.ticket}.` : '';
-      setProblemNotice(`Your Report For ${offer.title} Is Open.${ticket}`);
+      if (!response.ok || body?.ok !== true) throw new Error(body?.error || 'Could Not Open A Support Ticket.');
+      const ticket = body.ticket ? ` Your Ticket Is ${body.ticket}.` : '';
+      const words = !body.duplicate ? 'We Have Your Report.'
+        : body.added === false ? 'You Already Have A Report Open, And It Is Full. Our Team Will Read It.'
+          : 'Added To The Report You Already Have Open.';
+      return { ok: true, words: `${words}${ticket}` };
     } catch (err) {
-      setProblemNotice(err?.message || 'Could Not Open A Support Ticket.');
+      return { ok: false, words: err?.message || 'Could Not Open A Support Ticket.' };
     }
   }
 
@@ -679,7 +687,7 @@ export default function UnifiedEarnFeed() {
       started={combinedStartedIds.includes(offer.id)}
       onOpen={openSheet}
       onToggleFavorite={toggleFavorite}
-      onProblem={handleOfferProblem}
+      onProblem={askOfferProblem}
     />
   );
 
@@ -826,17 +834,19 @@ export default function UnifiedEarnFeed() {
           onClick={async () => {
             const token = await readToken();
             if (!token) return;
-            await fetch('/api/notifications/push-types', {
-              method: 'POST',
+            const saved = await fetch('/api/notifications/push-types', {
+              method: 'PATCH',
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
               body: JSON.stringify({ key: 'micro_task_big_offer', enabled: feed.bigOfferOptIn !== true }),
-            });
-            setReloadKey((value) => value + 1);
+            }).then((res) => res.ok, () => false);
+            setAlertsUnsaved(!saved);
+            if (saved) setReloadKey((value) => value + 1);
           }}
         >
           {feed.bigOfferOptIn ? 'High Pay Alerts On' : 'Turn On High Pay Alerts'}
         </button>
       </p>
+      {alertsUnsaved ? <p className={styles.muted} role="alert">That Setting Was Not Saved. Please Try Again.</p> : null}
 
       {feed.historyUnread ? (
         <div className={styles.notice} role="status">
@@ -953,8 +963,6 @@ export default function UnifiedEarnFeed() {
             </section>
           ) : null}
 
-          {problemNotice ? <p className={styles.notice} role="status">{problemNotice}</p> : null}
-
           {picks.length > 0 ? (
             <section className={styles.list} aria-label={feed.because.title}>
               <h3 className={styles.subhead}>{feed.because.title}</h3>
@@ -1029,12 +1037,16 @@ export default function UnifiedEarnFeed() {
           ratingNotice={ratingNotice}
           onClaim={handleMissingClaim}
           onRate={(star) => handleRateOffer(selected, star)}
-          onProblem={handleOfferProblem}
+          onProblem={askOfferProblem}
           onClose={() => {
             launch.reset();
             setSelected(null);
           }}
         />
+      ) : null}
+
+      {problemOffer ? (
+        <ProblemSheet offer={problemOffer} onSend={sendOfferProblem} onClose={() => setProblemOffer(null)} />
       ) : null}
     </div>
   );

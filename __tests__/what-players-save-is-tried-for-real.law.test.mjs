@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { clearBetween, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
+import { clearBetween, clearNights, clearPhotoCount, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
 import { reasons } from '../scripts/ci/hub-live-reason.mjs';
 
 const migration = (name) => {
@@ -55,6 +55,7 @@ function world(broken = []) {
   });
   const status = () => (rows.blocked_users?.length ? 403 : 200);
   return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async (url, options = {}) => {
+    if (String(url).includes('/api/poker/venue-photos')) return options.method === 'POST' ? { status: 201, json: async () => ({ success: true, id: 'photo' }) } : { status: 200, json: async () => ({ success: true, photos: [] }) };
     if (url.endsWith('/daily-login')) return { status: 409, json: async () => ({ error: 'club_membership_required' }) };
     const say = (body) => ({ status: 200, json: async () => body });
     if (url.includes('/daily-tournaments')) return say({ tournaments: [{ id: '11111111-1111-4111-8111-111111111111', start_time: '7:00PM', event_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10) }] });
@@ -62,6 +63,15 @@ function world(broken = []) {
       if (options.method === 'POST' && !broken.includes('reminders')) rows.reminders = [JSON.parse(options.body).reminder];
       if (options.method === 'DELETE') rows.reminders = [];
       return say(options.method === 'POST' ? { reminding: true, sends_at: new Date(Date.now() + 1e8).toISOString() } : { reminders: rows.reminders || [] });
+    }
+    if (url.includes('/home-games/imported')) {
+      const body = options.body ? JSON.parse(options.body) : {};
+      const night = { id: 'n1', last_seen_at: '2027-01-01', nights: [{ id: 'n1' }], contact: { kind: 'bar' } };
+      if (body.action === 'save' && !broken.includes('nights')) rows.nights = [night];
+      if (body.action === 'unsave') rows.nights = [];
+      if (body.action === 'vote' && (body.vote === 'running' || body.id !== 'n1')) throw Error('the check may not keep a real night listed, or join an answer a player gave');
+      if (body.action === 'vote') rows.nightVotes = body.vote === 'none' ? [] : [body.vote];
+      return say(body.action ? { success: true, votes: { running: 0, closed: rows.nightVotes?.length || 0 } } : { listings: url.includes('saved=1') ? rows.nights || [] : [{ ...night, id: 'answered', votes: { running: 1, closed: 0 } }, night] });
     }
     return { status: status() };
   } } };
@@ -98,6 +108,13 @@ test('a reminder that says it was set and was not kept fails', async () => {
   assert.deepEqual(rows.reminders, []);
 });
 
+test('a poker night that says it was saved and was not kept fails, and the answer is taken back', async () => {
+  const { rows, args } = world(['nights']);
+  const [, night] = playerActions(args).find(([title]) => title === 'Save A Poker Night, Confirm It And Take Both Back');
+  await assert.rejects(night, /was not kept/);
+  assert.deepEqual([rows.nights, rows.nightVotes], [[], []]);
+});
+
 test('the check clears rows between its two players and never anybody else', async () => {
   const filters = [];
   const q = { delete: () => q, or: (f) => { filters.push(f); return q; }, eq: (c, v) => { filters.push(`${c}=${v}`); return q; }, then: (yes) => yes({ data: [], error: null }) };
@@ -105,5 +122,14 @@ test('the check clears rows between its two players and never anybody else', asy
   assert.equal(filters.length, 7);
   for (const f of filters) assert.match(f, /^(?:and\(\w+\.eq\.a,\w+\.eq\.b\),and\(\w+\.eq\.b,\w+\.eq\.a\)|reporter_id=a|reported_user_id=b)$/);
   await assert.rejects(() => clearBetween({ from: () => q }, 'a', 'a'));
+  filters.length = 0;
+  await clearNights({ from: () => q }, 'a');
+  assert.deepEqual(filters, ['user_id=a', 'user_id=a']);
+  await assert.rejects(() => clearNights({ from: () => q }, ''));
+  filters.length = 0;
+  await clearPhotoCount({ from: () => q }, 'a');
+  assert.deepEqual(filters, ['bucket_key=pnm-venue-photo:a'], 'one player, one counter');
+  assert.match(readFileSync('pages/api/poker/venue-photos.js', 'utf8'), /key: `pnm-venue-photo:\$\{user\.id\}`/, 'the page and the check name the same counter');
+  await assert.rejects(() => clearPhotoCount({ from: () => q }, ''));
   assert.match(readFileSync('.github/workflows/hub-live-check.yml', 'utf8'), /run: node scripts\/ci\/player-actions-live\.mjs/);
 });

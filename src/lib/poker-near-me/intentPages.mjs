@@ -23,6 +23,8 @@
  * Pure: no network, no database. Server loading is intentPagesServer.mjs.
  * __tests__/pnm-intent-landing-pages.law.test.mjs holds the rules in place.
  */
+import { MAJOR_METRO_PAGES } from '../seo/majorMetroPages.mjs';
+import { milesFrom } from './localDiscovery.mjs';
 import { US_STATES_BY_CODE, cityTitleToSlug } from '../home-games/locationUtils.js';
 
 export const MIN_GAME_ROOMS = 3;
@@ -42,7 +44,8 @@ export const INTENT_GAMES = Object.freeze([
   { slug: 'seven-card-stud', label: 'Seven Card Stud', title: 'Seven Card Stud Games', values: ['7-Stud'] },
 ]);
 
-export const STATE_TOURNAMENT_INTENTS = Object.freeze(['under-100', 'this-weekend']);
+export const STATE_TOURNAMENT_INTENTS = Object.freeze(['under-100', 'this-week', 'this-weekend']);
+export const CITY_TOURNAMENT_INTENTS = Object.freeze(['this-week', 'this-weekend']);
 
 const EXCLUDED_VENUE_TYPES = new Set(['series', 'tour', 'home_game']);
 
@@ -84,8 +87,13 @@ export function stateTournamentPagePath(stateCode, intent) {
   return `/hub/poker-near-me/in/${String(stateCode).toLowerCase()}/tournaments/${intent}`;
 }
 
-export function cityWeekendPagePath(stateCode, city) {
-  return `/hub/poker-near-me/in/${String(stateCode).toLowerCase()}/${cityTitleToSlug(city)}/this-weekend`;
+export function cityTournamentPagePath(stateCode, city, intent) {
+  return `/hub/poker-near-me/in/${String(stateCode).toLowerCase()}/${cityTitleToSlug(city)}/${intent}`;
+}
+
+/** The days a page covers, in words. */
+export function intentWindowWords(intent) {
+  return intent === 'this-weekend' ? 'This Friday To Sunday' : 'In The Next Seven Days';
 }
 
 /** Every (state, game) pair with enough rooms for a page. */
@@ -153,14 +161,15 @@ function minutesOf(value) {
  * The tournaments one page lists. `rows` are /api/poker/daily-tournaments
  * rows for the dates the intent covers; `dates` limits them to that window.
  */
-export function tournamentsForIntent(rows, { state, city = null, intent, dates }) {
+export function tournamentsForIntent(rows, { state, city = null, intent, dates, metro = null }) {
   const code = String(state || '').toUpperCase();
   const dateSet = new Set((dates || []).map((d) => String(d).slice(0, 10)));
   const citySlug = city ? cityTitleToSlug(city) : null;
   const picked = (Array.isArray(rows) ? rows : []).filter((row) => isRoomRow(row)
-    && String(row.state || '').toUpperCase() === code
+    && (metro ? milesFrom(metro, { lat: row.latitude, lng: row.longitude }) <= metro.radiusMiles
+      : String(row.state || '').toUpperCase() === code)
     && dateSet.has(String(row.event_date || '').slice(0, 10))
-    && (!citySlug || cityTitleToSlug(row.city) === citySlug)
+    && (metro || !citySlug || cityTitleToSlug(row.city) === citySlug)
     && (intent !== 'under-100' || isBudgetTournament(row)));
   return sortRows(dedupeRows(picked));
 }
@@ -198,14 +207,28 @@ export function tournamentIntentInventory(rows, { budgetDates, weekendDates }) {
     if (tournamentPageQualifies(budget)) {
       out.push({ state, intent: 'under-100', count: budget.length, path: stateTournamentPagePath(state, 'under-100') });
     }
-    const weekend = tournamentsForIntent(rows, { state, intent: 'this-weekend', dates: weekendDates });
-    if (tournamentPageQualifies(weekend)) {
-      out.push({ state, intent: 'this-weekend', count: weekend.length, path: stateTournamentPagePath(state, 'this-weekend') });
+    // The week is the same seven days the budget page covers.
+    const windows = { 'this-week': budgetDates, 'this-weekend': weekendDates };
+    for (const intent of CITY_TOURNAMENT_INTENTS) {
+      const found = tournamentsForIntent(rows, { state, intent, dates: windows[intent] });
+      if (tournamentPageQualifies(found)) out.push({ state, intent, count: found.length, path: stateTournamentPagePath(state, intent) });
     }
     for (const [, city] of [...(citiesByState.get(state) || new Map())].sort()) {
-      const cityRows = tournamentsForIntent(rows, { state, city, intent: 'this-weekend', dates: weekendDates });
-      if (tournamentPageQualifies(cityRows, { city })) {
-        out.push({ state, city, intent: 'this-weekend', count: cityRows.length, path: cityWeekendPagePath(state, city) });
+      for (const intent of CITY_TOURNAMENT_INTENTS) {
+        const cityRows = tournamentsForIntent(rows, { state, city, intent, dates: windows[intent] });
+        if (tournamentPageQualifies(cityRows, { city })) {
+          out.push({ state, city, intent, count: cityRows.length, path: cityTournamentPagePath(state, city, intent) });
+        }
+      }
+    }
+  }
+  // Chicago has no card room inside the city. Its page lists the rooms around it.
+  for (const metro of MAJOR_METRO_PAGES) {
+    if (citiesByState.get(metro.stateCode)?.has(metro.slug)) continue;
+    for (const [intent, dates] of [['this-week', budgetDates], ['this-weekend', weekendDates]]) {
+      const around = tournamentsForIntent(rows, { metro, intent, dates });
+      if (tournamentPageQualifies(around, { city: metro.city })) {
+        out.push({ state: metro.stateCode, city: metro.city, near: true, intent, count: around.length, path: cityTournamentPagePath(metro.stateCode, metro.city, intent) });
       }
     }
   }
@@ -217,8 +240,8 @@ export function gamePageTitle(game, stateName) {
   return `${game.title} In ${stateName}`;
 }
 
-export function tournamentPageTitle(intent, placeName) {
+export function tournamentPageTitle(intent, placeName, near = false) {
   return intent === 'under-100'
     ? `Daily Poker Tournaments Under $${BUDGET_BUY_IN_LIMIT} In ${placeName}`
-    : `Poker Tournaments This Weekend In ${placeName}`;
+    : `Poker Tournaments ${intent === 'this-week' ? 'This Week' : 'This Weekend'} ${near ? 'Near' : 'In'} ${placeName}`;
 }

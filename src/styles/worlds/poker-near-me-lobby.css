@@ -56,46 +56,10 @@
    here is gone: the family nav directly above already names the Discovery
    Deck, and generated content is invisible to assistive tech and bypasses the
    Title Case gate. */
-.lobby-topbar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 16px 12px;
-  pointer-events: auto;
-  position: relative;
-  z-index: 20;
-  width: 100%;
-  box-sizing: border-box;
-  background: #020406;
-}
 
 /* ─── SEARCH WELL ───
    Painted immediately. The old delayed fade (0.3s delay, 0.8s reveal) hid
    the first control on the page for over a second on every load. */
-.lobby-search-form {
-  width: min(440px, calc(100vw - 32px));
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.lobby-search-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  max-width: 100%;
-}
-
-.lobby-search-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #e0e8f0;
-  font-size: 14px;
-  font-family: var(--font-premium-body);
-  letter-spacing: 0.02em;
-}
 
 /* ─── KEYFRAMES USED INLINE BY pages/hub/poker-near-me/lobby.js ─── */
 @keyframes lobby-gpsPulse {
@@ -124,163 +88,20 @@
    right, 0.0498W bottom and 0.0678W left, and the face is 0.0973W tall. It is
    centred at 42.5% of the art's height, not 50%.
    ═══════════════════════════════════════════════════════════════════════════ */
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-form {
-  container-type: inline-size;
-  animation: none;
-  opacity: 1;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-wrap {
-  gap: 8px;
-  min-height: 54px !important;
-  aspect-ratio: auto;
-  padding: 4px 8px !important;
-  overflow: hidden;
-  border: 1px solid #53606a !important;
-  border-radius: 3px !important;
-  background: #05080b !important;
-  box-shadow: inset 0 1px 0 #252d35 !important;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-icon {
-  position: static !important;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  transform: none;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-input {
-  min-height: 44px !important;
-  padding: 0 1cqw !important;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-input:focus-visible {
-  outline: none !important;
-}
 
 /* One uninterrupted frame. Focus follows the same clean aperture. */
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-wrap::after {
-  content: '' !important;
-  position: absolute;
-  inset: 2px;
-  border-radius: 2px;
-  pointer-events: none;
-  outline: 2px solid transparent;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-search-wrap:has(.lobby-search-input:focus-visible)::after {
-  outline-color: #8fd4ff;
-}
 
 /* GPS retains a comfortable touch target without a second enclosing plate. */
-.pnm-lobby-page .lobby-gps-btn {
-  min-width: 44px !important;
-  min-height: 44px !important;
-}
 
 /* GPS: the painted location holder alone. No box behind it. */
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-gps-btn {
-  width: 44px !important;
-  height: 44px !important;
-  flex: none;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-gps-btn .pnc-icon {
-  width: min(44px, 9.6cqw);
-  height: min(44px, 9.6cqw);
-  flex: none;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-gps-btn:active .pnc-icon {
-  transform: translateY(1px);
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-gps-btn:disabled {
-  cursor: progress;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-command-row .lobby-location-status {
-  min-height: 44px;
-  aspect-ratio: auto;
-  padding: 4px 8px;
-  background: none !important;
-}
 
 /* Location prompts: printed on the same well, centred on its face. The
    pictogram holders are sized to the face so they never sit on the chrome,
    and nothing prints below 12px. */
-body.world-poker-near-me .pnm-lobby-page .lobby-topbar .lobby-location-prompts {
-  container-type: inline-size;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-location-prompts .lobby-location-prompt > .pnc-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-}
-
-body.world-poker-near-me .pnm-lobby-page .lobby-location-prompts .lobby-location-prompt__detail {
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* ─── DESKTOP COMMAND ROW (left-aligned over the environment) ─── */
-.pnm-lobby-page .lobby-topbar {
-  align-items: flex-start;
-  padding: 18px clamp(18px, 5vw, 72px) 12px;
-}
-
-.pnm-lobby-page .lobby-topbar > div {
-  margin: 0 !important;
-  width: min(760px, calc(100vw - 36px)) !important;
-}
-
-.pnm-lobby-page .lobby-search-form {
-  width: min(520px, 100%);
-}
 
 /* FEATURE GRID ─── The grid bitmap is its own framed, painted master */
-.pnm-lobby-page .lobby-card-scroll {
-  align-items: flex-end !important;
-  padding: 10px clamp(18px, 5vw, 72px) 28px !important;
-}
-
-.pnm-lobby-page .lobby-card-scroll > div:first-child {
-  width: min(62vw, 900px) !important;
-  margin-left: auto;
-}
-
-.pnm-lobby-page .lobby-card-scroll picture img {
-  border: 0;
-  border-radius: 0 !important;
-  box-shadow: none;
-  filter: none;
-}
-
-.pnm-lobby-page .lobby-hotspot {
-  border: 0 !important;
-  border-radius: 0;
-}
-
-.pnm-lobby-page .lobby-hotspot:focus-visible {
-  outline: 2px solid #8fd4ff;
-  outline-offset: -3px;
-  box-shadow: none;
-}
-
-.pnm-lobby-page .lobby-hotspot:active {
-  outline: 2px solid #45adff;
-  outline-offset: -3px;
-}
 
 /* ─── STATUS PANEL ─── (painted three-slice panel; values carry console ink) */
 /* ─── STATUS TOASTS (location found, geofence notice) ───
@@ -428,12 +249,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
 
   /* The reading measure the console kept before the plate was released */
   /* The command band's scrim reads as part of the plate, not as a panel */
-  .pnm-lobby-page .pnm-lobby-stage .lobby-overlay > .lobby-topbar {
-    position: relative;
-    border-bottom-color: transparent;
-    background: transparent !important;
-    box-shadow: none;
-  }
+  
 
 }
 
@@ -563,7 +379,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/commander"]) {--art:66.667% 100%}
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile::before {
     content:"";grid-row:1/3;align-self:center;width:100%;aspect-ratio:1;
-    background:url('/images/pnm-redesign/controls.webp') var(--art) / 400% 400% no-repeat;
+    background:url('/images/pnm-redesign/controls-v3.webp') var(--art) / 400% 400% no-repeat;
     filter:drop-shadow(0 6px 4px #010717cc);pointer-events:none;
   }
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {

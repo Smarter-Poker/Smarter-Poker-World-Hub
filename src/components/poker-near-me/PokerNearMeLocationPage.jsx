@@ -177,7 +177,6 @@ function VenueCard({ venue }) {
             {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && (
               <span data-testid="location-commander-badge">Club Commander Live</span>
             )}
-            {venue.trust_score > 0 && <span>Trust {Math.round(venue.trust_score)}</span>}
             {venue.location_quality?.status === 'verified' && <span>State-Coordinate Match</span>}
             {updatedLabel && <span>Updated {updatedLabel}</span>}
             <span>Open Venue Profile</span>
@@ -203,9 +202,9 @@ function VenueCard({ venue }) {
               display: 'inline-flex',
               alignItems: 'center',
               borderRadius: '8px',
-              border: '1px solid rgba(52, 211, 153, 0.45)',
-              background: 'rgba(6, 78, 59, 0.45)',
-              color: '#a7f3d0',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(6, 48, 78, 0.45)',
+              color: '#bae6fd',
               fontSize: '12px',
               fontWeight: 700,
               textDecoration: 'none',
@@ -391,7 +390,8 @@ export default function PokerNearMeLocationPage({
     venueCount: directoryCount,
     topVenues: venues,
     canonicalUrl: canonical,
-  }), [stateName, stateCode, city, directoryCount, venues, canonical]);
+    metro: metroPage,
+  }), [stateName, stateCode, city, directoryCount, venues, canonical, metroPage]);
 
   const geoRegion = stateCode ? `US-${String(stateCode).trim().toUpperCase()}` : null;
   const geoPlacename = city && (stateName || stateCode) ? `${city}, ${stateName || stateCode}` : stateName || stateCode || null;

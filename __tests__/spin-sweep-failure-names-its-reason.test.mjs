@@ -12,7 +12,7 @@ import { build } from 'esbuild';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TIMEOUT = { code: '57014', message: 'canceling statement due to statement timeout' };
-const state = { row: null, events: [], doubles: [], sweep: null, heartbeats: [] };
+const state = { row: null, events: [], doubles: [], sweep: null, heartbeats: [], lookbacks: [], unreadable: false };
 const server = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
@@ -24,9 +24,21 @@ const server = createServer(async (req, res) => {
   }
   if (path === 'rpc/fn_spin_expire_unfilled') return send(200, { expired: 0 });
   if (path === 'rpc/fn_spin_sweep_unbooked') return answer(state.sweep || { settled: 0, failed: 0 });
-  if (path === 'rpc/fn_detect_double_dealing') return answer(state.doubles);
+  if (path === 'rpc/fn_detect_double_dealing') {
+    state.lookbacks.push(JSON.parse(body).p_lookback_mins);
+    return answer(state.doubles);
+  }
   if (path === 'v_spin_reserve_health') return send(200, []);
   if (path === 'operational_alert_events') return send(200, [{ id: 1 }]);
+  if (path === 'probe_heartbeats' && req.method === 'GET') {
+    if (state.unreadable) return send(500, TIMEOUT);
+    const query = new URL(req.url, 'http://x').searchParams;
+    assert.equal(query.get('probe_name'), 'eq.spin-sweep');
+    assert.equal(query.get('details->>doubleDealCheckedAt'), 'not.is.null');
+    const since = Date.parse(query.get('occurred_at').replace('gte.', ''));
+    const kept = state.heartbeats.filter((h) => h.details.doubleDealCheckedAt && Date.parse(h.details.doubleDealCheckedAt) >= since);
+    return send(200, kept.slice(-1).map((h) => ({ details: h.details })));
+  }
   if (path === 'probe_heartbeats') { state.heartbeats.push(JSON.parse(body)); res.writeHead(201); return res.end(); }
   if (path === 'cron_health_log' && req.method === 'GET') return send(200, state.row ? [state.row] : []);
   if (path === 'cron_health_log') {
@@ -98,5 +110,44 @@ test('a failing spin-sweep names its reason', async (t) => {
     assert.equal((await run()).statusCode, 200);
     assert.equal(state.row.error_message, null);
     assert.equal(state.events.at(-1).status, 'resolved');
+  });
+
+  // The check read two hours on every 15 minute run, eight times over, and met its limit.
+  const checkedMinsAgo = (mins) => { state.heartbeats = [{ details: { doubleDealCheckedAt: new Date(Date.now() - mins * 60_000).toISOString() } }]; };
+  const lookback = async () => { await run(); return state.lookbacks.at(-1); };
+
+  await t.test('the double-deal check starts from the last one that finished, with a margin', async () => {
+    checkedMinsAgo(15);
+    assert.ok([45, 46].includes(await lookback()));
+  });
+
+  await t.test('a failed check does not count, so the next run reads back past it', async () => {
+    checkedMinsAgo(15);
+    state.doubles = TIMEOUT;
+    await run();
+    assert.equal(state.heartbeats.at(-1).details.doubleDealCheckedAt, null);
+    state.doubles = [];
+    assert.ok([45, 46].includes(await lookback()));
+    checkedMinsAgo(60);
+    assert.ok([90, 91].includes(await lookback()));
+  });
+
+  await t.test('a check that found a double deal has still finished', async () => {
+    state.doubles = [{ table_id: 'table-1', hand_a: 1, hand_b: 2 }];
+    await run();
+    state.doubles = [];
+    assert.ok(state.heartbeats.at(-1).details.doubleDealCheckedAt);
+  });
+
+  await t.test('it reads the full two hours when the last check is old, unknown or unreadable', async () => {
+    checkedMinsAgo(110);
+    assert.equal(await lookback(), 120);
+    checkedMinsAgo(300);
+    assert.equal(await lookback(), 120);
+    state.heartbeats = [];
+    assert.equal(await lookback(), 120);
+    checkedMinsAgo(15);
+    state.unreadable = true;
+    assert.equal(await lookback(), 120);
   });
 });

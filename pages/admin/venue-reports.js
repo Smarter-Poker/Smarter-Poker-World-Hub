@@ -1,5 +1,6 @@
 import OrganizerInvites from '../../src/components/admin/OrganizerInvites';
 import GameDiscovery from '../../src/components/admin/GameDiscovery';
+import VenuePhotoReview from '../../src/components/admin/VenuePhotoReview';
 /**
  * /admin/venue-reports - Poker Near Me Operator Triage, Directory Hygiene & Search Gaps
  *
@@ -239,6 +240,7 @@ export default function AdminVenueReportsPage() {
         initialKind={router.query?.inviteKind}
         initialId={router.query?.inviteId}
       />}
+      <VenuePhotoReview />
       <GameDiscovery />
       <nav style={S.tabRow} aria-label="Poker Near Me Admin Views">
         {[
@@ -437,7 +439,7 @@ export default function AdminVenueReportsPage() {
                     style={{...S.metricCard,display:'grid',gap:6,color:'#eef6ff',textDecoration:'none',background:'linear-gradient(155deg,#153754,#091728)',boxShadow:'inset 0 1px #6bbae74d,0 6px 16px #0003'}}>
                     <strong>{room.name}</strong>
                     <span style={S.muted}>{[room.city,room.state].filter(Boolean).join(', ')}</span>
-                    <span style={{color:'#ffda95'}}>{room.issues.join(' · ')}</span>
+                    <span style={{color:'#ff8a93'}}>{room.issues.join(' · ')}</span>
                   </Link>
                 ))}
               </div>

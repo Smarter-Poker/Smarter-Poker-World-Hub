@@ -18,7 +18,7 @@ const T = {
   textDim: '#65676B',
   green: '#2ECC71',
   red: '#E74C3C',
-  gold: '#FFD700',
+  gold: '#86daff',
   accent: '#4facfe',
   blue: '#3b82f6',
 };
@@ -332,7 +332,7 @@ export default function LiveSessionToggle({ currentUser }) {
                     fontSize: 11,
                     fontWeight: 700,
                     background:
-                      session.status === 'break' ? 'rgba(255,215,0,0.15)' : 'rgba(46,204,113,0.15)',
+                      session.status === 'break' ? 'rgba(134,218,255,0.15)' : 'rgba(46,204,113,0.15)',
                     color: session.status === 'break' ? T.gold : T.green,
                   }}
                 >
@@ -388,7 +388,7 @@ export default function LiveSessionToggle({ currentUser }) {
                   onClick={toggleBreak}
                   disabled={loading}
                   style={btnStyle(
-                    session.status === 'break' ? 'rgba(46,204,113,0.15)' : 'rgba(255,215,0,0.15)',
+                    session.status === 'break' ? 'rgba(46,204,113,0.15)' : 'rgba(134,218,255,0.15)',
                     session.status === 'break' ? T.green : T.gold
                   )}
                 >

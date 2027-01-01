@@ -100,8 +100,8 @@ export function VoiceInput({ onTranscript, isDisabled = false }: VoiceInputProps
                     border: 'none',
                     background: isListening
                         ? 'linear-gradient(135deg, #ff4444, #ff6666)'
-                        : 'rgba(255, 215, 0, 0.15)',
-                    color: isListening ? '#fff' : '#FFD700',
+                        : 'rgba(134, 218, 255, 0.15)',
+                    color: isListening ? '#fff' : '#86daff',
                     fontSize: '18px',
                     cursor: isDisabled ? 'not-allowed' : 'pointer',
                     display: 'flex',

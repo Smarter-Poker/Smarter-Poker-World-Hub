@@ -26,14 +26,18 @@ async function geometry(page: Page) {
   // Measure every control in one read. Iterating `.all()` and then awaiting
   // boundingBox() on each nth locator waits the whole test timeout for an nth
   // element that a follow-state re-render has just removed.
-  const targets = await page.locator('.vl-channel-follow button, .vl-channel-follow a, .vl-live-heading button').evaluateAll(elements => elements.map(element => {
-    const rect = element.getBoundingClientRect();
-    return { label: element.textContent?.trim() || element.tagName, width: rect.width, height: rect.height };
-  }));
-  for (const target of targets) {
-    expect(target.height, `${target.label} is at least 44px tall`).toBeGreaterThanOrEqual(44);
-    expect(target.width, `${target.label} is at least 44px wide`).toBeGreaterThanOrEqual(44);
-  }
+  // A control swapped in by a follow-state change reads 0 tall for a frame in
+  // WebKit, so the whole read is taken again until every control is drawn.
+  await expect(async () => {
+    const targets = await page.locator('.vl-channel-follow button, .vl-channel-follow a, .vl-live-heading button').evaluateAll(elements => elements.map(element => {
+      const rect = element.getBoundingClientRect();
+      return { label: element.textContent?.trim() || element.tagName, width: rect.width, height: rect.height };
+    }));
+    for (const target of targets) {
+      expect(target.height, `${target.label} is at least 44px tall`).toBeGreaterThanOrEqual(44);
+      expect(target.width, `${target.label} is at least 44px wide`).toBeGreaterThanOrEqual(44);
+    }
+  }).toPass({ timeout: 10_000 });
 }
 test.describe('Phase 5 Video Library Channels', () => {
   test.beforeEach(async ({ page }) => {

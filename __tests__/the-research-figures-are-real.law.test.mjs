@@ -208,8 +208,8 @@ test('directory figures are one dated read and agree with each other', () => {
   assert.equal(sum, TF.TOURNAMENT_WEEK_EVENTS, 'tier counts add up to the week');
   assert.ok(TF.TOURNAMENT_WEEK_MIN_BUY_IN <= TF.TOURNAMENT_WEEK_MEDIAN_BUY_IN);
   assert.ok(TF.TOURNAMENT_WEEK_MEDIAN_BUY_IN <= TF.TOURNAMENT_WEEK_MAX_BUY_IN);
-  const floor = Number(TF.WEEKLY_TOURNAMENT_LABEL.replace('+', ''));
-  assert.ok(floor > 0 && floor <= TF.TOURNAMENT_WEEK_EVENTS, 'the public weekly floor never exceeds the read');
+  const floor = Number(TF.WEEKLY_TOURNAMENT_LABEL.replace(/[+,]/g, ''));
+  assert.ok(floor > 0 && floor <= TF.WEEKLY_CLAIM_READ.events, 'the public weekly floor never exceeds the read');
   const idx = RESEARCH_REPORTS.find((r) => r.basis === 'directory');
   const text = reportText(idx);
   assert.ok(text.includes(String(TF.TOURNAMENT_WEEK_EVENTS)) && text.includes(TF.TOURNAMENT_SNAPSHOT_WEEK_START));

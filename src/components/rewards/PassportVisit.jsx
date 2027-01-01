@@ -15,9 +15,11 @@ import {
   chicagoRewardDate,
   dateCopy,
   diamondsCopy,
+  dismissReward,
   isPassportVisit,
   protectCopy,
   readyToClaim,
+  rewardDismissed,
   streakChoice,
 } from "../../lib/rewards/passportMember.mjs";
 
@@ -80,7 +82,7 @@ export default function PassportVisit() {
           } catch (_) {}
         }
         if (active && readyToClaim(result)) {
-          if (path !== "/hub/daily-rewards")
+          if (path !== "/hub/daily-rewards" && !rewardDismissed(user.id, date))
             setClub({ id: user.id, state: result });
         } else if (
           active &&
@@ -214,7 +216,10 @@ export default function PassportVisit() {
         compact
         userId={club.id}
         state={club.state}
-        onDismiss={() => setClub(null)}
+        onDismiss={() => {
+          dismissReward(club.id);
+          setClub(null);
+        }}
         onState={(state) => {
           setClub(state.clubCheckIn ? { id: club.id, state } : null);
           window.dispatchEvent(

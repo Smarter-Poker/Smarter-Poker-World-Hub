@@ -154,12 +154,19 @@ async function fetchToroxCampaigns(ctx) {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response?.ok) return [];
-    const payload = await response.json().catch(() => null);
-    const rows = Array.isArray(payload) ? payload : [];
+    if (!response?.ok) {
+      ctx?.onIncomplete?.(`torox_http_${Number(response?.status) || 0}`);
+      return [];
+    }
+    const rows = await response.json().catch(() => null);
+    if (!Array.isArray(rows)) {
+      ctx?.onIncomplete?.('torox_unreadable');
+      return [];
+    }
     feedCache.set(key, { expires: now + FEED_CACHE_MS, rows });
     return rows;
   } catch {
+    ctx?.onIncomplete?.(controller.signal.aborted ? 'torox_timeout' : 'torox_unreachable');
     return [];
   } finally {
     clearTimeout(timer);

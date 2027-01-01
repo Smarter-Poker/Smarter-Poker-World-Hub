@@ -26,11 +26,11 @@ export const TOUR_COLORS = {
 };
 
 export const TOUR_TYPE_INFO = {
-    major: { label: 'Major Tour', color: '#c9a227' },
+    major: { label: 'Major Tour', color: '#86daff' },
     circuit: { label: 'Circuit', color: '#3b82f6' },
     high_roller: { label: 'High Roller', color: '#8b5cf6' },
     regional: { label: 'Regional', color: '#10b981' },
-    grassroots: { label: 'Grassroots', color: '#f59e0b' },
+    grassroots: { label: 'Grassroots', color: '#bdd0e2' },
     charity: { label: 'Charity', color: '#ec4899' },
 };
 

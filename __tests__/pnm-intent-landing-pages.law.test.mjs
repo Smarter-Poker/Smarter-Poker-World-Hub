@@ -31,7 +31,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const PAGE_FILES = [
   'pages/hub/poker-near-me/in/[state]/games/[game].js',
   'pages/hub/poker-near-me/in/[state]/tournaments/[intent].js',
-  'pages/hub/poker-near-me/in/[state]/[city]/this-weekend.js',
+  'pages/hub/poker-near-me/in/[state]/[city]/[when].js',
 ];
 
 function room(id, state, games, extra = {}) {
@@ -80,7 +80,9 @@ test('tournament pages need real tournaments: a floor, a room spread, and a real
 
   const inventory = tournamentIntentInventory(rows, { budgetDates: dates, weekendDates: dates });
   assert.deepEqual(inventory.map((e) => e.path).sort(), [
+    '/hub/poker-near-me/in/fl/tampa/this-week',
     '/hub/poker-near-me/in/fl/tampa/this-weekend',
+    '/hub/poker-near-me/in/fl/tournaments/this-week',
     '/hub/poker-near-me/in/fl/tournaments/this-weekend',
     '/hub/poker-near-me/in/fl/tournaments/under-100',
   ]);
@@ -102,6 +104,7 @@ test('titles say what people search for, in Title Case, with no em dash', () => 
   const plo = INTENT_GAMES.find((g) => g.slug === 'plo');
   assert.equal(gamePageTitle(plo, 'Texas'), 'PLO Games In Texas');
   assert.equal(tournamentPageTitle('under-100', 'Florida'), 'Daily Poker Tournaments Under $100 In Florida');
+  assert.equal(tournamentPageTitle('this-week', 'Chicago'), 'Poker Tournaments This Week In Chicago');
   assert.equal(tournamentPageTitle('this-weekend', 'Las Vegas'), 'Poker Tournaments This Weekend In Las Vegas');
   const sources = [...PAGE_FILES, 'src/components/poker-near-me/PokerNearMeIntentPage.jsx', 'src/lib/poker-near-me/intentPages.mjs', 'src/lib/poker-near-me/intentPagesServer.mjs'];
   assert.equal(sources.length, 6);

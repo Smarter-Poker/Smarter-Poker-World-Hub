@@ -18,7 +18,7 @@ const C = {
     textMuted: 'rgba(255, 255, 255, 0.6)',
     accent: '#00d4ff',
     accentGlow: 'rgba(0, 212, 255, 0.3)',
-    gold: '#ffd700',
+    gold: '#86daff',
     danger: '#ff4757',
 };
 

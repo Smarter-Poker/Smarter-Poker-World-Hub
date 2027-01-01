@@ -366,7 +366,7 @@ test('4. TvSpectatorClient renders 10s Table Sponsor Spotlight Rotation (up to 8
   });
   assert.ok(recap.playerReInviteText.includes('72 Players Checked In Across 8 Tables'));
   assert.ok(recap.playerReInviteText.includes('11 Blind Levels Completed'));
-  assert.ok(recap.playerReInviteText.includes('https://smarter.poker/join/CH-GALA27'));
+  assert.ok(recap.playerReInviteText.includes('https://smarter.poker/table-scan/CH-GALA27'));
   assert.ok(recap.sponsorRenewalSheetText.includes('Lone Star Steakhouse [Presenting Sponsor]'));
   assert.ok(recap.sponsorRenewalSheetText.includes('October 16, 2027'));
 });
@@ -632,7 +632,7 @@ test('9. public/embed/live-floor.js mounts XSS-escaped Shadow DOM widget and Com
     model.iframeUrl,
     'https://smarter.poker/embed/clock/ATX-ROOM1?mode=clock&theme=dark'
   );
-  assert.match(model.joinWaitlistUrl, /^https:\/\/smarter\.poker\/join\/ATX-ROOM1\?/);
+  assert.match(model.joinWaitlistUrl, /^https:\/\/smarter\.poker\/table-scan\/ATX-ROOM1\?/);
   assert.match(model.attributionUrl, /^https:\/\/smarter\.poker\/club-commander\?/);
   assert.ok(!model.escapedTitle.includes('<script>'));
 
@@ -695,7 +695,7 @@ test('9. public/embed/live-floor.js mounts XSS-escaped Shadow DOM widget and Com
     'https://smarter.poker/embed/clock/TCH-LIVE9?mode=clock&theme=dark'
   );
   assert.equal(footerNode.children[0].textContent, 'Join Waitlist / Get Seat Alert');
-  assert.match(footerNode.children[0].getAttribute('href'), /https:\/\/smarter\.poker\/join\/TCH-LIVE9/);
+  assert.match(footerNode.children[0].getAttribute('href'), /https:\/\/smarter\.poker\/table-scan\/TCH-LIVE9/);
   assert.ok(
     footerNode.children[1].textContent.includes('Powered By') &&
       footerNode.children[1].children[0].textContent === 'Smarter.Poker'

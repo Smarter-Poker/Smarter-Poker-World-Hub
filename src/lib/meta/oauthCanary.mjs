@@ -30,6 +30,22 @@ export function parseGraphApiMajor(headerValue) {
   return match ? Number(match[1]) : null;
 }
 
+/** A failure of signing in itself. Club Arena reads the same names in smarter_private.ca_owner_page_name. */
+export const isSignInFailure = (failure) => /^(auth_authorize_|wrong_meta_app_id|missing_expected_scopes|meta_)/.test(String(failure));
+
+/**
+ * The canary runs once a day, so one bad answer would be the news of that day. When signing in
+ * itself failed it is tried once more in the same run. Two failures in a row say so in the alert,
+ * which is what sends it to the owner at once; a second try that works is the answer.
+ */
+export async function runConfirmedMetaOAuthCanary(options = {}, { waitMs = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const first = await runMetaOAuthCanary(options);
+  if (!first.failures.some(isSignInFailure)) return { ...first, signInFailuresInARow: 0 };
+  await wait(waitMs);
+  const second = await runMetaOAuthCanary(options);
+  return { ...second, durationMs: first.durationMs + second.durationMs, signInFailuresInARow: second.failures.some(isSignInFailure) ? 2 : 0 };
+}
+
 export const FB_LINK_PREVIEW_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
 
 export async function runMetaOAuthCanary({

@@ -30,3 +30,4 @@
 .filters button[aria-pressed=true],.areaActions button[aria-expanded=true] {background:linear-gradient(165deg,#2f8cdd,#0956b3 53%,#052d68);border-color:#89d5ff}
 .more {width:100%;margin:7px 0}
 .deadline {display:block;color:#8edaff;font-weight:650;white-space:normal}
+.best {display:block;color:#fff;font-weight:750;white-space:normal}

@@ -28,6 +28,7 @@
  * reads the region, not the dial code, so a Caribbean +1 number (a classic
  * pumping range) is refused while US and Canadian numbers pass.
  */
+import disposableEmailDomains from './disposableEmailDomains.js';
 import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { COUNTRY_CODES, normalizePhone } from './phoneVerification.mjs';
@@ -114,27 +115,6 @@ export function isValidHardwareFingerprintHash(value) {
 }
 
 /**
- * Curated disposable / burner email domains frequently used by bonus farmers.
- */
-export const DISPOSABLE_EMAIL_DOMAINS = Object.freeze(new Set([
-    'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',
-    'guerrillamail.biz', 'guerrillamail.de', 'guerrillamailblock.com', 'sharklasers.com',
-    'grr.la', 'pokemail.net', 'spam4.me', 'yopmail.com', 'yopmail.fr', 'yopmail.net',
-    'cool.fr.nf', 'jetable.fr.nf', 'nospam.ze.tc', 'nomail.xl.cx', 'mega.zik.dj',
-    'speed.1s.fr', 'courriel.fr.nf', 'moncourrier.fr.nf', 'monemail.fr.nf',
-    '10minutemail.com', '10minutemail.net', '10minmail.com', 'minutemail.com',
-    'tempmail.com', 'tempmail.net', 'tempmail.org', 'temp-mail.org', 'temp-mail.io',
-    'temp-mail.ru', 'tmpmail.org', 'tmpmail.net', 'throwaway.email', 'throwawaymail.com',
-    'trashmail.com', 'trashmail.net', 'trashmail.org', 'trashmail.me', 'trashmail.io',
-    'dispostable.com', 'maildrop.cc', 'getnada.com', 'nada.email', 'mohmal.com',
-    'burnermail.io', 'fakemail.net', 'fakemailgenerator.com', 'dropmail.me',
-    'emailondeck.com', 'getairmail.com', 'harakirimail.com', 'inboxbear.com',
-    'mailnesia.com', 'mintemail.com', 'mytemp.email', 'nada.ltd', 'spamgourmet.com',
-    'tempinbox.com', 'tempmailo.com', 'tempr.email', 'wegwerfmail.de', 'mailcatch.com',
-    'mailnull.com', 'spambox.us', 'incognitomail.org', 'crazymailing.com',
-]));
-
-/**
  * Canonicalize an email address for duplicate-identity detection:
  * - lowercases & trims
  * - resolves googlemail.com -> gmail.com
@@ -165,19 +145,9 @@ export function canonicalEmailHash(email) {
     return createHash('sha256').update(`signup-email:${canon}`).digest('hex');
 }
 
-export function isDisposableEmailDomain(email) {
-    if (typeof email !== 'string') return false;
-    const cleaned = email.trim().toLowerCase();
-    const at = cleaned.lastIndexOf('@');
-    if (at <= 0 || at === cleaned.length - 1) return false;
-    const domain = cleaned.slice(at + 1);
-    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) return true;
-    // Also match subdomains of listed burner providers (e.g. x.mailinator.com).
-    for (const d of DISPOSABLE_EMAIL_DOMAINS) {
-        if (domain.endsWith(`.${d}`)) return true;
-    }
-    return false;
-}
+/** Throwaway inboxes: one list for every gate (disposableEmailDomains.js). */
+export const DISPOSABLE_EMAIL_DOMAINS = disposableEmailDomains.DISPOSABLE_DOMAINS;
+export const isDisposableEmailDomain = disposableEmailDomains.isDisposableEmail;
 
 /**
  * High-abuse datacenter / cloud VPS / commercial VPN ASNs frequently used to

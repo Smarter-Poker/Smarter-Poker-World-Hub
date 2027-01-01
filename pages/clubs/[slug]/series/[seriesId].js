@@ -551,7 +551,7 @@ export default function ClubSeriesFestivalHubPage({
           {/* Consolidated Series POY Leaderboard */}
           <section className="space-y-3" data-testid="series-poy-leaderboard">
             <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[#FBBF24]" />
+              <Trophy className="w-5 h-5 text-[#86daff]" />
               <h2 className="text-lg font-extrabold text-white">Series POY Leaderboard</h2>
             </div>
 

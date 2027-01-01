@@ -222,30 +222,36 @@ def log(msg: str):
     except Exception:
         pass
 
-ALERT_TOPIC = os.environ.get("SCRAPER_ALERT_TOPIC", "smarter-poker-scrapers")
+ALERT_SOURCE = "tournament-schedule-daemon"
 _ALERT_STREAK = 0
 
-def alert_push(msg: str):
-    """Fire-and-forget push alert (same ntfy channel scraper-runner.sh uses).
+def record_cycle_failure(msg: str, batch_id: str):
+    """Save a failed cycle in the operational alert store, where the fleet reads it.
 
     In daemon mode the process never exits, so a failing cycle produced no
     non-zero exit for launchd to notice: the 2026-06/07 outage wrote 0 rows every
-    night for ~8 weeks while looking healthy. Cycle-level failures now page here.
+    night for ~8 weeks while looking healthy. Until 2027-01-01 this posted to a
+    public ntfy topic instead, and 24 partial cycles in 45 days reached nobody.
     Never raises -- alerting must not be able to kill a scrape.
     """
     try:
-        req = urllib.request.Request(
-            f"https://ntfy.sh/{ALERT_TOPIC}",
-            data=str(msg).encode()[:1000],
-            headers={"Title": "Smarter.Poker tournament daemon",
-                     "Priority": "high", "Tags": "warning,rotating_light"},
-            method="POST")
-        with urllib.request.urlopen(req, timeout=5) as response:
-            response.read()
-        return True
+        from operational_alerts import record_alert
+        return record_alert("tournament-schedule-daemon", str(msg)[:1000],
+                            batch_id, SUPABASE_URL, SUPABASE_KEY)
     except Exception as exc:
-        log(f"  [ALERT ERR] ntfy delivery failed: {str(exc)[:120]}")
-        return False
+        log(f"  [ALERT ERR] failed cycle was not recorded: {str(exc)[:120]}")
+        return None
+
+
+def resolve_cycle_failures(msg: str, batch_id: str):
+    """A clean full cycle ends the failures before it. Never raises."""
+    try:
+        from operational_alerts import resolve_scraper_alerts
+        return resolve_scraper_alerts(ALERT_SOURCE, batch_id, str(msg)[:1000],
+                                      SUPABASE_URL, SUPABASE_KEY)
+    except Exception as exc:
+        log(f"  [ALERT ERR] recovery was not recorded: {str(exc)[:120]}")
+        return None
 
 
 def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
@@ -7425,20 +7431,26 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         # hid. Page on every failed cycle and shout louder as the streak grows.
         if cycle_failed and not args.dry_run:
             _ALERT_STREAK += 1
-            alert_sent = alert_push(
+            receipt = record_cycle_failure(
                 f"Tournament daemon cycle {cycle} FAILED ({cycle_status}) — "
                 f"{cycle_venues} venues, {cycle_records} rows upserted, "
                 f"{WRITE_FAILURES} write failures, "
                 f"{own_total} faults of ours, "
                 f"{cycle_venues_failed} venues with a failed read. "
                 f"Reason: {str(outcome.get('status_reason') or '')[:300]}. "
-                f"Consecutive failed cycles: {_ALERT_STREAK}.")
-            if alert_sent:
-                log(f"  [ALERT] failed cycle delivered to ntfy/{ALERT_TOPIC} (streak {_ALERT_STREAK})")
+                f"Consecutive failed cycles: {_ALERT_STREAK}.", batch_id)
+            if receipt:
+                log(f"  [ALERT] failed cycle recorded as alert {receipt} (streak {_ALERT_STREAK})")
         elif not args.dry_run:
             if _ALERT_STREAK:
                 log(f"  [ALERT] recovered after {_ALERT_STREAK} failed cycle(s)")
             _ALERT_STREAK = 0
+            # Asked on every clean full pass, not only after a streak: a restart
+            # forgets the streak. A pass over chosen venues proves nothing here.
+            if not (args.batch or args.missing or args.venue_ids):
+                resolve_cycle_failures(
+                    f"Tournament daemon cycle {cycle} clean: {cycle_venues} venues, "
+                    f"{cycle_records} rows upserted.", batch_id)
 
         if args.batch:
             log("Batch mode — exiting."); sys.exit(1 if cycle_failed else 0)

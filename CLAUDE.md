@@ -1182,6 +1182,9 @@ GitHub's environment to execute:
   Read only. Pinned by `__tests__/the-app-is-compared-with-the-live-schema.law.test.mjs`.
   A fourth job, `player-actions` (2026-12-26), does what players save as two test
   players and only between them, then undoes it (issue label `player-actions-live`).
+  Since 2026-12-31 it also asks, read only, that only the account that issued the newest
+  invoices may mark them paid, that every document has its numbers, and that an outsider
+  is refused on the published site. Pinned by `__tests__/invoice-week.test.mjs`.
   A fifth job, `favorite-reminders` (2026-12-31), reads the last two days of Club Arena's
   `fn_tournament_favorite_reminder_report` and fails when reminders are stuck, failed or
   were queued late (issue label `favorite-reminders-live`). Read only; a missing function
@@ -1253,11 +1256,14 @@ GitHub's environment to execute:
   (`scripts/qualification/promotionsLive.mjs`) and checks that the counts,
   words, width, tasks and one task's details are what a player should see and
   that the feed answers within 10 seconds (and refuses a signed-out caller
-  with a JSON 401). It never presses Launch Task: every `/api/offerwall/`
+  with a JSON 401). On that visit it never presses Launch Task: every `/api/offerwall/`
   address but the feed, and every host that is not ours, is aborted in the
   browser, and the page's own counters are answered there, so it changes
   nothing. The club is the one `/api/hub/my-games` names for the fixture; with
-  none the outcome is could-not-tell, never a pass. It opens or closes one
+  none the outcome is could-not-tell, never a pass. Since 2026-12-31 a
+  visit of its own (`promotionsLaunchLive.mjs`) presses Launch Task once for
+  each way a task opens (frame, own tab, app store), with the launch, start and
+  consent answered inside the browser, so no partner sees a click. It opens or closes one
   `promotions-phone-check` GitHub issue. Pinned by
   `__tests__/promotions-phone-check-changes-nothing.law.test.mjs`.
 

@@ -142,7 +142,7 @@ test('the Phase 11 visual system uses straight dimensional cards and responsive 
   assert.match(css, /\.sp-command-grid--challenges,[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.sp-command-grid--challenges,[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)\s*!important/);
   assert.match(css, /\.sp-command-verdict\.is-correct[\s\S]*#50f1b5/);
-  assert.match(css, /\.sp-command-header::after[\s\S]*#ffc65b/);
+  assert.match(css, /\.sp-command-header::after[\s\S]*#86daff/);
 });
 
 test('study groups and training feed use persisted, authenticated activity', () => {

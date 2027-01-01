@@ -52,6 +52,15 @@ export function resolveVenueWindowStartMs(since, nowMs = Date.now()) {
   return Math.min(Math.max(sinceMs, floorMs), nowMs);
 }
 
+/**
+ * What anyone may read about a check-in: that a player was here, and when. The name and note
+ * went out too until 2027-01-01, to readers with no account: a log of where named people
+ * physically were. Friends still see who it is, through whos-here and the friends reads.
+ */
+export function publicCheckin(row) {
+  return { id: row.id, venue_id: row.venue_id, created_at: row.created_at, user_name: 'A Player' };
+}
+
 // Batched friends read (`friend_ids=`, 2026-11-28). The Social Feed asked
 // `?user_id=<friend>` once per friend (up to 50 requests per load). The cap
 // is explicit, like VENUE_IDS_MAX: a longer list is refused, never truncated.
@@ -228,8 +237,9 @@ try {
           return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        // Auto-create social post for check-in
-        if (!req.body.skip_post) {
+        // Posted to the player's feed only when they ask. Until 2027-01-01 every check-in was,
+        // and nothing on the screen said so.
+        if (req.body.share_post === true) {
           try {
             // Look up venue name
             let venueName = 'a poker venue';
@@ -358,9 +368,7 @@ try {
           for (const row of rows) {
             const entry = venues[String(row.venue_id)];
             if (!entry || entry.checkins.length >= VENUE_ROWS_MAX) continue;
-            // Strip raw user_id UUID from public unauthenticated venue presence feeds.
-            const { user_id: _redactedUserId, ...publicRow } = row;
-            entry.checkins.push(publicRow);
+            entry.checkins.push(publicCheckin(row));
             entry.count = entry.checkins.length;
           }
           res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
@@ -474,7 +482,7 @@ try {
             return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
-          const publicRows = (data || []).map(({ user_id: _redactedUserId, ...publicRow }) => publicRow);
+          const publicRows = (data || []).map(publicCheckin);
           return res.status(200).json({
             success: true,
             checkins: publicRows,

@@ -57,7 +57,7 @@ const COPY = {
   canceled: {
     eyebrow: 'Checkout Closed',
     title: 'You Left Checkout',
-    body: 'If You Saw A Charge, Check Your Order History Before Trying Again.',
+    body: 'No Charge Was Made Unless Shown In Your Order History. If Your Bank Declined The Card Check, You Can Try Again Anytime With Apple Pay, Google Pay, Cash App Pay, Or Another Card.',
     mark: 'Closed',
   },
   failed: {
@@ -139,7 +139,7 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
             {vip && <>
               <div><dt>VIP Access</dt><dd>{vip.vipThrough ? 'Through ' + vipDate(vip.vipThrough) : 'Unconfirmed'}</dd></div>
               <div><dt>Diamonds</dt><dd>{vip.diamonds ? '+' + vip.diamonds : 'Unconfirmed'}</dd></div>
-              <div><dt>Promo Chips</dt><dd>{vip.chips ? '+' + vip.chips : 'Unconfirmed'}</dd></div>
+              <div><dt>Promo Chips</dt><dd>{vip.chips ? '+' + vip.chips : vip.action === 'phone' ? 'Waiting On Phone Verification (+25 Ready)' : vip.action === 'club' ? 'Waiting On Club Join (+25 Ready)' : 'Unconfirmed'}</dd></div>
               {vip.club && <div><dt>Club</dt><dd data-user-content="true">{vip.club}</dd></div>}
               {vip.renewsAt && <div><dt>Next Charge</dt><dd>$20 On {vipDate(vip.renewsAt)}</dd></div>}
             </>}
@@ -173,7 +173,7 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
         )}
         {state.status !== 'verifying' && (
           <div className={styles.actions}>
-            {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone</Link>}
+            {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone To Claim 25 Chips</Link>}
             {vip?.action === 'club' && <VipClubClaim accountId={receipt.accountId} className={styles.primaryAction} />}
             {offersVipAvatar(state) && (
               <button type="button" className={styles.primaryAction} onClick={() => setCreating(true)}>

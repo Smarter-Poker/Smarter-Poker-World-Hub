@@ -618,14 +618,14 @@ function buildArticleReaderView(title, content, originalUrl) {
     <style>
         body { margin: 0; background: #0a0e1a; color: #f2f4f7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.6; }
         .reader-container { max-width: 760px; margin: 0 auto; padding: 40px 24px 80px; }
-        .article-source { color: #d4af37; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .article-source { color: #86daff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
         .article-title { font-size: 34px; font-weight: 800; line-height: 1.25; margin: 0 0 24px 0; color: #ffffff; letter-spacing: -0.5px; }
         .article-content { font-size: 18px; color: #d1d5db; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 32px;}
         .article-content p { margin-bottom: 24px; }
         .article-content a { color: #2e7bf6; text-decoration: none; }
         .article-content a:hover { text-decoration: underline; }
         .article-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 32px 0; display: block; }
-        .article-content blockquote { margin: 0 0 32px 0; padding: 20px 24px; background: #151b2b; border-left: 4px solid #d4af37; border-radius: 4px; font-style: italic; color: #fff; }
+        .article-content blockquote { margin: 0 0 32px 0; padding: 20px 24px; background: #151b2b; border-left: 4px solid #86daff; border-radius: 4px; font-style: italic; color: #fff; }
     </style>
 </head>
 <body>

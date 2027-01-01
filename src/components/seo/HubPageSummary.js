@@ -32,6 +32,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
+import { SCHEMA_ROUTES } from '../../lib/seo/summarySchema';
 import { HOME_GAME_BENEFITS, HOME_GAME_HOST, HOME_GAME_PRICE } from '../../lib/home-games/signupIntent.mjs';
 import SmarterConversionCta from './SmarterConversionCta';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
@@ -568,6 +569,46 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Plain Definitions, For The Category You Keep Missing.' },
       { name: 'Endless', href: '/hub/trivia/endless', text: 'A Dealt Round With A Three Miss Limit.' },
+    ],
+  },
+  'trivia-cash': {
+    heading: 'About Cash Game Trivia',
+    lead:
+      'Cash Game Trivia Deals Twenty Questions About Real Cash Table Decisions, With The Stakes, Effective Stack, Position, Street And Pot In View. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Grades Each Answer, Then Explains The Line.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Side Pot Calculator', href: '/tools/side-pot-calculator', text: 'Split A Main Pot And Side Pots The Way A Dealer Does.' },
+      { name: 'Tournament Trivia', href: '/hub/trivia/mtt', text: 'The Same Twenty Questions, With Blinds And Payouts In Play.' },
+    ],
+  },
+  'trivia-mtt': {
+    heading: 'About Tournament Trivia',
+    lead:
+      'Tournament Trivia Deals Twenty Multi-Table Tournament Situations. Read The Blind Level, Stack Pressure, Position And Payout Stage Before You Commit. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. Every Answer Is Graded By The Server And Followed By An Explanation.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Blind Structure Calculator', href: '/tools/blind-structure-calculator', text: 'Build The Levels For A Tournament Of Your Own.' },
+      { name: 'ICM Trivia', href: '/hub/trivia/icm', text: 'Only The Spots Where The Payouts Change The Answer.' },
+    ],
+  },
+  'trivia-icm': {
+    heading: 'About ICM Trivia',
+    lead:
+      'ICM Trivia Asks Twenty Questions Where Chips And Prize Money Disagree. Separate The Chips You Gain From The Payout Equity You Gain, Then Choose The Line That Fits The Tournament Pressure. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Keeps The Score.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'Chop Calculator', href: '/tools/chop-calculator', text: 'See What Each Stack Is Worth When The Table Talks Deal.' },
+      { name: 'Tournament Trivia', href: '/hub/trivia/mtt', text: 'Every Stage Of A Tournament, Not Only The Money.' },
+    ],
+  },
+  'trivia-gto': {
+    heading: 'About GTO Trivia',
+    lead:
+      'GTO Trivia Deals Twenty Game Theory Spots. Lock Your Decision First, Then Read The Frequency Mix, Range Distribution And EV On File For That Spot, With No Invented Solver Numbers. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Records Every Answer.',
+    links: [
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Play The Decisions Instead Of Answering Questions About Them.' },
+      { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Opening And Defending Ranges By Position.' },
     ],
   },
   'trivia-pvp': {
@@ -1701,7 +1742,14 @@ function resolveSafeHubRedirectPath(pageKey, pathProp) {
   const key = String(pageKey || '').trim();
   if (!key || key === 'hub') return '/hub';
   if (key.startsWith('/') && !key.startsWith('//')) return key.split(/[?#]/)[0] || '/hub';
+  // The route a key's own schema names. /hub/trivia-endless was made from the key and is a 404: a
+  // player who signed up from Endless Trivia landed there.
+  if (SCHEMA_ROUTES[key]?.path) return SCHEMA_ROUTES[key].path;
   if (key === 'authors-index') return '/authors';
+  if (key === 'facts-ledger') return '/facts';
+  if (key === 'poker-series-guides') return '/poker-series/guides';
+  const section = /^(tools|learn|research|poker-rooms)(?:-(.+))?$/.exec(key);
+  if (section) return '/' + section.slice(1).filter(Boolean).join('/');
   if (key === 'compare-decision-matrix') return '/compare/decision-matrix';
   if (key === 'news-sources') return '/hub/news/sources';
   if (key.startsWith('commander-')) return ['/hub', 'commander', key.slice('commander-'.length)].join('/');
@@ -1726,6 +1774,8 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
   const Heading = as === 'h1' ? 'h1' : 'h2';
   const headingId = `hub-summary-${page}`;
   const isDiscovery = String(page).startsWith('pnm-') || ['poker-near-me', 'poker-tours', 'poker-series', 'home-games'].includes(page);
+  // "Save About Cash Game Trivia Rooms & Get Tonight's Guarantee Alerts" was on every page that lists no room.
+  const isPractice = /^(?:trivia|training|learn)(?:-|$)/.test(String(page));
   const schema = summarySchema(page, entry);
 
   return (
@@ -1771,8 +1821,8 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       ) : (
         <>
           <SmarterScheduleAlertBar
-            variant="daily"
-            label={entry.heading || 'Smarter.Poker Hub'}
+            variant={isDiscovery ? 'daily' : isPractice ? 'learn' : 'compare'}
+            label={isDiscovery ? 'Nearby' : String(entry.heading || '').replace(/^About /, '')}
             redirectPath={safeRedirectPath}
           />
           <SmarterConversionCta

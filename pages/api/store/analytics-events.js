@@ -3,6 +3,7 @@ import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
+import { normalizeFailureFunnelProperties } from '../../../src/lib/store/vipCheckoutError.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EVENT_RE = /^store_[a-z0-9_]{1,64}$/;
@@ -15,6 +16,7 @@ const EVENTS = new Set([
   'store_checkout_complete',
   'store_checkout_failed',
   'store_checkout_pending',
+  'store_checkout_server_refused',
   'store_checkout_session_created',
   'store_checkout_started',
   'store_checkout_verification_failed',
@@ -37,7 +39,7 @@ const EVENTS = new Set([
 const ROUTES = new Set(['diamonds', 'vip', 'merch', 'rewards', 'club-shop', 'fulfillment', 'unknown']);
 const PROPERTY_KEYS = new Set([
   'type', 'product', 'source', 'items', 'visible', 'matched', 'method', 'status', 'reason',
-  'from', 'to',
+  'from', 'to', 'stage', 'http_status',
   // Which surface and offer a VIP signup came from (2026-12-17).
   'entry', 'state', 'variant', 'native',
 ]);
@@ -64,6 +66,10 @@ function cleanProperties(value) {
 }
 
 const OFFER_SEEN = 'store_vip_offer_seen';
+
+export function normalizeFunnelProperties(eventName, value) {
+  return normalizeFailureFunnelProperties(eventName, cleanProperties(value));
+}
 
 /** The signed-in player, proven from their access token, or null. Never from the body. */
 async function playerOf(req) {
@@ -140,7 +146,7 @@ export default async function handler(req, res) {
       session_id: sessionId,
       event_name: eventName,
       route,
-      properties: cleanProperties(req.body?.properties),
+      properties: normalizeFunnelProperties(eventName, req.body?.properties),
     };
     if (eventName === OFFER_SEEN) {
       const player = await playerOf(req);

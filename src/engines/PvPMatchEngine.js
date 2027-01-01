@@ -290,7 +290,7 @@ export function calculateRatingChange(winnerRating, loserRating) {
 export function getRankTier(rating) {
     if (rating >= 2200) return { name: 'Diamond', icon: '◆', color: '#00bcd4' };
     if (rating >= 2000) return { name: 'Platinum', icon: '○', color: '#9e9e9e' };
-    if (rating >= 1800) return { name: 'Gold', icon: '●', color: '#ffd700' };
+    if (rating >= 1800) return { name: 'Gold', icon: '●', color: '#5aa9ff' };
     if (rating >= 1600) return { name: 'Silver', icon: '●', color: '#c0c0c0' };
     if (rating >= 1400) return { name: 'Bronze', icon: '●', color: '#cd7f32' };
     return { name: 'Iron', icon: '●', color: '#8d6e63' };

@@ -1,6 +1,7 @@
 import { formatPokerMoney, inferCurrencyForEvent } from './currencyFormat.mjs';
 import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import { hasContinuousHours } from './venueHours.mjs';
+import { weekdayOfIsoDate } from './pnmToday.mjs';
 /**
  * Tournament Value, Late-Reg Countdown & Venue Visitor Guidance Helpers.
  *
@@ -210,6 +211,20 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
       minutesRemaining:remaining, estimated:registration.estimate, closesAt:new Date(start + registration.mins * MINUTE).toISOString()};
   }
   return inactive(date === today ? 'started' : 'scheduled');
+}
+
+/**
+ * Minutes until a player can no longer enter: the published close of registration, or the
+ * start when none is published. Endless for a later day, and 0 once it is too late. A close
+ * worked out from levels is a guess (breaks move it), so it never promises anyone a seat.
+ */
+export function minutesUntilDoorsClose(t, timeZone, now = new Date()) {
+  const window = describeLateRegWindow(t, timeZone, now);
+  if (window.status === 'scheduled') return Infinity;
+  const registration = publishedWindow(t);
+  const extra = registration && !registration.estimate ? registration.mins : 0;
+  if (window.status === 'upcoming' || window.status === 'starting_soon') return window.minutesRemaining + extra;
+  return window.status === 'late_reg_open' && !window.estimated ? window.minutesRemaining : 0;
 }
 
 /**
@@ -804,6 +819,7 @@ export function computeRoomPlaybook(tournaments = []) {
   let highestGtd = 0;
   let deepestStack = 0;
   let nightlyCount = 0;
+  let dated = false;
   const dayScores = new Map();
 
   for (const t of list) {
@@ -814,7 +830,11 @@ export function computeRoomPlaybook(tournaments = []) {
     if (stack > deepestStack) deepestStack = stack;
     const mins = parseTimeToMinutes(t.start_time);
     if (mins != null && mins >= 17 * 60) nightlyCount += 1;
-    const day = String(t.day_of_week || '').trim();
+    // A one-off event is filed under its date. Count it on the weekday it falls on.
+    const filed = String(t.day_of_week || '').trim();
+    const onDate = weekdayOfIsoDate(filed);
+    if (onDate || /^\d{4}-\d{2}-\d{2}/.test(String(t.event_date || ''))) dated = true;
+    const day = onDate || filed;
     if (day && day.toLowerCase() !== 'daily') {
       const score = (gtd > 0 ? gtd / 1000 : 1) + (stack > 0 ? 1 : 0);
       dayScores.set(day, (dayScores.get(day) || 0) + score);
@@ -834,6 +854,7 @@ export function computeRoomPlaybook(tournaments = []) {
     deepestStack,
     nightlyCount,
     bestValueDay,
+    dated,
   };
 }
 

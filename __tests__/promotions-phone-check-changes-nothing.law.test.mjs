@@ -17,10 +17,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import yaml from 'js-yaml';
 import {
-  FEED_LIMIT_MS, PHONE_WIDTHS, PROMOTIONS_OUTCOMES, diamondsIn, isCount, isPageOwnError, overallOutcome, publicText,
+  FEED_LIMIT_MS, PHONE_WIDTHS, PROMOTIONS_OUTCOMES, diamondsIn, isCount, isPageOwnError, launchProblem, launchVerdict, overallOutcome, publicText,
   requestVerdict, textProblems,
 } from '../scripts/qualification/promotionsLiveExpectations.mjs';
 import { checkAnonymousFeed, guardRequests } from '../scripts/qualification/promotionsLive.mjs';
+import { launchAnswers } from '../scripts/qualification/promotionsLaunchLive.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const SITE = 'https://smarter.poker';
@@ -207,4 +208,38 @@ test('the check never agrees to the terms, and new terms never hide the page fro
   assert.deepEqual(pastTheTerms({ id: 'b' }), { id: 'b' }, 'a read without the terms is left as it is');
   const script = readFileSync(new URL('../scripts/qualification/promotionsLive.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(script, /accept-tos|accept_terms/);
+});
+
+// Why: Club Arena refused the "own tab" answer for five days while both repositories'
+// tests passed. This check presses Launch Task on the published page for each answer.
+test('the launch check presses Launch Task for every way a task opens, and no launch, start or partner request leaves', () => {
+  const { contract, answers } = launchAnswers();
+  assert.deepEqual(answers.map((a) => a.way).sort(), [...new Set(contract.answers.map((a) => a.way))].sort());
+  assert.deepEqual(answers.map((a) => a.way).sort(), ['frame', 'store', 'tab']);
+  const listed = 'https://offerwall.gg/wall/p/click/605?userId=u';
+  for (const answer of answers) {
+    const heard = [];
+    const decide = launchVerdict({ contract, answer, heard });
+    const launch = decide({ method: 'GET', url: `${SITE}/api/offerwall/launch?provider=offerwallgg&offerId=605&u=${encodeURIComponent(listed)}&mode=json` });
+    assert.equal(launch.verdict, 'quiet');
+    assert.ok(!JSON.stringify(launch.answer).includes(contract.clickUrl), 'the answer names the task that was launched');
+    for (const event of ['view', 'start']) assert.equal(decide({ method: 'POST', url: `${SITE}/api/offerwall/activity`, sent: JSON.stringify({ event }) }).verdict, 'quiet');
+    assert.equal(decide({ method: 'GET', url: `${SITE}/api/offerwall/earn-consent` }).verdict, 'quiet');
+    // Everything else is judged exactly as on the other visit.
+    for (const [method, url] of [['POST', `${SITE}/api/offerwall/launch`], ['GET', `${SITE}/api/offerwall/out`], ['POST', `${SITE}/api/offerwall/earn-consent`],
+      ['POST', `${SITE}/api/offerwall/missing-claim`], ['GET', listed], ['GET', 'https://play.google.com/store/apps/details?id=x'], ['POST', `${DB}/rest/v1/profiles`]]) {
+      assert.deepEqual(decide({ method, url }), requestVerdict({ method, url }), `${method} ${url}`);
+      assert.notEqual(decide({ method, url }).verdict, 'allow', `${method} ${url}`);
+    }
+    const good = { link: answer.way === 'store' ? answer.body.storeUrl : listed, ownTab: true, frame: answer.way === 'frame' ? listed : '', refusal: '' };
+    assert.equal(launchProblem({ answer, heard, seen: good }), '');
+    for (const seen of [{ ...good, refusal: 'This Task Cannot Open Inside Smarter.Poker.' }, { link: '', frame: '', refusal: '' }, { ...good, link: 'https://else.example/', frame: 'https://else.example/' }]) {
+      assert.notEqual(launchProblem({ answer, heard, seen }), '', JSON.stringify(seen));
+    }
+    assert.match(launchProblem({ answer, heard: heard.filter((h) => h.what === 'launch'), seen: good }), /start was recorded 0 times/);
+  }
+  assert.ok(PROMOTIONS_OUTCOMES.includes('launch-broken'));
+  const script = read('scripts/qualification/promotionsLaunchLive.mjs');
+  assert.match(script, /guardRequests\(context, \[\], launchVerdict\([\s\S]+context\.newPage\(\)/, 'guarded before a page opens');
+  assert.match(read('scripts/qualification/promotionsLive.mjs'), /report\.surfaces\.push\(\.\.\.await checkLaunches\(browser,/, 'the daily run includes it');
 });

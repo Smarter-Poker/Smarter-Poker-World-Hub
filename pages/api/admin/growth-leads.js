@@ -211,6 +211,39 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'growth-watchdog',
 ]);
 
+const WATCHDOG_CRON_ALIASES = Object.freeze([
+  'growth-watchdog',
+  'growth-pipeline-watchdog',
+  'growth-premarket-selftest',
+]);
+
+const GROWTH_CRON_QUERY_NAMES = Object.freeze([
+  ...new Set([...GROWTH_CRON_JOB_NAMES, ...WATCHDOG_CRON_ALIASES]),
+]);
+
+export function resolveCronHealthRowForJob(cronName, cronRowByName) {
+  if (!cronRowByName || typeof cronRowByName.get !== 'function') return null;
+  if (cronName !== 'growth-watchdog') {
+    return cronRowByName.get(cronName) || null;
+  }
+  let bestRow = null;
+  let bestMs = -Infinity;
+  for (const alias of WATCHDOG_CRON_ALIASES) {
+    const candidate = cronRowByName.get(alias);
+    if (!candidate) continue;
+    const runMs = candidate.last_run_at ? Date.parse(String(candidate.last_run_at)) : NaN;
+    if (Number.isFinite(runMs)) {
+      if (runMs > bestMs) {
+        bestMs = runMs;
+        bestRow = candidate;
+      }
+    } else if (!bestRow) {
+      bestRow = candidate;
+    }
+  }
+  return bestRow;
+}
+
 export const ALLOWED_EXPORT_SEGMENTS = new Set([
   'all',
   'auto_outreach',
@@ -2293,9 +2326,9 @@ async function handler(req, res) {
         adm
           .from('cron_health_log')
           .select('cron_name, last_run_at, last_status, last_duration_ms, error_message, metadata')
-          // in-list: bounded 4 growth cron job names
-          .in('cron_name', [...GROWTH_CRON_JOB_NAMES])
-          .limit(10)
+          // in-list: bounded 9 growth cron job and watchdog alias names
+          .in('cron_name', [...GROWTH_CRON_QUERY_NAMES])
+          .limit(20)
       ).catch(() => ({ data: [], error: null }));
 
       const b2bOpportunitiesPromise = synthesizeFirstPartyB2BOpportunities(adm, { limit: 15 }).catch(
@@ -2543,7 +2576,7 @@ async function handler(req, res) {
         if (cRow?.cron_name) cronRowByName.set(String(cRow.cron_name), cRow);
       }
       const cronHealth = GROWTH_CRON_JOB_NAMES.map((cronName) => {
-        const row = cronRowByName.get(cronName) || null;
+        const row = resolveCronHealthRowForJob(cronName, cronRowByName);
         const isHealthy = row?.last_status === 'success';
         return {
           cronName,

@@ -590,7 +590,7 @@
 .trivia-game .cash-out-btn,
 .trivia-result .result-action--spin-wheel {
     color: var(--tc-ink-blue);
-    text-shadow: 0 0 1cqw rgb(255 215 0 / 70%), 0 0.25cqw 0 rgb(0 0 0 / 70%);
+    text-shadow: 0 0 1cqw rgb(134 218 255 / 70%), 0 0.25cqw 0 rgb(0 0 0 / 70%);
 }
 
 .trivia-game .mute-toggle {

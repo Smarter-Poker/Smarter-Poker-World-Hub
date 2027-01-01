@@ -2,6 +2,8 @@
  * DailyTournamentsTabPanel — Extracted from poker-near-me.js renderDailyTournaments()
  * Daily tournament listing with day selector, game type chips, and filters.
  */
+import { ShareTournamentButton } from './TournamentTogether';
+import { tournamentPagePath } from '../../lib/poker-near-me/tournamentPage.mjs';
 import React, { useEffect, useState } from 'react';
 import { EVENT_EXCLUSIONS, eventFee, eventStack, selectDailyEvents } from '../../lib/poker-near-me/tournamentPreferences.mjs';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
@@ -244,7 +246,8 @@ export default function DailyTournamentsTabPanel({
                 </div>
             ) : (
                 <>
-                <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />
+                {/* With one tournament, the banner would only repeat the card under it. */}
+                {filtered.length > 1 && <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />}
                 <div className="card-grid daily-grid">
                     {shown.map((t, i) => {
                         const fee = eventFee(t);
@@ -283,11 +286,12 @@ export default function DailyTournamentsTabPanel({
                                 {t.format && <span className="tag format">{t.format}</span>}
                             </div>
                             {t.tournament_name && (
-                                <p className="card-detail">{t.tournament_name}</p>
+                                <p className="card-detail">{tournamentPagePath(t.id) ? <a href={tournamentPagePath(t.id)}>{t.tournament_name}</a> : t.tournament_name}</p>
                             )}
                             <div className="card-footer">
                                 {t.venueType && t.venueType !== 'Unknown' && <span className="venue-type">{t.venueType.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>}
                                 <TournamentReminderButton key={t.id} tournament={t} className="action-btn secondary" />
+                                <ShareTournamentButton tournament={t} className="action-btn secondary" />
                                 <a href={logHref} className="action-btn secondary" style={{ textDecoration: 'none' }}>
                                     Log Entry
                                 </a>

@@ -1,6 +1,6 @@
 import { roomLogo } from '../../../src/lib/poker-near-me/roomLogo.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { localRows, localEvents, localTours, discardDeniedGps, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
@@ -47,6 +47,7 @@ import {
   addSearchHistory as addSearchHistoryToDb,
   getSearchHistory as getSearchHistoryFromDb,
 } from '../../../src/services/pokerNearMeSearchHistory';
+import { HowDidItGo } from '../../../src/components/poker-near-me/TournamentTogether';
 import PlayerPlanningPanel from '../../../src/components/poker-near-me/PlayerPlanningPanel';
 import { getAuthUser } from '../../../src/lib/authUtils';
 import { eventBus, busEmit, EventType } from '../../../src/engine/EventBus';
@@ -67,6 +68,7 @@ import { ChooseAreaPrompt } from '../../../src/components/poker-near-me/Discover
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { FavLiveToast, TabErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import LazyPanel from '../../../src/components/poker-near-me/LazyPanel';
+import SectionRows from '../../../src/components/poker-near-me/SectionRows';
 import { PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import {
   EVENT_SECTIONS,
@@ -433,8 +435,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // for a moment rather than silently ignored.
   const scrollTargetRef = useRef(null);
   const scrollRetryRef = useRef(null);
+  // A section the player asked for from this page opens here in full, above the rows.
+  const [openedSections, setOpenedSections] = useState({});
   const scrollToSurface = useCallback((key, options) => {
     if (typeof window === 'undefined') return;
+    const primary = primarySectionForSlug(key);
+    if (primary) setOpenedSections((prev) => (prev[primary] ? prev : { ...prev, [primary]: true }));
     if (scrollRetryRef.current) window.clearTimeout(scrollRetryRef.current);
     let attempts = 0;
     const attempt = () => {
@@ -1216,7 +1222,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     plo: false,
     lowStakes: false,
     age18: false,
-    topRated: false,
+    gamesNow: false,
+    enterToday: false,
   });
   const mapFiltersPersistSkipRef = useRef(true);
   useEffect(() => {
@@ -1630,7 +1637,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     setGpsError(null);
     setUserLocation(point);
     setFilters(prev => ({...prev,radius:point.radius}));
-    setGpsLocationLabel(point.label);
+    setGpsLocationLabel(areaName(point));
     setHasSearched(true);
   }, filters.radius);
   useEffect(() => {
@@ -1647,7 +1654,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         const area = manualArea();
         gpsStateRef.current = area.state || '';
         setUserLocation(scope);
-        setGpsLocationLabel(area.label);
+        setGpsLocationLabel(areaName(area));
         setHasSearched(true);
       }
       return;
@@ -3320,7 +3327,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [travel]);
 
   const clearFilters = useCallback(() => {
-    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, topRated: false });
+    setMapFilters({ cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false, enterToday: false });
     setSelectedCity(null);
     setUserLocation(null);
     setGpsLocationLabel(null);
@@ -3447,7 +3454,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
           <p className="pnm-section__hint">
             {liveDataMode === 'estimated' || liveDataMode === 'mixed'
-              ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
+              ? 'About How Many Tables Are Going, From Each Room\u2019s Usual Games, Hours And Day.'
               : liveDataMode === 'catalog'
                 ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
               : 'Table Counts Come From The Live Games Feed.'}
@@ -3529,6 +3536,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
+          <HowDidItGo />
           <PlayerPlanningPanel userId={userId} />
           <FavoritesTabPanel
             allVenuesForMap={allVenuesForMap}
@@ -3760,6 +3768,22 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     </section>
   );
 
+  const nearest = discoveryCenter ? venueCardList[0] : null;
+  const nearestMiles = Number(nearest?.distance_mi ?? nearest?.distance);
+  const tonight = localRows(dailyTournaments, discoveryCenter, filters.radius).length;
+  const savedCount = Array.isArray(favorites) ? favorites.length : Object.values(favorites || {}).filter(Boolean).length;
+  const sectionFacts = {
+    venues: nearest
+      ? `${venueCardList.length} ${venueCardList.length === 1 ? 'Room' : 'Rooms'} Within ${filters.radius} Mi · Nearest Is ${nearest.name}${Number.isFinite(nearestMiles) ? `, ${nearestMiles.toFixed(1)} Mi` : ''}`
+      : 'Casinos, Card Rooms, Clubs And Home Games',
+    events: discoveryCenter && tonight && !dbStats.tournamentsUnavailable
+      ? `${tonight} ${tonight === 1 ? 'Tournament' : 'Tournaments'} Near You ${filters.selectedDay === getCurrentDay() ? 'Today' : `On ${filters.selectedDay}`} · Tours And Series`
+      : 'Daily Tournaments, Tours, Series And The Calendar',
+    live: 'Cash Games And Stakes At Every Room',
+    map: 'Every Room On One Map',
+    saved: savedCount ? `${savedCount} Saved` : 'Save A Room, Tour Or Series To Find It Here',
+    more: 'Road Trips, Game Alerts, Best Time To Go And Trip Cost',
+  };
   const stackedSections = {
     venues: venuesSection,
     events: eventsSection,
@@ -4054,13 +4078,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <div className="pnm-sd-status">
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
-              {manual && <button type="button" className="pnm-local-summary" onClick={open}>
-                {discoveryCenter ? 'Change Area' : 'Enter ZIP Or Drop A Pin'} · {filters.radius} Mi
+              {manual && !discoveryCenter && <button type="button" className="pnm-local-summary" onClick={open}>
+                Enter ZIP Or Drop A Pin · {filters.radius} Mi
               </button>}
               {discoveryCenter ? (
-                <div className="pnm-local-summary" role="status">
+                <div className="pnm-local-summary pnm-area-row">
+                  <div role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
                   <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
+                </div>
+                  {manual && <button type="button" className="pnm-area-row__change" onClick={open} aria-label="Change Area">Change</button>}
                 </div>
               ) : manual ? null : filters.radius !== 'any' ? (
                 <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>
@@ -4115,7 +4142,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 liveFavs.length === 1
                   ? `${liveFavs[0].name}: ${cashGameCountLabel(liveFavs[0].live_data)}`
                   : estimatedFavorites.length > 0
-                    ? `${liveFavs.length} Favorites Have Cash-Game Activity Estimates`
+                    ? `${liveFavs.length} Of Your Rooms Usually Have Games Going Now`
                     : `${liveFavs.length} Of Your Favorites Have Live Tables Running!`;
               return (
                 <FavLiveToast
@@ -4373,9 +4400,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     </button>
                   )}
 
-                  {orderedPrimarySections(entrySlug).map((tab) => (
+                  {orderedPrimarySections(entrySlug).filter((tab) => tab.key === leadingPrimary || openedSections[tab.key]).map((tab) => (
                     <React.Fragment key={tab.key}>{stackedSections[tab.key]}</React.Fragment>
                   ))}
+                  <SectionRows
+                    sections={orderedPrimarySections(entrySlug).filter((tab) => tab.key !== leadingPrimary && !openedSections[tab.key])}
+                    facts={sectionFacts}
+                  />
                 </div>
                 {/* end pnm-content */}
               </div>
@@ -4402,6 +4433,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               )}
 
               {serverTabContent.kind === 'directory' && initialVenues.length > 0 && (
+                <details className="pnm-about">
+                <summary>Featured Poker Rooms</summary>
                 <section className="pnm-ssr-directory" aria-labelledby="pnm-ssr-directory-title">
                   <div className="pnm-ssr-directory-heading">
                     <div>
@@ -4435,6 +4468,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     ))}
                   </div>
                 </section>
+                </details>
               )}
 
             {/* WHAT THIS TAB IS (AEO phase 3, 2026-09-19).
@@ -4455,7 +4489,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             </div>
 
             {HUB_PAGE_SUMMARIES[`pnm-${canonicalSlug}`] && (
-              <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              <details className="pnm-about">
+                <summary>About This Page</summary>
+                <HubPageSummary page={`pnm-${canonicalSlug}`} />
+              </details>
             )}
           </div>
         </PullToRefresh>

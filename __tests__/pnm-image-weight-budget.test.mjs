@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HEADERS = 'public/images/smarterdesign/headers';
 // The framed lobby tiles went on 2026-12-31 (Dan: no bulky icons); these replaced them.
-const ICONS = 'public/images/smarterdesign/icons-v2';
+const ICONS = 'public/images/smarterdesign/icons-v3';
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const list = (dir, re) => fs.readdirSync(path.join(ROOT, dir)).filter((n) => re.test(n)).sort();
 const size = (dir, name) => fs.statSync(path.join(ROOT, dir, name)).size;
@@ -77,8 +77,8 @@ test('the lobby loads one bounded sprite for all shortcuts instead of separate t
   assert.match(src, /<DiscoveryArt index=\{index\}/);
   assert.doesNotMatch(src, /tile-.*\.webp/);
   const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
-  assert.match(css,/controls\.webp/);
-  for (const [name, budget] of [['controls',512],['nearby-chips',48]]) {
+  assert.match(css,/controls-v3\.webp/);
+  for (const [name, budget] of [['controls-v3',256],['nearby-chips',48]]) {
     const bytes = fs.readFileSync(path.join(ROOT,'public/images/pnm-redesign',name+'.webp'));
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
     assert.ok(bytes.length <= budget*1024);

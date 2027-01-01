@@ -15,19 +15,64 @@ import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
 
 export async function getServerSideProps({ params, req, res }) {
     res.setHeader('Cache-Control', 'private, no-store');
-    const code = normalizePlayerInviteCode(params?.code);
-    if (!code) return { notFound: true };
-    const preview = isLinkPreviewBot(req.headers['user-agent']);
-    let referral;
-    try {
-        referral = preview ? await resolveSignupReferralCode(code) : await bindSignupReferral(req, res, code);
-    } catch (error) {
-        // Could not look it up is not "no such player": the form reads ref= again.
-        console.warn('[join] invite lookup failed:', error?.message || error);
-        return { props: { alias: null, signupHref: playerInviteSignupHref(code), preview } };
+    const rawParam = Array.isArray(params?.code) ? params.code[0] : params?.code;
+    const upperCode = typeof rawParam === 'string' ? rawParam.trim().toUpperCase() : '';
+    if (!upperCode) return { notFound: true };
+
+    const code = normalizePlayerInviteCode(rawParam);
+    const preview = isLinkPreviewBot(req?.headers?.['user-agent']);
+    if (code) {
+        let referral;
+        try {
+            referral = preview ? await resolveSignupReferralCode(code) : await bindSignupReferral(req, res, code);
+        } catch (error) {
+            // Could not look it up is not "no such player": the form reads ref= again.
+            console.warn('[join] invite lookup failed:', error?.message || error);
+            return { props: { alias: null, signupHref: playerInviteSignupHref(code), preview } };
+        }
+        if (referral) {
+            return { props: { alias: referral.alias || null, signupHref: signupHrefForBinding(referral), preview } };
+        }
     }
-    if (!referral) return { notFound: true };
-    return { props: { alias: referral.alias || null, signupHref: signupHrefForBinding(referral), preview } };
+
+    const growthTableCodeRe = /^(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}$/i;
+    const sixCharClockRe = /^[A-Z0-9]{6}$/;
+    let shouldRedirectToTableScan = growthTableCodeRe.test(upperCode);
+    if (
+        !shouldRedirectToTableScan &&
+        sixCharClockRe.test(upperCode) &&
+        typeof process !== 'undefined' &&
+        Boolean(process?.env?.SUPABASE_SECRET_KEY || process?.env?.SUPABASE_SERVICE_ROLE_KEY)
+    ) {
+        try {
+            const { getServiceSupabase } = await import('../../src/lib/apiSupabase.js');
+            const adm = getServiceSupabase();
+            if (adm && typeof adm.from === 'function') {
+                const [clockRes, leadRes] = await Promise.all([
+                    Promise.resolve(
+                        adm.from('growth_live_clocks').select('table_code').eq('table_code', upperCode).maybeSingle()
+                    ).catch(() => ({ data: null })),
+                    Promise.resolve(
+                        adm.from('growth_captured_leads').select('table_code').eq('table_code', upperCode).maybeSingle()
+                    ).catch(() => ({ data: null })),
+                ]);
+                shouldRedirectToTableScan = Boolean(clockRes?.data?.table_code || leadRes?.data?.table_code);
+            }
+        } catch {
+            shouldRedirectToTableScan = false;
+        }
+    }
+
+    if (shouldRedirectToTableScan) {
+        return {
+            redirect: {
+                destination: `/table-scan/${encodeURIComponent(upperCode)}`,
+                permanent: false,
+            },
+        };
+    }
+
+    return { notFound: true };
 }
 
 export default function PlayerInviteLanding({ alias, signupHref, preview }) {

@@ -7,5 +7,5 @@ button.examples:focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px;
 .item { display: grid; gap: 4px; min-width: 0; }
 .item img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 .item small { color: #c3d0da; font-size: 12px; line-height: 1.25; }
-.arrow { align-self: center; color: #f0d38a; font-size: 18px; }
-.go { justify-self: center; min-height: 20px; color: #f0d38a; font-weight: 700; }
+.arrow { align-self: center; color: #86daff; font-size: 18px; }
+.go { justify-self: center; min-height: 20px; color: #86daff; font-weight: 700; }

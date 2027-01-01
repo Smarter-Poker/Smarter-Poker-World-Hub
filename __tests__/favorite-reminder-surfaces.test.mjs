@@ -45,7 +45,8 @@ test('a starred event that was cancelled or moved is under the favorite switch',
     assert.equal(map.tournament_favorite_registered_3m, 'tournament_starting');
     assert.ok(PUSH_TYPE_KEYS.has('tournament_favorite'));
     const snapshot = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json'));
-    assert.match(snapshot.source, /20261231222015/);
+    // At or after the migration that named the favorites: a later map keeps them.
+    assert.ok(Number(snapshot.source.match(/migrations\/(\d{14})/)?.[1]) >= 20261231222015, snapshot.source);
     for (const [type, key] of [['tournament_favorite', 'tournament_favorite'], ['tournament_favorite_3m', 'tournament_favorite'],
         ['tournament_favorite_changed', 'tournament_favorite'], ['tournament_favorite_registered_3m', 'tournament_starting']]) {
         assert.equal(snapshot.map[type], key, type);
@@ -239,4 +240,56 @@ test('the summary adds the period up, newest day first, and keeps the skip reaso
     assert.deepEqual(s.days[1].skipReasons, [{ reason: 'quiet_hours', count: 1 }, { reason: 'type_disabled:tournament_favorite', count: 1 }]);
     assert.deepEqual(s.skipReasons, [{ reason: 'quiet_hours', count: 5 }, { reason: 'type_disabled:tournament_favorite', count: 1 }]);
     assert.equal(summarizeFavoriteReminderReport({ days: [] }).conversion, null);
+});
+
+// ---- 4. the visible surfaces ----------------------------------------------
+import { reasonLabel, REPORT_DAY_CHOICES } from '../src/lib/admin/favoriteReminderReport.mjs';
+
+test('the two options sit under the favorite switch and are hidden until the server has them', () => {
+    const toggle = read('src/components/notifications/PushNotificationToggle.jsx');
+    assert.match(toggle, /if \(t\.key !== 'tournament_favorite'\) return row;/);
+    assert.match(toggle, /<FavoriteReminderOptions authFetch=\{authFetch\} disabled=\{muteAll \|\| !on\}/);
+    const options = read('src/components/notifications/FavoriteReminderOptions.jsx');
+    assert.match(options, /if \(!options\) return null;/);
+    assert.match(options, /json\.available !== true/);
+    assert.match(options, />Remind Me</);
+    assert.match(options, />Also Remind Me Of Its Satellites</);
+    // A save is confirmed by the answer; a refusal rolls back and reports (CLAUDE.md 10.87).
+    assert.match(options, /!res\.ok \|\| json\.ok !== true \|\| json\.options\?\.leadMinutes !== next\.leadMinutes/);
+    assert.match(options, /setOptions\(previous\);\s*onError\?\.\('Could Not Save That Setting'\)/);
+    assert.doesNotMatch(options, /supabase|localStorage/);
+});
+
+test('the switch no longer promises three minutes, since the player chooses the lead', async () => {
+    const { PUSH_TYPES } = await import('../src/lib/push/push-prefs.js');
+    const type = PUSH_TYPES.find((t) => t.key === 'tournament_favorite');
+    assert.equal(type.label, 'Favorite Tournament Reminders');
+    assert.doesNotMatch(type.desc, /3 minutes/);
+});
+
+test('the staff page: three states, the admin fetch, a nav entry, no yellow and no em dash', () => {
+    const page = read('pages/admin/favorite-reminders.js');
+    const css = read('src/components/admin/FavoriteRemindersAdmin.module.css');
+    assert.match(page, /adminFetch\(`\/api\/admin\/favorite-reminders\?days=\$\{period\}`/);
+    assert.match(page, /installed === false/);
+    assert.match(page, /This Is Not A Report Of Zero Reminders/);
+    assert.match(page, /role="alert"/);
+    for (const label of ['Players With Stars', 'Pushes Sent', 'Registered After Being Told', 'Stuck Now', 'Queued Late', 'Change Notices', 'Bell Only']) {
+        assert.ok(page.includes(label), label);
+    }
+    assert.match(read('src/components/admin/OperatorConsoleShell.jsx'), /\{ href: '\/admin\/favorite-reminders', label: 'Favorite Reminders' \}/);
+    for (const source of [page, css, read('src/components/notifications/FavoriteReminderOptions.jsx')]) {
+        assert.doesNotMatch(source, /\u2014/);
+        assert.doesNotMatch(source, /yellow|gold|amber|#f59e0b|#fbbf24|#facc15|#ffd700/i);
+        assert.doesNotMatch(source, /\p{Extended_Pictographic}/u);
+    }
+    assert.deepEqual([...REPORT_DAY_CHOICES], [2, 7, 14, 30]);
+});
+
+test('a held reason reads in plain words, and an unknown one is still shown', () => {
+    assert.equal(reasonLabel('quiet_hours'), 'Quiet Hours');
+    assert.equal(reasonLabel('type_disabled:tournament_favorite'), 'Category Switched Off');
+    assert.equal(reasonLabel('daily_cap_reached:3'), 'Daily Limit Reached');
+    assert.equal(reasonLabel('some_new_reason'), 'Some New Reason');
+    assert.equal(reasonLabel(''), 'Unknown');
 });

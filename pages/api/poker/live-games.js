@@ -1,3 +1,5 @@
+import { rewardAgreement } from '../../../src/lib/poker-near-me/tableReportReward.mjs';
+import { safeAward } from '../../../src/lib/rewards/awardGuard';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -185,7 +187,9 @@ try {
           return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(201).json({ success: true, game: data });
+        // Both players are paid when this agrees with another player's report; a report stands either way.
+        const diamonds = await rewardAgreement({ supabase: getSupabase(), award: safeAward, mine: { ...insertData, venue_id: venueIdNum }, now });
+        return res.status(201).json({ success: true, game: data, diamonds });
       }
 
       if (req.method === 'GET') {

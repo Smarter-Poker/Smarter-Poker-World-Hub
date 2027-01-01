@@ -289,10 +289,10 @@ export default function MapSurfaceFrame({
         onClickCapture={openFromTap}
       >
         {children}
-        {!expanded && allowFullscreen && tapOpens ? (
-          <span className="pnm-map-surface__tap-hint" aria-hidden="true">Tap Map For Full Screen</span>
-        ) : null}
       </div>
+      {!expanded && allowFullscreen && tapOpens ? (
+        <button type="button" className="pnm-map-surface__tap-hint" onClick={toggleFullscreen}>Tap Map For Full Screen</button>
+      ) : null}
       {expanded && (
         <p className="pnm-map-surface__escape-hint" aria-hidden="true">
           Esc To Close

@@ -266,11 +266,11 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
     const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/hub/social-pages/${page?.slug || page?.id}` : '';
 
     return (
-        <div id={`post-${post.id}`} data-page-post={post.id} style={{ background: C.card, borderRadius: 12, border: (post.post_type === 'announcement') ? '2px solid #F5A623' : post.is_pinned ? '2px solid #1877F2' : `1px solid ${C.border}`, marginBottom: 12, overflow: 'hidden', position: 'relative' }}>
+        <div id={`post-${post.id}`} data-page-post={post.id} style={{ background: C.card, borderRadius: 12, border: (post.post_type === 'announcement') ? '2px solid #0866ff' : post.is_pinned ? '2px solid #1877F2' : `1px solid ${C.border}`, marginBottom: 12, overflow: 'hidden', position: 'relative' }}>
             {/* Announcement badge */}
             {post.post_type === 'announcement' && (
-                <div style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #FFF3E0, #FFE0B2)', fontSize: 12, fontWeight: 700, color: '#E65100', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#E65100"><path d="M18 8a3 3 0 00-3-3H9a3 3 0 00-3 3v6a3 3 0 003 3h1l-1 4h2l1-4h1l3 4h2l-3-4a3 3 0 003-3V8z"/></svg>
+                <div style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #EAF3FF, #D6E8FF)', fontSize: 12, fontWeight: 700, color: '#0B57D0', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#0B57D0"><path d="M18 8a3 3 0 00-3-3H9a3 3 0 00-3 3v6a3 3 0 003 3h1l-1 4h2l1-4h1l3 4h2l-3-4a3 3 0 003-3V8z"/></svg>
                     ANNOUNCEMENT
                 </div>
             )}
@@ -2209,7 +2209,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         );
     }
 
-    const typeColors = { venue: C.blue, group: C.green, community: '#8b5cf6', brand: '#F5A623' };
+    const typeColors = { venue: C.blue, group: C.green, community: '#8b5cf6', brand: '#0E7490' };
     const pageColor = typeColors[page.page_type || 'venue'] || C.blue;
 
     return (
@@ -2349,7 +2349,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 )}
                             </div>
                             </div>
-                            <div style={{ paddingBottom: 8, flex: 1, minWidth: 0 }}>
+                            {/* The row starts 65px up, over the cover, for the picture alone. Lined up with its
+                                bottom edge, a name with an address line under it reached up behind the cover. */}
+                            <div style={{ alignSelf: 'flex-start', paddingTop: 71, paddingBottom: 8, flex: 1, minWidth: 0 }}>
                                 <h1 style={{ fontSize: 26, fontWeight: 800, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: 6, lineHeight: 1.2 }}>
                                     {page.name}
                                     {page.is_verified && (
@@ -2404,25 +2406,25 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                             if (missing.length === 0) return null;
                             return (
                                 <div style={{
-                                    background: 'linear-gradient(135deg, #FFF7ED, #FFFBF0)',
-                                    border: '1.5px solid #F59E0B',
+                                    background: 'linear-gradient(135deg, #F2F8FF, #EAF3FF)',
+                                    border: '1.5px solid #0866ff',
                                     borderRadius: 12, padding: '12px 16px',
                                     display: 'flex', alignItems: 'center', gap: 12,
                                     marginBottom: 4, flexWrap: 'wrap',
                                 }}>
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0866ff" strokeWidth="2" style={{ flexShrink: 0 }}>
                                         <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
                                     </svg>
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#92400E' }}>Finish Your Page Setup</p>
-                                        <p style={{ margin: '2px 0 0', fontSize: 13, color: '#B45309' }}>Missing: {missing.join(', ')}</p>
+                                        <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#0B3F8F' }}>Finish Your Page Setup</p>
+                                        <p style={{ margin: '2px 0 0', fontSize: 13, color: '#0B57D0' }}>Missing: {missing.join(', ')}</p>
                                     </div>
                                     <button
                                         id="btn-finish-page-setup"
                                         onClick={() => router.push(`/hub/social-pages/${pageId}/manage`)}
                                         style={{
                                             padding: '7px 16px', borderRadius: 8, border: 'none',
-                                            background: '#F59E0B', color: '#fff', fontSize: 13,
+                                            background: '#0866ff', color: '#fff', fontSize: 13,
                                             fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
                                             whiteSpace: 'nowrap', flexShrink: 0,
                                         }}
@@ -2494,15 +2496,6 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     </svg>
                                 </button>
                             )}
-                            <button onClick={() => toast.success('Messaging coming soon!')} style={{
-                                padding: '10px 18px', borderRadius: 10, border: `1px solid ${C.border}`,
-                                background: '#E4E6EB', color: C.text, fontSize: 14,
-                                fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                                display: 'flex', alignItems: 'center', gap: 6,
-                            }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                                Message
-                            </button>
                         </div>
 
                         {/* Social Actions — Secondary Row */}
@@ -2533,22 +2526,6 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                             }}>
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/><line x1="12" y1="17" x2="12" y2="3"/></svg>
                                 Live Games
-                            </button>
-                                <button onClick={() => toast.success('Video calling coming soon!')} aria-label="Start video call" style={{
-                                padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
-                                background: C.bg, color: C.text, fontSize: 13, fontWeight: 600,
-                                cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5,
-                            }}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.blue} strokeWidth="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-                                Video
-                            </button>
-                            <button onClick={() => toast.success('Voice calling coming soon!')} aria-label="Start voice call" style={{
-                                padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
-                                background: C.bg, color: C.text, fontSize: 13, fontWeight: 600,
-                                cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5,
-                            }}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.12.56.26 1.1.44 1.63a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.53.18 1.07.32 1.63.44A2 2 0 0122 16.92z"/></svg>
-                                Call
                             </button>
                             <button onClick={() => { if (!user) { router.push('/auth/login'); return; } window.dispatchEvent(new CustomEvent('sp-focus-composer')); }} aria-label="Upload photo or video" style={{
                                 padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
@@ -2679,7 +2656,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                         return (
                                             <div style={{ marginBottom: 14 }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5A623" strokeWidth="2">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0866ff" strokeWidth="2">
                                                         <path d="M12 17v5" /><path d="M9 10.76a2 2 0 01-1 1.73V15h6v-2.51a2 2 0 01-1-1.73V4a2 2 0 00-4 0v6.76z" />
                                                     </svg>
                                                     <span style={{ fontSize: 13, fontWeight: 700, color: C.text }}>Pinned</span>
@@ -2699,8 +2676,8 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                                         }} style={{
                                                             flexShrink: 0, width: 220, padding: '10px 12px',
-                                                            background: '#FFFBF0', borderRadius: 10,
-                                                            border: '1px solid #F5D78E', cursor: 'pointer',
+                                                            background: '#F2F8FF', borderRadius: 10,
+                                                            border: '1px solid #B5D3FF', cursor: 'pointer',
                                                             transition: 'transform 0.15s',
                                                         }}
                                                         onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
@@ -3139,7 +3116,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                             <div>
                                                 <div style={{ display: 'flex', gap: 2 }}>
                                                     {[1,2,3,4,5].map(s => (
-                                                        <span key={s} style={{ color: s <= Math.round(avgRating) ? '#F5A623' : '#DDD', fontSize: 18 }}>{'\u2605'}</span>
+                                                        <span key={s} style={{ color: s <= Math.round(avgRating) ? '#0866ff' : '#DDD', fontSize: 18 }}>{'\u2605'}</span>
                                                     ))}
                                                 </div>
                                                 <span style={{ fontSize: 12, color: C.textSec }}>{reviews.length} review{reviews.length !== 1 ? 's' : ''}</span>
@@ -3155,7 +3132,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                 {[1,2,3,4,5].map(s => (
                                                     <button key={s} onClick={() => setReviewRating(s)} style={{
                                                         border: 'none', background: 'none', cursor: 'pointer', fontSize: 28, padding: 0,
-                                                        color: s <= reviewRating ? '#F5A623' : '#CCC',
+                                                        color: s <= reviewRating ? '#0866ff' : '#CCC',
                                                     }}>{'\u2605'}</button>
                                                 ))}
                                             </div>
@@ -3213,7 +3190,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                                                 <div style={{ display: 'flex', gap: 1 }}>
                                                                     {[1,2,3,4,5].map(s => (
-                                                                        <span key={s} style={{ color: s <= r.overall_rating ? '#F5A623' : '#DDD', fontSize: 13 }}>{'\u2605'}</span>
+                                                                        <span key={s} style={{ color: s <= r.overall_rating ? '#0866ff' : '#DDD', fontSize: 13 }}>{'\u2605'}</span>
                                                                     ))}
                                                                 </div>
                                                                 <span style={{ fontSize: 11, color: C.textSec }}>{timeAgo(r.created_at)}</span>
@@ -3341,7 +3318,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                     scheduled: { bg: 'rgba(35,116,225,0.12)', text: '#2374e1' },
                                                     registration: { bg: 'rgba(49,162,76,0.12)', text: '#31a24c' },
                                                     running: { bg: 'rgba(240,40,73,0.12)', text: '#f02849' },
-                                                    paused: { bg: 'rgba(255,165,0,0.12)', text: '#FFA500' },
+                                                    paused: { bg: 'rgba(71,85,105,0.12)', text: '#475569' },
                                                     final_table: { bg: 'rgba(139,92,246,0.12)', text: '#8b5cf6' },
                                                 };
                                                 const sc = statusColors[t.status] || statusColors.scheduled;
@@ -3386,7 +3363,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                                         <span style={{
                                                                             display: 'inline-block', padding: '2px 8px', borderRadius: 10,
                                                                             fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                                                                            background: 'rgba(255,165,0,0.12)', color: '#FFA500',
+                                                                            background: 'rgba(8,102,255,0.12)', color: '#0866ff',
                                                                         }}>Rebuys</span>
                                                                     )}
                                                                 </div>
@@ -3502,7 +3479,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
                                         <div style={{ display: 'flex', gap: 1 }}>
                                             {[1,2,3,4,5].map(s => (
-                                                <span key={s} style={{ color: s <= Math.round(avgRating) ? '#F5A623' : '#DDD', fontSize: 14 }}>{'\u2605'}</span>
+                                                <span key={s} style={{ color: s <= Math.round(avgRating) ? '#0866ff' : '#DDD', fontSize: 14 }}>{'\u2605'}</span>
                                             ))}
                                         </div>
                                         <span style={{ fontSize: 12, color: C.textSec }}>{avgRating} ({reviews.length})</span>
@@ -4194,7 +4171,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                         background: '#fff', borderRadius: 20, padding: '24px 36px',
                         boxShadow: '0 12px 40px rgba(0,0,0,0.2)',
                         textAlign: 'center', animation: 'sp-milestone-in 0.5s ease-out',
-                        border: '3px solid #F5A623',
+                        border: '3px solid #0866ff',
                     }}>
                         <div style={{ fontSize: 42, marginBottom: 4 }}>🎉</div>
                         <div style={{ fontSize: 22, fontWeight: 800, color: '#050505' }}>{showMilestone.toLocaleString()} Followers!</div>

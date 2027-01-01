@@ -56,7 +56,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -69,13 +69,13 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                 alignItems: 'center',
                 marginBottom: '12px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     📚 Quick Reference
                 </h4>
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -94,10 +94,10 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                         style={{
                             flex: 1,
                             padding: '6px',
-                            background: activeCard === tab.key ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
-                            border: activeCard === tab.key ? '1px solid rgba(255, 215, 0, 0.4)' : '1px solid rgba(255, 255, 255, 0.1)',
+                            background: activeCard === tab.key ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
+                            border: activeCard === tab.key ? '1px solid rgba(134, 218, 255, 0.4)' : '1px solid rgba(255, 255, 255, 0.1)',
                             borderRadius: '6px',
-                            color: activeCard === tab.key ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                            color: activeCard === tab.key ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                             fontSize: '9px',
                             fontWeight: 600,
                             cursor: 'pointer'
@@ -129,7 +129,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                                         {hand.example}
                                     </div>
                                 </div>
-                                <div style={{ fontSize: '8px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                                <div style={{ fontSize: '8px', color: 'rgba(134, 218, 255, 0.7)' }}>
                                     {hand.odds}
                                 </div>
                             </div>
@@ -143,12 +143,12 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                             display: 'grid',
                             gridTemplateColumns: '1fr 1fr 1fr',
                             padding: '6px',
-                            background: 'rgba(255, 215, 0, 0.1)',
+                            background: 'rgba(134, 218, 255, 0.1)',
                             borderRadius: '4px',
                             marginBottom: '6px',
                             fontSize: '9px',
                             fontWeight: 600,
-                            color: '#FFD700'
+                            color: '#86daff'
                         }}>
                             <span>Bet Size</span>
                             <span>Odds</span>
@@ -181,13 +181,13 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                                 marginBottom: '4px'
                             }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-                                    <span style={{ fontSize: '11px', fontWeight: 600, color: '#FFD700' }}>
+                                    <span style={{ fontSize: '11px', fontWeight: 600, color: '#86daff' }}>
                                         {pos.pos}
                                     </span>
                                     <span style={{
                                         fontSize: '9px',
                                         color: pos.advantage === 'Best' ? '#4CAF50' :
-                                            pos.advantage === 'Worst' ? '#f44336' : '#FF9800'
+                                            pos.advantage === 'Worst' ? '#f44336' : '#86daff'
                                     }}>
                                         {pos.advantage}
                                     </span>
@@ -203,7 +203,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                 {activeCard === 'sizing' && (
                     <div style={{ padding: '8px' }}>
                         <div style={{ marginBottom: '12px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#FFD700', marginBottom: '4px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#86daff', marginBottom: '4px' }}>
                                 C-Bet Sizing
                             </div>
                             <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
@@ -213,7 +213,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                             </div>
                         </div>
                         <div style={{ marginBottom: '12px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#FFD700', marginBottom: '4px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#86daff', marginBottom: '4px' }}>
                                 Value Bet Sizing
                             </div>
                             <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
@@ -223,7 +223,7 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                             </div>
                         </div>
                         <div>
-                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#FFD700', marginBottom: '4px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#86daff', marginBottom: '4px' }}>
                                 3-Bet Sizing
                             </div>
                             <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
@@ -245,10 +245,10 @@ export function QuickReference({ onAskJarvis, onClose }: QuickReferenceProps) {
                     width: '100%',
                     marginTop: '12px',
                     padding: '10px',
-                    background: 'rgba(255, 215, 0, 0.2)',
-                    border: '1px solid rgba(255, 215, 0, 0.4)',
+                    background: 'rgba(134, 218, 255, 0.2)',
+                    border: '1px solid rgba(134, 218, 255, 0.4)',
                     borderRadius: '8px',
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '11px',
                     fontWeight: 600,
                     cursor: 'pointer'

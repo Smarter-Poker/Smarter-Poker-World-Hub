@@ -16,8 +16,9 @@
  *   - the text is cut to REVIEW_MODERATION_MAX before it is sent, and the
  *     reply is capped at a few tokens.
  *
- * A provider error still leaves the review unflagged, as before: the route
- * does not refuse a review because the moderation provider is down.
+ * The review is always saved. When nobody could check it (no provider key, or
+ * the provider failed) it is held, and the owner is told one is waiting
+ * (trg_venue_review_waiting). Until 2027-01-01 those went straight out unread.
  */
 
 export const REVIEW_MODERATION_MAX = 2000;
@@ -47,14 +48,17 @@ export function readModerationDecision(reply) {
   return 'UNCLEAR';
 }
 
+const UNCHECKED = Object.freeze({ is_flagged: true, flag_reason: 'Not checked automatically; held for review', decision: 'ERROR' });
+
 /**
  * Runs the moderation call. `grok` is the shared OpenAI-compatible client.
  * Returns { is_flagged, flag_reason, decision }; decision 'ERROR' when the
- * provider call failed (the review is then left unflagged).
+ * provider call failed or there is no provider (`grok` is null); the review is then held.
  */
 export async function moderateReviewText(grok, text) {
   const clean = String(text ?? '').trim();
   if (!clean) return { is_flagged: false, flag_reason: null, decision: 'EMPTY' };
+  if (!grok) return { ...UNCHECKED };
   let reply;
   try {
     const result = await grok.chat.completions.create({
@@ -69,7 +73,7 @@ export async function moderateReviewText(grok, text) {
     reply = result?.choices?.[0]?.message?.content;
   } catch (err) {
     console.warn('[Moderation AI] error:', err?.message || err);
-    return { is_flagged: false, flag_reason: null, decision: 'ERROR' };
+    return { ...UNCHECKED };
   }
   const decision = readModerationDecision(reply);
   if (decision === 'PASS') return { is_flagged: false, flag_reason: null, decision };

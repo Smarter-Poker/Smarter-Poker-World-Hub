@@ -147,12 +147,12 @@ export default function GlobalErrorCatcher() {
                 background: isError
                     ? 'linear-gradient(135deg, #1a0000 0%, #2d0000 100%)'
                     : 'linear-gradient(135deg, #1a1a00 0%, #2d2d00 100%)',
-                border: `1px solid ${isError ? '#ff6b6b44' : '#ffaa0044'}`,
-                color: isError ? '#ff6b6b' : '#ffaa00',
+                border: `1px solid ${isError ? '#ff6b6b44' : '#86daff44'}`,
+                color: isError ? '#ff6b6b' : '#86daff',
                 fontSize: 13,
                 fontWeight: 500,
                 fontFamily: '"Segoe UI", system-ui, sans-serif',
-                boxShadow: `0 8px 32px rgba(0, 0, 0, 0.6), 0 0 20px ${isError ? 'rgba(255, 107, 107, 0.1)' : 'rgba(255, 170, 0, 0.1)'}`,
+                boxShadow: `0 8px 32px rgba(0, 0, 0, 0.6), 0 0 20px ${isError ? 'rgba(255, 107, 107, 0.1)' : 'rgba(134, 218, 255, 0.1)'}`,
                 backdropFilter: 'blur(12px)',
                 display: 'flex',
                 alignItems: 'center',

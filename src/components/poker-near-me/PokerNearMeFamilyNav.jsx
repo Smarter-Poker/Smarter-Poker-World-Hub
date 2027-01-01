@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+
+import { pnmPageName, trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
 const GlobalSearchOverlay = dynamic(() => import('./GlobalSearchOverlay'), { ssr: false });
 
@@ -81,6 +83,8 @@ function buildCarriedQuerySuffix(query) {
 export default function PokerNearMeFamilyNav({ className = '' }) {
   const router = useRouter();
   const path = (router.asPath || router.pathname || '').split('?')[0];
+  // Every Poker Near Me page has this bar, so this counts every page once per visit to it.
+  useEffect(() => { if (router.isReady !== false && path) trackPnmAttribution('page_view', { surface: pnmPageName(path) }); }, [path, router.isReady]);
   const carriedSuffix = buildCarriedQuerySuffix(router?.query);
   const resolvedLinks = FAMILY_LINKS.map((link) => ({
     ...link,

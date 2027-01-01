@@ -76,7 +76,10 @@
  * The 2026-12-30 live read after the directory sweep counted 520 rooms, 32 in Nevada and 178 with verification dates.
  * 2026-12-31: 519 and 94 in Texas, after 1829 Texas Card House Austin was retired
  * as a duplicate of 1920 TCH Social Austin (same address and phone).
+ * 2027-01-01: 518 and 24 in Montana. The Missoula VFW room gave up its card license.
+ * Lowering a state means lowering this total in the same change; a law adds them up.
  * 394 carry a verification date after 20261231102500 read 236 more on their own sites.
+ * 2027-01-01: 518 listed rooms (24 in Montana; 403 NLH, 166 PLO).
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -88,10 +91,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 519;
+export const VERIFIED_LISTED_VENUES = 518;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-12-31';
+export const VENUE_COUNT_VERIFIED_AT = '2027-01-01';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -159,7 +162,7 @@ export const VERIFIED_VENUE_COUNT = 394;
 export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 65, CO: 7, CT: 2, DE: 2, FL: 28, GA: 1, IA: 5, IL: 12,
   IN: 8, KS: 3, KY: 8, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
-  MS: 8, MT: 25, NC: 5, ND: 3, NE: 1, NH: 12, NJ: 3, NM: 3, NV: 32, NY: 7,
+  MS: 8, MT: 24, NC: 5, ND: 3, NE: 1, NH: 12, NJ: 3, NM: 3, NV: 32, NY: 7,
   OH: 21, OK: 10, OR: 21, PA: 11, RI: 1, SD: 5, TX: 94, VA: 5, WA: 38, WI: 3,
   WV: 3, WY: 1,
 });
@@ -207,8 +210,8 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 407;
-export const VENUES_SPREADING_PLO = 169;
+export const VENUES_SPREADING_NLH = 403;
+export const VENUES_SPREADING_PLO = 166;
 export const VENUES_SPREADING_LIMIT_OR_MIXED = 96;
 export const VENUES_SPREADING_MIXED = 38;
 

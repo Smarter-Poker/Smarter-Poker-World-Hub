@@ -324,6 +324,32 @@
   border-top: 1px solid rgba(134, 218, 255, 0.35);
 }
 
+/* Two short keys side by side, never a stack. */
+.sheetActionsRow {
+  grid-template-columns: 1fr 1fr;
+}
+
+.sheetActionsRow > :only-child {
+  grid-column: 1 / -1;
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reason {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.note {
+  display: block;
+  resize: vertical;
+}
+
 .subhead {
   margin: 0;
   color: #f2f7ff;

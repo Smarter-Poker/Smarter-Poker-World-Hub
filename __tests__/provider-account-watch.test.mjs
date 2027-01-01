@@ -25,7 +25,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 
 // A provider that answers like production did on 2026-12-11 for the existing
 // fine-grained token: rulesets readable, everything else 403.
-function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
+function fakeFetch({ githubAll = false, vercel = true, rulesetHistory, observe } = {}) {
   const calls = [];
   const fn = async (url, init = {}) => {
     const u = String(url);
@@ -33,6 +33,7 @@ function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
     if (u.startsWith('https://api.github.com')) {
       const p = u.replace('https://api.github.com', '');
       if (/\/rulesets\?/.test(p)) return json(200, [{ id: 7 }]);
+      if (/\/rulesets\/7\/history\?/.test(p)) return rulesetHistory ? json(200, rulesetHistory) : json(403, { message: 'Resource not accessible' });
       if (/\/rulesets\/7$/.test(p)) return json(200, { id: 7, name: 'main: no rewinds', target: 'branch', enforcement: 'active', rules: [{ type: 'non_fast_forward' }], bypass_actors: [] });
       if (!githubAll) return json(403, { message: 'Resource not accessible by personal access token' });
       if (/\/protection$/.test(p)) return json(200, { required_signatures: { enabled: false } });
@@ -91,6 +92,28 @@ test('with the token as it is today: rulesets are watched, every unreadable endp
   assert.match(coverage.gaps['vercel:sign-in-location'], /no IP address, country or ASN/);
   assert.equal(sent.p_trigger, 'on-demand');
   assert.equal(coverage.endpoints['github:org:audit-log'], 403);
+});
+
+test('a ruleset says who made each version; when that cannot be read it says nothing and no gap is raised', async () => {
+  const snapshot = async (rulesetHistory) => {
+    let sent;
+    const { coverage } = await pw.runProviderAccountWatch({ env: ENV, now: 1797000100000,
+      fetchImpl: fakeFetch({ rulesetHistory, observe: (b) => (sent = b) }) });
+    return { coverage, rule: sent.p_items.find((i) => i.kind === 'ruleset') };
+  };
+  const known = await snapshot([
+    { version_id: 2, updated_at: '2026-12-27T00:44:28.923-06:00', actor: { id: 254329056, type: 'User' } },
+    { version_id: 1, updated_at: '2026-11-28T14:49:46-06:00', actor: null },
+  ]);
+  assert.deepEqual(known.rule.made_by, [
+    { at: '2026-12-27T00:44:28.923-06:00', actor: 'User:254329056' },
+    { at: '2026-11-28T14:49:46-06:00', actor: null },
+  ]);
+  const unread = await snapshot();
+  assert.equal(unread.rule.made_by, null);
+  assert.equal(unread.rule.fingerprint, known.rule.fingerprint, 'who made it is no change of the rule');
+  assert.ok(!Object.keys(unread.coverage.endpoints).some((k) => k.includes('history')), 'not a watched endpoint, so no coverage alert');
+  assert.ok(unread.coverage.complete.includes('github:ruleset'));
 });
 
 test('a partial listing is never offered for diffing (so a failed fetch cannot read as removals)', async () => {

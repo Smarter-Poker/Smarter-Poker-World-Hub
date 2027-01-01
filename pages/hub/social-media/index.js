@@ -190,6 +190,7 @@ import { isVisibleNotification } from '../../../src/lib/notificationVisibility.m
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
+import ClubPicture from '../../../src/components/ui/ClubPicture';
 
 // AEO phase 3 (2026-09-17).
 const SOCIAL_SCHEMA = hubProductSchema({
@@ -1200,7 +1201,7 @@ const PostCard = React.memo(
                 <span
                   style={{
                     fontSize: 10,
-                    background: '#FFD700',
+                    background: '#86daff',
                     color: '#000',
                     padding: '2px 6px',
                     borderRadius: 4,
@@ -2377,7 +2378,7 @@ const PostCard = React.memo(
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              color: bookmarked ? '#FFB800' : C.textSec,
+              color: bookmarked ? '#0866ff' : C.textSec,
               fontWeight: 500,
               fontSize: 13,
             }}
@@ -7143,13 +7144,13 @@ function SocialMediaPage() {
                 padding: 16,
                 borderRadius: 12,
                 background: 'linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 cursor: 'pointer',
                 transition: 'transform 0.2s, box-shadow 0.2s',
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(255, 215, 0, 0.3)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(134, 218, 255, 0.3)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'translateY(0)';
@@ -7159,7 +7160,7 @@ function SocialMediaPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: 24 }}>Trophy</span>
                 <div>
-                  <div style={{ color: '#FFD700', fontWeight: 700, fontSize: 14 }}>
+                  <div style={{ color: '#86daff', fontWeight: 700, fontSize: 14 }}>
                     POKER RESUME
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 10 }}>
@@ -7169,7 +7170,7 @@ function SocialMediaPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#FFD700', fontSize: 18, fontWeight: 700 }}>
+                  <div style={{ color: '#86daff', fontSize: 18, fontWeight: 700 }}>
                     {user.hendon.cashes || '-'}
                   </div>
                   <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9 }}>CASHES</div>
@@ -7211,7 +7212,7 @@ function SocialMediaPage() {
                       height: 56,
                       margin: '0 auto',
                       borderRadius: 12,
-                      background: page.avatar_url ? `url(${page.avatar_url}) center/cover` : 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
+                      background: 'linear-gradient(135deg, #1f2937 0%, #111827 100%)',
                       border: '1px solid ' + C.border,
                       boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
                       display: 'flex',
@@ -7221,7 +7222,7 @@ function SocialMediaPage() {
                       fontWeight: 700,
                     }}
                   >
-                    {!page.avatar_url && (page.name || 'C').charAt(0).toUpperCase()}
+                    <ClubPicture src={page.avatar_url} name={page.name} />
                   </div>
                   <div style={{ fontSize: 11, marginTop: 6, color: C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {page.name}
@@ -7607,8 +7608,8 @@ function SocialMediaPage() {
                 fill="none"
                 style={{ marginBottom: 8 }}
               >
-                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" fill="#f5a623" />
-                <path d="M13.73 21a2 2 0 01-3.46 0" stroke="#f5a623" strokeWidth="2" />
+                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" fill="#86daff" />
+                <path d="M13.73 21a2 2 0 01-3.46 0" stroke="#86daff" strokeWidth="2" />
               </svg>
               <span style={{ fontSize: 15, fontWeight: 500, color: '#1c1e21' }}>Notifications</span>
             </div>
@@ -8701,15 +8702,7 @@ function SocialMediaPage() {
                             overflow: 'hidden',
                           }}
                         >
-                          {(myClubPage.metadata || {}).logo_url ? (
-                            <img
-                              src={myClubPage.metadata.logo_url}
-                              alt={myClubPage.name}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                          ) : (
-                            (myClubPage.name || 'C')[0].toUpperCase()
-                          )}
+                          <ClubPicture src={(myClubPage.metadata || {}).logo_url} name={myClubPage.name} />
                         </div>
                         <div>
                           <div style={{ fontSize: 16, fontWeight: 700, color: '#050505' }}>

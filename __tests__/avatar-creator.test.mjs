@@ -252,7 +252,11 @@ test('a verified VIP receipt opens the creator over the receipt, and no other re
     assert.equal(view.root.findAllByType(Creator).length,0);
   }
   const panel = readFileSync('src/components/diamond-store/CheckoutStatusPanel.jsx','utf8');
-  assert.ok(panel.indexOf('Verify Phone</Link>') < panel.indexOf('Create Your VIP Avatar'),'delivering the benefits comes first');
+  assert.ok(
+    panel.indexOf('Verify Phone To Claim 25 Chips</Link>') > 0 &&
+      panel.indexOf('Verify Phone To Claim 25 Chips</Link>') < panel.indexOf('Create Your VIP Avatar'),
+    'delivering the benefits comes first'
+  );
   for (const [status,receipt] of [['pending',vip],['verifying',vip],['refunded',vip],['failed',vip],
     ['pending',{...vip,vipSignup:{...signup,vipThrough:null}}],['complete',{...vip,type:'diamonds',orderSource:'diamonds'}],
     ['complete',{...vip,orderSource:null}],['canceled',null]]) {

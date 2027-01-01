@@ -1,5 +1,6 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
+import { publicGameFigures } from '../home-games/foundGames.mjs';
 import { loadSearchGrowth } from './searchGrowth.mjs';
 import {
     applyAlertRecurrenceEscalation,
@@ -9,7 +10,7 @@ import {
     RECURRENCE_WINDOW_DAYS,
 } from './alertRecurrence.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
-import { providerSpend, resendInternalEmailAudit, stripeDailySummary, viewUrlFor } from './delivery.mjs';
+import { chicagoDayUnixRange, providerSpend, resendInternalEmailAudit, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
@@ -145,8 +146,13 @@ export async function loadHomeGames(sb, day, retry = {}) {
 export async function loadPokerNearMeWeek(sb, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'poker_near_me_week', {}, retry);
-        return error || !data ? { error: error?.message || 'Report unavailable' } : data;
+        return error || !data ? { error: error?.message || 'Report unavailable' } : { ...data, publicGames: await loadPublicGames(sb) };
     } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+/** Public poker nights listed, reachable and about to end. null when they cannot be read. */
+async function loadPublicGames(sb) {
+    try { return await publicGameFigures(sb); } catch { return null; }
 }
 
 /** Organizer invitations (organizer_invite_funnel): invited, claimed, set up, first game scheduled and played. */
@@ -282,10 +288,27 @@ export async function loadSignups(sb, day, retry = {}) {
  * save only reached a server log nobody read, which is how twelve broken
  * actions went unnoticed. Grouped by the write that failed.
  */
+function chicagoDayIsoBounds(day) {
+    const unix = chicagoDayUnixRange(day);
+    if (unix) {
+        return {
+            fromIso: new Date(unix.start * 1000).toISOString(),
+            toIso: new Date(unix.end * 1000).toISOString(),
+        };
+    }
+    const fallbackStartMs = Date.parse(`${day}T00:00:00.000Z`);
+    if (!Number.isFinite(fallbackStartMs)) return null;
+    return {
+        fromIso: new Date(fallbackStartMs).toISOString(),
+        toIso: new Date(fallbackStartMs + 86400000).toISOString(),
+    };
+}
+
 export async function loadCommanderFailedSaves(sb, day) {
     try {
-        const from = `${day}T00:00:00.000Z`;
-        const to = new Date(Date.parse(from) + 86400000).toISOString();
+        const bounds = chicagoDayIsoBounds(day);
+        if (!bounds) return { day, error: 'Invalid digest day' };
+        const { fromIso: from, toIso: to } = bounds;
         const { data, error } = await sb.from('commander_system_log').select('venue_id, details, created_at')
             .eq('action', 'write_failed').gte('created_at', from).lt('created_at', to).limit(5000);
         if (error) return { day, error: error.message };
@@ -441,8 +464,9 @@ export function commanderRoomHealthTitle(h) {
  */
 export async function loadUndeliveredTexts(sb, day) {
     try {
-        const from = `${day}T00:00:00.000Z`;
-        const to = new Date(Date.parse(from) + 86400000).toISOString();
+        const bounds = chicagoDayIsoBounds(day);
+        if (!bounds) return { day, error: 'Invalid digest day' };
+        const { fromIso: from, toIso: to } = bounds;
         const { data, error } = await sb.from('sms_delivery_receipts').select('sid, status, error_code')
             .in('status', ['undelivered', 'failed']).gte('updated_at', from).lt('updated_at', to).limit(5000);
         if (error) return { day, error: error.message };
@@ -1155,11 +1179,10 @@ export async function loadGrowthPreSeasonAndDemand(sb, day) {
         if (!sb || typeof sb.from !== 'function' || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
             return empty;
         }
-        const dayStartMs = Date.parse(`${day}T00:00:00.000Z`);
-        if (!Number.isFinite(dayStartMs)) return empty;
-        const fromIso = new Date(dayStartMs).toISOString();
-        const toIso = new Date(dayStartMs + DAY_MS).toISOString();
-        const horizonDate = new Date(dayStartMs + 14 * DAY_MS).toISOString().slice(0, 10);
+        const bounds = chicagoDayIsoBounds(day);
+        if (!bounds) return empty;
+        const { fromIso, toIso } = bounds;
+        const horizonDate = new Date(Date.parse(fromIso) + 14 * DAY_MS).toISOString().slice(0, 10);
 
         let upcomingCharityReminders = [];
         try {
@@ -1671,8 +1694,9 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     }
     if (digest && !digest.kings_club_ad_offers) {
         try {
-            const dayStart = `${day}T00:00:00.000Z`;
-            const dayEnd = `${day}T23:59:59.999Z`;
+            const bounds = chicagoDayIsoBounds(day);
+            const dayStart = bounds ? bounds.fromIso : `${day}T00:00:00.000Z`;
+            const dayEnd = bounds ? bounds.toIso : `${day}T23:59:59.999Z`;
             const [{ data: offerRows }, { data: unionWallet }] = await Promise.all([
                 sb
                     .from('club_invite_promo_offers')
@@ -1686,7 +1710,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
                     .maybeSingle(),
             ]);
             const rows = Array.isArray(offerRows) ? offerRows : [];
-            const paidToday = rows.filter((r) => r.status === 'auto_issued' && r.claimed_at && r.claimed_at >= dayStart && r.claimed_at <= dayEnd);
+            const paidToday = rows.filter((r) => r.status === 'auto_issued' && r.claimed_at && r.claimed_at >= dayStart && r.claimed_at < dayEnd);
             const paidChips25 = paidToday.filter((r) => r.offer_type === 'chips25').length;
             const paidTicket35 = paidToday.filter((r) => r.offer_type === 'ticket35').length;
             const pendingTotal = rows.filter((r) => r.status === 'pending').length;
@@ -1710,7 +1734,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             const [leaderboard, unmapped, autoInferred] = await Promise.all([
                 buildAdIdRoiLeaderboard(sb, { windowDays: 14 }),
                 detectUnmappedMetaAdIds(sb, { windowDays: 14 }),
-                loadAutoInferredMetaAdMappings(sb, { windowDays: 7 }),
+                loadAutoInferredMetaAdMappings(sb, { windowDays: 7, hydrate: Boolean(dispatch) }),
             ]);
             if (Array.isArray(leaderboard) && leaderboard.length > 0) {
                 digest.meta_ad_creative_roi = {
@@ -1793,6 +1817,38 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
                 detail: emailAudit,
                 dispatch: false,
             });
+        }
+    }
+    if (digest && Array.isArray(digest.attention) && typeof sb?.from === 'function') {
+        const lagFixEntries = [];
+        for (const it of digest.attention) {
+            if (!Array.isArray(it?.fixes)) continue;
+            for (const f of it.fixes) {
+                if (f?.alertname === 'fn_ca_post_commit_lag_watch' && !Array.isArray(f.db_activity_snapshot)) {
+                    lagFixEntries.push(f);
+                }
+            }
+        }
+        if (lagFixEntries.length > 0) {
+            try {
+                const lagBounds = chicagoDayIsoBounds(day);
+                let lagQuery = sb
+                    .from('financial_alerts')
+                    .select('context')
+                    .eq('source', 'fn_ca_post_commit_lag_watch');
+                if (lagBounds && typeof lagQuery.lte === 'function') {
+                    lagQuery = lagQuery.lte('created_at', lagBounds.toIso);
+                }
+                const { data: lagRows } = await lagQuery
+                    .order('created_at', { ascending: false })
+                    .limit(1);
+                const snap = lagRows?.[0]?.context?.db_activity_snapshot;
+                if (Array.isArray(snap) && snap.length > 0) {
+                    for (const f of lagFixEntries) {
+                        f.db_activity_snapshot = snap;
+                    }
+                }
+            } catch { /* non-blocking lag blocker enrichment */ }
         }
     }
     return { digest, costs };

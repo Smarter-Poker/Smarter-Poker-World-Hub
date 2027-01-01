@@ -31,6 +31,7 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
 import { isScreenoutSignal, readListedDiamonds } from '../screenout.mjs';
 import {
   clickUrlCarriesUserId,
+  fillPlayerPlaceholder,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -133,11 +134,9 @@ export function myleadClickUrl(raw, { userId, offerId, sub3 } = {}) {
   if (!uid) return '';
   let href = String(raw || '').trim();
   if (!href) return '';
-  href = href
+  href = fillPlayerPlaceholder(href, uid)
     .replace(/\[ml_sub1\]/gi, uid)
-    .replace(/\{ml_sub1\}/gi, uid)
-    .replace(/\[USER_ID\]/gi, uid)
-    .replace(/\{USER_ID\}/gi, uid);
+    .replace(/\{ml_sub1\}/gi, uid);
   if (offerId) {
     const oid = String(offerId).trim();
     href = href
@@ -371,14 +370,19 @@ async function fetchMyleadPayload(ctx) {
       },
       signal: controller.signal,
     });
-    if (!response?.ok) return null;
+    if (!response?.ok) {
+      ctx?.onIncomplete?.(`mylead_http_${Number(response?.status) || 0}`);
+      return null;
+    }
     const payload = await response.json().catch(() => null);
     if (!payload || typeof payload !== 'object' || payload.error || payload.success === false) {
+      ctx?.onIncomplete?.(payload ? 'mylead_refused' : 'mylead_unreadable');
       return null;
     }
     feedCache.set(requestUrl, { expires: now + FEED_CACHE_MS, payload });
     return payload;
   } catch {
+    ctx?.onIncomplete?.(controller.signal.aborted ? 'mylead_timeout' : 'mylead_unreachable');
     return null;
   } finally {
     clearTimeout(timer);

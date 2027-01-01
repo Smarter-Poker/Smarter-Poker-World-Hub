@@ -8,6 +8,7 @@ import WeekComparison from './WeekComparison';
 import DocumentActions from './DocumentActions';
 import { invoiceDocument } from '../../lib/accountingDocument.mjs';
 import PartialInvoicePayment from './PartialInvoicePayment';
+import { metalCard } from '../../lib/invoiceSkin.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
@@ -17,13 +18,13 @@ function InvoiceRow({ row, theme: C, busy, onMarkPaid, onChanged, settled = fals
     const headline = invoiceHeadline(row) || row.title;
     const calculation = weeklyInvoiceCalculation(row);
     const partial = !settled && finite(row.paid) && Number(row.paid) > 0 && finite(row.owed);
-    return <li data-invoice-row={row.id} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
+    return <li data-invoice-row={row.id} style={{ ...metalCard(C), listStyle: 'none', borderRadius: 12, padding: 12, marginTop: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
             <strong style={{ fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>{headline}</strong>
-            <span style={{ fontSize: 15, fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{viewerHeadline || formatInvoiceAmount(settled ? row.owed : row.remaining)}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{viewerHeadline || formatInvoiceAmount(settled ? row.owed : row.remaining)}</span>
         </div>
         <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{[row.title, invoiceSubline(row)].filter(Boolean).join(' · ')}</div>
-        {calculation && <InvoiceCalculation lines={calculation} theme={C} />}
+        {calculation && <InvoiceCalculation lines={calculation} theme={C} invoiceId={row.id} />}
         <WeekComparison lines={invoiceComparison(row)} theme={C} />
         {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
         {!settled && <PaymentReport key={row.id} row={row} request={receivablesRequest} onChanged={busy ? null : onChanged} />}
@@ -48,7 +49,7 @@ function Section({ title, total, rows, theme: C, busy, onMarkPaid, onChanged, bu
     return <section aria-label={title} style={{ marginTop: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
             <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</h3>
-            <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(total)}</span>
+            <span style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatInvoiceChips(total)}</span>
         </div>
         <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>{rows.length === 1 ? '1 Open Invoice' : `${rows.length} Open Invoices`}</div>
         {bulk && markable.length > 1 && <div style={{ marginTop: 10 }}>
@@ -135,14 +136,14 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
         </div>
         {refreshed && !error && <p role="status" data-invoices-refreshed="" style={{ margin: '2px 0 0', fontSize: 12, color: C.textSec, textAlign: 'right' }}>{refreshed}</p>}
         <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>Only The Account That Issued An Invoice Can Mark It Paid. Marking It Paid Records The Payment Only; No Chips Move.</p>
-        {filterId && <div data-outstanding-filter={filterId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10, padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: 16, background: C.card, fontSize: 13 }}>
+        {filterId && <div data-outstanding-filter={filterId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10, padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: 16, background: C.card, boxShadow: C.raised, fontSize: 13 }}>
             <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Showing {clubFilter?.name || 'One Club'} Only</span>
             {onClearFilter && <button type="button" style={{ ...link, marginLeft: 'auto' }} onClick={onClearFilter}>Show All Clubs</button>}
         </div>}
         {notice && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, fontWeight: 600 }}>{notice}</p>}
         {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13 }}>{error} <button type="button" style={link} onClick={() => void load()}>Retry</button></p>}
         {loading && !data && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: C.textSec }}>Loading Invoices...</p>}
-        {data && owed.length === 0 && owes.length === 0 && <div style={{ marginTop: 14, padding: '14px 12px', border: `1px solid ${C.border}`, borderRadius: 10, background: C.card, textAlign: 'center' }}>
+        {data && owed.length === 0 && owes.length === 0 && <div style={{ marginTop: 14, padding: '14px 12px', ...metalCard(C), borderRadius: 12, textAlign: 'center' }}>
             <div style={{ fontSize: 15, fontWeight: 700 }}>No Outstanding Invoices</div>
             <div style={{ fontSize: 12, color: C.textSec, marginTop: 4 }}>Every Invoice For {filterId ? clubFilter?.name || name : name} Is Settled.</div>
         </div>}

@@ -40,7 +40,9 @@ name: VIP Menu Nightly Live Check
 # because it needs the same player, the same minted session and the same hour:
 # no new schedule, no new account. It runs after the first job whatever that
 # job found, never beside it: a new sign-in link for one account cancels the
-# one before it. It aborts every task launch and partner request.
+# one before it. It aborts every partner request. It also presses Launch Task
+# once for each way a task opens, answered inside the browser
+# (scripts/qualification/promotionsLaunchLive.mjs), so nothing is started.
 #
 # identity_setup (manual only): creates the marked fixture without a password
 # if absent. It never credits, funds or subscribes anything. A scheduled run
@@ -202,7 +204,7 @@ jobs:
         run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/promotions-session.json"
 
       - name: Check Promotions and Micro Tasks on production
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           PROMOTIONS_EVIDENCE_DIR: ${{ github.workspace }}/promotions-phone-check
           PROMOTIONS_SESSION_FILE: ${{ runner.temp }}/promotions-session.json

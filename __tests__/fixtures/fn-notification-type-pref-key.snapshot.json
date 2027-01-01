@@ -1,6 +1,6 @@
 {
-  "source": "Smarter-Software-PIQ/Smarter-Poker-Club-Arena supabase/migrations/20261231222015 (the bell knows the favorite tournament reminders), public.fn_notification_type_pref_key VALUES list",
-  "captured": "2026-12-31",
+  "source": "Smarter-Software-PIQ/Smarter-Poker-Club-Arena supabase/migrations/20270101040852 (the bell knows the member attention alerts), public.fn_notification_type_pref_key VALUES list",
+  "captured": "2027-01-01",
   "map": {
     "academy_reminder": "academy_reminder",
     "accounting_correction": "cashier",
@@ -119,6 +119,7 @@
     "live_gift": "live_gift",
     "live_invite": "live_invite",
     "live_started": "live",
+    "member_attention": "member_attention",
     "member_joined": "club_announcement",
     "mention": "mention",
     "message": "new_message",

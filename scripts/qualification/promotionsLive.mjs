@@ -5,8 +5,9 @@
 // service credential: the workflow's previous step mints one password-less
 // session and passes it here as a file.
 //
-// It changes nothing and never starts a partner task: Launch Task is never
-// pressed, every /api/offerwall address except the feed is aborted in the
+// It changes nothing and never starts a partner task. On this visit Launch Task is
+// never pressed; promotionsLaunchLive.mjs presses it on a visit of its own, with
+// every answer given inside the browser. Every /api/offerwall address except the feed is aborted in the
 // browser, every host that is not ours is aborted, and the page's own counters
 // are answered inside the browser (promotionsLiveExpectations.mjs decides, one
 // request at a time). It opens a task's details and closes them again.
@@ -35,6 +36,7 @@ import {
   requestVerdict,
   textProblems,
 } from './promotionsLiveExpectations.mjs';
+import { checkLaunches } from './promotionsLaunchLive.mjs';
 
 const base = 'https://smarter.poker';
 
@@ -65,7 +67,7 @@ export async function checkAnonymousFeed(fetchImpl = fetch) {
 export async function guardRequests(context, blocked, decide = requestVerdict) {
   await context.route('**/*', async (route) => {
     const request = route.request();
-    const { verdict, answer } = decide({ method: request.method(), url: request.url() });
+    const { verdict, answer } = decide({ method: request.method(), url: request.url(), sent: request.postData?.() });
     if (verdict === 'allow') {
       if (!readsTheTerms(request.url()) || !['GET', 'POST'].includes(request.method())) return route.continue();
       try {
@@ -87,7 +89,7 @@ export async function guardRequests(context, blocked, decide = requestVerdict) {
 }
 
 /** The first-visit questions, answered as a player does (see vipMenuLive.mjs, 2026-12-18). */
-async function answerFirstVisit(page) {
+export async function answerFirstVisit(page) {
   const sameDevice = page.getByRole('alertdialog').filter({ hasText: 'Is This The Same Device?' });
   if (await sameDevice.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true, () => false)) {
     await sameDevice.getByRole('button', { name: 'This Is A New Device' }).click();
@@ -102,7 +104,7 @@ async function answerFirstVisit(page) {
 }
 
 /** Taps, and when something covers the control names it instead of timing out bare. */
-async function tap(page, target, what, outcome) {
+export async function tap(page, target, what, outcome) {
   try {
     await target.click({ timeout: 20_000 });
   } catch (error) {
@@ -378,6 +380,7 @@ async function main() {
       await context.close();
       console.log(`${result.outcome === 'pass' ? 'PASS' : 'FAIL'} ${publicText(result.error || result.surface)}`);
     }
+    report.surfaces.push(...await checkLaunches(browser, { url, session, evidence }));
     report.outcome = overallOutcome(report.surfaces);
   } catch (error) {
     report.outcome = error.outcome || 'could-not-tell';

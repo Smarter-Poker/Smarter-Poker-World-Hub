@@ -34,12 +34,16 @@ import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
 import { PRESENCE_WINDOW_MS } from '../presenceHeartbeat.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../store/vipSignupPromo.mjs';
 import { KINGS_CLUB_ID, WELCOME_BACK_FROM } from '../welcomeBack/run.mjs';
+import { rangPhone } from './promoLimit.mjs';
 import { inSendHours } from './sendRules.mjs';
 import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 
 export const VIP_NUDGE_STAGE = 'vip_signup_20m';
 export const VIP_NUDGE_AFTER_MS = 20 * 60_000;
 export const VIP_NUDGE_UNTIL_MS = 2 * 3_600_000;
+export const VIP_FOLLOWUP_STAGE = 'vip_signup_48h';
+export const VIP_FOLLOWUP_AFTER_MS = 48 * 3_600_000;
+export const VIP_FOLLOWUP_UNTIL_MS = 72 * 3_600_000;
 /** Accounts opened before this are swept once; later ones get the 20 minute nudge. */
 export const VIP_SWEEP = Object.freeze({ openedBefore: '2026-12-31T20:00:00Z', until: '2027-01-04T02:00:00Z' });
 /** The $1 month's own page, where the card is entered. */
@@ -52,10 +56,14 @@ const { priceUsd, chips, diamonds } = VIP_SIGNUP_PROMO;
 const TERMS = VIP_SIGNUP_PROMO_COPY.renewalDisclosure;
 
 export const vipNudgeKey = (userId) => `vip-signup-20m:${userId}`;
+export const vipFollowupKey = (userId) => `vip-signup-48h:${userId}`;
 /** Only rules out test accounts early. A Facebook player's profile can have no email while the login has one, so tellPlayer decides from the login. */
 const mayBePlayer = (profile) => !profile.email || isRealHumanSignup({ email: profile.email }, profile);
 const screenName = (username) => (username && !/^Player[0-9a-f]{8,}$/i.test(username) ? String(username).slice(0, 28) : null);
 const vipLink = (via) => `${VIP_PAGE}?entry=vip_nudge_${via}`;
+/** The same page through the notice's own code, which remembers the visit (pages/go/c). */
+const tracked = (url, via, code) => (code ? `/go/c/${code}?via=${via}` : url);
+const vipFollowupLink = (via) => `${VIP_PAGE}?entry=vip_nudge_48h_${via}`;
 
 /** Every word of the nudge, for the message, the push and the email. Pure. */
 export function vipNudgeCopy(username, { justJoined = true } = {}) {
@@ -104,6 +112,36 @@ export function vipNudgeEmail(username, { site = SITE, justJoined = true } = {})
     return { subject: copy.subject, html, text };
 }
 
+/** Pure copy for the single 48-to-72-hour follow-up reminder to unconverted KINGS CLUB players. */
+export function vipFollowupCopy(username) {
+    const name = screenName(username);
+    const offer = `Join VIP For $${priceUsd} And Get ${chips} Chips, ${diamonds} Diamonds And One Month Of VIP.`;
+    return {
+        title: `$${priceUsd} VIP Still Available: ${chips} Chips + ${diamonds} Diamonds`,
+        body: `Your $${priceUsd} First Month Of VIP Is Still Ready. ${offer} ${VIP_SIGNUP_PROMO_COPY.renewalDisclosureShort}`,
+        message: `${name ? `Hi ${name}! ` : ''}Your $${priceUsd} First Month Of VIP Is Still Unlocked. ${offer}\n${SITE}${vipFollowupLink('message')}&next=%2Fhub%2Fmessenger\n\n${TERMS}`,
+        subject: `Still Unlocked: ${chips} Chips, ${diamonds} Diamonds And A Month Of VIP For $${priceUsd}`,
+        lead: `Hi ${name || 'There'}, Your $${priceUsd} KINGS CLUB VIP Offer Is Still Unlocked And Ready.`,
+        offer,
+    };
+}
+
+/** Email HTML and text for the 48-to-72-hour follow-up reminder (reuses the VIP artwork frame). */
+export function vipFollowupEmail(username, { site = SITE } = {}) {
+    const copy = vipFollowupCopy(username);
+    const url = `${site}${vipFollowupLink('email')}`;
+    const base = vipNudgeEmail(username, { site, justJoined: false });
+    const nudgeUrl = `${site}${vipLink('email')}`;
+    const baseCopy = vipNudgeCopy(username, { justJoined: false });
+    const html = base.html
+        .replaceAll(esc(baseCopy.subject), esc(copy.subject))
+        .replaceAll(esc(baseCopy.lead), esc(copy.lead))
+        .replaceAll(esc(nudgeUrl), esc(url));
+    const help = `Questions? Text Our Customer Service Number At ${SUPPORT_LINE}.`;
+    const text = [copy.subject, '', copy.lead, '', copy.offer, '', `${VIP_SIGNUP_PROMO_COPY.offerCta}: ${url}`, '', TERMS, VIP_SIGNUP_PROMO_COPY.offerChipsNote, '', help, '', `Smarter.Poker, ${POSTAL_ADDRESS}`].join('\n');
+    return { subject: copy.subject, html, text };
+}
+
 async function rows(query, what) {
     const { data, error } = await query;
     if (error) throw new Error(`${what}: ${error.message}`);
@@ -119,12 +157,12 @@ async function pages(build, what) {
     }
 }
 
-const newTally = () => ({ due: 0, told: 0, messaged: 0, emailed: 0, notOffered: 0, blocked: 0, held: 0, failed: 0 });
+const newTally = () => ({ due: 0, told: 0, phones: 0, messaged: 0, emailed: 0, notOffered: 0, blocked: 0, held: 0, failed: 0 });
 
 /** The club owner writes to their own members; Support writes to everybody else. */
-async function sendMessage(sb, owner, userId, content) {
+async function sendMessage(sb, owner, userId, content, kind = VIP_NUDGE_STAGE) {
     const club = await sb.rpc('fn_send_club_welcome_text', {
-        p_club: KINGS_CLUB_ID, p_recipient: userId, p_sender: owner, p_content: content, p_revision: 1, p_kind: VIP_NUDGE_STAGE,
+        p_club: KINGS_CLUB_ID, p_recipient: userId, p_sender: owner, p_content: content, p_revision: 1, p_kind: kind,
     });
     if (club.error) return club.error.message;
     if (club.data?.status !== 'cancelled') return club.data?.status || 'no answer';
@@ -134,7 +172,7 @@ async function sendMessage(sb, owner, userId, content) {
     const thread = await sb.rpc('fn_get_or_create_conversation', { p_user_id: SUPPORT_USER_ID, p_other_user_id: userId });
     if (thread.error || !thread.data?.conversation_id) return thread.error?.message || 'no conversation';
     const { error } = await sb.from('social_messages').insert({
-        conversation_id: thread.data.conversation_id, sender_id: SUPPORT_USER_ID, content, message_type: 'text', media_metadata: { welcome_kind: VIP_NUDGE_STAGE },
+        conversation_id: thread.data.conversation_id, sender_id: SUPPORT_USER_ID, content, message_type: 'text', media_metadata: { welcome_kind: kind },
     });
     return error ? error.message : 'sent';
 }
@@ -146,7 +184,7 @@ async function clubOwner(sb) {
 }
 
 /** Offers it to one player. True when something was sent. */
-async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOffer, owner, now, justJoined }) {
+async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOffer, owner, now, justJoined, followup = false }) {
     const userId = profile.id;
     try {
         const { data: auth, error } = await sb.auth.admin.getUserById(userId);
@@ -157,18 +195,22 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
         if (offer?.eligible == null) { out.held++; return false; }
         if (offer.eligible !== true && offer.reason !== 'verify_contact') { out.notOffered++; return false; }
 
-        const copy = vipNudgeCopy(profile.username, { justJoined });
-        const key = vipNudgeKey(userId);
+        const stage = followup ? VIP_FOLLOWUP_STAGE : VIP_NUDGE_STAGE;
+        const copy = followup ? vipFollowupCopy(profile.username) : vipNudgeCopy(profile.username, { justJoined });
+        const key = followup ? vipFollowupKey(userId) : vipNudgeKey(userId);
+        const pushUrl = followup ? vipFollowupLink('push') : vipLink('push');
+        const pushTag = followup ? `vip-signup-48h:${userId}` : `vip-signup-nudge:${userId}`;
         const email = auth.user.email || profile.email;
-        const sent = await push(key, userId, async () => {
+        const sent = await push(key, userId, async (_player, code) => {
             // The phone still rings when Messenger refuses (a block between the two, say).
-            const message = await sendMessage(sb, owner, userId, copy.message).catch((e) => String(e?.message || e));
+            const message = await sendMessage(sb, owner, userId, copy.message, stage).catch((e) => String(e?.message || e));
             if (message === 'sent') out.messaged++;
             else console.warn('[vip-signup-nudge] message not sent:', message);
             const bell = await notify(sb, {
-                userId, type: 'vip', title: copy.title, body: copy.body, url: vipLink('push'),
-                tag: `vip-signup-nudge:${userId}`, data: { source: VIP_NUDGE_STAGE },
+                userId, type: 'vip', title: copy.title, body: copy.body, url: tracked(pushUrl, 'push', code),
+                tag: pushTag, data: { source: stage },
             });
+            if (rangPhone(bell)) out.phones++;
             return bell?.ok ? { ok: true } : { ok: false, error: 'the notice was not written' };
         }, { email });
         if (sent.held) { out.held++; return false; }
@@ -176,8 +218,9 @@ async function tellPlayer(sb, profile, out, { push, sendEmail, notify, resolveOf
         if (sent.ok) out.told++; else out.failed++;
 
         const online = now - Date.parse(profile.last_seen || '') < PRESENCE_WINDOW_MS;
-        if (!email || (justJoined && online)) return true;
-        const mail = await sendEmail({ to: [email], from: WELCOME_BACK_FROM, userId, idempotencyKey: key, ...vipNudgeEmail(profile.username, { justJoined }) });
+        if (!email || ((justJoined || followup) && online)) return true;
+        const mailContent = followup ? vipFollowupEmail(profile.username) : vipNudgeEmail(profile.username, { justJoined });
+        const mail = await sendEmail({ to: [email], from: WELCOME_BACK_FROM, userId, idempotencyKey: key, ...mailContent, compose: (code) => trackedMail(mailContent, followup ? vipFollowupLink('email') : vipLink('email'), code) });
         if (mail.ok) out.emailed++;
         else if (!mail.blocked) out.failed++;
         return true;
@@ -221,6 +264,35 @@ export async function runVipSignupNudges(sb, { now = Date.now(), limit = 10, dea
     const done = new Set(told.map((n) => n.user_id));
     const waiting = people.filter((p) => !done.has(p.id) && mayBePlayer(p));
     return tellThem(sb, waiting, { ...tools, now, limit, deadline, justJoined: true });
+}
+
+/** The same words, with the button going through the notice's own code. */
+function trackedMail({ html, text, ...mail }, link, code) {
+    const [from, to] = [`${SITE}${link}`, `${SITE}${tracked(link, 'email', code)}`];
+    return { ...mail, html: html.replaceAll(esc(from), esc(to)), text: text.replaceAll(from, to) };
+}
+
+/**
+ * Single 48-to-72-hour second-chance $1 VIP reminder for active KINGS CLUB player
+ * members who still have not subscribed. Gated as 'promo' (9 AM to 8 PM Central,
+ * max 1 promo per player per day via fn_promo_message_claim, full opt-out respect).
+ */
+export async function runVipSignupFollowupNudges(sb, { now = Date.now(), limit = 10, deadline = Infinity, ...tools }) {
+    if (!inSendHours(null, new Date(now))) return newTally();
+    const joined = await rows(sb.from('club_members').select('user_id, joined_at')
+        .eq('club_id', KINGS_CLUB_ID).eq('role', 'player').eq('is_active', true).in('status', ['active', 'approved'])
+        .gte('joined_at', new Date(now - VIP_FOLLOWUP_UNTIL_MS).toISOString())
+        .lte('joined_at', new Date(now - VIP_FOLLOWUP_AFTER_MS).toISOString())
+        .order('joined_at').limit(100), 'club_members');
+    if (!joined.length) return newTally();
+    const ids = joined.map((m) => m.user_id);
+    const [people, told] = await Promise.all([
+        rows(sb.from('profiles').select('id, username, email, is_horse, last_seen').in('id', ids.slice(0, 100)), 'profiles'),
+        rows(sb.from('low_chip_notices').select('user_id').eq('stage', VIP_FOLLOWUP_STAGE).in('user_id', ids.slice(0, 100)), 'low_chip_notices'),
+    ]);
+    const done = new Set(told.map((n) => n.user_id));
+    const waiting = people.filter((p) => !done.has(p.id) && mayBePlayer(p));
+    return tellThem(sb, waiting, { ...tools, now, limit, deadline, justJoined: false, followup: true });
 }
 
 /** Every other account that has not signed up, a few a minute, once. Null when it is over or it is night. */

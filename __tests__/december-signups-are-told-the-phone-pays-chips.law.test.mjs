@@ -37,6 +37,7 @@ function load(path) {
             if (name.endsWith('vipSignupPromo.mjs')) return { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY };
             if (name.endsWith('decemberSignupChips.mjs')) return decemberChips;
             if (name.endsWith('phoneVerification.mjs')) return phoneVerification;
+            if (name.endsWith('VerifyRewardScene')) return load('src/components/gates/VerifyRewardScene.jsx');
             if (name === 'next/link') return { __esModule: true, default: (p) => React.createElement('a', p) };
             return require(name);
         },

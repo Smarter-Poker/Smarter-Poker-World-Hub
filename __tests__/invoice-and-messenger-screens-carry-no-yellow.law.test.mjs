@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { code, yellowLiterals } from './helpers/yellow-text.mjs';
 
 const root = new URL('../', import.meta.url);
 const list = (dir, keep) => readdirSync(new URL(dir, root), { recursive: true })
@@ -15,21 +16,8 @@ const FILES = [...list('src/components/messenger/', () => true),
     ...list('src/lib/', f => /\/(invoice|statement|accounting)[^/]*$/i.test(f)),
     'src/components/club-arena/DynamicWallet.jsx'];
 
-const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-function isYellow([r, g, b]) {
-    const max = Math.max(r, g, b);
-    const d = max - Math.min(r, g, b);
-    if (d === 0 || d / max <= 0.28 || max <= 128 || max === b) return false;
-    const h = max === r ? 60 * ((g - b) / d) : 60 * ((b - r) / d + 2);
-    return h >= 30 && h <= 70;
-}
 function yellows(source) {
-    const found = [];
-    for (const m of code(source).matchAll(/(?<!&)#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|rgba?\(([^()]*)\)/gi)) {
-        const hex = m[1] && (m[1].length < 6 ? m[1].replace(/./g, '$&$&') : m[1]);
-        const rgb = hex ? [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)) : (m[2].match(/[\d.]+/g) || []).slice(0, 3).map(Number);
-        if (rgb.length === 3 && isYellow(rgb)) found.push(m[0]);
-    }
+    const found = yellowLiterals(code(source));
     for (const m of code(source).matchAll(/(?:color|background|border)[^;:\n]*:\s*['"]?(yellow|gold|goldenrod|amber)\b/gi)) found.push(m[0]);
     return found;
 }
@@ -46,6 +34,6 @@ test('no invoice, statement or Messenger file uses yellow', () => {
 
 test('overdue is red and unpaid is blue', async () => {
     const { INVOICE_TONES, invoiceStatusDisplay } = await import('../src/lib/invoiceDisplay.mjs');
-    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'overdue' }).tone], '#E41E3F');
-    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'unpaid' }).tone], '#0084FF');
+    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'overdue' }).tone], '#FF8A93');
+    assert.equal(INVOICE_TONES[invoiceStatusDisplay({ status: 'unpaid' }).tone], '#86DAFF');
 });

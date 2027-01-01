@@ -10,6 +10,7 @@
 import React, { useState, useEffect, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
+import { opensInViewer } from '../../lib/security/proxyHosts.js';
 
 const ExternalLinkModal = dynamic(() => import('./ExternalLinkModal'), {
     ssr: false,
@@ -37,6 +38,10 @@ export function ExternalLinkProvider({ children }) {
     }, []);
 
     const openExternal = (externalUrl, externalTitle = 'External Content') => {
+        if (!opensInViewer(externalUrl, window.location.href)) {
+            window.open(externalUrl, '_blank', 'noopener,noreferrer');
+            return;
+        }
         setUrl(externalUrl);
         setTitle(externalTitle);
         setIsOpen(true);
@@ -101,6 +106,14 @@ export function ExternalLinkProvider({ children }) {
 
             // CRITICAL: Skip tel:, mailto:, and geo: protocol links
             if (href.startsWith('tel:') || href.startsWith('mailto:') || href.startsWith('geo:')) return;
+
+            // The viewer can show only the sites its proxy fetches. Any other link opens
+            // in the browser, beside this page rather than over it.
+            if (!opensInViewer(href, window.location.href)) {
+                if (!link.target || link.target === '_self') link.target = '_blank';
+                link.relList.add('noopener');
+                return;
+            }
 
             const forceInternal = link.hasAttribute('data-internal');
 

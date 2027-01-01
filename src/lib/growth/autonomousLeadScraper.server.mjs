@@ -279,6 +279,25 @@ const DIRECTORY_AGGREGATOR_DOMAINS = Object.freeze([
   'opentable.com',
   'wikimedia.org',
   'wikidata.org',
+  // Reference works, never a prospect. On 2027-01-01 Ballotpedia was waiting for
+  // approval and three rooms carried the Cambridge Dictionary's social pages.
+  'ballotpedia.org',
+  'votesmart.org',
+  'opensecrets.org',
+  'cambridge.org',
+  'merriam-webster.com',
+  'dictionary.com',
+  'thefreedictionary.com',
+  'britannica.com',
+  'wiktionary.org',
+]);
+
+const SOCIAL_PROFILE_DOMAINS = Object.freeze([
+  'facebook.com',
+  'instagram.com',
+  'x.com',
+  'twitter.com',
+  'linktr.ee',
 ]);
 
 const BIO_LINK_HUB_DOMAINS = Object.freeze([
@@ -1910,6 +1929,7 @@ function isScraperDisqualifiedDomainOrOrg(input = {}) {
     if (
       hostMatchesDomainList(host, SPORTS_AND_ENTERTAINMENT_PORTAL_DOMAINS) ||
       hostMatchesDomainList(host, SCRAPER_MEGA_COMPETITOR_DOMAINS) ||
+      hostMatchesDomainList(host, DIRECTORY_AGGREGATOR_DOMAINS) ||
       hostMatchesDomainList(host, PARKED_OR_OFF_TOPIC_HOSTS)
     ) {
       return true;
@@ -2882,6 +2902,50 @@ export function hasNonprofitOrPokerPageSignals(html, _orgName = '') {
   return NONPROFIT_OR_POKER_PAGE_SIGNAL_RE.test(sanitized);
 }
 
+// A website builder's own account in a template footer, or a reference site's
+// account, is never the account of the business whose page carries it.
+const NOT_THE_BUSINESS_SOCIAL_HANDLES = new Set([
+  'wix', 'wixcom', 'squarespace', 'wordpress', 'wordpressdotcom', 'wordpresscom', 'shopify',
+  'godaddy', 'weebly', 'webflow', 'duda', 'facebook', 'meta', 'instagram', 'msftissues',
+  'microsoft', 'cupcambridgedictionary', 'cambridgewords', 'merriamwebster', 'cardgamesio',
+]);
+
+function isNotTheBusinessSocialHandle(handle) {
+  return NOT_THE_BUSINESS_SOCIAL_HANDLES.has(String(handle || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+}
+
+const ANOTHER_DESK_RE =
+  /\b(?:spa|salon|golf|pro shop|weddings?|hotel reservations?|rv park|careers|employment)\b/i;
+
+/**
+ * True when an address on a different domain is only ever printed beside another
+ * desk's name ("Contact the Spa"), so it is not the poker room's address.
+ */
+export function isPrintedOnlyForAnotherDesk(html, email, siteUrl = '', organizationName = '') {
+  const address = String(email || '').trim().toLowerCase();
+  const domain = address.split('@')[1] || '';
+  if (!domain || ANOTHER_DESK_RE.test(organizationName)) return false;
+  let host = '';
+  try {
+    host = new URL(siteUrl).hostname;
+  } catch {
+    return false;
+  }
+  if (registrableDomainApprox(host) === registrableDomainApprox(domain)) return false;
+  const source = String(html || '');
+  const lower = source.toLowerCase();
+  const text = (part) => part.replace(/^[^<]*>/, ' ').replace(/<[^>]*>?/g, ' ').replace(/\s+/g, ' ');
+  let seen = 0;
+  for (let at = lower.indexOf(address); at !== -1 && seen < 20; at = lower.indexOf(address, at + 1)) {
+    seen += 1;
+    const before = text(source.slice(Math.max(0, at - 400), at)).slice(-60);
+    const after = text(source.slice(at + address.length, at + address.length + 200)).slice(0, 40);
+    const around = `${before} ${after}`;
+    if (/poker|card ?room/i.test(around) || !ANOTHER_DESK_RE.test(around)) return false;
+  }
+  return seen > 0;
+}
+
 function normalizePublicFacebookUrl(resolvedUrl) {
   try {
     const u = resolvedUrl instanceof URL ? resolvedUrl : new URL(String(resolvedUrl || ''));
@@ -2906,6 +2970,7 @@ function normalizePublicFacebookUrl(resolvedUrl) {
       return `https://www.facebook.com/${segments.slice(0, 3).join('/')}`;
     }
     if (!/^[a-zA-Z0-9._-]{2,80}$/.test(segments[0])) return null;
+    if (isNotTheBusinessSocialHandle(segments[0])) return null;
     return `https://www.facebook.com/${segments[0]}`;
   } catch {
     return null;
@@ -2928,6 +2993,7 @@ function normalizePublicInstagramUrl(resolvedUrl) {
       return null;
     }
     if (!/^[a-zA-Z0-9._]{2,40}$/.test(first)) return null;
+    if (isNotTheBusinessSocialHandle(first)) return null;
     return `https://www.instagram.com/${first}`;
   } catch {
     return null;
@@ -3097,6 +3163,10 @@ export function extractContactsFromOrgHtml(rawHtml, pageUrl = '', { organization
   while ((m = bodyEmailRe.exec(strippedText)) !== null && bodyMatches < 40) {
     bodyMatches += 1;
     recordCandidate(m[1], 'body');
+  }
+
+  for (const email of [...candidateScores.keys()]) {
+    if (isPrintedOnlyForAnotherDesk(decodedHtml, email, pageUrl, organizationName)) candidateScores.delete(email);
   }
 
   // Phone extraction (`tel:` links first, then visible US phone)
@@ -3657,7 +3727,7 @@ export async function fetchPublicOrgWebsiteSafe(
         status: 0,
         finalUrl: currentUrl,
         html: '',
-        error: String(err?.name || err?.message || 'fetch_failed').slice(0, 80),
+        error: String(err?.cause?.code || err?.name || err?.message || 'fetch_failed').slice(0, 80),
       };
     }
 
@@ -3785,6 +3855,7 @@ export async function crawlWebsiteForVerifiedContacts(
     return {
       ok: false,
       httpStatus: home.status || 0,
+      error: home.error || null,
       homepageHtml: '',
       finalUrl: home.finalUrl || rawUrl,
       primaryEmail: null,
@@ -4201,6 +4272,47 @@ async function isEmailBlockedFromAutoOutreach(supabase, cleanEmail) {
  * `email:<lowercase_email>`), persisting `alternate_emails`, `recipient_domain`,
  * `mx_verified_at`, and `series_id`.
  */
+const BLOCKED_DIRECTORY_HYGIENE_STATUSES = new Set([
+  'permanently_closed',
+  'suspect_parked',
+  'dead_domain',
+]);
+
+function normalizeIngestLocaleCode(rawLang) {
+  const clean = String(rawLang || '').trim().toLowerCase().slice(0, 2);
+  if (clean === 'es' || clean === 'pt') return clean;
+  return 'en';
+}
+
+function normalizeInternationalPhoneE164(rawPhone) {
+  const clean = String(rawPhone || '').trim();
+  if (!clean) return null;
+  if (/^\+[1-9]\d{7,14}$/.test(clean)) return clean;
+  return normalizePhoneE164(clean);
+}
+
+function buildDeterministicMultiChannelContactKey({
+  explicitKey = null,
+  organizationName = '',
+  sourceUrl = '',
+  websiteUrl = '',
+  phoneE164 = '',
+} = {}) {
+  if (typeof explicitKey === 'string' && /^multichannel:[a-z0-9_-]{3,96}$/i.test(explicitKey.trim())) {
+    return explicitKey.trim().toLowerCase();
+  }
+  const slugBase = String(organizationName || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const hashSeed = String(websiteUrl || sourceUrl || phoneE164 || organizationName || 'lead')
+    .trim()
+    .toLowerCase();
+  const shortHash = createHash('sha256').update(hashSeed).digest('hex').slice(0, 10);
+  return `multichannel:${slugBase ? `${slugBase}-${shortHash}` : shortHash}`;
+}
+
 export async function upsertScrapedLeadAndEnqueueOutreach(
   supabase,
   {
@@ -4222,6 +4334,14 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     socialLeadId = null,
     city = null,
     state = null,
+    prospectTimezone: inputProspectTimezone = null,
+    language = null,
+    localePreference = null,
+    directoryHygieneStatus = null,
+    excludeFromOutreach = false,
+    eventDate = null,
+    sourceRefCode = null,
+    multichannelContactKey = null,
     prebuiltAssetPath = null,
     whaleScore = 82,
     extraMetadata = {},
@@ -4229,11 +4349,202 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   }
 ) {
   const cleanEmail = String(email || '').trim().toLowerCase();
+  const normalizedPhoneE164 = normalizeInternationalPhoneE164(
+    phoneE164 || extraMetadata?.phoneE164 || extraMetadata?.phone_e164
+  );
+  const resolvedContactFormUrl = sanitizeHttpUrl(
+    contactFormUrl || extraMetadata?.contactFormUrl || extraMetadata?.contact_form_url || '',
+    500
+  );
+  const resolvedFacebookUrl = sanitizeHttpUrl(
+    socialLinks?.facebookUrl || extraMetadata?.facebookUrl || extraMetadata?.facebook_url || '',
+    300
+  );
+  const resolvedInstagramUrl = sanitizeHttpUrl(
+    socialLinks?.instagramUrl || extraMetadata?.instagramUrl || extraMetadata?.instagram_url || '',
+    300
+  );
+  const hasMultiChannelFallback = Boolean(
+    resolvedContactFormUrl || resolvedFacebookUrl || resolvedInstagramUrl || normalizedPhoneE164
+  );
+
   const fallbackVenueOrProspectOrg = sanitizeProspectOrganizationName(
     organizationName,
     extraMetadata?.hostVenueName || prospectName || '',
     websiteUrl || sourceUrl || ''
   );
+
+  // Multi-channel persistence when no email was extracted, without enqueueing email outreach
+  if (!cleanEmail && hasMultiChannelFallback) {
+    if (
+      isScraperDisqualifiedDomainOrOrg({
+        domain: '',
+        url: websiteUrl || sourceUrl || '',
+        organizationName: fallbackVenueOrProspectOrg,
+        vertical,
+        email: '',
+      })
+    ) {
+      return { queued: false, reason: 'disqualified_non_prospect_domain' };
+    }
+    const {
+      homepageHtml: mcHtml = '',
+      evidenceHtml: mcEvHtml = '',
+      httpStatus: mcHttpStatus = null,
+      mxReason: mcMxReason = '',
+      ...mcPersistedMeta
+    } = extraMetadata && typeof extraMetadata === 'object' ? extraMetadata : {};
+    void mcEvHtml;
+    void mcHttpStatus;
+    void mcMxReason;
+    const mcVertical = toDbGrowthVertical(
+      resolveCommercialOrCharityVertical({
+        vertical,
+        organizationName: fallbackVenueOrProspectOrg,
+        text: mcHtml ? extractVisibleTextAndMetaFromHtml(mcHtml).slice(0, 4000) : '',
+      })
+    );
+    const mcTrimmedSource = String(sourceType || '').trim().toLowerCase();
+    const mcSafeSourceType = normalizeAutoOutreachSourceType(
+      mcVertical === 'charities' && mcTrimmedSource === 'vendor_website'
+        ? 'charity_event_website'
+        : mcTrimmedSource
+    );
+    const roleByVert = {
+      poker_clubs: 'club_manager',
+      charities: 'charity_organizer',
+      bar_leagues: 'bar_league_host',
+      casino_vendors: 'vendor_operator',
+      college_corporate: 'campus_organizer',
+      creators: 'creator_partner',
+      home_games: 'host',
+      online_players: 'online_player',
+    };
+    const mcRoleType = toDbGrowthRoleType(roleByVert[mcVertical] || 'host', mcVertical);
+    const mcOrg = String(fallbackVenueOrProspectOrg || 'Poker Organizer').trim().slice(0, 140);
+    const mcName = (cleanSingleProspectOrgCandidate(prospectName) || mcOrg).slice(0, 120);
+    const mcCity = city ? String(city).trim().slice(0, 80) : null;
+    const mcState = normalizeUsStateCode(state);
+    const mcLang = normalizeIngestLocaleCode(
+      localePreference ||
+        language ||
+        mcPersistedMeta.localePreference ||
+        mcPersistedMeta.locale_preference ||
+        'en'
+    );
+    const mcHygieneStatus = String(
+      directoryHygieneStatus ||
+        mcPersistedMeta.directoryHygieneStatus ||
+        mcPersistedMeta.directory_hygiene_status ||
+        'active'
+    )
+      .trim()
+      .toLowerCase();
+    const mcExclude = Boolean(
+      excludeFromOutreach === true ||
+        mcPersistedMeta.excludeFromOutreach === true ||
+        mcPersistedMeta.exclude_from_outreach === true ||
+        BLOCKED_DIRECTORY_HYGIENE_STATUSES.has(mcHygieneStatus)
+    );
+    const mcContactKey = buildDeterministicMultiChannelContactKey({
+      explicitKey: multichannelContactKey,
+      organizationName: mcOrg,
+      sourceUrl: sourceUrl || '',
+      websiteUrl: websiteUrl || '',
+      phoneE164: normalizedPhoneE164 || '',
+    });
+    const rawEventKickoff = String(
+      eventDate || mcPersistedMeta.eventKickoffDate || mcPersistedMeta.event_kickoff_date || ''
+    ).trim();
+    const mcEventDate = /^\d{4}-\d{2}-\d{2}$/.test(rawEventKickoff) ? rawEventKickoff : null;
+
+    let capturedLeadId = null;
+    let tableCode = null;
+    try {
+      const { data: exCap } = await supabase
+        .from('growth_captured_leads')
+        .select('id, table_code, converted_user_id, triage_status')
+        .eq('vertical', mcVertical)
+        .eq('contact_key', mcContactKey)
+        .limit(1);
+      const foundCap = Array.isArray(exCap) ? exCap[0] || null : null;
+      if (foundCap?.id) {
+        capturedLeadId = foundCap.id;
+        tableCode = foundCap.table_code;
+      } else {
+        tableCode = generateTableCode(mcVertical);
+        const capTok = randomBytes(24).toString('hex');
+        const capHash = createHash('sha256').update(capTok).digest('hex');
+        const { data: insCap } = await supabase
+          .from('growth_captured_leads')
+          .insert({
+            capture_token_hash: capHash,
+            table_code: tableCode,
+            vertical: mcVertical,
+            role_type: mcRoleType,
+            language: mcLang,
+            email: null,
+            phone_e164: normalizedPhoneE164,
+            contact_key: mcContactKey,
+            display_name: mcName,
+            organization_name: mcOrg,
+            city: mcCity,
+            state: mcState,
+            ...(mcEventDate ? { event_date: mcEventDate } : {}),
+            ...(sourceRefCode ? { source_ref_code: String(sourceRefCode).slice(0, 64) } : {}),
+            whale_score: Math.max(55, Math.min(99, Math.round(Number(whaleScore) || 82))),
+            triage_status: 'new',
+            step_completed: 1,
+            utm_source: 'autonomous_scraper',
+            utm_medium: 'multichannel_ingest',
+            utm_campaign: mcSafeSourceType,
+            tool_config: {
+              autoScraped: true,
+              multichannelOnly: true,
+              autoSourceType: mcSafeSourceType,
+              ...(mcTrimmedSource && mcTrimmedSource !== mcSafeSourceType
+                ? { subSource: mcTrimmedSource }
+                : {}),
+              ...(socialLeadId ? { socialLeadId } : {}),
+              sourceUrl: sourceUrl || websiteUrl || null,
+              websiteUrl: websiteUrl || null,
+              localePreference: mcLang,
+              directoryHygieneStatus: mcHygieneStatus || 'active',
+              excludeFromOutreach: mcExclude,
+              directoryHygiene: {
+                status: mcHygieneStatus || 'active',
+                excludeFromOutreach: mcExclude,
+              },
+              ...(resolvedContactFormUrl ? { contactFormUrl: resolvedContactFormUrl } : {}),
+              ...(resolvedFacebookUrl ? { facebookUrl: resolvedFacebookUrl } : {}),
+              ...(resolvedInstagramUrl ? { instagramUrl: resolvedInstagramUrl } : {}),
+              ...(socialLinks && typeof socialLinks === 'object' ? { socialLinks } : {}),
+              ...mcPersistedMeta,
+            },
+            updated_at: nowIso,
+          })
+          .select('id, table_code')
+          .maybeSingle();
+        if (insCap?.id) {
+          capturedLeadId = insCap.id;
+          tableCode = insCap.table_code || tableCode;
+        }
+      }
+    } catch {
+      /* non-fatal multi-channel insert */
+    }
+
+    return {
+      queued: false,
+      persistedMultiChannel: Boolean(capturedLeadId),
+      reason: 'multichannel_no_email_persisted',
+      capturedLeadId,
+      tableCode,
+      contactKey: mcContactKey,
+      vertical: mcVertical,
+      organizationName: mcOrg,
+    };
+  }
   if (
     isScraperDisqualifiedDomainOrOrg({
       domain: cleanEmail.includes('@') ? cleanEmail.split('@')[1] : '',
@@ -4357,7 +4668,22 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     ...persistedExtraMetadata
   } = extraMetadata && typeof extraMetadata === 'object' ? extraMetadata : {};
 
-  const directoryHygiene =
+  const explicitHygieneStatus = String(
+    directoryHygieneStatus ||
+      persistedExtraMetadata.directoryHygieneStatus ||
+      persistedExtraMetadata.directory_hygiene_status ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  const explicitExcludeFlag = Boolean(
+    excludeFromOutreach === true ||
+      persistedExtraMetadata.excludeFromOutreach === true ||
+      persistedExtraMetadata.exclude_from_outreach === true ||
+      BLOCKED_DIRECTORY_HYGIENE_STATUSES.has(explicitHygieneStatus)
+  );
+
+  const computedDirectoryHygiene =
     persistedExtraMetadata.directoryHygiene &&
     typeof persistedExtraMetadata.directoryHygiene === 'object'
       ? persistedExtraMetadata.directoryHygiene
@@ -4367,40 +4693,96 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           title: extractHtmlPageTitleOrHeading(transientHtml || transientEvidenceHtml || ''),
           mxReason: metaMxReason,
         });
+  const finalHygieneStatus =
+    explicitHygieneStatus || computedDirectoryHygiene.status || 'active';
+  const finalHygieneExcluded = Boolean(
+    explicitExcludeFlag ||
+      computedDirectoryHygiene.excludeFromOutreach ||
+      BLOCKED_DIRECTORY_HYGIENE_STATUSES.has(finalHygieneStatus)
+  );
+  const directoryHygiene = {
+    ...computedDirectoryHygiene,
+    status: finalHygieneStatus,
+    excludeFromOutreach: finalHygieneExcluded,
+    ...(finalHygieneExcluded && !computedDirectoryHygiene.reason
+      ? { reason: `explicit_${finalHygieneStatus}` }
+      : {}),
+  };
 
-  if (directoryHygiene.excludeFromOutreach) {
-    return {
-      queued: false,
-      reason: `directory_hygiene_${directoryHygiene.status}`,
-      directoryHygiene,
-    };
-  }
+  const explicitEvidenceSnippet = String(
+    persistedExtraMetadata.evidenceSnippet || persistedExtraMetadata.evidence_snippet || ''
+  )
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+  const explicitEvidenceSourceUrl = sanitizeHttpUrl(
+    persistedExtraMetadata.evidenceSourceUrl || persistedExtraMetadata.evidence_source_url || '',
+    500
+  );
+  const rawConfTier = String(
+    persistedExtraMetadata.domainConfidenceTier || persistedExtraMetadata.domain_confidence_tier || ''
+  )
+    .trim()
+    .toUpperCase();
+  const explicitConfidenceTier = ['A+', 'A', 'B', 'C'].includes(rawConfTier)
+    ? rawConfTier === 'A'
+      ? 'A+'
+      : rawConfTier
+    : '';
 
-  const domEvidence =
+  const baseDomEvidence =
     persistedExtraMetadata.domEvidence &&
     typeof persistedExtraMetadata.domEvidence === 'object'
       ? persistedExtraMetadata.domEvidence
       : buildScrapedEmailDomEvidence({
           email: cleanEmail,
           html: transientEvidenceHtml || transientHtml || '',
-          sourceUrl: persistedExtraMetadata.evidenceSourceUrl || sourceUrl || websiteUrl || '',
+          sourceUrl:
+            explicitEvidenceSourceUrl ||
+            persistedExtraMetadata.evidenceSourceUrl ||
+            sourceUrl ||
+            websiteUrl ||
+            '',
           canonicalWebsite: websiteUrl || sourceUrl || '',
           sourceMethod: persistedExtraMetadata.extractionMethod || '',
           verifiedAt: nowIso,
         });
+  const domEvidence = {
+    ...baseDomEvidence,
+    ...(explicitEvidenceSnippet ? { snippet: explicitEvidenceSnippet } : {}),
+    ...(explicitEvidenceSourceUrl ? { sourceUrl: explicitEvidenceSourceUrl } : {}),
+    ...(explicitConfidenceTier ? { confidenceTier: explicitConfidenceTier } : {}),
+  };
 
+  const explicitPeakTrigger = String(
+    persistedExtraMetadata.peakCrunchTrigger || persistedExtraMetadata.peak_crunch_trigger || ''
+  ).trim();
+  const explicitOperationalHook = String(
+    persistedExtraMetadata.operationalHookLine || persistedExtraMetadata.operational_hook_line || ''
+  ).trim();
   const peakFloorCrunch =
     persistedExtraMetadata.peakFloorCrunch &&
     typeof persistedExtraMetadata.peakFloorCrunch === 'object'
       ? persistedExtraMetadata.peakFloorCrunch
-      : detectPeakFloorCrunchSignal({
-          venue: { name: organizationName || prospectName || '' },
-          upcomingSeriesCount: Number(persistedExtraMetadata.upcomingSeriesCount || 0),
-          maxGuaranteeDollars: Number(persistedExtraMetadata.maxGuaranteeDollars || 0),
-          feedStaleHours: Number(persistedExtraMetadata.feedStaleHours || 0),
-          competitorSystem: persistedExtraMetadata.competitorSystem || '',
-          pageText: transientHtml ? extractVisibleTextAndMetaFromHtml(transientHtml).slice(0, 6000) : '',
-        });
+      : explicitPeakTrigger && explicitPeakTrigger !== 'none'
+        ? {
+            trigger: explicitPeakTrigger,
+            hookLine: explicitOperationalHook || null,
+            priorityBoost: Number(persistedExtraMetadata.peakCrunchBoost || 10),
+          }
+        : detectPeakFloorCrunchSignal({
+            venue: { name: organizationName || prospectName || '' },
+            upcomingSeriesCount: Number(persistedExtraMetadata.upcomingSeriesCount || 0),
+            maxGuaranteeDollars: Number(persistedExtraMetadata.maxGuaranteeDollars || 0),
+            feedStaleHours: Number(persistedExtraMetadata.feedStaleHours || 0),
+            competitorSystem:
+              persistedExtraMetadata.competitorSystem ||
+              persistedExtraMetadata.competitorMentioned ||
+              persistedExtraMetadata.competitor_mentioned ||
+              '',
+            pageText: transientHtml ? extractVisibleTextAndMetaFromHtml(transientHtml).slice(0, 6000) : '',
+          });
 
   const effectiveWhaleScore = Math.max(
     55,
@@ -4410,6 +4792,14 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     )
   );
 
+  const resolvedLocale = normalizeIngestLocaleCode(
+    localePreference ||
+      language ||
+      persistedExtraMetadata.localePreference ||
+      persistedExtraMetadata.locale_preference ||
+      'en'
+  );
+
   const preservedSubSource =
     persistedExtraMetadata.subSource ||
     (trimmedInputSource && trimmedInputSource !== safeSourceType ? trimmedInputSource : null);
@@ -4417,6 +4807,12 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     ...persistedExtraMetadata,
     domEvidence,
     directoryHygiene,
+    directoryHygieneStatus: directoryHygiene.status,
+    excludeFromOutreach: directoryHygiene.excludeFromOutreach,
+    localePreference: resolvedLocale,
+    ...(resolvedFacebookUrl ? { facebookUrl: resolvedFacebookUrl } : {}),
+    ...(resolvedInstagramUrl ? { instagramUrl: resolvedInstagramUrl } : {}),
+    ...(resolvedContactFormUrl ? { contactFormUrl: resolvedContactFormUrl } : {}),
     ...(peakFloorCrunch && peakFloorCrunch.trigger !== 'none' ? { peakFloorCrunch } : {}),
     ...(preservedSubSource ? { subSource: preservedSubSource } : {}),
   };
@@ -4437,8 +4833,24 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   const cleanName = (sanitizedProspectCandidate || cleanOrg).slice(0, 120);
   const cleanCity = city ? String(city).trim().slice(0, 80) : null;
   const cleanState = normalizeUsStateCode(state);
-  const prospectTimezone = resolveProspectTimezoneFromState(cleanState);
+  const rawTzCandidate = String(
+    inputProspectTimezone ||
+      persistedExtraMetadata.prospectTimezone ||
+      persistedExtraMetadata.prospect_timezone ||
+      ''
+  ).trim();
+  const prospectTimezone =
+    rawTzCandidate && rawTzCandidate.includes('/')
+      ? rawTzCandidate.slice(0, 64)
+      : resolveProspectTimezoneFromState(cleanState);
   const contactKey = `email:${cleanEmail}`;
+  const rawKickoffDate = String(
+    eventDate ||
+      persistedExtraMetadata.eventKickoffDate ||
+      persistedExtraMetadata.event_kickoff_date ||
+      ''
+  ).trim();
+  const cleanEventDate = /^\d{4}-\d{2}-\d{2}$/.test(rawKickoffDate) ? rawKickoffDate : null;
 
   const normalizedVenueId =
     venueId !== null &&
@@ -4464,18 +4876,39 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
   try {
     const { data: existingCap } = await supabase
       .from('growth_captured_leads')
-      .select('id, table_code, step_completed, converted_user_id, triage_status')
+      .select('id, table_code, step_completed, converted_user_id, triage_status, tool_config')
       .eq('vertical', dbVertical)
       .eq('contact_key', contactKey)
       .limit(1);
 
     const foundCap = Array.isArray(existingCap) ? existingCap[0] || null : null;
     if (foundCap?.id) {
-      if (foundCap.converted_user_id || foundCap.triage_status === 'suppressed') {
+      if (!directoryHygiene.excludeFromOutreach && (foundCap.converted_user_id || foundCap.triage_status === 'suppressed')) {
         return { queued: false, reason: 'already_converted_or_suppressed' };
       }
       capturedLeadId = foundCap.id;
       tableCode = foundCap.table_code;
+      if (directoryHygiene.excludeFromOutreach) {
+        const prevTc =
+          foundCap.tool_config && typeof foundCap.tool_config === 'object' && !Array.isArray(foundCap.tool_config)
+            ? foundCap.tool_config
+            : {};
+        await Promise.resolve(
+          supabase
+            .from('growth_captured_leads')
+            .update({
+              tool_config: {
+                ...prevTc,
+                directoryHygieneStatus: directoryHygiene.status,
+                excludeFromOutreach: true,
+                directoryHygiene,
+              },
+              updated_at: nowIso,
+            })
+            .eq('id', foundCap.id)
+            .select('id')
+        ).catch(() => null);
+      }
     } else {
       tableCode = generateTableCode(dbVertical);
       const captureToken = randomBytes(24).toString('hex');
@@ -4487,16 +4920,18 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           table_code: tableCode,
           vertical: dbVertical,
           role_type: dbRoleType,
-          language: 'en',
+          language: resolvedLocale,
           email: cleanEmail,
-          phone_e164: phoneE164,
+          phone_e164: normalizedPhoneE164,
           contact_key: contactKey,
           display_name: cleanName,
           organization_name: cleanOrg,
           city: cleanCity,
           state: cleanState,
+          ...(cleanEventDate ? { event_date: cleanEventDate } : {}),
+          ...(sourceRefCode ? { source_ref_code: String(sourceRefCode).slice(0, 64) } : {}),
           whale_score: effectiveWhaleScore,
-          triage_status: 'new',
+          triage_status: directoryHygiene.excludeFromOutreach ? 'suppressed' : 'new',
           step_completed: 1,
           utm_source: 'autonomous_scraper',
           utm_medium: 'auto_outreach',
@@ -4504,10 +4939,11 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
           tool_config: {
             autoScraped: true,
             autoSourceType: safeSourceType,
+            ...(socialLeadId ? { socialLeadId } : {}),
             sourceUrl: sourceUrl || websiteUrl || null,
             websiteUrl: websiteUrl || null,
             ...(cleanAlternates.length > 0 ? { alternateEmails: cleanAlternates } : {}),
-            ...(contactFormUrl ? { contactFormUrl: sanitizeHttpUrl(contactFormUrl, 500) } : {}),
+            ...(resolvedContactFormUrl ? { contactFormUrl: resolvedContactFormUrl } : {}),
             ...(socialLinks && typeof socialLinks === 'object' ? { socialLinks } : {}),
             ...(normalizedVenueId
               ? { matchedVenueId: String(normalizedVenueId), matchedVenueName: cleanOrg }
@@ -4532,6 +4968,16 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
     /* non-fatal if concurrent insert raced */
   }
 
+  if (directoryHygiene.excludeFromOutreach) {
+    return {
+      queued: false,
+      reason: `directory_hygiene_${directoryHygiene.status}`,
+      capturedLeadId,
+      tableCode,
+      directoryHygiene,
+    };
+  }
+
   const demoUrl = `${SITE_ORIGIN}/commander/demo`;
   const prebuiltAssetUrl = buildPrebuiltDestinationForProspect({
     vertical: dbVertical,
@@ -4551,7 +4997,7 @@ export async function upsertScrapedLeadAndEnqueueOutreach(
         dedupe_key: `email:${cleanEmail}`,
         tracking_token: trackingToken,
         prospect_email: cleanEmail,
-        prospect_phone: phoneE164,
+        prospect_phone: normalizedPhoneE164,
         prospect_name: cleanName,
         organization_name: cleanOrg,
         vertical: dbVertical,
@@ -5647,8 +6093,11 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
               });
 
         const failedHttpOrDns = !validExistingEmail && !crawled.ok;
+        // A social page shows a robot little or nothing, so its words cannot prove
+        // that it is the wrong page.
         const failedHomepageValidity =
           !validExistingEmail &&
+          !hostMatchesDomainList(rawHost, SOCIAL_PROFILE_DOMAINS) &&
           (isKnownOffTopicStoredHost ||
             (crawled.ok &&
               !isLikelyValidPokerVenueHomepage(
@@ -5657,7 +6106,14 @@ export async function crawlUnclaimedPokerVenuesForOutreach(
                 venue.name
               )));
 
-        if (failedHttpOrDns || failedHomepageValidity) {
+        // Refused, slow or failing is not gone. On 2027-01-01 ninety-six rooms, the
+        // Bellagio, Borgata and every Hollywood casino among them, were marked dead
+        // because their websites turn robots away, and a website marked dead may be
+        // replaced. Only a missing page or a name that no longer exists is gone.
+        const gone = [404, 410].includes(crawled.httpStatus) || crawled.error === 'ENOTFOUND';
+        if (failedHttpOrDns && !gone) {
+          websiteHealthStatus = venue.website_health_status === 'verified_poker' ? 'verified_poker' : 'unreachable';
+        } else if (failedHttpOrDns || failedHomepageValidity) {
           const isParkedPage =
             failedHttpOrDns || PARKED_OR_FOR_SALE_DOMAIN_RE.test(crawled.homepageHtml || '');
           websiteHealthStatus = isParkedPage ? 'dead_or_parked' : 'healed_off_topic';

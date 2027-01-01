@@ -85,8 +85,8 @@ function ensureKeyframes() {
     s.id = 'mini-view-keyframes';
     s.textContent = `
       @keyframes miniActorPulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(255,215,0,0.6); }
-        50% { box-shadow: 0 0 0 4px rgba(255,215,0,0.15); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(134,218,255,0.6); }
+        50% { box-shadow: 0 0 0 4px rgba(134,218,255,0.15); }
       }
       @keyframes miniShimmer {
         0% { background-position: -100% 0; }
@@ -238,7 +238,7 @@ function TimerRingBox({ endTime, totalTime, children }) {
   const perimeter = 2 * (width + height) - 8 * rx + 2 * Math.PI * rx;
   const offset = perimeter * (1 - p);
   
-  const color = p > 0.4 ? '#39FF14' : (p > 0.15 ? '#FFBF00' : '#FF003F');
+  const color = p > 0.4 ? '#39FF14' : (p > 0.15 ? '#86daff' : '#FF003F');
   const glow = p > 0.15 ? color : '#FF003F';
 
   return (
@@ -405,7 +405,7 @@ export default function TableMiniView({
   const isStale = miniState._fetchedAt && (Date.now() - miniState._fetchedAt > STALE_THRESHOLD);
   const feltBorder = accentColor
     ? `2px solid ${accentColor}66`
-    : '2px solid rgba(180, 150, 60, 0.5)';
+    : '2px solid rgba(134, 218, 255, 0.5)';
 
   const currentTheme = THEMES[themeIdx];
 
@@ -728,7 +728,7 @@ const S = {
     height: 84,
     borderRadius: '50%',
     background: 'radial-gradient(ellipse, #1a3a1a 30%, #0d1f0d 100%)',
-    boxShadow: 'inset 0 2px 12px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.4), 0 0 8px rgba(180, 150, 60, 0.1)',
+    boxShadow: 'inset 0 2px 12px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.4), 0 0 8px rgba(134, 218, 255, 0.1)',
   },
   skeleton: {
     background: 'linear-gradient(90deg, #0d1f0d 25%, #1a3a1a 50%, #0d1f0d 75%)',
@@ -793,7 +793,7 @@ const S = {
   replayTitle: { fontSize: 6, fontWeight: 800, color: '#00FF66', letterSpacing: 0.5, fontFamily: '"Rajdhani",monospace' },
   replayCloseBtn: { background: 'none', border: 'none', color: '#fff', fontSize: 10, cursor: 'pointer', padding: 0, lineHeight: 1 },
   replayBody: { flex: 1, padding: '4px 6px', display: 'flex', flexDirection: 'column', gap: 2, justifyContent: 'center', alignItems: 'center' },
-  replayWinner: { fontSize: 8, fontWeight: 800, color: '#FFD700', fontFamily: '"Rajdhani",monospace', textAlign: 'center' },
+  replayWinner: { fontSize: 8, fontWeight: 800, color: '#86daff', fontFamily: '"Rajdhani",monospace', textAlign: 'center' },
 
   tableStatsRow: {
     position: 'absolute', top: 3, left: 8, zIndex: 3,
@@ -844,8 +844,8 @@ const S = {
   },
   seatActor: {
     width: 10, height: 10, borderRadius: '50%',
-    background: '#FFD700',
-    border: '1.5px solid rgba(255,215,0,0.8)',
+    background: '#86daff',
+    border: '1.5px solid rgba(134,218,255,0.8)',
     animation: 'miniActorPulse 1.5s ease-in-out infinite',
     position: 'relative',
   },
@@ -867,7 +867,7 @@ const S = {
     position: 'absolute',
     top: -8, left: '50%', transform: 'translateX(-50%)',
     fontSize: 5, fontWeight: 900, color: '#000',
-    background: '#FFD700', borderRadius: 3, padding: '0 2px',
+    background: '#86daff', borderRadius: 3, padding: '0 2px',
     lineHeight: '8px', letterSpacing: 0.3,
   },
 
@@ -901,7 +901,7 @@ const S = {
     textOverflow: 'clip', overflow: 'hidden', maxWidth: '90%',
   },
   stackText: {
-    fontSize: 8, fontWeight: 800, color: '#FFD700',
+    fontSize: 8, fontWeight: 800, color: '#86daff',
     fontFamily: '"Rajdhani",monospace', letterSpacing: 0.2,
     marginTop: -1,
   },
@@ -941,8 +941,8 @@ const S = {
     zIndex: 1, pointerEvents: 'none', width: '70%',
   },
   waitingText: { fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.35)', letterSpacing: 0.3, fontStyle: 'italic' },
-  dealingDots: { fontSize: 8, color: 'rgba(255,215,0,0.4)', letterSpacing: 2, animation: 'miniDealingPulse 1.5s ease-in-out infinite' },
-  phaseLabel: { fontSize: 6, fontWeight: 800, color: 'rgba(255,215,0,0.7)', textTransform: 'uppercase', letterSpacing: 1, fontFamily: '"Rajdhani",monospace' },
+  dealingDots: { fontSize: 8, color: 'rgba(134,218,255,0.4)', letterSpacing: 2, animation: 'miniDealingPulse 1.5s ease-in-out infinite' },
+  phaseLabel: { fontSize: 6, fontWeight: 800, color: 'rgba(134,218,255,0.7)', textTransform: 'uppercase', letterSpacing: 1, fontFamily: '"Rajdhani",monospace' },
   
   boardsContainer: {
     display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center',
@@ -981,9 +981,9 @@ const S = {
     fontFamily: '"Rajdhani",monospace', textShadow: '0 1px 3px rgba(0,0,0,0.7)',
   },
   gtoBadge: {
-    fontSize: 5, fontWeight: 900, color: '#000', background: '#FFD700',
+    fontSize: 5, fontWeight: 900, color: '#000', background: '#86daff',
     padding: '1px 3px', borderRadius: 2, marginLeft: 2, letterSpacing: 0.5,
-    boxShadow: '0 0 4px rgba(255,215,0,0.8)', animation: 'miniActorPulse 1.5s infinite',
+    boxShadow: '0 0 4px rgba(134,218,255,0.8)', animation: 'miniActorPulse 1.5s infinite',
   },
 
   // ── Player Avatar ──
@@ -997,7 +997,7 @@ const S = {
     position: 'absolute', top: '50%', left: '50%',
     transform: 'translate(-50%, -50%)',
     display: 'flex', alignItems: 'center', gap: 3,
-    background: 'rgba(0,0,0,0.85)', border: '1px solid rgba(255,215,0,0.5)',
+    background: 'rgba(0,0,0,0.85)', border: '1px solid rgba(134,218,255,0.5)',
     borderRadius: 8, padding: '3px 8px',
     zIndex: 20, pointerEvents: 'none',
     animation: 'miniWinnerFlash 4s ease-out forwards',
@@ -1005,7 +1005,7 @@ const S = {
   },
   winnerIcon: { fontSize: 10 },
   winnerName: {
-    fontSize: 7, fontWeight: 800, color: '#FFD700',
+    fontSize: 7, fontWeight: 800, color: '#86daff',
     fontFamily: '"Rajdhani",monospace', textTransform: 'uppercase',
   },
   winnerAmount: {
@@ -1046,7 +1046,7 @@ const S = {
     zIndex: 4,
   },
   tourneyLevel: {
-    fontSize: 5, fontWeight: 800, color: '#FFD700',
+    fontSize: 5, fontWeight: 800, color: '#86daff',
     background: 'rgba(0,0,0,0.6)', borderRadius: 3, padding: '0 3px',
     fontFamily: '"Rajdhani",monospace',
   },

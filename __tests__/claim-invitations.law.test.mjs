@@ -2,6 +2,7 @@
 //
 // Invitations use the organizer outreach queue and sender, so an opt-out, the daily
 // limit and the contact history cover them. They stop on a day the claim check fails.
+import { STARTER_CONTACTS, STARTER_SOURCES } from '../src/lib/home-games/starterSources.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,7 +28,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
       return { error: { message: 'unexpected ' + name } };
     },
     from(table) {
-      const tests = []; let patch = null; let added = null; let single = false; let max = Infinity;
+      const tests = []; let patch = null; let added = null; let single = false; let max = Infinity; let start = 0;
       const q = new Proxy({}, { get(_, key) {
         if (key === 'then') return (resolve, reject) => Promise.resolve().then(() => {
           const rows = tables[table] || [];
@@ -36,7 +37,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
             list.forEach((r, i) => rows.push({ id: r.id || '00000000-0000-4000-8000-' + String(rows.length + i).padStart(12, '0'), created_at: new Date(NOW).toISOString(), ...r }));
             return { data: single ? list[0] && { id: rows.at(-1).id } || null : list, error: null };
           }
-          const hit = rows.filter((r) => tests.every((t) => t(r))).slice(0, max);
+          const hit = rows.filter((r) => tests.every((t) => t(r))).slice(start, start + max);
           if (patch) hit.forEach((r) => Object.assign(r, patch));
           return { data: single ? hit[0] || null : hit.map((r) => ({ ...r })), error: null, count: hit.length };
         }).then(resolve, reject);
@@ -47,7 +48,7 @@ function world({ venues = [], imports = [], requests = [], contacts = {}, queue 
             || (/^%.+%$/.test(a[1]) && String(path(r, a[0])).includes(a[1].slice(1, -1))));
           if (key === 'is') tests.push((r) => path(r, a[0]) === a[1]); if (key === 'not' && a[1] === 'is') tests.push((r) => path(r, a[0]) !== a[2]);
           if (key === 'gt') tests.push((r) => path(r, a[0]) > a[1]); if (key === 'gte') tests.push((r) => path(r, a[0]) >= a[1]); if (key === 'lte') tests.push((r) => path(r, a[0]) <= a[1]);
-          if (key === 'maybeSingle') single = true; if (key === 'limit') [max] = a;
+          if (key === 'maybeSingle') single = true; if (key === 'limit') [max] = a; if (key === 'range') { [start] = a; max = a[1] - a[0] + 1; }
           return q;
         };
       } });
@@ -175,6 +176,47 @@ test('a public league is invited once per organization, through the address on i
   assert.deepEqual([row.vertical, row.source_type, row.venue_id], ['bar_leagues', 'league_website', undefined]);
   assert.deepEqual([row.metadata.claim.kind, row.metadata.claim.id], ['import', game(1, 'x').id]);
   assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+});
+
+test('every organizer is reached however many listings come before it', async () => {
+  // On 2027-01-01 only the first 200 of 751 listings were read, by id, so most organizers could never be invited.
+  const crowd = Array.from({ length: 1200 }, (_, i) => game(i + 1, 'x', { pnm_game_sources: { url: 'https://www.facebook.com/p' + i, enabled: true, read_by: 'person' }, pnm_game_contacts: { kind: 'bar', email: null } }));
+  const db = world({ imports: [...crowd, game(5000, 'late.test')] });
+  assert.deepEqual(await invite(db), { queued: 1 });
+  assert.equal(db.tables.growth_auto_outreach_queue[0].recipient_domain, 'late.test');
+});
+
+test('a league that prints its address somewhere its website is not read is invited at the one a person checked', async () => {
+  const league = () => world({ imports: [game(1, 'mortongroveil.org')] });
+  const db = league();
+  assert.equal((await invite(db, { collect: site([], () => 'mike@gmail.com') })).queued, 1);
+  const [row] = db.tables.growth_auto_outreach_queue;
+  assert.equal(row.prospect_email, 'seniorservices@mortongroveil.org');
+  assert.match(row.metadata.claim.evidence, /^Read 2027-01-01: .* is published at https:\/\/mortongroveil\.org\//);
+  assert.equal(row.metadata.ownerApproval, undefined, 'and it still waits for the owner');
+  assert.equal((await invite(league(), { collect: site([], () => null) })).queued, 0, 'a website that refuses us is left alone');
+  for (const [host, { email, proof, checked }] of Object.entries(STARTER_CONTACTS)) {
+    assert.ok(STARTER_SOURCES.some((source) => new URL(source.url).hostname.replace(/^www\./, '') === host), host);
+    assert.match(email, /^[a-z0-9._-]+@[a-z0-9.-]+$/); assert.match(checked, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok([host, 'facebook.com'].includes(new URL(proof).hostname.replace(/^www\./, '')), 'read from the organizer, never from a directory');
+  }
+});
+
+test('a game a person found is invited at the address its organizer publishes, once, however many share the website', async () => {
+  const found = (id, email, over = {}, contact = {}) => game(id, 'x', { pnm_game_sources: { url: 'https://www.facebook.com/pub' + id, enabled: true, read_by: 'person' },
+    pnm_game_contacts: { organizer: 'League ' + id, kind: 'bar_league', email, proof_url: 'https://www.facebook.com/pub' + id, checked_on: '2027-01-01', ...contact }, ...over });
+  const asked = [];
+  const db = world({ imports: [found(1, 'one@gmail.com'), found(2, 'one@gmail.com'), found(3, 'two@gmail.com'), found(4, null), found(5, 'host@gmail.com', {}, { kind: 'home_group' })] });
+  assert.equal((await invite(db, { collect: site(asked) })).queued, 2);
+  assert.deepEqual(asked, [], 'a person already read the page, so nothing is opened');
+  assert.deepEqual(db.tables.growth_auto_outreach_queue.map((row) => [row.prospect_email, row.organization_name]), [['one@gmail.com', 'League 1'], ['two@gmail.com', 'League 3']]);
+  const [row] = db.tables.growth_auto_outreach_queue;
+  assert.match(row.metadata.claim.evidence, /^Read 2027-01-01: one@gmail\.com is published at https:\/\/www\.facebook\.com\/pub1/);
+  assert.equal(row.metadata.ownerApproval, undefined, 'it waits for the owner like every other');
+  assert.match(claims.buildClaimInvitationEmail(row, { link: 'https://x.test', unsubUrl: 'https://x.test/u', postalLine: 'x' }).text, /because you advertise it on a public page/);
+  assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+  const before = world({ imports: [found(1, 'info@lodge.test')], queue: [{ id: 'q', dedupe_key: 'email:bob@lodge.test', recipient_domain: 'lodge.test', created_at: '2026-01-01' }] });
+  assert.equal((await invite(before)).queued, 0, 'an organization already written to at its own domain is left alone');
 });
 
 test('only a repeating, published, unclaimed launch-area game from a public organization is eligible', async () => {

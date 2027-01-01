@@ -1,3 +1,4 @@
+import { scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -29,11 +30,16 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/dailyTournamentData.mjs': { scheduleCountLine },
     '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
     '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
-    '../../src/lib/poker-near-me/tournamentValue.mjs': { describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
+    '../../src/components/poker-near-me/TournamentTogether': { GoingButton: () => null, ShareTournamentButton: () => null },
+    '../../src/lib/poker-near-me/tournamentPage.mjs': { tournamentPagePath: () => null },
+    '../../src/lib/poker-near-me/lobbyGames.mjs': { playingToday: (rows) => rows.map((row) => ({ row })) },
+    '../../src/lib/poker-near-me/tournamentValue.mjs': { parseTimeToMinutes: () => 0, describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
+    '../../src/lib/poker-near-me/worthTheDrive.mjs': { driveFrom: () => null, rankByDrive: (rows) => rows },
     '../../src/lib/poker-near-me/smartSearch.mjs': { parseSmartDiscoveryQuery: () => null },
     '../../src/lib/poker-near-me/tournamentIntelligence.mjs': { formatRoomTimezoneAbbr: () => '', buildBankrollSessionHandoffUrl: () => '/hub/bankroll-manager?view=log-session' },
     '../../src/lib/venueCount.mjs': venueCount,
@@ -126,7 +132,7 @@ test('discovery orders the requested route section first and retains explicit se
   const page = process.env.PNM_MAP_FIRST_BASE
     ? execFileSync('git', ['show', `${process.env.PNM_MAP_FIRST_BASE}:pages/hub/poker-near-me/[pnmTab].js`], { encoding: 'utf8' }) : pnmTab;
   assert.match(page, /const landingSection = initialRouteSlug === 'map' \? 'map' : null;/);
-  assert.match(page, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}<\/React\.Fragment>/);
+  assert.match(page, /orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key === leadingPrimary \|\| openedSections\[tab\.key\]\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}<\/React\.Fragment>/);
   assert.match(page, /<details className="pnm-discovery-controls">[\s\S]*?<summary>Search Filters And Sections<\/summary>[\s\S]*?className="pnm-top-tabs"[\s\S]*?className="pnm-filter-bar"[\s\S]*?<\/details>/);
   assert.match(page, /const navigateActiveTab = \(val\) => \{[\s\S]*?scrollToSurface\(val\)/);
   assert.ok(page.indexOf('className="pnm-ssr-directory"') > page.indexOf('orderedPrimarySections(entrySlug)'), 'the eight crawlable venue cards must follow, not bury, the leading route section');
@@ -273,7 +279,7 @@ test('the family nav keeps all sixteen routes, aria-current and a 44px plate', (
   assert.match(nav, /min-height:\s*44px/);
   // #SMARTERDESIGN (2026-11-27): ten chrome tabs, five to a row on a phone
   // and all ten in one row from 760px, so no route hides off the edge.
-  assert.match(nav, /\.pnm-console-family-nav__rail \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(readFileSync(new URL('../src/styles/worlds/poker-near-me-smarterdesign.css', import.meta.url), 'utf8'), /nav\.pnm-explore > :is\(a,button\) \{\s*flex:1 1 0;/);
   assert.match(nav, /@media \(min-width: 960px\)[\s\S]*?grid-template-columns: repeat\(10, minmax\(0, 1fr\)\);/);
   assert.match(nav, /\.pnm-console-family-nav \{[^}]*position: relative;/, 'the deck is in document flow, never covering results');
 });
@@ -480,6 +486,7 @@ test('Events panel applies its filters to local rows, preserves radius on reset 
   new Function('require','module','exports',code)(name => {
     if (name.startsWith('react')) return require(name);
     if (name.startsWith('../../lib/poker-near-me/')) return require(name.replace('../../lib/', '../src/lib/'));
+    if (name === './TournamentTogether') return { ShareTournamentButton: () => null };
     if (name === './TournamentValueBadges') return { TournamentReminderButton: () => null };
     if (name === './PokerNearMeConsole') return { PokerNearMePanelShell: ({children}) => children };
     return () => null;

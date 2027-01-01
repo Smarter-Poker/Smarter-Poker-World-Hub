@@ -6,7 +6,9 @@ in 3D here, in polished steel with domed cobalt enamel under studio light, so th
 beside it. Do not replace these with flat vector drawings; that was tried and refused.
 
   pip install bpy shapely pillow
-  python scripts/art/render-smarterdesign-icons.py public/images/smarterdesign/icons-v2 [name ...]
+  python scripts/art/render-smarterdesign-icons.py public/images/smarterdesign/icons-v3 [name ...]
+
+land-110m.json is Natural Earth's public-domain coastline, from the world-atlas package.
 """
 import math
 import os
@@ -16,21 +18,31 @@ import tempfile
 
 import bpy
 from mathutils import Vector
-from PIL import Image
+from PIL import Image, ImageDraw
 from shapely import affinity
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 OUT, ONLY = sys.argv[1], sys.argv[2:]
-RENDER, SAMPLES, SIZE = 384, 200, 192
+RENDER, SAMPLES, SIZE, CELL = 512, 200, 192, 256
+GLOBE_TURN = float(os.environ.get('GLOBE_TURN', 0))
+if os.environ.get('DRAFT'):
+    RENDER, SAMPLES = 256, 20
 
-# Cells of the approved sheet (4 by 4), as column, row.
-SHEET = 'public/images/pnm-redesign/controls.webp'
-APPROVED = {
-    'live-games': (0, 0), 'trophy': (1, 0), 'home': (3, 0), 'calendar': (2, 1),
-    'more': (0, 2), 'event-ticket': (1, 2), 'globe': (3, 2), 'roadtrip': (0, 3),
-    'alert': (1, 3), 'search': (2, 3), 'directions': (3, 3),
-}
+# Dan, same day: "they all need to be forward facing, not weirdly on an angle". Nothing
+# here is turned or tilted. Approved art that already faces forward is used as it is;
+# the rest of the sheet's objects are modelled below, square to the viewer.
+APPROVED_SHEET = 'scripts/art/approved-controls.webp'
+NAV_SHEET = 'public/images/pnm-redesign/controls-v3.webp'
+# The sheet is 4 by 4 and read by position, so the order cannot change.
+CELLS = (
+    ('live-games', 'trophy', 'casino', 'home'),
+    ('compass', 'map', 'calendar', 'bookmark'),
+    ('more', 'event-ticket', 'trophies', 'globe'),
+    ('roadtrip', 'alert', 'search', 'directions'),
+)
+FORWARD_ALREADY = ('trophy', 'casino', 'home', 'more', 'trophies', 'alert')
+SHEET_ONLY = ('casino', 'compass', 'map', 'bookmark', 'trophies')
 
 
 def P(x, y):
@@ -143,7 +155,7 @@ SPADE = path('M0 -15C5 -8 14 -3 14 5C14 11 6 13 2.5 8.5C3 12 4.5 14.5 7 16.5L-7 
 
 def location():
     framed(path('M48 5C27 5 12 21 12 41C12 64 38 80 48 93C58 80 84 64 84 41C84 21 69 5 48 5Z'), 6.5, .14, .22)
-    slab(affinity.translate(affinity.scale(SPADE, 1.25, 1.25, origin=(0, 0)), 48, 41), STEEL, .27, .16, .045)
+    spade(48, 41, 1.3, .36)
 
 
 def fullscreen():
@@ -173,7 +185,7 @@ def share():
 
 
 def phone():
-    framed(path('M27 7L40 28C42 31 42 34 39 37L32 44C37 54 43 60 53 65L60 58C63 55 66 55 69 57L89 69C92 71 93 74 92 77C88 88 79 93 69 92C36 88 8 60 4 27C3 17 8 8 19 4C22 3 25 4 27 7Z'), 5.2, .13, .12)
+    framed(affinity.rotate(path('M27 7L40 28C42 31 42 34 39 37L32 44C37 54 43 60 53 65L60 58C63 55 66 55 69 57L89 69C92 71 93 74 92 77C88 88 79 93 69 92C36 88 8 60 4 27C3 17 8 8 19 4C22 3 25 4 27 7Z'), 45), 5.2, .13, .12)
 
 
 def menu():
@@ -181,18 +193,21 @@ def menu():
         framed(bar([(17, y), (79, y)], 10.5), 4.6)
 
 
-def edit():
-    tilt = bpy.data.objects.new('p', None)
-    bpy.context.collection.objects.link(tilt)
-    tilt.parent = ROOT
-    for y0, y1, r0, r1, m, sides in ((-54, -28, 1.2, 13, STEEL, 64), (-28, 26, 14, 14, BLUE, 6), (26, 36, 15, 15, STEEL, 64), (36, 50, 13.5, 13.5, BLUE, 64)):
-        bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=r0 / 48, radius2=r1 / 48, depth=abs(y1 - y0) / 48, location=(0, (y0 + y1) / 96, 0), rotation=(-math.pi / 2, 0, 0))
-        md = bpy.context.object.modifiers.new('b', 'BEVEL')
+def turned(profile, x, parent=None):
+    """A solid of revolution standing upright: (y0, y1, r0, r1, material, sides) per part."""
+    for y0, y1, r0, r1, m, sides in profile:
+        bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=r1 / 48, radius2=r0 / 48, depth=abs(y1 - y0) / 48, location=(*P(x, (y0 + y1) / 2), 0), rotation=(-math.pi / 2, 0, 0))
+        o = bpy.context.object
+        md = o.modifiers.new('b', 'BEVEL')
         md.width, md.segments = .025, 5
         if sides > 12:
             bpy.ops.object.shade_smooth_by_angle()
-        finish(m, tilt)
-    tilt.rotation_euler.z = -math.radians(45)
+        finish(m, parent)
+
+
+def edit():
+    turned(((2, 13, 13, 13, BLUE, 64), (13, 22, 14.5, 14.5, STEEL, 64), (22, 62, 14, 14, BLUE, 6), (62, 84, 13, 1.2, STEEL, 64)), 48)
+    framed(bar([(20, 92), (76, 92)], 4.5), 2.2, .06, .05)
 
 
 def filters():
@@ -235,10 +250,227 @@ def review():
         md.width, md.segments = .02, 4
 
 
+def facets(outline, peak, height, material, z):
+    """Cut-gem faces from an outline up to one peak."""
+    me = bpy.data.meshes.new('f')
+    top = len(outline)
+    me.from_pydata([(*P(x, y), 0) for x, y in outline] + [(*P(*peak), height)], [], [(i, top, (i + 1) % top) for i in range(top)])
+    o = bpy.data.objects.new('f', me)
+    o.location.z, o.parent = z, ROOT
+    me.materials.append(material)
+    bpy.context.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def spade(x, y, size, z):
+    edge = .026 * size
+    g = affinity.translate(affinity.scale(SPADE, size, size, origin=(0, 0)), x, y)
+    slab(soften(g, edge), STEEL, z, .05, edge)
+
+
+def rect(x0, y0, x1, y1, r):
+    return box(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, quad_segs=16)
+
+
+class group:
+    """Build a part in place, then move, size or fold it as one."""
+    def __init__(self, x=48, y=48, z=0.0, size=1.0, fold=0.0):
+        self.at = (x, y, z, size, fold)
+
+    def __enter__(self):
+        global ROOT
+        x, y, z, size, fold = self.at
+        self.outer, o = ROOT, bpy.data.objects.new('g', None)
+        bpy.context.collection.objects.link(o)
+        o.parent, o.location, o.scale = ROOT, (*P(x, y), z), (size,) * 3
+        o.rotation_euler.y = math.radians(fold)
+        ROOT = o
+
+    def __exit__(self, *_):
+        global ROOT
+        ROOT = self.outer
+
+
+def chip():
+    slab(Point(48, 48).buffer(47, quad_segs=48), BLUE, 0, .10, .07)
+    for k in range(8):
+        a = math.radians(k * 45 + 22.5)
+        wedge = Polygon([(48, 48)] + [(48 + 80 * math.cos(a + t), 48 + 80 * math.sin(a + t)) for t in (-.2, 0, .2)])
+        edge = Point(48, 48).buffer(47.6, quad_segs=48).difference(Point(48, 48).buffer(34.5, quad_segs=48))
+        slab(wedge.intersection(edge), STEEL, .03, .11, .05)
+    ring(48, 48, 32, 2.6, STEEL, .17)
+    slab(Point(48, 48).buffer(30, quad_segs=48), BLUE, .12, .02, .12)
+    spade(48, 46.5, 1.25, .25)
+
+
+def compass():
+    ring(48, 8, 7, 2.6, STEEL)
+    turned(((13, 20, 5, 6, STEEL, 64),), 48)
+    slab(Point(48, 55).buffer(36, quad_segs=48), BLUE, -.02, .05, .05)
+    ring(48, 55, 36, 5.2, STEEL, .05)
+    ring(48, 55, 28.5, .7, STEEL, .09)
+    for k in range(24):
+        a = math.radians(k * 15)
+        rod((48 + 25 * math.cos(a), 55 + 25 * math.sin(a)), (48 + 27.5 * math.cos(a), 55 + 27.5 * math.sin(a)), .5, STEEL, .09)
+    for count, long, short, turn, h, z in ((4, 19, 5, 45, .08, .09), (4, 29, 6.5, 0, .16, .1)):
+        pts = []
+        for k in range(count * 2):
+            a, r = math.radians(turn - 90 + k * 180 / count), short if k % 2 else long
+            pts.append((48 + r * math.cos(a), 55 + r * math.sin(a)))
+        facets(pts, (48, 55), h, STEEL, z)
+    facets([(48, 24), (55, 55), (41, 55)], (48, 52), .2, BLUE, .15)
+    ball(48, 55, 4.6, STEEL, .3)
+
+
+def town_map():
+    roads = (
+        ((-20, 34), (20, 30)), ((-4, 8), (-4, 32)), ((-20, 62), (0, 58), (20, 64)), ((2, 60), (2, 88)),
+    ), (((-20, 30), (20, 34)), ((-20, 64), (20, 60)), ((-8, 62), (-8, 88))), (
+        ((-20, 34), (20, 28)), ((4, 8), (4, 31)), ((-20, 60), (20, 66)), ((-3, 62), (-3, 88)))
+    for k, (x, fold) in enumerate(((19, 20), (48, -20), (77, 20))):
+        with group(x, 48, 0, 1, fold):
+            sheet = rect(32.5, 10, 63.5, 86, 1.5)
+            slab(sheet, STEEL, 0, .03, .025)
+            inner = sheet.buffer(-3)
+            lines = unary_union([bar([(48 + a, b) for a, b in road], 1.3) for road in roads[k]])
+            slab(inner.difference(lines).buffer(-.2), BLUE, .05, .015, .022)
+    with group(48, 40, .42, .46):
+        location()
+
+
+def calendar():
+    framed(rect(7, 16, 89, 90, 9), 5.5, .1, .09)
+    slab(rect(13, 22, 83, 37, 4), STEEL, .24, .03, .035)
+    for x in (23, 39.7, 56.3, 73):
+        rod((x, 7), (x, 28), 3.6, STEEL, .34)
+    for row in range(3):
+        for col in range(4):
+            x, y = 23 + col * 16.7, 49 + row * 14
+            if (col, row) == (2, 1):
+                spade(x, y - .5, .46, .25)
+            else:
+                slab(rect(x - 5, y - 4, x + 5, y + 4, 1.6), STEEL, .24, .02, .03)
+
+
+def bookmark():
+    framed(path('M20 6H76V90L48 68L20 90Z').buffer(-3).buffer(3), 6, .12, .16)
+    spade(48, 36, 1.15, .27)
+
+
+def ticket(z):
+    g = rect(2, 24, 94, 76, 4)
+    for y in (32, 42.7, 53.3, 64):
+        for x in (2, 94):
+            g = g.difference(Point(x, y + 2).buffer(3.4))
+    with group(48, 48, z):
+        framed(g.buffer(-.8).buffer(.8), 4, .07, .07)
+        for x in (19, 77):
+            for y in range(33, 70, 7):
+                slab(rect(x - 1, y - 2.2, x + 1, y + 2.2, .9), STEEL, .17, .02, .018)
+
+
+def event_ticket():
+    with group(48, 31, -.3, .84):
+        ticket(0)
+    with group(48, 57, .1):
+        ticket(0)
+        spade(48, 48, 1.15, .17)
+
+
+def globe():
+    import bmesh
+    tex = world_picture()
+    earth = mat('earth', (1, 1, 1), .35, .25, .7)
+    nt = earth.node_tree
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    img = nt.nodes.new('ShaderNodeTexImage')
+    img.image = bpy.data.images.load(tex)
+    nt.links.new(img.outputs[0], b.inputs['Base Color'])
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=29 / 48, segments=128, ring_count=64, location=(*P(48, 38), 0))
+    bpy.ops.object.shade_smooth()
+    o = bpy.context.object
+    o.rotation_euler = (-math.pi / 2, 0, 0)
+    o.rotation_euler.rotate_axis('Z', math.radians(GLOBE_TURN))
+    finish(earth)
+    ring(48, 38, 33.5, 2.6, STEEL)
+    for y in (3, 73):
+        ball(48, y, 4, STEEL)
+    turned(((74, 82, 3.6, 5, STEEL, 64), (82, 86, 9, 17, STEEL, 96), (86, 91, 23, 24, BLUE, 96), (91, 95, 25.5, 26.5, STEEL, 96)), 48)
+
+
+def world_picture():
+    """The world's land (Natural Earth, public domain) in steel on cobalt, with grid lines."""
+    import json
+    topo = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'land-110m.json')))
+    (sx, sy), (tx, ty) = topo['transform']['scale'], topo['transform']['translate']
+    arcs = []
+    for arc in topo['arcs']:
+        x = y = 0
+        pts = []
+        for dx, dy in arc:
+            x, y = x + dx, y + dy
+            pts.append((x * sx + tx, y * sy + ty))
+        arcs.append(pts)
+    W, H = 4096, 2048
+    im = Image.new('RGB', (W, H), (3, 20, 138))
+    d = ImageDraw.Draw(im)
+    at = lambda p: ((p[0] + 180) / 360 * W, (90 - p[1]) / 180 * H)
+    for lon in range(0, 360, 20):
+        d.line([(lon / 360 * W, 0), (lon / 360 * W, H)], fill=(120, 140, 190), width=9)
+    for lat in range(20, 180, 20):
+        d.line([(0, lat / 180 * H), (W, lat / 180 * H)], fill=(120, 140, 190), width=9)
+    for shape in topo['objects']['land']['geometries']:
+        for poly in shape['arcs'] if shape['type'] == 'MultiPolygon' else [shape['arcs']]:
+            outline = [at(p) for a in poly[0] for p in (arcs[a] if a >= 0 else arcs[~a][::-1])]
+            d.polygon(outline, fill=(226, 230, 238))
+    out = os.path.join(tempfile.gettempdir(), 'smarterdesign-earth.png')
+    im.save(out)
+    return out
+
+
+def roadtrip():
+    slab(bar([(34, 26), (34, 11), (62, 11), (62, 26)], 4.4), STEEL, -.05, .06, .05)
+    slab(bar([(38, 11), (58, 11)], 5), BLUE, 0, .07, .07)
+    framed(rect(3, 23, 93, 88, 9), 3.2, .13, .11)
+    for x in (27, 69):
+        slab(rect(x - 5, 24, x + 5, 87, 1), BLUE, .24, .03, .03)
+        for e in (-4.4, 4.4):
+            rod((x + e, 26), (x + e, 85), .7, STEEL, .3)
+        frame = rect(x - 8, 46, x + 8, 62, 2.5)
+        slab(frame.difference(frame.buffer(-4)), STEEL, .31, .03, .028)
+        rod((x, 47), (x, 57), 1.3, STEEL, .36)
+    body = rect(3, 23, 93, 88, 9)
+    for cx, cy in ((3, 23), (93, 23), (3, 88), (93, 88)):
+        slab(body.intersection(Point(cx, cy).buffer(17)).buffer(-.5).buffer(.5), STEEL, .1, .14, .05)
+    spade(48, 54, .72, .27)
+
+
+def search():
+    glass = mat('glass', (.50, .66, .90), .35, .12, 1)
+    slab(Point(48, 32).buffer(25, quad_segs=48), glass, 0, .01, .16)
+    ring(48, 32, 26.5, 4.6, STEEL, .05)
+    turned(((60, 65, 5, 5, STEEL, 64), (65, 69, 7.5, 7.5, STEEL, 64), (69, 89, 7, 8, BLUE, 64), (89, 94, 8.8, 8, STEEL, 64)), 48)
+
+
+def directions():
+    outer = Polygon([(48, 3), (90, 91), (48, 73), (6, 91)])
+    slab(outer.buffer(-2).buffer(2), STEEL, 0, .11, .06)
+    facets([(48, 15), (79, 81), (48, 67.5), (17, 81)], (48, 62), .34, BLUE, .165)
+
+
 MODELS = {
     'location': location, 'fullscreen': fullscreen, 'back': back, 'close': close, 'saved': saved,
     'share': share, 'phone': phone, 'menu': menu, 'edit': edit, 'filter': filters,
     'community': community, 'info': info, 'review': review,
+    'live-games': chip, 'compass': compass, 'map': town_map, 'calendar': calendar,
+    'bookmark': bookmark, 'event-ticket': event_ticket, 'globe': globe, 'roadtrip': roadtrip,
+    'search': search, 'directions': directions,
 }
 
 
@@ -248,8 +480,8 @@ def studio():
     sc = bpy.context.scene
     ROOT = bpy.data.objects.new('root', None)
     bpy.context.collection.objects.link(ROOT)
-    STEEL = mat('steel', (.80, .84, .90), 1, .13)
-    BLUE = mat('cobalt', (.010, .060, .47), .86, .24, 1)
+    STEEL = mat('steel', (.78, .79, .81), 1, .12)
+    BLUE = mat('cobalt', (.003, .020, .40), .80, .22, .7)
     # Dark and bright bands around the object are what polished metal shows.
     sc.world = bpy.data.worlds.new('w')
     sc.world.use_nodes = True
@@ -263,11 +495,11 @@ def studio():
         nt.links.new(a, b)
     bg.inputs[1].default_value = 1
     e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0, (.010, .018, .040, 1)
-    e[1].position, e[1].color = 1, (.75, .85, 1, 1)
-    for pos, col in ((.40, (.03, .05, .10, 1)), (.50, (.02, .03, .06, 1)), (.56, (.45, .55, .70, 1)), (.72, (.16, .21, .30, 1))):
+    e[0].position, e[0].color = 0, (.012, .014, .022, 1)
+    e[1].position, e[1].color = 1, (.84, .88, 1, 1)
+    for pos, col in ((.40, (.10, .11, .14, 1)), (.49, (.03, .032, .045, 1)), (.56, (.50, .53, .60, 1)), (.72, (.13, .14, .18, 1))):
         e.new(pos).color = col
-    for loc, wide, high, power, color in (((-2.4, 3.0, 3.4), 2.6, .8, 170, (1, 1, 1)), ((3.2, 1.0, 2.4), .5, 3.2, 60, (.8, .9, 1)), ((0, -3.2, 1.8), 3.0, .7, 45, (.25, .5, 1)), ((-3.4, -.6, 2.0), .5, 2.6, 45, (.6, .8, 1))):
+    for loc, wide, high, power, color in (((-2.4, 3.0, 3.4), 2.6, .8, 170, (1, 1, 1)), ((3.2, 1.0, 2.4), .5, 3.2, 60, (.8, .9, 1)), ((0, -3.2, 1.8), 3.0, .7, 45, (.6, .72, 1)), ((-3.4, -.6, 2.0), .5, 2.6, 45, (.6, .8, 1))):
         lamp = bpy.data.lights.new('a', 'AREA')
         lamp.energy, lamp.color, lamp.shape, lamp.size, lamp.size_y = power, color, 'RECTANGLE', wide, high
         o = bpy.data.objects.new('a', lamp)
@@ -283,34 +515,55 @@ def studio():
     sc.render.film_transparent = True
     sc.render.resolution_x = sc.render.resolution_y = RENDER
     sc.render.image_settings.file_format, sc.render.image_settings.color_mode = 'PNG', 'RGBA'
-    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'AgX', 'AgX - High Contrast', .7
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'AgX', 'AgX - Very High Contrast', .75
     return sc
 
 
-def save(image, name):
-    image.save(os.path.join(OUT, name + '.webp'), quality=88, method=6)
+def house_colours(art):
+    """No yellow and no green on Smarter.Poker: gold light turns steel blue, plants turn cobalt."""
+    alpha = art.getchannel('A')
+    h, s, v = art.convert('RGB').convert('HSV').split()
+    warm = h.point(lambda x: 255 if 12 < x < 125 else 0)
+    h.paste(153, mask=warm)
+    s = Image.composite(s.point(lambda x: round(x * .62)), s, warm)
+    out = Image.merge('HSV', (h, s, v)).convert('RGB')
+    out.putalpha(alpha)
+    return out
+
+
+def fitted(art, space, fill):
+    """Every object fills the same share of its space, centred."""
+    art = art.crop(art.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
+    k = space * fill / max(art.size)
+    art = art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+    canvas = Image.new('RGBA', (space, space))
+    canvas.paste(art, ((space - art.width) // 2, (space - art.height) // 2))
+    return canvas
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    sheet = Image.open(SHEET).convert('RGBA')
-    cell = sheet.width / 4
-    for name, (col, row) in APPROVED.items():
+    approved = Image.open(APPROVED_SHEET).convert('RGBA')
+    nav = Image.open(NAV_SHEET).convert('RGBA') if ONLY and os.path.exists(NAV_SHEET) else Image.new('RGBA', (CELL * 4, CELL * 4))
+    cells = {name: (col, row) for row, names in enumerate(CELLS) for col, name in enumerate(names)}
+    for name in sorted({*cells, *MODELS}):
         if ONLY and name not in ONLY:
             continue
-        art = sheet.crop((round(col * cell), round(row * cell), round((col + 1) * cell), round((row + 1) * cell)))
-        art = art.crop(art.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
-        art.thumbnail((156, 156), Image.LANCZOS)
-        canvas = Image.new('RGBA', (SIZE, SIZE))
-        canvas.paste(art, ((SIZE - art.width) // 2, (SIZE - art.height) // 2))
-        save(canvas, name)
-    for name, build in MODELS.items():
-        if ONLY and name not in ONLY:
-            continue
-        scene = studio()
-        build()
-        ROOT.rotation_euler = (math.radians(-17), math.radians(21), 0)
-        with tempfile.TemporaryDirectory() as tmp:
-            scene.render.filepath = os.path.join(tmp, 'i.png')
-            bpy.ops.render.render(write_still=True)
-            save(Image.open(scene.render.filepath).convert('RGBA').resize((SIZE, SIZE), Image.LANCZOS), name)
+        if name in FORWARD_ALREADY:
+            size = approved.width / 4
+            col, row = cells[name]
+            art = approved.crop((round(col * size), round(row * size), round((col + 1) * size), round((row + 1) * size)))
+            art = house_colours(art) if name == 'casino' else art
+        else:
+            scene = studio()
+            MODELS[name]()
+            with tempfile.TemporaryDirectory() as tmp:
+                scene.render.filepath = os.path.join(tmp, 'i.png')
+                bpy.ops.render.render(write_still=True)
+                art = Image.open(scene.render.filepath).convert('RGBA')
+        if name not in SHEET_ONLY:
+            fitted(art, SIZE, .81).save(os.path.join(OUT, name + '.webp'), quality=88, method=6)
+        if name in cells:
+            col, row = cells[name]
+            nav.paste(fitted(art, CELL, .88), (col * CELL, row * CELL))
+    nav.save(NAV_SHEET, quality=86, method=6)

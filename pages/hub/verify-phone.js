@@ -45,6 +45,7 @@ import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
+import VerifyRewardScene, { verifySceneStyles as scene } from '../../src/components/gates/VerifyRewardScene';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
 import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
@@ -1368,10 +1369,8 @@ export default function VerifyPhonePage() {
                             width: 'min(620px, 100%)',
                             padding: '11px 14px',
                             borderRadius: 6,
-                            border: pendingAdOffer.offerType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
-                            background: pendingAdOffer.offerType === 'ticket35'
-                                ? 'linear-gradient(180deg, rgba(14, 116, 144, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)'
-                                : 'linear-gradient(180deg, rgba(6, 78, 59, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)',
+                            border: '1px solid #38bdf8',
+                            background: 'linear-gradient(180deg, rgba(14, 74, 144, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)',
                             color: '#f2f7ff',
                             fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
                             fontSize: 13,
@@ -1380,7 +1379,7 @@ export default function VerifyPhonePage() {
                             textAlign: 'center',
                         }}
                     >
-                        <span style={{ color: pendingAdOffer.offerType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', fontWeight: 800 }}>
+                        <span style={{ color: '#7dd3fc', fontWeight: 800 }}>
                             {pendingAdOffer.offerType === 'ticket35'
                                 ? 'Reserved In KINGS CLUB: 35 Free Tournament Ticket (Valid 30 Days)'
                                 : 'Reserved In KINGS CLUB: 25 Free Bankroll Builder Chips'}
@@ -1465,276 +1464,100 @@ export default function VerifyPhonePage() {
                 </div>
             )}
             {waitingEmailForAdOffer && !checking && (stage === 'done' || needsInPageEmailCodeForReturningPhone) ? (
-                <div
+                <VerifyRewardScene
                     data-testid="verify-email-code-step"
-                    style={{
-                        minHeight: '100vh',
-                        background: '#050912',
-                        color: '#eef6ff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '24px 16px',
-                        boxSizing: 'border-box',
-                        fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
-                    }}
+                    scene="email"
+                    eyebrow="Last Step"
+                    amount={activeAdOfferType === 'ticket35' ? '35' : '25'}
+                    unit={activeAdOfferType === 'ticket35' ? 'Free Ticket' : 'Free Chips'}
+                    title={askForEmail ? 'Verify Your Email To Unlock' : 'Enter Your Email Code'}
                 >
-                    <div
-                        style={{
-                            width: 'min(480px, 100%)',
-                            background: '#0d1626',
-                            border: activeAdOfferType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
-                            borderRadius: 14,
-                            padding: '24px 20px',
-                            boxShadow: '0 18px 50px rgba(0, 0, 0, 0.55)',
-                        }}
-                    >
-                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: activeAdOfferType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', marginBottom: 8 }}>
-                            Step 2 Of 2 · Instant Email Unlock
-                        </div>
-                        <h1 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
-                            {askForEmail
-                                ? `Verify Your Email To Get Your ${activeAdOfferType === 'ticket35' ? '35 Free Ticket' : '25 Free Chips'}`
-                                : activeAdOfferType === 'ticket35'
-                                ? 'Enter Your 6-Digit Email Code For Your 35 Free Ticket'
-                                : 'Enter Your 6-Digit Email Code For Your 25 Free Chips'}
-                        </h1>
-                        <p style={{ margin: '0 0 16px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.5 }}>
-                            {askForEmail
-                                ? 'Your Phone Is Verified. Facebook Did Not Share An Email, So Enter Yours Below And We Will Send A 6-Digit Code.'
-                                : `Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
-                        </p>
-                        {emailBounceReason && (
-                            <div style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 8, background: 'rgba(190, 18, 60, 0.2)', border: '1px solid #fb7185', color: '#fecdd3', fontSize: 13 }}>
-                                Our Last Email Bounced. Tap Fix Email Typo Below To Update Your Email And Send A Fresh Code.
-                            </div>
-                        )}
-                        {!askForEmail && <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <p className={scene.lead}>
+                        {askForEmail
+                            ? 'Your Phone Is Verified. Facebook Did Not Share An Email, So Enter Yours And We Will Send A 6-Digit Code.'
+                            : `Your Phone Is Verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. We Emailed A Code To ${emailMasked || 'Your Email'}. You Can Also Tap The Link In That Email.`}
+                    </p>
+                    {emailBounceReason && <p className={scene.error}>Our Last Email Bounced. Tap Wrong Email Below To Fix It And Get A New Code.</p>}
+                    {editingEmailTypo || askForEmail ? (
+                        <form onSubmit={(e) => { e.preventDefault(); if (correctedEmail.trim()) resendEmailCode(true); }}>
+                            <input
+                                type="email"
+                                className={scene.field}
+                                value={correctedEmail}
+                                onChange={(e) => { setCorrectedEmail(e.target.value); setEmailCodeError(''); }}
+                                placeholder={askForEmail ? 'Your Email Address' : 'Your Correct Email Address'}
+                                autoComplete="email"
+                                aria-label={askForEmail ? 'Email Address' : 'Correct Email Address'}
+                            />
+                            <button type="submit" className={scene.primary} disabled={emailCodeBusy || !correctedEmail.trim()}>
+                                {emailCodeBusy ? 'Sending...' : 'Send My Code'}
+                            </button>
+                        </form>
+                    ) : (
+                        <form onSubmit={submitEmailCode}>
                             <input
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
                                 maxLength={6}
+                                className={`${scene.field} ${scene.code}`}
                                 value={emailCodeInput}
                                 onChange={(e) => { setEmailCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6)); setEmailCodeError(''); }}
                                 placeholder="000000"
                                 aria-label="6-Digit Email Verification Code"
-                                style={{
-                                    width: '100%',
-                                    padding: '14px 16px',
-                                    borderRadius: 10,
-                                    border: activeAdOfferType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
-                                    background: '#050b14',
-                                    color: '#ffffff',
-                                    fontSize: 24,
-                                    fontWeight: 800,
-                                    letterSpacing: '0.28em',
-                                    textAlign: 'center',
-                                    boxSizing: 'border-box',
-                                }}
                             />
-                            {emailCodeError && <div role="alert" style={{ color: '#fda4af', fontSize: 13, fontWeight: 600 }}>{emailCodeError}</div>}
-                            {emailCodeInfo && <div role="status" style={{ color: '#6ee7b7', fontSize: 13, fontWeight: 600 }}>{emailCodeInfo}</div>}
-                            <button
-                                type="submit"
-                                disabled={emailCodeBusy || emailCodeInput.length !== 6}
-                                style={{
-                                    width: '100%',
-                                    minHeight: 48,
-                                    borderRadius: 10,
-                                    border: 0,
-                                    background: activeAdOfferType === 'ticket35' ? '#38bdf8' : '#10b981',
-                                    color: '#06121f',
-                                    fontSize: 15,
-                                    fontWeight: 800,
-                                    cursor: emailCodeBusy || emailCodeInput.length !== 6 ? 'not-allowed' : 'pointer',
-                                    opacity: emailCodeBusy || emailCodeInput.length !== 6 ? 0.6 : 1,
-                                }}
-                            >
+                            <button type="submit" className={scene.primary} disabled={emailCodeBusy || emailCodeInput.length !== 6}>
                                 {emailCodeBusy
                                     ? 'Verifying Code...'
                                     : activeAdOfferType === 'ticket35'
-                                        ? 'Verify Email & Unlock 35 Free Ticket'
-                                        : 'Verify Email & Unlock 25 Free Chips'}
+                                        ? 'Unlock My Free Ticket'
+                                        : 'Unlock My 25 Free Chips'}
                             </button>
-                        </form>}
-                        {askForEmail && emailCodeError && <div role="alert" style={{ color: '#fda4af', fontSize: 13, fontWeight: 600 }}>{emailCodeError}</div>}
-                        {!askForEmail && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
-                            <button
-                                type="button"
-                                disabled={emailCodeBusy || emailCodeCooldown > 0}
-                                onClick={() => resendEmailCode(false)}
-                                style={{
-                                    background: 'transparent',
-                                    border: '1px solid #334155',
-                                    color: '#e2e8f0',
-                                    borderRadius: 8,
-                                    padding: '8px 12px',
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    cursor: emailCodeBusy || emailCodeCooldown > 0 ? 'not-allowed' : 'pointer',
-                                }}
-                            >
+                        </form>
+                    )}
+                    {emailCodeError && <p role="alert" className={scene.error}>{emailCodeError}</p>}
+                    {emailCodeInfo && <p role="status" className={scene.info}>{emailCodeInfo}</p>}
+                    <div className={scene.links}>
+                        {!askForEmail && (
+                            <button type="button" disabled={emailCodeBusy || emailCodeCooldown > 0} onClick={() => resendEmailCode(false)}>
                                 {emailCodeCooldown > 0 ? `Resend Code In ${emailCodeCooldown}s` : 'Send New Code'}
                             </button>
-                            <button
-                                type="button"
-                                disabled={emailCodeBusy}
-                                onClick={() => { setEditingEmailTypo((v) => !v); setEmailCodeError(''); }}
-                                style={{
-                                    background: 'transparent',
-                                    border: 0,
-                                    color: '#7dd3fc',
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    textDecoration: 'underline',
-                                }}
-                            >
-                                {editingEmailTypo ? 'Cancel Email Edit' : 'Wrong Email? Fix Typo'}
+                        )}
+                        {!askForEmail && (
+                            <button type="button" disabled={emailCodeBusy} onClick={() => { setEditingEmailTypo((v) => !v); setEmailCodeError(''); }}>
+                                {editingEmailTypo ? 'Back To Code' : 'Wrong Email?'}
                             </button>
-                        </div>}
-                        {(editingEmailTypo || askForEmail) && (
-                            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                <input
-                                    type="email"
-                                    value={correctedEmail}
-                                    onChange={(e) => setCorrectedEmail(e.target.value)}
-                                    placeholder={askForEmail ? 'Enter Your Email Address' : 'Enter Your Correct Email Address'}
-                                    autoComplete="email"
-                                    aria-label={askForEmail ? 'Email Address' : 'Correct Email Address'}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        border: '1px solid #475569',
-                                        background: '#050b14',
-                                        color: '#ffffff',
-                                        fontSize: 14,
-                                        boxSizing: 'border-box',
-                                    }}
-                                />
-                                <button
-                                    type="button"
-                                    disabled={emailCodeBusy || !correctedEmail.trim()}
-                                    onClick={() => resendEmailCode(true)}
-                                    style={{
-                                        width: '100%',
-                                        minHeight: 42,
-                                        borderRadius: 8,
-                                        border: 0,
-                                        background: '#2563eb',
-                                        color: '#ffffff',
-                                        fontSize: 13,
-                                        fontWeight: 700,
-                                        cursor: emailCodeBusy ? 'not-allowed' : 'pointer',
-                                    }}
-                                >
-                                    Save Email & Send 6-Digit Code
-                                </button>
-                            </div>
                         )}
-                        <button
-                            type="button"
-                            onClick={goHub}
-                            style={{
-                                width: '100%',
-                                marginTop: 16,
-                                minHeight: 40,
-                                background: 'transparent',
-                                border: 0,
-                                color: '#94a3b8',
-                                fontSize: 13,
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            Skip For Now And Enter KINGS CLUB
-                        </button>
+                        <button type="button" className={scene.quiet} onClick={goHub}>Skip For Now</button>
                     </div>
-                </div>
+                </VerifyRewardScene>
             ) : emailOfferUnlocked ? (
-                <div
+                <VerifyRewardScene
                     data-testid="verify-email-code-unlocked"
-                    style={{
-                        minHeight: '100vh',
-                        background: '#050912',
-                        color: '#eef6ff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '24px 16px',
-                        boxSizing: 'border-box',
-                        fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
-                    }}
+                    scene={activeAdOfferType === 'ticket35' ? 'ticket' : 'chips'}
+                    eyebrow="Unlocked In KINGS CLUB"
+                    amount={activeAdOfferType === 'ticket35' ? '35' : '25'}
+                    unit={activeAdOfferType === 'ticket35' ? 'Free Ticket' : 'Free Chips'}
+                    title={activeAdOfferType === 'ticket35' ? 'Your Tournament Ticket Is Live' : 'They Are In Your Wallet'}
                 >
-                    <div
-                        style={{
-                            width: 'min(480px, 100%)',
-                            background: '#0d1626',
-                            border: '1px solid #10b981',
-                            borderRadius: 14,
-                            padding: '28px 22px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6ee7b7', marginBottom: 8 }}>
-                            Reward Unlocked In KINGS CLUB
-                        </div>
-                        <h1 style={{ margin: '0 0 12px', fontSize: 23, fontWeight: 800, color: '#ffffff' }}>
-                            {activeAdOfferType === 'ticket35'
-                                ? 'Your 35 Free Tournament Ticket Is Live!'
-                                : 'Your 25 Free Chips Are In Your Wallet!'}
-                        </h1>
-                        <p style={{ margin: '0 0 18px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
-                            {emailOfferUnlocked.nextTournament35?.name
-                                ? `Next 35-Chip Tournament: ${emailOfferUnlocked.nextTournament35.name}${emailOfferUnlocked.nextTournament35.startLabel ? ` (${emailOfferUnlocked.nextTournament35.startLabel})` : ''}.`
-                                : doneLead}
-                        </p>
-                        {activeAdOfferType === 'ticket35' && (
-                            <ol style={{ margin: '0 0 18px', padding: '12px 14px 12px 30px', background: '#081220', border: '1px solid #1e3a5f', borderRadius: 10, textAlign: 'left', fontSize: 13, color: '#dbeafe', lineHeight: 1.6 }}>
-                                <li>Tap Redeem In KINGS CLUB Cashier Tickets.</li>
-                                <li>Register For The Nightly 35K Tournament.</li>
-                            </ol>
-                        )}
-                        <a
-                            href={emailOfferUnlocked.playUrl || nextPath || '/hub/club-arena/'}
-                            style={{
-                                display: 'inline-block',
-                                width: '100%',
-                                padding: '14px 18px',
-                                borderRadius: 10,
-                                background: '#10b981',
-                                color: '#052e16',
-                                fontWeight: 800,
-                                fontSize: 15,
-                                textDecoration: 'none',
-                                boxSizing: 'border-box',
-                            }}
-                        >
-                            {emailOfferUnlocked.nextTournament35?.name ? 'Register For Next 35 Tournament' : 'Enter KINGS CLUB Now'}
-                        </a>
-                        <button
-                            type="button"
-                            onClick={handleShareKingsClub}
-                            style={{
-                                width: '100%',
-                                marginTop: 10,
-                                padding: '11px 16px',
-                                borderRadius: 10,
-                                border: '1px solid #38bdf8',
-                                background: 'transparent',
-                                color: '#7dd3fc',
-                                fontWeight: 700,
-                                fontSize: 13,
-                                cursor: 'pointer',
-                                boxSizing: 'border-box',
-                            }}
-                        >
-                            {buddyShareStatus || 'Share KINGS CLUB With A Poker Friend'}
-                        </button>
+                    <p className={scene.lead}>
+                        {emailOfferUnlocked.nextTournament35?.name
+                            ? `Next 35-Chip Tournament: ${emailOfferUnlocked.nextTournament35.name}${emailOfferUnlocked.nextTournament35.startLabel ? ` (${emailOfferUnlocked.nextTournament35.startLabel})` : ''}.`
+                            : doneLead}
+                    </p>
+                    {activeAdOfferType === 'ticket35' && (
+                        <ol className={scene.steps}>
+                            <li>Tap Redeem In KINGS CLUB Cashier Tickets.</li>
+                            <li>Register For The Nightly 35K Tournament.</li>
+                        </ol>
+                    )}
+                    <a className={scene.primary} href={emailOfferUnlocked.playUrl || nextPath || '/hub/club-arena/'}>
+                        {emailOfferUnlocked.nextTournament35?.name ? 'Register For Next 35 Tournament' : 'Enter KINGS CLUB Now'}
+                    </a>
+                    <div className={scene.links}>
+                        <button type="button" onClick={handleShareKingsClub}>{buddyShareStatus || 'Share KINGS CLUB With A Poker Friend'}</button>
                     </div>
-                </div>
+                </VerifyRewardScene>
             ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}

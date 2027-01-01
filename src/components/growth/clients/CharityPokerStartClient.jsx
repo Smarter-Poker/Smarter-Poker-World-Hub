@@ -46,6 +46,34 @@ function formatClock(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export function parseInitialTableSponsorsText(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return [];
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  const parsed = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const parts = lines[i]
+      .split('|')
+      .map((p) => p.replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim());
+    const name = (parts[0] || '').slice(0, 100);
+    if (!name) continue;
+    const tier = (parts[1] || '').slice(0, 60) || 'Table Sponsor';
+    const tagline = (parts[2] || '').slice(0, 140) || null;
+    parsed.push({
+      id: `sp_init_${parsed.length + 1}`,
+      name,
+      businessName: name,
+      tier,
+      tagline,
+      tableNumber: parsed.length + 1,
+    });
+  }
+  return parsed;
+}
+
 export default function StartCharityPokerPage() {
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
@@ -108,6 +136,11 @@ export default function StartCharityPokerPage() {
   const [exportSponsorsErr, setExportSponsorsErr] = useState('');
   const [requestVendorRfp, setRequestVendorRfp] = useState(false);
   const [rfpTablesRequested, setRfpTablesRequested] = useState('');
+  const [initialSponsorsText, setInitialSponsorsText] = useState('');
+  const parsedInitialSponsors = useMemo(
+    () => parseInitialTableSponsorsText(initialSponsorsText),
+    [initialSponsorsText]
+  );
   const [rfpDealersRequested, setRfpDealersRequested] = useState('');
   const [vendorRfpMatchSummary, setVendorRfpMatchSummary] = useState(null);
   const [partnerCode, setPartnerCode] = useState('');
@@ -489,6 +522,12 @@ export default function StartCharityPokerPage() {
             suggested_buyin_dollars: buyIn,
             tableSponsorDollars: tableSponsorPrice,
             table_sponsor_dollars: tableSponsorPrice,
+            ...(parsedInitialSponsors.length > 0
+              ? {
+                  sponsorBanners: parsedInitialSponsors,
+                  sponsor_banners: parsedInitialSponsors,
+                }
+              : {}),
           }),
         });
       } catch {
@@ -508,6 +547,7 @@ export default function StartCharityPokerPage() {
       activeBlindLevels,
       buyIn,
       tableSponsorPrice,
+      parsedInitialSponsors,
     ]
   );
 
@@ -602,6 +642,14 @@ export default function StartCharityPokerPage() {
       const creatorReferralCode =
         (typeof router.query.creator === 'string' && router.query.creator) ||
         (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -622,6 +670,8 @@ export default function StartCharityPokerPage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -649,6 +699,7 @@ export default function StartCharityPokerPage() {
             requestVendorRfp,
             rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
             rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+            ...(parsedInitialSponsors.length > 0 ? { sponsorBanners: parsedInitialSponsors } : {}),
           },
         }),
       });
@@ -748,6 +799,7 @@ export default function StartCharityPokerPage() {
             requestVendorRfp,
             rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
             rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+            ...(parsedInitialSponsors.length > 0 ? { sponsorBanners: parsedInitialSponsors } : {}),
           },
         }),
       });
@@ -2000,6 +2052,14 @@ export default function StartCharityPokerPage() {
                       state: stateCode || selectedStateCode || undefined,
                       maxSeats: plan.expectedPlayers,
                       ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      refPlayer:
+                        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+                          ? router.query.ref_player.trim()
+                          : undefined,
+                      refHandle:
+                        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+                          ? router.query.ref_handle.trim()
+                          : undefined,
                       dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                       creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/charity-poker',
@@ -2021,6 +2081,9 @@ export default function StartCharityPokerPage() {
                         requestVendorRfp,
                         rfpTablesCount: Number(rfpTablesRequested) > 0 ? Number(rfpTablesRequested) : plan.tablesNeeded,
                         rfpDealersCount: Number(rfpDealersRequested) > 0 ? Number(rfpDealersRequested) : plan.dealersRecommended,
+                        ...(parsedInitialSponsors.length > 0
+                          ? { sponsorBanners: parsedInitialSponsors }
+                          : {}),
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -2142,6 +2205,39 @@ export default function StartCharityPokerPage() {
                           boxSizing: 'border-box',
                         }}
                       />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="ch-initial-sponsors"
+                        style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
+                      >
+                        Initial Table Sponsors (For 4K Wall TV Rotation)
+                      </label>
+                      <textarea
+                        id="ch-initial-sponsors"
+                        data-testid="charity-initial-sponsors-input"
+                        rows={3}
+                        value={initialSponsorsText}
+                        onChange={(e) => setInitialSponsorsText(e.target.value)}
+                        placeholder="Example: Lone Star Steakhouse | Title Gala Sponsor | Official Dinner Partner"
+                        aria-label="Initial Table Sponsors For 4K Wall TV Rotation"
+                        style={{
+                          width: '100%',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '10px 14px',
+                          fontSize: '14px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      {parsedInitialSponsors.length > 0 ? (
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', marginTop: '4px' }}>
+                          {`${parsedInitialSponsors.length} Sponsor${parsedInitialSponsors.length === 1 ? '' : 's'} Queued For 4K TV Spotlight Rotation`}
+                        </div>
+                      ) : null}
                     </div>
 
                     <label

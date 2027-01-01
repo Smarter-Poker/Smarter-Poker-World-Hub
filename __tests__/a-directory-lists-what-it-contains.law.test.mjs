@@ -277,7 +277,7 @@ test('the pages behind those families exist', () => {
 test('the series index is not capped the way the cards are', () => {
   const src = fs.readFileSync(path.join(ROOT, 'pages/hub/poker-series.js'), 'utf8');
 
-  const index = src.match(/function buildSeriesIndex\(rows\)\s*\{[\s\S]*?\n\}/);
+  const index = src.match(/function buildSeriesIndex\(rows, today\)\s*\{[\s\S]*?\n\}/);
   assert.ok(index, 'the series index is still built');
   assert.doesNotMatch(
     index[0],
@@ -295,13 +295,16 @@ test('the series index is not capped the way the cards are', () => {
     'and it is the one that carries the cap, so the two are not confused',
   );
 
-  assert.match(src, /seriesIndex\.map\(/, 'the index is rendered, not only computed');
+  // Every entry is in one of the two lists, and both are rendered.
+  assert.match(src, /seriesIndex\.filter\(\(entry\) => entry\.ahead\)/);
+  assert.match(src, /seriesIndex\.filter\(\(entry\) => !entry\.ahead\)/);
+  assert.match(src, /\[seriesAhead, seriesFinished\]\.map\(/, 'the index is rendered, not only computed');
 
   // This used to pin buildSeriesIndex(allData) as text and broke the day the
   // rows started being cleaned on the way through. What matters is that the
   // index and the capped preview are built from the SAME collection, so the
   // index can never be the preview by another name.
-  const indexArg = src.match(/seriesIndex\s*=\s*buildSeriesIndex\(([A-Za-z_$][\w$]*)\)/);
+  const indexArg = src.match(/seriesIndex\s*=\s*buildSeriesIndex\(([A-Za-z_$][\w$]*),/);
   const previewArg = src.match(/initialSeries\s*=\s*buildSeriesPreview\(([A-Za-z_$][\w$]*),/);
   assert.ok(indexArg, 'the index is built from a named collection');
   assert.ok(previewArg, 'so is the preview');

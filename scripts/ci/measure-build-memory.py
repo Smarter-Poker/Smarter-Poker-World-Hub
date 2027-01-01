@@ -117,7 +117,7 @@ def system_used_kb():
     return info['MemTotal'] - info['MemAvailable']
 
 
-def check_memory_ceilings(report, max_pss_mb=None, max_rss_mb=None):
+def check_memory_ceilings(report, max_pss_mb=None, max_rss_mb=None, max_compile_pss_mb=None):
     """Return a list of ceiling violation messages when peak memory exceeds limits."""
     violations = []
     peak_pss = report.get('peak_tree_pss_mb')
@@ -133,6 +133,15 @@ def check_memory_ceilings(report, max_pss_mb=None, max_rss_mb=None):
             f'peak tree RSS {peak_rss} MB (phase: {phase}) exceeds ceiling {max_rss_mb} MB '
             '(Vercel Standard Build Machine is 8,192 MB total)'
         )
+    if max_compile_pss_mb is not None:
+        compile_pss = ((report.get('by_phase') or {}).get('compile') or {}).get('peak_tree_pss_mb')
+        if compile_pss is None:
+            violations.append('compile phase was not measured, so its memory ceiling could not be checked')
+        elif compile_pss > max_compile_pss_mb:
+            violations.append(
+                f'compile peak tree PSS {compile_pss} MB exceeds ceiling {max_compile_pss_mb} MB '
+                '(every build Vercel has killed on memory since 2026-12-15 died in the browser compiler)'
+            )
     return violations
 
 
@@ -145,6 +154,8 @@ def main():
                     help='Fail non-zero if peak process-tree PSS exceeds this MB ceiling')
     ap.add_argument('--max-rss-mb', type=int, default=None,
                     help='Fail non-zero if peak process-tree RSS exceeds this MB ceiling')
+    ap.add_argument('--max-compile-pss-mb', type=int, default=None,
+                    help='Fail non-zero if the compile phase peaks above this MB ceiling, or was not measured')
     ap.add_argument('cmd', nargs=argparse.REMAINDER)
     args = ap.parse_args()
     cmd = args.cmd[1:] if args.cmd and args.cmd[0] == '--' else args.cmd
@@ -251,9 +262,11 @@ def main():
         report,
         max_pss_mb=args.max_pss_mb,
         max_rss_mb=args.max_rss_mb,
+        max_compile_pss_mb=args.max_compile_pss_mb,
     )
     report['ceiling_max_pss_mb'] = args.max_pss_mb
     report['ceiling_max_rss_mb'] = args.max_rss_mb
+    report['ceiling_max_compile_pss_mb'] = args.max_compile_pss_mb
     report['ceiling_violations'] = violations
     heap_oom = False
     try:
