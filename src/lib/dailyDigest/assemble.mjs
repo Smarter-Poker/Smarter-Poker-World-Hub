@@ -141,6 +141,14 @@ export async function loadHomeGames(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+/** Poker Near Me and Home Games for seven days beside the seven before (poker_near_me_week). */
+export async function loadPokerNearMeWeek(sb, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'poker_near_me_week', {}, retry);
+        return error || !data ? { error: error?.message || 'Report unavailable' } : data;
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
 /** Organizer invitations (organizer_invite_funnel): invited, claimed, set up, first game scheduled and played. */
 export async function loadInvitations(sb, day, retry = {}) {
     try {
@@ -1519,6 +1527,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const trivia = await loadTrivia(sb, day, withBudget);
     const homeGames = await loadHomeGames(sb, day, withBudget);
     const invitations = await loadInvitations(sb, day, withBudget);
+    const pokerNearMeWeek = await loadPokerNearMeWeek(sb, withBudget);
     const hubStuck = await loadHubStuck(sb, day);
     const searchGrowth = await loadSearchGrowth(sb, day);
     if (digest && playerTotals) digest.player_totals = playerTotals;
@@ -1531,6 +1540,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.trivia = trivia;
     if (digest) digest.home_games = homeGames;
     if (digest) digest.organizer_invitations = invitations;
+    if (digest) digest.poker_near_me_week = pokerNearMeWeek;
     if (digest) digest.hub_stuck = hubStuck;
     if (digest && searchGrowth) digest.search_growth = searchGrowth;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one

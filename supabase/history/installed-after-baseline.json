@@ -3937,6 +3937,12 @@
       "sha256": "cca1d35ed19dea50f383c58fd4e52b3c1dc7dd51580570984300a46f210e269a",
       "installedVersion": "20261231180540",
       "installedName": "a_vip_renewal_pays_25_promo_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231235605_a_venue_page_counts_its_views.sql",
+      "sha256": "6e88dbe8411f1e80d38d142ea07ff5a906a973639d39c1e9da0022c651bbc260",
+      "installedVersion": "20270101001453",
+      "installedName": "a_venue_page_counts_its_views"
     }
   ]
 }

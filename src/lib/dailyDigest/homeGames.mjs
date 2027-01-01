@@ -66,3 +66,14 @@ function figureRows(digest) {
     ['Operational Alerts', `${int(h.openOpsAlerts)} Open`, 'Home Games checks recorded for the internal alert team', n('openOpsAlerts') > 0],
   ];
 }
+
+const WEEK = [['venueViews', 'Room Pages Opened', 'By real visitors'], ['claims', 'Rooms Claimed', 'By an owner or manager'],
+  ['games', 'Home Games Played', 'Test groups left out'], ['checkins', 'Room Check-Ins', ''], ['reviews', 'Room Reviews', ''],
+  ['emailsSent', 'Organizer Emails Sent', 'Only ones you approved'], ['replies', 'Organizer Replies', '']];
+/** Seven days of what real people did, with the seven before. Figures that could not be read say so. */
+export function weekRows(digest) {
+  const w = digest && digest.poker_near_me_week;
+  if (!w) return [];
+  if (w.error) return [['Week Report', 'Unavailable', `poker_near_me_week could not be read: ${String(w.error).slice(0, 160)}`, true]];
+  return WEEK.map(([key, label, what]) => [label, int(w[key]?.[0]), `${int(w[key]?.[1])} the week before${what ? `. ${what}` : ''}`, false]);
+}
