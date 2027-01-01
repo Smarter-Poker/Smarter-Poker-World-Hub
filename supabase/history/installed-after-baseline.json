@@ -4057,6 +4057,18 @@
       "sha256": "80869808e95c74dee193cb8fb6d910ae153034d5941beceb4a988c710b2c3e28",
       "installedVersion": "20270101190645",
       "installedName": "public_game_places_votes_and_saves"
+    },
+    {
+      "path": "supabase/migrations/20270101193333_who_reported_a_game_is_not_public.sql",
+      "sha256": "45a690bdf1733398434a4b74971370ef810132669087f767172ad64803307b2f",
+      "installedVersion": "20270101193333",
+      "installedName": "who_reported_a_game_is_not_public"
+    },
+    {
+      "path": "supabase/migrations/20270101200407_the_daily_message_leads_with_the_biggest_guarantee.sql",
+      "sha256": "8315198422bc41e927e4e778aafcaffbf6789237cb83a210c01749088eeb7d77",
+      "installedVersion": "20270101200407",
+      "installedName": "the_daily_message_leads_with_the_biggest_guarantee"
     }
   ]
 }

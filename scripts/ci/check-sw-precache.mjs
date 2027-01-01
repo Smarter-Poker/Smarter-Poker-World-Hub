@@ -67,7 +67,10 @@ const CONCURRENCY = 12;
  * still fails loudly on the shape of regression this exists for: somebody
  * dropping a folder of media into public/, which was 34.7 MB when it happened.
  */
-const PRECACHE_BUDGET_MB = 15;
+const PRECACHE_BUDGET_MB = 1;
+// 2027-01-01: nothing Next builds belongs here (next.config.js, manifestTransforms), so the
+// measured 15 MB allowance above had been hiding 1,261 files that were never used.
+const PRECACHE_MAX_FILES = 20;
 
 function fail(message) {
   console.error(`FAIL: ${message}`);
@@ -85,6 +88,7 @@ const entries = [...source.matchAll(/\{url:"([^"]+)",revision:("[^"]*"|null)\}/g
   revision: m[2] === 'null' ? null : m[2].slice(1, -1),
 }));
 
+if (entries.length > PRECACHE_MAX_FILES) fail(`${entries.length} files hold up every first visit; ${PRECACHE_MAX_FILES} is the most. See manifestTransforms in next.config.js.`);
 if (entries.length === 0) {
   fail(
     `parsed 0 precache entries from ${SW_URL}. Either the worker stopped ` +

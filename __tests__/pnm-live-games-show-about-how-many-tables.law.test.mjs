@@ -58,7 +58,7 @@ test('an estimate says it is one, and a room that reports its own count keeps it
 
 test('the feed works the estimate out itself, so no stopped program can blank it', () => {
   const route = read('pages/api/poker/live-tables.js');
-  assert.equal((route.match(/estimateListedRooms\((?:rows, liveRooms, listNow|data \|\| \[\], reports, responseNow)\)/g) || []).length, 2);
+  assert.equal((route.match(/estimateListedRooms\((?:rows, liveRooms, listNow, learned|data \|\| \[\], reports, responseNow, learned)\)/g) || []).length, 2);
   const estimator = read('src/lib/poker-near-me/usualTables.mjs');
   assert.doesNotMatch(estimator, /supabase|fetch\(|Math\.random/);
   for (const file of ['src/components/poker-near-me/LiveGamesFeed.jsx', 'pages/hub/venues/[id].js']) assert.match(read(file), /USUAL_TABLES_NOTE/);

@@ -31,6 +31,14 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'tournament_prereg_click',
   'waitlist_join_click',
   'commander_register_click',
+  // What a player finished, not what they opened: how far a visit gets.
+  'reminder_set',
+  'going_set',
+  'checkin_done',
+  'tables_reported',
+  'review_sent',
+  'room_saved',
+  'alert_saved',
 ]);
 
 export function trackPnmAttribution(eventType, { surface = 'venue_detail', venueId = null, target = null } = {}) {

@@ -174,6 +174,25 @@ class Wiring(unittest.TestCase):
                            dict(website=None), dict(is_claimed=True), dict(is_suppressed=True), dict(id=1)):
                 self.assertIsNone(cal.club_for({**venue(vid), **change}))
 
+    def test_a_day_cell_is_read_with_its_own_night_price(self):
+        def cell(day, name, notes="", kind="", week=""):
+            return (f'<div class="cd {kind}" data-d="{day}"><span class="ev"{week}>{name}</span>'
+                    f'<span class="tm">6:30 PM \u00b7 Doors 5</span><span class="cs">{notes}</span></div>')
+        proof = " ".join(cal.CLUBS[3734]["proof"])
+        weekly = '<p data-w="week.5.blurb">$60 for 40K chips and a bounty</p>'
+        page = proof + weekly + "".join([
+            cell("2026-12-29", "Gone", "$40 / 20K", kind="past"),
+            cell("2026-12-31", "$3,000 GTD", "$15 / 20K"),
+            cell("2027-01-01", "$1/$3 Cash Night"),
+            cell("2027-01-02", "Mystery Bounty", week=' data-w="week.5.name"')])
+        events, complete = cal.read_day_cells([page], TODAY, cal.CLUBS[3734])
+        self.assertTrue(complete)
+        self.assertEqual([(e["day"].isoformat(), e["buy_in"], e.get("guaranteed")) for e in events],
+                         [("2026-12-31", 15, 3000), ("2027-01-02", 60, None)])
+        # A cell it cannot read is never called a complete schedule, and another page is not this room.
+        self.assertFalse(cal.read_day_cells([page + '<div class="cd" data-d="2027-01-03">?</div>'], TODAY, cal.CLUBS[3734])[1])
+        self.assertEqual(cal.read_day_cells([page.replace("(681) 535-2350", "")], TODAY, cal.CLUBS[3734]), ([], False))
+
     def test_every_club_has_a_reader_and_an_https_feed_and_ships_in_the_release(self):
         for club in cal.CLUBS.values():
             self.assertIn(club["reader"], cal.READERS)

@@ -2,6 +2,7 @@
  * TournamentAlerts.jsx — Feature #6: Tournament Alerts Engine
  * Custom notification preferences for tournament matching.
  */
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
 import { savedAreas } from '../../lib/poker-near-me/manualOrigin.mjs';
@@ -20,8 +21,8 @@ const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CADENCE = {
     earliest: ['Earliest Eligible', 'Next 24 Hours · First Eligible Match · At Most Once Per 24 Hours'],
-    daily: ['Daily', 'Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
-    weekly: ['Weekly', 'Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
+    daily: ['Daily', 'Biggest Guarantee In The Next 24 Hours · From 8 AM · At Most Once Per 24 Hours'],
+    weekly: ['Weekly', 'Biggest Guarantee In The Next 7 Days · From 8 AM · At Most Once Per 7 Days'],
 };
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
@@ -91,6 +92,7 @@ async function syncPrefsToServer(prefs, authToken, account, action) {
     });
     const json = await response.json();
     if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
+    if (!action && prefs.enabled) trackPnmAttribution('alert_saved', { surface: 'alerts' });
     return json.prefs;
 }
 

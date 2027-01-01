@@ -8,6 +8,7 @@
  * ═══════════════════════════════════════════════════════════════════
  */
 
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
@@ -346,6 +347,7 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 setFormCategories({});
                 setShowForm(false);
                 const saved = await res.clone().json().catch(() => ({}));
+                trackPnmAttribution('review_sent', { surface: 'venue-page', venueId });
                 setSuccessMsg(saved.held ? 'Thanks. Your Review Shows Once It Has Been Checked.' : 'Thanks. Your Review Is Live.');
                 setTimeout(() => setSuccessMsg(''), 8000);
                 fetchReviews();

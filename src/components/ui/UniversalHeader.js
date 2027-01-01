@@ -493,6 +493,9 @@ export default function UniversalHeader({
 
   const [user, setUser] = useState(_cachedHeader);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
+  // Mounting it is what downloads it. Kept after the first opening so closing and reopening keep its state.
+  const walletWasOpened = useRef(false);
+  if (isWalletOpen) walletWasOpened.current = true;
   // Both Hub search surfaces open this header's existing Diamond Wallet.
   useEffect(() => {
     if (router.pathname !== '/hub') return undefined;
@@ -1751,12 +1754,12 @@ export default function UniversalHeader({
       )}
       {headerInPlace}
 
-      <DiamondWalletModal
+      {walletWasOpened.current && <DiamondWalletModal
         isOpen={isWalletOpen}
         onClose={() => setIsWalletOpen(false)}
         onBuyClick={() => openOverlay('diamond-store')}
         initialBalance={diamondBalance}
-      />
+      />}
 
       {/* The full-screen popup used to be rendered HERE, driven by a useState
                 in this component. It moved to <GlobalPageOverlay /> in _app.js on

@@ -740,9 +740,11 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === '../../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
     if (name === '../../../lib/poker-near-me/tournamentPage.mjs') return require('../src/lib/poker-near-me/tournamentPage.mjs');
     if (name === '../../../lib/poker-near-me/lobbyGames.mjs') return require('../src/lib/poker-near-me/lobbyGames.mjs');
+    if (name === '../../../lib/poker-near-me/worthTheDrive.mjs') return require('../src/lib/poker-near-me/worthTheDrive.mjs');
     if (name === '../TournamentTogether') return {HowDidItGo: () => null, AlertPrompt: () => null};
     if (name === '../PokerIdentityMark') return () => null;
     if (name === '../NearestRooms') return {NearbyPokerNights: () => null};
+    if (name === '../../../lib/poker-near-me/liveCashGameData') return { cashGameCountLabel: () => 'Approx. 3 Tables' };
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
     if (name === './ManualSearch.module.css') return { search: 'manual-search' };
     if (name === '../pnm-utils') return {getVenueLogoUrl: v => v.logo_url};

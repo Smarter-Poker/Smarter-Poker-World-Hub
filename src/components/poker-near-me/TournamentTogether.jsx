@@ -2,6 +2,7 @@
  * "I'm Going" and Share for one dated tournament. One read serves every card on
  * the page; a card says which friends are going, and never how many strangers.
  */
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 import { useEffect, useState } from 'react';
 import { getAuthUserId, getFreshAccessToken } from '../../lib/authUtils';
 import { buildBankrollSessionHandoffUrl } from '../../lib/poker-near-me/tournamentIntelligence.mjs';
@@ -88,6 +89,7 @@ export function GoingButton({ tournament, timeZone, className, style }) {
     try {
       const answer = await request(API, { method: 'POST', body: JSON.stringify({ tournament: id, going: !on }) });
       if (answer.going) {
+        trackPnmAttribution('going_set', { surface: 'tournament' });
         store.going.add(id);
         announce();
         const when = await remindMeToo(account, tournament, timeZone);
