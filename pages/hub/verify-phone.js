@@ -45,9 +45,10 @@ import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
+import ChipsLanded, { useFirstGame } from '../../src/components/gates/ChipsLanded';
 import VerifyRewardScene, { verifySceneStyles as scene } from '../../src/components/gates/VerifyRewardScene';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
-import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, chipsLanding } from '../../src/lib/firstStops.mjs';
+import { TAKE_A_SEAT_PATH, WELCOME_PAGE_PATH, stopAfterVerify } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
@@ -978,6 +979,7 @@ export default function VerifyPhonePage() {
             sessionStorage.setItem('phone_prompt_shown', '1');
         } catch (_e) { /* optional navigation state */ }
     }, [user?.id]);
+    const nextStop = stopAfterVerify({ choice, nextPath, emailOffer: emailOfferUnlocked, adOffer: result?.adOffer, wheelPath, promoChips });
     const goHub = useCallback(() => {
         // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
         if (choice === 'vip' || choice === 'both') {
@@ -989,17 +991,9 @@ export default function VerifyPhonePage() {
         }
         // A new player with no referral code comes back for Choose Your First
         // Stop, verified or skipped (Dan, 2026-12-25), ahead of every other landing.
-        else if (nextPath && nextPath.startsWith(WELCOME_PAGE_PATH)) window.location.replace(nextPath);
-        else if (emailOfferUnlocked?.playUrl) window.location.replace(chipsLanding(emailOfferUnlocked.playUrl));
-        else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
-            window.location.replace(chipsLanding(result.adOffer.playUrl || TAKE_A_SEAT_PATH));
-        }
-        else if (wheelPath) window.location.replace(wheelPath);
-        else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
-        else if (promoChips > 0) window.location.replace(TAKE_A_SEAT_PATH);
-        else if (nextPath) window.location.replace(nextPath);
+        else if (nextStop) window.location.replace(nextStop);
         else router.replace(fromRewards ? '/hub/new-player-rewards' : '/hub');
-    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards, emailOfferUnlocked, result, rememberVipJourney]);
+    }, [router, nextPath, nextStop, choice, fromRewards, rememberVipJourney]);
 
     const adOfferResult = result?.adOffer || null;
     const waitingEmailForAdOffer = Boolean(
@@ -1010,6 +1004,12 @@ export default function VerifyPhonePage() {
         || adOfferResult?.offerType
         || pendingAdOffer?.offerType
         || null;
+
+    // The chips are in and the next stop is a game: this screen names that game and
+    // opens it, and waits for the tap instead of leaving after two seconds.
+    const chipsLanded = (stage === 'done' || Boolean(emailOfferUnlocked)) && !needsReview && !waitingEmailForAdOffer && !dupDeniedModal
+        && nextStop === TAKE_A_SEAT_PATH && activeAdOfferType !== 'ticket35';
+    const firstGame = useFirstGame(chipsLanded ? user?.id || null : null);
 
     // Retargeting custom pixel event for leads who verified phone but paused before email code
     const pendingEmailPixelFiredRef = useRef(false);
@@ -1132,10 +1132,10 @@ export default function VerifyPhonePage() {
     // Stay on screen while waiting for the in-page 6-digit email code so mobile
     // Facebook/Instagram In-App Browser users never get bounced away mid-step.
     useEffect(() => {
-        if (stage !== 'done' || needsReview || waitingEmailForAdOffer || emailOfferUnlocked || dupDeniedModal) return undefined;
+        if (stage !== 'done' || needsReview || waitingEmailForAdOffer || emailOfferUnlocked || dupDeniedModal || chipsLanded) return undefined;
         const timer = setTimeout(() => continueRef.current(), 2000);
         return () => clearTimeout(timer);
-    }, [stage, needsReview, waitingEmailForAdOffer, emailOfferUnlocked, dupDeniedModal]);
+    }, [stage, needsReview, waitingEmailForAdOffer, emailOfferUnlocked, dupDeniedModal, chipsLanded]);
 
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
@@ -1531,6 +1531,10 @@ export default function VerifyPhonePage() {
                         <button type="button" className={scene.quiet} onClick={goHub}>Skip For Now</button>
                     </div>
                 </VerifyRewardScene>
+            ) : chipsLanded ? (
+                <ChipsLanded game={firstGame} amount={promoChips || 25} note={welcomeDiamonds > 0 ? `+${welcomeDiamonds} Diamonds Added Too` : ''}>
+                    <button type="button" onClick={handleShareKingsClub}>{buddyShareStatus || 'Share KINGS CLUB With A Friend'}</button>
+                </ChipsLanded>
             ) : emailOfferUnlocked ? (
                 <VerifyRewardScene
                     data-testid="verify-email-code-unlocked"
