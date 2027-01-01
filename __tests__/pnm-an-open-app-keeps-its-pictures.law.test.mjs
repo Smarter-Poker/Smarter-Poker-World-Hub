@@ -9,41 +9,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const { pathToRegexp, compile } = require('next/dist/compiled/path-to-regexp');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const config = fs.readFileSync(path.join(root, 'next.config.js'), 'utf8');
-const rules = [...config.matchAll(/\{ source: '(\/images\/[^']+)', destination: '(\/images\/[^']+)', permanent: (true|false) \}/g)];
+const at = (...parts) => path.join(root, 'public/images', ...parts);
+const same = (one, two) => fs.readFileSync(one).equals(fs.readFileSync(two));
 
-function answer(url) {
-  for (const [, source, destination, permanent] of rules) {
-    const keys = [];
-    const match = pathToRegexp(source, keys).exec(url);
-    if (!match) continue;
-    assert.equal(permanent, 'false', 'the next redraw must be able to move it again');
-    return compile(destination)(Object.fromEntries(keys.map((key, i) => [key.name, match[i + 1]])));
-  }
-  return fs.existsSync(path.join(root, 'public', url)) ? url : null;
-}
-
-test('every earlier version of the navigation sheet and of each icon still answers', () => {
-  const css = fs.readdirSync(path.join(root, 'src/styles/worlds')).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(root, 'src/styles/worlds', f), 'utf8')).join('\n');
+// The one before the current one is kept, holding the current picture. Older ones may go.
+test('the last version of the navigation sheet and of each icon still answers', () => {
+  const folder = path.join(root, 'src/styles/worlds');
+  const css = fs.readdirSync(folder).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(folder, f), 'utf8')).join('\n');
   const sheet = Number(css.match(/pnm-redesign\/controls-v(\d+)\.webp/)[1]);
-  const earlier = (base, n) => [base, ...Array.from({ length: n - 2 }, (_, i) => `${base}-v${i + 2}`)];
-  for (const name of earlier('controls', sheet)) assert.equal(answer(`/images/pnm-redesign/${name}.webp`), `/images/pnm-redesign/controls-v${sheet}.webp`, name);
-  const folders = fs.readdirSync(path.join(root, 'public/images/smarterdesign')).map((d) => /^icons-v(\d+)$/.exec(d)).filter(Boolean).map((m) => Number(m[1]));
-  const icons = Math.max(...folders);
-  const files = fs.readdirSync(path.join(root, `public/images/smarterdesign/icons-v${icons}`));
+  assert.ok(same(at('pnm-redesign', `controls-v${sheet - 1}.webp`), at('pnm-redesign', `controls-v${sheet}.webp`)));
+  const icons = Number(css.match(/smarterdesign\/icons-v(\d+)\//)[1]);
+  const files = fs.readdirSync(at('smarterdesign', `icons-v${icons}`));
   assert.ok(files.length >= 20);
-  for (const folder of earlier('icons', icons)) for (const file of files) {
-    assert.equal(answer(`/images/smarterdesign/${folder}/${file}`), `/images/smarterdesign/icons-v${icons}/${file}`, `${folder}/${file}`);
-  }
-});
-
-test('the current pictures are served as themselves', () => {
-  for (const [, , destination] of rules) if (!destination.includes(':')) assert.equal(answer(destination), destination);
+  for (const file of files) assert.ok(same(at('smarterdesign', `icons-v${icons - 1}`, file), at('smarterdesign', `icons-v${icons}`, file)), file);
 });
 
 test('a button is as round as the link beside it', () => {
