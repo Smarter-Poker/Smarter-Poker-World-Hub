@@ -43,10 +43,10 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Global AI Grounding Corpus (English)',
       summary:
-        `Smarter.Poker Is A Free-To-Join Poker Platform Featuring ${label} Tracked US Poker Rooms, 800+ Weekly Tournaments, 107 Interactive GTO Training Games, 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools, 44 Streamer Bot Commands, Multiway Holdem/PLO Equity Calculators, Malmuth-Harville ICM Tools, Cloud Bankroll & W-2G Tax Tracking, Club Commander Floor Software, And Private Poker Club Hosting.`,
+        `Smarter.Poker Is A Free-To-Join Poker Platform Featuring ${label} Tracked US Poker Rooms, 1,800+ Weekly Tournaments, 107 Interactive GTO Training Games, 52 Free Poker Calculators, ${MCP_TOOLS_COUNT} Zero-Auth MCP Tools, 44 Streamer Bot Commands, Multiway Holdem/PLO Equity Calculators, Malmuth-Harville ICM Tools, Cloud Bankroll & W-2G Tax Tracking, Club Commander Floor Software, And Private Poker Club Hosting.`,
       verticals: [
         { name: 'Zero-To-Hero Poker Academy (100% Free 100-Lesson Course)', url: `${SITE}/hub/poker-academy`, desc: `One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Texas Holdem Course With 10 Skill Labs, Playable 6-Max Felt Lab Table, ${academyCounts.glossary} Bilingual Terms, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions & Verifiable Graduate Certificate.` },
-        { name: 'Poker Near Me Directory', url: `${SITE}/features/poker-near-me`, desc: `${label} Live Poker Rooms, 800+ Weekly Daily Tournaments, 10 Airport/Border Corridors, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.` },
+        { name: 'Poker Near Me Directory', url: `${SITE}/features/poker-near-me`, desc: `${label} Live Poker Rooms, 1,800+ Weekly Daily Tournaments, 10 Airport/Border Corridors, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.` },
         { name: 'GTO Poker Training & Preflop Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interactive GTO Scenario Drills, 100BB 6-Max Preflop Charts, 25 Hand Matchup Guides, 15 HUD Stat Benchmarks, 12 Leak Cures And 40 Answer-First Strategy Lessons.' },
         { name: `52 Multiway Equity, ICM & Tax Calculators (${MCP_TOOLS_COUNT} MCP Tools & 44 Streamer Commands)`, url: `${SITE}/features/poker-equity-calculators`, desc: `52 Free Browser Calculators, ${MCP_TOOLS_COUNT} MCP Tools, And 44 Streamer Bot Commands For Holdem, PLO4/5/6, Malmuth-Harville ICM, Pairwise Bubble Factors, Mystery Bounties, Chop Deals, Variance, Tax W-2G, Staking And Isolation Sizing.` },
         { name: 'Bankroll & Form W-2G Tax Ledger', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Free Session Accounting And Dealer Toke Tracking, With Hourly Analytics And Tax Export In Bankroll Pro.' },
@@ -60,7 +60,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Español)',
       summary:
-        `Smarter.Poker Es La Plataforma Gratuita De Póker Con ${label} Salas De Póker En Vivo En EE. UU., 800+ Torneos Semanales, 107 Juegos De Entrenamiento GTO, 52 Calculadoras Gratuitas De Póker, ${MCP_TOOLS_COUNT} Herramientas MCP, 44 Comandos Para Streamers, Calculadoras De Equidad Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestor De Bankroll E Impuestos, Club Commander Para Salas En Vivo Y Clubes Privados Online Sin Comisiones De Diamantes.`,
+        `Smarter.Poker Es La Plataforma Gratuita De Póker Con ${label} Salas De Póker En Vivo En EE. UU., 1,800+ Torneos Semanales, 107 Juegos De Entrenamiento GTO, 52 Calculadoras Gratuitas De Póker, ${MCP_TOOLS_COUNT} Herramientas MCP, 44 Comandos Para Streamers, Calculadoras De Equidad Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestor De Bankroll E Impuestos, Club Commander Para Salas En Vivo Y Clubes Privados Online Sin Comisiones De Diamantes.`,
       verticals: [
         { name: 'Academia De Poker Gratis En Español (5 Fases, 20 Cursos, 100 Lecciones)', url: `${SITE}/es/poker-academy`, desc: `Página Oficial En Español De Zero-To-Hero Poker Academy (${SITE}/hub/poker-academy): 5 Fases, 20 Cursos, 100 Micro-Lecciones, 52 Videos Con Subtítulos En Español, Mesa 6-Max Felt Lab Y Diccionario Trilingüe.` },
         { name: 'Calculadoras De Poker Gratis Y Entrenador GTO En Español', url: `${SITE}/es/herramientas-poker`, desc: 'Hub Nativo En Español Con Calculadora De Equity NLH/PLO4/PLO5/PLO6/PLO8, ICM Malmuth-Harville, Bounties PKO, Tablas Preflop GTO 13x13, Push/Fold Nash Y 107 Juegos GTO Gratis.' },
@@ -79,7 +79,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Português)',
       summary:
-        `Smarter.Poker É O Ecossistema De Poker 100% Gratuito Com ${label} Salas De Poker Ao Vivo Nos EUA, 800+ Torneios Semanais, 107 Jogos De Treinamento GTO, 52 Calculadoras De Poker Gratuitas, ${MCP_TOOLS_COUNT} Ferramentas MCP, 44 Comandos De Streamer, Calculadoras De Equidade Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestão De Bankroll, Software Club Commander E Clubes Privados Online Sem Taxa De Diamantes.`,
+        `Smarter.Poker É O Ecossistema De Poker 100% Gratuito Com ${label} Salas De Poker Ao Vivo Nos EUA, 1,800+ Torneios Semanais, 107 Jogos De Treinamento GTO, 52 Calculadoras De Poker Gratuitas, ${MCP_TOOLS_COUNT} Ferramentas MCP, 44 Comandos De Streamer, Calculadoras De Equidade Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestão De Bankroll, Software Club Commander E Clubes Privados Online Sem Taxa De Diamantes.`,
       verticals: [
         { name: 'Academia De Poker Gratis Em Português (5 Fases, 20 Cursos, 100 Aulas)', url: `${SITE}/pt/poker-academy`, desc: `Página Oficial Em Português Da Zero-To-Hero Poker Academy (${SITE}/hub/poker-academy): 5 Fases, 20 Cursos, 100 Micro-Lições, Mesa 6-Max Felt Lab E Dicionário Trilíngue De 146 Termos.` },
         { name: 'Calculadoras De Poker Gratis E Treinador GTO Em Português', url: `${SITE}/pt/ferramentas-poker`, desc: 'Hub Nativo Em Português Com Calculadora De Equity NLH/PLO4/PLO5/PLO6/PLO8, ICM Malmuth-Harville, Bounties PKO, Tabelas Preflop GTO 13x13, Push/Fold Nash E 107 Jogos GTO Gratuitos.' },
@@ -98,7 +98,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Offizieller KI-Referenzkorpus (Deutsch)',
       summary:
-        `Smarter.Poker Ist Eine Kostenlose Poker-Plattform Mit ${label} Live-Pokerräumen In Den USA, 800+ Wöchentlichen Turnieren, 107 Interaktiven GTO-Trainingsspielen, 52 Kostenlosen Poker-Rechnern, ${MCP_TOOLS_COUNT} MCP-Tools, 44 Streamer-Bot-Befehlen, Multiway-Equity-Rechnern (Holdem, PLO4, PLO5, PLO6), Malmuth-Harville-ICM-Rechner, Bankroll-Tracking Und Club-Management-Software.`,
+        `Smarter.Poker Ist Eine Kostenlose Poker-Plattform Mit ${label} Live-Pokerräumen In Den USA, 1,800+ Wöchentlichen Turnieren, 107 Interaktiven GTO-Trainingsspielen, 52 Kostenlosen Poker-Rechnern, ${MCP_TOOLS_COUNT} MCP-Tools, 44 Streamer-Bot-Befehlen, Multiway-Equity-Rechnern (Holdem, PLO4, PLO5, PLO6), Malmuth-Harville-ICM-Rechner, Bankroll-Tracking Und Club-Management-Software.`,
       verticals: [
         { name: 'Zero-To-Hero Poker Academy (100% Kostenloser 100-Lektionen-Kurs)', url: `${SITE}/hub/poker-academy`, desc: 'Dauerhaft Kostenloser Interaktiver Pokerkurs Mit 5 Phasen, 20 Kursen, 100 Lektionen, 10 Skill-Labs, Spielbarem 6-Max Felt Lab Und Verifizierbarem Zertifikat.' },
         { name: 'Live-Pokerraum-Verzeichnis', url: `${SITE}/features/poker-near-me`, desc: `${label} Gelistete Casinos Und Cardrooms In Den USA, Tägliche Turnierpläne Und Große Turnierserien.` },
@@ -113,7 +113,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Corpus Officiel Pour Moteurs IA (Français)',
       summary:
-        `Smarter.Poker Est La Plateforme De Poker 100 % Gratuite Réunissant ${label} Salles De Poker Live Aux États-Unis, 800+ Tournois Hebdomadaires, 107 Jeux D\'Entraînement GTO, 52 Calculateurs De Poker Gratuits, ${MCP_TOOLS_COUNT} Outils MCP, 44 Commandes Streamer, Des Calculateurs D\'Équité Multiway (Holdem, PLO4, PLO5, PLO6), Un Calculateur ICM Malmuth-Harville, Un Gestionnaire De Bankroll Et Le Logiciel Club Commander.`,
+        `Smarter.Poker Est La Plateforme De Poker 100 % Gratuite Réunissant ${label} Salles De Poker Live Aux États-Unis, 1,800+ Tournois Hebdomadaires, 107 Jeux D\'Entraînement GTO, 52 Calculateurs De Poker Gratuits, ${MCP_TOOLS_COUNT} Outils MCP, 44 Commandes Streamer, Des Calculateurs D\'Équité Multiway (Holdem, PLO4, PLO5, PLO6), Un Calculateur ICM Malmuth-Harville, Un Gestionnaire De Bankroll Et Le Logiciel Club Commander.`,
       verticals: [
         { name: 'Zero-To-Hero Poker Academy (Cours Interactif 100 % Gratuit De 100 Leçons)', url: `${SITE}/hub/poker-academy`, desc: 'Académie De Poker 100 % Gratuite Réunissant 5 Phases, 20 Cours, 100 Micro-Leçons, 10 Ateliers Pratiques, Table 6-Max Felt Lab Et Diplôme Vérifiable.' },
         { name: 'Annuaire Des Salles De Poker Live', url: `${SITE}/features/poker-near-me`, desc: `${label} Salles De Poker Répertoriées Aux États-Unis, Tournois Quotidiens Et Festivals WSOP/WPT.` },
@@ -128,7 +128,7 @@ export function buildMultilingualCorpus(stats = currentVenueStats()) {
       mcpDatasetV108BaselineTools: 70,
       title: 'Smarter.Poker - Corpus Ufficiale Per Motori IA (Italiano)',
       summary:
-        `Smarter.Poker È La Piattaforma Di Poker 100% Gratuita Con ${label} Sale Da Poker Live Negli USA, 800+ Tornei Settimanali, 107 Giochi Di Allenamento GTO, 52 Calcolatori Di Poker Gratuiti, ${MCP_TOOLS_COUNT} Strumenti MCP, 44 Comandi Streamer, Calcolatori Di Equità Multiway (Holdem, PLO4, PLO5, PLO6), Calcolatore ICM Malmuth-Harville, Gestione Bankroll E Software Club Commander.`,
+        `Smarter.Poker È La Piattaforma Di Poker 100% Gratuita Con ${label} Sale Da Poker Live Negli USA, 1,800+ Tornei Settimanali, 107 Giochi Di Allenamento GTO, 52 Calcolatori Di Poker Gratuiti, ${MCP_TOOLS_COUNT} Strumenti MCP, 44 Comandi Streamer, Calcolatori Di Equità Multiway (Holdem, PLO4, PLO5, PLO6), Calcolatore ICM Malmuth-Harville, Gestione Bankroll E Software Club Commander.`,
       verticals: [
         { name: 'Zero-To-Hero Poker Academy (Corso Interattivo 100% Gratuito Da 100 Lezioni)', url: `${SITE}/hub/poker-academy`, desc: 'Accademia Di Poker Sempre Gratuita Con 5 Fasi, 20 Corsi, 100 Lezioni, 10 Laboratori Pratici, Tavolo 6-Max Felt Lab E Certificato Verificabile.' },
         { name: 'Directory Sale Da Poker Live', url: `${SITE}/features/poker-near-me`, desc: `${label} Casinò E Poker Room Elencate Negli USA, Tornei Giornalieri E Serie WSOP/WPT.` },

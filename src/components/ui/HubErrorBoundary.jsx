@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import { reportClientCrash } from '../../lib/reportClientCrash';
-import { isChunkError, canAutoReload } from '../../lib/chunkRecovery';
+import { isChunkError, canAutoReload, tryStaleBundleTdzReload } from '../../lib/chunkRecovery';
 
 export class HubErrorBoundary extends React.Component {
     constructor(props) {
@@ -50,6 +50,10 @@ export class HubErrorBoundary extends React.Component {
             if (isChunkError(error) && canAutoReload() && typeof window !== 'undefined') {
                 this.setState({ recovering: true });
                 setTimeout(() => window.location.reload(), 1200);
+            } else {
+                void tryStaleBundleTdzReload(error, {
+                    onBeforeReload: () => this.setState({ recovering: true }),
+                });
             }
         } catch (_) { console.warn('[HubErrorBoundary] chunk recovery failed:', _?.message || _); }
 

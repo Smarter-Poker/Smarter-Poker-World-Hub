@@ -30,7 +30,7 @@ export function AchievementToast({
         common: { bg: '#4a5568', glow: '#718096' },
         rare: { bg: '#3182ce', glow: '#63b3ed' },
         epic: { bg: '#805ad5', glow: '#b794f4' },
-        legendary: { bg: '#d69e2e', glow: '#f6e05e' },
+        legendary: { bg: '#0e7490', glow: '#c9f2ff' },
     };
     const colors = rarityColors[rarity] || rarityColors.common;
 

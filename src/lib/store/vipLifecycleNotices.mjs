@@ -20,11 +20,13 @@
  * Delivery never throws: a notice must not be able to fail the webhook that
  * settles the membership.
  */
+import { VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 import { vipCancellationReceipt } from './vipCancelTerms.mjs';
 import { createHash } from 'node:crypto';
 import { isFullPriceVipCharge, isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 import { VIP_PAYMENT_FAILED_COPY } from './vipPaymentFailedCopy.mjs';
+import { KINGS_CLUB_ID } from '../welcomeBack/run.mjs';
 
 export const VIP_NOTICE_TYPES = Object.freeze({
     introConfirmation: 'vip_intro_confirmation',
@@ -37,6 +39,10 @@ export const VIP_MANAGE_PATH = '/hub/vip-membership/manage';
 export const VIP_MANAGE_URL = `https://smarter.poker${VIP_MANAGE_PATH}`;
 export const VIP_YEARLY_PITCH =
     '$200/Year Is Two Months Free Versus Monthly. After Your First Renewal You Can Switch To Yearly.';
+export const VIP_PAYMENT_FAILED_DM_TEXT =
+    `Your VIP Renewal Did Not Go Through. VIP Access Is Paused Until Your Card Is Updated. Tap Below To Update Your Card In Your VIP Command Center And Unlock This Month's 25 Promo Chips And 500 Diamonds:\n${VIP_MANAGE_URL}`;
+
+const SUPPORT_USER_ID = '7f5b582a-b07e-40c6-81cc-35fbfd74b885';
 
 const NOTICE_TIME_ZONE = 'America/Chicago';
 
@@ -179,7 +185,7 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
             receipt,
             terms,
             ...(ending ? [] : [
-                'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
+                'Each Paid Renewal Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP.',
                 'Cancel From Your VIP Command Center Anytime After The First 10 Days Of Activation. Your Access Continues Until The End Of The Period You Paid For.',
             ]),
         ],
@@ -242,11 +248,11 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
         type: VIP_NOTICE_TYPES.firstRenewalReminder,
         dedupeKey: `${VIP_NOTICE_TYPES.firstRenewalReminder}:${subscriptionId}:${Number(subscription.current_period_end)}`,
         title: 'Your VIP Renews Soon',
-        message: `${amount} On ${renewalDate}. Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`,
+        message: `${amount} On ${renewalDate}. Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`,
         headline: `Your VIP Renews Soon: ${amount} On ${renewalDate}`,
         lines: [
             `Your $1 First Month Ends Soon. Your Card Will Be Charged ${amount} On ${renewalDate}, And ${amount} Every Month After Until You Cancel.`,
-            'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
+            'Each Paid Renewal Includes 25 Promo Chips, 500 Diamonds And A Month Of VIP.',
             'Cancel Anytime Before That Date And You Will Not Be Charged. Your Access Continues Until The End Of The Period You Paid For.',
             VIP_YEARLY_PITCH,
         ],
@@ -278,11 +284,11 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
     const nextDate = formatNoticeDate(subscription?.current_period_end);
     const first = invoice.billing_reason === 'subscription_create';
     const event = first ? 'VIP Started' : 'VIP Renewed';
-    const title = award.amount === 20
-        ? `${event}: +20 Promo Chips & +500 Diamonds`
+    const title = award.amount === VIP_SIGNUP_PROMO.renewalChips
+        ? `${event}: +25 Promo Chips & +500 Diamonds`
         : `${event}: +500 Diamonds`;
-    const receipt = award.amount === 20
-        ? '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
+    const receipt = award.amount === VIP_SIGNUP_PROMO.renewalChips
+        ? '25 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
         : '500 Diamonds Posted. Promo Chips Were Not Added. Contact VIP Support For Help.';
     const nextLine = subscription.cancel_at_period_end === true || subscription.cancel_at != null
         ? 'Your Card Subscription Is Scheduled To End And Will Not Renew.'
@@ -343,12 +349,12 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
         type: VIP_NOTICE_TYPES.paymentFailed,
         dedupeKey: `${VIP_NOTICE_TYPES.paymentFailed}:${invoiceId}`,
         title: 'VIP Payment Failed',
-        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 20 Promo Chips And 500 Diamonds.`,
+        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 25 Promo Chips And 500 Diamonds.`,
         headline: `Your ${amount} VIP Renewal Did Not Go Through`,
         lines: [
             `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal. ${VIP_PAYMENT_FAILED_COPY.accessOff}`,
             retryLine,
-            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
+            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 25 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
         ],
         ctaLabel: VIP_PAYMENT_FAILED_COPY.cta,
         finePrint: FINE_PRINT,
@@ -387,15 +393,115 @@ function noticeRowId(userId, key) {
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
+export function createVipPaymentFailedPushSender(enqueuePushFn) {
+    return async ({ supabase, userId, notice }) => {
+        if (typeof enqueuePushFn !== 'function') {
+            return { ok: false, skipped: true, reason: 'push_sender_unavailable' };
+        }
+        const push = await enqueuePushFn(supabase, {
+            userId,
+            title: notice.title,
+            body: notice.message,
+            url: notice.link || VIP_MANAGE_PATH,
+            event: notice.type,
+            tag: `${VIP_NOTICE_TYPES.paymentFailed}:${userId}`,
+            data: { source: 'vip_lifecycle', type: notice.type },
+        });
+        return {
+            ok: Boolean(push?.sent || push?.outboxId),
+            sent: Boolean(push?.sent),
+            outboxId: push?.outboxId || null,
+            skipped: Boolean(push?.skipped),
+            reason: push?.reason || null,
+        };
+    };
+}
+
+async function resolveDefaultPaymentFailedPushSender() {
+    try {
+        const mod = await import('../push/push-enqueue');
+        const fn = mod?.enqueuePush || mod?.default?.enqueuePush;
+        return typeof fn === 'function' ? createVipPaymentFailedPushSender(fn) : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function sendVipPaymentFailedMessengerDm({ supabase, userId, content = VIP_PAYMENT_FAILED_DM_TEXT } = {}) {
+    if (!supabase || !userId || typeof supabase.rpc !== 'function') {
+        return { ok: false, skipped: true, reason: 'rpc_unavailable' };
+    }
+    const { data: club, error: clubError } = await supabase
+        .from('clubs')
+        .select('owner_id')
+        .eq('id', KINGS_CLUB_ID)
+        .limit(1)
+        .maybeSingle();
+    if (!clubError && club?.owner_id) {
+        const clubRes = await supabase.rpc('fn_send_club_welcome_text', {
+            p_club: KINGS_CLUB_ID,
+            p_recipient: userId,
+            p_sender: club.owner_id,
+            p_content: content,
+            p_revision: 1,
+            p_kind: VIP_NOTICE_TYPES.paymentFailed,
+        });
+        if (clubRes?.error) {
+            return { ok: false, error: clubRes.error.message };
+        }
+        if (clubRes?.data?.status === 'sent') {
+            return { ok: true, sender: 'kings_club_owner' };
+        }
+        if (clubRes?.data?.status && clubRes.data.status !== 'cancelled') {
+            return { ok: false, reason: clubRes.data.status };
+        }
+    }
+
+    const { data: blocks, error: blockError } = await supabase
+        .from('messenger_blocked')
+        .select('blocker_id')
+        .or(`and(blocker_id.eq.${userId},blocked_id.eq.${SUPPORT_USER_ID}),and(blocker_id.eq.${SUPPORT_USER_ID},blocked_id.eq.${userId})`)
+        .limit(1);
+    if (blockError) return { ok: false, error: blockError.message };
+    if (Array.isArray(blocks) && blocks.length > 0) {
+        return { ok: false, skipped: true, reason: 'blocked' };
+    }
+
+    const thread = await supabase.rpc('fn_get_or_create_conversation', {
+        p_user_id: SUPPORT_USER_ID,
+        p_other_user_id: userId,
+    });
+    if (thread?.error || !thread?.data?.conversation_id) {
+        return { ok: false, error: thread?.error?.message || 'no_conversation' };
+    }
+    const { error: msgError } = await supabase.from('social_messages').insert({
+        conversation_id: thread.data.conversation_id,
+        sender_id: SUPPORT_USER_ID,
+        content,
+        message_type: 'text',
+        media_metadata: { welcome_kind: VIP_NOTICE_TYPES.paymentFailed },
+    });
+    return msgError ? { ok: false, error: msgError.message } : { ok: true, sender: 'support' };
+}
+
 /**
- * Record the notice once and email it once. Resolves to one of:
+ * Record the notice once and email it once (plus Mobile/Web Push and Messenger DM
+ * for paymentFailed notices). Resolves to one of:
  *   'sent'            in-app row written and email accepted by the provider
  *   'recorded'        in-app row written, email not sent (reason in the row)
  *   'duplicate'       this dedupe key was already recorded; nothing done
  *   'ledger_failed'   the record could not be read or written; nothing sent
  * Never throws.
  */
-export async function deliverVipLifecycleNotice({ supabase, userId, notice, sendEmail, log = () => {} } = {}) {
+export async function deliverVipLifecycleNotice({
+    supabase,
+    userId,
+    notice,
+    sendEmail,
+    sendPush,
+    sendMessengerDm,
+    log = () => {},
+} = {}) {
     try {
         if (!supabase || !userId || !notice?.dedupeKey || typeof sendEmail !== 'function') {
             return 'ledger_failed';
@@ -415,6 +521,31 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
         }
         if (existing.length) return 'duplicate';
 
+        const isPaymentFailed = notice.type === VIP_NOTICE_TYPES.paymentFailed;
+        const pushSender =
+            isPaymentFailed && sendPush !== false
+                ? typeof sendPush === 'function'
+                    ? sendPush
+                    : typeof supabase?.rpc === 'function'
+                      ? await resolveDefaultPaymentFailedPushSender()
+                      : null
+                : null;
+        const dmSender =
+            isPaymentFailed && sendMessengerDm !== false
+                ? typeof sendMessengerDm === 'function'
+                    ? sendMessengerDm
+                    : typeof supabase?.rpc === 'function'
+                      ? sendVipPaymentFailedMessengerDm
+                      : null
+                : null;
+
+        const initialData = {
+            ...notice.data,
+            dedupe_key: rowId,
+            email: 'pending',
+            ...(pushSender ? { _push: 'inline' } : {}),
+        };
+
         const { data: inserted, error: insertError } = await supabase
             .from('notifications')
             .insert({
@@ -424,7 +555,7 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
                 title: notice.title,
                 message: notice.message,
                 link: notice.link,
-                data: { ...notice.data, dedupe_key: rowId, email: 'pending' },
+                data: initialData,
             })
             .select('id')
             .maybeSingle();
@@ -448,10 +579,61 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
             : { ok: false, error: 'no_email_on_file' };
         const emailState = result?.ok ? 'sent' : `failed:${String(result?.error || 'unknown').slice(0, 80)}`;
         if (!result?.ok) log(`[vip-notice] ${notice.type} email not sent: ${emailState}`);
+
+        const extraChannelStates = {};
+        if (pushSender) {
+            try {
+                const pushRes = await pushSender({
+                    supabase,
+                    userId,
+                    notice,
+                    dedupeKey: notice.dedupeKey,
+                    rowId,
+                });
+                extraChannelStates.push = pushRes?.sent
+                    ? 'sent'
+                    : pushRes?.ok
+                      ? 'queued'
+                      : pushRes?.skipped
+                        ? `skipped:${String(pushRes?.reason || 'skipped').slice(0, 60)}`
+                        : `failed:${String(pushRes?.error || pushRes?.reason || 'unknown').slice(0, 80)}`;
+            } catch (pushErr) {
+                extraChannelStates.push = `failed:${String(pushErr?.message || pushErr).slice(0, 80)}`;
+                log(`[vip-notice] ${notice.type} push failed: ${extraChannelStates.push}`);
+            }
+        }
+        if (dmSender) {
+            try {
+                const dmRes = await dmSender({
+                    supabase,
+                    userId,
+                    notice,
+                    content: VIP_PAYMENT_FAILED_DM_TEXT,
+                    dedupeKey: notice.dedupeKey,
+                });
+                extraChannelStates.messenger = dmRes?.ok
+                    ? 'sent'
+                    : dmRes?.skipped
+                      ? `skipped:${String(dmRes?.reason || 'skipped').slice(0, 60)}`
+                      : `failed:${String(dmRes?.error || dmRes?.reason || 'unknown').slice(0, 80)}`;
+            } catch (dmErr) {
+                extraChannelStates.messenger = `failed:${String(dmErr?.message || dmErr).slice(0, 80)}`;
+                log(`[vip-notice] ${notice.type} messenger DM failed: ${extraChannelStates.messenger}`);
+            }
+        }
+
         try {
             const { error: stateError } = await supabase
                 .from('notifications')
-                .update({ data: { ...notice.data, dedupe_key: rowId, email: emailState } })
+                .update({
+                    data: {
+                        ...notice.data,
+                        dedupe_key: rowId,
+                        email: emailState,
+                        ...(pushSender ? { _push: 'inline' } : {}),
+                        ...extraChannelStates,
+                    },
+                })
                 .eq('id', inserted.id);
             if (stateError) log(`[vip-notice] ${notice.type} email state not recorded: ${stateError.message}`);
         } catch (stateError) {

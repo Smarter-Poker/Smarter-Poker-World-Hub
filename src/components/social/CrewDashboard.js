@@ -351,7 +351,7 @@ export default function CrewDashboard({ currentUser }) {
                 Role:{' '}
                 <span
                   style={{
-                    color: crew.myRole === 'owner' ? '#FFD700' : '#06b6d4',
+                    color: crew.myRole === 'owner' ? '#86daff' : '#06b6d4',
                     fontWeight: 'bold',
                     textTransform: 'capitalize',
                   }}

@@ -116,6 +116,15 @@ export function decodeScrapedTournamentText(value) {
   return decoded;
 }
 
+/**
+ * "No Limit Hold'em 6:00PM $200 Buy In" is a listing site's template. The time and price
+ * are shown beside the name from their own columns, so the name is only the name.
+ */
+export function plainTournamentName(value) {
+  const name = decodeScrapedTournamentText(value);
+  return name.replace(/\s+\d{1,2}:\d{2}\s*[AP]M\s+\$[\d,]+\s+Buy[- ]?In$/i, '').trim() || name;
+}
+
 export function isSafeScrapedTournamentText(value) {
   return typeof value === 'string' && decodeScrapedTournamentText(value).length > 0;
 }
@@ -458,7 +467,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now(), venueDay = 
   const part = type => dateParts.find(value => value.type === type).value;
   const today = `${part('year')}-${part('month')}-${part('day')}`;
   return (rows || []).flatMap(row => {
-    const name = decodeScrapedTournamentText(row?.tournament_name);
+    const name = plainTournamentName(row?.tournament_name);
     if (!name || !['scraped_verified', 'scraped_inferred', 'manual_research'].includes(row?.data_quality)
       || row?.is_active === false || row?.is_suppressed === true
       || !isServableDailyTournamentRow(row, nowMs)
@@ -479,7 +488,7 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
     if (seen.has(key)) continue;
     seen.add(key);
     const schedule = {};
-    for (const field of ['start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
+    for (const field of ['id', 'start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
       'starting_stack', 'blind_levels', 'level_duration_minutes', 'late_registration',
       'structure_sheet_url', 'bounty_amount', 'number_of_levels', 'max_entries',
       'game_type', 'format', 'guaranteed', 'event_date']) {
@@ -518,10 +527,10 @@ export function usualWeeklyTournaments({ past = [], stated = [], today }) {
     const name = decodeScrapedTournamentText(row?.name);
     const age = (now - day(row?.updated_at)) / DAY_MS;
     if (!start || !name || row?.is_recurring !== true || !/^https?:\/\//.test(row?.source || '') || !(age >= -1 && age <= USUAL_STATED_DAYS)) continue;
-    for (const weekday of row.days_of_week || []) {
-      const dow = WEEKDAYS.indexOf(weekday);
-      if (dow < 0) continue;
-      usual.set(slot(dow, hour * 60 + minute), { dow, minutes: hour * 60 + minute, day: weekday, start_time: start, name,
+    // Stored as 0 (Sunday) to 6 (Saturday).
+    for (const dow of row.days_of_week || []) {
+      if (!WEEKDAYS[dow]) continue;
+      usual.set(slot(dow, hour * 60 + minute), { dow, minutes: hour * 60 + minute, day: WEEKDAYS[dow], start_time: start, name,
         buy_in: Number.isInteger(row.total_buyin) ? row.total_buyin : null, weeks_seen: null, checked: String(row.updated_at).slice(0, 10) });
     }
   }
@@ -529,7 +538,7 @@ export function usualWeeklyTournaments({ past = [], stated = [], today }) {
   for (const row of past) {
     const at = day(row?.event_date);
     const minutes = parseDailyTournamentStartMinutes(row?.start_time);
-    const name = decodeScrapedTournamentText(row?.tournament_name);
+    const name = plainTournamentName(row?.tournament_name);
     const flags = Array.isArray(row?.flags) ? row.flags : [];
     if (!(at < now && now - at <= USUAL_WINDOW_DAYS * DAY_MS) || minutes < 0 || !name || row.is_suppressed === true
       || !flags.includes('pa_calendar') || flags.includes('pnm_recurring_projection')) continue;
@@ -810,4 +819,10 @@ export function sanitizePublicTournamentRow(row) {
   if (feePct !== null) publicRow.fee_pct = feePct;
   if (structureSpeed !== null) publicRow.structure_speed = structureSpeed;
   return publicRow;
+}
+
+/** "1 Tournament At 1 Venue Within 50 Mi": a count cut by distance says so. */
+export function scheduleCountLine(tournaments, venues, miles = null) {
+  const some = (count, word) => `${Number(count) || 0} ${word}${Number(count) === 1 ? '' : 's'}`;
+  return `${some(tournaments, 'Tournament')} At ${some(venues, 'Venue')}${miles ? ` Within ${miles} Mi` : ''}`;
 }

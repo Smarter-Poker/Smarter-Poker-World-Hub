@@ -30,7 +30,7 @@ export const SP_COLORS = {
   // Poker accents (subtle)
   pokerOrange: '#FF6B35',
   pokerGreen: '#22C55E',
-  pokerGold: '#FFD700',
+  pokerGold: '#86daff',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -273,9 +273,9 @@ export const FeedVideoPlayer = ({ src }) => {
 const REACTIONS = [
   { type: 'like', emoji: '👍', label: 'Like', color: '#1877F2' },
   { type: 'love', emoji: '❤️', label: 'Love', color: '#E0245E' },
-  { type: 'haha', emoji: '😂', label: 'Haha', color: '#F7B928' },
-  { type: 'wow', emoji: '😮', label: 'Wow', color: '#F7B928' },
-  { type: 'sad', emoji: '😢', label: 'Sad', color: '#F7B928' },
+  { type: 'haha', emoji: '😂', label: 'Haha', color: '#0891b2' },
+  { type: 'wow', emoji: '😮', label: 'Wow', color: '#0891b2' },
+  { type: 'sad', emoji: '😢', label: 'Sad', color: '#0891b2' },
   { type: 'fire', emoji: '🔥', label: 'Fire', color: '#FF6B35' },
 ];
 
@@ -965,8 +965,8 @@ export const SPPostCard = ({
                 }
 
                 .badge-gto {
-                    background: linear-gradient(135deg, ${SP_COLORS.pokerGold}, #FEF08A);
-                    color: #92400E;
+                    background: linear-gradient(135deg, ${SP_COLORS.pokerGold}, #86daff);
+                    color: #0b3f8f;
                 }
 
                 .sp-post-time {

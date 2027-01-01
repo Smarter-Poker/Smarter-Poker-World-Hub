@@ -439,6 +439,7 @@ test('a venue calendar only serves published dates in the venue’s local window
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/dailyTournamentData.mjs': await import('../src/lib/poker-near-me/dailyTournamentData.mjs'),
     '../../../src/lib/poker-near-me/httpCache.mjs': httpCache,
   };
   const api = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
@@ -478,6 +479,7 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/alertWindow.mjs': await import('../src/lib/poker-near-me/alertWindow.mjs'),
+    '../../../src/lib/poker-near-me/tournamentValue.mjs': await import('../src/lib/poker-near-me/tournamentValue.mjs'),
     '../../../src/lib/poker-near-me/localDiscovery.mjs': await import('../src/lib/poker-near-me/localDiscovery.mjs'),
     '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   });

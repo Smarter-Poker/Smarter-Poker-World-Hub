@@ -771,7 +771,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                     {tab === 'discover' && !search && trendingPages.length > 0 && (
                         <div style={{ marginBottom: 20 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5A623" strokeWidth="2">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0866ff" strokeWidth="2">
                                     <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
                                 </svg>
                                 <h3 style={{ fontSize: 16, fontWeight: 700, color: C.text, margin: 0 }}>Trending Now</h3>
@@ -802,7 +802,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                             {/* Rank badge */}
                                             <div style={{
                                                 position: 'absolute', top: 6, left: 6, width: 22, height: 22, borderRadius: '50%',
-                                                background: idx < 3 ? '#F5A623' : 'rgba(0,0,0,0.5)', color: '#fff',
+                                                background: idx < 3 ? '#0866ff' : 'rgba(0,0,0,0.5)', color: '#fff',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                 fontSize: 11, fontWeight: 800,
                                             }}>{idx + 1}</div>

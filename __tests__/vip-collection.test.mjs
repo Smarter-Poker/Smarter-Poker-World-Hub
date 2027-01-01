@@ -27,7 +27,7 @@ test('the membership pass reflects actual offer rewards beside renewal terms', (
     const markup = html(h(VipWallStatus, { view: { state: 'visitor' }, offer }));
     assert.match(markup, /data-vip-art="pass"/);
     assert.match(markup, /500 Diamonds/);
-    assert.ok(markup.includes((kind === 'intro' ? '25' : '20') + ' Promo Chips'));
+    assert.ok(markup.includes('25 Promo Chips'));
     assert.ok(markup.includes(offer.terms));
   }
 });

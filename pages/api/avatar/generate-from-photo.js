@@ -7,6 +7,7 @@ import { generatePreview, hasPreviewSlot } from '../../../src/lib/avatars/avatar
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { validateBase64Image, stripImageExif } from '../../../src/lib/security/uploadValidation.mjs';
 import sharp from 'sharp';
+import { AVATAR_CREATION_OFF, CUSTOM_AVATAR_CREATION_OPEN } from '../../../src/content/product/passes.mjs';
 
 export const AVATAR_PROMPT_MAX = 500;
 const PHOTO_ONLY = 'A portrait from my photo';
@@ -14,6 +15,8 @@ export const config = { api: { bodyParser: { sizeLimit: '4.4mb' } }, maxDuration
 
 let client;
 export default async function handler(req, res) {
+  // Off before anything is read, charged or sent to the image model.
+  if (!CUSTOM_AVATAR_CREATION_OPEN) return res.status(503).json(AVATAR_CREATION_OFF);
   const fail = (status, error) => res.status(status).json({ success: false, error });
   try {
     if (!applyRateLimit(req, res, LIMITS.ai)) return;

@@ -765,8 +765,9 @@ function TrainingArenaSession({ router, game, pt }) {
                 <title>{pt ? `${trainingPortugueseTitle(gameId) || gameName} - Nível ${level} | Treinos Smarter.Poker` : `${gameName} - Level ${level} | Smarter.Poker GTO Training`}</title>
                 <meta name="description" content={pt ? `Pratique ${trainingPortugueseTitle(gameId) || gameName} no nível ${level} da Smarter.Poker.` : `Play ${gameName} Level ${level} in the Smarter.Poker GTO Training Arena with instant solver EV feedback and leak diagnostics.`} />
                 <link rel="canonical" href={`https://smarter.poker/hub/training/arena/${encodeURIComponent(String(gameId || ''))}`} />
-                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             </Head>
+            {/* The page draws under the iPhone status bar like every other page here. */}
+            <div aria-hidden="true" data-testid="arena-status-bar-space" style={{ height: 'env(safe-area-inset-top, 0px)', background: '#030b14' }} />
             {isPersonalAssistantOrigin && !syncedHandId && (
                 <div
                     data-pa-return-banner="true"

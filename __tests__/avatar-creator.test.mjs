@@ -7,13 +7,16 @@ const React = require('react');
 const { act, create } = require('react-test-renderer');
 const ts = require('typescript');
 
+// Creation is off for players (custom-avatar-creation-is-off.law.test.mjs). The creator stays
+// proven here with its switch on, so turning it back on is not a rebuild.
+const switchedOn = { 'passes.mjs': { CUSTOM_AVATAR_CREATION_OPEN: true } };
 function mountComponent(path, fixtures, request) {
   const js = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, allowJs: true, esModuleInterop:true },
   }).outputText;
   const out = {};
   new Function('exports','require','document','window','fetch',js)(out,
-    name => fixtures[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
+    name => fixtures[name.split('/').pop()] || switchedOn[name.split('/').pop()] || require(name), {body:{}}, {dispatchEvent(){}}, request);
   return out.default;
 }
 
@@ -101,7 +104,7 @@ test('Profile Edit opens the creator in place and can return to the gallery with
   assert.match(source,/\.profile-edit-tools\s*\{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(source,/\.profile-create-avatar\s*\{\s*grid-column:\s*1 \/ -1;/);
   assert.doesNotMatch(source,/router\.push\(['"]\/hub\/avatars/);
-  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
+  assert.match(source,/onClick=\{\(\) => setAvatarCreatorOpen\(true\)\}[^]*?Build A Custom Avatar[^]*?CUSTOM_AVATAR_CREATION_OPEN && avatarCreatorOpen && \(\s*<AvatarSelectorModal isOpen startCreating/);
   const Creator = () => null;
   const Gallery = () => null;
   const Selector = mountComponent('src/components/avatars/AvatarSelectorModal.jsx', {
@@ -249,7 +252,11 @@ test('a verified VIP receipt opens the creator over the receipt, and no other re
     assert.equal(view.root.findAllByType(Creator).length,0);
   }
   const panel = readFileSync('src/components/diamond-store/CheckoutStatusPanel.jsx','utf8');
-  assert.ok(panel.indexOf('Verify Phone</Link>') < panel.indexOf('Create Your VIP Avatar'),'delivering the benefits comes first');
+  assert.ok(
+    panel.indexOf('Verify Phone To Claim 25 Chips</Link>') > 0 &&
+      panel.indexOf('Verify Phone To Claim 25 Chips</Link>') < panel.indexOf('Create Your VIP Avatar'),
+    'delivering the benefits comes first'
+  );
   for (const [status,receipt] of [['pending',vip],['verifying',vip],['refunded',vip],['failed',vip],
     ['pending',{...vip,vipSignup:{...signup,vipThrough:null}}],['complete',{...vip,type:'diamonds',orderSource:'diamonds'}],
     ['complete',{...vip,orderSource:null}],['canceled',null]]) {

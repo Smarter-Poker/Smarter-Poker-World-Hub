@@ -3900,7 +3900,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue.length, 2);
 
     // Dispatch Touch 1 automatically during daytime hours
-    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const outreachRes = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -3917,7 +3917,7 @@ test('Phase 12: Autonomous Website Lead Scraper, Cloudflare Email Deobfuscation,
     assert.equal(memTables.growth_auto_outreach_queue[0].touch_count, 1);
 
     // Re-running immediately sends 0 duplicates (next_touch_after is +4 days)
-    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, {
+    const immediateRepeat = await lifecycle.runAutonomousLeadOutreachAndFollowups(memSb, { approval: () => true,
       referenceDate: daytimeCt,
       fetchImpl: fakeFetch,
     });
@@ -4581,7 +4581,7 @@ test('Phase 13 Master Suite (#1-#20 & Forensic #150-#155): Scanner-Proof Unsubsc
     reason: 'user_one_click_unsubscribe',
   });
   // An opt-out made seconds after sending is still an opt-out: nothing restores it.
-  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
+  await lifecycle.runAutonomousLeadOutreachAndFollowups(p13Sb, { approval: () => true, referenceDate: new Date('2026-12-30T21:00:00Z'), fetchImpl: async () => new Response('{}', { status: 500 }) }).catch(() => null);
   const optedOut = p13Tables.growth_auto_outreach_queue.find((q) => q.id === 'ffffffff-1111-4222-8333-444444444444');
   assert.equal(optedOut.outreach_status, 'unsubscribed');
   assert.equal(p13Tables.growth_suppressions.some((s) => s.normalized_value === 'info@falseunsubclub.com'), true);
@@ -5192,22 +5192,35 @@ test('Phase 15 Master Suite: Strict Commercial Prospect Classifier (.gov/tourism
   const throttledCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
       touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4%
+      outreach_status: i < 1 ? 'bounced' : 'touch1_sent', // 1/25 = 4% -> throttled
     })),
     90
   );
   assert.equal(throttledCircuit.state, 'throttled');
   assert.equal(throttledCircuit.effectiveDailyCap, 45);
 
+  const freshBounceIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const pausedCircuit = lifecycle.evaluateOutreachDeliverabilityCircuitBreaker(
     Array.from({ length: 25 }, (_, i) => ({
-      touch1_sent_at: '2026-12-30T15:00:00Z',
-      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8%
+      touch1_sent_at: freshBounceIso,
+      updated_at: freshBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent', // 2/25 = 8% >= 5% -> paused_high_bounce (reopened after 12h via outreachTrialCap)
     })),
     90
   );
   assert.equal(pausedCircuit.state, 'paused_high_bounce');
   assert.equal(pausedCircuit.effectiveDailyCap, 0);
+
+  const agedBounceIso = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+  const reopenedCap = lifecycle.outreachTrialCap(
+    Array.from({ length: 25 }, (_, i) => ({
+      touch1_sent_at: agedBounceIso,
+      updated_at: agedBounceIso,
+      outreach_status: i < 2 ? 'bounced' : 'touch1_sent',
+    })),
+    Date.now()
+  );
+  assert.equal(reopenedCap, lifecycle.OUTREACH_TRIAL_DAILY_CAP);
 
   const banditHistory = [
     ...Array.from({ length: 12 }, () => ({ subject_variant: 'a', human_click_count: 0, outreach_status: 'touch1_sent' })),

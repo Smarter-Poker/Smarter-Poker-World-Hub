@@ -144,7 +144,8 @@ async function handler(req, res) {
       .order('last_seen_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
-    return res.status(200).json({ success: true, days, generatedAt: new Date().toISOString(), gaps: data || [] });
+    const usage = await adm.rpc('pnm_usage_report', { p_days: days });
+    return res.status(200).json({ success: true, days, generatedAt: new Date().toISOString(), gaps: data || [], usage: usage.error ? null : usage.data });
   } catch (error) {
     try { reportApiError(error, req); } catch (_) { /* reporting is best effort */ }
     return res.status(500).json({ success: false, error: 'Report unavailable' });

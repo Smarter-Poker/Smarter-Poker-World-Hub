@@ -33,8 +33,17 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import Stripe from 'stripe';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import {
+    sweepExpiredVipClaimsAndIncompleteSubscriptions,
+} from '../../../src/lib/store/vipIncompleteSubscriptionRecovery.mjs';
+import { runVipRenewalWatch } from '../../../src/lib/store/vipRenewalWatch.mjs';
+import { vipRenewalReplay } from '../store/webhooks/stripe';
+
+export const config = { maxDuration: 120 };
+const WATCH_BUDGET_MS = 60_000;
 
 let _supabase = null;
 function getSupabase() {
@@ -84,9 +93,57 @@ async function handler(req, res) {
             console.warn(`[cron/vip-lapse] Lapsed ${lapsed} expired VIP profile(s).`);
         }
 
+        let sweptVipClaims = 0;
+        let renewalWatch = null;
+        if (process.env.STRIPE_SECRET_KEY) {
+            try {
+                const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+                    apiVersion: '2023-10-16',
+                    timeout: 8000,
+                    maxNetworkRetries: 1,
+                    telemetry: false,
+                });
+                const knownVipPriceIds = [
+                    process.env.STRIPE_VIP_MONTHLY_PRICE_ID,
+                    process.env.STRIPE_VIP_YEARLY_PRICE_ID,
+                ].filter(Boolean);
+                const sweepResult = await sweepExpiredVipClaimsAndIncompleteSubscriptions({
+                    stripe,
+                    supabase,
+                    limit: 20,
+                    knownVipPriceIds,
+                });
+                sweptVipClaims = Number(sweepResult?.deletedClaims || 0);
+            } catch (sweepErr) {
+                console.warn(
+                    '[cron/vip-lapse] VIP expired-claim sweep skipped:',
+                    sweepErr?.message || sweepErr
+                );
+            }
+            // Last, so it can never cost the expiry or the sweep above.
+            const watchUntil = Date.now() + WATCH_BUDGET_MS;
+            renewalWatch = await runVipRenewalWatch({
+                supabase,
+                stripe: new Stripe(process.env.STRIPE_SECRET_KEY, {
+                    apiVersion: '2023-10-16', timeout: 8000, maxNetworkRetries: 1, telemetry: false,
+                }),
+                ...vipRenewalReplay,
+                isPastDeadline: () => Date.now() >= watchUntil,
+            });
+            if (renewalWatch.recovered || renewalWatch.problems.length) {
+                console.warn('[cron/vip-lapse] renewal watch:', JSON.stringify(renewalWatch));
+            }
+            if (renewalWatch.problems.length) {
+                res.cronFailureReason = `VIP renewals need a look: ${renewalWatch.problems.join('; ')}`;
+                return res.status(500).json({ success: false, error: res.cronFailureReason, lapsed, sweptVipClaims, renewalWatch });
+            }
+        }
+
         return res.status(200).json({
             success: true,
             lapsed,
+            sweptVipClaims,
+            renewalWatch,
             timestamp: new Date().toISOString(),
         });
     } catch (err) {

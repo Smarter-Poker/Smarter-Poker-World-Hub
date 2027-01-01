@@ -43,6 +43,8 @@ export default function GameDiscovery() {
   const [usage, setUsage] = useState(null);
   const [candidate, setCandidate] = useState(null);
   const registry = useRef(null);
+  const hostSent = useRef(null);
+  const found = useRef(null);
   const [data, setData] = useState(null);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -82,6 +84,8 @@ export default function GameDiscovery() {
           setPreview({ ...result.preview, source: body.id });
           return;
         }
+        if (body.action === 'addHostSent') hostSent.current?.reset();
+        if (body.action === 'addFound') found.current?.reset();
         if (body.action === 'add') {
           registry.current?.reset();
           setCandidate(null);
@@ -289,6 +293,43 @@ export default function GameDiscovery() {
           <button>Add Source</button>
         </fieldset>
       </form>
+      <form ref={hostSent} onSubmit={(e) => {
+        e.preventDefault();
+        run({ ...Object.fromEntries(new FormData(e.currentTarget)), country: 'US', action: 'addHostSent', authorized: true }, 0);
+      }}>
+        <fieldset disabled={busy}>
+          <legend>Add A Game A Host Sent Us</legend>
+          <p>Use This When A Host Answers An Email With The Details. It Waits Below For Review. Never Type A Street Address Or A Phone Number.</p>
+          {[['name', 'Name Of The Game', 80], ['city', 'City', 60], ['state', 'State', 30], ['game', 'What They Play', 40], ['stakes', 'Buy-In Or Free', 40], ['heard', 'Who Told Us, How And When', 300]].map(([k, label, max]) => (
+            <label key={k}>{label}<input name={k} required maxLength={max} minLength={k === 'heard' ? 10 : 2} /></label>
+          ))}
+          <label>Day<select name="day" required defaultValue=""><option value="" disabled>Choose A Day</option>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => <option key={d}>{d}</option>)}</select></label>
+          <label>Start Time<input name="time" type="time" required /></label>
+          <label>How Often<select name="rate"><option value="weekly">Every Week</option><option value="biweekly">Every Other Week</option><option value="monthly">Every Month</option></select></label>
+          <label>Time Zone<select name="timezone">{[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label><input type="checkbox" required /> The Host Asked Us To List This Game</label>
+          <button>Add For Review</button>
+        </fieldset>
+      </form>
+      <form ref={found} onSubmit={(e) => {
+        e.preventDefault();
+        run({ ...Object.fromEntries(new FormData(e.currentTarget)), action: 'addFound' }, 0);
+      }}>
+        <fieldset disabled={busy}>
+          <legend>Add A Public Game You Found</legend>
+          <p>For A Bar, Lodge, League Or Public Group That Advertises Its Game. Type Only What Its Own Page Says. For A Private Host, Leave Phone And Email Empty.</p>
+          <label>Kind<select name="kind" required defaultValue=""><option value="" disabled>Choose A Kind</option>{Object.entries({ bar_league: 'Bar League', bar: 'Bar Or Restaurant', vfw: 'VFW', legion: 'American Legion', elks: 'Elks', moose: 'Moose', eagles: 'Eagles', kofc: 'Knights Of Columbus', senior: 'Senior Center', community: 'Community Center', charity: 'Charity', home_group: 'Home Game Group', other_club: 'Another Club' }).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          {[['organizer', 'Organizer', 80, true], ['venue_name', 'Venue', 60], ['city', 'City', 60, true], ['state', 'State', 30, true], ['cost', 'Cost Or Buy-In', 40], ['url', 'Page That Advertises The Game', 500, true], ['phone', 'Published Phone', 30], ['email', 'Published Email', 254], ['contact_proof', 'Page Where You Saw The Phone Or Email', 500]].map(([k, label, max, needed]) => (
+            <label key={k}>{label}<input name={k} type={['url', 'contact_proof'].includes(k) ? 'url' : 'text'} required={Boolean(needed)} maxLength={max} /></label>
+          ))}
+          <label>Day<select name="day" defaultValue=""><option value="">No Fixed Day</option>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => <option key={d}>{d}</option>)}</select></label>
+          <label>Start Time<input name="time" type="time" /></label>
+          <label>How Often<select name="rate"><option value="weekly">Every Week</option><option value="biweekly">Every Other Week</option><option value="monthly">Every Month</option></select></label>
+          <label>Week Of The Month<input name="which_week" maxLength={30} placeholder="2nd, Or 2nd And 4th" /></label>
+          <label>Time Zone<select name="timezone" defaultValue="America/Chicago">{[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <button>Add Found Game For Review</button>
+        </fieldset>
+      </form>
       {data && (
         <>
           <h3>Starter Sources</h3>
@@ -391,7 +432,7 @@ export default function GameDiscovery() {
                   ? s.enabled ? 'Check Feed' : 'The Website’s Crawl Rules No Longer Allow This Address. Resume Only After They Change.'
                   : (s.accepted ?? 0) + ' Accepted · ' + (s.rejected ?? 0) + ' Skipped'}
               </p>
-              {s.enabled ? (
+              {s.enabled && s.read_by === 'person' ? button('disable', s.id, 'Pause And Hide') : s.enabled ? (
                 <>
                   {button('preview', s.id, 'Preview')}{' '}
                   {button(
@@ -433,6 +474,12 @@ export default function GameDiscovery() {
               <p>
                 {g.pnm_game_sources?.url} · {g.status} · Expires {g.expires_at}
               </p>
+              {[g.pnm_game_contacts].flat().filter(Boolean).map((c) => (
+                <p key="contact">
+                  {[c.organizer, c.phone, c.email, c.contact_url].filter(Boolean).join(' · ')} · Read {c.checked_on}{' '}
+                  <a href={c.proof_url} rel="noopener noreferrer nofollow" target="_blank">Proof</a>
+                </p>
+              ))}
               {beside(g.id)}
               {g.status === 'review' && g.pnm_game_sources?.enabled && (
                 <form

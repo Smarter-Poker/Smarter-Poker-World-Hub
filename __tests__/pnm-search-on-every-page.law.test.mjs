@@ -30,3 +30,19 @@ test('review scores are one request, and the server answers it without an id lis
   assert.match(api, /if \(stats_only === 'true' && \(venue_ids \|\| !venue_id\)\)/);
   assert.match(api, /if \(ids\) ratingQuery = ratingQuery\.in\('venue_id', ids\)/);
 });
+
+test('a refreshed copy of the same room does not download its schedules again', () => {
+  const page = read('pages/hub/venues/[id].js');
+  assert.match(page, /var scheduleOwner = venue\?\.venue_type === 'home_game' \? venue : Boolean\(venue\);/);
+  assert.match(page, /fetchGameSchedule\(\);\n  \}, \[id, scheduleOwner\]\);/);
+  assert.match(page, /fetchTournamentSchedule\(\);\n  \}, \[id, scheduleOwner\]\);/);
+  assert.match(page, /\}, \[nearbyKey, id\]\);/);
+  assert.doesNotMatch(page, /\}, \[venue, id, locationConflict\]\);/);
+});
+
+test('a tournament card draws its buttons and its links in one typeface', () => {
+  // A browser gives <button> its own font; Report Outdated and + Plan did not match.
+  const card = /\n\s*\.card-link \{([^}]*)\}/.exec(read('pages/hub/daily-tournaments.js'))[1];
+  assert.match(card, /font-family: inherit;/);
+  assert.match(card, /font-size: [\d.]+(?:px|rem);/);
+});

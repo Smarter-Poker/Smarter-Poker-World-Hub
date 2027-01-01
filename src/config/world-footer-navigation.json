@@ -162,7 +162,7 @@
       "id": "toke-tracker",
       "label": "Toke Tracker",
       "theme": "dark",
-      "accent": "#ffb020",
+      "accent": "#86daff",
       "artwork": { "src": "/images/footers/world-hub/footer-toke-tracker-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-toke-tracker-v2-640.47e52d1507.webp 640w, /images/footers/world-hub/footer-toke-tracker-v2-960.2c968e238e.webp 960w, /images/footers/world-hub/footer-toke-tracker-v2-1280.0353a7f574.webp 1280w, /images/footers/world-hub/footer-toke-tracker-v2-1672.d14993383c.webp 1672w", "sizes": "102.7vw" }], "generatedSources": true, "width": 1672, "height": 941, "sha256": "26731bc365c2b3fa71deb8bb146cc3c5953c6069da5078d69b4cf58fdbee5a43", "cropToContentBounds": true, "contentBounds": { "x": 21, "y": 350, "width": 1628, "height": 225 } },
       "routePrefixes": ["/hub/toke-tracker"],
       "items": [
@@ -210,7 +210,7 @@
       "id": "marketplace",
       "label": "Marketplace",
       "theme": "dark",
-      "accent": "#ffd84a",
+      "accent": "#86daff",
       "artwork": { "src": "/images/footers/world-hub/footer-marketplace-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-marketplace-v2-640.d2938ed985.webp 640w, /images/footers/world-hub/footer-marketplace-v2-960.a6a2d3d921.webp 960w, /images/footers/world-hub/footer-marketplace-v2-1280.c060f1d110.webp 1280w, /images/footers/world-hub/footer-marketplace-v2-2172.e294b31dc5.webp 2172w", "sizes": "102.1vw" }], "generatedSources": true, "width": 2172, "height": 724, "sha256": "8f15fce8d5e1985fbed59801421eb723156331119c8910bf45fb06e7d49e5ef9", "cropToContentBounds": true, "contentBounds": { "x": 22, "y": 191, "width": 2128, "height": 340 } },
       "routePrefixes": ["/hub/marketplace", "/hub/diamond-store", "/hub/merch-store", "/hub/club-shop", "/hub/vip-membership", "/hub/smarter-rewards"],
       "items": [

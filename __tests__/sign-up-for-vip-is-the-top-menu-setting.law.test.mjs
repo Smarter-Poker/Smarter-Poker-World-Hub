@@ -173,7 +173,7 @@ test('the words, exactly, with every price read from the offer terms', () => {
     }
   }
   assert.equal(words({ state: 'comeback' }).pill, null, 'no words exist for a $10 first month');
-  assert.equal(words({ state: 'regular' }).line, '20 Promo Chips And 500 Diamonds Every Month');
+  assert.equal(words({ state: 'regular' }).line, '25 Promo Chips And 500 Diamonds Every Month');
   assert.equal(words({ state: 'regular' }).pill, '$20/Month');
   assert.deepEqual(words({ state: 'update_card' }), {
     label: 'Update Your Card',

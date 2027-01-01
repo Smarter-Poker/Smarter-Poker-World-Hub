@@ -14,8 +14,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const GOLD = '#FFD700';
-const GOLD_DARK = '#B8860B';
+const GOLD = '#86daff';
+const GOLD_DARK = '#5fa8d3';
 const POLL_INTERVAL_MS = 30000; // Refresh from API every 30s
 
 export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = null, supabase = null }) {
@@ -146,7 +146,7 @@ export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = nul
           background: 'linear-gradient(135deg, rgba(26,10,0,0.85) 0%, rgba(61,24,0,0.85) 100%)',
           border: `1px solid ${GOLD_DARK}`,
           borderRadius: 20,
-          boxShadow: '0 2px 8px rgba(255,215,0,0.15)',
+          boxShadow: '0 2px 8px rgba(134,218,255,0.15)',
           cursor: 'default',
           userSelect: 'none',
         }}
@@ -162,7 +162,7 @@ export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = nul
               fontWeight: 800,
               color: GOLD,
               fontVariantNumeric: 'tabular-nums',
-              textShadow: '0 0 6px rgba(255,215,0,0.4)',
+              textShadow: '0 0 6px rgba(134,218,255,0.4)',
               lineHeight: 1,
             }}
           >
@@ -186,7 +186,7 @@ export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = nul
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'radial-gradient(ellipse at center, rgba(255,215,0,0.15) 0%, rgba(0,0,0,0.8) 70%)',
+              background: 'radial-gradient(ellipse at center, rgba(134,218,255,0.15) 0%, rgba(0,0,0,0.8) 70%)',
               pointerEvents: 'none',
             }}
           >
@@ -199,11 +199,11 @@ export default function BBJTicker({ clubId, variant = 'table', bbjWonEvent = nul
                 borderRadius: 16,
                 padding: '24px 40px',
                 textAlign: 'center',
-                boxShadow: `0 0 40px rgba(255,215,0,0.3), 0 0 80px rgba(255,215,0,0.1)`,
+                boxShadow: `0 0 40px rgba(134,218,255,0.3), 0 0 80px rgba(134,218,255,0.1)`,
               }}
             >
               <div style={{ fontSize: 40, marginBottom: 8 }}></div>
-              <div style={{ fontSize: 22, fontWeight: 900, color: GOLD, textShadow: '0 0 12px rgba(255,215,0,0.5)' }}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: GOLD, textShadow: '0 0 12px rgba(134,218,255,0.5)' }}>
                 BAD BEAT JACKPOT!
               </div>
               <div style={{ fontSize: 32, fontWeight: 900, color: '#fff', margin: '8px 0' }}>

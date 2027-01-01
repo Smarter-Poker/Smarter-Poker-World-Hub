@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import CommanderDemoCallout from '../../src/components/commander/CommanderDemoCallout';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import CommanderEmbedBuilder from '../../src/components/commander/CommanderEmbedBuilder';
@@ -196,6 +197,8 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
           {' / '}
           <span>{page.title}</span>
         </nav>
+
+        <CommanderDemoCallout />
 
         <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 26, marginBottom: 24 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
@@ -404,7 +407,10 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
               badgeLabel="Club Commander B2B"
               badgeValue="Smarter.Poker Cardroom Suite"
               summary={page.summary || page.description}
-              publishedYear="2026"
+              publishedYear={new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                year: 'numeric',
+              }).format(new Date())}
               slug={`club-commander-${page.slug}`}
             />
           </div>

@@ -18,6 +18,7 @@ import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOf
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import CommanderEmbedBuilder, { buildLiveFloorScriptSnippet } from '../../src/components/commander/CommanderEmbedBuilder';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -647,6 +648,8 @@ function escapeEmbedHtmlAttr(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
+
+export { buildLiveFloorScriptSnippet };
 
 export function buildAttributedEmbedSnippet({
   widgetSlug,
@@ -1776,6 +1779,8 @@ function WebmasterEmbedPortal() {
             </Link>
           </div>
         </section>
+
+        <CommanderEmbedBuilder />
 
         <section
           aria-labelledby="growth-organizer-widgets-heading"

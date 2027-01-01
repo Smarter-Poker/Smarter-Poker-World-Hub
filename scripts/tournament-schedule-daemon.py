@@ -222,30 +222,36 @@ def log(msg: str):
     except Exception:
         pass
 
-ALERT_TOPIC = os.environ.get("SCRAPER_ALERT_TOPIC", "smarter-poker-scrapers")
+ALERT_SOURCE = "tournament-schedule-daemon"
 _ALERT_STREAK = 0
 
-def alert_push(msg: str):
-    """Fire-and-forget push alert (same ntfy channel scraper-runner.sh uses).
+def record_cycle_failure(msg: str, batch_id: str):
+    """Save a failed cycle in the operational alert store, where the fleet reads it.
 
     In daemon mode the process never exits, so a failing cycle produced no
     non-zero exit for launchd to notice: the 2026-06/07 outage wrote 0 rows every
-    night for ~8 weeks while looking healthy. Cycle-level failures now page here.
+    night for ~8 weeks while looking healthy. Until 2027-01-01 this posted to a
+    public ntfy topic instead, and 24 partial cycles in 45 days reached nobody.
     Never raises -- alerting must not be able to kill a scrape.
     """
     try:
-        req = urllib.request.Request(
-            f"https://ntfy.sh/{ALERT_TOPIC}",
-            data=str(msg).encode()[:1000],
-            headers={"Title": "Smarter.Poker tournament daemon",
-                     "Priority": "high", "Tags": "warning,rotating_light"},
-            method="POST")
-        with urllib.request.urlopen(req, timeout=5) as response:
-            response.read()
-        return True
+        from operational_alerts import record_alert
+        return record_alert("tournament-schedule-daemon", str(msg)[:1000],
+                            batch_id, SUPABASE_URL, SUPABASE_KEY)
     except Exception as exc:
-        log(f"  [ALERT ERR] ntfy delivery failed: {str(exc)[:120]}")
-        return False
+        log(f"  [ALERT ERR] failed cycle was not recorded: {str(exc)[:120]}")
+        return None
+
+
+def resolve_cycle_failures(msg: str, batch_id: str):
+    """A clean full cycle ends the failures before it. Never raises."""
+    try:
+        from operational_alerts import resolve_scraper_alerts
+        return resolve_scraper_alerts(ALERT_SOURCE, batch_id, str(msg)[:1000],
+                                      SUPABASE_URL, SUPABASE_KEY)
+    except Exception as exc:
+        log(f"  [ALERT ERR] recovery was not recorded: {str(exc)[:120]}")
+        return None
 
 
 def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
@@ -1429,25 +1435,8 @@ def sb_upsert(table: str, records: list) -> int:
 
 def sb_patch_venue(vid: int, patch: dict) -> bool:
     """PATCH poker_venues. Returns True only when the write was accepted."""
-    global WRITE_FAILURES
-    try:
-        req = urllib.request.Request(
-            f"{SUPABASE_URL}/rest/v1/poker_venues?id=eq.{vid}",
-            data=json.dumps(patch).encode(), method="PATCH", headers=SB_HDRS
-        )
-        with urllib.request.urlopen(req, timeout=20) as r:
-            if r.status in (200, 201, 204): return True
-            WRITE_FAILURES += 1
-            log(f"  [VENUE PATCH ERR] venue {vid} HTTP {r.status}")
-            return False
-    except urllib.error.HTTPError as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid} HTTP {e.code}: {e.read().decode('utf-8','ignore')[:200]}")
-        return False
-    except Exception as e:
-        WRITE_FAILURES += 1
-        log(f"  [VENUE PATCH ERR] venue {vid}: {str(e)[:120]}")
-        return False
+    return sb_patch_rows("poker_venues", f"?id=eq.{vid}", patch)
+
 
 def sb_patch_rows(table: str, filter_params: str, patch: dict) -> bool:
     """PATCH arbitrary rows, retrying transient database/transport failures.
@@ -1900,16 +1889,24 @@ def generic_event_date_is_current_or_future(event_date: str, tz_name: str | None
     return parsed >= local_today(tz_name)
 
 
-def pdf_source_has_historical_archive_year(source_url: str) -> bool:
-    """Identify an explicit past-year directory in a PDF source path."""
+WRITTEN_YEAR_RE = re.compile(r"\b20\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2}\b")
+
+
+def pdf_source_has_historical_archive_year(source_url: str, today=None) -> bool:
+    """Identify an upload directory of an earlier year, such as /2019/01/.
+
+    A file uploaded within the last 120 days is not an archive: on January 1 a
+    December upload is the new year's schedule, not last year's.
+    """
     try:
         path = urllib.parse.urlsplit(str(source_url or "")).path
     except ValueError:
         return False
-    current_year = datetime.now(timezone.utc).year
+    today = today or datetime.now(timezone.utc).date()
+    recent = today - timedelta(days=120)
     return any(
-        int(year) < current_year
-        for year in re.findall(r"/(20\d{2})(?=/|$)", path)
+        int(year) < today.year and (int(year), int(month or 12)) < (recent.year, recent.month)
+        for year, month in re.findall(r"/(20\d{2})(?:/(0[1-9]|1[0-2]))?(?=/|$)", path)
     )
 
 
@@ -1957,13 +1954,14 @@ def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, sr
             # event into a Daily schedule. Recurrence must be source evidence.
             return
         if (
-            not ed
+            not (ed and WRITTEN_YEAR_RE.search(txt))
             and str(src_type or "").lower().startswith("pdf")
             and pdf_source_has_historical_archive_year(source_url)
         ):
-            # An old upload directory cannot authorize a current recurrence.
-            # A current/future exact date in the PDF remains authoritative even
-            # when a venue replaces a file at a stable historical URL.
+            # An old upload directory cannot authorize a current recurrence, nor
+            # lend this year to a date that does not state one: on 2027-01-01 a
+            # 2019 flyer's "Feb 21" became an event of February 2027. A date with
+            # its own year stays authoritative even at a stable historical URL.
             return
         stack = None
         sm = re.search(r"(?:stack|chips)[:\s]*([0-9,]+)",txt,re.I)
@@ -3417,6 +3415,44 @@ def persist_verified_room_hours(results: list, batch_id: str):
         except Exception as exc:
             WRITE_FAILURES += 1
             log(f"  [ROOM HOURS ERR] venue {vid}: {type(exc).__name__}")
+
+
+def persist_room_slugs(results: list) -> int:
+    """Correct a saved PokerAtlas name that is not the name of the room's own page.
+
+    Ten rooms kept a name guessed from their title. Hours and closures are only
+    saved when the two agree, so Momo's stayed listed as open while its page,
+    read every night, said Temporarily Closed (2026-12-31). The page has already
+    passed the room identity check here.
+    """
+    global WRITE_FAILURES
+    saved = 0
+    for result in results:
+        vid, pair = result.get("vid"), result.get("room_slug")
+        if not pair or not isinstance(vid, int) or vid <= 0:
+            continue
+        old, slug = pair
+        guard = "is.null" if old is None else "eq." + urllib.parse.quote(str(old), safe="")
+        record = {"venue_id": vid, "confidence": 1,
+                  "reason": "pokeratlas_slug corrected to the room's own PokerAtlas page, which passed the room identity check.",
+                  "source_url": f"https://www.pokeratlas.com/poker-room/{slug}",
+                  "before_record": {"pokeratlas_slug": old}, "after_record": {"pokeratlas_slug": slug}}
+        try:
+            # The name first: a refused or lost correction leaves no history row.
+            for method, path, body in (
+                    ("PATCH", f"poker_venues?select=id&id=eq.{vid}&pokeratlas_slug={guard}", {"pokeratlas_slug": slug}),
+                    ("POST", "venue_directory_enrichment_log?select=venue_id", record)):
+                with urllib.request.urlopen(urllib.request.Request(
+                        f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
+                        headers={**SB_HDRS, "Prefer": "return=representation"}), timeout=20) as response:
+                    if not json.loads(response.read() or b"[]"):
+                        raise ValueError("no row confirmed")
+            saved += 1
+            log(f"  [ROOM NAME] venue {vid}: {old} -> {slug}")
+        except Exception as exc:
+            WRITE_FAILURES += 1
+            log(f"  [ROOM NAME ERR] venue {vid}: {type(exc).__name__}")
+    return saved
 
 
 def pokeratlas_room_slug(url: str) -> str:
@@ -5417,6 +5453,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 continue
             room_hours = {}
             slug = pokeratlas_room_slug(final_url)
+            if configured and slug != "unknown" and slug != venue.get("pokeratlas_slug"):
+                result["room_slug"] = (venue.get("pokeratlas_slug"), slug)
             if (configured and slug == venue.get("pokeratlas_slug")
                     and venue.get("venue_type") in ("casino", "poker_club", "poker_room", "charity")
                     and (pokeratlas_marks_room_closed(html) or missing_room_hours(venue) or (venue.get("hours")
@@ -5841,6 +5879,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
     persist_verified_room_hours(chunk_results, batch_id)
+    persist_room_slugs(chunk_results)
     persist_room_checks(chunk_results, batch_id)
     persist_schedule_windows(chunk_results, batch_id)
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
@@ -6734,31 +6773,37 @@ def run_enrichment_pass(dry_run: bool = False, budget_s: float = PA_DETAIL_BUDGE
 
 
 def run_website_check(today: date | None = None) -> dict:
-    """Read today's seventh of the saved room websites and unlink a proven hazard."""
+    """Read today's seventh of the saved room websites; unlink a hazard, follow a move."""
     rows = _sb_get_all_checked("poker_venues",
-        "?select=id,name,website&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
-        "&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
+        "?select=id,name,website,state,phone,address&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
+        "&commander_enabled=not.is.true&retired_at=is.null&is_claimed=eq.false&is_sandbox=eq.false&website=not.is.null&order=id.asc")
     if rows is None:
         return {}
 
-    def remove(row, found) -> bool:
-        # The history row goes first: no link disappears without a record.
+    def save(row, record) -> bool:
+        global WRITE_FAILURES
+        # The history row goes first: no link changes without a record.
         try:
             for method, path, body in (
-                    ("POST", "venue_directory_enrichment_log", pnm_website_check.removal(row, found)),
+                    ("POST", "venue_directory_enrichment_log", record),
                     ("PATCH", f"poker_venues?id=eq.{int(row['id'])}&website=eq."
-                              + urllib.parse.quote(row["website"], safe=""), {"website": None})):
+                              + urllib.parse.quote(row["website"], safe=""), {"website": record["after_record"]["website"]})):
                 with urllib.request.urlopen(urllib.request.Request(
                         f"{SUPABASE_URL}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
                         headers={**SB_HDRS, "Prefer": "return=minimal"}), timeout=20):
                     pass
             return True
         except Exception as exc:
+            WRITE_FAILURES += 1
             log(f"  [WEBSITE ERR] {row.get('id')}: {type(exc).__name__}")
             return False
 
-    counts = pnm_website_check.check(rows, today or local_today(), remove, log)
-    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, links removed {counts['removed']}")
+    def names_room(row, page) -> bool:
+        return bravo_room_page_identity(page, row["name"], row.get("state") or "")[0]
+
+    counts = pnm_website_check.check(rows, today or local_today(), save, names_room, log)
+    log(f"WEBSITE CHECK COMPLETE - due {counts['due']}, read {counts['read']}, "
+        f"links removed {counts['removed']}, moved sites followed {counts['moved']}")
     return counts
 
 
@@ -7386,20 +7431,26 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         # hid. Page on every failed cycle and shout louder as the streak grows.
         if cycle_failed and not args.dry_run:
             _ALERT_STREAK += 1
-            alert_sent = alert_push(
+            receipt = record_cycle_failure(
                 f"Tournament daemon cycle {cycle} FAILED ({cycle_status}) — "
                 f"{cycle_venues} venues, {cycle_records} rows upserted, "
                 f"{WRITE_FAILURES} write failures, "
                 f"{own_total} faults of ours, "
                 f"{cycle_venues_failed} venues with a failed read. "
                 f"Reason: {str(outcome.get('status_reason') or '')[:300]}. "
-                f"Consecutive failed cycles: {_ALERT_STREAK}.")
-            if alert_sent:
-                log(f"  [ALERT] failed cycle delivered to ntfy/{ALERT_TOPIC} (streak {_ALERT_STREAK})")
+                f"Consecutive failed cycles: {_ALERT_STREAK}.", batch_id)
+            if receipt:
+                log(f"  [ALERT] failed cycle recorded as alert {receipt} (streak {_ALERT_STREAK})")
         elif not args.dry_run:
             if _ALERT_STREAK:
                 log(f"  [ALERT] recovered after {_ALERT_STREAK} failed cycle(s)")
             _ALERT_STREAK = 0
+            # Asked on every clean full pass, not only after a streak: a restart
+            # forgets the streak. A pass over chosen venues proves nothing here.
+            if not (args.batch or args.missing or args.venue_ids):
+                resolve_cycle_failures(
+                    f"Tournament daemon cycle {cycle} clean: {cycle_venues} venues, "
+                    f"{cycle_records} rows upserted.", batch_id)
 
         if args.batch:
             log("Batch mode — exiting."); sys.exit(1 if cycle_failed else 0)

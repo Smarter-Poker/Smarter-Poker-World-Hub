@@ -60,7 +60,9 @@ import LocationEnableModal from '../../src/components/ui/LocationEnableModal';
 
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap'), { ssr: false });
 import { MapErrorBoundary } from '../../src/components/poker-near-me/VenueMap';
+import NearestRooms from '../../src/components/poker-near-me/NearestRooms';
 import HostHomeGameButton from '../../src/components/poker-near-me/HostHomeGameButton';
+import { HOME_GAME_CREATE } from '../../src/lib/home-games/signupIntent.mjs';
 import {
     PokerNearMeConsoleIcon,
     PokerNearMePanelShell,
@@ -820,13 +822,13 @@ export default function HomeGamesPage() {
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
                     <nav className="hgd-quick" aria-label="Home Game Shortcuts">
-                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
-                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
-                        <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
+                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/icons-v3/location.webp"/>Near Me</Link>
+                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/icons-v3/globe.webp"/>By State</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : HOME_GAME_CREATE + '?from=poker_near_me'}><img alt="" src={userId ? '/images/smarterdesign/icons-v3/calendar.webp' : '/images/smarterdesign/icons-v3/home.webp'}/>{userId ? 'My Nights' : 'Host A Game'}</Link>
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : shownVenues.length + (shownVenues.length === 1 ? ' Home Game Group' : ' Home Game Groups')} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -1001,7 +1003,7 @@ export default function HomeGamesPage() {
                                 onClear={clearMatches}
                                 onSave={userId ? showSearchAlerts : null}
                             />
-                            <ImportedHomeGames defaultState={filters.selectedState} />
+                            <ImportedHomeGames defaultState={filters.selectedState} startOpen />
                             <HomeGameMatchmakerCard
                                 defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
                                 defaultGameType={filters.gameType}
@@ -1128,6 +1130,8 @@ export default function HomeGamesPage() {
                                             <PokerNearMeConsoleIcon name="home" />
                                             <h2>{night.loading?'Checking Game Matches':night.failed?'Some Matches Are Unavailable':'No Home Games Found'}</h2>
                                             <p>{hasFilters?'Try Fewer Filters In The Same Area.':'Try Another Area Or Browse Nearby Venues.'}</p>
+                                            <HostHomeGameButton />
+                                            <NearestRooms origin={userLocation} />
                                             {hasFilters && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={clearMatches}>
                                                 <span>Clear Search And Filters</span>
                                             </button>}
@@ -1138,9 +1142,8 @@ export default function HomeGamesPage() {
                                                 <span>Saved Searches And Alerts</span>
                                             </button>}
                                             <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me/lobby">
-                                                <span>Browse Poker Near Me</span>
+                                                <span>All Of Poker Near Me</span>
                                             </Link>
-                                            <HostHomeGameButton />
                                             {!night.loading && !night.failed && <LookingForGame area={filters.tripCity ? '' : gpsLocationLabel || ''} city={filters.tripCity || ''} state={filters.selectedState} />}
                                         </PokerNearMePanelShell>
                                     ) : (

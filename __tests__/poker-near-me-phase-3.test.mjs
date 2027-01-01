@@ -51,7 +51,7 @@ test('primary discovery surfaces are an anchor row over labelled stacked section
 test('the shared family rail wraps and still names every destination', () => {
   const nav = read('src/components/poker-near-me/PokerNearMeFamilyNav.jsx');
   const world = read('src/styles/worlds/poker-near-me.css');
-  assert.match(world, /\.pnm-family-nav__rail \{[^}]*flex-wrap: wrap;/s);
+  assert.doesNotMatch(world, /pnm-family-nav__rail/, 'styles for the retired rail stay deleted');
   assert.doesNotMatch(nav, /scrollTo\(|scrollLeft|railRef|activeRef/);
   assert.match(nav, /aria-current=\{active \? 'page' : undefined\}/);
   assert.match(nav, /poker-near-me\/events-calendar/);

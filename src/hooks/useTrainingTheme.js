@@ -33,14 +33,14 @@ export const SMARTERPOKER_DARK = {
     // Status colors
     success: '#31a24c',    // SmarterPoker green
     successGlow: 'rgba(49, 162, 76, 0.4)',
-    warning: '#f7b928',    // SmarterPoker warning
-    warningGlow: 'rgba(247, 185, 40, 0.4)',
+    warning: '#86daff',    // SmarterPoker warning
+    warningGlow: 'rgba(134, 218, 255, 0.4)',
     danger: '#f02849',     // SmarterPoker red
     dangerGlow: 'rgba(240, 40, 73, 0.4)',
 
     // Premium accents
-    gold: '#f7b928',
-    goldGlow: 'rgba(247, 185, 40, 0.4)',
+    gold: '#86daff',
+    goldGlow: 'rgba(134, 218, 255, 0.4)',
 
     // Text colors
     textPrimary: '#e4e6eb',
@@ -54,8 +54,8 @@ export const SMARTERPOKER_DARK = {
 
 export const ACTION_COLORS = {
     call: { bg: '#22c55e', text: '#fff', label: 'Call' },       // Green
-    raise: { bg: '#eab308', text: '#000', label: 'Raise' },     // Yellow
-    bet: { bg: '#eab308', text: '#000', label: 'Bet' },         // Yellow
+    raise: { bg: '#86daff', text: '#000', label: 'Raise' }, 
+    bet: { bg: '#86daff', text: '#000', label: 'Bet' },     
     allIn: { bg: '#a855f7', text: '#fff', label: 'All In' },    // Purple
     all_in: { bg: '#a855f7', text: '#fff', label: 'All In' },   // Purple
     check: { bg: '#3b82f6', text: '#fff', label: 'Check' },     // Blue

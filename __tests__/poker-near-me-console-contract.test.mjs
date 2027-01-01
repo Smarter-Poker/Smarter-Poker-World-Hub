@@ -47,12 +47,6 @@ test('painted console masters retain exact native geometry and immutable hashes'
   assert.deepEqual([plates.width, plates.height], [1000, 277]);
 });
 
-// The runtime icon folder; PNM_ICON_DIR points the pictogram test at another
-// copy (for example the pre-2026-09-21 fixed-cell crops, which must fail it).
-const ICON_DIR = process.env.PNM_ICON_DIR
-  ? resolve(process.env.PNM_ICON_DIR)
-  : fileURLToPath(new URL('public/images/pnm-console/painted-controls-v1/', root));
-
 // A minimal PNG decoder: 8-bit, non-interlaced, gray+alpha (4) or RGBA (6),
 // scanline filters 0-4. It returns the alpha plane and Rec. 601 luma.
 function decodePng(data) {
@@ -155,70 +149,14 @@ function componentSizes(mask, width, height) {
   return sizes;
 }
 
-test('every reusable pictogram is a substantial transparent painted object', () => {
-  const icons = [
-    'search', 'location', 'fullscreen', 'back', 'close', 'saved',
-    'share', 'phone', 'globe', 'directions', 'calendar', 'home',
-    'menu', 'edit', 'event-ticket', 'live-games', 'roadtrip', 'trophy',
-    'alert', 'filter', 'community', 'info', 'review', 'more',
-  ];
-  const PAINTED = 32; // alpha above this is part of a painted object
-  const SOLID = 200; // alpha above this is the holder's solid body
-  const failures = [];
-  for (const icon of icons) {
-    const file = join(ICON_DIR, `icon-${icon}.png`);
-    if (!existsSync(file)) {
-      failures.push(`${icon}: holder is missing`);
-      continue;
-    }
-    let png;
-    try {
-      png = decodePng(readFileSync(file));
-    } catch (error) {
-      failures.push(`${icon}: ${error.message}`);
-      continue;
-    }
-    const { width, height, alpha, luma } = png;
-    if (width < 280 || height < 280) failures.push(`${icon}: ${width}x${height} holder is too small`);
-
-    const edges = { top: 0, bottom: 0, left: 0, right: 0 };
-    for (let x = 0; x < width; x += 1) {
-      if (alpha[x]) edges.top += 1;
-      if (alpha[(height - 1) * width + x]) edges.bottom += 1;
-    }
-    for (let y = 0; y < height; y += 1) {
-      if (alpha[y * width]) edges.left += 1;
-      if (alpha[y * width + width - 1]) edges.right += 1;
-    }
-    const clipped = Object.entries(edges).filter(([, count]) => count > 0);
-    if (clipped.length) {
-      const sides = clipped.map(([side, count]) => `${side} ${count}px`).join(', ');
-      failures.push(`${icon}: non-transparent pixels on the outer edge (${sides}): the holder is clipped`);
-    }
-
-    const painted = alpha.map((value) => (value > PAINTED ? 1 : 0));
-    const objects = componentSizes(painted, width, height).filter((size) => size > 30);
-    if (objects.length !== 1) {
-      failures.push(`${icon}: ${objects.length} painted objects (${objects.join(', ')} px); expected one holder and no neighbour fragments`);
-    }
-    const coverage = painted.reduce((sum, value) => sum + value, 0) / (width * height);
-    if (!(coverage >= 0.45 && coverage <= 0.95)) {
-      failures.push(`${icon}: painted coverage ${coverage.toFixed(3)} is outside 0.45-0.95`);
-    }
-
-    let count = 0;
-    let sum = 0;
-    let sumSquares = 0;
-    for (let index = 0; index < alpha.length; index += 1) {
-      if (alpha[index] <= SOLID) continue;
-      count += 1;
-      sum += luma[index];
-      sumSquares += luma[index] * luma[index];
-    }
-    const deviation = count ? Math.sqrt(Math.max(0, sumSquares / count - (sum / count) ** 2)) : 0;
-    if (deviation < 40) failures.push(`${icon}: luminance deviation ${deviation.toFixed(1)} < 40, painted detail lost`);
+test('every control icon exists in the frameless #SmarterDesign set', () => {
+  const css = read('src/styles/worlds/poker-near-me-console.css');
+  const icons = [...css.matchAll(/\.pnc-icon--([a-z-]+) \{ background-image: url\('\/images\/smarterdesign\/icons-v3\/([a-z-]+)\.webp'\); \}/g)];
+  assert.equal(icons.length, 24);
+  for (const [, name, file] of icons) {
+    assert.equal(name, file);
+    assert.ok(existsSync(fileURLToPath(new URL(`public/images/smarterdesign/icons-v3/${file}.webp`, root))), file);
   }
-  assert.deepEqual(failures, [], `pictograms read from ${ICON_DIR}`);
 });
 
 test('painted button plates follow their chamfer instead of an opaque rectangle', () => {
@@ -275,7 +213,7 @@ test('console components keep master slices separate and live values in DOM zone
   assert.doesNotMatch(css, /aspect-ratio:\s*1000 \/ (?:348|72|277)/, 'no slice keeps the painted master geometry');
   assert.match(css, /\.pnc\[data-pnm-console='painted-chassis-v1'\] \{[^}]*chrome-readout\.webp/);
   // Artwork stays: every pictogram is still a painted icon holder.
-  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/pnm-console\/painted-controls-v1\/icon-search\.png'\); \}/);
+  assert.match(css, /\.pnc-icon--search \{ background-image: url\('\/images\/smarterdesign\/icons-v3\/search\.webp'\); \}/);
 });
 
 test('final Poker Near Me console layers load after legacy visual compatibility layers', () => {
@@ -302,14 +240,10 @@ test('final Poker Near Me console layers load after legacy visual compatibility 
 test('Poker Near Me hamburger drawer uses complete painted controls without generic vector chrome', () => {
   const menu = read('src/components/ui/HamburgerMenu.jsx');
   const css = read('src/styles/worlds/poker-near-me-console-menu.css');
-  const source = pngInfo('public/images/pnm-console/painted-controls-v1/source/icon-sheet-command.png');
-
-  assert.deepEqual([source.width, source.height], [1448, 1086]);
-  assert.equal(source.sha256, '3b7f2e34a8f018188a9c4fa3c7c12933c65309b829c7b43bb20a9b53644be59e');
   assert.match(menu, /data-pnm-console=.*painted-command-drawer-v1/);
   assert.match(menu, /sp-command-item-icon--\$\{pokerNearMeCommandIcon/);
   assert.doesNotMatch(menu, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
-  for (const asset of ['icon-menu.png', 'icon-edit.png', 'icon-close.png', 'chrome-row.webp', 'chrome-active-v2.webp']) {
+  for (const asset of ['icons-v3/menu.webp', 'icons-v3/edit.webp', 'icons-v3/close.webp', 'chrome-row.webp', 'chrome-active-v2.webp']) {
     assert.match(css, new RegExp(asset.replace('.', '\\.')));
   }
   assert.match(css, /min-height:\s*44px/);
@@ -350,7 +284,6 @@ test('lobby, daily listings, discovery tools and location indexes use painted co
 test('console artwork provenance and no-baked-data policy ship with the assets', () => {
   for (const path of [
     'public/images/pnm-console/painted-chassis-v1/source/README.md',
-    'public/images/pnm-console/painted-controls-v1/source/README.md',
     'public/images/pnm-console/painted-panels-v1/README.md',
   ]) {
     const provenance = read(path);

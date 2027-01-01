@@ -228,7 +228,7 @@ export default async function handler(req, res) {
     (req.method === 'POST' && !acceptHeader.includes('text/html'));
 
   try {
-    const rawToken = extractFormField(req, 't');
+    const rawToken = extractFormField(req, 't') || extractFormField(req, 'token');
     const isOwnerTriage = extractFormField(req, 'mode') === 'owner_triage';
 
     if (isOwnerTriage) {
@@ -382,6 +382,22 @@ export default async function handler(req, res) {
               .upsert(supPayloads, { onConflict: 'suppression_type,normalized_value' })
               .select('id');
             if (supErr) void supRows;
+          }
+          try {
+            const { recordUnifiedGrowthSuppression } = await import(
+              '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+            );
+            if (typeof recordUnifiedGrowthSuppression === 'function') {
+              await recordUnifiedGrowthSuppression(adm, {
+                email: capRow.email || null,
+                phoneE164: capRow.phone_e164 || null,
+                channel: 'owner_mobile_triage',
+                reason: 'owner_mobile_triage_suppress',
+                nowIso,
+              });
+            }
+          } catch {
+            /* non-blocking unified cross-channel suppression in isolated VM mocks */
           }
         }
       } else {
@@ -667,6 +683,24 @@ export default async function handler(req, res) {
       });
     }
 
+    const unsubNowIso = new Date().toISOString();
+    try {
+      const { recordUnifiedGrowthSuppression } = await import(
+        '../../../src/lib/growth/growthEventLifecycle.server.mjs'
+      );
+      if (typeof recordUnifiedGrowthSuppression === 'function') {
+        await recordUnifiedGrowthSuppression(adm, {
+          email: rawType === 'email' ? normalizedValue : null,
+          phoneE164: rawType === 'phone' ? normalizedValue : null,
+          handle: rawType === 'handle' ? normalizedValue : null,
+          channel: 'one_click_unsubscribe',
+          reason: 'user_one_click_unsubscribe',
+          nowIso: unsubNowIso,
+        });
+      }
+    } catch {
+      /* non-blocking unified cross-channel suppression in isolated VM mocks */
+    }
     if (rawType === 'email' && normalizedValue) {
       await Promise.resolve(
         adm
@@ -674,7 +708,7 @@ export default async function handler(req, res) {
           .update({
             outreach_status: 'unsubscribed',
             next_touch_after: null,
-            updated_at: new Date().toISOString(),
+            updated_at: unsubNowIso,
           })
           .eq('dedupe_key', `email:${normalizedValue}`)
           .select('id')

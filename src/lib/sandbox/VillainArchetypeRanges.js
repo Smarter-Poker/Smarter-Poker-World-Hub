@@ -86,7 +86,7 @@ export const ARCHETYPE_CONFIG = {
         id: 'lag',
         name: 'LAG',
         icon: 'Zap',
-        color: '#f59e0b',
+        color: '#22d3ee',
         vpip: { UTG: 15, MP: 21, CO: 24, BTN: 27, SB: 22, BB: 22 },
         description: 'Loose-aggressive. Wide ranges, frequent 3-bets and bluffs.',
         postflopTip: 'Tighten up and let them hang themselves. Call wider.',

@@ -44,9 +44,9 @@ export default function BackToLobbyBar({ label = 'Poker Near Me' }) {
           letter-spacing: 0.2px;
         }
         .back-to-lobby-btn:hover {
-          background: rgba(212,168,83,0.1);
-          border-color: rgba(212,168,83,0.35);
-          color: #d4a853;
+          background: rgba(134,218,255,0.1);
+          border-color: rgba(134,218,255,0.35);
+          color: #86daff;
           transform: translateX(-2px);
         }
         .back-to-lobby-btn svg {

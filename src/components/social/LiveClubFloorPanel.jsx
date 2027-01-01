@@ -449,7 +449,7 @@ export default function LiveClubFloorPanel({
         style={{
           background: 'linear-gradient(135deg, #0F172A 0%, #16233D 100%)',
           borderRadius: 12,
-          border: tablesRunning > 0 ? '1px solid rgba(34, 197, 94, 0.45)' : '1px solid #334155',
+          border: tablesRunning > 0 ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid #334155',
           padding: 14,
           marginBottom: 14,
           color: '#F8FAFC',
@@ -471,8 +471,8 @@ export default function LiveClubFloorPanel({
                 width: 9,
                 height: 9,
                 borderRadius: '50%',
-                background: roomOpen ? '#22C55E' : '#64748B',
-                boxShadow: roomOpen ? '0 0 8px rgba(34, 197, 94, 0.85)' : 'none',
+                background: roomOpen ? '#0369a1' : '#64748B',
+                boxShadow: roomOpen ? '0 0 8px rgba(56, 189, 248, 0.85)' : 'none',
                 display: 'inline-block',
               }}
             />
@@ -553,7 +553,7 @@ export default function LiveClubFloorPanel({
         >
           <div style={{ background: '#0B1324', border: '1px solid #334155', borderRadius: 8, padding: '8px 10px' }}>
             <div style={{ fontSize: 10, color: '#94A3B8', fontWeight: 600 }}>Tables Live</div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: tablesRunning > 0 ? '#34D399' : '#CBD5E1' }}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: tablesRunning > 0 ? '#7dd3fc' : '#CBD5E1' }}>
               {loading ? '...' : tablesRunning}
             </div>
           </div>
@@ -565,7 +565,7 @@ export default function LiveClubFloorPanel({
           </div>
           <div style={{ background: '#0B1324', border: '1px solid #334155', borderRadius: 8, padding: '8px 10px' }}>
             <div style={{ fontSize: 10, color: '#94A3B8', fontWeight: 600 }}>Open Seats</div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: openSeats > 0 ? '#34D399' : '#CBD5E1' }}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: openSeats > 0 ? '#7dd3fc' : '#CBD5E1' }}>
               {loading ? '...' : openSeats}
             </div>
           </div>
@@ -661,13 +661,13 @@ export default function LiveClubFloorPanel({
                 href={`/display/${encodeURIComponent(String(page?.slug || page?.canonical_slug || page?.id || resolvedVenueId))}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: '#34D399', fontWeight: 700, textDecoration: 'none' }}
+                style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'none' }}
               >
                 Wall TV Board
               </a>
             </div>
             {interestNotice && (
-              <div style={{ width: '100%', fontSize: 11, color: '#34D399', fontWeight: 700 }}>
+              <div style={{ width: '100%', fontSize: 11, color: '#7dd3fc', fontWeight: 700 }}>
                 {interestNotice}
               </div>
             )}
@@ -707,9 +707,9 @@ export default function LiveClubFloorPanel({
                 style={{
                   padding: '4px 9px',
                   borderRadius: 999,
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  color: '#34D399',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  color: '#7dd3fc',
                   fontSize: 11,
                   fontWeight: 700,
                   display: 'inline-flex',
@@ -922,9 +922,9 @@ export default function LiveClubFloorPanel({
               style={{
                 padding: '5px 10px',
                 borderRadius: 8,
-                border: watchAlert?.active ? '1px solid #22C55E' : '1px solid #334155',
-                background: watchAlert?.active ? 'rgba(34, 197, 94, 0.16)' : '#1E293B',
-                color: watchAlert?.active ? '#34D399' : '#E2E8F0',
+                border: watchAlert?.active ? '1px solid #7dd3fc' : '1px solid #334155',
+                background: watchAlert?.active ? 'rgba(56, 189, 248, 0.16)' : '#1E293B',
+                color: watchAlert?.active ? '#7dd3fc' : '#E2E8F0',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: watchBusy ? 'default' : 'pointer',
@@ -995,8 +995,8 @@ export default function LiveClubFloorPanel({
                   width: 10,
                   height: 10,
                   borderRadius: '50%',
-                  background: roomOpen ? '#22C55E' : '#64748B',
-                  boxShadow: roomOpen ? '0 0 8px rgba(34, 197, 94, 0.85)' : 'none',
+                  background: roomOpen ? '#0369a1' : '#64748B',
+                  boxShadow: roomOpen ? '0 0 8px rgba(56, 189, 248, 0.85)' : 'none',
                 }}
               />
               <h2 style={{ fontSize: 18, fontWeight: 800, color: '#F8FAFC', margin: 0 }}>
@@ -1017,9 +1017,9 @@ export default function LiveClubFloorPanel({
                 style={{
                   padding: '8px 12px',
                   borderRadius: 8,
-                  border: watchAlert?.active ? '1px solid #22C55E' : '1px solid #475569',
-                  background: watchAlert?.active ? 'rgba(34, 197, 94, 0.16)' : '#1E293B',
-                  color: watchAlert?.active ? '#34D399' : '#E2E8F0',
+                  border: watchAlert?.active ? '1px solid #7dd3fc' : '1px solid #475569',
+                  background: watchAlert?.active ? 'rgba(56, 189, 248, 0.16)' : '#1E293B',
+                  color: watchAlert?.active ? '#7dd3fc' : '#E2E8F0',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: watchBusy ? 'default' : 'pointer',
@@ -1061,7 +1061,7 @@ export default function LiveClubFloorPanel({
                   borderRadius: 8,
                   border: '1px solid #475569',
                   background: '#1E293B',
-                  color: '#34D399',
+                  color: '#7dd3fc',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1182,7 +1182,7 @@ export default function LiveClubFloorPanel({
                 padding: '7px 14px',
                 borderRadius: 8,
                 border: 'none',
-                background: '#16A34A',
+                background: '#0369a1',
                 color: '#FFFFFF',
                 fontSize: 12,
                 fontWeight: 700,
@@ -1203,7 +1203,7 @@ export default function LiveClubFloorPanel({
         >
           <div style={{ background: '#1E293B', border: '1px solid #334155', borderRadius: 10, padding: '10px 12px' }}>
             <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600 }}>Tables Running</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: tablesRunning > 0 ? '#34D399' : '#CBD5E1' }}>
+            <div style={{ fontSize: 20, fontWeight: 800, color: tablesRunning > 0 ? '#7dd3fc' : '#CBD5E1' }}>
               {tablesRunning}
             </div>
           </div>
@@ -1213,7 +1213,7 @@ export default function LiveClubFloorPanel({
           </div>
           <div style={{ background: '#1E293B', border: '1px solid #334155', borderRadius: 10, padding: '10px 12px' }}>
             <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600 }}>Open Seats</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: openSeats > 0 ? '#34D399' : '#CBD5E1' }}>
+            <div style={{ fontSize: 20, fontWeight: 800, color: openSeats > 0 ? '#7dd3fc' : '#CBD5E1' }}>
               {openSeats}
             </div>
           </div>
@@ -1342,7 +1342,7 @@ export default function LiveClubFloorPanel({
               })}
             </div>
             {multiJoinNotice && (
-              <div style={{ fontSize: 12, color: '#34D399', fontWeight: 600 }}>{multiJoinNotice}</div>
+              <div style={{ fontSize: 12, color: '#7dd3fc', fontWeight: 600 }}>{multiJoinNotice}</div>
             )}
           </div>
         )}
@@ -1360,15 +1360,15 @@ export default function LiveClubFloorPanel({
               marginTop: 12,
               padding: '10px 12px',
               borderRadius: 10,
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
               display: 'flex',
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: 8,
             }}
           >
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#34D399', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#7dd3fc', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <MapPin size={13} />
               Friends Here Now:
             </span>
@@ -1379,7 +1379,7 @@ export default function LiveClubFloorPanel({
                   padding: '3px 8px',
                   borderRadius: 999,
                   background: '#0F172A',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
                   fontSize: 12,
                   fontWeight: 600,
                   color: '#F8FAFC',
@@ -1420,7 +1420,7 @@ export default function LiveClubFloorPanel({
                       <span style={{ color: '#94A3B8' }}> · {hh.player_name}</span>
                     </div>
                     {hh.prize_amount != null && (
-                      <span style={{ fontWeight: 800, color: '#34D399' }}>
+                      <span style={{ fontWeight: 800, color: '#7dd3fc' }}>
                         ${Number(hh.prize_amount).toLocaleString()}
                       </span>
                     )}
@@ -1489,8 +1489,8 @@ export default function LiveClubFloorPanel({
                         fontSize: 10,
                         fontWeight: 800,
                         textTransform: 'uppercase',
-                        background: t.status === 'running' ? 'rgba(34, 197, 94, 0.18)' : 'rgba(34, 211, 238, 0.16)',
-                        color: t.status === 'running' ? '#34D399' : '#22D3EE',
+                        background: t.status === 'running' ? 'rgba(56, 189, 248, 0.18)' : 'rgba(34, 211, 238, 0.16)',
+                        color: t.status === 'running' ? '#7dd3fc' : '#22D3EE',
                         flexShrink: 0,
                       }}
                     >
@@ -1575,7 +1575,7 @@ export default function LiveClubFloorPanel({
                   <div
                     style={{
                       padding: '12px 14px',
-                      background: 'linear-gradient(135deg, #0D2922 0%, #102A3A 100%)',
+                      background: 'linear-gradient(135deg, #0d1d29 0%, #102A3A 100%)',
                       borderBottom: '1px solid #334155',
                       display: 'flex',
                       alignItems: 'center',
@@ -1626,9 +1626,9 @@ export default function LiveClubFloorPanel({
                             style={{
                               padding: '2px 8px',
                               borderRadius: 999,
-                              background: 'rgba(16, 185, 129, 0.15)',
-                              border: '1px solid rgba(16, 185, 129, 0.4)',
-                              color: '#34D399',
+                              background: 'rgba(56, 189, 248, 0.15)',
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
+                              color: '#7dd3fc',
                               fontSize: 10,
                               fontWeight: 700,
                             }}
@@ -1640,7 +1640,7 @@ export default function LiveClubFloorPanel({
                       <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                         <span>
                           {seatedCount}/{maxSeats} Seated
-                          {openCount > 0 && <strong style={{ color: '#34D399' }}> · {openCount} Open</strong>}
+                          {openCount > 0 && <strong style={{ color: '#7dd3fc' }}> · {openCount} Open</strong>}
                         </span>
                         <span style={{ color: '#22D3EE', fontWeight: 700 }}>
                           {g.waitlist_count || 0} Waiting
@@ -1658,8 +1658,8 @@ export default function LiveClubFloorPanel({
                         fontSize: 11,
                         fontWeight: 800,
                         textTransform: 'uppercase',
-                        background: g.status === 'running' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(56, 189, 248, 0.2)',
-                        color: g.status === 'running' ? '#34D399' : '#38BDF8',
+                        background: g.status === 'running' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(56, 189, 248, 0.2)',
+                        color: g.status === 'running' ? '#7dd3fc' : '#38BDF8',
                       }}
                     >
                       {g.status === 'running' ? 'Running' : 'Open'}
@@ -1740,7 +1740,7 @@ export default function LiveClubFloorPanel({
                             padding: '7px 14px',
                             borderRadius: 8,
                             border: 'none',
-                            background: '#16A34A',
+                            background: '#0369a1',
                             color: '#FFFFFF',
                             fontSize: 12,
                             fontWeight: 700,
@@ -1846,8 +1846,8 @@ export default function LiveClubFloorPanel({
                           fontSize: 11,
                           fontWeight: 800,
                           textTransform: 'uppercase',
-                          background: tr.status === 'running' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(34, 211, 238, 0.16)',
-                          color: tr.status === 'running' ? '#34D399' : '#22D3EE',
+                          background: tr.status === 'running' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(34, 211, 238, 0.16)',
+                          color: tr.status === 'running' ? '#7dd3fc' : '#22D3EE',
                         }}
                       >
                         {tr.status}
@@ -1932,7 +1932,7 @@ export default function LiveClubFloorPanel({
                               <div>
                                 <div style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>{p.player_name}</div>
                                 {chips && (
-                                  <div style={{ fontSize: 11, fontWeight: 800, color: '#34D399' }}>{chips} Chips</div>
+                                  <div style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc' }}>{chips} Chips</div>
                                 )}
                               </div>
                             </div>
@@ -2015,9 +2015,9 @@ export default function LiveClubFloorPanel({
                         borderRadius: 7,
                         fontSize: 12,
                         fontWeight: 600,
-                        background: pl.status === 'called' ? 'rgba(16, 185, 129, 0.18)' : '#0F172A',
-                        border: `1px solid ${pl.status === 'called' ? 'rgba(16, 185, 129, 0.45)' : '#334155'}`,
-                        color: pl.status === 'called' ? '#34D399' : '#E2E8F0',
+                        background: pl.status === 'called' ? 'rgba(56, 189, 248, 0.18)' : '#0F172A',
+                        border: `1px solid ${pl.status === 'called' ? 'rgba(56, 189, 248, 0.45)' : '#334155'}`,
+                        color: pl.status === 'called' ? '#7dd3fc' : '#E2E8F0',
                       }}
                     >
                       #{idx + 1} {pl.player_name}

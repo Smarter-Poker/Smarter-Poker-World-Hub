@@ -78,7 +78,7 @@ export default function HamburgerMenu({ isOpen, onClose, onAction }) {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className={`flex-shrink-0 ${item.danger ? 'text-red-400' : 'text-amber-400'}`}
+                className={`flex-shrink-0 ${item.danger ? 'text-red-400' : 'text-sky-400'}`}
               >
                 <path d={item.icon} />
               </svg>

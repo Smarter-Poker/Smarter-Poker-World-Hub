@@ -46,19 +46,19 @@ test('WelcomePackageNudge keeps the phone reward separate from paid VIP chips', 
 test('VIP Manage displays Next Renewal Reward and the cancel screen names it plainly', () => {
     const src = read('pages/hub/vip-membership/manage.js');
     assert.match(src, /Next Renewal Reward/);
-    assert.match(src, /\+20 Promo Chips &amp; \+500 Diamonds/);
+    assert.match(src, /\+25 Promo Chips &amp; \+500 Diamonds/);
     const { stop } = vipCancelTerms({ isVip: true, tier: 'monthly', currentPeriodEnd: '2027-01-11T21:30:37Z' });
-    assert.ok(stop.includes('20 Promo Chips And 500 Diamonds With Each Monthly Charge'));
+    assert.ok(stop.includes('25 Promo Chips And 500 Diamonds With Each Monthly Charge'));
 });
 
-test('diamond-store FAQ uses plural Diamonds and mentions 20 Promo Chips on renewal', () => {
+test('diamond-store FAQ uses plural Diamonds and mentions 25 Promo Chips on renewal', () => {
     const src = read('pages/hub/diamond-store.js');
     assert.doesNotMatch(src, /2,000 Diamond Monthly/);
     // VIP is bought with money only (Dan, 2026-12-22): the FAQ quotes no Diamond price for a term.
     assert.doesNotMatch(src, /2,000 Diamonds Monthly/);
     assert.match(src, /VIP Is Bought With Money Only\. Diamonds Cannot Buy VIP\./);
     assert.match(src, /a: VIP_RENEWAL_BONUS_ANSWER,/);
-    assert.match(read('src/lib/promo/promoChipRules.mjs'), /500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
+    assert.match(read('src/lib/promo/promoChipRules.mjs'), /500 Diamonds And 25 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 
 test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal invoices', () => {
@@ -71,7 +71,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
         amount_paid: 2000,
     };
     const notice = buildVipRenewalRewardNotice({
-        award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
+        award: { success: true, status: 'awarded', diamonds: 500, amount: 25 },
         subscription: baseSub,
         invoice: paidRenewal,
         tier: 'monthly',
@@ -80,13 +80,13 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     assert.ok(notice, 'paid renewal must build a notice');
     assert.equal(notice.type, VIP_NOTICE_TYPES.renewalReward);
     assert.equal(notice.dedupeKey, 'vip_renewal_reward:in_ren_1');
-    assert.match(notice.title, /\+20 Promo Chips & \+500 Diamonds/);
+    assert.match(notice.title, /\+25 Promo Chips & \+500 Diamonds/);
     assert.match(notice.message, /\$20/);
 
     // Must not fire on the $1 invoice, unpaid invoice, or inactive subscription
     assert.equal(
         buildVipRenewalRewardNotice({
-            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 25 },
             subscription: { ...baseSub, metadata: { vip_intro_offer: 'first_month_1usd' } },
             invoice: { ...paidRenewal, billing_reason: 'subscription_create' },
             tier: 'monthly',
@@ -96,7 +96,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
-            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 25 },
             subscription: baseSub,
             invoice: { ...paidRenewal, paid: false },
             tier: 'monthly',
@@ -106,7 +106,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
-            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 25 },
             subscription: baseSub,
             invoice: paidRenewal,
             tier: 'monthly',
@@ -133,7 +133,7 @@ test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no V
     assert.match(bar, /\.sd-guest-bar__inner\s*\{\s*flex-wrap:\s*nowrap;/);
 });
 
-paymentTest('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
+paymentTest('buildVipPaymentFailedNotice reminds members of their 25 Promo Chips and 500 Diamonds', () => {
     const notice = buildVipPaymentFailedNotice({
         subscription: { id: 'sub_fail_1', latest_invoice: 'in_fail_1', customer: 'cus_fail_1', livemode: false },
         invoice: {
@@ -147,8 +147,8 @@ paymentTest('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips
         status: 'past_due',
     });
     assert.ok(notice);
-    assert.match(notice.message, /20 Promo Chips And 500 Diamonds/);
-    assert.match(notice.email.text, /20 Promo Chips And 500 Diamonds/);
+    assert.match(notice.message, /25 Promo Chips And 500 Diamonds/);
+    assert.match(notice.email.text, /25 Promo Chips And 500 Diamonds/);
 });
 
 test('findMissingVipPromoAwards flags paid invoices missing signup or renewal promo receipts', () => {

@@ -144,7 +144,9 @@ const reachableRouteOverrides: Record<string, string> = {
   '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   // oak-lawn has no weekend tournament page, so the generic city sample 404s.
   // Las Vegas does, and it renders the Poker Near Me footer.
-  '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
+  '/hub/poker-near-me/in/[state]/[city]/[when]': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
+  // A tournament that is not listed still answers with this page, its footer and a 404.
+  '/hub/poker-near-me/tournament/[id]': '/hub/poker-near-me/tournament/00000000-0000-4000-8000-000000000000',
   '/hub/venues/[id]': '/hub/venues/1868',
   // Unknown series IDs return 404 before the world footer is painted.
   '/hub/series/[id]': '/hub/series/468',
@@ -203,7 +205,7 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
 }
 
 const STATE_TOURNAMENT_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
-const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
+const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/[when]';
 
 /** Pick a city route that the same live tournament inventory says currently exists. */
 async function cityWeekendFooterSample(request: APIRequestContext): Promise<{

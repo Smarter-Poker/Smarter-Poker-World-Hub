@@ -86,7 +86,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 26,
                   fontWeight: 900,
-                  color: '#FFD700',
+                  color: '#86daff',
                   letterSpacing: 2,
                 }}
               >

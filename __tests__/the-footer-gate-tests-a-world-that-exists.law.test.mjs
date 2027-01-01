@@ -238,7 +238,7 @@ test('data-dependent city tournament routes use the qualifying live sample', () 
     const spec = read(FOOTER_SPEC);
     assert.match(spec, /import\s*\{\s*tournamentIntentInventory\s*\}\s*from\s*['"]\.\.\/src\/lib\/poker-near-me\/intentPages\.mjs['"]/);
     assert.match(spec, /import\s*\{\s*weekendWindowDates\s*\}\s*from\s*['"]\.\.\/src\/lib\/poker-near-me\/intentPagesServer\.mjs['"]/);
-    assert.match(spec, /const CITY_WEEKEND_SOURCE_ROUTE\s*=\s*['"]\/hub\/poker-near-me\/in\/\[state\]\/\[city\]\/this-weekend['"]/);
+    assert.match(spec, /const CITY_WEEKEND_SOURCE_ROUTE\s*=\s*['"]\/hub\/poker-near-me\/in\/\[state\]\/\[city\]\/\[when\]['"]/);
     assert.match(spec, /async function cityWeekendFooterSample\s*\(/);
     assert.match(spec, /'\/hub\/training\/academy\/\[phaseId\]\/\[courseId\]': '\/hub\/training\/academy\/phase-1\/course-1-1\?tab=lab'/);
     assert.match(spec, /'\/hub\/trivia\/quiz\/\[topic\]': '\/hub\/trivia\/quiz\/icm-bubble-basics'/);

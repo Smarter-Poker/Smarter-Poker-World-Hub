@@ -34,7 +34,7 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'leaderboard',
         icon: '🏆',
         label: 'Leaderboard',
-        color: '#ffd700',
+        color: '#86daff',
         onClick: () => console.log('Leaderboard clicked'),
     },
 ];

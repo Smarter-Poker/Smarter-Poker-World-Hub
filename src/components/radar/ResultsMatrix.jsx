@@ -283,7 +283,7 @@ export default function ResultsMatrix() {
 
         .guarantee {
           font-size: 13px;
-          color: #fbbf24;
+          color: #86daff;
           font-weight: 600;
           white-space: nowrap;
           margin-left: 12px;

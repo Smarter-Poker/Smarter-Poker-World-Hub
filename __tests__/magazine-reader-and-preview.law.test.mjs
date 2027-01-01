@@ -29,6 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+    commissionedCoverPath,
     formatChipsOnly,
     isMagazineFallbackImageUrl,
     stripMagazineDashes,
@@ -99,9 +100,10 @@ function loadReaderHelpers() {
         'formatChipsOnly',
         'isMagazineFallbackImageUrl',
         'optimizedImageUrl',
+        'commissionedCoverPath',
         `${block}\nreturn { ${names.join(', ')} };`
     );
-    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl);
+    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl, commissionedCoverPath);
 }
 
 const H = loadReaderHelpers();
@@ -568,6 +570,13 @@ test('Spread thumbnails never send the optimizer a source it answers 400 to', ()
 
     const local = '/images/magazine/plate.webp';
     assert.equal(H.magazineThumbUrl(local), `/_next/image?url=${encodeURIComponent(local)}&w=256&q=75`);
+
+    const coverPath = '/images/magazine/covers/2026-12-step-inside-web.jpg';
+    assert.equal(
+        H.magazineThumbUrl(`https://smarter.poker${coverPath}`),
+        `/_next/image?url=${encodeURIComponent(coverPath)}&w=256&q=75`,
+        'a picked cover saved with its full address still gets a thumbnail'
+    );
 
     const signed = '/api/news/email-image?spot=btn-vs-bb-turn-overbet-brick-202611&s=abc';
     assert.equal(H.magazineThumbUrl(signed), signed, 'a local source with a query is shown as is');

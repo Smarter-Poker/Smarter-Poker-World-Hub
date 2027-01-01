@@ -147,23 +147,26 @@ export default function FavoritesTabPanel({
     }, [missingIds]);
 
     const cachedFavMap = React.useMemo(() => {
-        const cached = readPnmOfflineCache('favorites_venues', { allowExpiredWhenOffline: true });
+        const cached = readPnmOfflineCache('favorites_venues', { allowExpiredWhenOffline: true, allowExpired: true });
         const map = new Map();
         if (Array.isArray(cached?.data)) {
             cached.data.forEach((v) => { if (v?.id != null) map.set(String(v.id), v); });
         }
+        map.cachedAt = cached?.cachedAt || null;
         return map;
     }, [favIds]);
 
     const favVenues = favIds
         .map(id => pool.get(String(id)) || hydrated[String(id)] || cachedFavMap.get(String(id)))
         .filter(Boolean);
+    const fromCopy = favIds.some(id => !pool.has(String(id)) && !hydrated[String(id)] && cachedFavMap.has(String(id)));
 
     React.useEffect(() => {
         if (favVenues.length > 0) {
-            writePnmOfflineCache('favorites_venues', favVenues.slice(0, 50));
+            // A copy of a copy must not look newly read.
+            if (!fromCopy) writePnmOfflineCache('favorites_venues', favVenues.slice(0, 50));
         }
-    }, [favVenues]);
+    }, [favVenues, fromCopy]);
 
     // Still resolving saved venues that are outside the current search — do not claim
     // the user has saved nothing while the lookups are in flight. `hydrating` only flips
@@ -218,6 +221,11 @@ export default function FavoritesTabPanel({
                     </a>
                 )}
             </div>
+            {fromCopy && !hydrating && cachedFavMap.cachedAt && (
+                <p role="status" style={{ color: '#bed6ec', fontSize: 14 }}>
+                    Saved Copy From {new Date(cachedFavMap.cachedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Call To Confirm Hours And Games.
+                </p>
+            )}
             <div className="card-grid">
                 {favVenues.map((venue, i) => {
                     const maxGtd = venueMaxGtd[String(venue.id)] || 0;

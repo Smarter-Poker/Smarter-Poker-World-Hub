@@ -9,6 +9,7 @@ import { alertDates, loadAlertSchedule } from '../../lib/poker-near-me/alertSche
 import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
+import { rememberAlerts } from '../../lib/poker-near-me/alertPrompt.mjs';
 import { weekdayOfIsoDate } from '../../lib/poker-near-me/pnmToday.mjs';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
@@ -125,6 +126,14 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     if (prefs.days?.length && !prefs.days.includes(weekdayOfIsoDate(tournament.event_date)?.slice(0,3))) return false;
     return withinAlertRadius(userLocation, tournament, venueCoords, prefs.distanceMi);
 }
+
+// The alerts players ask for most, each one tap. The rest of the setup stays as it was.
+export const QUICK_ALERTS = [
+    ['Under $200 Near Me', { gameTypes: [], minBuyin: '', maxBuyin: 200, days: [], frequency: 'earliest' }],
+    ['PLO Near Me', { gameTypes: ['PLO'], minBuyin: '', maxBuyin: '', days: [], frequency: 'earliest' }],
+    ['Weekends Near Me', { gameTypes: [], minBuyin: '', maxBuyin: '', days: ['Fri', 'Sat', 'Sun'], frequency: 'earliest' }],
+    ['The Week Ahead, Once A Week', { gameTypes: [], minBuyin: '', maxBuyin: '', days: [], frequency: 'weekly' }],
+];
 
 const DEFAULT_ALERT_PREFS = {
     enabled: false,
@@ -498,6 +507,9 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
         } finally { setRequesting(false); }
     };
 
+    // Explore stops suggesting alerts once this player has them.
+    useEffect(() => { if (loaded && account) rememberAlerts(account, digest ? 'on' : null); }, [loaded, account, digest]);
+
     const savedFilters = digest && filtersFromDigest(digest);
     const edited = savedFilters && describeFilters(savedFilters) !== describeFilters(prefs);
     const expanded = !!scheduleKey && expandedKey === scheduleKey;
@@ -578,6 +590,13 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                     : account && prefs.enabled ? 'Match Preview On · Automatic Push Off'
                     : 'Get Nearby Tournament Alerts Even With The App Closed.'}
             </p>
+            {loaded && <div className="ta-chips" role="group" aria-label="Popular Alerts">
+                {QUICK_ALERTS.map(([label, filters]) => {
+                    const on = prefs.enabled && Object.entries(filters).every(([key, value]) => JSON.stringify(prefs[key]) === JSON.stringify(value));
+                    return <button type="button" key={label} className={'ta-chip' + (on ? ' active' : '')} aria-pressed={on} disabled={requesting}
+                        onClick={() => setPrefs(p => ({...p, ...filters, enabled:true}))}>{label}</button>;
+                })}
+            </div>}
             {account && loaded && (
                 <div className="ta-pref-group">
                     <p className="ta-no-matches__hint">

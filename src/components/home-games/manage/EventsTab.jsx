@@ -193,8 +193,8 @@ export default function EventsTab({
   const yes = e => Number(e.rsvp_yes ?? e.rsvp_count ?? 0);
   const summary = [
     ['calendar','Active Dates',liveDates.length],
-    ['social','Yes RSVPs',liveDates.reduce((n,e)=>n+yes(e),0)],
-    ['alerts','Waitlisted',liveDates.reduce((n,e)=>n+Number(e.waitlist_count || 0),0)]
+    ['community','Yes RSVPs',liveDates.reduce((n,e)=>n+yes(e),0)],
+    ['alert','Waitlisted',liveDates.reduce((n,e)=>n+Number(e.waitlist_count || 0),0)]
   ];
 
   const card = (event) => {
@@ -330,7 +330,7 @@ export default function EventsTab({
     <div className="space-y-4">
       {isGroupStaff && <section aria-label="Cash Game Overview" className="grid grid-cols-3 gap-2">
         {summary.map(([image,label,value]) => <div className={layout.summaryTile} key={label}>
-          <img alt="" src={'/images/smarterdesign/pnm/tile-'+image+'.webp'}/>
+          <img alt="" src={'/images/smarterdesign/icons-v3/'+image+'.webp'}/>
           <strong>{value}</strong><span>{label}</span>
         </div>)}
       </section>}

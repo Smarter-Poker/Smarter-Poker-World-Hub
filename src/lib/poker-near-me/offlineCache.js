@@ -187,7 +187,9 @@ export function writePnmOfflineCache(key, data, ttlMs = DEFAULT_TTL_MS) {
   }
 }
 
-export function readPnmOfflineCache(key, { allowExpiredWhenOffline = true } = {}) {
+// One bar in a card room still reports "online", so a caller whose own request has
+// failed passes allowExpired: an old copy, marked as one, beats an empty page.
+export function readPnmOfflineCache(key, { allowExpiredWhenOffline = true, allowExpired = false } = {}) {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
     const raw = window.localStorage.getItem(`${PREFIX}${key}`);
@@ -195,7 +197,7 @@ export function readPnmOfflineCache(key, { allowExpiredWhenOffline = true } = {}
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.v !== 1 || parsed.data === undefined) return null;
     const expired = Date.now() > Number(parsed.expiresAt || 0);
-    if (expired && !(allowExpiredWhenOffline && isBrowserOffline())) {
+    if (expired && !allowExpired && !(allowExpiredWhenOffline && isBrowserOffline())) {
       return null;
     }
     return {

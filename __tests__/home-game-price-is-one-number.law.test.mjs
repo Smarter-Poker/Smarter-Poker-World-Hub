@@ -55,3 +55,10 @@ test('a visitor with no account signs up first and returns to the same filled-in
   await view.close();
   assert.match(read('pages/hub/commander/home-games/create.js'), /if \(checked && !owner && !form\) return <HostAccountFirst\/>;\s+return <SetupWizard/);
 });
+
+test('the directory offers hosting in its first row, not only inside a fold', () => {
+  const page = read('pages/hub/home-games.js');
+  const row = page.slice(page.indexOf('className="hgd-quick"'), page.indexOf('</nav>', page.indexOf('className="hgd-quick"')));
+  assert.match(row, /'My Nights' : 'Host A Game'/);
+  assert.match(row, /HOME_GAME_CREATE/);
+});

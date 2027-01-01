@@ -94,7 +94,7 @@ const BRAND_BOILERPLATES = [
   {
     id: 'long',
     label: 'Long Press Boilerplate (Full Media Attribution Paragraph)',
-    text: `Operated By Smarter Software Inc., Smarter.Poker Is The All-In-One Poker Technology, Data Research, And Cardroom Management Ecosystem. For Everyday Players, Smarter.Poker Provides Free Access To 52 Interactive GTO And Tournament Calculators, 70 Model Context Protocol (MCP) AI Tools, 169 Canonical Starting Hand Strategy Guides, 25 Head-To-Head Matchup Solvers, 30 Official TDA And Robert's Rules Of Poker Floor Rulings, And Real-Time Live Discovery Across ${VENUE_COUNT_LABEL} US Poker Venues And 800+ Weekly Tournaments. For Private Clubs And Commercial Cardrooms, Smarter.Poker Powers Club Arena And Club Commander, Delivering Waitlist Automation, Tournament Clocks, Floor Management, And Transparent Player Analytics Under Creative Commons CC BY 4.0 Open Data Attribution.`,
+    text: `Operated By Smarter Software Inc., Smarter.Poker Is The All-In-One Poker Technology, Data Research, And Cardroom Management Ecosystem. For Everyday Players, Smarter.Poker Provides Free Access To 52 Interactive GTO And Tournament Calculators, 70 Model Context Protocol (MCP) AI Tools, 169 Canonical Starting Hand Strategy Guides, 25 Head-To-Head Matchup Solvers, 30 Official TDA And Robert's Rules Of Poker Floor Rulings, And Real-Time Live Discovery Across ${VENUE_COUNT_LABEL} US Poker Venues And 1,800+ Weekly Tournaments. For Private Clubs And Commercial Cardrooms, Smarter.Poker Powers Club Arena And Club Commander, Delivering Waitlist Automation, Tournament Clocks, Floor Management, And Transparent Player Analytics Under Creative Commons CC BY 4.0 Open Data Attribution.`,
   },
 ];
 
@@ -266,7 +266,7 @@ export default function PressKitMediaPage() {
             lead="Quotable 2026 US Live & Online Poker Benchmarks, Brand Boilerplates & CC BY 4.0 Open Media Badges."
             stats={[
               { label: 'Listed Rooms', value: `${VENUE_COUNT_LABEL} Venues` },
-              { label: 'Weekly MTTs', value: '800+ Events' },
+              { label: 'Weekly MTTs', value: '1,800+ Events' },
               { label: 'Zenodo Archives', value: '6 DOIs' },
               { label: 'Media License', value: 'CC BY 4.0' },
             ]}

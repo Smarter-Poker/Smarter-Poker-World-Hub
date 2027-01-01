@@ -17,11 +17,12 @@ const media = {
   html: ['text/html'],
 };
 
+export const PAGE_QUERY = /\?(?:ical=1|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
-      // The one permitted query is the export switch WordPress calendars use.
-      // It is a constant, so no token, filter or address can travel in it.
-      || /[\s\\?#@]/.test(url.replace(/\?ical=1$/, '')) || locationProblem(url)) throw Error('Invalid Source URL');
+      // Two queries are permitted: the export switch WordPress calendars use, and one
+      // short page number ("?venueId=875"). Neither can carry a token, filter or address.
+      || /[\s\\?#@]/.test(url.replace(PAGE_QUERY, '')) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');
@@ -90,13 +91,23 @@ export async function readSource(source, run = new Map()) {
   return readPublicSource(url, format, GAME_AGENT);
 }
 
-// Contact discovery uses the same socket-bound public resolver, body limits
-// and redirect rejection. Only a missing robots file can mean no directives.
+// Contact discovery uses the same socket-bound public resolver and body limits.
+// Only a missing robots file can mean no directives. One redirect is followed,
+// between a website's own www and bare address, with the path unchanged. Any
+// other destination is refused, as every redirect is for the game collector.
 export const BUSINESS_BOT = 'SmarterPokerBot';
 export async function readBusinessPage(input) {
   const url = checkedSourceUrl(input);
   const robots = new URL(url).pathname === '/robots.txt';
-  return readPublicSource(url, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  const read = address => readPublicSource(address, robots ? 'text' : 'html', BUSINESS_BOT + ' (+https://smarter.poker/)', robots);
+  try {
+    return { text: await read(url), host: new URL(url).hostname };
+  } catch (error) {
+    const twin = new URL(url);
+    twin.hostname = twin.hostname.startsWith('www.') ? twin.hostname.slice(4) : 'www.' + twin.hostname;
+    if (error?.movedTo !== twin.href) throw error;
+    return { text: await read(checkedSourceUrl(twin.href)), host: twin.hostname };
+  }
 }
 
 async function readPublicSource(url, format, agent, robots = false) {
@@ -110,6 +121,11 @@ async function readPublicSource(url, format, agent, robots = false) {
   });
   try {
     if (robots && response.statusCode === 404) return '';
+    if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+      const to = String(response.headers.location || '');
+      throw Object.assign(Error('Website Address Moved'), { movedTo: URL.canParse(to, url) ? new URL(to, url).href : null });
+    }
+    if ([401, 403, 429].includes(response.statusCode)) throw Error('Website Refused The Visit');
     if (!robots && agent.startsWith(BUSINESS_BOT) &&
         /\b(?:none|noindex|nofollow|nosnippet)\b/i.test(response.headers['x-robots-tag'] || '')) {
       throw Error(DISALLOWED);

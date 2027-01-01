@@ -776,7 +776,23 @@ function MessengerPage() {
         window.addEventListener('resize', check);
         window.visualViewport?.addEventListener('resize', check);
         window.visualViewport?.addEventListener('scroll', check);
+        // iOS scrolls the whole page to clear the keyboard and can leave it there
+        // when the keyboard closes. This page is exactly one screen tall on a
+        // phone, so any scroll left over is that, and taps land beside the buttons.
+        let settling = null;
+        const settle = () => {
+            clearTimeout(settling);
+            settling = setTimeout(() => {
+                const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
+                if (!typing && window.innerWidth < 768 && window.scrollY > 0) window.scrollTo(0, 0);
+            }, 300);
+        };
+        document.addEventListener('focusout', settle);
+        document.addEventListener('visibilitychange', settle);
         return () => {
+            clearTimeout(settling);
+            document.removeEventListener('focusout', settle);
+            document.removeEventListener('visibilitychange', settle);
             window.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('resize', check);
             window.visualViewport?.removeEventListener('scroll', check);
@@ -1085,7 +1101,7 @@ function MessengerPage() {
             setPendingConversationId(result.conversation.id);
             if (controls.invoiceId) {
                 setQuestionChoices(null);
-                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
+                deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: [result.question.text, draftText.slice(0, 300)].filter(Boolean).join('\n'), messageId: result.question.messageId };
                 explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
             } else {
                 if (controls.messageId) {
@@ -3582,7 +3598,6 @@ function MessengerPage() {
                 jsonLd={MESSENGER_SCHEMA}
             />
             <Head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
                 <style dangerouslySetInnerHTML={{ __html: `
                     /* MOBILE-FIRST MESSENGER */
                     .messenger-page { 
@@ -3604,6 +3619,13 @@ function MessengerPage() {
                     
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
+                        /* iOS zooms the page when a text box under 16px is focused. This
+                           page used to stop that with its own viewport, but changing the
+                           viewport while the installed app runs makes iOS measure the
+                           screen short: a gap opened under the bottom menu. */
+                        input, textarea, select, [contenteditable="true"] {
+                            font-size: 16px !important;
+                        }
                         .messenger-page {
                             height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                             height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
@@ -3839,7 +3861,7 @@ function MessengerPage() {
                         openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
-                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
+                        {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id, router.query.draft)}
                             style={{ display: 'block', padding: '8px 0', color: C.blue }}>{choice.label}</a>)}
                     </section>}
                     <ClubArenaWorkspace clubs={joinedClubs} open={clubDrawerOpen}
@@ -3890,7 +3912,8 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C}
+                        onInboxChanged={() => { loadConversationsRef.current?.(user.id, { invalidate: true }); refreshUnread?.(); }} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {depositInbox.filtered ? (
@@ -4442,7 +4465,7 @@ function MessengerPage() {
                                 {connectionStatus !== 'connected' && (
                                     <div key="connection-banner" style={{
                                         padding: '6px 16px',
-                                        background: connectionStatus === 'reconnecting' ? '#FFA500' : C.red,
+                                        background: connectionStatus === 'reconnecting' ? '#0866ff' : C.red,
                                         color: 'white',
                                         fontSize: 12,
                                         fontWeight: 600,

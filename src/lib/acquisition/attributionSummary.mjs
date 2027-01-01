@@ -9,7 +9,7 @@
  * arbitrary untrusted strings are NEVER emitted in the returned summary.
  */
 
-import { PUBLIC_LANDING_HUB_PREFIXES, PUBLIC_LANDING_SINGLE_PREFIXES } from './firstTouch.mjs';
+import { OWN_LINK_SOURCE_RE, PUBLIC_LANDING_HUB_PREFIXES, PUBLIC_LANDING_SINGLE_PREFIXES } from './firstTouch.mjs';
 
 export const ATTRIBUTION_CHANNELS = Object.freeze([
   'organic_google',
@@ -234,9 +234,13 @@ export function sanitizeAttributionExperimentVariant(rawVariant) {
  */
 export function classifySignupChannel(meta = {}) {
   const m = meta && typeof meta === 'object' ? meta : {};
-  const utmSource = cleanLower(m.acquisition_utm_source || m.utm_source || '');
-  const utmMedium = cleanLower(m.acquisition_utm_medium || m.utm_medium || '');
-  const utmCampaign = cleanLower(m.acquisition_utm_campaign || m.utm_campaign || '');
+  // Tags on the site's own menu links are where somebody clicked, not where they came
+  // from. Accounts made before 2026-12-31 still carry them.
+  const ownLink = OWN_LINK_SOURCE_RE.test(cleanLower(m.acquisition_utm_source || m.utm_source || ''));
+  const utm = (name) => (ownLink ? '' : cleanLower(m[`acquisition_utm_${name}`] || m[`utm_${name}`] || ''));
+  const utmSource = utm('source');
+  const utmMedium = utm('medium');
+  const utmCampaign = utm('campaign');
   const signupSource = cleanLower(m.signup_source || '');
   const aiEngineTag = cleanLower(m.acquisition_ai_engine || m.ai_engine || '');
   const referrerHost = parseReferrerHost(m.acquisition_referrer || m.referrer || '');
@@ -596,11 +600,31 @@ function buildDailySeries(users, nowMs, days = 7) {
  * and cross-checks recent IDs against public `profiles` columns to exclude any
  * horses or synthetic usernames. Never emits raw emails or private PII.
  */
-function buildProviderCompletionMatrix(rows = []) {
+/** Which of these players ever paid for VIP by card. Null when it cannot be read: unknown is never shown as zero. */
+async function loadVipIds(sb, ids, timeoutMs = 1500) {
+  if (typeof sb?.from !== 'function' || !ids.length) return null;
+  let timer = null;
+  const read = async () => {
+    const found = new Set();
+    for (let at = 0; at < ids.length; at += 100) {
+      const { data, error } = await sb.from('vip_subscriptions').select('user_id')
+        // in-list: bounded to 100
+        .in('user_id', ids.slice(at, at + 100)).not('stripe_subscription_id', 'is', null).not('stripe_subscription_id', 'like', 'diamond_%').limit(1000);
+      if (error) return null;
+      for (const row of data || []) found.add(row.user_id);
+    }
+    return found;
+  };
+  try {
+    return await Promise.race([read(), new Promise((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); })]);
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
+function buildProviderCompletionMatrix(rows = [], vipIds = null) {
   const buckets = {
-    google: { provider: 'google', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
-    facebook: { provider: 'facebook', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
-    email: { provider: 'email', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
+    google: { provider: 'google', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0, vipJoined: 0 },
+    facebook: { provider: 'facebook', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0, vipJoined: 0 },
+    email: { provider: 'email', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0, vipJoined: 0 },
   };
   for (const row of rows) {
     const rawProv = cleanLower(row?.authProvider || row?.provider || 'email');
@@ -612,6 +636,7 @@ function buildProviderCompletionMatrix(rows = []) {
     if (row?.profileCompleted === true) b.profileCompleted += 1;
     if (row?.clubJoined === true) b.clubJoined += 1;
     if (Number(row?.totalHandsPlayed || 0) > 0) b.firstHandPlayed += 1;
+    if (vipIds?.has(row?.id)) b.vipJoined += 1;
   }
   const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
   return Object.values(buckets).map((b) => ({
@@ -621,6 +646,8 @@ function buildProviderCompletionMatrix(rows = []) {
     profileCompletedPct: pct(b.profileCompleted, b.signups),
     clubJoinedPct: pct(b.clubJoined, b.signups),
     firstHandPct: pct(b.firstHandPlayed, b.signups),
+    vipJoined: vipIds ? b.vipJoined : null,
+    vipJoinedPct: vipIds ? pct(b.vipJoined, b.signups) : null,
   }));
 }
 
@@ -770,7 +797,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
           };
         });
         const recentSignups = options.includeRecent ? enrichedRows.slice(0, recentLimit) : [];
-        const providerCompletionMatrix = buildProviderCompletionMatrix(enrichedRows);
+        const providerCompletionMatrix = buildProviderCompletionMatrix(enrichedRows, await loadVipIds(sb, enrichedRows.map((row) => row.id).filter(Boolean)));
         const latestMs = rpcCounts.last_signup_at ? Date.parse(rpcCounts.last_signup_at) : NaN;
         const result = buildResult(
           true,

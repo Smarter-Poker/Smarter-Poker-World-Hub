@@ -251,6 +251,7 @@ test('MessageBubble renders uploaded images, videos and GIFs full-sized with a 1
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
 
@@ -472,6 +473,7 @@ test('MessageBubble renders desktop actions, aspect-ratio reservation, and acces
         '../../lib/invoiceDisplay.mjs': invoiceDisplay,
         '../../lib/messengerReactions.mjs': messengerReactions,
         './InvoiceReminderCard': { __esModule: true, default: Nothing },
+        './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
     })[name] || require(name), mod, mod.exports);
     const { MessageBubble } = mod.exports;
 

@@ -46,25 +46,41 @@ test('a renewal that could not finish yet fails the event, so Stripe sends it ag
 });
 
 test('a paid award, a waiting player and a final refusal are answers: the event completes', async () => {
-  for (const status of ['granted', 'phone_not_verified', 'waiting_for_club_join', 'chip_dumping_disqualified']) {
+  for (const status of ['granted', 'phone_not_verified', 'waiting_for_club_join', 'review_denied', 'chip_dumping_disqualified']) {
     assert.equal((await signup(status)).status, 'qualified', status);
   }
   for (const data of [{ success: true, status: 'awarded' }, { success: true, status: 'already_awarded' }, { success: false, status: 'no_union_club' }]) {
-    assert.equal((await apply('subscription_cycle', { ...data, diamonds: 500, amount: data.success ? 20 : 0 })).status, data.status);
+    assert.equal((await apply('subscription_cycle', { ...data, diamonds: 500, amount: data.success ? 25 : 0 })).status, data.status);
   }
 });
 
 test('the daily digest counts every paid reward that was not delivered, not only "failed"', () => {
-  const row = (chips_status, diamonds_status = 'granted') => ({ chips_status, diamonds_status });
+  const row = (chips_status, diamonds_status = 'granted', extra = {}) => ({ chips_status, diamonds_status, ...extra });
   const bad = summarizeFailedVipPromoAwards({
-    signupAwards: [row('existing_player'), row('frozen'), row('pending'), row('granted', 'refused')],
+    signupAwards: [
+      row('existing_player'),
+      row('frozen'),
+      row('pending'),
+      row('granted', 'refused'),
+      row('chip_dumping_disqualified'),
+      row('review_denied', 'refused'),
+      row('review_denied', 'granted', { diamonds: 0 }),
+      row('review_denied', 'granted', { chips_detail: { amount: 25, status: 'review_denied', success: false } }),
+    ],
     renewalAwards: [{ status: 'chip_dumping_disqualified' }, { status: 'frozen' }, { status: 'no_union_club' }],
   });
-  assert.equal(bad.failedSignup.length, 4);
+  assert.equal(bad.failedSignup.length, 8);
   assert.equal(bad.failedRenewal.length, 3);
   const good = summarizeFailedVipPromoAwards({
-    signupAwards: [row('granted'), row('phone_not_verified'), row('waiting_for_club_join')],
-    renewalAwards: [{ status: 'awarded' }],
+    signupAwards: [
+      row('granted'),
+      row('phone_not_verified'),
+      row('waiting_for_club_join'),
+      // Owner/anti-abuse denied promo chips after delivering the paid 500 Diamonds
+      // (incident 2026-12-31, Foldnone / in_1UscWSQMAlYoh8I4Bzmw1YeN).
+      row('review_denied', 'granted', { diamonds: 500, chips_detail: { amount: 0, status: 'review_denied', success: false } }),
+    ],
+    renewalAwards: [{ status: 'awarded' }, { status: 'already_awarded', diamonds: 500, chips: 25 }],
   });
   assert.equal(good.ok, true);
 });
@@ -92,8 +108,8 @@ test('a paid flag cannot authorize foreign, refunded, disputed or underpaid invo
 });
 
 test('missing, partial, inflated and unknown receipts cannot acknowledge an invoice', async () => {
-  for (const malformed of [null, {}, { success: true, status: 'awarded', amount: 20 },
-    { success: true, status: 'awarded', amount: 20, diamonds: 1000 }]) {
+  for (const malformed of [null, {}, { success: true, status: 'awarded', amount: 25 },
+    { success: true, status: 'awarded', amount: 25, diamonds: 1000 }]) {
     await assert.rejects(apply('subscription_cycle', malformed), /not finished/);
   }
   for (const malformed of [null, {}, { success: true, status: 'qualified', chips_status: 'pending' },

@@ -72,6 +72,7 @@ const MessageBubble = compiled('../src/components/messenger/MessageBubble.js', n
     '../../lib/invoiceDisplay.mjs': invoiceDisplay,
     '../../lib/messengerReactions.mjs': messengerReactions,
     './InvoiceReminderCard': { __esModule: true, default: Nothing },
+    './VipOfferCard': { __esModule: true, default: Nothing, isVipOfferMessage: () => false },
 })[name] || require(name)).MessageBubble;
 const IncidentView = compiled('../src/components/reliability/ReliabilityIncidentView.jsx', name => shared(name) || require(name)).default;
 

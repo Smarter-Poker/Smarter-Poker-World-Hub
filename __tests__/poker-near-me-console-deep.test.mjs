@@ -169,9 +169,9 @@ test('venue schedules expose each real calendar date without shifting or collaps
   assert.deepEqual(format('2026-11-01'), { iso: '2026-11-01', label: 'Nov 1, 2026' });
   assert.deepEqual(format('2028-02-29'), { iso: '2028-02-29', label: 'Feb 29, 2028' });
   for (const invalid of [null, undefined, '', '1970-01-01', '2026-02-29', '2026-13-01', '2026-10-40', 'not-a-date']) assert.equal(format(invalid), null);
-  const functions = ['scheduleGroupIsToday', 'scheduleVenueToday', 'compareScheduleOccurrences'].map(name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))?.[0]);
+  const functions = ['scheduleGroupIsToday', 'scheduleVenueToday'].map(name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))?.[0]);
   assert.ok(functions.every(Boolean));
-  const behavior = new Function(`${helper}; ${functions.join('\n')}; return { scheduleGroupIsToday, scheduleVenueToday, compareScheduleOccurrences };`)();
+  const behavior = new Function(`${helper}; ${functions.join('\n')}; return { scheduleGroupIsToday, scheduleVenueToday };`)();
   const today = behavior.scheduleVenueToday('America/New_York', new Date('2026-10-10T01:00:00Z'));
   assert.deepEqual(today, { iso: '2026-10-09', day: 'Friday' });
   assert.equal(behavior.scheduleVenueToday(null, new Date()), null);
@@ -182,10 +182,7 @@ test('venue schedules expose each real calendar date without shifting or collaps
   assert.equal(behavior.scheduleGroupIsToday('Friday', [{ event_date: '2026-10-09' }], today), true);
   assert.equal(behavior.scheduleGroupIsToday('Friday', [{ event_date: null }], today), true);
   assert.equal(behavior.scheduleGroupIsToday('Friday', [{ event_date: '1970-01-01' }], today), false);
-  const dated = [{ event_date: '2026-10-23', start_time: '18:00' }, { event_date: '2026-10-16', start_time: '18:00' }, { event_date: '2026-10-16', start_time: '11:00' }];
-  assert.deepEqual(dated.sort(behavior.compareScheduleOccurrences).map(row => row.event_date + ' ' + row.start_time), ['2026-10-16 18:00', '2026-10-16 11:00', '2026-10-23 18:00']);
-  assert.equal(behavior.compareScheduleOccurrences({ event_date: '2026-10-16', start_time: '9 AM' }, { event_date: '2026-10-16', start_time: '11 AM' }), 0, 'same-date source ordering is retained');
-  assert.match(page, /schedules\.sort\(compareScheduleOccurrences\)/);
+  assert.match(page, /return roomScheduleGroups\(allSchedules, tournamentSchedule\)/);
   assert.match(page, /var isToday = scheduleGroupIsToday\(day, schedules, scheduleToday\)/);
 });
 

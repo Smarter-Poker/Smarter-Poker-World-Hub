@@ -1,6 +1,7 @@
 import { formatPokerMoney, inferCurrencyForEvent } from './currencyFormat.mjs';
 import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import { hasContinuousHours } from './venueHours.mjs';
+import { weekdayOfIsoDate } from './pnmToday.mjs';
 /**
  * Tournament Value, Late-Reg Countdown & Venue Visitor Guidance Helpers.
  *
@@ -136,6 +137,16 @@ function publishedWindow(t) {
     return valid(mins) ? {mins, estimate:false} : null;
   }
   const rule = text.replace(/^(?:late )?reg(?:istration)?[: ]+/, '').trim();
+  // A published clock time ("Until 4:10 PM") is on the room's own clock. At or
+  // before the start it is the next day; more than 12 hours on is not a cut-off.
+  const start = parseTimeToMinutes(t.start_time);
+  const close = rule.match(/^(?:until |til |till |closes at |ends at )?(\d{1,2}:\d{2}\s*[ap]\.?m\.?)$/);
+  if (close) {
+    const at = parseTimeToMinutes(close[1]);
+    if (start == null || at == null) return null;
+    const mins = (at - start + 1440) % 1440;
+    return mins > 0 && mins <= 720 ? {mins, estimate:false} : null;
+  }
   const duration = rule.match(/^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/);
   if (duration && rule) {
     const mins = Number(duration[1] || 0) * 60 + Number(duration[2] || 0);
@@ -200,6 +211,25 @@ export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUnda
       minutesRemaining:remaining, estimated:registration.estimate, closesAt:new Date(start + registration.mins * MINUTE).toISOString()};
   }
   return inactive(date === today ? 'started' : 'scheduled');
+}
+
+/**
+ * When a reminder for one dated tournament is sent: 30 minutes before a
+ * published clock cut-off, otherwise 60 minutes before the start. The database
+ * sender applies the same rule (smarter_private.pnm_tournament_reminder_due).
+ * Null when the event has no exact date, time or room clock, or it is too late.
+ */
+export function tournamentReminderPlan(t, timeZone, now = new Date()) {
+  const zone = t?.timezone || t?.venue_timezone || timeZone;
+  const minutes = parseTimeToMinutes(t?.start_time);
+  const date = Date.parse(String(t?.event_date || '').slice(0, 10) + 'T00:00:00Z');
+  if (!zone || minutes == null || !(date > 0)) return null;
+  const start = tournamentStartInstant(zone, date + minutes * MINUTE);
+  if (!Number.isFinite(start)) return null;
+  const clock = /\d:\d{2}\s*[ap]\.?m/i.test(String(t.late_registration || '')) ? publishedWindow(t) : null;
+  const closes = clock ? start + clock.mins * MINUTE : null;
+  const due = closes ? closes - 30 * MINUTE : start - 60 * MINUTE;
+  return due > now.getTime() ? { due, start, closes } : null;
 }
 
 /**
@@ -775,6 +805,7 @@ export function computeRoomPlaybook(tournaments = []) {
   let highestGtd = 0;
   let deepestStack = 0;
   let nightlyCount = 0;
+  let dated = false;
   const dayScores = new Map();
 
   for (const t of list) {
@@ -785,7 +816,11 @@ export function computeRoomPlaybook(tournaments = []) {
     if (stack > deepestStack) deepestStack = stack;
     const mins = parseTimeToMinutes(t.start_time);
     if (mins != null && mins >= 17 * 60) nightlyCount += 1;
-    const day = String(t.day_of_week || '').trim();
+    // A one-off event is filed under its date. Count it on the weekday it falls on.
+    const filed = String(t.day_of_week || '').trim();
+    const onDate = weekdayOfIsoDate(filed);
+    if (onDate || /^\d{4}-\d{2}-\d{2}/.test(String(t.event_date || ''))) dated = true;
+    const day = onDate || filed;
     if (day && day.toLowerCase() !== 'daily') {
       const score = (gtd > 0 ? gtd / 1000 : 1) + (stack > 0 ? 1 : 0);
       dayScores.set(day, (dayScores.get(day) || 0) + score);
@@ -805,6 +840,7 @@ export function computeRoomPlaybook(tournaments = []) {
     deepestStack,
     nightlyCount,
     bestValueDay,
+    dated,
   };
 }
 

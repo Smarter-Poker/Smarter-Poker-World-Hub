@@ -1496,7 +1496,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     assert.match(view.text(), /PLO · Weekly/);
     assert.doesNotMatch(view.text(), /Private|sensitive|Request Seat/);
     assert.equal(view.root.findByType('a').props.href, '/hub/home-games/imported/' + importedRow.id);
-    const field = (name, value) => view.do(() => view.root.findByType(name).props.onChange({ target: { value } }));
+    const field = (name, value) => view.do(() => view.root.findAllByType(name)[0].props.onChange({ target: { value } }));
     const search = () => view.do(() => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     await field('input', '123 Private Street');
     await search();
@@ -1512,7 +1512,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
     ]);
     env.server = () => externalAnswer([]);
     await search();
-    assert.match(view.text(), /No Unclaimed Games Found/);
+    assert.match(view.text(), /No Games Found Here Yet/);
     assert.doesNotMatch(view.text(), /Thursday Game/);
   } finally { await view.close(); }
 });

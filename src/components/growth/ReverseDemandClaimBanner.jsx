@@ -57,7 +57,7 @@ export default function ReverseDemandClaimBanner({
               fontWeight: 800,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: '#34d399',
+              color: '#7dd3fc',
               marginBottom: 6,
             }}
           >
@@ -118,6 +118,30 @@ export default function ReverseDemandClaimBanner({
             Check Demand &amp; Claim Room
           </Link>
 
+          {cleanSlug ? (
+            <Link
+              href={`/preview/${encodeURIComponent(cleanSlug)}`}
+              prefetch={false}
+              data-testid="reverse-demand-preview-floor-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 44,
+                padding: '10px 16px',
+                background: '#06101f',
+                color: '#7dd3fc',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                borderRadius: 0,
+                fontSize: 13.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              Preview Live Floor Mirror
+            </Link>
+          ) : null}
+
           {dynamicClaimHref !== '/start/poker-club' ? (
             <Link
               href="/start/poker-club"
@@ -152,8 +176,8 @@ export default function ReverseDemandClaimBanner({
                 minHeight: 44,
                 padding: '10px 16px',
                 background: '#06101f',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
+                color: '#7dd3fc',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 borderRadius: 0,
                 fontSize: 13.5,
                 fontWeight: 800,

@@ -58,10 +58,12 @@ export function tierShareLabel(events) {
 }
 
 /**
- * The public floor for "how many live tournaments the directory lists in a
- * week": a round number at or below TOURNAMENT_WEEK_EVENTS. The site claimed
- * "4,500+" everywhere; the directory has never served that many in a week.
- * Every "N+ Weekly Tournaments" style claim must use this exact label (the
- * law test enforces it).
+ * The public "N+ weekly tournaments" claim, from its own newer read of the same
+ * served set (2026-12-31: 2,019 events over the next seven days, 1,934 the week
+ * after). It is rounded down with a tenth to spare so a quiet week stays true,
+ * and scripts/check-venue-count-snapshot.mjs fails when the database holds fewer.
+ * Every "N+ Weekly Tournaments" style claim must use this exact label.
  */
-export const WEEKLY_TOURNAMENT_LABEL = `${Math.floor(TOURNAMENT_WEEK_EVENTS / 100) * 100}+`;
+export const WEEKLY_CLAIM_READ = Object.freeze({ at: '2026-12-31', events: 2019 });
+export const WEEKLY_TOURNAMENT_FLOOR = Math.floor((WEEKLY_CLAIM_READ.events * 0.9) / 100) * 100;
+export const WEEKLY_TOURNAMENT_LABEL = `${WEEKLY_TOURNAMENT_FLOOR.toLocaleString('en-US')}+`;

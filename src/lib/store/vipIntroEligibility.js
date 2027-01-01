@@ -13,17 +13,27 @@ import { VIP_INTRO_CHECKOUT_LIMITS, readVipIntroOfferSwitch } from './vipIntroOf
  * The answer is `null` when it could not be read. A caller must treat that as
  * unknown - never as eligible and never as ineligible.
  */
+const NEVER_PAID_VIP_SUBSCRIPTION_STATUSES = new Set([
+  'incomplete',
+  'incomplete_expired',
+]);
+
 export async function readVipIntroEligibility(supabase, userId) {
   if (!supabase || typeof userId !== 'string' || !userId) return null;
   const { data, error } = await supabase
     .from('vip_subscriptions')
-    .select('stripe_subscription_id')
+    .select('stripe_subscription_id, status')
     .eq('user_id', userId)
     .not('stripe_subscription_id', 'is', null)
     .not('stripe_subscription_id', 'like', 'diamond_%')
-    .limit(1);
+    .limit(20);
   if (error || !Array.isArray(data)) return null;
-  return data.length === 0;
+  const qualifyingRows = data.filter((row) => {
+    if (row?.status === undefined || row?.status === null) return true;
+    const status = String(row.status).trim().toLowerCase();
+    return status.length > 0 && !NEVER_PAID_VIP_SUBSCRIPTION_STATUSES.has(status);
+  });
+  return qualifyingRows.length === 0;
 }
 
 /**

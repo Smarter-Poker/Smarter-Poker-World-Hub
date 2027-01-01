@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
-  HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS,
+  HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS, runHostLoopCanary,
 } from '../scripts/ci/home-games-qa-identity.mjs';
-import { runHomeGamesLiveCheck, seatsOf, tomorrowInChicago, QA_SEAT } from '../scripts/qualification/homeGamesLive.mjs';
+import { anHourFromNowInChicago, runHomeGamesLiveCheck, seatsOf, tomorrowInChicago, QA_SEAT } from '../scripts/qualification/homeGamesLive.mjs';
 
 const marked = (role, over = {}) => ({
   id: role === 'host' ? 'aaaaaaaa-0000-4000-8000-000000000001' : 'aaaaaaaa-0000-4000-8000-000000000002',
@@ -71,7 +71,8 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false } = {}) {
+function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false, arrival = {} } = {}) {
+  let night = null; // the second game: null, then { said, here }
   const calls = [];
   let search = null;
   let deadline;
@@ -82,11 +83,14 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
     const reply = (status, json) => ({ status, text: async () => JSON.stringify(json) });
     if (route === '/api/admin/pnm-search-gaps?home=1') return staffReportLeak?reply(200,{home:{}}):reply(403,{});
     if (route === '/api/commander/home-games/events') {
+      if (JSON.parse(init.body).title === 'Release Check Arrival') { night = { said: false, here: null }; return reply(201, { event: { id: 'game-2' } }); }
       deadline = JSON.parse(init.body).rsvp_closes_at;
       return reply(201, { event: { id: 'game-1' } });
     }
     if (route === '/api/commander/home-games/events/game-1' && init.method === 'GET')
       return reply(200,{event:{id:'game-1', rsvp_closes_at:deadline, ...game}});
+    if (route === '/api/commander/home-games/events/game-2/rsvp') { night.said = JSON.parse(init.body).response === 'yes'; return reply(200, { success: true }); }
+    if (route === '/api/commander/home-games/events/game-2' && init.method === 'DELETE') { night = null; return reply(200, { success: true }); }
     if (route.startsWith('/api/home-games/tables?')) return reply(200, { success: true, data: [{ id: 'table-1' }] });
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
     if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
@@ -126,6 +130,22 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
           ? {data:{scope:'game',game_id:args.p_game,expired_count:0,waitlist_priority_mode:'fifo'},error:null}
           : {data:null,error:{message:'FORBIDDEN'}};
       }
+      if (name === 'hg_player_here') {
+        assert.equal(args.p_game, 'game-2');
+        assert.ok(who.endsWith('player'));
+        if (arrival.refused) return { data: null, error: { message: arrival.refused } };
+        if (!night.said) return { data: null, error: { message: 'SEAT_REQUIRED' } };
+        const already = Boolean(night.here) && !arrival.twice;
+        night.here = night.here || '2026-12-31T20:00:00Z';
+        return { data: { ok: true, here: night.here, already }, error: null };
+      }
+      if (name === 'hg_undo_arrival') {
+        assert.deepEqual(args, { p_game: 'game-2', p_member: 'm' });
+        if (!who.endsWith('host') && !arrival.playerUndo) return { data: null, error: { message: 'HOST_ONLY' } };
+        night.here = null;
+        return { data: { ok: true }, error: null };
+      }
+      if (name === 'hg_host_invite') { assert.deepEqual(args, { p_dismiss: false }, 'the card is never put away'); return { data: { ok: true, invite: null }, error: null }; }
       if (name==='hg_night') return {data:{private:true,owner:who.endsWith('host'),staff:staffLeak||who.endsWith('host'),posts:[]}};
       if (name.startsWith('hg_') && name.includes('search')) {
         calls.push(name);
@@ -136,7 +156,7 @@ function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true,
         return { data: { limit: 8, alertsPaused: false, searches: search ? [search] : [] }, error: null };
       }
       const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') ? 'r-1' : null }] : [];
-      return { data: { events: [{ id: 'game-1', tables: [{ id: 'table-1', seats }] }] }, error: null };
+      return { data: { events: [{ id: 'game-1', tables: [{ id: 'table-1', seats }] }, ...(night ? [{ id: 'game-2', here: night.here, tables: [] }] : [])] }, error: null };
     },
   });
   const sessions = { host: { access_token: 'host' }, player: { access_token: 'player' }, groupId: 'group-1' };
@@ -156,6 +176,52 @@ test('a full night passes and cancels the game', async () => {
   assert.ok(!JSON.stringify(report).includes("A".repeat(32)));
   assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
   assert.ok(h.calls.includes('POST /api/live/room-camera'));
+  assert.ok(report.steps.some((x) => x.name === 'a player checks in once, and only the host can take it back' && x.ok));
+  assert.ok(report.steps.some((x) => x.name === 'the player reads their own Ready To Host card' && x.ok));
+  assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-2'));
+});
+
+test('the check-in game starts an hour from now on the Chicago clock, across midnight', () => {
+  assert.deepEqual(anHourFromNowInChicago(new Date('2026-12-31T20:05:40Z')), { scheduled_date: '2026-12-31', start_time: '15:05' });
+  assert.deepEqual(anHourFromNowInChicago(new Date('2027-01-01T05:30:00Z')), { scheduled_date: '2027-01-01', start_time: '00:30' });
+  assert.deepEqual(anHourFromNowInChicago(new Date('2026-07-01T04:10:00Z')), { scheduled_date: '2026-07-01', start_time: '00:10' });
+});
+
+test('a check-in that is refused, counted twice or undone by a player fails, and the game is still cancelled', async () => {
+  for (const [arrival, said] of [[{ refused: 'ARRIVAL_CLOSED' }, /a player with no reply checked in/], [{ twice: true }, /recorded again/], [{ playerUndo: true }, /a player took an arrival back/]]) {
+    const h = harness({ arrival });
+    const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 });
+    assert.equal(report.ok, false);
+    assert.match(report.failure, said);
+    assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-2'), 'the game never stays on the board');
+    assert.ok(!h.calls.some((c) => c.startsWith('hg_save')), 'nothing runs after a failure');
+  }
+});
+
+// The review request, demand alert and host invite are sent by the database on
+// a schedule. They are played by the marked pair only, inside one transaction
+// that undoes itself, in a step of their own.
+test('the host loop check runs for the marked pair, says which notice broke, and holds the service credential alone', async () => {
+  const admin = ({ answer, users = [marked('host'), marked('player')], group = { id: 'group-1' } }) => {
+    const calls = [];
+    const q = { select: () => q, eq: () => q, then: (done) => Promise.resolve({ data: group ? [group] : [], error: null }).then(done) };
+    return { calls, auth: { admin: { listUsers: async () => ({ data: { users } }) } }, from: () => q, rpc: async (name, args) => { calls.push([name, args]); return answer; } };
+  };
+  const good = admin({ answer: { data: { ok: true }, error: null } });
+  assert.deepEqual(await runHostLoopCanary(good), { ok: true });
+  assert.deepEqual(good.calls, [['hg_host_loop_canary', { p_host: marked('host').id, p_player: marked('player').id, p_group: 'group-1' }]]);
+  assert.deepEqual(await runHostLoopCanary(admin({ answer: { data: { ok: false, step: 'demand', error: 'x' }, error: null } })), { ok: false, failure: 'the local demand alert: x' });
+  assert.equal((await runHostLoopCanary(admin({ answer: { data: null, error: null } }))).ok, false, 'no answer is not a pass');
+  await assert.rejects(runHostLoopCanary(admin({ answer: { data: null, error: { message: 'missing' } } })), /refused: missing/);
+  await assert.rejects(runHostLoopCanary(admin({ users: [marked('host')] })), /fixture-missing/);
+  await assert.rejects(runHostLoopCanary(admin({ users: [marked('host', { app_metadata: {} }), marked('player')] })), /unmarked account/);
+  await assert.rejects(runHostLoopCanary(admin({ group: null })), /fixture-missing/);
+  const steps = readFileSync(new URL('../.github/workflows/home-games-live-check.yml', import.meta.url), 'utf8').split(/\n      - /);
+  const night = steps.findIndex((x) => x.includes('Play the game night on production'));
+  const canary = steps.findIndex((x) => x.includes('home-games-qa-identity.mjs host-loop-canary'));
+  assert.ok(night > 0 && canary > night, 'it runs after the game night, so its failure is the one reported');
+  assert.match(steps[canary], /HOME_GAMES_LIVE_REPORT/);
+  assert.doesNotMatch(steps[canary], /continue-on-error|if:/);
 });
 
 test('a refused claim fails the check and still cancels the game', async () => {

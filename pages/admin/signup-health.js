@@ -151,7 +151,7 @@ export async function getServerSideProps({ req, res }) {
         try {
             const q = adm
                 .from('sms_otp_send_log')
-                .select('outcome, provider_error_code')
+                .select('outcome, provider_error_code, twilio_sid')
                 .gte('created_at', ssrCutoff7d)
                 .limit(1000);
             return Promise.resolve(q).catch(() => ({ data: [] }));
@@ -163,7 +163,7 @@ export async function getServerSideProps({ req, res }) {
         try {
             const q = adm
                 .from('sms_delivery_receipts')
-                .select('status, error_code')
+                .select('sid, status, error_code')
                 .gte('created_at', ssrCutoff7d)
                 .limit(1000);
             return Promise.resolve(q).catch(() => ({ data: [] }));
@@ -1897,7 +1897,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                         Completion Matrix By Auth Door (7 Days)
                     </h2>
                     <p style={{ ...S.p, color: '#bdd0e2' }}>
-                        Real Human Funnel From Signup Through Verified Email, Verified Phone, Club Join, And First Hand Played.
+                        Real Human Funnel From Signup Through Verified Email, Verified Phone, Club Join, First Hand Played, And Paid VIP. Test Accounts Are Left Out.
                     </p>
                 </div>
                 <span style={S.attrBadge}>Total Humans: {total}</span>
@@ -1912,6 +1912,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                             <th style={S.th}>Phone Verified</th>
                             <th style={S.th}>Club Joined</th>
                             <th style={S.th}>First Hand</th>
+                            <th style={S.th}>Paid VIP</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1923,6 +1924,7 @@ function ProviderCompletionMatrixCard({ rows }) {
                                 <td style={S.td}>{Number(r.phoneVerified || 0)} ({Number(r.phoneVerifiedPct || 0)}%)</td>
                                 <td style={S.td}>{Number(r.clubJoined || 0)} ({Number(r.clubJoinedPct || 0)}%)</td>
                                 <td style={S.td}>{Number(r.firstHandPlayed || 0)} ({Number(r.firstHandPct || 0)}%)</td>
+                                <td style={S.td}>{r.vipJoined == null ? 'Not Read' : `${Number(r.vipJoined)} (${Number(r.vipJoinedPct || 0)}%)`}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -2981,7 +2983,7 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                                                 {row.auto_payout_status === 'auto_issued' ? 'Auto-Issued' : (row.ticket_status || 'pending')}
                                             </span>
                                             {row.offer_type && (
-                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#fcd34d', marginTop: 4 }}>
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#86daff', marginTop: 4 }}>
                                                     {row.offer_type === 'chips25' ? '25 Free Chips' : '35 Free Ticket'}
                                                 </div>
                                             )}

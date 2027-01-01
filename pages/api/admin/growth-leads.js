@@ -46,6 +46,7 @@ import {
   extractGeoFromPokerText,
   generateRefCode,
   isAgilePlanningPokerNoise,
+  isAutonomousScraperCapturedRow,
   isNonPokerHarvestNoise,
   isSyntheticOrInternalLeadContact,
   matchCommentKeyword,
@@ -67,8 +68,11 @@ import {
   isAttributableOutreachEmail,
   isEligibleScrapedOutreachEmail,
 } from '../../../src/lib/growth/autonomousLeadScraper.server.mjs';
+import { decideLetters, listLetters } from '../../../src/lib/growth/outreachLetters.server.mjs';
+import { loadCommanderDemoReport } from '../../../src/lib/growth/commanderDemoRequest.server.mjs';
 import {
   buildClosedLoopRoiLeaderboard,
+  computeClosedLoopMrrAttribution,
   computeWhaleSlaEscalations,
   loadUnifiedFirstPartyB2BPipeline,
   promoteVerifiedPublicEventsFromSocialLeads,
@@ -204,7 +208,119 @@ const GROWTH_CRON_JOB_NAMES = Object.freeze([
   'growth-lead-ingest',
   'jaqk-demo-heartbeat',
   'live-reminders',
+  'growth-watchdog',
 ]);
+
+const WATCHDOG_CRON_ALIASES = Object.freeze([
+  'growth-watchdog',
+  'growth-pipeline-watchdog',
+  'growth-premarket-selftest',
+]);
+
+const GROWTH_CRON_QUERY_NAMES = Object.freeze([
+  ...new Set([...GROWTH_CRON_JOB_NAMES, ...WATCHDOG_CRON_ALIASES]),
+]);
+
+export function resolveCronHealthRowForJob(cronName, cronRowByName) {
+  if (!cronRowByName || typeof cronRowByName.get !== 'function') return null;
+  if (cronName !== 'growth-watchdog') {
+    return cronRowByName.get(cronName) || null;
+  }
+  let bestRow = null;
+  let bestMs = -Infinity;
+  for (const alias of WATCHDOG_CRON_ALIASES) {
+    const candidate = cronRowByName.get(alias);
+    if (!candidate) continue;
+    const runMs = candidate.last_run_at ? Date.parse(String(candidate.last_run_at)) : NaN;
+    if (Number.isFinite(runMs)) {
+      if (runMs > bestMs) {
+        bestMs = runMs;
+        bestRow = candidate;
+      }
+    } else if (!bestRow) {
+      bestRow = candidate;
+    }
+  }
+  return bestRow;
+}
+
+export const ALLOWED_EXPORT_SEGMENTS = new Set([
+  'all',
+  'auto_outreach',
+  'poker_clubs',
+  'charities',
+  'home_games',
+  'online_players',
+  'phone_only_dialer',
+  'trapped_fb_form',
+]);
+
+export function mapDeliverabilityCircuitStatusLabel(rawState) {
+  const s = String(rawState || 'healthy').trim().toLowerCase();
+  if (s === 'half_open' || s === 'half-open' || s === 'probe') return 'Half-Open Probe';
+  if (s === 'elevated' || s === 'throttled') return 'Throttled';
+  if (s === 'tripped' || s === 'cooldown' || s === 'paused' || s === '24h_cooldown') {
+    return '24h Cooldown';
+  }
+  return 'Healthy';
+}
+
+export function splitMultiChannelNoEmailBuckets(multiChannelItems = [], autoOutreachItems = []) {
+  const phoneOnly = [];
+  const trappedFbForm = [];
+  const seenTrappedKeys = new Set();
+
+  for (const room of Array.isArray(multiChannelItems) ? multiChannelItems : []) {
+    if (!room || typeof room !== 'object') continue;
+    const hasPhone = Boolean(String(room.phone || '').trim());
+    const hasFbOrForm = Boolean(
+      String(room.contactFormUrl || '').trim() ||
+        String(room.facebookUrl || '').trim() ||
+        String(room.instagramUrl || '').trim()
+    );
+    if (hasPhone) {
+      phoneOnly.push(room);
+    }
+    if (hasFbOrForm) {
+      const k = `venue:${room.id}`;
+      seenTrappedKeys.add(k);
+      trappedFbForm.push(room);
+    }
+  }
+
+  for (const qItem of Array.isArray(autoOutreachItems) ? autoOutreachItems : []) {
+    if (!qItem || typeof qItem !== 'object') continue;
+    const hasEmail = Boolean(String(qItem.prospect_email || '').trim());
+    const isFbSource = String(qItem.source_type || '').toLowerCase() === 'facebook_page_rescue';
+    if (hasEmail && !isFbSource) continue;
+    const meta = qItem.metadata && typeof qItem.metadata === 'object' ? qItem.metadata : {};
+    const contactFormUrl = String(meta.contactFormUrl || meta.contact_form_url || '').trim() || null;
+    const facebookUrl = String(meta.facebookUrl || meta.facebook_url || qItem.source_url || '').trim() || null;
+    if (!contactFormUrl && !facebookUrl && !isFbSource) continue;
+    const k = qItem.venue_id ? `venue:${qItem.venue_id}` : `queue:${qItem.id}`;
+    if (seenTrappedKeys.has(k)) continue;
+    seenTrappedKeys.add(k);
+    trappedFbForm.push({
+      id: qItem.venue_id || qItem.id,
+      name: qItem.organization_name || qItem.prospect_name || 'Poker Room',
+      city: qItem.city || null,
+      state: qItem.state || null,
+      venueType: qItem.vertical || 'poker_clubs',
+      pokerTables: Number(meta.pokerTables || meta.tables || 0) || null,
+      phone: qItem.prospect_phone || null,
+      website: qItem.website_url || null,
+      contactFormUrl,
+      facebookUrl,
+      instagramUrl: null,
+      demoLink: qItem.demo_url || qItem.prebuilt_asset_url || null,
+    });
+  }
+
+  return {
+    phoneOnlyRooms: { totalCount: phoneOnly.length, items: phoneOnly },
+    trappedFbFormVenues: { totalCount: trappedFbForm.length, items: trappedFbForm },
+  };
+}
 
 const PHASE15_AUTO_OUTREACH_SELECT =
   'id, tracking_token, prospect_email, prospect_phone, prospect_name, organization_name, vertical, source_type, source_url, website_url, venue_id, series_id, captured_lead_id, city, state, prebuilt_asset_url, demo_url, outreach_status, touch_count, touch1_sent_at, touch2_sent_at, touch3_sent_at, next_touch_after, first_clicked_at, last_clicked_at, click_count, human_click_count, scanner_prefetch_count, demo_launched_at, demo_surfaces_explored, demo_followup_sent_at, custom_mirror_requested_at, trial_provisioned_at, provisioned_venue_id, concierge_auto_replied_at, subject_variant, prospect_timezone, referred_email, reply_intent, smart_reply_draft, replied_at, last_error, alternate_emails, fallback_attempted, mx_verified_at, recipient_domain, metadata, created_at, updated_at';
@@ -398,10 +514,299 @@ export async function loadMultiChannelNoEmailVenues(adm) {
     return {
       totalCount: qualified.length,
       items: qualified.slice(0, 60),
+      allItems: qualified,
     };
   } catch {
-    return { totalCount: 0, items: [] };
+    return { totalCount: 0, items: [], allItems: [] };
   }
+}
+
+const ROLLUP_EXCLUDED_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'ymail.com',
+  'hotmail.com',
+  'outlook.com',
+  'live.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'comcast.net',
+  'att.net',
+  'sbcglobal.net',
+  'verizon.net',
+  'facebook.com',
+  'fb.com',
+  'instagram.com',
+  'pokeratlas.com',
+  'hendonmob.com',
+  'cardplayer.com',
+  'pokernews.com',
+  'yelp.com',
+  'tripadvisor.com',
+  'eventbrite.com',
+  'meetup.com',
+  'smarter.poker',
+]);
+
+function extractRollupRegistrableDomain(rawUrlOrEmail) {
+  const raw = String(rawUrlOrEmail || '').trim().toLowerCase();
+  if (!raw) return null;
+  let host = '';
+  if (raw.includes('@') && !/^https?:\/\//.test(raw)) {
+    host = raw.split('@')[1] || '';
+  } else {
+    try {
+      const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+      host = u.hostname.toLowerCase();
+    } catch {
+      host = '';
+    }
+  }
+  host = host.replace(/^www\./, '').replace(/\.+$/, '');
+  if (!host || !host.includes('.')) return null;
+  const parts = host.split('.').filter(Boolean);
+  let root = host;
+  if (parts.length > 2) {
+    const secondLast = parts[parts.length - 2];
+    if (
+      ['co', 'com', 'org', 'net', 'edu', 'gov'].includes(secondLast) &&
+      parts[parts.length - 1].length === 2
+    ) {
+      root = parts.slice(-3).join('.');
+    } else {
+      root = parts.slice(-2).join('.');
+    }
+  }
+  if (!root || ROLLUP_EXCLUDED_DOMAINS.has(root)) return null;
+  for (const blocked of ROLLUP_EXCLUDED_DOMAINS) {
+    if (root.endsWith(`.${blocked}`)) return null;
+  }
+  return root;
+}
+
+/**
+ * Multi-Venue Operator Rollups (`buildMultiVenueOperatorRollups`):
+ * Clusters distinct venues (`venueCount >= 2`) across `growth_auto_outreach_queue`
+ * and `poker_venues` by shared non-freemail registrable domain or normalized `phone_e164`.
+ */
+export function buildMultiVenueOperatorRollups({ queueRows = [], venueRows = [] } = {}) {
+  const distinctVenues = new Map();
+
+  const upsertDistinctVenue = ({
+    venueId = null,
+    name = '',
+    city = '',
+    state = '',
+    email = '',
+    phone = '',
+    website = '',
+  }) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName || /^zz\s+internal\s+qa/i.test(cleanName)) return;
+    const cleanCity = String(city || '').trim() || null;
+    const cleanState = String(state || '').trim().toUpperCase() || null;
+    const cleanEmail =
+      typeof email === 'string' && email.trim().includes('@') ? email.trim().toLowerCase() : null;
+    const cleanPhone = phone ? normalizePhoneE164(phone) : null;
+    const domainFromWeb = extractRollupRegistrableDomain(website);
+    const domainFromEmail = cleanEmail ? extractRollupRegistrableDomain(cleanEmail) : null;
+    const domain = domainFromWeb || domainFromEmail || null;
+
+    if (!domain && !cleanPhone) return;
+
+    const vidNum = Number(venueId);
+    const dedupeKey =
+      Number.isFinite(vidNum) && vidNum > 0
+        ? `vid:${vidNum}`
+        : `org:${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '')}|${(cleanCity || '').toLowerCase()}|${cleanState || ''}`;
+
+    const prev = distinctVenues.get(dedupeKey);
+    if (!prev) {
+      distinctVenues.set(dedupeKey, {
+        dedupeKey,
+        name: cleanName,
+        city: cleanCity,
+        state: cleanState,
+        email: cleanEmail,
+        phone: cleanPhone,
+        domain,
+      });
+    } else {
+      if (!prev.email && cleanEmail) prev.email = cleanEmail;
+      if (!prev.phone && cleanPhone) prev.phone = cleanPhone;
+      if (!prev.domain && domain) prev.domain = domain;
+      if (!prev.city && cleanCity) prev.city = cleanCity;
+      if (!prev.state && cleanState) prev.state = cleanState;
+    }
+  };
+
+  for (const v of Array.isArray(venueRows) ? venueRows : []) {
+    if (!v || typeof v !== 'object') continue;
+    if (v.is_active === false || v.is_suppressed === true) continue;
+    upsertDistinctVenue({
+      venueId: v.id,
+      name: v.name,
+      city: v.city,
+      state: v.state,
+      email: v.email,
+      phone: v.phone,
+      website: v.website,
+    });
+  }
+
+  for (const q of Array.isArray(queueRows) ? queueRows : []) {
+    if (!q || typeof q !== 'object') continue;
+    upsertDistinctVenue({
+      venueId: q.venue_id,
+      name: q.organization_name || q.prospect_name,
+      city: q.city,
+      state: q.state,
+      email: q.prospect_email,
+      phone: q.prospect_phone,
+      website: q.website_url || q.source_url,
+    });
+  }
+
+  const domainGroups = new Map();
+  const phoneGroups = new Map();
+
+  for (const rec of distinctVenues.values()) {
+    if (rec.domain) {
+      const gk = `domain:${rec.domain}`;
+      if (!domainGroups.has(gk)) domainGroups.set(gk, []);
+      domainGroups.get(gk).push(rec);
+    }
+    if (rec.phone) {
+      const pk = `phone:${rec.phone}`;
+      if (!phoneGroups.has(pk)) phoneGroups.set(pk, []);
+      phoneGroups.get(pk).push(rec);
+    }
+  }
+
+  const seenClusterSignatures = new Set();
+  const rollups = [];
+
+  const collectClusters = (groupMap) => {
+    for (const [groupKey, members] of groupMap.entries()) {
+      if (members.length < 2) continue;
+      const sig = members
+        .map((m) => m.dedupeKey)
+        .sort()
+        .join('||');
+      if (seenClusterSignatures.has(sig)) continue;
+      seenClusterSignatures.add(sig);
+
+      const organizationNames = [...new Set(members.map((m) => m.name).filter(Boolean))];
+      const cities = [...new Set(members.map((m) => m.city).filter(Boolean))];
+      const states = [...new Set(members.map((m) => m.state).filter(Boolean))];
+      const primaryEmail =
+        members.map((m) => m.email).find((e) => e && extractRollupRegistrableDomain(e)) ||
+        members.map((m) => m.email).find(Boolean) ||
+        null;
+      const primaryPhone = members.map((m) => m.phone).find(Boolean) || null;
+      const brandLabel = organizationNames[0] || 'Multi-Room Group';
+      const locSummary =
+        cities.length > 0 ? cities.slice(0, 4).join(', ') : states.join(', ') || 'your markets';
+
+      const suggestedSwitchPitch = `Managing ${members.length} rooms across ${locSummary} under ${brandLabel} on Club Commander consolidates every floor waitlist, Smart TV tournament clock, and player roster into one flat-rate multi-venue dashboard with our 4-Hour LAN Offline Continuity Relay and zero per-table fees.`;
+
+      rollups.push({
+        groupKey,
+        venueCount: members.length,
+        organizationNames,
+        cities,
+        states,
+        primaryEmail,
+        primaryPhone,
+        suggestedSwitchPitch,
+      });
+    }
+  };
+
+  collectClusters(domainGroups);
+  collectClusters(phoneGroups);
+
+  rollups.sort((a, b) => b.venueCount - a.venueCount || a.groupKey.localeCompare(b.groupKey));
+  return rollups.slice(0, 50);
+}
+
+/**
+ * Non-Email Venue Playbooks (`buildNonEmailVenuePlaybooks`):
+ * Partitions every actionable unclaimed non-email `poker_venues` row into
+ * `phoneOnly`, `facebookOnly`, or `contactFormOnly` so zero non-email rooms sit stranded.
+ */
+export function buildNonEmailVenuePlaybooks(noEmailVenues = []) {
+  const phoneOnlyList = [];
+  const facebookOnlyList = [];
+  const contactFormOnlyList = [];
+
+  for (const room of Array.isArray(noEmailVenues) ? noEmailVenues : []) {
+    if (!room || typeof room !== 'object') continue;
+    const phone = String(room.phone || '').trim();
+    const contactFormUrl = String(room.contactFormUrl || room.contact_form_url || '').trim();
+    const facebookUrl = String(
+      room.facebookUrl || room.instagramUrl || room.facebook_url || ''
+    ).trim();
+
+    if (!phone && !contactFormUrl && !facebookUrl) continue;
+
+    const cleanName = String(room.name || 'Poker Room').trim();
+    const loc = [room.city, room.state].filter(Boolean).join(', ');
+    const demoUrl =
+      room.demoLink ||
+      `https://smarter.poker/commander/demo?org=${encodeURIComponent(cleanName)}`;
+
+    if (contactFormUrl) {
+      contactFormOnlyList.push({
+        ...room,
+        playbookChannel: 'website_contact_form',
+        playbookScript: `Hi ${cleanName} Floor Team${loc ? ` (${loc})` : ''} - we configured a zero-login 24/7 Club Commander live waitlist & Smart TV tournament clock preview for ${cleanName}: ${demoUrl} - happy to unlock your verified room listing whenever helpful.`,
+      });
+    } else if (facebookUrl && !phone) {
+      facebookOnlyList.push({
+        ...room,
+        playbookChannel: 'facebook_page_dm',
+        playbookScript: `Hi ${cleanName} Team${loc ? ` (${loc})` : ''} - local poker players check Smarter.Poker for live room schedules and waitlists. Here is a zero-login live floor & Smart TV blind clock preview tailored for ${cleanName}: ${demoUrl}`,
+      });
+    } else {
+      phoneOnlyList.push({
+        ...room,
+        playbookChannel: 'phone_dialer',
+        playbookScript: `Ask for the Poker Room Manager or Floor Brush at ${cleanName}${loc ? ` (${loc})` : ''}: offer to text or unlock their verified Smarter.Poker live waitlist & Smart TV blind clock preview (${demoUrl}).`,
+      });
+    }
+  }
+
+  return {
+    totalNonEmailVenues:
+      phoneOnlyList.length + facebookOnlyList.length + contactFormOnlyList.length,
+    counts: {
+      phoneOnly: phoneOnlyList.length,
+      facebookOnly: facebookOnlyList.length,
+      contactFormOnly: contactFormOnlyList.length,
+    },
+    phoneOnly: {
+      count: phoneOnlyList.length,
+      totalCount: phoneOnlyList.length,
+      items: phoneOnlyList.slice(0, 40),
+    },
+    facebookOnly: {
+      count: facebookOnlyList.length,
+      totalCount: facebookOnlyList.length,
+      items: facebookOnlyList.slice(0, 40),
+    },
+    contactFormOnly: {
+      count: contactFormOnlyList.length,
+      totalCount: contactFormOnlyList.length,
+      items: contactFormOnlyList.slice(0, 40),
+    },
+  };
 }
 
 async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' } = {}) {
@@ -810,6 +1215,7 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
         fallbackRotatedCount,
       },
       items,
+      allItems: normalizedAll,
       multiChannelRooms: multiChannelRooms || emptyMultiChannelRooms,
       cohortFunnel,
       subjectBanditStats,
@@ -819,6 +1225,7 @@ async function loadAutonomousOutreachPipelineSummary(adm, { verticalFilter = '' 
     return {
       stats: emptyStats,
       items: [],
+      allItems: [],
       multiChannelRooms: emptyMultiChannelRooms,
       cohortFunnel: emptyCohortFunnel,
       subjectBanditStats: emptySubjectBanditStats,
@@ -1122,6 +1529,206 @@ function escapeCsvCell(raw) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+const SEGMENT_CSV_HEADER =
+  'record_type,id,organization_name,contact_name,vertical,status,email,phone,city,state,tables,website_url,contact_form_url,facebook_url,preview_url,created_at';
+
+export function buildSegmentedCrmExportPayload(rows = [], format = 'csv', segment = 'all') {
+  const safeSegment = ALLOWED_EXPORT_SEGMENTS.has(segment) ? segment : 'all';
+  if (format === 'json') {
+    return {
+      contentType: 'application/json; charset=utf-8',
+      filename: `smarter-poker-growth-crm-${safeSegment}.json`,
+      body: JSON.stringify(
+        {
+          ok: true,
+          segment: safeSegment,
+          count: rows.length,
+          generatedAt: new Date().toISOString(),
+          rows,
+        },
+        null,
+        2
+      ),
+    };
+  }
+  const lines = [SEGMENT_CSV_HEADER];
+  for (const r of rows) {
+    const cells = [
+      r.record_type || '',
+      r.id || '',
+      r.organization_name || '',
+      r.contact_name || '',
+      r.vertical || '',
+      r.status || '',
+      r.email || '',
+      r.phone || '',
+      r.city || '',
+      r.state || '',
+      r.tables ?? '',
+      r.website_url || '',
+      r.contact_form_url || '',
+      r.facebook_url || '',
+      r.preview_url || '',
+      r.created_at || '',
+    ].map(escapeCsvCell);
+    lines.push(cells.join(','));
+  }
+  return {
+    contentType: 'text/csv; charset=utf-8',
+    filename: `smarter-poker-growth-crm-${safeSegment}.csv`,
+    body: `${lines.join('\r\n')}\r\n`,
+  };
+}
+
+async function exportSegmentedGrowthCrm(adm, res, format = 'csv', rawSegment = 'all') {
+  const cleanSegment = String(rawSegment || 'all').trim().toLowerCase() || 'all';
+  if (!ALLOWED_EXPORT_SEGMENTS.has(cleanSegment)) {
+    return res.status(400).json({
+      error: `Invalid segment "${cleanSegment}". Allowed segments: ${[...ALLOWED_EXPORT_SEGMENTS].join(', ')}`,
+    });
+  }
+
+  const verticalFilter = ['poker_clubs', 'charities', 'home_games', 'online_players'].includes(
+    cleanSegment
+  )
+    ? cleanSegment
+    : '';
+
+  const [capRes, autoOutreachSummary] = await Promise.all([
+    Promise.resolve()
+      .then(() => {
+        let q = adm
+          .from('growth_captured_leads')
+          .select(
+            'id, created_at, vertical, role_type, table_code, step_completed, display_name, organization_name, email, phone_e164, city, state, table_count, triage_status, whale_score, tool_config'
+          )
+          .order('created_at', { ascending: false })
+          .limit(1500);
+        if (verticalFilter) {
+          q = q.eq('vertical', toDbGrowthVertical(verticalFilter));
+        }
+        return q;
+      })
+      .catch(() => ({ data: [], error: null })),
+    loadAutonomousOutreachPipelineSummary(adm, { verticalFilter }),
+  ]);
+
+  const buckets = splitMultiChannelNoEmailBuckets(
+    autoOutreachSummary.multiChannelRooms?.items || [],
+    autoOutreachSummary.items || []
+  );
+
+  const exportRows = [];
+
+  if (cleanSegment === 'phone_only_dialer') {
+    for (const room of buckets.phoneOnlyRooms.items) {
+      exportRows.push({
+        record_type: 'phone_only_dialer',
+        id: String(room.id || ''),
+        organization_name: room.name || '',
+        contact_name: '',
+        vertical: 'poker_clubs',
+        status: 'unclaimed_phone_ready',
+        email: '',
+        phone: room.phone || '',
+        city: room.city || '',
+        state: room.state || '',
+        tables: room.pokerTables ?? '',
+        website_url: room.website || '',
+        contact_form_url: room.contactFormUrl || '',
+        facebook_url: room.facebookUrl || '',
+        preview_url: room.demoLink || `/preview/${encodeURIComponent(String(room.id || 'room'))}`,
+        created_at: '',
+      });
+    }
+  } else if (cleanSegment === 'trapped_fb_form') {
+    for (const room of buckets.trappedFbFormVenues.items) {
+      exportRows.push({
+        record_type: 'trapped_fb_form',
+        id: String(room.id || ''),
+        organization_name: room.name || '',
+        contact_name: '',
+        vertical: 'poker_clubs',
+        status: 'unclaimed_fb_or_form',
+        email: '',
+        phone: room.phone || '',
+        city: room.city || '',
+        state: room.state || '',
+        tables: room.pokerTables ?? '',
+        website_url: room.website || '',
+        contact_form_url: room.contactFormUrl || '',
+        facebook_url: room.facebookUrl || '',
+        preview_url: room.demoLink || `/preview/${encodeURIComponent(String(room.id || 'room'))}`,
+        created_at: '',
+      });
+    }
+  } else {
+    if (cleanSegment !== 'auto_outreach') {
+      for (const rawCap of Array.isArray(capRes?.data) ? capRes.data : []) {
+        const c = projectCapturedLeadRow(rawCap);
+        if (c.merged_into_lead_id) continue;
+        if (verticalFilter && c.vertical !== verticalFilter) continue;
+        exportRows.push({
+          record_type: 'captured_lead',
+          id: String(c.id || ''),
+          organization_name: c.organization_name || '',
+          contact_name: c.display_name || '',
+          vertical: c.vertical || '',
+          status: c.triage_status || 'new',
+          email: c.email || '',
+          phone: c.phone_e164 || '',
+          city: c.city || '',
+          state: c.state || '',
+          tables: c.table_count ?? '',
+          website_url: '',
+          contact_form_url: '',
+          facebook_url: '',
+          preview_url: c.organization_name
+            ? `/club-commander/demo?org=${encodeURIComponent(c.organization_name)}`
+            : '',
+          created_at: c.created_at || '',
+        });
+      }
+    }
+
+    if (
+      cleanSegment === 'all' ||
+      cleanSegment === 'auto_outreach' ||
+      cleanSegment === 'poker_clubs' ||
+      cleanSegment === 'charities'
+    ) {
+      for (const q of autoOutreachSummary.items || []) {
+        if (verticalFilter && q.vertical && q.vertical !== verticalFilter) continue;
+        const meta = q.metadata && typeof q.metadata === 'object' ? q.metadata : {};
+        exportRows.push({
+          record_type: 'auto_outreach',
+          id: String(q.id || ''),
+          organization_name: q.organization_name || '',
+          contact_name: q.prospect_name || '',
+          vertical: q.vertical || 'poker_clubs',
+          status: q.outreach_status || 'queued',
+          email: q.prospect_email || '',
+          phone: q.prospect_phone || '',
+          city: q.city || '',
+          state: q.state || '',
+          tables: meta.pokerTables ?? meta.roi_tables ?? '',
+          website_url: q.website_url || '',
+          contact_form_url: meta.contactFormUrl || meta.contact_form_url || '',
+          facebook_url: meta.facebookUrl || meta.facebook_url || '',
+          preview_url: q.demo_url || q.prebuilt_asset_url || '',
+          created_at: q.created_at || '',
+        });
+      }
+    }
+  }
+
+  const built = buildSegmentedCrmExportPayload(exportRows, format, cleanSegment);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', built.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${built.filename}"`);
+  return res.status(200).send(built.body);
 }
 
 const CAPTURED_CSV_HEADER =
@@ -1523,7 +2130,11 @@ async function handler(req, res) {
   try {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-    const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const srKey = (
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      ''
+    ).trim();
     if (!url || !anonKey || !srKey) {
       return res.status(500).json({ error: 'Server Misconfigured (Missing Supabase Env)' });
     }
@@ -1535,8 +2146,18 @@ async function handler(req, res) {
 
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-    // ── GET: CSV Exports OR Dashboard Listing & Cohort Telemetry ──
+    // ── GET: CSV / JSON Segmented Exports OR Dashboard Listing & Cohort Telemetry ──
     if (req.method === 'GET') {
+      if (req.query.view === 'letters') return res.status(200).json(await listLetters(adm));
+      if (req.query.export === 'csv' || req.query.export === 'json') {
+        return await exportSegmentedGrowthCrm(
+          adm,
+          res,
+          req.query.export,
+          req.query.segment || req.query.vertical || 'all'
+        );
+      }
+
       if (req.query.export === 'captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, req.query.vertical || '');
       }
@@ -1705,9 +2326,9 @@ async function handler(req, res) {
         adm
           .from('cron_health_log')
           .select('cron_name, last_run_at, last_status, last_duration_ms, error_message, metadata')
-          // in-list: bounded 4 growth cron job names
-          .in('cron_name', [...GROWTH_CRON_JOB_NAMES])
-          .limit(10)
+          // in-list: bounded 9 growth cron job and watchdog alias names
+          .in('cron_name', [...GROWTH_CRON_QUERY_NAMES])
+          .limit(20)
       ).catch(() => ({ data: [], error: null }));
 
       const b2bOpportunitiesPromise = synthesizeFirstPartyB2BOpportunities(adm, { limit: 15 }).catch(
@@ -1770,6 +2391,7 @@ async function handler(req, res) {
         marketVenuesIndex,
         unclaimedCharitiesRes,
         liveClocksStatsRes,
+        demoRequests,
       ] = await Promise.all([
         q,
         adm
@@ -1799,6 +2421,7 @@ async function handler(req, res) {
         marketIndexPromise,
         unclaimedCharitiesPromise,
         liveClocksStatsPromise,
+        loadCommanderDemoReport(adm),
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -1953,7 +2576,7 @@ async function handler(req, res) {
         if (cRow?.cron_name) cronRowByName.set(String(cRow.cron_name), cRow);
       }
       const cronHealth = GROWTH_CRON_JOB_NAMES.map((cronName) => {
-        const row = cronRowByName.get(cronName) || null;
+        const row = resolveCronHealthRowForJob(cronName, cronRowByName);
         const isHealthy = row?.last_status === 'success';
         return {
           cronName,
@@ -2242,10 +2865,74 @@ async function handler(req, res) {
         byPlatform: cohortAttributionByPlatform,
       };
 
-      // Phase 12 & Phase 13: Load Autonomous Scraper & Zero-Human-Intervention Auto-Outreach Telemetry
-      const autoOutreachPipeline = await loadAutonomousOutreachPipelineSummary(adm, {
-        verticalFilter: filterLogicalVert || '',
+      // Phase 12, Phase 13, Phase 18 & Phase 19: Load Autonomous Scraper, Auto-Outreach, Deliverability Circuit, Rollups, Playbooks & MRR Attribution
+      const [autoOutreachPipeline, rollupVenuesRes] = await Promise.all([
+        loadAutonomousOutreachPipelineSummary(adm, {
+          verticalFilter: filterLogicalVert || '',
+        }),
+        Promise.resolve(
+          adm
+            .from('poker_venues')
+            .select(
+              'id, name, city, state, email, phone, website, is_active, is_suppressed, venue_type, poker_tables'
+            )
+            .eq('is_active', true)
+            .neq('id', 1996)
+            .limit(1500)
+        ).catch(() => ({ data: [], error: null })),
+      ]);
+
+      const allOutreachItems = Array.isArray(autoOutreachPipeline.allItems)
+        ? autoOutreachPipeline.allItems
+        : autoOutreachPipeline.items || [];
+      const allRollupVenues =
+        !rollupVenuesRes?.error && Array.isArray(rollupVenuesRes?.data)
+          ? rollupVenuesRes.data
+          : rawVenues;
+
+      const bucketSourceRows =
+        Array.isArray(roiSourceRows) && roiSourceRows.length > 0 ? roiSourceRows : captured;
+      let inboundHumanCount = 0;
+      let scrapedContactCount = 0;
+      for (const row of bucketSourceRows) {
+        if (!row || typeof row !== 'object') continue;
+        if (row.merged_into_lead_id || row.tool_config?.mergedIntoLeadId) continue;
+        if (row.is_synthetic_probe === true || row.tool_config?.isSyntheticProbe === true) continue;
+        if (isAutonomousScraperCapturedRow(row)) {
+          scrapedContactCount += 1;
+        } else {
+          inboundHumanCount += 1;
+        }
+      }
+
+      const operatorRollups = buildMultiVenueOperatorRollups({
+        queueRows: allOutreachItems,
+        venueRows: allRollupVenues,
       });
+      const nonEmailVenuePlaybooks = buildNonEmailVenuePlaybooks(
+        autoOutreachPipeline.multiChannelRooms?.allItems ||
+          autoOutreachPipeline.multiChannelRooms?.items ||
+          []
+      );
+      const mrrAttribution = await computeClosedLoopMrrAttribution(adm, {
+        outreachRows: allOutreachItems,
+        capturedRows: bucketSourceRows,
+      });
+
+      const multiChannelBuckets = splitMultiChannelNoEmailBuckets(
+        autoOutreachPipeline.multiChannelRooms?.items || [],
+        autoOutreachPipeline.items || []
+      );
+      const deliverabilityCircuit = {
+        ...autoOutreachPipeline.deliverabilityCircuit,
+        statusLabel: mapDeliverabilityCircuitStatusLabel(
+          autoOutreachPipeline.deliverabilityCircuit?.state
+        ),
+      };
+      autoOutreachPipeline.deliverabilityCircuit = deliverabilityCircuit;
+      autoOutreachPipeline.phoneOnlyRooms = multiChannelBuckets.phoneOnlyRooms;
+      autoOutreachPipeline.trappedFbFormVenues = multiChannelBuckets.trappedFbFormVenues;
+
       const autonomousPipeline = {
         enabled: autoOutreachPipeline.stats.enabled,
         totalQueuedOrSent: autoOutreachPipeline.items.length,
@@ -2263,6 +2950,12 @@ async function handler(req, res) {
         ok: true,
         leads,
         capturedLeads: captured,
+        inboundHumanCount,
+        scrapedContactCount,
+        operatorRollups,
+        nonEmailVenuePlaybooks,
+        mrrAttribution,
+        demoRequests,
         duplicateGroups,
         venueDemand: demand,
         orphanedVenues,
@@ -2271,6 +2964,11 @@ async function handler(req, res) {
         autonomousPipeline,
         autoOutreachPipeline,
         autoOutreach: autoOutreachPipeline,
+        deliverabilityCircuit,
+        phoneOnlyRooms: multiChannelBuckets.phoneOnlyRooms,
+        trappedFbFormVenues: multiChannelBuckets.trappedFbFormVenues,
+        phoneOnlyRoomsCount: multiChannelBuckets.phoneOnlyRooms.totalCount,
+        trappedFbFormVenuesCount: multiChannelBuckets.trappedFbFormVenues.totalCount,
         cronHealth,
         cronHealthByJob,
         harvesterTelemetry,
@@ -2300,6 +2998,8 @@ async function handler(req, res) {
         analytics: {
           totalSocialLeads: leads.length,
           totalFunnelCaptures: captured.length,
+          inboundHumanCount,
+          scrapedContactCount,
           qrViralCaptures,
           claimAlertsReady: demand.filter((d) => d.claim_alert_ready).length,
           byPlatform,
@@ -2309,9 +3009,19 @@ async function handler(req, res) {
       });
     }
 
-    // ── POST: Diagnostics Simulator, CSV Export, Duplicate Coalescing, Lead Triage, Or Batch Ingest ──
+    // ── POST: Diagnostics Simulator, CSV Export, Owner Outreach Approval, Duplicate Coalescing, Lead Triage, Or Batch Ingest ──
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+      if (body.action === 'decide_letters') {
+        // A letter goes out in the owner's name, so only his own sign-in may answer. A
+        // key, a scheduled job and every other administrator are refused.
+        if (gate.userId !== OWNER_USER_ID) return res.status(403).json({ error: 'Only The Owner Can Approve An Email.' });
+        const mfaGate = await ensureWriteSecondFactor(req, gate);
+        if (!mfaGate.ok) return res.status(mfaGate.status || 403).json(mfaGate.body || { error: 'Second Factor Required.' });
+        const result = await decideLetters(adm, body, gate.userId);
+        return res.status(result.ok ? 200 : 400).json(result);
+      }
 
       if (body.action === 'export_captured_csv') {
         return await exportCapturedLeadsCsv(adm, res, body.vertical || '');

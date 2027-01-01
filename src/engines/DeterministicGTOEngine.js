@@ -13375,8 +13375,8 @@ export class DeterministicGTOEngine {
         if (score >= 88) return { grade: 'A', label: 'Excellent', color: '#22c55e', score: Math.round(score) };
         if (score >= 82) return { grade: 'A-', label: 'Very Good', color: '#4ade80', score: Math.round(score) };
         if (score >= 76) return { grade: 'B+', label: 'Good', color: '#86efac', score: Math.round(score) };
-        if (score >= 70) return { grade: 'B', label: 'Above Average', color: '#fbbf24', score: Math.round(score) };
-        if (score >= 64) return { grade: 'B-', label: 'Decent', color: '#fbbf24', score: Math.round(score) };
+        if (score >= 70) return { grade: 'B', label: 'Above Average', color: '#86daff', score: Math.round(score) };
+        if (score >= 64) return { grade: 'B-', label: 'Decent', color: '#86daff', score: Math.round(score) };
         if (score >= 56) return { grade: 'C+', label: 'Needs Work', color: '#f97316', score: Math.round(score) };
         if (score >= 48) return { grade: 'C', label: 'Below Average', color: '#f97316', score: Math.round(score) };
         if (score >= 40) return { grade: 'C-', label: 'Struggling', color: '#ef4444', score: Math.round(score) };
@@ -13651,7 +13651,7 @@ export class DeterministicGTOEngine {
         const tiers = {
             premium: { tier: 'premium', label: 'Premium', color: '#22c55e', icon: '★★★', playabilityScore: 95 },
             strong: { tier: 'strong', label: 'Strong', color: '#4ade80', icon: '★★☆', playabilityScore: 80 },
-            medium: { tier: 'medium', label: 'Marginal', color: '#fbbf24', icon: '★☆☆', playabilityScore: 55 },
+            medium: { tier: 'medium', label: 'Marginal', color: '#bdd0e2', icon: '★☆☆', playabilityScore: 55 },
             weak: { tier: 'weak', label: 'Weak', color: '#f97316', icon: '☆☆☆', playabilityScore: 30 },
             trash: { tier: 'trash', label: 'Air', color: '#ef4444', icon: '✕', playabilityScore: 10 },
             draw: { tier: 'draw', label: 'Draw', color: '#3b82f6', icon: '♦', playabilityScore: 50 },
@@ -17101,7 +17101,7 @@ export class DeterministicGTOEngine {
                         { id: `v-call-${key}`, type: 'decision', action: 'call', label: `${villainPosition || 'V'} Call`, abbr: 'C', frequency: 50, isApprox: true, color: '#22c55e', children: [
                             // Level 3: Next street or showdown
                             ...(street === 'river' ? [
-                                { id: `sd-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#eab308', children: [], depth: 3 },
+                                { id: `sd-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#86daff', children: [], depth: 3 },
                             ] : [
                                 { id: `ns-chk-${key}`, type: 'decision', action: 'check', label: 'Check', abbr: 'X', frequency: 45, isApprox: true, color: '#3b82f6', children: [], depth: 3 },
                                 { id: `ns-bet-${key}`, type: 'decision', action: 'bet', label: 'Bet', abbr: 'B', frequency: 55, isApprox: true, color: '#ef4444', children: [], depth: 3 },
@@ -17118,7 +17118,7 @@ export class DeterministicGTOEngine {
                     villainChildren.push(
                         { id: `v-chk-${key}`, type: 'chance', action: 'check', label: `${villainPosition || 'V'} Check`, abbr: 'X', frequency: 55, color: '#3b82f6', children: [
                             ...(street === 'river' ? [
-                                { id: `sd-chk-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#eab308', children: [], depth: 3 },
+                                { id: `sd-chk-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#86daff', children: [], depth: 3 },
                             ] : [
                                 { id: `ns-${key}`, type: 'chance', action: 'check', label: 'Next Street', abbr: '>', frequency: 100, color: '#3b82f6', children: [], depth: 3 },
                             ]),
@@ -17133,7 +17133,7 @@ export class DeterministicGTOEngine {
                     // After hero call: next street or showdown
                     villainChildren.push(
                         ...(street === 'river' ? [
-                            { id: `sd-call-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#eab308', children: [], depth: 2 },
+                            { id: `sd-call-${key}`, type: 'terminal', action: 'showdown', label: 'Showdown', abbr: 'SD', frequency: 100, color: '#86daff', children: [], depth: 2 },
                         ] : [
                             { id: `ns-call-${key}`, type: 'chance', action: 'check', label: 'Next Street', abbr: '>', frequency: 100, color: '#3b82f6', children: [], depth: 2 },
                         ]),

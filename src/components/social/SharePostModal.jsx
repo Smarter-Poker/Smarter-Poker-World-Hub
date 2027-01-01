@@ -14,7 +14,7 @@
  *   onShared       — Callback after a successful share (platform: 'feed' | 'messenger' | 'copy' | etc.)
  */
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';

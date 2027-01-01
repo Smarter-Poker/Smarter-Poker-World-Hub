@@ -460,7 +460,7 @@ function PlayerSeat({
                             bottom: -2,
                             left: '50%',
                             transform: 'translateX(-50%)',
-                            background: '#FFD700',
+                            background: '#86daff',
                             color: '#000',
                             fontSize: 9,
                             fontWeight: 900,
@@ -496,7 +496,7 @@ function PlayerSeat({
             <div style={{
                 fontSize: 13,
                 fontWeight: 800,
-                color: isActive ? TOKENS.neonCyan : '#FFD700',
+                color: isActive ? TOKENS.neonCyan : '#86daff',
                 textAlign: 'center',
                 textShadow: '0 1px 4px rgba(0,0,0,0.8)',
                 fontVariantNumeric: 'tabular-nums',
@@ -746,7 +746,7 @@ export default function PremiumPokerTable({
                         textAlign: 'center',
                         opacity: 0.3,
                     }}>
-                        <div style={{ fontSize: 24, color: TOKENS.gold, fontStyle: 'italic' }}>
+                        <div style={{ fontSize: 24, color: '#86daff', fontStyle: 'italic' }}>
                             Smarter.Poker
                         </div>
                     </div>

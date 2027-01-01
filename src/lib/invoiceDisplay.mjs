@@ -34,11 +34,13 @@ function pacificDay(time) {
 }
 
 // Use opaque IDs in links. The signed-in invoice reader supplies the number and week.
-export function invoiceQuestionHref(invoiceId, conversationId = null) {
+// `about` is the line being asked about; it waits in the message box, unsent.
+export function invoiceQuestionHref(invoiceId, conversationId = null, about = '') {
     const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     if (!uuid.test(invoiceId || '')) return null;
     const query = new URLSearchParams({ askInvoice: invoiceId });
     if (uuid.test(conversationId || '')) query.set('conversation', conversationId);
+    if (typeof about === 'string' && about.trim()) query.set('draft', about.trim().slice(0, 300));
     return '/hub/messenger?' + query;
 }
 
@@ -66,7 +68,7 @@ export function invoiceTimeLabel(value) {
 
 export const invoiceDueLabel = invoiceTimeLabel;
 
-export const INVOICE_TONES = Object.freeze({ paid: '#31A24C', warning: '#D98E04', danger: '#E41E3F', muted: '#8A8D91' });
+export const INVOICE_TONES = Object.freeze({ paid: '#F4F8FF', warning: '#86DAFF', danger: '#FF8A93', muted: '#9FBACC' });
 
 export function invoiceStatusDisplay(row) {
     const status = row?.status;
@@ -74,7 +76,7 @@ export function invoiceStatusDisplay(row) {
     if (status === 'disputed') return { key: 'disputed', label: 'Disputed', tone: 'danger' };
     if (row?.nothing_owed === true) return { key: 'nothing_owed', label: 'Nothing Owed', tone: 'muted' };
     if (status === 'paid') return { key: 'paid', label: 'Paid', tone: 'paid' };
-    if (status === 'overdue') return { key: 'overdue', label: 'Overdue', tone: 'warning' };
+    if (status === 'overdue') return { key: 'overdue', label: 'Overdue', tone: 'danger' };
     if (status === 'partial') return { key: 'partial', label: 'Partially Paid', tone: 'warning' };
     if (status === 'unpaid') return { key: 'unpaid', label: 'Unpaid', tone: 'warning' };
     return { key: 'unknown', label: 'Status Unavailable', tone: 'muted' };
@@ -144,17 +146,37 @@ export function canMarkInvoicePaid(row) {
         && !['paid', 'cancelled', 'disputed'].includes(row.status);
 }
 
+// Only the issuer marks an invoice paid (owner, 2026-12-31). When the issuer is
+// also the side that owes, it confirms what it paid, not what it received.
 export function invoiceConfirmLabel(row) {
     const payer = named(row?.payer_name);
+    const payee = named(row?.payee_name);
+    if (payer && payee && named(row?.issuer_name) === payer) return `Confirm ${formatInvoiceChips(row?.remaining)} Paid To ${payee}`;
     return `Confirm ${formatInvoiceChips(row?.remaining)} Received${payer ? ` From ${payer}` : ''}`;
 }
 
-export function invoiceAwaitingLabel(row) {
-    const payee = named(row?.payee_name);
-    return `Awaiting ${payee || 'The Receiver'} To Confirm Payment`;
+// A club's own folder never marks a union invoice paid, even for a person who
+// also runs the union: they mark it in the union's folder (owner, 2026-12-31).
+// The same holds for a message card: a union invoice is delivered to the club,
+// so it is read there as the club and decided only in the union's folder.
+export function clubSideRow(row) {
+    if (row?.kind !== 'union') return row;
+    const receipts = Array.isArray(row.receipts) && row.receipts.some(receipt => receipt?.can_correct)
+        ? row.receipts.map(receipt => ({ ...receipt, can_correct: false })) : row.receipts;
+    return row.can_mark_paid === true || receipts !== row.receipts
+        ? { ...row, receipts, can_mark_paid: false, decide_in_issuer_folder: row.can_mark_paid === true } : row;
 }
 
-// Shown to a payer who still owes and cannot mark the invoice paid themselves.
+export function rowsForWorkspace(rows, isUnion) {
+    return isUnion ? rows : rows.map(clubSideRow);
+}
+
+export function invoiceAwaitingLabel(row) {
+    if (row?.decide_in_issuer_folder === true) return `Mark This Paid In The ${named(row.issuer_name) || 'Union'} Invoices Folder`;
+    return `Awaiting ${named(row?.issuer_name) || named(row?.payee_name) || 'The Issuer'} To Mark This Paid`;
+}
+
+// Shown to anyone who can read an open invoice they did not issue.
 export function isAwaitingConfirmation(row) {
     const remaining = remainingAmount(row);
     return row?.can_mark_paid !== true && remaining !== null && remaining > 0
@@ -173,6 +195,42 @@ export function receiptActorName(receipt) {
 export function invoiceReceiptLine(receipt) {
     const when = invoiceTimeLabel(receipt?.received_at);
     return [`Marked Paid By ${receiptActorName(receipt)}`, when].filter(Boolean).join(' · ');
+}
+
+// What the billed side says it sent. It changes no balance.
+export function paymentReportLine(report) {
+    if (!report || !finite(report.amount)) return null;
+    return [`${receiptActorName(report)} Reported ${formatInvoiceChips(report.amount)} Sent`, invoiceTimeLabel(report.reported_at)].filter(Boolean).join(' · ');
+}
+
+// One line of this week against last week. A figure either week did not store
+// is left out, never shown as zero.
+export function comparisonLine(label, now, before, side = null) {
+    if (!finite(now) || !finite(before)) return null;
+    const say = value => (side && Number(value) !== 0 ? `${side(Number(value))} ${formatInvoiceAmount(Math.abs(Number(value)))}` : formatInvoiceAmount(value));
+    return { label, now: say(now), before: say(before) };
+}
+
+export function invoiceComparison(row) {
+    const calculation = row?.calculation;
+    const before = row?.previous;
+    if (row?.kind !== 'union' || !calculation?.weekly_collection || !before) return [];
+    return [
+        comparisonLine('Player Result', calculation.weekly_collection.player_win_loss, before.player_win_loss, value => (value < 0 ? 'Lost' : 'Won')),
+        comparisonLine('Rake Generated', calculation.weekly_rake?.rake_generated, before.rake_generated),
+        comparisonLine('Club Rakeback Credit', calculation.weekly_collection.rakeback_credit, before.rakeback_credit),
+        comparisonLine('Invoice At Issue', calculation.weekly_collection.net_after_advances, before.net_after_advances, value => (value < 0 ? 'To Club' : 'To Union')),
+    ].filter(Boolean);
+}
+
+// The players and games behind a week's numbers: Club Data for the same club
+// and the same Pacific days. Club Data applies its own access rules.
+export function clubDataHref(clubId, periodStart, periodEnd) {
+    const start = Date.parse(periodStart);
+    const end = Date.parse(periodEnd);
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(clubId || '') || !Number.isFinite(start) || !Number.isFinite(end) || start >= end) return null;
+    const day = time => { const p = parts(time, PACIFIC, { year: 'numeric', month: '2-digit', day: '2-digit' }); return `${p.year}-${p.month}-${p.day}`; };
+    return `/hub/club-arena/clubs/${clubId}/data?dataStart=${day(start)}&dataEnd=${day(end - 1)}`;
 }
 
 export function invoiceSubline(row) {
@@ -205,10 +263,24 @@ export function weeklyInvoiceCalculation(row) {
             line('Agent Top-Up At Issue', snapshot.issued_amount),
         ];
     } else if (row.kind === 'union' && collection?.version === 1) {
+        // Every stored number behind the amount. A figure an older invoice did
+        // not store is left out, never shown as zero.
+        const split = snapshot.weekly_player_results;
+        const rake = snapshot.weekly_rake;
+        const stored = (label, value) => (Number.isFinite(value) ? [line(label, value)] : []);
+        const result = (game, loss) => (Number.isFinite(loss) ? [line(`${game} Players ${loss < 0 ? 'Won' : 'Lost'}`, Math.abs(loss))] : []);
+        const promo = (label, value) => (value > 0 ? [line(label, value)] : []);
         lines = [
+            ...result('Cash Game', split?.cash_net_loss),
+            ...result('Tournament', split?.tournament_net_loss),
             signed(collection.player_win_loss, 'Players Won', 'Players Lost', 'Player Result'),
+            ...stored('Rake Generated', rake?.rake_generated),
+            ...stored('Union Fee Kept', rake?.union_fee_kept),
             line('Club Rakeback Credit', collection.rakeback_credit),
-            ...(collection.union_promo_credit > 0 ? [line('Union Promo Credit', collection.union_promo_credit)] : []),
+            ...promo('Promo Lost In Cash Games', collection.promo_cash),
+            ...promo('Promo Lost In Tournaments', collection.promo_event),
+            ...promo('Promo Used On Tournament Fees', collection.promo_fees),
+            ...promo('Union Promo Credit', collection.union_promo_credit),
             ...(collection.promo_credit_carried > 0 ? [line('Prior Balance Carried', collection.promo_credit_carried)] : []),
             signed(collection.net_before_advances, 'Due To Union Before Advances', 'Due To Club Before Advances', 'Due Before Advances'),
             signed(collection.prior_advance_to_union, 'Advance Paid To Union', 'Advance Paid To Club', 'Advance Payment'),
@@ -223,6 +295,12 @@ export function weeklyInvoiceCalculation(row) {
             results.sign_convention === 'positive_club_owes_union' && Number.isFinite(results.eco_charge)) {
             const eco = results.eco_charge;
             const label = eco > 0 ? 'ECO Charge To Club' : eco < 0 ? 'ECO Credit To Club' : 'ECO Adjustment';
+            for (const part of Array.isArray(snapshot.eco_components) ? snapshot.eco_components : []) {
+                if (!Number.isFinite(part?.amount) || part.amount === 0) continue;
+                const game = { cash: 'Cash Games', tournament: 'Tournaments', spin: 'Spins', sng: 'Sit And Gos', satellite: 'Satellites' }[part.activity] || 'Other Games';
+                const how = Number.isFinite(part.rate) && Number.isFinite(part.base) ? ` (${Math.round(part.rate * 1e6) / 1e4}% Of ${formatInvoiceAmount(part.base)})` : '';
+                lines.push(line(`ECO On ${game}${how}`, Math.abs(part.amount)));
+            }
             lines.push(line(`${label} (Excluded From Amount Due)`, Math.abs(eco)));
         }
     } else return null;
@@ -253,11 +331,13 @@ export function invoiceRowFromMeta(meta) {
         title: union ? 'Weekly Union Settlement' : 'Agent Wallet Top-Up',
         payer_name: payer,
         payee_name: payee,
+        issuer_name: union ? named(lines.union_name) : null,
         purpose: null,
         details,
         ...(lines.weekly_credit_basis?.version === 1 || lines.weekly_collection?.version === 1
             ? { calculation: { weekly_credit_basis: lines.weekly_credit_basis, weekly_collection: lines.weekly_collection,
-                weekly_player_results: lines.weekly_player_results, issued_amount: owed } } : {}),
+                weekly_player_results: lines.weekly_player_results, eco_components: lines.eco_components,
+                weekly_rake: { rake_generated: lines.rake_generated, union_fee_kept: lines.union_fee_kept }, issued_amount: owed } } : {}),
         period_start: lines.period_start || meta.period_start || null,
         period_end: lines.period_end || meta.period_end || null,
         due_at: meta.due_at || null,
@@ -344,6 +424,29 @@ export function balanceOverdueLabel(club) {
     return `Oldest ${days === 1 ? '1 Day' : `${days} Days`} Overdue${week ? ` (Week ${week})` : ''}`;
 }
 
+// The closed week, one line per club: its union invoice, its agents' bills and
+// how many agents got their statement.
+export function balanceWeekLines(club) {
+    const invoice = club?.week_invoice;
+    const agents = club?.agent_bills;
+    const lines = [];
+    if (!invoice) lines.push({ key: 'invoice', text: 'No Union Invoice For This Week', tone: 'warning' });
+    else {
+        const status = invoiceStatusDisplay(invoice);
+        const amount = invoice.nothing_owed === true ? null : formatInvoiceAmount(invoice.owed);
+        lines.push({ key: 'invoice', tone: status.tone, text: [named(invoice.number) || 'Invoice', amount, status.label, invoice.delivered === false && 'Not Delivered'].filter(Boolean).join(' · ') });
+        const report = paymentReportLine(invoice.reported);
+        if (report) lines.push({ key: 'report', text: report, tone: 'warning' });
+    }
+    const open = Number(agents?.open_count) || 0;
+    if (open > 0) lines.push({ key: 'agents', tone: Number(agents.overdue_count) > 0 ? 'danger' : 'muted',
+        text: `Agents Owe ${formatInvoiceAmount(agents.open_amount)} On ${open} ${open === 1 ? 'Bill' : 'Bills'}${Number(agents.overdue_count) > 0 ? ` · ${agents.overdue_count} Overdue` : ''}` });
+    else if (Number(agents?.week_billed) > 0) lines.push({ key: 'agents', text: `Agent Bills Paid ${agents.week_paid} Of ${agents.week_billed}`, tone: 'muted' });
+    const sent = Number(club?.statements_sent) || 0;
+    lines.push({ key: 'statements', text: sent === 1 ? '1 Agent Statement Sent' : `${sent} Agent Statements Sent`, tone: 'muted' });
+    return lines;
+}
+
 export function balanceLastPaymentLine(club) {
     const last = club?.last_payment;
     if (!last || !finite(last.amount)) return null;
@@ -389,7 +492,7 @@ export function paidHistoryDetail(row) {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isInvoiceReminderMeta(meta) {
-    return meta?.kind === 'invoice_reminder' && ['nudge', 'flag'].includes(meta?.stage)
+    return meta?.kind === 'invoice_reminder' && ['before_due', 'nudge', 'flag'].includes(meta?.stage)
         && Array.isArray(meta?.items) && meta.items.length > 0;
 }
 
@@ -411,11 +514,12 @@ export function invoiceReminderHref(item) {
 }
 
 export function invoiceReminderHeading(meta) {
-    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : 'Invoice Payment Reminder';
+    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : meta?.stage === 'before_due' ? 'Invoice Due Soon' : 'Invoice Payment Reminder';
 }
 
 export function invoiceReminderSubheading(meta) {
     const count = Array.isArray(meta?.items) ? meta.items.length : 0;
     if (meta?.stage === 'flag') return count === 1 ? 'Still Unpaid 5 Days After It Was Issued' : `${count} Invoices Still Unpaid 5 Days After They Were Issued`;
+    if (meta?.stage === 'before_due') return count === 1 ? 'Due Within 24 Hours' : `${count} Invoices Due Within 24 Hours`;
     return count === 1 ? 'Open For More Than 48 Hours' : `${count} Invoices Open For More Than 48 Hours`;
 }
