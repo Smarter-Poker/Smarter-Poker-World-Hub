@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import { COUNTRY_CODES } from '../../lib/phoneVerification.mjs';
+import VerifyRewardScene, { verifySceneStyles as scene } from './VerifyRewardScene';
 import styles from './VerificationConsole.module.css';
 
 const CHANNEL_LABELS = {
@@ -30,15 +31,14 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
         </section>
     </main>;
 
-    if (stage === 'done' && !alreadyVerified) return <main className={`smarterdesign ${styles.confirmationPage}`}>
-        <section className={styles.confirmationToast} role="status" aria-live="polite" aria-atomic="true">
-            <span className={styles.confirmationMark} aria-hidden="true" />
-            <h1>Phone Verified</h1>
-            <p>{doneLead}</p>
-            {(welcomeDiamonds > 0 || bonusDiamonds > 0 || promoChips > 0) && <p className={styles.confirmationRewards}>
-                {welcomeDiamonds > 0 && <span>{welcomeDiamonds} Phone Verification Diamonds Added</span>}
+    if (stage === 'done' && !alreadyVerified) return <main className="smarterdesign">
+        <VerifyRewardScene scene={promoChips > 0 ? 'chips' : 'phone'} role="status" aria-live="polite" aria-atomic="true"
+            amount={promoChips > 0 ? String(promoChips) : welcomeDiamonds > 0 ? String(welcomeDiamonds) : ''} unit={promoChips > 0 ? 'Free Chips' : 'Diamonds'}
+            title={promoChips > 0 || welcomeDiamonds > 0 ? 'Added To Your Account' : 'Phone Verified'}>
+            <p className={scene.lead}>{doneLead}</p>
+            {(bonusDiamonds > 0 || (promoChips > 0 && welcomeDiamonds > 0)) && <p className={styles.confirmationRewards}>
+                {promoChips > 0 && welcomeDiamonds > 0 && <span>{welcomeDiamonds} Phone Verification Diamonds Added</span>}
                 {bonusDiamonds > 0 && <span>{bonusDiamonds} Verification Diamonds Added</span>}
-                {promoChips > 0 && <span>{promoChips} Free Chips Added In Kings Club</span>}
             </p>}
             {Number.isFinite(balance) && <p className={styles.balance}>Diamond Balance · {balance.toLocaleString()}</p>}
             {showVipUpgradeNudge && checkoutHref && packageStatus !== 'mint_refused' && (
@@ -59,7 +59,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                     : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
                 <p style={{ marginTop: 12 }}>
                     <a
-                        className="sd-button sd-primary"
+                        className={scene.primary}
                         href={isVipPick && checkoutHref ? checkoutHref : promoChips > 0 ? '/hub/club-arena/?welcome=chips' : '/hub'}
                         data-testid="verify-phone-continue-now"
                         onClick={(event) => {
@@ -89,7 +89,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                     </div>
                 )}
             </>}
-        </section>
+        </VerifyRewardScene>
     </main>;
 
     // A player who arrived on a club invite continues to that club, not the Hub.
