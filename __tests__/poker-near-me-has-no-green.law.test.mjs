@@ -35,3 +35,10 @@ test('the scan sees green in every form and leaves blue, red and white alone', (
   assert.equal(greens("'#22c55e' #4ade80 rgba(34, 197, 94, 0.2) rgb(53 217 90 / 80%) text-emerald-400 #0f0").length, 6);
   assert.deepEqual(greens('#7dd3fc #0284c7 #ef4444 #ffffff #06b6d4 rgba(56, 189, 248, 0.2)'), []);
 });
+
+test('dark words never sit on the filled blue', () => {
+  const dark = /(?<![-\w])color:\s*['"]?#(?:0[0-9a-f]){1,3}/i;
+  const list = files('src/components/poker-near-me').filter((path) => path.endsWith('.jsx'));
+  assert.deepEqual(list.flatMap((path) => [...readFileSync(join(root, path), 'utf8').matchAll(/style=\{\{([^{}]*)\}\}/g)]
+    .filter((m) => /background(?:Color)?:\s*['"]#0369a1/.test(m[1]) && dark.test(m[1])).map((m) => `${path}: ${m[1].trim().slice(0, 80)}`)), []);
+});

@@ -90,7 +90,7 @@ function RewardsLadder({ rewards }) {
         {rewards.promo && (
           <span
             data-testid="venue-rewards-promo"
-            style={{ fontSize: '12px', fontWeight: 800, color: '#04101E', background: '#0369a1', padding: '2px 8px', borderRadius: '999px' }}
+            style={{ fontSize: '12px', fontWeight: 800, color: '#ffffff', background: '#0369a1', padding: '2px 8px', borderRadius: '999px' }}
           >
             {rewards.promo}
           </span>

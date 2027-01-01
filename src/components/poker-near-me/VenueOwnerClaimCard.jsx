@@ -444,7 +444,7 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
                 borderRadius: '8px',
                 border: '1px solid #7dd3fc',
                 background: '#0369a1',
-                color: '#060d1a',
+                color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: 900,
                 cursor: playerDemandBusy ? 'wait' : 'pointer',
