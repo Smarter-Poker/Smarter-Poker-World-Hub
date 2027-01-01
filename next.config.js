@@ -909,6 +909,10 @@ const nextConfig = {
     }
 
     if (!dev && !isServer) {
+      config.parallelism = Math.min(config.parallelism ?? 100, 16);
+      config.cache = false;
+    }
+    if (!dev && !isServer) {
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
     }
