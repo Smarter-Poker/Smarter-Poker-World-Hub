@@ -94,7 +94,7 @@ export async function readSource(source, run = new Map()) {
 
 /** A league's own published week, at an address written in our code and never one anybody typed. */
 export async function readLeagueFeed(url, format, run = new Map()) {
-  await robotsAllow(url, run, 'or its home page');
+  await robotsAllow(url, run, 'league');
   return readPublicSource(url, format, GAME_AGENT);
 }
 
@@ -141,7 +141,7 @@ async function readPublicSource(url, format, agent, robots = false) {
     // World Tavern Poker answers every unknown address with its home page. For a league named in our
     // code that is no rules file, unless the page is one that stops a visitor to check it. For any
     // other website it stays an answer nobody can read.
-    const home = robots === 'or its home page' && type === 'text/html';
+    const home = robots === 'league' && type === 'text/html';
     if (response.statusCode !== 200 || !(home || media[format].includes(type))
         || (response.headers['content-encoding'] || 'identity') !== 'identity') {
       // A page that is gone says something. A page that will not answer a robot says nothing.
