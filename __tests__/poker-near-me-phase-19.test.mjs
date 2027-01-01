@@ -162,7 +162,7 @@ test('all card and popup consumers use the shared cash game adapter', async () =
   assert.match(discovery, /const liveEntry = findLiveCashGameEntry\(venue, liveDataMapRef\.current\)/);
   assert.doesNotMatch(discovery, /liveDataMapRef\.current\[normName\]/);
   assert.match(card, /cashGameCountLabel/);
-  assert.match(card, /Modeled From Saved Cash-Game Data/);
+  assert.match(card, /Estimated From Usual Games And Hours/);
   assert.doesNotMatch(card, /LIVE NOW: \{venue\.live_data\.tables_running\}/);
   assert.match(map, /cashGameCountLabel/);
   assert.match(map, /gameLabels\.join/);

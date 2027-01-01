@@ -46,6 +46,7 @@ import {
 } from '../../../src/lib/poker-near-me/dataTruth';
 import { operatorRows } from '../../../src/lib/poker-near-me/operatorRows.server.mjs';
 import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
+import { usualTablesThroughTheDay, withUsualTables } from '../../../src/lib/poker-near-me/usualTables.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
 function cleanVenueName(str) {
@@ -157,6 +158,12 @@ function resolveSnapshotMetaForLiveVenue(v) {
   const coreKey = normalizeVenueName(rawName);
   if (coreKey && VENUE_META_BY_CORE.has(coreKey)) return VENUE_META_BY_CORE.get(coreKey);
   return null;
+}
+
+// Rooms that report their own count keep it; every other listed room gets the estimate.
+function estimateListedRooms(rows, reports, now) {
+  const reporting = new Set(reports.map((row) => String(row.venue_id ?? resolveSnapshotMetaForLiveVenue(row)?.id ?? '')));
+  return withUsualTables(rows, resolveSnapshotMetaForLiveVenue, now, (_row, room) => reporting.has(String(room.id)));
 }
 
 function parseBoundingBox(raw) {
@@ -272,7 +279,7 @@ export default async function handler(req, res) {
       const listCutoffIso = new Date(listNow - MAX_AGE_MS).toISOString();
       const { rows, error, truncated } = await fetchAllPages(() => supabase
         .from('venue_live_tables')
-        .select('id, bravo_slug, venue_name, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind')
+        .select('id, bravo_slug, venue_name, game_name, runs_schedule, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind')
         .gte('scrape_timestamp', listCutoffIso)
         .lte('scrape_timestamp', new Date(listNow).toISOString())
         .order('venue_name')
@@ -298,7 +305,7 @@ export default async function handler(req, res) {
       const liveRooms = await operatorRows(supabase, VENUE_META_BY_ID, {}).catch(() => []);
       listNow = Date.now();
       const bySlug = new Map();
-      for (const row of [...liveRooms, ...rows]) {
+      for (const row of [...liveRooms, ...estimateListedRooms(rows, liveRooms, listNow)]) {
         if (!row.bravo_slug) continue;
         const basis = activityRowBasis(row);
         if (basis === 'unqualified') continue;
@@ -420,7 +427,7 @@ export default async function handler(req, res) {
       venue, venueIdParam, parsedState, parsedBbox, search,
     }).catch(() => []);
     responseNow = Date.now();
-    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...(data || [])]);
+    const batchFiltered = latestActivityRowsByVenueAndBasis([...reports, ...estimateListedRooms(data || [], reports, responseNow)]);
     const batchFilteredRows = Math.max(0, reports.length + (data || []).length - batchFiltered.length);
 
     // ═══════════════════════════════════════════════════════════
@@ -809,23 +816,15 @@ export default async function handler(req, res) {
     const dataIsLive = venuesWithObservedEvidence > 0;
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PUBLISHING POLICY (owner decision, 2026-08-01)
-    // The Bravo live scraper is intentionally not being run. "Cash Games
-    // Running" is published from bravo-simulator-daemon.py, which models each
-    // venue's per-game, per-hour, per-weekday activity from qualified saved
-    // observations in game_live_history.
-    //
-    // So a modelled table is a publishable number, not something to hide — but
-    // it must never be dressed up as an observation. The split is:
-    //   total_tables_live      - observed by a real scrape (0 while Bravo is off)
-    //   total_tables_simulated - modelled from historical observation
-    //   total_tables_running   - what the UI shows: live when we have it,
-    //                            otherwise the modelled estimate
-    //   data_mode              - 'live' | 'mixed' | 'estimated' | 'none'
-    //   data_is_live           - stays strictly honest (true only for observed)
-    //
-    // Counting only live here is what made the page read 0 tables while the
-    // list underneath it was full of games.
+    // PUBLISHING POLICY (owner, 2027-01-01)
+    // Live and active cash games show about how many tables are going, worked out from
+    // what was collected about each room (usualTables.mjs). An estimate is published and
+    // always called one:
+    //   total_tables_live      - reported by a room or Club Commander
+    //   total_tables_simulated - the estimate
+    //   total_tables_running   - what the UI shows
+    //   data_mode              - 'live' | 'mixed' | 'estimated' | 'catalog' | 'none'
+    //   data_is_live           - true only for a reported count
     // ─────────────────────────────────────────────────────────────────────────
     // A partial feed cannot establish a total waitlist, even when all
     // available reports say zero. Keep unknown distinct in every API shape.
@@ -941,6 +940,12 @@ export default async function handler(req, res) {
     const totalVenuesMatching = outputVenues.length;
     if (parsedLimit && parsedLimit > 0) {
       outputVenues = outputVenues.slice(0, parsedLimit);
+    }
+    // One room asked for by name also says how its day usually goes.
+    if ((venue || venueIdParam) && !countsOnlyMode && !compactMode) {
+      outputVenues = outputVenues.map((v) => (v.data_mode === 'estimated'
+        ? { ...v, usual_tables_by_hour: usualTablesThroughTheDay(v.games || [], resolveSnapshotMetaForLiveVenue(v), now) }
+        : v));
     }
     if (countsOnlyMode) {
       outputVenues = outputVenues.map((v) => {

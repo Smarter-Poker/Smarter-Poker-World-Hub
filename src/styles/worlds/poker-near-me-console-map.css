@@ -182,6 +182,11 @@ body.world-poker-near-me .pnm-map-surface .map-pref-wrapper {
   z-index: 1000;
 }
 
+/* While the map has a message up, the app chooser behind it could be seen and not pressed. */
+body.world-poker-near-me .pnm-map-surface:has(.pnm-map-status, .pnm-map-tile-warning) .map-pref-wrapper {
+  display: none;
+}
+
 body.world-poker-near-me .pnm-map-surface .map-pref-panel {
   position: absolute;
   right: 0;

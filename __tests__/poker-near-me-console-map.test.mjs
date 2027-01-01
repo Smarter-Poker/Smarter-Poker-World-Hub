@@ -37,19 +37,20 @@ test('saved map filters have real pressed controls and reset restores the same m
     if (name === 'react') return { ...React, useMemo: fn => fn(), useState: initial=>[initial,()=>{}], useEffect:()=>{} };
     if (name.endsWith('/openNow.mjs')) return require('../src/lib/poker-near-me/openNow.mjs');
     if (name.endsWith('/tournamentValue.mjs')) return require('../src/lib/poker-near-me/tournamentValue.mjs');
+    if (name.endsWith('/lobbyGames.mjs')) return { playingToday: () => [], scheduleRows: () => [] };
     if (name === 'next/dynamic') return () => Map;
     if (name === './VenueMap') return { MapErrorBoundary: props => props.children };
     if (name === './PokerNearMeConsole') return { PokerNearMeConsoleIcon: () => null };
     return require(name);
   }, module, module.exports);
-  const keys = ['cashGames', 'tournaments', 'openNow', 'is24Hours', 'plo', 'lowStakes', 'age18', 'topRated'];
+  const keys = ['cashGames', 'tournaments', 'openNow', 'is24Hours', 'plo', 'lowStakes', 'age18', 'gamesNow', 'enterToday'];
   let flags = Object.fromEntries(keys.map(key => [key, false]));
   const page = await source('pages/hub/poker-near-me/[pnmTab].js');
   const restoreStart = page.indexOf('  useEffect(() => {', page.indexOf('const mapFiltersPersistSkipRef'));
   const restore = page.slice(restoreStart + '  useEffect(() => {'.length, page.indexOf('  }, []);', restoreStart));
-  new Function('localStorage', 'setMapFilters', restore)({ getItem: () => JSON.stringify({ ...flags, topRated: true }) }, value => { flags = value; });
+  new Function('localStorage', 'setMapFilters', restore)({ getItem: () => JSON.stringify({ ...flags, gamesNow: true }) }, value => { flags = value; });
   const venues = [
-    { id: 'high', trust_score: 5, state: 'TX', venue_type: 'poker_club', games_offered: ['NLH', 'PLO'], stakes_cash: ['1/2'], has_tournaments: true, hours: '24/7', timezone: 'America/Chicago' },
+    { id: 'high', trust_score: 5, live_data: { tables_running: 3 }, state: 'TX', venue_type: 'poker_club', games_offered: ['NLH', 'PLO'], stakes_cash: ['1/2'], has_tournaments: true, hours: '24/7', timezone: 'America/Chicago' },
     { id: 'low', trust_score: 1, state: 'NV', venue_type: 'casino', games_offered: [], stakes_cash: ['5/10'], has_tournaments: false, hours: 'Closed', timezone: 'America/Los_Angeles' },
   ];
   const render = () => module.exports.default({ allVenuesForMap: venues, mapFilters: flags, setMapFilters: update => { flags = typeof update === 'function' ? update(flags) : update; }, filters: { radius: 50 }, setFilters() {} });
@@ -60,16 +61,16 @@ test('saved map filters have real pressed controls and reset restores the same m
   assert.deepEqual(mapped.map(v => v.id), ['high']);
   assert.match(html, /<details[^>]*pnm-map-filter-disclosure/); assert.match(html, /Map Filters[^<]*1 Active/);
   const pressed = buttons(tree).filter(button => 'aria-pressed' in button.props);
-  assert.equal(pressed.length, 10);
-  assert.deepEqual(pressed.slice(8).map(b=>[b.props.children,b.props['aria-pressed']]),[['Night Map',true],['Day Map',false]]);
-  const rated = buttons(tree).find(button => button.props.children === 'Top Rated');
+  assert.equal(pressed.length, 11);
+  assert.deepEqual(pressed.slice(9).map(b=>[b.props.children,b.props['aria-pressed']]),[['Night Map',true],['Day Map',false]]);
+  const rated = buttons(tree).find(button => button.props.children === 'Games Going Now');
   assert.ok(rated); assert.equal(rated.props['aria-pressed'], true); rated.props.onClick();
   html = renderToStaticMarkup(render()); assert.deepEqual(mapped.map(v => v.id), ['high', 'low']);
   for (const key of keys) flags[key] = true;
   tree = render(); const reset = buttons(tree).find(button => button.props.children === 'Reset Map Filters');
   assert.ok(reset); reset.props.onClick(); renderToStaticMarkup(render());
   assert.ok(keys.every(key => flags[key] === false)); assert.deepEqual(mapped.map(v => v.id), ['high', 'low']);
-  for (const [key, label] of [['cashGames', 'Cash Games'], ['tournaments', 'Tournaments'], ['openNow', 'Open Now'], ['is24Hours', 'Open 24 Hours'], ['plo', 'PLO / Omaha'], ['lowStakes', 'Low Stakes'], ['age18', '18+ Poker'], ['topRated', 'Top Rated']]) {
+  for (const [key, label] of [['cashGames', 'Cash Games'], ['tournaments', 'Tournaments'], ['openNow', 'Open Now'], ['is24Hours', 'Open 24 Hours'], ['plo', 'PLO / Omaha'], ['lowStakes', 'Low Stakes'], ['age18', '18+ Poker'], ['gamesNow', 'Games Going Now']]) {
     const button = buttons(render()).find(item => item.props.children === label);
     assert.ok(button); assert.equal(button.props.type, 'button'); button.props.onClick();
     assert.equal(flags[key], true); assert.equal(keys.filter(item => flags[item]).length, 1);
@@ -86,13 +87,13 @@ test('actual general Clear Filters also resets every persisted map flag', async 
   const page = await source('pages/hub/poker-near-me/[pnmTab].js');
   const start = page.indexOf('  const clearFilters = useCallback(');
   const callback = page.slice(start, page.indexOf('  // Loading skeleton component', start));
-  let mapFlags = { cashGames: true, tournaments: true, openNow: true, is24Hours: true, plo: true, lowStakes: true, age18: true, topRated: true };
+  let mapFlags = { cashGames: true, tournaments: true, openNow: true, is24Hours: true, plo: true, lowStakes: true, age18: true, gamesNow: true, enterToday: true };
   const names = [...new Set([...callback.matchAll(/\b(set[A-Z]\w*)\(/g)].map(match => match[1]))];
   // Include the required setter independently so its absence really fails the old source.
   const scope = Object.fromEntries(names.map(name => [name, () => {}]));
   Object.assign(scope, { useCallback: fn => fn, setMapFilters: value => { mapFlags = value; }, clearPersistedLocation() {}, getCurrentDay: () => 'Monday', INITIAL_VISIBLE: 20 });
   new Function(...Object.keys(scope), `${callback}; return clearFilters;`)(...Object.values(scope))();
-  assert.deepEqual(mapFlags, { cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, topRated: false });
+  assert.deepEqual(mapFlags, { cashGames: false, tournaments: false, openNow: false, is24Hours: false, plo: false, lowStakes: false, age18: false, gamesNow: false, enterToday: false });
 });
 
 test('the real map frame opens map-first without a modal or redundant frame and retains one map', async () => {

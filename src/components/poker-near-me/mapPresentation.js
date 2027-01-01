@@ -77,6 +77,12 @@ export function handlePokerMapImageError(event) {
   return false;
 }
 
+/** A logo's white plate appears with the logo, so a slow one is never a blank white box. */
+export function handlePokerMapImageLoad(event) {
+  const img = event?.target;
+  if (img?.classList?.contains('pnm-room-logo')) img.setAttribute('data-arrived', '');
+}
+
 const INSTALLED = typeof WeakSet === 'function' ? new WeakSet() : null;
 
 /** Installs the document-level fallback listener once per document. */
@@ -84,6 +90,7 @@ export function installPokerMapImageFallbacks(doc = typeof document !== 'undefin
   if (!doc || typeof doc.addEventListener !== 'function') return false;
   if (INSTALLED && INSTALLED.has(doc)) return false;
   doc.addEventListener('error', handlePokerMapImageError, true);
+  doc.addEventListener('load', handlePokerMapImageLoad, true);
   if (INSTALLED) INSTALLED.add(doc);
   return true;
 }
@@ -91,7 +98,7 @@ export function installPokerMapImageFallbacks(doc = typeof document !== 'undefin
 installPokerMapImageFallbacks();
 const SIGNATURE_FIELDS = Object.freeze([
   'id', 'name', 'latitude', 'longitude', 'lat', 'lng', 'venue_type', 'tour_code', 'tour_name', 'is_running',
-  'logo_url', 'avatar_url', 'profile_photo_url', 'cover_photo_url', 'image_url', 'trust_score',
+  'logo_url', 'avatar_url', 'profile_photo_url', 'cover_photo_url', 'image_url', 'last_verified_at',
   'hours', 'hours_weekday', 'hours_weekend', 'timezone', 'address', 'city', 'state', 'phone', 'website', 'detailUrl',
   'stop_name', 'stop_venue', 'dates', 'host_venue_name', 'host_venue_logo_url', 'social_page_id',
 ]);
@@ -302,11 +309,9 @@ function venueDetailPath(venue) {
     : `/hub/venues/${encodeURIComponent(venue?.id || '')}`;
 }
 
-function trustLevel(score) {
-  if (score >= 4.5) return { label: 'Excellent', color: '#bae6fd' };
-  if (score >= 4) return { label: 'Good', color: '#45adff' };
-  if (score >= 3) return { label: 'Moderate', color: '#52aad6' };
-  return { label: 'Unrated', color: '#9aa5b3' };
+function checkedOn(value) {
+  const at = Date.parse(value || '');
+  return Number.isFinite(at) ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
 }
 
 function paintedMapDossier(body, { accent = '#48c7ff', compact = false, kind = 'venue' } = {}) {
@@ -327,13 +332,13 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const catalogCash = room?.data_mode === 'catalog';
   const unavailableCash = room?.live_count_known === false && !catalogCash;
   const gameLabels = (room?.games || []).slice(0,3).map(({game,facts}) => {
-    if (facts.tables == null) return game + ': live count unknown';
+    if (facts.tables == null) return String(game); // the card already says the count is unknown, once
     if (facts.status === 'interest') return game + ': interest list only';
     return game + ': ' + (facts.status === 'estimated' ? 'approx. ' : '') + facts.tables;
   });
   const open = getOpenStatus(venue);
   const status = open?.open === true ? 'Open' : open?.open === false ? 'Closed' : '';
-  const trust = trustLevel(Number(venue?.trust_score));
+  const checked = checkedOn(venue?.last_verified_at);
   const detailPath = escapeHtml(venueDetailPath(venue));
   const address = encodeURIComponent(`${venue?.address || ''} ${venue?.name || ''} ${venue?.city || ''} ${venue?.state || ''}`.trim());
   const restricted = venue?.is_private || venue?.is_home_game || venue?.address_redacted ||
@@ -345,7 +350,7 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}${driveLabel ? ` · ${escapeHtml(driveLabel)}` : ''}</span>`
     : '';
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}" aria-label="View ${name} Details">Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact || !checked ? '' : `<p class="pnm-map-dossier__trust">Listing Checked ${escapeHtml(checked)}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}" aria-label="View ${name} Details">Details</button>${restricted ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${satellite}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
 }
 

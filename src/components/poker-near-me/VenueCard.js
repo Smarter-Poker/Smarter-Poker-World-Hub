@@ -97,16 +97,6 @@ function getGameTone(gameName) {
     return 'blue';
 }
 
-function getTrustLevel(score) {
-    // A score of 0 means "no rating yet" — treat as New, not Low
-    if (!score || score <= 0) return { label: 'New', tone: 'muted', pct: 0 };
-    const pct = Math.round((score / 5) * 100);
-    if (score >= 4.5) return { label: 'Excellent', tone: 'green', pct };
-    if (score >= 4.0) return { label: 'Good', tone: 'blue', pct };
-    if (score >= 3.0) return { label: 'Moderate', tone: 'silver', pct };
-    return { label: 'Low', tone: 'red', pct };
-}
-
 // Generate venue initials for logo placeholder
 function getVenueInitials(name) {
     if (!name) return '?';
@@ -385,7 +375,6 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
     // Guard — AFTER all hooks
     if (!venue) return null;
 
-    const trust = getTrustLevel(venue.trust_score || 0);
     const detailUrl = getVenueUrl(venue);
     const homeEventId = venue.venue_type === 'home_game' && !venue.next_game_rsvp_closed
         ? venue.next_game_id || (Array.isArray(venue.daily_tournaments)
@@ -933,7 +922,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                         {catalogCashGames
                                             ? `Catalog Updated ${staleInfo.age || 'Recently'}`
                                             : modeledCashGames
-                                                ? `Modeled From Saved Cash-Game Data${staleInfo.age ? ` · ${staleInfo.age}` : ''}`
+                                                ? `Estimated From Usual Games And Hours${staleInfo.age ? ` · ${staleInfo.age}` : ''}`
                                                 : (staleInfo.stale ? 'Stale Data' : `Updated ${staleInfo.age}`)}
                                     </div>
                                 )}
@@ -1286,7 +1275,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
 
             {/* === TRUST SCORE / PLAYER RATING — not shown for tour cards === */}
             {venue.venue_type !== 'home_game' && !['tour_stop', 'poker_tour', 'tour', 'series'].includes(venue.venue_type) && (
-            <div className="vc3-trust" data-tone={reviewStats && reviewStats.total_reviews > 0 ? (reviewStats.avg_rating >= 4 ? 'green' : reviewStats.avg_rating >= 3 ? 'silver' : 'muted') : trust.tone}>
+            <div className="vc3-trust" data-tone={reviewStats && reviewStats.total_reviews > 0 ? (reviewStats.avg_rating >= 4 ? 'green' : reviewStats.avg_rating >= 3 ? 'silver' : 'muted') : 'muted'}>
                 {reviewStats && reviewStats.total_reviews > 0 ? (
                     <>
                         <div className="vc3-trust-header">
@@ -1302,17 +1291,9 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                         </div>
                     </>
                 ) : (
-                    <>
-                        <div className="vc3-trust-header">
-                            <span className="vc3-trust-label">Trust: {trust.label}</span>
-                            <span className="vc3-trust-val">{(venue.trust_score && venue.trust_score > 0) ? venue.trust_score + '/5' : '-'}</span>
-                        </div>
-                        <div className="vc3-trust-track">
-                            <div className="vc3-trust-fill" style={{
-                                width: mounted ? trust.pct + '%' : '0%',
-                            }} />
-                        </div>
-                    </>
+                    <div className="vc3-trust-header">
+                        <span className="vc3-trust-label">No Player Reviews Yet</span>
+                    </div>
                 )}
             </div>
             )}

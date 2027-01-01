@@ -26,9 +26,11 @@ export function cashGameFacts(game, venue, now = Date.now()) {
   // Bare blind listings carry no evidence for a specific game family.
   const parsed = canonical.stakesLabel && !/[a-z]/i.test(name)
     ? {...canonical, family:'OTHER'} : canonical;
-  const catalog = game.observation_kind === 'catalog' || ['pokeratlas','catalog'].includes(game.source);
   const estimate = game.is_simulated || ['modeled','modelled','simulated','estimated'].includes(game.observation_kind)
     || game.data_quality === 'modeled_estimate' || venue.data_mode === 'estimated';
+  // A listing source never observed a table. It can carry an estimate, which says it is one.
+  const catalog = game.observation_kind === 'catalog' || (['pokeratlas','catalog'].includes(game.source) && !(game.is_simulated
+    || game.observation_kind === 'estimated'));
   const observed = game.observation_kind === 'observed' ||
     (!game.observation_kind && ['bravo','commander'].includes(game.source));
   const updated = Date.parse(game.scraped_at || venue.last_activity_updated || venue.last_updated || '');

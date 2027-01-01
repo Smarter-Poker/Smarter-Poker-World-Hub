@@ -38,6 +38,7 @@ const ROUTES: RouteCase[] = [
   { key: 'lobby', path: '/hub/poker-near-me/lobby' },
   { key: 'venues', path: '/hub/poker-near-me/venues' },
   { key: 'map', path: '/hub/poker-near-me/map' },
+  { key: 'live', path: '/hub/poker-near-me/live-games' },
   { key: 'more', path: '/hub/poker-near-me/more' },
   { key: 'roadtrip', path: '/hub/poker-near-me/roadtrip' },
   { key: 'alerts', path: '/hub/poker-near-me/alerts' },
@@ -292,6 +293,42 @@ async function expectChrome(page: Page, path: string, viewportHeight: number) {
   expect(box.bottom, `${path} footer is on or just below the bottom edge`).toBeLessThan(viewportHeight + box.height + 4);
 }
 
+/**
+ * Every control can be pressed where it is drawn. Each one is brought to the middle of the
+ * screen and asked what a finger there would touch. On 2027-01-01 this found a locked panel's
+ * button lying under a second lock; the week before, a label stood on the map's rooms.
+ * Fixed bars are left out (a page scrolls under them), and so is anything hidden from readers.
+ */
+async function coveredControls(page: Page) {
+  return page.evaluate(() => {
+    const covered: string[] = [];
+    let measured = 0;
+    const name = (el: Element) => `${el.tagName.toLowerCase()}.${(el.getAttribute('class') || '').split(' ').slice(0, 2).join('.')}`;
+    const pinned = (el: Element | null) => {
+      for (let node = el; node; node = node.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(node).position)) return true;
+      return false;
+    };
+    for (const el of Array.from(document.querySelectorAll('a[href], button, input, select, [role="button"]'))) {
+      if (el.closest('[aria-hidden="true"], [inert], nextjs-portal, .leaflet-container') || pinned(el)) continue;
+      if (!(el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' as ScrollBehavior });
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      if (box.width < 4 || box.height < 4 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      measured += 1;
+      const top = document.elementFromPoint(x, y);
+      if (!top || el.contains(top) || top.contains(el) || top.closest('label')?.contains(el) || pinned(top)) {
+        // A disabled control's own box answers as its parent, which is still not a cover.
+        continue;
+      }
+      covered.push(`${name(el)} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}" is under ${name(top)}`);
+    }
+    window.scrollTo(0, 0);
+    return { covered, measured, wider: document.documentElement.scrollWidth - innerWidth };
+  });
+}
+
 function report(path: string, label: string, result: Audit) {
   const { problems } = result;
   const lines = (name: string, list: string[]) => (list.length ? `\n  ${name} (${list.length}):\n    ` + list.slice(0, 25).join('\n    ') : '');
@@ -334,6 +371,13 @@ async function pageSpecificFixes(page: Page, key: string) {
     }
   }
   if (key === 'venue') {
+    // Owner, 2027-01-01: a room shows about how many tables are going, and through the day.
+    const games = page.locator('[data-venue-live-games] [data-live-block="estimated"]');
+    await expect(games.getByText('About 5 Tables'), 'the room page shows its estimated tables').toBeVisible({ timeout: 30_000 });
+    await expect(games.getByText('About 3 Tables')).toBeVisible();
+    await expect(games.locator('.pnm-usual-day__bars i'), 'and the whole day').toHaveCount(24);
+    await expect(games.getByText('Not A Live Count')).toBeVisible();
+    await expect(page.locator('[data-live-block="spread"]').getByText('5/10 Pot Limit Omaha')).toBeVisible();
     const deck = page.locator('.pnm-deep-deck').first();
     await expect(deck, 'the venue hero renders').toBeVisible({ timeout: 30_000 });
     const name = (await deck.locator('h1, .pnm-deep-deck__heading').first().innerText()).trim();
@@ -387,6 +431,11 @@ for (const route of ROUTES) {
         expect(new Set(tabSizes).size, `${route.path} top tabs share one type: ${tabSizes.join(' | ')}`).toBeLessThanOrEqual(1);
         await scrollThrough(page);
         await pageSpecificFixes(page, route.key);
+
+        const reach = await coveredControls(page);
+        expect(reach.measured, `${route.path} has controls to press`).toBeGreaterThan(4);
+        expect(reach.covered, `${route.path} at ${vp.width}px: nothing lies on top of a control`).toEqual([]);
+        expect(reach.wider, `${route.path} is no wider than the screen at ${vp.width}px`).toBeLessThanOrEqual(1);
 
         const result = await audit(page);
         const label = `${vp.width}x${vp.height} ${mode.label} (${browserName})`;

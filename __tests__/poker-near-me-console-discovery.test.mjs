@@ -39,6 +39,7 @@ function dailyHydrationFixture() {
     '../../src/lib/poker-near-me/tournamentValue.mjs': { parseTimeToMinutes: () => 0, describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
+    '../../src/lib/poker-near-me/worthTheDrive.mjs': { driveFrom: () => null, rankByDrive: (rows) => rows },
     '../../src/lib/poker-near-me/smartSearch.mjs': { parseSmartDiscoveryQuery: () => null },
     '../../src/lib/poker-near-me/tournamentIntelligence.mjs': { formatRoomTimezoneAbbr: () => '', buildBankrollSessionHandoffUrl: () => '/hub/bankroll-manager?view=log-session' },
     '../../src/lib/venueCount.mjs': venueCount,

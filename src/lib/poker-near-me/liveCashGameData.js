@@ -27,7 +27,12 @@ function gameBasis(game) {
   const source = String(game?.source || '').trim().toLowerCase();
   const quality = String(game?.data_quality || '').trim().toLowerCase();
   if (quality === 'expired' || quality.includes('unverified')) return 'unqualified';
-  if (['pokeratlas', 'poker_atlas', 'catalog'].includes(source) || quality.includes('catalog')) return 'catalog';
+  if (quality.includes('catalog') || game?.observation_kind === 'catalog') return 'catalog';
+  if (['pokeratlas', 'poker_atlas', 'catalog'].includes(source)) {
+    // A listing never carries an observed count. It may carry an estimate made
+    // from its usual games and hours, and only when the row says it is one.
+    return game?.is_simulated === true && game?.observation_kind === 'estimated' ? 'estimated' : 'catalog';
+  }
   // Commander is bridged after the server's scraper provenance checks. Apply
   // the same operator rules without changing the source exposed to the user.
   return activityRowBasis(source === 'commander' ? { ...game, source: 'operator' } : game);
@@ -95,6 +100,7 @@ export function buildLiveCashGameEntry(venue, metadata = {}, seenAt = Date.now()
     bravo_slug: venue?.bravo_slug || null,
     venue_id: venue?.venue_id ?? null,
     state: venue?.state || null,
+    usual_tables_by_hour: Array.isArray(venue?.usual_tables_by_hour) ? venue.usual_tables_by_hour : null,
     _seen_at: seenAt,
     feed_data_mode: metadata?.data_mode || null,
   };

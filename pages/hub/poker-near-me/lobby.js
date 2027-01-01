@@ -83,7 +83,7 @@ import {
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { previewTime, loadPreview, storePreview, scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { areaName, manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import useTourMapStops from '../../../src/hooks/useTourMapStops';
 import { tourCalendarToday } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
@@ -1502,7 +1502,7 @@ export default function PokerNearMeLobby() {
     setUserLocation(point);
     setGpsActive(true);
     setFilters(prev => ({...prev,radius:point.radius,nmRadius:String(point.radius)}));
-    setLocationCity(point.label);
+    setLocationCity(areaName(point));
     setLocationState(point.state || '');
     setSortBy('distance');
   }, nearbyRadius);
@@ -2481,7 +2481,7 @@ export default function PokerNearMeLobby() {
       // Tables" label even when the value was a MODEL output. Label it honestly:
       // modelled is Estimated, observed plus modelled is Live + Estimated.
       liveGameLabel: liveDataMode === 'estimated'
-        ? 'Estimated Tables'
+        ? 'Approx. Tables Going'
         : liveDataMode === 'mixed'
           ? 'Live + Estimated Tables'
           : liveDataMode === 'live'

@@ -144,7 +144,7 @@ test('venue card layout: status leaves the header, the name owns the full glass 
 test('cash-game provenance prints as honest HTML text (law 7)', () => {
   const card = read(`${DIR}/VenueCard.js`);
   assert.match(card, /cashGameCountLabel/);
-  assert.match(card, /Modeled From Saved Cash-Game Data/);
+  assert.match(card, /Estimated From Usual Games And Hours/);
   assert.match(card, /const cashGameMode = catalogCashGames\s*\?\s*'catalog'\s*:\s*unavailableCashGames\s*\?\s*'unavailable'\s*:\s*modeledCashGames\s*\?\s*'estimated'/);
   assert.match(card, /<div className="pnm-console-card__provenance" data-mode=\{cashGameMode\}>\s*\{cashGameMode === 'live' && <span className="pnm-console-card__signal" aria-hidden="true" \/>\}/);
   assert.doesNotMatch(card, /vc3-live-dot|vc3-badge-live|vc3-badge-modeled/, 'no live dot on catalog or modeled data');

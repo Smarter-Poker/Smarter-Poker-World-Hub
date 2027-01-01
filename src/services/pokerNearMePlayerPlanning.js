@@ -51,7 +51,10 @@ export async function planningRequest(url, options = {}, fetcher = fetch, expect
   }
 }
 export async function listPlayerPlans(kind, fetcher = fetch, expectedUserId = null) {
-  return (await planningRequest(`/api/poker/player-plans${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`, {}, fetcher, expectedUserId)).plans;
+  const { plans } = (await planningRequest(`/api/poker/player-plans${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`, {}, fetcher, expectedUserId));
+  // An answer with no list is a failed read, not an empty one: it took the whole Saved tab down.
+  if (!Array.isArray(plans)) throw new Error('Saved Plans Could Not Be Read. Try Again.');
+  return plans;
 }
 export async function mutatePlayerPlan(request, fetcher = fetch, expectedUserId = null) {
   try {

@@ -4,6 +4,7 @@
 import React from 'react';
 import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.mjs';
+import { playingToday, scheduleRows } from '../../lib/poker-near-me/lobbyGames.mjs';
 import dynamic from 'next/dynamic';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
@@ -16,14 +17,15 @@ const isTour = (v) => v.venue_type === 'tour_stop' || v.venue_type === 'poker_to
 // symbol keeps coordinates out of the shared localStorage filter record.
 const AREA = Symbol('selectedViewport');
 const MAP_FILTER_OPTIONS = [
+    ['gamesNow', 'Games Going Now'],
     ['cashGames', 'Cash Games'],
     ['tournaments', 'Tournaments'],
+    ['enterToday', 'Can Still Enter Today'],
     ['openNow', 'Open Now'],
     ['is24Hours', 'Open 24 Hours'],
     ['plo', 'PLO / Omaha'],
     ['lowStakes', 'Low Stakes'],
     ['age18', '18+ Poker'],
-    ['topRated', 'Top Rated'],
 ];
 
 const isOpen24Hours = venue => getVenueOpenStatus(venue).is24Hours;
@@ -63,6 +65,20 @@ export default function MapTabPanel({
             setMapFilters((prev) => ({ ...prev, mapBounds: null, [AREA]: bounds ? {scope, bounds} : null }));
         }
     };
+    // Rooms with a tournament a player can still enter today, by the lobby's own rule. Read
+    // once the filter is on; a failed read says so and hides no room.
+    const [todayRooms, setTodayRooms] = React.useState(null);
+    const wantsToday = Boolean(mapFilters.enterToday);
+    React.useEffect(() => {
+        if (!wantsToday) { setTodayRooms(null); return undefined; }
+        let here = true;
+        const day = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        fetch(`/api/poker/daily-tournaments?exact_date=${day}&limit=999&compact=1`)
+            .then((answer) => { if (!answer.ok) throw new Error('schedule'); return answer.json(); })
+            .then((body) => { if (here) setTodayRooms(new Set(playingToday(scheduleRows(body), '').map(({ row }) => String(row.venue_id)))); })
+            .catch(() => { if (here) setTodayRooms('failed'); });
+        return () => { here = false; };
+    }, [wantsToday]);
     // Apply map-specific filter chips:
     // Tours are MTTs — they survive cash-game chip filter, but NOT cash/stakes-only map chips.
     // PERF: memoized — an unmemoized chain handed VenueMap a fresh array identity on every
@@ -94,6 +110,9 @@ export default function MapTabPanel({
             // Tournaments chip: tour stops ARE tournaments — include them
             list = list.filter(v => isTour(v) || v.has_tournaments);
         }
+        if (mapFilters.enterToday && todayRooms instanceof Set) {
+            list = list.filter(v => todayRooms.has(String(v.id)));
+        }
         if (mapFilters.openNow) {
             list = list.filter(v => !isTour(v) && isOpenNow(v));
         }
@@ -114,11 +133,12 @@ export default function MapTabPanel({
         if (mapFilters.age18) {
             list = list.filter(v => !isTour(v) && isAge18Venue(v));
         }
-        if (mapFilters.topRated) {
-            list = list.filter(v => (v.trust_score || 0) >= 4.0);
+        if (mapFilters.gamesNow) {
+            // Reported or estimated: the card says which.
+            list = list.filter(v => !isTour(v) && Number(v.live_data?.tables_running) > 0);
         }
         return list;
-    }, [allVenuesForMap, mapFilters, boundsFilter]);
+    }, [allVenuesForMap, mapFilters, boundsFilter, todayRooms]);
 
     // (Sidebar filters are now applied upstream in poker-near-me.js to keep feeds in sync)
 
@@ -147,6 +167,7 @@ export default function MapTabPanel({
                         ))}
                         <button type="button" onClick={resetMapFilters} disabled={activeMapFilterCount === 0}>Reset Map Filters</button>
                     </div>
+                    {todayRooms === 'failed' && <p role="status">Today’s Schedule Did Not Load. Showing Every Room.</p>}
                     <div className="pnm-map-filter-options" role="group" aria-label="Map Appearance">
                         <button type="button" aria-pressed={!daylight} onClick={()=>changeTone(false)}>Night Map</button>
                         <button type="button" aria-pressed={daylight} onClick={()=>changeTone(true)}>Day Map</button>

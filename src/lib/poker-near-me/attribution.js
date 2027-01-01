@@ -6,7 +6,8 @@
 
 /** An automated browser: our own tests open these pages all day and are not players. */
 export function isAutomatedBrowser() {
-  try { return navigator.webdriver === true; } catch { return false; }
+  // A person checking the site by hand turns this on once: localStorage.sp_not_a_player = '1'.
+  try { return navigator.webdriver === true || window.localStorage.getItem('sp_not_a_player') === '1'; } catch { return false; }
 }
 
 /** A phone or a computer, by how the screen is used. Nothing else about the reader is sent. */

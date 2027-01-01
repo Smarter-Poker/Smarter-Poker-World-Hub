@@ -678,7 +678,7 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(overlay, /text-transform: uppercase;\s*\}\s*`\}<\/style>/);
 
   assert.doesNotMatch(lobby, /'Est\. Tables'|'Cash Tables'/);
-  assert.match(lobby, /\? 'Estimated Tables'/);
+  assert.match(lobby, /\? 'Approx\. Tables Going'/);
   assert.match(lobby, /\? 'Live \+ Estimated Tables'/);
   assert.match(lobby, /setPlatformCountsStatus\('ready'\)/);
   assert.match(lobby, /setDailyCountStatus\('ready'\)/);

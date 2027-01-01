@@ -74,6 +74,7 @@ import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
 import {
+  cashGameCountLabel,
   buildLiveCashGameIndex,
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
@@ -88,6 +89,8 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readUsualWeeklyTournaments, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { scheduleSource } from '../../../src/lib/poker-near-me/scheduleSources.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy, roomProof } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import UsualDay from '../../../src/components/poker-near-me/UsualDay';
+import { USUAL_TABLES_NOTE } from '../../../src/lib/poker-near-me/usualTablesNote.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
@@ -990,9 +993,11 @@ function formatDateRange(startDate, endDate) {
   return startStr + ' - ' + endStr;
 }
 
-function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
-  const displayRating = totalReviews > 0 ? avgRating : (trustScore || 0);
-  const displayLabel = totalReviews > 0 ? 'Player Rating' : 'Trust Score';
+// Stars come from players only. 547 rooms shared one default 4.0 that looked like a rating.
+function PlayerRatingDisplay({ avgRating, totalReviews }) {
+  if (!(totalReviews > 0)) return <p className="prd-none">No Player Reviews Yet</p>;
+  const displayRating = avgRating;
+  const displayLabel = 'Player Rating';
   const ratingColor = displayRating >= 4 ? '#7dd3fc' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
   const stars = [1, 2, 3, 4, 5];
   return (
@@ -2938,7 +2943,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 : bravoLiveTables?.data_mode === 'mixed'
                   ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
-                    ? 'Estimated Activity'
+                    ? cashGameCountLabel({ ...bravoLiveTables, tables_running: bravoLiveTables.tables_running_total })
                     : bravoLiveTables?.data_mode === 'catalog'
                       ? 'Games Spread'
                       : 'Poker Room Profile'}
@@ -3064,7 +3069,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   address is in Quick Facts; the header no longer repeats them. */}
               <div className="venue-trust">
                 <span className="trust-text">Player Rating</span>
-                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} trustScore={venue.trust_score} />
+                <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} />
               </div>
 
               {/* AEO Fact Kernel */}
@@ -3483,14 +3488,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <p className="bravo-live-source">Source: Bravo Poker Live</p>
                   </div>
                 )}
-                {live.estimated.length > 0 && (
+                {live.hasEstimate && (
                   <div data-live-block="estimated" style={live.running.length > 0 || live.waitlist.length > 0 ? blockRule : undefined}>
                     <div className="bravo-live-header">
                       <div className="bravo-live-title-row">
-                        <h2 className="bravo-live-title">Estimated Activity</h2>
-                        <span className="bravo-live-count" title="Modeled From Past Activity, Not A Live Count">Modeled</span>
+                        <h2 className="bravo-live-title">Usual Tables Now</h2>
+                        <span className="bravo-live-count">{live.tablesEstimated > 0 ? 'About ' + live.tablesEstimated + ' ' + (live.tablesEstimated === 1 ? 'Table' : 'Tables') : 'Usually None At This Hour'}</span>
                       </div>
-                      {stamp(live.estimatedCheckedAt)}
                     </div>
                     <div className="bravo-live-games-grid">
                       {live.estimated.map(function (g) {
@@ -3504,11 +3508,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         );
                       })}
                     </div>
-                    <p className="bravo-live-source">Source: Smarter.Poker Estimates, Not A Live Count</p>
+                    <UsualDay hours={bravoLiveTables.usual_tables_by_hour} timeZone={venueZone} />
+                    <p className="bravo-live-source">{USUAL_TABLES_NOTE}</p>
                   </div>
                 )}
                 {live.spread.length > 0 && (
-                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.estimated.length > 0 ? blockRule : undefined}>
+                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.hasEstimate ? blockRule : undefined}>
                     <div className="bravo-live-header">
                       <div className="bravo-live-title-row">
                         <h2 className="bravo-live-title">Games Spread</h2>
@@ -3532,7 +3537,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 )}
                 <div className="bravo-live-footer">
-                  <span className="bravo-live-source">{live.running.length > 0 ? 'Counts Refresh Through The Day' : 'No Live Count Right Now'}</span>
+                  <span className="bravo-live-source">{live.running.length > 0 ? 'Counts Refresh Through The Day' : 'Call The Room Before You Go'}</span>
                   <button
                     className="bravo-live-scroll-btn"
                     onClick={function () {
@@ -4858,7 +4863,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {!isVip && !vipLoading && !vipUnread ? (
                 <div style={{ position: 'relative', minHeight: 220 }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
-                    <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
+                    <PeakHoursHeatmap venueId={id} behindLock onAvailabilityChange={onPopularTimesAvailability} />
                   </div>
                   <div style={{
                     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -7457,9 +7462,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           justify-content: space-between;
         }
         .bravo-live-source {
-          font-size:12px;
-          color: rgba(255, 255, 255, 0.35);
-          letter-spacing: 0.3px;
+          font-size:13px;
+          color: #adc5da;
+          margin: 0;
+          padding: 0 16px 12px;
           font-weight: 600;
         }
         .bravo-live-scroll-btn {
