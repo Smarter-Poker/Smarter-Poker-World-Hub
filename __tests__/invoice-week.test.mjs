@@ -93,6 +93,7 @@ test('the live check fails when a club or an agent could mark an invoice paid, a
     await assert.rejects(world({ clubMay: true }).checks[0][1](), /a club can mark/);
     await assert.rejects(world({ agentMay: true }).checks[0][1](), /their own bill/);
     await assert.rejects(world({ rake: null }).checks[1][1](), /missing a number/);
+    assert.match(read('../scripts/ci/player-actions-live.mjs'), /const agentId = union\.owner_id;/, 'an outsider is refused another person, not themselves');
     await assert.rejects(world({ status: 200 }).checks[2][1](), /an outsider asking week_book got HTTP 200/);
 });
 
