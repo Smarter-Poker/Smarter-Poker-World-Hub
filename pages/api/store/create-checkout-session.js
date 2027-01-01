@@ -79,6 +79,7 @@ const {
   inspectStripeRuntime,
   isProductionRuntime,
 } = require('../../../src/lib/store/stripeRuntimeMode');
+import { recordServerVipCheckoutRefusal } from '../../../src/lib/store/vipServerRefusalTelemetry.mjs';
 import { shopPackRefusal } from '../../../src/lib/club-arena/shopPackAccess.mjs';
 const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
 
@@ -1683,10 +1684,50 @@ async function findActiveLifetimeCheckout(userId) {
 }
 
 export default async function handler(req, res) {
+  let trackedVipRefusalUserId = null;
+  let pendingVipRefusalTelemetry = null;
+  if (req?.body?.type === 'subscription' && isProductionRuntime(process.env)) {
+    let capturedStatusCode = 200;
+    const origStatus = typeof res.status === 'function' ? res.status.bind(res) : null;
+    const origJson = typeof res.json === 'function' ? res.json.bind(res) : null;
+    if (origStatus && origJson) {
+      res.status = (code) => {
+        capturedStatusCode = Number(code) || 200;
+        const chained = origStatus(code);
+        return chained || res;
+      };
+      res.json = (payload) => {
+        if (capturedStatusCode >= 400 && !pendingVipRefusalTelemetry) {
+          const refusalCode =
+            payload?.error?.code ||
+            (typeof payload?.error === 'string' && /^[A-Z0-9_]{3,80}$/.test(payload.error)
+              ? payload.error
+              : null) ||
+            payload?.code ||
+            null;
+          pendingVipRefusalTelemetry = Promise.race([
+            recordServerVipCheckoutRefusal(() => getSupabase(), {
+              userId: trackedVipRefusalUserId,
+              req,
+              status: capturedStatusCode,
+              code: refusalCode,
+              env: process.env,
+            }),
+            new Promise((resolve) => setTimeout(resolve, 400)),
+          ]).catch(() => {});
+          return pendingVipRefusalTelemetry.then(() => origJson(payload));
+        }
+        return origJson(payload);
+      };
+    }
+  }
   try {
     setPrivateCommerceResponse(res);
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      if (!applyRateLimit(req, res, LIMITS.write)) {
+        if (pendingVipRefusalTelemetry) await pendingVipRefusalTelemetry;
+        return;
+      }
     }
 
     if (req.method !== 'POST') {
@@ -1722,6 +1763,7 @@ export default async function handler(req, res) {
           error: { code: 'INVALID_TOKEN', message: 'Invalid token' },
         });
       }
+      trackedVipRefusalUserId = user.id;
 
       // Fast verified sessions omit the auth metadata. Load it once for
       // subscription checkout, sharing the same user with both email gates.
