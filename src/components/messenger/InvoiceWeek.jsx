@@ -166,7 +166,7 @@ export function WeekDocuments({ scopeId, theme: C }) {
             </>}
         </Panel>
         {Array.isArray(book?.reminders) && book.reminders.length > 0 && <Panel title="Payment Reminders" theme={C}>
-            <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>{book.is_union ? 'Each Club Is Reminded' : 'Your Agents Are Reminded'} When An Invoice Is Still Open After 48 Hours And When It Is Overdue.</p>
+            <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>{book.is_union ? 'Each Club Is Reminded' : 'Your Agents Are Reminded'} The Day Before An Invoice Is Due, After 48 Hours If It Is Still Open, And When It Is Overdue.</p>
             {book.reminders.map(item => <div key={item.club_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: `1px solid ${C.border}`, padding: '8px 0', marginTop: 4, fontSize: 14 }}>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{book.is_union ? item.club_name : 'Agent Invoices'}</span>
                 <button type="button" role="switch" aria-checked={item.on} aria-label={`Reminders For ${item.club_name}`} data-reminder-switch={item.club_id} disabled={saving === item.club_id} onClick={() => void toggle(item)}

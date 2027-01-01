@@ -46,7 +46,7 @@ The approved lettering treatment for new work is solid white or silver. Preserve
 
 ## Color
 
-Use white for primary text, silver for secondary text, and ice blue or cyan for emphasis, links and focus. Use signed amounts and semantic green or red for actual gains, losses and errors. Use a text label or symbol alongside color when the distinction matters.
+Use white for primary text, silver for secondary text, and ice blue or cyan for emphasis, links and focus. Use signed amounts and red for losses and errors. No green (owner, 2026-12-31): gains and success are chrome white or cobalt. Use a text label or symbol alongside color when the distinction matters.
 
 Never use yellow, gold, amber, purple, violet, lavender, pink or magenta text anywhere. Apply the rule to headings, values, links, badges, chart labels, legends, tooltips, input placeholders, disabled controls, print and export previews. Set the color at its source. Leave uploaded photographs and original records intact.
 

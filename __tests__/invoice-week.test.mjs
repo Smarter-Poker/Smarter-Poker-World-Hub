@@ -80,6 +80,18 @@ test('every invoice colour is readable on the metal card', () => {
         assert.ok((light(hex) + 0.05) / (lightest + 0.05) >= 4.5, `${name} ${hex}`);
 });
 
+test('no invoice screen is green, and nothing told apart by colour looks the same', () => {
+    // Owner, 2026-12-31: "we don't use green anywhere either!"
+    const green = (r, g, b) => g > 70 && g > r * 1.25 && g > b * 1.12;
+    const files = ['../src/lib/invoiceSkin.mjs', '../src/lib/invoiceDisplay.mjs', '../src/lib/invoiceWeek.mjs', ...['InvoicesFolder.js', 'AccountingInvoiceCard.js', 'AgentStatementCard.js', 'InvoiceReminderCard.js', 'BalanceBoard.js',
+        'OutstandingInvoices.js', 'PaidHistory.js', 'PartialInvoicePayment.js', 'InvoiceWeek.jsx', 'PaymentReport.jsx', 'InvoiceReceiptDetails.jsx', 'WeekComparison.jsx', 'DocumentActions.jsx'].map(f => `../src/components/messenger/${f}`)];
+    for (const file of files) { const text = read(file);
+        for (const [hex, h] of text.matchAll(/#([0-9a-f]{6})\b/gi)) assert.ok(!green(...[0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))), `${file}: ${hex}`);
+        for (const [rgb, r, g, b] of text.matchAll(/rgba?\((\d+), ?(\d+), ?(\d+)/g)) assert.ok(!green(+r, +g, +b), `${file}: ${rgb}`);
+        assert.doesNotMatch(text, /C\.green|['"]green['"]/, file); }
+    assert.equal(new Set(Object.values(INVOICE_TONES)).size, Object.keys(INVOICE_TONES).length);
+});
+
 test('every invoice and statement surface takes its look from one place', () => {
     for (const name of ['InvoicesFolder', 'AccountingInvoiceCard', 'AgentStatementCard', 'InvoiceReminderCard']) assert.match(read(`../src/components/messenger/${name}.js`), /= invoiceSkin\(theme\)/, name);
 });
