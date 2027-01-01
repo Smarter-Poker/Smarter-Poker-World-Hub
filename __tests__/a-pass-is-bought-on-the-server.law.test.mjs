@@ -202,6 +202,7 @@ async function callRoute({ method = 'POST', auth = 'Bearer t', body, user = { id
     const calls = [];
     const limits = [];
     const handler = loadRoute({
+        PASSES_NOT_SOLD: ['custom_avatar'],
         requireServiceRoleKey: () => 'unit-test',
         sendServiceKeyMissing: () => false,
         createClient: () => ({ rpc: async (fn, args) => { calls.push([fn, args]); return { data: answer ?? null, error: rpcError }; } }),

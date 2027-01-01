@@ -1,5 +1,6 @@
 /**
- * POST /api/offerwall/offer-problem { provider, offerId, clickTime, note }
+ * POST /api/offerwall/offer-problem { provider, offerId, reason, note }
+ * `reason` is one of OFFER_PROBLEMS. A report with none is refused (offerProblems.mjs).
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -31,8 +32,9 @@ export default async function handler(req, res) {
     userId: stableId,
     provider: body.provider,
     offerId: body.offerId || body.offer_id,
-    clickTime: body.clickTime,
+    reason: typeof body.reason === 'string' ? body.reason : '',
     note: typeof body.note === 'string' ? body.note : '',
+    referer: req.headers?.referer,
   }, {
     mayOpen: () => applyDurableRateLimit(supabase, res, bugReportLimit({ userId: stableId })),
   });

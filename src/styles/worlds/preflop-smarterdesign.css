@@ -508,7 +508,7 @@ body.world-preflop-charts .preflop-board-panel {
 
 body.world-preflop-charts .preflop-board-panel.is-gold {
     border-color: rgba(134, 218, 255, 0.3);
-    background: linear-gradient(135deg, rgba(134, 218, 255, 0.05), rgba(255, 140, 0, 0.05)), linear-gradient(180deg, rgba(10, 24, 38, 0.97), rgba(3, 10, 18, 0.98));
+    background: linear-gradient(135deg, rgba(134, 218, 255, 0.05), rgba(8, 124, 250, 0.05)), linear-gradient(180deg, rgba(10, 24, 38, 0.97), rgba(3, 10, 18, 0.98));
 }
 
 body.world-preflop-charts .preflop-board-panel.is-green {
@@ -2607,7 +2607,7 @@ body.world-preflop-charts .preflop-lab-timer span {
 }
 
 body.world-preflop-charts .preflop-lab-timer[data-urgency='warning'] span {
-    background: linear-gradient(90deg, #e49c2c, #86daff);
+    background: linear-gradient(90deg, #087cfa, #86daff);
     box-shadow: 0 0 14px rgba(134, 218, 255, 0.55);
 }
 
@@ -3685,7 +3685,7 @@ body.world-preflop-charts .preflop-range-lab :is(button, [tabindex='0']):focus-v
 .preflop-award-progress strong { color: #e8dfc2; }
 .preflop-award-progress [role='progressbar'] { height: 7px; overflow: hidden; background: rgba(255,255,255,0.06); }
 .preflop-award-progress [role='progressbar'] i { display: block; width: var(--award-progress); height: 100%; background: linear-gradient(90deg, #0c55c0, var(--ps-gold)); }
-.preflop-award-progress > span { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid rgba(134, 218, 255, 0.11); color: #9b8f6f; font-size: 12px; }
+.preflop-award-progress > span { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid rgba(134, 218, 255, 0.11); color: #9fbacc; font-size: 12px; }
 .preflop-award-progress > span strong { color: #f2f7ff; }
 
 .preflop-award-grid { display: grid; gap: 8px; }

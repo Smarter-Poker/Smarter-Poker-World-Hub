@@ -65,9 +65,17 @@ export const PUSH_TYPES = [
 
     // -- Poker and Clubs ------------------------------------------------------
     { key: 'club_announcement', group: 'Poker and Clubs', label: 'Club Announcements', desc: 'Your club posts news' },
+    // Club Arena's Member Attention Alerts (2027-01-01): a club owner switched
+    // them on in Club Settings, and a member is stuck or is at the Cashier with
+    // an empty wallet. Its own key, so muting it never mutes the club's news.
+    { key: 'member_attention', group: 'Poker and Clubs', label: 'Member Attention Alerts', desc: 'A member of a club you own is stuck, or is at the cashier with an empty wallet' },
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
-    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
+    { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for is about to begin' },
+    // Its own switch (2026-12-31): a player can keep the reminders for events
+    // they are in and silence the ones for events they only starred, or the
+    // reverse. Removing the star stops it for that event alone.
+    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite is about to start' },
     // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
     // 30-minute call, sent only to players who have not entered tonight. Its own
     // default-on toggle so muting invites never mutes the start reminders of an
@@ -284,6 +292,10 @@ const EVENT_ALIASES = {
     agent_weekly_statement: 'cashier',
     // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
     invoice_reminder: 'cashier',
+    // One payment on one invoice: reported by the billed side, corrected or not received by the issuer.
+    invoice_payment_reported: 'cashier',
+    invoice_payment_corrected: 'cashier',
+    invoice_payment_not_received: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //
@@ -365,6 +377,16 @@ const EVENT_ALIASES = {
     tournament_cash: 'tournament_starting',
     tournament_reminder_15m: 'tournament_starting',
     tournament_reminder_2m: 'tournament_starting',
+    // A starred tournament, three minutes before it starts (2026-12-31).
+    // Registered for it: the same promise as the reminders above, so the same
+    // switch and the same standing at night. Only starred: its own switch
+    // (`tournament_favorite`), which is NOT urgent, so a quiet window the
+    // player set and their daily cap hold it. It is deliberately not in
+    // WAITS_OVERNIGHT_TYPES: a player who starred a late event asked for it.
+    tournament_favorite_registered_3m: 'tournament_starting',
+    tournament_favorite_3m: 'tournament_favorite',
+    // A starred event was cancelled or moved: the same switch as the reminder.
+    tournament_favorite_changed: 'tournament_favorite',
     ticket_received: 'bonus',
     diamond_spin_settlement: 'cashier',
     chip_request: 'cashier',

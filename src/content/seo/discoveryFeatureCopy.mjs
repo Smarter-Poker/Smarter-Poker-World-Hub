@@ -30,7 +30,7 @@ export const POKER_NEAR_ME_FAQS = [
   {
     question: 'Are Tournament Schedules Updated In Real Time?',
     answer:
-      'Schedules Come From What Venues And Series Publish: 800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
+      'Schedules Come From What Venues And Series Publish: 1,800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
   },
   {
     question: 'Does Smarter.Poker Charge Cardrooms Or Players For Listings?',

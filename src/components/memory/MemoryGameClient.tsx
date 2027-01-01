@@ -644,7 +644,7 @@ export default function MemoryGameClient({
                         </h2>
 
                         {isCorrect && isSpeedBonus && (
-                            <div className="text-yellow-400 text-xl font-bold animate-pulse">
+                            <div className="text-sky-400 text-xl font-bold animate-pulse">
                                 ⚡ SPEED BONUS +{DIAMOND_SPEED_BONUS} 💎
                             </div>
                         )}
@@ -693,7 +693,7 @@ export default function MemoryGameClient({
                                     <div className="mb-4">
                                         <div className="text-sm text-slate-400 mb-2">⚠️ Alternate Lines (Sub-Optimal):</div>
                                         {gameState.currentHand.alternateLines.map((alt, idx) => (
-                                            <div key={idx} className="text-yellow-400 text-sm">
+                                            <div key={idx} className="text-sky-400 text-sm">
                                                 • {alt.action} - {alt.note}
                                             </div>
                                         ))}
@@ -737,12 +737,12 @@ export default function MemoryGameClient({
 
 
         return (
-            <div className={`min-h-screen ${passed ? 'bg-gradient-to-br from-yellow-900 via-slate-900 to-yellow-900' : 'bg-gradient-to-br from-slate-900 via-red-900 to-slate-900'} text-white p-8`}>
+            <div className={`min-h-screen ${passed ? 'bg-gradient-to-br from-sky-900 via-slate-900 to-sky-900' : 'bg-gradient-to-br from-slate-900 via-red-900 to-slate-900'} text-white p-8`}>
                 <div className="max-w-2xl mx-auto">
                     {/* Result */}
                     <div className="text-center mb-8">
                         <div className="text-8xl mb-4">{passed ? '🏆' : '💀'}</div>
-                        <h1 className={`text-5xl font-black mb-4 ${passed ? 'text-yellow-400' : 'text-red-400'}`}>
+                        <h1 className={`text-5xl font-black mb-4 ${passed ? 'text-sky-400' : 'text-red-400'}`}>
                             {passed ? 'LEVEL COMPLETE!' : 'FAILED'}
                         </h1>
                         <div className="text-2xl text-slate-300">
@@ -770,7 +770,7 @@ export default function MemoryGameClient({
                         {passed && (
                             <div className="flex justify-between pt-2">
                                 <span className="text-slate-400">Diamonds Earned</span>
-                                <span className="font-bold text-yellow-400">
+                                <span className="font-bold text-sky-400">
                                     <img src="/images/diamond.webp" alt="Diamond" style={{ width: 20, height: 20, display: "inline-block", verticalAlign: "middle" }} /> +{displayDiamonds}
                                     {backendRewards === null && <span className="text-xs ml-2 text-slate-500">(Processing...)</span>}
                                 </span>

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { formatInvoiceAmount, invoiceReceiptLine, paidHistoryDetail, paidHistoryHeadline } from '../../lib/invoiceDisplay.mjs';
+import { clubSideRow, formatInvoiceAmount, invoiceReceiptLine, paidHistoryDetail, paidHistoryHeadline } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReceiptDetails from './InvoiceReceiptDetails';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 export const PAID_HISTORY_PAGE = 25;
 
-function HistoryReceipt({ item, onChanged }) {
+function HistoryReceipt({ item, isUnion, onChanged }) {
     const [open, setOpen] = useState(false);
     const [invoice, setInvoice] = useState(null);
     const [failed, setFailed] = useState(false);
@@ -17,10 +17,10 @@ function HistoryReceipt({ item, onChanged }) {
         receivablesRequest({ action: 'status', invoiceId: item.invoice_id }).then(({ ok, data }) => {
             if (!active) return;
             if (!ok || !data?.success || !data.invoice?.receipts?.some(receipt => receipt.receipt_id === item.receipt_id)) throw new Error();
-            setInvoice(data.invoice);
+            setInvoice(isUnion ? data.invoice : clubSideRow(data.invoice));
         }).catch(() => { if (active) setFailed(true); });
         return () => { active = false; };
-    }, [item.invoice_id, item.receipt_id, open, revision]);
+    }, [item.invoice_id, item.receipt_id, open, revision, isUnion]);
     if (!item.receipt_id) return null;
     return <div>
         <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
@@ -36,7 +36,7 @@ function HistoryReceipt({ item, onChanged }) {
 
 // Every Mark As Paid for this workspace, newest first, with who marked it and
 // when (Chicago time), so nobody argues later about whether it was paid.
-export default function PaidHistory({ clubId, theme: C, refreshSignal = 0, onChanged = null }) {
+export default function PaidHistory({ clubId, isUnion = false, theme: C, refreshSignal = 0, onChanged = null }) {
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState([]);
     const [total, setTotal] = useState(null);
@@ -82,11 +82,11 @@ export default function PaidHistory({ clubId, theme: C, refreshSignal = 0, onCha
             <ul style={{ padding: 0, margin: '8px 0 0' }}>{rows.map(row => <li key={row.key} data-paid-history-row={row.key} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
                     <strong style={{ fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>{paidHistoryHeadline(row)}</strong>
-                    <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(row.amount)}</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{Number(row.amount) === 0 ? 'Undone' : formatInvoiceAmount(row.amount)}</span>
                 </div>
                 <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, overflowWrap: 'anywhere' }}>{invoiceReceiptLine(row)}</div>
                 {paidHistoryDetail(row) && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{paidHistoryDetail(row)}</div>}
-                <HistoryReceipt item={row} onChanged={() => { if (onChanged) onChanged(); else void load(); }} />
+                <HistoryReceipt item={row} isUnion={isUnion} onChanged={() => { if (onChanged) onChanged(); else void load(); }} />
             </li>)}</ul>
             {cursor && <button type="button" style={{ ...link, marginTop: 6 }} disabled={loading} onClick={() => void load({ more: true })}>{loading ? 'Loading...' : 'Show More'}</button>}
         </>}

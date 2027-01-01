@@ -17,11 +17,12 @@ const media = {
   html: ['text/html'],
 };
 
+export const PAGE_QUERY = /\?(?:ical=1|(?:[a-z]{1,10})?id=[a-z0-9]{1,8})$/i;
 export function checkedSourceUrl(url) {
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith('https://')
-      // The one permitted query is the export switch WordPress calendars use.
-      // It is a constant, so no token, filter or address can travel in it.
-      || /[\s\\?#@]/.test(url.replace(/\?ical=1$/, '')) || locationProblem(url)) throw Error('Invalid Source URL');
+      // Two queries are permitted: the export switch WordPress calendars use, and one
+      // short page number ("?venueId=875"). Neither can carry a token, filter or address.
+      || /[\s\\?#@]/.test(url.replace(PAGE_QUERY, '')) || locationProblem(url)) throw Error('Invalid Source URL');
   const parsed = new URL(url);
   if (parsed.port || isIPv4(parsed.hostname) || !/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/.test(parsed.hostname)
       || /\.(?:local|internal|localhost|home|lan|arpa|onion)$/.test(parsed.hostname)) throw Error('Invalid Source Host');

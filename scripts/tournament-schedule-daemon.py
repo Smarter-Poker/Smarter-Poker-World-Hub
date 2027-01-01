@@ -1883,16 +1883,24 @@ def generic_event_date_is_current_or_future(event_date: str, tz_name: str | None
     return parsed >= local_today(tz_name)
 
 
-def pdf_source_has_historical_archive_year(source_url: str) -> bool:
-    """Identify an explicit past-year directory in a PDF source path."""
+WRITTEN_YEAR_RE = re.compile(r"\b20\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2}\b")
+
+
+def pdf_source_has_historical_archive_year(source_url: str, today=None) -> bool:
+    """Identify an upload directory of an earlier year, such as /2019/01/.
+
+    A file uploaded within the last 120 days is not an archive: on January 1 a
+    December upload is the new year's schedule, not last year's.
+    """
     try:
         path = urllib.parse.urlsplit(str(source_url or "")).path
     except ValueError:
         return False
-    current_year = datetime.now(timezone.utc).year
+    today = today or datetime.now(timezone.utc).date()
+    recent = today - timedelta(days=120)
     return any(
-        int(year) < current_year
-        for year in re.findall(r"/(20\d{2})(?=/|$)", path)
+        int(year) < today.year and (int(year), int(month or 12)) < (recent.year, recent.month)
+        for year, month in re.findall(r"/(20\d{2})(?:/(0[1-9]|1[0-2]))?(?=/|$)", path)
     )
 
 
@@ -1940,13 +1948,14 @@ def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, sr
             # event into a Daily schedule. Recurrence must be source evidence.
             return
         if (
-            not ed
+            not (ed and WRITTEN_YEAR_RE.search(txt))
             and str(src_type or "").lower().startswith("pdf")
             and pdf_source_has_historical_archive_year(source_url)
         ):
-            # An old upload directory cannot authorize a current recurrence.
-            # A current/future exact date in the PDF remains authoritative even
-            # when a venue replaces a file at a stable historical URL.
+            # An old upload directory cannot authorize a current recurrence, nor
+            # lend this year to a date that does not state one: on 2027-01-01 a
+            # 2019 flyer's "Feb 21" became an event of February 2027. A date with
+            # its own year stays authoritative even at a stable historical URL.
             return
         stack = None
         sm = re.search(r"(?:stack|chips)[:\s]*([0-9,]+)",txt,re.I)

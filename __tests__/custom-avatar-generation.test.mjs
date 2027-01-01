@@ -5,8 +5,12 @@ import sharp from 'sharp';
 import { fakeRes, loadRoute } from './helpers/route-harness.mjs';
 import * as uploadValidation from '../src/lib/security/uploadValidation.mjs';
 import * as serverFeatureGate from '../src/lib/gates/serverFeatureGate.js';
+import * as passes from '../src/content/product/passes.mjs';
 import * as avatarPreview from '../src/lib/avatars/avatarPreview.mjs';
 
+// Creation is off for players (custom-avatar-creation-is-off.law.test.mjs). The creator stays
+// proven here with its switch on, so turning it back on is not a rebuild.
+const creationOn = { ...passes, CUSTOM_AVATAR_CREATION_OPEN: true };
 const user = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const origin = 'https://fixture.invalid';
 const prefix = origin + '/storage/v1/object/public/custom-avatars/generated/' + user + '_';
@@ -55,6 +59,7 @@ async function run(route, { access = { hasAccess: true, isVip: true }, count = 0
     } },
   };
   const imports = {
+    passes: creationOn,
     serverAuth: { getServerUserWithFallback: async () => authStatus
       ? { user: null, error: 'refused', status: authStatus } : { user: { id: user } } },
     supabaseServerClient: { createClient: () => db },

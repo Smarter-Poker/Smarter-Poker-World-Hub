@@ -65,19 +65,6 @@ body.world-poker-near-me .hgd-host-call > div {
   align-items: center;
 }
 
-body.world-poker-near-me .hgd-hero-stage {
-  width: min(100%, 1000px);
-  margin: 0 auto clamp(20px, 3vw, 34px);
-}
-
-body.world-poker-near-me .hgd-hero {
-  width: 100%;
-}
-
-body.world-poker-near-me .hgd-hero :is(.pnc__eyebrow, .pnc__title, .pnc__subtitle, .pnc__pill) {
-  text-transform: none;
-}
-
 body.world-poker-near-me .hgd-layout {
   display: grid;
   grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
@@ -661,7 +648,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__header > div > div:fi
   height: 48px !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-location.png') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
   animation: none !important;
 }
 
@@ -688,7 +675,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__close {
   border: 0 !important;
   border-radius: 0 !important;
   color: transparent !important;
-  background: transparent url('/images/pnm-console/painted-controls-v1/icon-close.png') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/close.webp') center / contain no-repeat !important;
   font-size: 0 !important;
 }
 

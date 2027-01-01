@@ -577,13 +577,22 @@ export default async function handler(req, res) {
                 deviceId = readDeviceIdFromRequest(req);
             } catch { /* non-blocking device cookie read */ }
         }
-        const adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
+        let adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
             userId,
             explicitOffer: offerRow.offer_type,
             email: currentEmail,
             deviceId,
             clientIp: extractClientIp(req),
         });
+        // The reserved offer can still wait on a screen name or a club. The signup
+        // door (as in /api/email/verify) decides for itself and pays once.
+        if (adOffer?.success !== true && offerRow.offer_type === 'chips25') {
+            const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: userId });
+            if (bonusErr) console.warn('[verify-code] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
+            else if (bonus?.success === true && bonus?.status === 'granted') {
+                adOffer = { success: true, status: 'auto_issued', offerType: 'chips25', amount: Number(bonus.amount || 25), playUrl: '/hub/club-arena/' };
+            }
+        }
 
         return res.status(200).json({
             ok: true,

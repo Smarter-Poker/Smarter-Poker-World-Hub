@@ -70,9 +70,9 @@ test('unified calendar exhausts every source deterministically and fails closed'
 test('series and tournament media use a resilient shared identity mark', () => {
   const component = read('src/components/poker-near-me/PokerIdentityMark.jsx');
   assert.match(component, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
-  assert.match(component, /onError=\{\(\) => setImageFailed\(true\)\}/);
+  assert.match(component, /if \(plate\) setPlateFailed\(true\); else setImageFailed\(true\);/);
   assert.match(component, /if \(!showImage\) return null;/);
-  assert.match(component, /safeImageUrl\(src\)/);
+  assert.match(component, /roomLogo\(src,/);
   assert.doesNotMatch(component, /pnm-identity-mark__halo|initials|smarter-poker-crest/);
   for (const file of [
     'pages/hub/poker-series.js',

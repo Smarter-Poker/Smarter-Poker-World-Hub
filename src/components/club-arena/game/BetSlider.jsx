@@ -76,12 +76,12 @@ export default function BetSlider({
             onChange={(e) => setEditText(e.target.value)}
             onBlur={handleEditConfirm}
             onKeyDown={(e) => e.key === 'Enter' && handleEditConfirm()}
-            className="w-32 h-10 bg-gray-800 border border-amber-500 rounded-lg text-center text-white text-lg font-bold focus:outline-none"
+            className="w-32 h-10 bg-gray-800 border border-sky-500 rounded-lg text-center text-white text-lg font-bold focus:outline-none"
           />
         ) : (
           <button
             onClick={handleAmountTap}
-            className="h-10 px-6 bg-gray-800 border border-gray-600 rounded-lg text-amber-300 text-lg font-bold hover:border-amber-500 transition-colors"
+            className="h-10 px-6 bg-gray-800 border border-gray-600 rounded-lg text-sky-300 text-lg font-bold hover:border-sky-500 transition-colors"
           >
             {formatAmount(amount)}
           </button>
@@ -99,7 +99,7 @@ export default function BetSlider({
       <div className="relative mb-3 px-1">
         <div className="h-2 bg-gray-700 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all duration-75"
+            className="h-full bg-gradient-to-r from-sky-500 to-sky-300 rounded-full transition-all duration-75"
             style={{ width: `${sliderPercent}%` }}
           />
         </div>
@@ -126,7 +126,7 @@ export default function BetSlider({
             onClick={() => handlePreset(p.value)}
             className={`flex-1 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-100 ${
               amount === p.value
-                ? 'bg-amber-600 text-white shadow-md'
+                ? 'bg-sky-600 text-white shadow-md'
                 : 'bg-gray-800 text-gray-300 border border-gray-600 hover:bg-gray-700'
             }`}
           >

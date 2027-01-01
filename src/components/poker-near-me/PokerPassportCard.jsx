@@ -138,12 +138,12 @@ export default function PokerPassportCard({ venues = [], checkins = null, player
               fontSize: '12px',
               fontWeight: 600,
               border: badge.earned
-                ? '1px solid rgba(34, 197, 94, 0.45)'
+                ? '1px solid rgba(56, 189, 248, 0.45)'
                 : '1px solid rgba(148, 163, 184, 0.2)',
               background: badge.earned
-                ? 'rgba(22, 163, 74, 0.18)'
+                ? 'rgba(56, 189, 248, 0.18)'
                 : 'rgba(30, 41, 59, 0.45)',
-              color: badge.earned ? '#86efac' : '#94a3b8',
+              color: badge.earned ? '#bae6fd' : '#94a3b8',
             }}
             title={badge.requirement}
           >

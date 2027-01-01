@@ -16,8 +16,10 @@ import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
 import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCache.mjs';
 import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
 import * as realListedPlayers from '../../src/lib/server/listedPlayers.mjs';
+import * as realNoticeVisits from '../../src/lib/promoCampaigns/noticeVisits.mjs';
 import * as realCommanderDemoRequest from '../../src/lib/growth/commanderDemoRequest.mjs';
 import * as realCommanderDemoRequestServer from '../../src/lib/growth/commanderDemoRequest.server.mjs';
+import * as realAntiAbuseShadow from '../../src/lib/security/antiAbuseShadow.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -72,8 +74,11 @@ export async function loadModule(path, dependencies, context) {
             // The demo request rules and their store take the database client as an argument.
             || (name === 'commanderDemoRequest' ? realCommanderDemoRequest : undefined)
             || (name === 'commanderDemoRequest.server' ? realCommanderDemoRequestServer : undefined)
+            // Takes the database client as an argument; it only records that a link was followed.
+            || (name === 'noticeVisits' ? realNoticeVisits : undefined)
             || (name === 'listedPlayers' ? realListedPlayers : undefined)
-            || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined);
+            || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
+            || (name === 'antiAbuseShadow' ? realAntiAbuseShadow : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

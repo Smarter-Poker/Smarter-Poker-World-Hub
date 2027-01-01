@@ -19,7 +19,7 @@
   --neon-cyan: #00f6ff;
   --neon-purple: #9d4edd;
   --neon-magenta: #ff006e;
-  --neon-gold: #ffd60a;
+  --neon-gold: #86daff;
   --neon-green: #00f593;
 
   /* Orb Identity Colors (4 Project Orbs) */
@@ -28,7 +28,7 @@
   --orb-social: #9d4edd;
   /* Orb 2: Social/Clubs */
 
-  --orb-brain: #ffd60a;
+  --orb-brain: #86daff;
   /* Orb 4: The Brain */
 
   /* Glass System */
@@ -167,9 +167,9 @@ body,
 
 .glow-gold {
   box-shadow:
-    0 0 20px rgba(255, 214, 10, 0.3),
-    0 0 60px rgba(255, 214, 10, 0.15),
-    inset 0 0 20px rgba(255, 214, 10, 0.05);
+    0 0 20px rgba(134, 218, 255, 0.3),
+    0 0 60px rgba(134, 218, 255, 0.15),
+    inset 0 0 20px rgba(134, 218, 255, 0.05);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

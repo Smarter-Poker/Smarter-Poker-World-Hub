@@ -1,5 +1,6 @@
 // The union owner's Balance Board, Paid History and the receipt trail: every
 // club's balance at a glance, live, and who marked each payment paid and when.
+import { withInvoiceParts } from './helpers/invoiceParts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,9 +24,7 @@ function compile(path, resolve, jsx = ts.JsxEmit.React) {
         fileName: 'fixture.jsx', compilerOptions: { jsx, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    const dependencies = name => name.endsWith('/InvoiceReceiptDetails')
-        ? compile('../src/components/messenger/InvoiceReceiptDetails.jsx', dep => dep.endsWith('/invoiceDisplay.mjs') ? display : resolve(dep))
-        : resolve(name);
+    const dependencies = withInvoiceParts(resolve, jsx);
     new Function('require', 'module', 'exports', code)(dependencies, module, module.exports);
     return module.exports;
 }
@@ -213,7 +212,7 @@ test('a union workspace opens on the Balance Board; tapping a club shows only it
     render(element()); await settle(); render(element()); await settle();
     let tree = render(element());
     const tabs = buttons(tree).filter(b => b.props['data-invoice-view']);
-    assert.deepEqual(tabs.map(b => [text(b), b.props['aria-selected']]), [['Balance Board', true], ['Outstanding', false]]);
+    assert.deepEqual(tabs.map(b => [text(b), b.props['aria-selected']]), [['Balance Board', true], ['Outstanding', false], ['Weekly', false]]);
     const boardWrap = walk(tree).find(n => n.props?.hidden !== undefined && walk(n).some(x => x.props?.['data-balance-board'] === ''));
     assert.equal(boardWrap.props.hidden, false, 'board is the visible view');
     buttons(tree).find(b => b.props['data-balance-select'] === KINGS).props.onClick(); await settle();
@@ -248,7 +247,7 @@ test('a club workspace shows no Balance Board and never asks for one', async () 
     const element = () => mock.createElement(Folder, { clubId: KINGS, clubName: 'KINGS CLUB', userId: 'u', theme });
     render(element()); await settle();
     const tree = render(element());
-    assert.equal(buttons(tree).filter(b => b.props['data-invoice-view']).length, 0);
+    assert.deepEqual(buttons(tree).filter(b => b.props['data-invoice-view']).map(text), ['Outstanding', 'Weekly'], 'no Balance Board tab');
     assert.equal(requests.filter(b => b.action === 'balance_board').length, 0);
     assert.match(text(tree), /Outstanding Invoices/); assert.match(text(tree), /Paid History/);
 });
@@ -304,6 +303,18 @@ test('the receivables route validates and forwards balance_board and paid_histor
     const call = async body => { const res = { code: 0, body: null, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
         await route.default({ method: 'POST', body, headers: {} }, res); return res; };
     assert.equal((await call({ action: 'balance_board', unionId: 'nope' })).code, 400);
+    for (const [body, fn, args] of [
+        [{ action: 'week_book', scopeId: UNION }, 'fn_invoice_week_book', { p_user: 'user-1', p_scope: UNION, p_period_end: null }],
+        [{ action: 'running_week', scopeId: UNION, agentId: KINGS }, 'fn_invoice_running_week', { p_user: 'user-1', p_scope: UNION, p_agent: KINGS }],
+        [{ action: 'history', scopeId: UNION }, 'fn_invoice_history', { p_user: 'user-1', p_scope: UNION, p_agent: null }],
+        [{ action: 'resend', kind: 'invoice', invoiceId: KINGS }, 'fn_resend_weekly_document', { p_user: 'user-1', p_kind: 'invoice', p_invoice: KINGS, p_club: null, p_agent: null, p_period_end: null }],
+        [{ action: 'resend', kind: 'statement', clubId: KINGS, agentId: SAVAGE, periodEnd: '2026-12-28T08:00:00Z' }, 'fn_resend_weekly_document', { p_user: 'user-1', p_kind: 'statement', p_invoice: null, p_club: KINGS, p_agent: SAVAGE, p_period_end: '2026-12-28T08:00:00Z' }],
+        [{ action: 'set_reminders', scopeId: UNION, clubId: KINGS, on: false }, 'fn_set_invoice_reminders', { p_user: 'user-1', p_scope: UNION, p_club: KINGS, p_on: false }],
+    ]) { assert.equal((await call(body)).code, 200, body.action); assert.deepEqual(calls.at(-1), { fn, args }); }
+    const sent = calls.length;
+    for (const body of [{ action: 'week_book', scopeId: 'nope' }, { action: 'week_book', scopeId: UNION, periodEnd: 'x' }, { action: 'history', scopeId: UNION, agentId: 'x' }, { action: 'resend', kind: 'other', invoiceId: KINGS },
+        { action: 'resend', kind: 'statement', clubId: KINGS }, { action: 'set_reminders', scopeId: UNION, clubId: KINGS, on: 'yes' }]) assert.equal((await call(body)).code, 400, JSON.stringify(body));
+    assert.equal(calls.length, sent, 'a refused request never reaches the database');
     assert.equal((await call({ action: 'balance_board', unionId: UNION })).code, 200);
     assert.deepEqual(calls.at(-1), { fn: 'fn_union_balance_board', args: { p_user: 'user-1', p_union: UNION } });
     assert.equal((await call({ action: 'paid_history', clubId: KINGS })).code, 200);

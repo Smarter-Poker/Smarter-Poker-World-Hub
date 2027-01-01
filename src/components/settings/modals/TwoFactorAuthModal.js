@@ -358,13 +358,13 @@ export default function TwoFactorAuthModal({
                         {/* ── No verified phone: an actionable path, not an error ── */}
                         {step === 'phone' ? (
                             <div style={{
-                                background: 'rgba(255, 193, 7, 0.1)',
-                                border: '1px solid rgba(255, 193, 7, 0.3)',
+                                background: 'rgba(134, 218, 255, 0.1)',
+                                border: '1px solid rgba(134, 218, 255, 0.3)',
                                 borderRadius: 12,
                                 padding: 20,
                                 marginBottom: 20
                             }}>
-                                <h3 style={{ color: '#FFC107', fontSize: 16, marginBottom: 8 }}>Verify A Mobile Number First</h3>
+                                <h3 style={{ color: '#86daff', fontSize: 16, marginBottom: 8 }}>Verify A Mobile Number First</h3>
                                 <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, margin: '0 0 16px' }}>
                                     Two-Factor Codes Are Sent By Text, So We Need A Mobile Number We Have Confirmed
                                     Is Yours. Add And Verify One Under Settings → Account → Phone Number, Then Come

@@ -49,7 +49,7 @@ test('every day pass we quote is the pass the gate sells', () => {
   assert.match(drift, /\/rest\/v1\/rpc\/fn_premium_pass_catalog/);
   assert.match(drift, /sold\[pass\]\?\.diamond_cost !== diamonds \|\| sold\[pass\]\?\.duration_hours !== hours/);
   assert.match(read('.github/workflows/build-safety-gate.yml'), /node scripts\/ci\/only-new-problems\.mjs scripts\/check-reward-catalog-drift\.mjs/);
-  assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 7);
+  assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 6);
   for (const [key, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) assert.deepEqual(PRINTED_PASSES[key], { diamonds, hours: PASS_HOURS });
   assert.equal(PRINTED_PASSES.weekly_unlock_all.hours, 7 * 24);
   assert.equal(BANKROLL_PRO_PASS_DIAMONDS, DAY_PASS_DIAMONDS.bankroll_pro);

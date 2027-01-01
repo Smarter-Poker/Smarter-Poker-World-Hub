@@ -63,6 +63,31 @@ async function isContactSuppressed(supabase, email, phoneE164) {
 
   if (cleanPhone) {
     try {
+      if (typeof supabase.rpc === 'function') {
+        const { data: rpcSup, error: rpcErr } = await Promise.resolve(
+          supabase.rpc('fn_sms_number_is_suppressed', { p_phone: cleanPhone })
+        );
+        if (!rpcErr && rpcSup === true) {
+          return true;
+        }
+      }
+    } catch {
+      /* fallback to table checks in lightweight unit mocks */
+    }
+    try {
+      const { data: subOptOut, error: subErr } = await supabase
+        .from('newsletter_subscribers')
+        .select('id')
+        .eq('email', `sms:${cleanPhone}`.toLowerCase())
+        .eq('is_active', false)
+        .limit(1);
+      if (!subErr && Array.isArray(subOptOut) && subOptOut.length > 0) {
+        return true;
+      }
+    } catch {
+      /* fail-soft in lightweight unit mocks */
+    }
+    try {
       const { data: smsSup, error: smsErr } = await supabase
         .from('sms_delivery_receipts')
         .select('sid')

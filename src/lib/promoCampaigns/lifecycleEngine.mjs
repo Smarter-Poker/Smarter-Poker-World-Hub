@@ -601,7 +601,9 @@ export async function runLifecycleRetention(
         // Non-fatal in lightweight test mocks without notification_preferences.
     }
 
-    // 4. Load SMS carrier refusals and recent texts from sms_delivery_receipts
+    // 4. Load SMS opt-outs, carrier refusals, and recent texts
+    // (Inactive sms:<phone> rows from newsletter_subscribers were already loaded in step 2,
+    // and filterSuppressedLifecyclePhones checks fn_sms_number_is_suppressed.)
     const recentlyTextedPhones = new Set();
     const recentSmsCutoffMs = nowMs - 7 * DAY_MS;
     try {
@@ -902,6 +904,26 @@ export async function runLifecycleRetention(
                     queuedEmails.add(deliverableEmail);
                 }
             }
+        }
+    }
+
+    if (queuedSmsPhones.size > 0 && typeof supabase?.rpc === 'function') {
+        try {
+            const { filterSuppressedPhones } = await import('../dailyDigest/delivery.mjs');
+            const rpcSuppressed = await filterSuppressedPhones([...queuedSmsPhones], { sb: supabase });
+            if (rpcSuppressed.size > 0) {
+                for (const sp of rpcSuppressed) {
+                    suppressedPhones.add(sp);
+                    queuedSmsPhones.delete(sp);
+                }
+                for (const item of queues.welcome_back_21d) {
+                    if (item.phone && rpcSuppressed.has(item.phone)) {
+                        item.phone = null;
+                    }
+                }
+            }
+        } catch (_rpcSupErr) {
+            // Non-fatal in lightweight test mocks.
         }
     }
 

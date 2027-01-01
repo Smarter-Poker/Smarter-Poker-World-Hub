@@ -27,12 +27,12 @@ export function PokerToolsToolbar({ onAskQuestion }: PokerToolsToolbarProps) {
                 display: 'flex',
                 gap: '6px',
                 padding: '8px 12px',
-                borderTop: '1px solid rgba(255, 215, 0, 0.1)',
+                borderTop: '1px solid rgba(134, 218, 255, 0.1)',
                 background: 'rgba(0, 0, 0, 0.2)'
             }}>
                 <span style={{
                     fontSize: '10px',
-                    color: 'rgba(255, 215, 0, 0.5)',
+                    color: 'rgba(134, 218, 255, 0.5)',
                     alignSelf: 'center',
                     marginRight: '4px'
                 }}>
@@ -45,13 +45,13 @@ export function PokerToolsToolbar({ onAskQuestion }: PokerToolsToolbarProps) {
                         style={{
                             padding: '6px 10px',
                             background: activeTool === tool.id
-                                ? 'rgba(255, 215, 0, 0.2)'
-                                : 'rgba(255, 215, 0, 0.05)',
+                                ? 'rgba(134, 218, 255, 0.2)'
+                                : 'rgba(134, 218, 255, 0.05)',
                             border: activeTool === tool.id
-                                ? '1px solid rgba(255, 215, 0, 0.4)'
-                                : '1px solid rgba(255, 215, 0, 0.15)',
+                                ? '1px solid rgba(134, 218, 255, 0.4)'
+                                : '1px solid rgba(134, 218, 255, 0.15)',
                             borderRadius: '6px',
-                            color: activeTool === tool.id ? '#FFD700' : 'rgba(255, 255, 255, 0.7)',
+                            color: activeTool === tool.id ? '#86daff' : 'rgba(255, 255, 255, 0.7)',
                             fontSize: '11px',
                             cursor: 'pointer',
                             display: 'flex',
@@ -71,15 +71,15 @@ export function PokerToolsToolbar({ onAskQuestion }: PokerToolsToolbarProps) {
                     <>
                         <div style={{
                             width: '1px',
-                            background: 'rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(134, 218, 255, 0.2)',
                             margin: '0 4px'
                         }} />
                         <button
                             onClick={() => onAskQuestion("What's the optimal preflop strategy for my current stack depth?")}
                             style={{
                                 padding: '6px 10px',
-                                background: 'rgba(255, 215, 0, 0.05)',
-                                border: '1px solid rgba(255, 215, 0, 0.15)',
+                                background: 'rgba(134, 218, 255, 0.05)',
+                                border: '1px solid rgba(134, 218, 255, 0.15)',
                                 borderRadius: '6px',
                                 color: 'rgba(255, 255, 255, 0.7)',
                                 fontSize: '10px',
@@ -93,8 +93,8 @@ export function PokerToolsToolbar({ onAskQuestion }: PokerToolsToolbarProps) {
                             onClick={() => onAskQuestion("How should I size my c-bet on this board texture?")}
                             style={{
                                 padding: '6px 10px',
-                                background: 'rgba(255, 215, 0, 0.05)',
-                                border: '1px solid rgba(255, 215, 0, 0.15)',
+                                background: 'rgba(134, 218, 255, 0.05)',
+                                border: '1px solid rgba(134, 218, 255, 0.15)',
                                 borderRadius: '6px',
                                 color: 'rgba(255, 255, 255, 0.7)',
                                 fontSize: '10px',

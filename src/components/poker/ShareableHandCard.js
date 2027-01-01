@@ -13,7 +13,7 @@ const T = {
     border: '#3E4042',
     text: '#E4E6EB',
     textSec: '#B0B3B8',
-    gold: '#FFD700',
+    gold: '#86daff',
     accent: '#4facfe',
 };
 
@@ -148,7 +148,7 @@ export default function ShareableHandCard({ hand, onClose }) {
                         onClick={downloadImage}
                         style={{
                             flex: 1, padding: '12px 16px', borderRadius: 10,
-                            background: 'rgba(255,215,0,0.08)',
+                            background: 'rgba(134,218,255,0.08)',
                             border: `1px solid ${T.gold}44`,
                             color: T.gold, fontWeight: 700, fontSize: 14,
                             cursor: 'pointer', minWidth: 120,

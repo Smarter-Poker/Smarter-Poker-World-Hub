@@ -563,6 +563,14 @@ export default function PokerClubStartClient() {
     const creatorReferralCode =
       (typeof router.query.creator === 'string' && router.query.creator) ||
       (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+    const refPlayer =
+      typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+        ? router.query.ref_player.trim()
+        : undefined;
+    const refHandle =
+      typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+        ? router.query.ref_handle.trim()
+        : undefined;
     const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
     const baseUtms = resolveGrowthAttributionUtms({
       query: router.query,
@@ -588,6 +596,8 @@ export default function PokerClubStartClient() {
       smsOptIn,
       onlineOptIn: true,
       ref,
+      refPlayer,
+      refHandle,
       dealerReferralCode,
       creatorReferralCode: creatorReferralCode || undefined,
       cobrandVendorName: cobrandVendorName.trim() || undefined,

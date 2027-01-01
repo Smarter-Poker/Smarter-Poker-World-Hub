@@ -1,3 +1,4 @@
+import { removePlayerPhotos } from '../poker-near-me/venuePhotos.mjs';
 import { forgetWeeklyGamesSubscriber } from '../retention/weeklyGamesDigest.mjs';
 
 /**
@@ -38,6 +39,11 @@ export async function eraseEarnPrivacyRows(supabase, userId) {
     await forgetWeeklyGamesSubscriber(supabase, userId);
   } catch (error) {
     return { ok: false, error: error.message, table: 'weekly_games_subscriptions' };
+  }
+  try {
+    await removePlayerPhotos(supabase, userId);
+  } catch (error) {
+    return { ok: false, error: error.message, table: 'pnm_venue_photos' };
   }
   return { ok: true, removed };
 }

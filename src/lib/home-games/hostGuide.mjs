@@ -43,6 +43,7 @@ export const HOST_GUIDE_SECTIONS = Object.freeze([
     'In An Emergency, Call 911 First.',
   ] },
   { id: 'after', heading: 'After The Game', points: [
+    'Your First Finished Game Earns You 500 Diamonds When At Least 4 Other Players With Verified Phones Check In. Once Per Host.',
     'Publish A Recap, Rate Your Players And Let Them Rate The Night. Only Hosts See The Totals.',
     'If You Step Away, Transfer The Group To A Co-Host So Your Regular Game Keeps Running.',
     'Export Your Roster At Any Time. Players Can Download Their Own Home Games Data.',
@@ -50,6 +51,7 @@ export const HOST_GUIDE_SECTIONS = Object.freeze([
 ]);
 
 export const HOST_GUIDE_FAQ = Object.freeze([
+  ['Do I Earn Anything For Hosting?', 'Yes. 500 Diamonds, Once, For Your First Finished Game With At Least 4 Other Players Who Have Verified Phones And Check In. They Arrive Within About An Hour Of The Game Being Finished.'],
   ['Can I Charge Players To Host?', 'No. Hosts May Not Take A Rake, House Cut, Seat Fee Or Any Other Payment For Hosting.'],
   ['Do Players See My Address?', 'Maps Show Only A General Location. Players Contact You Directly For The Address, Even After Approval.'],
   ['Why Do I Need To Verify My Phone?', 'A Verified Phone Is Required To List A Game Publicly. Players See A Verified Host Badge; Your Number Is Never Shown.'],

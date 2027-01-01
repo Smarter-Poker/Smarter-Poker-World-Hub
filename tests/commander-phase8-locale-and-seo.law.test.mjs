@@ -135,6 +135,7 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
         return { __esModule: true, default: () => null };
       }
       if (spec.endsWith('/commanderPlans.mjs')) return require('../src/lib/commanderPlans.mjs');
+      if (spec.endsWith('/structureSheetImporter.mjs')) return require('../src/lib/growth/structureSheetImporter.mjs');
       if (/\/(?:ClubCommanderSeoFooterKit|CommanderDemo(?:Callout|Form)|CommanderRoomQuotes|ClubCommanderLiveDemoClient)$/.test(spec)) {
         return { __esModule: true, default: () => null };
       }

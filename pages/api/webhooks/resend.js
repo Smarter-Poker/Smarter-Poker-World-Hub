@@ -17,6 +17,7 @@ import {
     parseCampaignTelemetrySummary,
     parseCampaignSectionClicks,
 } from '../../../src/lib/newsletter/campaignTelemetry.mjs';
+import { recordClickedLink } from '../../../src/lib/promoCampaigns/noticeVisits.mjs';
 import { classifyClickedEmailSection } from '../../../src/lib/newsletter/utmAttribution.mjs';
 import {
     buildGrowthUnsubscribeUrl,
@@ -34,7 +35,7 @@ import {
     upsertScrapedLeadAndEnqueueOutreach,
     verifyEmailDomainMxRecords,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
-import { outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
+import { AUTO_REPLIES_APPROVED, outreachSender, outreachTokenFromRecipients, recordReplyProbe } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { resendApiKey } from '../../../src/lib/email/resendAccount.mjs';
 import { isSyntheticDeliverabilityProbeEmail } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
@@ -242,6 +243,16 @@ export default async function handler(req, res) {
         }
         const campaignId = extractResendCampaignId(event?.data?.tags ?? event?.tags);
         if (!campaignId) {
+            // A promotional notice has no campaign: its link carries its own code.
+            if (type === 'email.clicked') {
+                try {
+                    if (await recordClickedLink(createClient(), event?.data?.click?.link || event?.data?.link)) {
+                        return res.status(200).json({ ok: true, tracked: true, type, notice: true, engagementStamped });
+                    }
+                } catch (err) {
+                    console.error('[resend-webhook-notice]', String(err?.message || err));
+                }
+            }
             return res.status(200).json({ ok: true, ignored: true, reason: 'missing_campaign_id', type, engagementStamped });
         }
         try {
@@ -403,6 +414,18 @@ export default async function handler(req, res) {
                 }
 
                 await incrementGrowthBounceAndQuarantine(sb, email, event, nowIso);
+
+                // A dead address is not the room's contact. Cleared, the room is read
+                // again for a live one. What an owner typed on a claimed room is his.
+                if (type === 'email.bounced' && !/transient/i.test(String(event?.data?.bounce?.type || ''))) {
+                    const { error: venueErr } = await sb
+                        .from('poker_venues')
+                        .update({ email: null, outreach_email_source: null, last_outreach_crawled_at: null })
+                        .ilike('email', exactEmailPattern(email))
+                        .eq('is_claimed', false)
+                        .select('id');
+                    if (venueErr) console.error('[resend-webhook] dead venue email not cleared:', venueErr.code || venueErr.message);
+                }
             }
 
             for (const profile of matchedProfiles || []) {
@@ -960,6 +983,7 @@ export async function handleInboundGrowthEmailReply(
         (matchedQueueRows.every((r) => !r.concierge_auto_replied_at) ||
             priorAssistantTurns < 3);
     if (
+        AUTO_REPLIES_APPROVED === true &&
         (CONCIERGE_AUTO_REPLY_INTENTS.has(effectiveIntent) ||
             CONCIERGE_AUTO_REPLY_INTENTS.has(replyIntent)) &&
         !data.bodyUnavailable &&

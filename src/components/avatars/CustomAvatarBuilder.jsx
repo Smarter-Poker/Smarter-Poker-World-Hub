@@ -8,6 +8,7 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 import { useFeatureGate } from '../gates/FeatureGatePopup';
 import { VipDialog } from '../vip/VipKit';
 import { broadcastSync } from '../../lib/broadcastSync';
+import { CUSTOM_AVATAR_CREATION_OPEN } from '../../content/product/passes.mjs';
 import AvatarExamples from './AvatarExamples';
 import styles from './CustomAvatarBuilder.module.css';
 
@@ -36,7 +37,7 @@ async function sendPreviewAction(action, body, onLimit) {
 
 export default function CustomAvatarBuilder(props) {
   const { user } = useAvatar();
-  return typeof document === 'undefined' ? null : createPortal(
+  return !CUSTOM_AVATAR_CREATION_OPEN || typeof document === 'undefined' ? null : createPortal(
     <Creator key={user?.id || 'guest'} {...props} />, document.body
   );
 }

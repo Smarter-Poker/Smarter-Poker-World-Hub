@@ -20,7 +20,23 @@ import {
   normalizeGrowthLang,
   resolveGrowthAttributionUtms,
 } from '../../../lib/growth/pokerLeadEngine.mjs';
+import {
+  convertImportedLevelsToClockBlinds,
+  parseTournamentStructureText,
+} from '../../../lib/growth/structureSheetImporter.mjs';
 import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
+
+const SAMPLE_FLYER_TEXT = [
+  '$150 Buy-In - $10,000 Guaranteed',
+  '25,000 Starting Chips',
+  'Level 1: 100/200 (200) 20m',
+  'Level 2: 200/400 (400) 20m',
+  'Level 3: 300/600 (600) 20m',
+  'Break 10 min',
+  'Level 4: 500/1000 (1000) 20m',
+  'Level 5: 1000/2000 (2000) 20m',
+  '1st 50%, 2nd 30%, 3rd 20%',
+].join('\n');
 
 const STORAGE_KEY = 'sp_hg_clock_v2';
 const CHIP_DENOM_OPTIONS = [1, 5, 25, 100];
@@ -140,6 +156,9 @@ export default function StartHomeGamePage() {
   const [previewBannerLabel, setPreviewBannerLabel] = useState('');
   const [clonedBannerActive, setClonedBannerActive] = useState(false);
   const [hostRefCopied, setHostRefCopied] = useState(false);
+  const [flyerImporterOpen, setFlyerImporterOpen] = useState(false);
+  const [flyerRawText, setFlyerRawText] = useState('');
+  const [importedStructureMeta, setImportedStructureMeta] = useState(null);
   const hydratedCodeRef = useRef('');
   const clonedKeyRef = useRef('');
 
@@ -453,6 +472,53 @@ export default function StartHomeGamePage() {
     hydratedBlindLevels && hydratedBlindLevels.length > 0
       ? hydratedBlindLevels
       : plan.blindLevels;
+
+  const parsedFlyerStructure = useMemo(
+    () => parseTournamentStructureText(flyerRawText),
+    [flyerRawText]
+  );
+
+  const handleApplyFlyerStructure = () => {
+    const clockLevels = convertImportedLevelsToClockBlinds(parsedFlyerStructure);
+    if (clockLevels.length === 0) return;
+    setHydratedBlindLevels(clockLevels);
+    setGameMode('tournament');
+    setCurrentLevelIdx(0);
+    setSecondsLeft((clockLevels[0]?.minutes || parsedFlyerStructure.defaultLevelMinutes || 20) * 60);
+    if (parsedFlyerStructure.buyInDollars) {
+      setBuyIn(Math.min(5000, Math.max(5, Math.round(parsedFlyerStructure.buyInDollars))));
+    }
+    setImportedStructureMeta({
+      summaryLabel: parsedFlyerStructure.summaryLabel,
+      buyInDollars: parsedFlyerStructure.buyInDollars,
+      guaranteeDollars: parsedFlyerStructure.guaranteeDollars,
+      startingChips: parsedFlyerStructure.startingChips,
+      payoutPercentages: parsedFlyerStructure.payoutPercentages,
+      parsedLevelCount: parsedFlyerStructure.parsedLevelCount,
+    });
+    if (clockUnlocked && tableCode && captureToken) {
+      fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          captureToken,
+          tableCode,
+          eventTitle,
+          currentLevel: 1,
+          current_level: 1,
+          remainingSeconds: (clockLevels[0]?.minutes || 20) * 60,
+          remaining_seconds: (clockLevels[0]?.minutes || 20) * 60,
+          isPaused: !clockRunning,
+          is_paused: !clockRunning,
+          blindStructure: clockLevels,
+          blind_structure: clockLevels,
+          ...(parsedFlyerStructure.startingChips
+            ? { startingStack: parsedFlyerStructure.startingChips, starting_stack: parsedFlyerStructure.startingChips }
+            : {}),
+        }),
+      }).catch(() => {});
+    }
+  };
 
   // Persist Offline Basement Mode state (`sp_hg_clock_v2`)
   useEffect(() => {
@@ -885,6 +951,14 @@ export default function StartHomeGamePage() {
       const creatorReferralCode =
         (typeof router.query.creator === 'string' && router.query.creator) ||
         (partnerCode.startsWith('CREATOR-') ? partnerCode : '');
+      const refPlayer =
+        typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+          ? router.query.ref_player.trim()
+          : undefined;
+      const refHandle =
+        typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+          ? router.query.ref_handle.trim()
+          : undefined;
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -904,6 +978,8 @@ export default function StartHomeGamePage() {
           smsOptIn,
           onlineOptIn,
           ref,
+          refPlayer,
+          refHandle,
           dealerReferralCode,
           creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
@@ -922,6 +998,7 @@ export default function StartHomeGamePage() {
             smallestChip,
             rebuysExpected: plan.rebuysExpected,
             blindLevels: activeBlindLevels,
+            importedStructure: importedStructureMeta || null,
             maxSeats,
             gameMode,
             cashStakes,
@@ -948,7 +1025,7 @@ export default function StartHomeGamePage() {
       const initSecs =
         gameMode === 'cash'
           ? bombPotIntervalMinutes * 60
-          : (plan.blindLevels[0]?.minutes || 20) * 60;
+          : (activeBlindLevels[0]?.minutes || 20) * 60;
       setCaptureToken(nextToken);
       setTableCode(nextCode);
       setMaxSeats(plan.players);
@@ -3159,6 +3236,199 @@ export default function StartHomeGamePage() {
                   </div>
                 </div>
 
+                {/* INSTANT FLYER / BLIND SHEET IMPORTER (15-SEC AUTO-SETUP) */}
+                <div
+                  data-testid="structure-flyer-importer-panel"
+                  style={{
+                    marginTop: '18px',
+                    background: '#070b14',
+                    border: '1px solid rgba(56, 189, 248, 0.38)',
+                    borderRadius: '14px',
+                    padding: '14px',
+                    display: 'grid',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                        Instant Structure Importer
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>
+                        Paste Flyer Or Blind Sheet (15-Sec Auto-Setup)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="toggle-flyer-importer-btn"
+                      aria-expanded={flyerImporterOpen}
+                      onClick={() => setFlyerImporterOpen((v) => !v)}
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 12px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: flyerImporterOpen ? '#1d4ed8' : '#0c192e',
+                        color: '#f8fafc',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {flyerImporterOpen ? 'Hide Importer' : 'Open Flyer Importer'}
+                    </button>
+                  </div>
+
+                  {importedStructureMeta ? (
+                    <div
+                      role="status"
+                      data-testid="imported-structure-active-badge"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '9px',
+                        background: 'rgba(16, 185, 129, 0.16)',
+                        border: '1px solid #10b981',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        color: '#34d399',
+                      }}
+                    >
+                      <span>{`Custom Structure Active: ${importedStructureMeta.summaryLabel}`}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHydratedBlindLevels(null);
+                          setImportedStructureMeta(null);
+                        }}
+                        style={{
+                          minHeight: '30px',
+                          padding: '0 10px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(148, 184, 224, 0.35)',
+                          background: '#070b14',
+                          color: '#cbd5e1',
+                          fontWeight: 700,
+                          fontSize: '11.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Reset Default
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {flyerImporterOpen ? (
+                    <div style={{ display: 'grid', gap: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                          Paste Any Flyer Text, PokerAtlas Schedule, Or CSV Rows (Example: Level 1: 100/200 (200) 20m)
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="load-sample-flyer-btn"
+                          onClick={() => setFlyerRawText(SAMPLE_FLYER_TEXT)}
+                          style={{
+                            minHeight: '32px',
+                            padding: '0 10px',
+                            borderRadius: '7px',
+                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: '#34d399',
+                            fontWeight: 800,
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Load Sample Flyer
+                        </button>
+                      </div>
+
+                      <textarea
+                        rows={5}
+                        data-testid="flyer-importer-textarea"
+                        value={flyerRawText}
+                        onChange={(e) => setFlyerRawText(e.target.value)}
+                        placeholder={'$150 Buy-In\nLevel 1: 100/200 (200) 20m\n200 / 400 - 15 min\nBreak 10 min\n1st 50%, 2nd 30%, 3rd 20%'}
+                        aria-label="Paste Tournament Flyer Or Blind Sheet"
+                        style={{
+                          width: '100%',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(148, 184, 224, 0.3)',
+                          background: '#111827',
+                          color: '#f8fafc',
+                          padding: '10px 12px',
+                          fontSize: '13.5px',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+
+                      {flyerRawText.trim() ? (
+                        <div
+                          data-testid="flyer-importer-preview"
+                          style={{
+                            background: '#111827',
+                            border: '1px solid rgba(56, 189, 248, 0.28)',
+                            borderRadius: '10px',
+                            padding: '10px 12px',
+                            display: 'grid',
+                            gap: '8px',
+                          }}
+                        >
+                          <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                            {parsedFlyerStructure.summaryLabel}
+                          </div>
+                          {parsedFlyerStructure.levels.length > 0 ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                              {parsedFlyerStructure.levels.slice(0, 8).map((item, idx) => (
+                                <span
+                                  key={`imp-${idx}`}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    background: item.isBreak ? 'rgba(56, 189, 248, 0.16)' : 'rgba(16, 185, 129, 0.14)',
+                                    border: item.isBreak ? '1px solid #38bdf8' : '1px solid rgba(16, 185, 129, 0.4)',
+                                    color: item.isBreak ? '#38bdf8' : '#e2e8f0',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {item.isBreak
+                                    ? `Break (${item.durationMinutes}m)`
+                                    : `L${item.level}: ${item.smallBlind}/${item.bigBlind}${item.bigBlindAnte ? ` (${item.bigBlindAnte})` : ''} ${item.durationMinutes}m`}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          <button
+                            type="button"
+                            data-testid="apply-imported-structure-btn"
+                            disabled={parsedFlyerStructure.parsedLevelCount === 0}
+                            onClick={handleApplyFlyerStructure}
+                            style={{
+                              minHeight: '42px',
+                              borderRadius: '10px',
+                              border: 'none',
+                              background: parsedFlyerStructure.parsedLevelCount > 0 ? '#10b981' : '#1e293b',
+                              color: parsedFlyerStructure.parsedLevelCount > 0 ? '#070b14' : '#64748b',
+                              fontWeight: 900,
+                              fontSize: '13.5px',
+                              cursor: parsedFlyerStructure.parsedLevelCount > 0 ? 'pointer' : 'not-allowed',
+                            }}
+                          >
+                            Apply Structure To Live 4K Clock
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
                 {/* BLIND LEVELS PREVIEW */}
                 <div style={{ marginTop: '18px' }}>
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1', marginBottom: '10px' }}>
@@ -3272,6 +3542,14 @@ export default function StartHomeGamePage() {
                         state: stateCode || undefined,
                         maxSeats,
                         ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                        refPlayer:
+                          typeof router.query.ref_player === 'string' && router.query.ref_player.trim()
+                            ? router.query.ref_player.trim()
+                            : undefined,
+                        refHandle:
+                          typeof router.query.ref_handle === 'string' && router.query.ref_handle.trim()
+                            ? router.query.ref_handle.trim()
+                            : undefined,
                         dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
                         creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                         landingPath: router.asPath || '/start/home-game',

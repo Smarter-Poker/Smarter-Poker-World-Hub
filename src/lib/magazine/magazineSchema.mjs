@@ -654,8 +654,12 @@ export function planMagazineQrCodes(pages = []) {
     return plan;
 }
 
-/** Outlets whose feed picture is always their own share card, never a photograph. */
-export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com']);
+/**
+ * Outlets whose feed picture is their own advertising, never a photograph:
+ * Pokerfuse sends its share card, and Upswing, a rival training site, sends
+ * promotional art (a "25% Off" course banner reached page 5 of December 2026).
+ */
+export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com', 'upswingpoker.com']);
 
 const SHARE_CARD_PATH_RE = /\/(?:share|og|opengraph|og[-_]image|opengraph[-_]image|social[-_]?cards?|share[-_]?cards?|twitter[-_]image)(?:[/._-]|$)/i;
 
@@ -1199,7 +1203,20 @@ const COVER_DIR = '/images/magazine/covers';
 const COVER_PATH_RE = /^\/images\/magazine\/covers\/[a-z0-9-]+-(?:web|print)\.jpg$/;
 
 /** Issue period to its picked cover. A period with no entry keeps the photo cover. */
-export const COMMISSIONED_COVERS = Object.freeze({});
+export const COMMISSIONED_COVERS = Object.freeze({
+    // The January 1, 2027 release. Dan left the choice to Claude that day; to swap it, change this entry and its two files.
+    '2026-12': {
+        art: "2026-12-step-inside",
+        alt: "December 2026 cover: Step Inside, The Future Of The Game. A steel spade doorway opens onto a poker room lit in blue.",
+        headline: "Step Inside: The Future Of The Game",
+        subheadline: "Train, Compete And Find Your Next Game, All In One Place",
+        lines: [
+            { label: "New On Smarter.Poker", line: "What We Added In December", pageNumber: 40, kind: "new_on_smarter_poker" },
+            { label: "The Strategy Lab", line: "No Limit, ICM And Omaha", pageNumber: 26, kind: "strategy_nlh" },
+            { label: "Champions Board", line: "December's Title Winners", pageNumber: 20, kind: "poy_standings" },
+        ],
+    },
+});
 
 /** The site path of a commissioned cover file, or '' for any other picture. */
 export function commissionedCoverPath(rawUrl) {

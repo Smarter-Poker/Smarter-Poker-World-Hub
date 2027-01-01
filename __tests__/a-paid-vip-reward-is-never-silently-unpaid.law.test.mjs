@@ -50,7 +50,7 @@ test('a paid award, a waiting player and a final refusal are answers: the event 
     assert.equal((await signup(status)).status, 'qualified', status);
   }
   for (const data of [{ success: true, status: 'awarded' }, { success: true, status: 'already_awarded' }, { success: false, status: 'no_union_club' }]) {
-    assert.equal((await apply('subscription_cycle', { ...data, diamonds: 500, amount: data.success ? 20 : 0 })).status, data.status);
+    assert.equal((await apply('subscription_cycle', { ...data, diamonds: 500, amount: data.success ? 25 : 0 })).status, data.status);
   }
 });
 
@@ -80,7 +80,7 @@ test('the daily digest counts every paid reward that was not delivered, not only
       // (incident 2026-12-31, Foldnone / in_1UscWSQMAlYoh8I4Bzmw1YeN).
       row('review_denied', 'granted', { diamonds: 500, chips_detail: { amount: 0, status: 'review_denied', success: false } }),
     ],
-    renewalAwards: [{ status: 'awarded' }, { status: 'already_awarded', diamonds: 500, chips: 20 }],
+    renewalAwards: [{ status: 'awarded' }, { status: 'already_awarded', diamonds: 500, chips: 25 }],
   });
   assert.equal(good.ok, true);
 });
@@ -108,8 +108,8 @@ test('a paid flag cannot authorize foreign, refunded, disputed or underpaid invo
 });
 
 test('missing, partial, inflated and unknown receipts cannot acknowledge an invoice', async () => {
-  for (const malformed of [null, {}, { success: true, status: 'awarded', amount: 20 },
-    { success: true, status: 'awarded', amount: 20, diamonds: 1000 }]) {
+  for (const malformed of [null, {}, { success: true, status: 'awarded', amount: 25 },
+    { success: true, status: 'awarded', amount: 25, diamonds: 1000 }]) {
     await assert.rejects(apply('subscription_cycle', malformed), /not finished/);
   }
   for (const malformed of [null, {}, { success: true, status: 'qualified', chips_status: 'pending' },

@@ -17,7 +17,7 @@
 //      other person, instead of the one platform answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
     startPresenceHeartbeat, activeStatusEnabled, ACTIVE_STATUS_KEY,
     PRESENCE_HEARTBEAT_MS, PRESENCE_WINDOW_MS, PRESENCE_MIN_GAP_MS,
@@ -238,4 +238,26 @@ test('the presence law rejects stamping a replay or trusting an unvalidated repl
         'await stampSenderPresence(getSupabase(), userId);')), /never for a replay/);
     assert.throws(() => assertSendPresenceOrder(route.replace("|| typeof rpcResult.replayed !== 'boolean'", '')),
         /replay decision is validated/);
+});
+
+// profiles.is_online stays set after somebody closes the browser: on 2027-01-01
+// it was true for 1,188 people of whom 11 were online, and the Friends page and
+// the club Notice Board's staff list printed it. A screen asks usePresence.
+test('no screen prints the raw online flag; Friends and the Notice Board ask the presence answer', () => {
+    const files = [];
+    const walk = (dir) => {
+        for (const entry of readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true })) {
+            const path = `${dir}/${entry.name}`;
+            if (entry.isDirectory()) {
+                if (path !== 'pages/api') walk(path);
+            } else if (/\.(jsx?|tsx?)$/.test(entry.name)) files.push(path);
+        }
+    };
+    ['pages', 'src/components'].forEach(walk);
+    assert.ok(files.length > 300, `only ${files.length} screen files were read`);
+    assert.deepEqual(files.filter((path) => /[\w\])]\??\.is_online\b/.test(read(path))), []);
+    for (const path of ['pages/hub/friends.js', 'src/components/messenger/NoticeBoard.jsx']) {
+        assert.match(read(path), /const onlineIds = usePresence\(presenceIds\);/, path);
+    }
+    assert.doesNotMatch(read('pages/api/friends/index.js'), /is_vip, is_online/);
 });

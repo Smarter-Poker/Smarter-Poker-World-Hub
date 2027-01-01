@@ -3843,6 +3843,30 @@
       "installedName": "home_game_host_figures"
     },
     {
+      "path": "supabase/migrations/20261231193028_invoice_payment_corrections_and_reports_schema.sql",
+      "sha256": "4c1040c346a3fbac38c386b9c6313c3e4af2783f4ab0ad26fb8996efb3c47d22",
+      "installedVersion": "20261231194019",
+      "installedName": "invoice_payment_corrections_and_reports_schema"
+    },
+    {
+      "path": "supabase/migrations/20261231194028_an_invoice_payment_can_be_undone_reported_and_checked.sql",
+      "sha256": "4fd9948bd6bf54dad630581d2ca523ce1dcc894ab63532195063fa46f974301e",
+      "installedVersion": "20261231194423",
+      "installedName": "an_invoice_payment_can_be_undone_reported_and_checked"
+    },
+    {
+      "path": "supabase/migrations/20261231195900_payment_reports_are_read_only_to_the_server_role.sql",
+      "sha256": "4f8925ce9cb6caa89f992e419c5282640baf0414defffade52da44fa5524d2df",
+      "installedVersion": "20261231200408",
+      "installedName": "payment_reports_are_read_only_to_the_server_role"
+    },
+    {
+      "path": "supabase/migrations/20261231170133_only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh.sql",
+      "sha256": "3a818231b5f9150f9de995f49525000d4e06ab3f3f44d915887ae19e0f2d998d",
+      "installedVersion": "20261231171303",
+      "installedName": "only_the_issuer_marks_an_invoice_paid_and_every_number_is_sh"
+    },
+    {
       "path": "supabase/migrations/20261231061200_home_game_subscription_default_prices.sql",
       "sha256": "e7e67227810a0ccd06925ba136ae8551049d6659244dff58df8f33b89b187d2a",
       "installedVersion": "20261231101810",
@@ -3901,6 +3925,126 @@
       "sha256": "f7e52bf93f466117d5a00f2744594d4f4144cfd029f9b718f162af7e66d63a74",
       "installedVersion": "20261231161405",
       "installedName": "signup_scorecard_says_who_invited_and_leaves_out_bonus_farms"
+    },
+    {
+      "path": "supabase/migrations/20261231174400_a_vip_renewal_receipt_says_25_chips.sql",
+      "sha256": "3e9798b56da78e35407e5745532e4d5867e629539d4154aa1494d81bb0b1e008",
+      "installedVersion": "20261231180417",
+      "installedName": "a_vip_renewal_receipt_says_25_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231174500_a_vip_renewal_pays_25_promo_chips.sql",
+      "sha256": "cca1d35ed19dea50f383c58fd4e52b3c1dc7dd51580570984300a46f210e269a",
+      "installedVersion": "20261231180540",
+      "installedName": "a_vip_renewal_pays_25_promo_chips"
+    },
+    {
+      "path": "supabase/migrations/20261231235605_a_venue_page_counts_its_views.sql",
+      "sha256": "6e88dbe8411f1e80d38d142ea07ff5a906a973639d39c1e9da0022c651bbc260",
+      "installedVersion": "20270101001453",
+      "installedName": "a_venue_page_counts_its_views"
+    },
+    {
+      "path": "supabase/migrations/20270101010500_players_show_what_a_room_looks_like.sql",
+      "sha256": "b7957d79cf46f54474ef470c16993ae157df72dee3e97f3fe13678a6faeac7d6",
+      "installedVersion": "20270101010518",
+      "installedName": "players_show_what_a_room_looks_like"
+    },
+    {
+      "path": "supabase/migrations/20270101011000_room_photo_grants_are_stated_in_full.sql",
+      "sha256": "dc9c059af582d44baed96463887990fd821134e8442ab55e0d4f4c41c6ec8422",
+      "installedVersion": "20270101010910",
+      "installedName": "room_photo_grants_are_stated_in_full"
+    },
+    {
+      "path": "supabase/migrations/20270101021500_invoice_week_book_and_reminder_switches_schema.sql",
+      "sha256": "fdf75993caa7579b5adf7f0e981cca79ca5211d2cc1ff1af12981a05aaf4dfae",
+      "installedVersion": "20270101012601",
+      "installedName": "invoice_week_book_and_reminder_switches_schema"
+    },
+    {
+      "path": "supabase/migrations/20270101021600_an_invoice_week_shows_who_got_it_and_what_is_coming.sql",
+      "sha256": "e6813075356e7ecedc740e4ac66af9f7815c3e9efd6143cef6b6d7b8f723cc37",
+      "installedVersion": "20270101012901",
+      "installedName": "an_invoice_week_shows_who_got_it_and_what_is_coming"
+    },
+    {
+      "path": "supabase/migrations/20270101040500_the_day_before_reminder_is_on.sql",
+      "sha256": "5b9a5c12806fd220e12986b174e86004d2b7019bc4c0a931f3b0440ebbd54a48",
+      "installedVersion": "20270101034534",
+      "installedName": "the_day_before_reminder_is_on"
+    },
+    {
+      "path": "supabase/migrations/20270101042000_a_host_is_paid_once_for_a_real_first_game.sql",
+      "sha256": "a3b9b8aeae84c4353351b466cd7c545d044c51b65d59ba65175e1765b078fef2",
+      "installedVersion": "20270101040822",
+      "installedName": "a_host_is_paid_once_for_a_real_first_game"
+    },
+    {
+      "path": "supabase/migrations/20270101044500_a_host_reward_run_stops_on_a_lock.sql",
+      "sha256": "42c5b3b7899a131f894255c56a08d7783286b0679760486f2eb27f1e5db7d455",
+      "installedVersion": "20270101044231",
+      "installedName": "a_host_reward_run_stops_on_a_lock"
+    },
+    {
+      "path": "supabase/migrations/20270101042818_poker_near_me_keeps_its_usage_counts.sql",
+      "sha256": "d8badcf9d1bb2d2bfb4b8feb25da5c2e5968e5aaf98dabc6d0bc2f828c184650",
+      "installedVersion": "20270101042818",
+      "installedName": "poker_near_me_keeps_its_usage_counts"
+    },
+    {
+      "path": "supabase/migrations/20270101050349_friends_see_who_is_going_to_a_tournament.sql",
+      "sha256": "8a60f8ab7de3a3cd910c46731d40267a6952429224a313b8a12053b2911c04fa",
+      "installedVersion": "20270101050349",
+      "installedName": "friends_see_who_is_going_to_a_tournament"
+    },
+    {
+      "path": "supabase/migrations/20270101103000_public_games_found_by_a_person.sql",
+      "sha256": "c5f8063e1fabe83cacaf846d1054eeff9424f64e336571ca0b172e3a4cd55b20",
+      "installedVersion": "20270101101625",
+      "installedName": "public_games_found_by_a_person"
+    },
+    {
+      "path": "supabase/migrations/20270101101858_own_phone_and_number_is_never_flagged_in_the_hub.sql",
+      "sha256": "ccb139970f6b14ba40b15d29d93aa157749ec89fca103c3cd08a67a893d6af1d",
+      "installedVersion": "20270101101858",
+      "installedName": "own_phone_and_number_is_never_flagged_in_the_hub"
+    },
+    {
+      "path": "supabase/migrations/20270101073525_a_reversal_never_leaves_its_pack_counting.sql",
+      "sha256": "67ffc817732ad279b04a9309d13b471cfc05dcd7b94fc233a2c575f0c9dc4b57",
+      "installedVersion": "20270101160604",
+      "installedName": "a_reversal_never_leaves_its_pack_counting"
+    },
+    {
+      "path": "supabase/migrations/20270101101648_players_say_whether_a_listing_is_right.sql",
+      "sha256": "db0b5ee2271ca3b9aabfb37c0a0fafef3abd3d007b23537257304feb678801d2",
+      "installedVersion": "20270101101648",
+      "installedName": "players_say_whether_a_listing_is_right"
+    },
+    {
+      "path": "supabase/migrations/20270101101649_a_held_review_waits_for_a_person_and_moves_no_score.sql",
+      "sha256": "0c147fd4641070838450ff22c6190e08e8fe7fe611d2b2618c14631e0aee49ce",
+      "installedVersion": "20270101101649",
+      "installedName": "a_held_review_waits_for_a_person_and_moves_no_score"
+    },
+    {
+      "path": "supabase/migrations/20270101101650_a_room_says_tournaments_only_while_some_are_listed.sql",
+      "sha256": "3c9871cab51a8b7967b562a7cdc6fcede2c8f76385e83203cf87c1b333543125",
+      "installedVersion": "20270101101650",
+      "installedName": "a_room_says_tournaments_only_while_some_are_listed"
+    },
+    {
+      "path": "supabase/migrations/20270101160619_a_plan_can_be_hidden_answered_or_unlisted.sql",
+      "sha256": "9f38a40ac03d48282f2e4cbe78f1da6842237748aa41506606ce882915f62bcd",
+      "installedVersion": "20270101160619",
+      "installedName": "a_plan_can_be_hidden_answered_or_unlisted"
+    },
+    {
+      "path": "supabase/migrations/20270101164102_a_tournament_that_moves_keeps_its_players.sql",
+      "sha256": "219aa92572f862af504cc63c5511109ba6c16947e8a779ddee79d6b23e85171d",
+      "installedVersion": "20270101164102",
+      "installedName": "a_tournament_that_moves_keeps_its_players"
     }
   ]
 }

@@ -37,6 +37,37 @@ function filterText(filters) {
   return entries.length ? entries.map(([k, v]) => `${k}: ${v}`).join(' / ') : '-';
 }
 
+const EVENT_LABELS = {
+  page_view: 'Page Opened', search_executed: 'Search', directions_click: 'Directions', call_waitlist: 'Call', calendar_subscribe: 'Added To Calendar',
+  claim_click: 'Claim This Room', bankroll_prefill: 'Log Session', waitlist_join_click: 'Join Waitlist', tournament_prereg_click: 'Tournament Registration',
+};
+const words = (text) => String(text || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+function PnmUsage({ rows, days }) {
+  if (!rows) return <p role="alert" style={{ color: C.red }}>Usage Counts Could Not Be Read.</p>;
+  if (!rows.length) return <p role="status" style={{ color: C.dim }}>No Use Counted Yet. Counting Started January 1, 2027.</p>;
+  return (
+    <section aria-label="What Players Use" style={{ overflowX: 'auto', margin: '16px 0 28px' }}>
+      <h2 style={{ fontSize: 18 }}>What Players Use</h2>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead><tr style={{ textAlign: 'left', color: C.dim }}>
+          {['Action', 'Where', `Last ${days} Days`, `The ${days} Before`, 'On A Phone', 'Found Nothing'].map((h) => <th key={h} style={{ padding: 8 }}>{h}</th>)}
+        </tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={`${r.event}-${r.surface}`} style={{ borderTop: `1px solid ${C.border}` }}>
+            <td style={{ padding: 8 }}>{EVENT_LABELS[r.event] || words(r.event)}</td>
+            <td style={{ padding: 8 }}>{words(r.surface)}</td>
+            <td style={{ padding: 8, fontWeight: 700 }}>{r.uses.toLocaleString()}</td>
+            <td style={{ padding: 8 }}>{r.before.toLocaleString()}</td>
+            <td style={{ padding: 8 }}>{r.uses ? `${Math.round((100 * r.phone) / r.uses)}%` : '-'}</td>
+            <td style={{ padding: 8 }}>{r.event === 'search_executed' ? r.empty.toLocaleString() : '-'}</td>
+          </tr>))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export default function PnmSearchGapsAdmin() {
   const [operations, showOperations] = useState(null);
   useEffect(() => {
@@ -78,7 +109,7 @@ export default function PnmSearchGapsAdmin() {
       if (tokenMissing || !res) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setState({ loading: false, error: json.error || `HTTP ${res.status}`, gaps: [], status: res.status }); return; }
-      setState({ loading: false, error: '', gaps: json.gaps || [], status: 200 });
+      setState({ loading: false, error: '', gaps: json.gaps || [], usage: json.usage, status: 200 });
     } catch (error) {
       setState({ loading: false, error: error?.message || 'Network Error', gaps: [], status: 0 });
     }
@@ -170,6 +201,7 @@ export default function PnmSearchGapsAdmin() {
               </button>
             ))}
           </div>
+          {state.status === 200 && <PnmUsage rows={state.usage} days={days} />}
           {body}
         </div>
       </main>

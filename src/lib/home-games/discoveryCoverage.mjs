@@ -100,6 +100,8 @@ export async function discoveryCoverage(db) {
 /** What staff should know about one feed. Worst first in the list. */
 export function sourceHealth(source, now = Date.now()) {
   if (!source.enabled) return source.failed ? { rank: 2, label: 'Paused By Website Rules' } : { rank: 4, label: 'Paused' };
+  if (source.url?.startsWith('https://smarter.poker/host-sent/')) return { rank: 3, label: 'Sent By The Host' };
+  if (source.read_by === 'person') return source.failed ? { rank: 1, label: 'Not Confirmed At The Last Check' } : { rank: 3, label: 'Read By A Person' };
   if (source.failed) return { rank: 0, label: 'Failed' };
   const seen = Date.parse(source.last_run || source.created_at);
   if (!(now - seen <= OVERDUE_HOURS * 3600000)) return { rank: 1, label: 'Overdue' };

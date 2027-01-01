@@ -168,6 +168,7 @@ test('daily Poker Near Me job reserves enabled rows once, advances past errors a
         update(values) { patch = values; return this; },
         eq(k,v) { filters[k] = v; return this; },
         is(k,v) { return this.eq(k,v); },
+        not(column, op, value) { assert.deepEqual([column, op, value], ['url', 'like', 'https://smarter.poker/host-sent/%']); return this; },
         or(value) { assert.match(value, /^last_run.is.null,last_run.lt./); return this; },
         order(k, opts) { if (k === 'last_run') assert.equal(opts.nullsFirst, true); return this; },
         limit(size) { assert.equal(size, 12); assert.equal(filters.enabled, true); return { data: initial }; },
@@ -326,7 +327,7 @@ function sourceTable(rows) {
     rpc: async (name, args) => { ingested.push(args.p_source); return { data: args.p_games.length }; },
     from(table) {
       const tests = []; let patch, single, max = Infinity;
-      const query = { select: () => query, order: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
+      const query = { select: () => query, order: () => query, not: () => query, or: () => query, in: () => query, is: (k, v) => query.eq(k, v),
         eq: (k, v) => { tests.push(row => (row[k] ?? null) === v); return query; }, limit: n => { max = n; return query; },
         update: values => { patch = values; return query; }, maybeSingle: () => { single = true; return query; },
         then: (done, failed) => Promise.resolve().then(() => {
@@ -340,7 +341,7 @@ function sourceTable(rows) {
 
 test('a website that now disallows the address pauses its source, with the reason, and is not a failed job', async t => {
   const { requests, state } = website(t, { body: 'User-agent: *\nDisallow: /admin' });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   assert.deepEqual(await refreshDueSources(db), { refreshed: 1, failed: 0, skipped: 0, paused: 0 });
   assert.deepEqual(requests.splice(0), ['/robots.txt', '/events']);
@@ -357,7 +358,7 @@ test('a website that now disallows the address pauses its source, with the reaso
 
 test('robots rules that cannot be read skip one run only, and a missing or empty file allows', async t => {
   const { requests, state } = website(t, { down: true });
-  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null };
+  const row = { ...source, id: 'one', enabled: true, failed: false, last_run: null, read_by: 'collector' };
   const db = sourceTable([row]);
   for (const robots of [{ down: true }, { status: 503, body: 'x' }, { status: 403, body: 'x' }]) {
     state.robots = robots;

@@ -33,7 +33,7 @@ test('venue profiles use the resilient shared identity mark for remote media', a
   assert.match(venue, /<PokerIdentityMark[\s\S]*?name=\{venue\.name\}/);
   assert.doesNotMatch(venue, /e\.target\.style\.display = 'none'/);
   assert.match(identity, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
-  assert.match(identity, /onError=\{\(\) => setImageFailed\(true\)\}/);
+  assert.match(identity, /if \(plate\) setPlateFailed\(true\); else setImageFailed\(true\);/);
 });
 
 test('shared command rails and secondary actions keep a 44px interaction floor', async () => {

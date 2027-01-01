@@ -301,6 +301,12 @@ function report(path: string, label: string, result: Audit) {
 }
 
 async function pageSpecificFixes(page: Page, key: string) {
+  if (key === 'more') {
+    // Each tool is a card until it is chosen, and then it opens in place.
+    for (const name of ['Best Time To Go', 'Road Trip Planner', 'Social Feed', 'Game Alerts', 'Near Me Now', 'Trip Cost Calculator']) {
+      await page.locator('.more-tool-card', { hasText: name }).click();
+    }
+  }
   if (key === 'roadtrip' || key === 'more') {
     const planner = page.locator('.road-trip-planner').first();
     await expect(planner, 'the Road Trip Planner mounts').toBeVisible({ timeout: 30_000 });
@@ -323,11 +329,6 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(toggle).toHaveAttribute('aria-pressed', text === 'On' ? 'true' : 'false');
   }
   if (key === 'more') {
-    // The final calculator is intentionally lazy. At a tall desktop viewport,
-    // its sentinel can sit outside WebKit's observer root after preceding
-    // stacked panels expand. Exercise the actual jump control that mounts it.
-    await page.getByRole('navigation', { name: 'Discovery tools' })
-      .getByRole('button', { name: /Trip Cost/i }).click();
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
       await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }
@@ -381,6 +382,9 @@ for (const route of ROUTES) {
         await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 
         await expectChrome(page, route.path, vp.height);
+        // Two of the five tabs are buttons, and a site-wide phone rule made those two larger.
+        const tabSizes = await page.locator('nav.pnm-explore > a, nav.pnm-explore > button').evaluateAll((tabs) => tabs.map((tab) => getComputedStyle(tab).font));
+        expect(new Set(tabSizes).size, `${route.path} top tabs share one type: ${tabSizes.join(' | ')}`).toBeLessThanOrEqual(1);
         await scrollThrough(page);
         await pageSpecificFixes(page, route.key);
 

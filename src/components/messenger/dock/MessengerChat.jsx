@@ -1,3 +1,4 @@
+import VipOfferCard, { isVipOfferMessage } from '../VipOfferCard';
 import MessengerChips from './MessengerChips';
 import { ArenaRewardMessage, useArenaRewards } from '../ArenaRewardMessage';
 import { arenaCard } from '../../../lib/messenger/arenaRewards.mjs';
@@ -1102,7 +1103,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 const payableInvoice = !message.is_deleted && isDockPayableInvoice(message);
                 const structuredOfficial = !message.is_deleted && Boolean(reliabilityIncidentControls(message) || officialBugReportControls(message));
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''} ${(officialBroadcaster || structuredOfficial) ? 'dock-official-message' : ''}`}>
-                    <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''} ${structuredOfficial ? 'dock-official-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
+                    <div className={`dock-message-bubble ${visualMedia || isVipOfferMessage(message) ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''} ${structuredOfficial ? 'dock-official-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
                         {message.is_deleted ? <em key="dock-removed">Message Removed</em> : payableInvoice ? <DockInvoiceCard key="dock-invoice" conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
                             : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
@@ -1129,6 +1130,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                                     }}
                                 />
                             )
+                            : isVipOfferMessage(message) ? <VipOfferCard key="dock-vip-offer" message={message} />
                             : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                         {receivedCriticalAlert(message, own) && (

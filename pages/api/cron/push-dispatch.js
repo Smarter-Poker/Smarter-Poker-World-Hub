@@ -297,6 +297,15 @@ async function handler(req, res) {
         const { data, error } = await supabase.rpc('hg_ops_watch', { p_force: false });
         stats.homeOps = error ? { ran: false, error: true } : data;
     } catch { stats.homeOps = { ran: false, error: true }; }
+    // Is the Monday close check itself running? It is a pg_cron job, so the question is
+    // asked from here, a different scheduler. Ten minutes apart; outside the checked
+    // week the database answers at once.
+    if (new Date().getUTCMinutes() % 10 === 4) {
+        try {
+            const { data, error } = await supabase.rpc('fn_weekly_close_check_ran');
+            stats.mondayCheck = error ? { ok: false, error: true } : data;
+        } catch { stats.mondayCheck = { ok: false, error: true }; }
+    }
     // A Home Game email the provider did not accept stays queued in the
     // database and is retried on a later slot; it is reported in stats, the
     // staff page and the daily digest, not as a failed dispatcher run.

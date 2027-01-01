@@ -47,7 +47,7 @@ test('nothing writes a found website without that proof', () => {
 test('a saved website is replaced only by a page with the club\'s phone or street', async () => {
   // 2026-12-31: a second path "healed" saved websites through this search and
   // replaced three clubs' own sites with the British Council and an affiliate.
-  assert.match(source, /const healed = \(venue\.phone \|\| venue\.address\) && await discoverVerifiedPokerWebsiteViaBing\(\{/,
+  assert.match(source, /const healed = !workedLastTime && \(venue\.phone \|\| venue\.address\) && await discoverVerifiedPokerWebsiteViaBing\(\{/,
     'a room with no phone and no address keeps the link it has');
   assert.equal(source.split("'id, name, slug, address, city, state, website, email, phone, ").length, 3, 'both reads carry the address');
 

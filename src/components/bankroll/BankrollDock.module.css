@@ -43,9 +43,9 @@
 .where { font-size: 13px; color: #a9c3d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .actions button { padding: 4px 6px; font-size: 14px; }
-.banner { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: #3a2208; border: 1px solid #f0a54a; color: #ffe1b8; font-size: 13px; font-weight: 650; }
+.banner { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: #3a1218; border: 1px solid #ff8a93; color: #ffd9dc; font-size: 13px; font-weight: 650; }
 .banner p { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
-.banner button { min-height: 32px; min-width: 44px; background: transparent; color: #ffe1b8; border: 1px solid #f0a54a; border-radius: 6px; font: inherit; cursor: pointer; }
+.banner button { min-height: 32px; min-width: 44px; background: transparent; color: #ffd9dc; border: 1px solid #ff8a93; border-radius: 6px; font: inherit; cursor: pointer; }
 
 /* Sheets (start, top-up, end) */
 .sheet { position: fixed; inset: 0; margin: auto auto 0; padding: 0; width: min(480px, 100%); max-height: calc(100dvh - 24px); box-sizing: border-box; overflow: auto; color: #edf6ff; background: linear-gradient(145deg, #1c354e, #0b1c30 44%, #050e19); border: 1px solid #7896ad; border-radius: 14px 14px 0 0; font: inherit; color-scheme: dark; }
@@ -62,7 +62,7 @@
 .field { display: grid; gap: 6px; min-width: 0; }
 .field input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; box-sizing: border-box; background: #06131f; border: 1px solid #617b91; color: #f1f8ff; border-radius: 4px; font: inherit; font-size: 16px; }
 .note { margin: 0; color: #a9c3d9; font-size: 13px; }
-.warn { margin: 0; padding: 8px 10px; border-radius: 6px; background: #3a2208; border: 1px solid #f0a54a; color: #ffe1b8; font-size: 13px; font-weight: 650; }
+.warn { margin: 0; padding: 8px 10px; border-radius: 6px; background: #3a1218; border: 1px solid #ff8a93; color: #ffd9dc; font-size: 13px; font-weight: 650; }
 .sheetActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sheetActions button { flex: 1 1 120px; min-height: 44px; }
 .form :focus-visible, .bar :focus-visible, .toast :focus-visible { outline: 2px solid #96dfff; outline-offset: 2px; }

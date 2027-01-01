@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { formatInvoiceChips, invoiceTimeLabel, receiptActorName, remainingAmount } from '../../lib/invoiceDisplay.mjs';
 
-const buttonStyle = { background: 'transparent', color: 'inherit', border: '1px solid currentColor', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', font: 'inherit' };
-const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit' };
+const buttonStyle = { background: 'linear-gradient(180deg, #233650, #0e1828)', color: '#f4f8ff', border: '1px solid #5d7896', boxShadow: 'inset 0 1px 0 rgba(214, 232, 255, 0.34), 0 4px 10px rgba(0, 0, 0, 0.4)', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', font: 'inherit' };
+const inputStyle = { background: 'linear-gradient(180deg, #08101a, #101b2a)', color: '#f4f8ff', border: '1px solid #3a4f69', borderRadius: 8, width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit' };
 
 function CorrectReceipt({ row, receipt, request, onChanged }) {
     const [editing, setEditing] = useState(false);
@@ -14,6 +14,7 @@ function CorrectReceipt({ row, receipt, request, onChanged }) {
     const sending = useRef(false);
     const balance = remainingAmount(row);
     if (receipt.can_correct !== true || !receipt.receipt_id || !row.id || balance === null || row.owed == null || row.paid == null || receipt.amount == null || !request || !onChanged) return null;
+    const undoing = entered === '0';
     const oldCents = Math.round(Number(receipt.amount) * 100);
     const newCents = Math.round(Number(entered) * 100);
     const remainingCents = Math.max(0, Math.round(Number(row.owed) * 100) - Math.round(Number(row.paid) * 100) + oldCents - newCents);
@@ -38,7 +39,7 @@ function CorrectReceipt({ row, receipt, request, onChanged }) {
                     throw new Error('This Receipt Changed. Review Its Current Amount Before Confirming.');
                 }
                 throw new Error(answer.status >= 500 ? 'Correction Unconfirmed. Retry To Check The Same Request.' :
-                    answer.status === 403 ? 'Only The Receiving Party Can Correct This Receipt.' : 'Correction Could Not Be Recorded.');
+                    answer.status === 403 ? 'Only The Account That Issued This Invoice Can Correct Its Payments.' : 'Correction Could Not Be Recorded.');
             }
             const saved = answer.data;
             if (saved?.success !== true || saved.operation_id !== body.operationId || saved.invoice_id !== row.id ||
@@ -55,15 +56,17 @@ function CorrectReceipt({ row, receipt, request, onChanged }) {
             setBusy(false);
         }
     };
-    if (!editing) return <button type="button" style={buttonStyle} onClick={() => {
-        setEntered(String(receipt.amount)); setReason(''); setError(''); setEditing(true);
-    }}>Correct Receipt</button>;
+    const open = amount => { setEntered(amount); setReason(''); setError(''); setEditing(true); };
+    if (!editing) return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {oldCents > 0 && <button type="button" data-receipt-action="undo" style={buttonStyle} onClick={() => open('0')}>Undo Payment</button>}
+        <button type="button" style={buttonStyle} onClick={() => open(String(receipt.amount))}>Correct Receipt</button>
+    </div>;
     return <form aria-label="Correct Receipt" onSubmit={submit} style={{ display: 'grid', gap: 8 }}>
         <label>Correct Amount Received<input style={inputStyle} inputMode="decimal" value={entered} disabled={busy || !!pending.current} onChange={event => setEntered(event.target.value)} /></label>
         <label>Reason For Correction<input style={inputStyle} value={reason} maxLength={256} disabled={busy || !!pending.current} onChange={event => setReason(event.target.value)} /></label>
         {amountValid && <div aria-live="polite">Remaining After Correction: {formatInvoiceChips(remainingCents / 100)}</div>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <button type="submit" style={buttonStyle} disabled={busy || (!valid && !pending.current)}>{busy ? 'Saving...' : pending.current ? 'Retry Correction' : 'Confirm Correction'}</button>
+            <button type="submit" style={buttonStyle} disabled={busy || (!valid && !pending.current)}>{busy ? 'Saving...' : pending.current ? 'Retry Correction' : undoing ? 'Confirm Undo' : 'Confirm Correction'}</button>
             <button type="button" style={buttonStyle} disabled={busy || !!pending.current} onClick={() => setEditing(false)}>Cancel</button>
         </div>
         {error && <div role="alert">{error}</div>}
@@ -83,7 +86,7 @@ export default function InvoiceReceiptDetails({ row, request, onChanged, selecte
     return <Wrapper data-receipt-details="" style={{ marginTop: 8, fontSize: 13, overflowWrap: 'anywhere' }}>
         {!expanded && <summary style={{ cursor: 'pointer', lineHeight: 1.5 }}>
             {receiptActorName(latest)} Confirmed {formatInvoiceChips(latest.original_amount ?? latest.amount)} Received
-            {latest.corrections?.length > 0 && <> · Corrected To {formatInvoiceChips(latest.amount)}</>}
+            {latest.corrections?.length > 0 && <> · {Number(latest.amount) === 0 ? 'Undone' : <>Corrected To {formatInvoiceChips(latest.amount)}</>}</>}
             {balance !== null && <> · {formatInvoiceChips(balance)} Remaining</>}
         </summary>}
         {expanded && balance !== null && <div>{formatInvoiceChips(balance)} Remaining</div>}
@@ -93,7 +96,7 @@ export default function InvoiceReceiptDetails({ row, request, onChanged, selecte
                 <span>{receiptActorName(receipt)} · {invoiceTimeLabel(receipt.received_at) || 'Date Unavailable'}</span>
                 {receipt.reference && <span>Reference: {receipt.reference}</span>}
                 {Array.isArray(receipt.corrections) && receipt.corrections.map((entry, n) => <div key={entry.operation_id || n}>
-                    <strong>Corrected To {formatInvoiceChips(entry.corrected_amount)}</strong>
+                    <strong>{Number(entry.corrected_amount) === 0 ? 'Payment Undone' : <>Corrected To {formatInvoiceChips(entry.corrected_amount)}</>}</strong>
                     <div>{receiptActorName(entry)} · {invoiceTimeLabel(entry.corrected_at) || 'Date Unavailable'}</div>
                     <div>{entry.reason}</div>
                 </div>)}

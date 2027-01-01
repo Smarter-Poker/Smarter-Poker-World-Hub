@@ -26,11 +26,15 @@ import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import {
   ALLOWED_VERTICALS,
   assignAndBalanceMultiTableSeats,
+  generateSixCharLiveClockCode,
   generateTableCode,
   inferVerticalFromTableCode,
   normalizePhoneE164,
+  parseOfflineToOnlineSmsKeyword,
+  toDbGrowthRoleType,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+export { parseOfflineToOnlineSmsKeyword };
 import {
   generateRandomHex,
   issueProgressiveCaptureToken,
@@ -38,10 +42,39 @@ import {
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'OPTOUT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
-const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
+const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b|(?:^(?:JOIN|IN|OUT)\s+([A-Z0-9]{6})\b)/;
+const RESERVED_SIX_CHAR_WORDS = new Set([
+  'CANCEL',
+  'UNSTOP',
+  'OPTOUT',
+  'LEAGUE',
+  'PLEASE',
+  'THANKS',
+]);
 const SITE_ORIGIN = 'https://smarter.poker';
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const DEFAULT_OWNER_SMS_PHONE = '+17088863172';
+const OWNER_PHONE_ENV_KEYS = [
+  'OWNER_ALERT_PHONE',
+  'OWNER_ALERT_SMS_TO',
+  'OWNER_ALERT_PHONE_E164',
+  'OWNER_FORWARD_SMS_PHONE',
+  'ALERT_SMS_TO',
+];
+
+function isProtectedOwnerHandset(phone, matchedProfiles, env = process.env) {
+  if (
+    Array.isArray(matchedProfiles) &&
+    matchedProfiles.some((p) => p && String(p.id || '').trim() === OWNER_USER_ID)
+  ) {
+    return true;
+  }
+  const norm = normalizePhoneE164(phone);
+  if (!norm) return false;
+  if (norm === DEFAULT_OWNER_SMS_PHONE) return true;
+  const src = env && typeof env === 'object' ? env : {};
+  return OWNER_PHONE_ENV_KEYS.some((k) => normalizePhoneE164(src[k]) === norm);
+}
 
 function escXml(raw) {
   return String(raw ?? '')
@@ -77,11 +110,7 @@ export async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optin
       .in('phone', candidates.slice(0, 3))
       .limit(20);
     const profiles = !profErr && Array.isArray(matchedProfiles) ? matchedProfiles : [];
-    const ownerPhone = normalizePhoneE164(
-      String(process.env.OWNER_ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE).trim()
-    ) || DEFAULT_OWNER_SMS_PHONE;
-    const isOwnerHandset =
-      fromPhone === ownerPhone || profiles.some((p) => p?.id === OWNER_USER_ID);
+    const isOwnerHandset = isProtectedOwnerHandset(fromPhone, profiles, process.env);
 
     if (!optingOut || !isOwnerHandset) {
       const smsKey = `sms:${fromPhone}`.toLowerCase();
@@ -294,6 +323,8 @@ export default async function handler(req, res) {
     if (OPT_OUT_WORDS.has(firstWord) || String(params.OptOutType || '').trim().toUpperCase() === 'STOP') {
       const ownerPhones = [
         normalizePhoneE164(process.env.OWNER_ALERT_PHONE || ''),
+        normalizePhoneE164(process.env.OWNER_ALERT_SMS_TO || ''),
+        normalizePhoneE164(process.env.OWNER_ALERT_PHONE_E164 || ''),
         normalizePhoneE164(process.env.OWNER_FORWARD_SMS_PHONE || ''),
         normalizePhoneE164(process.env.ALERT_SMS_TO || ''),
         DEFAULT_OWNER_SMS_PHONE,
@@ -361,7 +392,10 @@ export default async function handler(req, res) {
     }
 
     const codeMatch = upperBody.match(TABLE_CODE_FIND_RE);
-    const tableCode = codeMatch ? codeMatch[1] : null;
+    const candidateSixChar = codeMatch?.[2] && !RESERVED_SIX_CHAR_WORDS.has(codeMatch[2])
+      ? codeMatch[2]
+      : null;
+    const tableCode = codeMatch ? (codeMatch[1] || candidateSixChar) : null;
 
     if (OPT_IN_WORDS.has(firstWord) && !tableCode) {
       const { data: clearedSup, error: clrErr } = await adm
@@ -684,6 +718,183 @@ export default async function handler(req, res) {
       );
     }
 
+    // 3b. Phase 19 Offline-to-Online SMS Keyword Capture (CLOCK, HOME, CHARITY, BAR, DEMO + optional Partner Code)
+    const smsKeywordMatch = parseOfflineToOnlineSmsKeyword(rawBody);
+    if (smsKeywordMatch) {
+      const { keyword, partnerCode, vertical: kwLogicalVertical, provisionsClock } = smsKeywordMatch;
+      const kwDbVertical = toDbGrowthVertical(kwLogicalVertical);
+      const kwContactKey = `phone:${fromPhone}`;
+      const roleByVertical = {
+        home_games: 'host',
+        charities: 'charity_organizer',
+        bar_leagues: 'bar_league_host',
+        poker_clubs: 'club_manager',
+      };
+      const kwRoleType = toDbGrowthRoleType(
+        roleByVertical[kwLogicalVertical] || 'host',
+        kwDbVertical
+      );
+
+      const { data: clearedSup, error: clrSupErr } = await adm
+        .from('growth_suppressions')
+        .delete()
+        .eq('suppression_type', 'phone')
+        .eq('normalized_value', fromPhone)
+        .select('id');
+      if (clrSupErr) void clearedSup;
+
+      await mirrorCarrierSmsOptStateBestEffort(adm, {
+        fromPhone,
+        optingOut: false,
+        params,
+        nowIso,
+      });
+
+      const { data: existingKwLead } = await Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .select('id, table_code, tool_config')
+          .eq('vertical', kwDbVertical)
+          .eq('contact_key', kwContactKey)
+          .maybeSingle()
+      ).catch(() => ({ data: null }));
+
+      const existingKwTc =
+        existingKwLead?.tool_config &&
+        typeof existingKwLead.tool_config === 'object' &&
+        !Array.isArray(existingKwLead.tool_config)
+          ? existingKwLead.tool_config
+          : {};
+
+      let provisionedClockCode = null;
+      let provisionedClockAt = nowIso;
+
+      if (provisionsClock) {
+        const prevCode =
+          typeof existingKwTc.smsProvisionedClockCode === 'string' &&
+          /^[A-Z0-9]{6}$/.test(existingKwTc.smsProvisionedClockCode)
+            ? existingKwTc.smsProvisionedClockCode
+            : null;
+        const prevAtMs = existingKwTc.smsProvisionedClockAt
+          ? Date.parse(String(existingKwTc.smsProvisionedClockAt))
+          : NaN;
+        const nowMs = Date.parse(nowIso);
+        const within15Minutes =
+          Boolean(prevCode) &&
+          Number.isFinite(prevAtMs) &&
+          Number.isFinite(nowMs) &&
+          nowMs - prevAtMs >= 0 &&
+          nowMs - prevAtMs <= 15 * 60 * 1000;
+
+        if (within15Minutes) {
+          provisionedClockCode = prevCode;
+          provisionedClockAt = existingKwTc.smsProvisionedClockAt;
+        } else {
+          for (let attempt = 0; attempt < 4; attempt += 1) {
+            const candCode = generateSixCharLiveClockCode();
+            const { data: collision } = await Promise.resolve(
+              adm
+                .from('growth_live_clocks')
+                .select('table_code')
+                .eq('table_code', candCode)
+                .maybeSingle()
+            ).catch(() => ({ data: null }));
+            if (!collision?.table_code) {
+              provisionedClockCode = candCode;
+              break;
+            }
+          }
+          if (!provisionedClockCode) {
+            provisionedClockCode = generateSixCharLiveClockCode();
+          }
+
+          const titleByKeyword = {
+            CLOCK: 'Live Smart TV Poker Blind Clock',
+            HOME: 'Home Game Smart TV Poker Clock',
+            CHARITY: 'Charity Poker Gala Smart TV Clock',
+            BAR: 'Bar Poker League Smart TV Clock',
+          };
+          const { error: clockInsErr } = await adm
+            .from('growth_live_clocks')
+            .upsert(
+              {
+                table_code: provisionedClockCode,
+                vertical: kwDbVertical,
+                event_title: titleByKeyword[keyword] || 'Live Smart TV Poker Clock',
+                max_seats: 9,
+                updated_at: nowIso,
+              },
+              { onConflict: 'table_code' }
+            )
+            .select('table_code');
+          if (clockInsErr) {
+            return res.status(500).json({ error: 'Could Not Provision Live Poker Clock.' });
+          }
+        }
+      }
+
+      const nextKwTc = {
+        ...existingKwTc,
+        smsKeyword: keyword,
+        partnerCode: partnerCode || null,
+        optedInViaSmsKeywordAt: nowIso,
+        ...(provisionedClockCode
+          ? {
+              smsProvisionedClockCode: provisionedClockCode,
+              smsProvisionedClockAt: provisionedClockAt,
+            }
+          : {}),
+      };
+
+      const { tokenHash } = issueProgressiveCaptureToken(kwContactKey, kwDbVertical);
+      const { data: savedKwLead, error: kwSaveErr } = await adm
+        .from('growth_captured_leads')
+        .upsert(
+          {
+            capture_token_hash: tokenHash,
+            table_code:
+              provisionedClockCode ||
+              existingKwLead?.table_code ||
+              generateTableCode(kwLogicalVertical),
+            vertical: kwDbVertical,
+            role_type: kwRoleType,
+            phone_e164: fromPhone,
+            contact_key: kwContactKey,
+            sms_opt_in: true,
+            utm_source: 'sms_keyword',
+            utm_campaign: keyword.toLowerCase(),
+            ...(partnerCode && /^(?:CREATOR|DEALER)-/i.test(partnerCode)
+              ? { dealer_referral_code: partnerCode }
+              : {}),
+            step_completed: 1,
+            tool_config: nextKwTc,
+            landing_path: provisionedClockCode
+              ? `/tv/${provisionedClockCode}`
+              : '/commander/demo',
+            updated_at: nowIso,
+          },
+          { onConflict: 'vertical,contact_key' }
+        )
+        .select('id, table_code')
+        .maybeSingle();
+
+      if (kwSaveErr || !savedKwLead) {
+        return res.status(500).json({ error: 'Could Not Record SMS Keyword Lead.' });
+      }
+
+      if (provisionsClock && provisionedClockCode) {
+        return sendTwiml(
+          res,
+          `Smarter.Poker Live Clock Ready! Smart TV Clock: ${SITE_ORIGIN}/tv/${provisionedClockCode} | Player Check-In: ${SITE_ORIGIN}/table-scan/${provisionedClockCode} Reply STOP to opt out.`
+        );
+      }
+
+      return sendTwiml(
+        res,
+        `Smarter.Poker Club Commander: Explore our 24/7 Club JAQK live sample floor: ${SITE_ORIGIN}/commander/demo | Self-Serve Club Setup: ${SITE_ORIGIN}/start/poker-club Reply STOP to opt out.`
+      );
+    }
+
     // 4. B2B Organizer Stateful Multi-Turn AI Closer (when an invited/captured B2B organizer replies by SMS without a table code)
     try {
       const {
@@ -696,6 +907,106 @@ export default async function handler(req, res) {
           ? parseB2BOrganizerSmsKeyword(rawBody)
           : null;
       if (kwHit?.replyMessage) {
+        const isSyntheticTestPhone = /^\+1555000\d*$/.test(fromPhone);
+        try {
+          const b2bDbVertical = toDbGrowthVertical(kwHit.vertical);
+          const b2bRawRole =
+            kwHit.vertical === 'poker_clubs'
+              ? 'club_manager'
+              : kwHit.vertical === 'charities'
+                ? 'charity_organizer'
+                : 'bar_league_director';
+          const b2bDbRoleType = toDbGrowthRoleType(b2bRawRole, b2bDbVertical);
+          const b2bContactKey = `phone:${fromPhone}`;
+
+          const { data: clrB2bSup, error: clrB2bErr } = await adm
+            .from('growth_suppressions')
+            .delete()
+            .eq('suppression_type', 'phone')
+            .eq('normalized_value', fromPhone)
+            .select('id');
+          if (clrB2bErr) void clrB2bSup;
+
+          await mirrorCarrierSmsOptStateBestEffort(adm, {
+            fromPhone,
+            optingOut: false,
+            params,
+            nowIso,
+          });
+
+          const { data: existingB2bLead } = await Promise.resolve(
+            adm
+              .from('growth_captured_leads')
+              .select('id, capture_token_hash, table_code, step_completed, triage_status, whale_score, tool_config')
+              .eq('vertical', b2bDbVertical)
+              .eq('contact_key', b2bContactKey)
+              .maybeSingle()
+          ).catch(() => ({ data: null }));
+
+          const existingB2bTc =
+            existingB2bLead?.tool_config &&
+            typeof existingB2bLead.tool_config === 'object' &&
+            !Array.isArray(existingB2bLead.tool_config)
+              ? existingB2bLead.tool_config
+              : {};
+          const nextTriage =
+            existingB2bLead?.triage_status === 'converted' ? 'converted' : 'vip_starred';
+          const nextWhaleScore = Math.max(93, Number(existingB2bLead?.whale_score || 93));
+          const nextB2bTc = {
+            ...existingB2bTc,
+            ...(kwHit.vertical === 'bar_leagues' ? { verticalSubtype: 'bar_leagues' } : {}),
+            b2bSmsKeyword: kwHit.keyword,
+            b2bSmsReceivedAt: nowIso,
+            triageStatus: nextTriage,
+            whaleScore: nextWhaleScore,
+            ...(isSyntheticTestPhone ? { isSyntheticProbe: true } : {}),
+          };
+          const { tokenHash: b2bTokenHash } = issueProgressiveCaptureToken(
+            b2bContactKey,
+            b2bDbVertical
+          );
+          const b2bLandingPath = kwHit.landingUrl
+            ? new URL(kwHit.landingUrl, SITE_ORIGIN).pathname
+            : '/commander/demo';
+
+          const { data: savedB2bLead } = await adm
+            .from('growth_captured_leads')
+            .upsert(
+              {
+                capture_token_hash: existingB2bLead?.capture_token_hash || b2bTokenHash,
+                table_code:
+                  existingB2bLead?.table_code || generateTableCode(kwHit.vertical),
+                vertical: b2bDbVertical,
+                role_type: b2bDbRoleType,
+                phone_e164: fromPhone,
+                contact_key: b2bContactKey,
+                sms_opt_in: true,
+                step_completed: Math.max(1, Number(existingB2bLead?.step_completed || 1)),
+                utm_source: 'twilio_b2b_sms',
+                utm_medium: 'sms',
+                utm_campaign: `b2b_keyword_${String(kwHit.keyword || 'b2b').toLowerCase()}`,
+                triage_status: nextTriage,
+                whale_score: nextWhaleScore,
+                landing_path: b2bLandingPath,
+                tool_config: nextB2bTc,
+                updated_at: nowIso,
+              },
+              { onConflict: 'vertical,contact_key' }
+            )
+            .select('id, table_code, vertical, role_type, phone_e164, whale_score, triage_status, tool_config')
+            .maybeSingle();
+
+          if (!isSyntheticTestPhone && savedB2bLead?.id) {
+            const lifecycleMod = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
+            const alertFn =
+              lifecycleMod.notifyOwnerOnHighValueLead || lifecycleMod.sendInstantOwnerWhaleAlert;
+            if (typeof alertFn === 'function') {
+              await alertFn(adm, savedB2bLead, { reason: 'twilio_b2b_sms_keyword' }).catch(() => null);
+            }
+          }
+        } catch {
+          /* best-effort B2B keyword lead capture */
+        }
         return sendTwiml(res, kwHit.replyMessage);
       }
 
@@ -834,7 +1145,9 @@ export default async function handler(req, res) {
             }
           ).catch(() => null);
         }
-        if (closer.smsReplyDraft) {
+        // The owner was sent this draft above. It goes out only once automatic answers are approved.
+        const { AUTO_REPLIES_APPROVED } = await import('../../../src/lib/growth/outreachIdentity.mjs');
+        if (closer.smsReplyDraft && AUTO_REPLIES_APPROVED === true) {
           return sendTwiml(res, closer.smsReplyDraft);
         }
       }

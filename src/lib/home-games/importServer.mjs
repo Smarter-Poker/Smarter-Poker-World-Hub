@@ -1,7 +1,9 @@
 import { idBatches } from '../inBatches.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
+import { listingTextProblem } from './listingText.mjs';
 
 export const isId = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -34,12 +36,59 @@ export function sourceInput(input, actor) {
   }
 }
 
+// A game its host sent us in a reply has no page to collect. This address marks
+// it, so the collector never visits it and never expires it as missing.
+export const HOST_SENT = 'https://smarter.poker/host-sent/';
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const RATES = ['weekly', 'biweekly', 'monthly'];
+const CONTACT = /@|https?:|www\.|(?:\d[\s().-]*){7,}/i;
+const STREET = /\b\d{1,6}\s+(?:[\w.'-]+\s+){0,4}(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court|way|pl|place|cir|circle|pkwy|parkway|hwy|highway|ter|terrace)\b/i;
+
+/** What a host told us, as one source and one listing waiting for review, or a reason in plain words. */
+export function hostSentInput(input, actor, { id = randomUUID(), now = new Date() } = {}) {
+  const [name, game, stakes, day, time, rate, heard] = ['name', 'game', 'stakes', 'day', 'time', 'rate', 'heard'].map((k) => clean(input?.[k]));
+  const source = sourceInput({ ...input, url: HOST_SENT + id, format: 'text', authorized: input?.authorized === true,
+    permission: `The Host Asked Us To List This Game: ${heard}` }, actor);
+  if (!source) return { error: 'Check The City, State, Time Zone And How The Host Told Us' };
+  if (name.length < 3 || name.length > 80 || !game || game.length > 40 || stakes.length > 40) return { error: 'Check The Name, Game And Buy-In' };
+  if (!DAYS.includes(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !RATES.includes(rate)) return { error: 'Choose The Day, Time And How Often' };
+  if (heard.length < 10 || heard.length > 300) return { error: 'Say Who Told Us And When' };
+  const written = [name, game, stakes].join(' ');
+  if (CONTACT.test(written) || STREET.test(written)) return { error: 'Leave Out Street Addresses, Phone Numbers, Emails And Links' };
+  const fee = listingTextProblem(written);
+  if (fee) return { error: fee };
+  const clock = `${Number(time.slice(0, 2)) % 12 || 12}${time.slice(2)} ${time < '12' ? 'AM' : 'PM'}`;
+  return { source: { ...source, accepted: 1, rejected: 0 }, listing: {
+    name: `${name}, ${day} ${clock}`, city: source.city, state: source.state, country: source.country, game_type: game, stakes: stakes || null, frequency: rate,
+    starts_at: null, expires_at: new Date(now.getTime() + LISTING_DAYS * 86400000).toISOString(),
+    fingerprint: createHash('sha256').update(JSON.stringify(['host-sent', source.country, source.state, source.city, name, day, time].map((v) => v.toLowerCase()))).digest('hex'),
+  } };
+}
+
+export async function addHostSent(db, input, actor) {
+  const made = hostSentInput(input, actor);
+  if (made.error) return made;
+  const { data: twin, error: lookup } = await db.from('pnm_game_imports').select('id').eq('fingerprint', made.listing.fingerprint).maybeSingle();
+  if (lookup) throw lookup;
+  if (twin) return { error: 'This Game Is Already Listed Or Was Taken Down' };
+  const { data: source, error } = await db.from('pnm_game_sources').insert(made.source).select('id').maybeSingle();
+  if (error || !source) throw error || Error('Source Not Saved');
+  const { data: listing, error: failure } = await db.from('pnm_game_imports').insert({ ...made.listing, source_id: source.id }).select('id').maybeSingle();
+  if (failure || !listing) {
+    await db.from('pnm_game_sources').delete().eq('id', source.id);
+    throw failure || Error('Listing Not Saved');
+  }
+  return { id: listing.id };
+}
+
 const LISTING_DAYS = 30;
 const EMPTY_FEED = 'Feed Returned No Eligible Games. Current Listings Were Kept.';
 // The collector's own fixed refusals, in words staff can act on. Any other
 // failure stays private.
 const reasons = {
   'Disabled': 'This Source Is Paused.',
+  'Host Sent': 'The Host Sent Us This Game. There Is No Page To Collect.',
+  'Read By A Person': 'A Person Read This Page. It Is Checked Again By Itself Every Two Weeks.',
   'Check Feed Format': 'More Than 200 Games Returned. Check The Feed Address And Format.',
   'Unreadable Event Feed': 'The Feed Is Not Readable JSON. Check The Format.',
   'Invalid Event Feed': 'The Feed Has No Event List. Check The Address And Format.',
@@ -126,6 +175,9 @@ export async function renewListing(db, id, now = new Date()) {
 
 export async function refreshSource(db, source, run) {
   if (!source?.enabled) throw Error('Disabled');
+  if (source.url?.startsWith(HOST_SENT)) throw Error('Host Sent');
+  // Collecting it would expire every game the person read from it.
+  if (source.read_by === 'person') throw Error('Read By A Person');
   const started = new Date().toISOString();
   let batch;
   try {
@@ -156,7 +208,7 @@ export async function refreshSource(db, source, run) {
 }
 
 export function publicFilters(input) {
-  const { id, city, state, offset = '0', limit = '20' } = input;
+  const { id, city, state, day, offset = '0', limit = '20' } = input;
   if (id !== undefined && !isId(id)) return null;
   if (
     ![city, state].every((v) => v === undefined || (typeof v === 'string' && (!v || area.test(v))))
@@ -169,30 +221,40 @@ export function publicFilters(input) {
     +offset > 5000
   )
     return null;
-  return { id, city, state, offset: +offset, limit: +limit };
+  if (day !== undefined && !/^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(day)) return null;
+  return { id, city, state, day, offset: +offset, limit: +limit };
 }
 
 export async function publicImports(db, filters, now = new Date()) {
-  const { id, city, state, offset, limit } = filters;
+  const { id, city, state, day, offset, limit } = filters;
   const fields = 'id,name,city,state,country,game_type,stakes,frequency,starts_at,last_seen_at';
   let q = db
     .from('pnm_game_imports')
-    .select(fields + ',pnm_game_sources!inner(enabled)')
+    .select(fields + ',pnm_game_sources!inner(enabled),pnm_game_contacts(organizer,kind,phone,contact_url)')
     .eq('status', 'published')
     .eq('pnm_game_sources.enabled', true)
     .gt('expires_at', now.toISOString());
   if (id) q = q.eq('id', id);
   if (city) q = q.ilike('city', city);
   if (state) q = q.ilike('state', state);
+  // A found game's night is the last part of its name: "..., 2nd Friday 7:00 PM".
+  if (day) q = q.ilike('name', `%, %${day}%`);
   const { data, error } = await q
-    .order('last_seen_at', { ascending: false })
+    .order('state')
+    .order('city')
+    .order('name')
     .order('id')
     .range(offset, offset + limit);
   if (error) throw error;
   return {
     listings: data
       .slice(0, limit)
-      .map((row) => Object.fromEntries(fields.split(',').map((k) => [k, row[k]]))),
+      .map((row) => {
+        // The organizer's email stays with staff. Players get the published phone and page.
+        const contact = [row.pnm_game_contacts].flat()[0];
+        return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
+          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url } }) };
+      }),
     hasMore: data.length > limit,
   };
 }

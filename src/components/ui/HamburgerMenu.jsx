@@ -1021,7 +1021,7 @@ function HamburgerMenuContent({
               aria-hidden="true"
               style={{
                 width: 52, height: 28, borderRadius: 999, padding: 2, flexShrink: 0,
-                backgroundColor: item.checked ? '#22C55E' : '#64748b',
+                backgroundColor: item.checked ? '#0369a1' : '#64748b',
                 transition: reduceMotion ? 'none' : 'background-color .2s ease',
                 display: 'flex', alignItems: 'center', boxSizing: 'border-box',
               }}
@@ -2165,7 +2165,7 @@ function HamburgerMenuContent({
         }
         .sp-drawer[data-world-menu-texture='pulse'] {
           background:
-            repeating-linear-gradient(165deg, rgba(34,230,122,.045) 0 1px, transparent 1px 18px),
+            repeating-linear-gradient(165deg, rgba(56,189,248,.045) 0 1px, transparent 1px 18px),
             radial-gradient(ellipse at 50% 0, var(--world-glow), transparent 42%),
             linear-gradient(180deg, var(--world-canvas-raised), var(--world-canvas)) !important;
         }
@@ -2192,7 +2192,7 @@ function HamburgerMenuContent({
         .sp-drawer[data-world-menu-texture='crest'] {
           background:
             linear-gradient(90deg, transparent 0 49.7%, rgba(40,201,255,.075) 50%, transparent 50.3%),
-            repeating-linear-gradient(150deg, rgba(55,209,138,.025) 0 1px, transparent 1px 16px),
+            repeating-linear-gradient(150deg, rgba(56,189,248,.025) 0 1px, transparent 1px 16px),
             linear-gradient(180deg, var(--world-canvas-raised), var(--world-canvas)) !important;
         }
         .sp-drawer[data-world-menu-texture='cinema'] {
@@ -2211,7 +2211,7 @@ function HamburgerMenuContent({
         .sp-drawer[data-world-menu-texture='ledger'] {
           background:
             repeating-linear-gradient(90deg, transparent 0 47px, rgba(241,90,255,.055) 48px 49px),
-            repeating-linear-gradient(0deg, transparent 0 23px, rgba(73,209,125,.025) 24px 25px),
+            repeating-linear-gradient(0deg, transparent 0 23px, rgba(56,189,248,.025) 24px 25px),
             linear-gradient(180deg, var(--world-canvas-raised), var(--world-canvas)) !important;
         }
         .sp-drawer[data-world-menu-texture='chip-rings'] {

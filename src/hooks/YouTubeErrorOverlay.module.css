@@ -110,14 +110,14 @@
 
 .countdown {
     margin-block-start: clamp(12px, 3.7cqw, 22px);
-    color: #ffd700;
+    color: #86daff;
     font-family: 'Roboto Condensed', var(--font-inter, Inter), sans-serif;
     font-size: clamp(10px, 3cqw, 14px);
     font-weight: 700;
     letter-spacing: 0.12em;
     line-height: 1.2;
     text-shadow:
-        0 0 9px rgb(255 215 0 / 55%),
+        0 0 9px rgb(134 218 255 / 55%),
         0 2px 4px rgb(0 0 0 / 90%);
     text-transform: uppercase;
 }

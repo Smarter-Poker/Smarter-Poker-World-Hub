@@ -14,9 +14,9 @@ import React, { useState, useRef, useEffect } from 'react';
 const REACTIONS = [
     { type: 'like', emoji: '👍', label: 'Like', color: '#1877F2' },
     { type: 'love', emoji: '❤️', label: 'Love', color: '#F33E58' },
-    { type: 'haha', emoji: '😂', label: 'Haha', color: '#F7B928' },
-    { type: 'wow', emoji: '😮', label: 'Wow', color: '#F7B928' },
-    { type: 'sad', emoji: '😢', label: 'Sad', color: '#F7B928' },
+    { type: 'haha', emoji: '😂', label: 'Haha', color: '#0891b2' },
+    { type: 'wow', emoji: '😮', label: 'Wow', color: '#0891b2' },
+    { type: 'sad', emoji: '😢', label: 'Sad', color: '#0891b2' },
     { type: 'angry', emoji: '😡', label: 'Angry', color: '#E9710F' },
 ];
 

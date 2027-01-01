@@ -216,7 +216,7 @@ export function resolveNotificationRoute(n) {
 
     // Unpaid invoice reminders (fn_send_invoice_reminders) always store an
     // action_url; this is only the fallback for a row that lost it.
-    if (t === 'invoice_reminder') {
+    if (t === 'invoice_reminder' || t === 'invoice_payment_reported' || t === 'invoice_payment_corrected' || t === 'invoice_payment_not_received') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
         const conversationId = pick(d, 'conversation_id', 'conversationId');

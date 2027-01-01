@@ -67,13 +67,13 @@ test('a forged club URL cannot grant membership',async()=>{const {db}=fixture({m
 test('membership in a different club does not grant access',async()=>{const {db}=fixture();await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.second}),e=>e.status===403);});
 test('club messages exclude all accounting threads',async()=>{const {db}=fixture();const r=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club});assert.deepEqual(r.conversations.map(c=>c.id),[ids.chat]);});
 test('invoice tab includes recipient documents and discussions, not every issuer-to-agent thread',async()=>{const {db}=fixture({role:'owner'});const r=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club,folder:'invoices'});assert.deepEqual(r.conversations.map(c=>c.id),[ids.invoice]);assert.equal(r.conversations[0].isAccounting,true);});
-test('a read invoice keeps its tab attention only when the private reader reports explicit action',async()=>{
+test('reading an invoice clears the red count, and its own row still says it needs action',async()=>{
  const {db,tables,calls}=fixture();
  tables.unread_counts={[ids.invoice]:0};
  tables.accounting_conversations[0].requires_action=true;
  const r=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club,folder:'invoices'});
  assert.equal(r.unreadCounts.invoices,0);
- assert.equal(r.attentionCounts.invoices,1);
+ assert.equal(r.attentionCounts.invoices,0);
  assert.equal(r.conversations[0].requiresAction,true);
  assert.ok(calls.some(c=>c.rpc==='fn_messenger_private_invoice_attention'&&c.p_user_id===ids.user));
 });

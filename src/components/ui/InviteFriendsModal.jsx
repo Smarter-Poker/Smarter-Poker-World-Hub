@@ -175,7 +175,7 @@ export default function InviteFriendsModal({
         },
         {
             name: 'Snapchat',
-            color: '#FFFC00',
+            color: '#86daff',
             textColor: '#000',
             icon: (
                 <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">

@@ -7,7 +7,6 @@ export default function MapCoverageReadout({
   zoom = 0,
   ready = false,
   clustering = false,
-  gps = false,
   busy = false,
   error = '',
   areaSearchAvailable = false,
@@ -16,6 +15,7 @@ export default function MapCoverageReadout({
   onReset,
   onRecenter,
   onFitAll,
+  onChooseArea,
   overlay = true,
   verified = 0,
   approximate = 0,
@@ -47,8 +47,8 @@ export default function MapCoverageReadout({
       <div className="pnm-map-coverage__body">
       <PokerNearMeConsoleIcon name="globe" className="pnm-map-coverage__emblem" />
       <div className="pnm-map-coverage__copy">
-        <span>{ready ? (areaScoped ? 'Area Coverage' : 'Map Coverage') : 'Calibrating Map'}</span>
-        <div><strong>{safeVisible}</strong> In Frame <small>Of {safeTotal} Mapped · Z{zoomLabel}</small></div>
+        <span>{ready ? (areaScoped ? 'Area Coverage' : 'Map Coverage') : 'Loading Map'}</span>
+        <div><strong>{safeVisible}</strong> <small>Of {safeTotal} On This Map</small></div>
         {(safeVerified > 0 || safeApproximate > 0 || safeHeld > 0) && (
           <div className="pnm-map-coverage__integrity" aria-label="Map signal integrity">
             {safeVerified > 0 && <span>{safeVerified} Verified</span>}
@@ -57,11 +57,12 @@ export default function MapCoverageReadout({
           </div>
         )}
         <p role="status" aria-live="polite">
-          {error || (busy ? 'Scanning this map area' : clustering ? 'Nearby rooms grouped at this zoom' : gps ? 'Search area active' : 'Venue signals ready')}
+          {error || (busy ? 'Searching This Area' : clustering ? 'Zoom In To Separate Groups' : null)}
         </p>
       </div>
-      {(areaSearchAvailable || areaScoped || onRecenter || onFitAll) && (
+      {(areaSearchAvailable || areaScoped || onRecenter || onFitAll || onChooseArea) && (
         <div className="pnm-map-coverage__actions">
+          {onChooseArea && <button type="button" onClick={onChooseArea} style={{minHeight:44}}>Choose Your Area</button>}
           {onFitAll && <button type="button" onClick={onFitAll} style={{minHeight:44}}>Fit All Games</button>}
           {onRecenter && <button type="button" onClick={onRecenter} aria-label="Recenter On Search Area" style={{minHeight:44}}>Recenter</button>}
           {areaSearchAvailable && (

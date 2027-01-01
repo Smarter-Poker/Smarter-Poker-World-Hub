@@ -55,7 +55,7 @@ What specific training games should I play next to improve fastest?`;
         return (
             <div style={{
                 background: 'rgba(20, 10, 40, 0.98)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
+                border: '1px solid rgba(134, 218, 255, 0.3)',
                 borderRadius: '12px',
                 padding: '24px',
                 textAlign: 'center',
@@ -71,7 +71,7 @@ What specific training games should I play next to improve fastest?`;
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -86,7 +86,7 @@ What specific training games should I play next to improve fastest?`;
             }}>
                 <h4 style={{
                     margin: 0,
-                    color: '#FFD700',
+                    color: '#86daff',
                     fontSize: '14px',
                     fontWeight: 600
                 }}>
@@ -95,7 +95,7 @@ What specific training games should I play next to improve fastest?`;
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -109,12 +109,12 @@ What specific training games should I play next to improve fastest?`;
                         style={{
                             flex: 1,
                             padding: '6px',
-                            background: activeTab === tab ? 'rgba(255, 215, 0, 0.2)' : 'transparent',
+                            background: activeTab === tab ? 'rgba(134, 218, 255, 0.2)' : 'transparent',
                             border: activeTab === tab
-                                ? '1px solid rgba(255, 215, 0, 0.4)'
+                                ? '1px solid rgba(134, 218, 255, 0.4)'
                                 : '1px solid rgba(255, 255, 255, 0.1)',
                             borderRadius: '6px',
-                            color: activeTab === tab ? '#FFD700' : 'rgba(255, 255, 255, 0.5)',
+                            color: activeTab === tab ? '#86daff' : 'rgba(255, 255, 255, 0.5)',
                             fontSize: '10px',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -142,7 +142,7 @@ What specific training games should I play next to improve fastest?`;
                             borderRadius: '8px',
                             textAlign: 'center'
                         }}>
-                            <div style={{ fontSize: '20px', fontWeight: 700, color: '#FFD700' }}>
+                            <div style={{ fontSize: '20px', fontWeight: 700, color: '#86daff' }}>
                                 {stats.gamesPlayed}
                             </div>
                             <div style={{ fontSize: '9px', color: 'rgba(255, 255, 255, 0.5)' }}>
@@ -159,7 +159,7 @@ What specific training games should I play next to improve fastest?`;
                                 fontSize: '20px',
                                 fontWeight: 700,
                                 color: hasOverallAccuracy
-                                    ? (stats.totalAccuracy >= 70 ? '#4CAF50' : '#FF9800')
+                                    ? (stats.totalAccuracy >= 70 ? '#4CAF50' : '#86daff')
                                     : 'rgba(255, 255, 255, 0.55)'
                             }}>
                                 {hasOverallAccuracy ? `${stats.totalAccuracy}%` : '-'}
@@ -185,7 +185,7 @@ What specific training games should I play next to improve fastest?`;
 
                     {/* Category Progress */}
                     <div style={{ marginBottom: '12px' }}>
-                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)' }}>
+                        <p style={{ margin: '0 0 6px 0', fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)' }}>
                             Category Accuracy:
                         </p>
                         {stats.categoryProgress.map(cat => (
@@ -212,7 +212,7 @@ What specific training games should I play next to improve fastest?`;
                                         background: cat.accuracy >= 75
                                             ? 'linear-gradient(90deg, #4CAF50, #8BC34A)'
                                             : cat.accuracy >= 60
-                                                ? 'linear-gradient(90deg, #FF9800, #FFC107)'
+                                                ? 'linear-gradient(90deg, #86daff, #5fa8d3)'
                                                 : 'linear-gradient(90deg, #f44336, #FF5722)',
                                         borderRadius: '3px'
                                     }} />
@@ -247,7 +247,7 @@ What specific training games should I play next to improve fastest?`;
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     color: hasAccuracy
-                                        ? (session.accuracy >= 70 ? '#4CAF50' : '#FF9800')
+                                        ? (session.accuracy >= 70 ? '#4CAF50' : '#86daff')
                                         : 'rgba(255, 255, 255, 0.55)'
                                 }}>
                                     {hasAccuracy ? `${session.accuracy}%` : 'Not Available'}
@@ -309,7 +309,7 @@ What specific training games should I play next to improve fastest?`;
                     style={{
                         flex: 1,
                         padding: '10px',
-                        background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                        background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                         border: 'none',
                         borderRadius: '8px',
                         color: '#000',
@@ -325,10 +325,10 @@ What specific training games should I play next to improve fastest?`;
                     style={{
                         flex: 1,
                         padding: '10px',
-                        background: 'rgba(255, 215, 0, 0.2)',
-                        border: '1px solid rgba(255, 215, 0, 0.4)',
+                        background: 'rgba(134, 218, 255, 0.2)',
+                        border: '1px solid rgba(134, 218, 255, 0.4)',
                         borderRadius: '8px',
-                        color: '#FFD700',
+                        color: '#86daff',
                         fontSize: '11px',
                         fontWeight: 600,
                         cursor: 'pointer'

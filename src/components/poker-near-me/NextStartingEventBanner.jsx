@@ -110,9 +110,9 @@ export default function NextStartingEventBanner({ tournaments = [], timeZone = n
           font-size: 12px;
         }
         .pnm-next-event-pill-live {
-          background: rgba(16, 185, 129, 0.22);
-          border-color: rgba(16, 185, 129, 0.55);
-          color: #6ee7b7;
+          background: rgba(56, 189, 248, 0.22);
+          border-color: rgba(56, 189, 248, 0.55);
+          color: #7dd3fc;
         }
         .pnm-next-event-time {
           color: #f8fafc;

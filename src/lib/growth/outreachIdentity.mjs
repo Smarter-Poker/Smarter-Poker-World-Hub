@@ -81,6 +81,25 @@ export function outreachTokenFromRecipients(to, env = process.env) {
   return null;
 }
 
+// Nothing goes to a business in the owner's name until he has approved it (owner,
+// December 31, 2026). An approval names one recipient and the exact wording he
+// was shown, saved on the row as metadata.ownerApproval = { recipient, touches,
+// fingerprints, at, words }. Another address, another follow-up or one changed
+// word needs a new approval. Being queued is a draft, never permission.
+export function emailFingerprint({ subject = '', text = '' } = {}) {
+  const words = `${subject}\n${text}`.replace(/https?:\/\/\S+/g, '#').replace(/\s+/g, ' ').trim();
+  return createHash('sha256').update(words).digest('hex');
+}
+export function ownerApproved(row, touch, fingerprint = null) {
+  const given = row?.metadata?.ownerApproval;
+  const recipient = String(row?.prospect_email || '').trim().toLowerCase();
+  return Boolean(given?.at && given.words && recipient && given.recipient === recipient
+    && Array.isArray(given.touches) && given.touches.includes(touch)
+    && Array.isArray(given.fingerprints) && (fingerprint === null || given.fingerprints.includes(fingerprint)));
+}
+// Automatic answers to a business that writes back. The draft reaches the owner; he answers.
+export const AUTO_REPLIES_APPROVED = false;
+
 // The reply path is proved every day by one email from us to our own reply
 // address (replyProbe.mjs sends it). Its code belongs to no business.
 export const REPLY_PROBE = Object.freeze({

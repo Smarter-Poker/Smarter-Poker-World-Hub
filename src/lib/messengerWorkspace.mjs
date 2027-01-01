@@ -926,16 +926,18 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
     const selected = folder === 'notice-board' || (club && !club.pageId && folder === 'messages') ? []
         : selectWorkspaceConversations(conversations, accounting, userId, club, folder);
     const countUnread = list => list.reduce((sum, c) => sum + c.unreadCount, 0);
-    // Invoice attention preserves the real unread-message total. A separate
-    // indicator is added only after the conversation itself is fully read.
-    const countInvoiceAttention = list => list.reduce((sum, c) => sum + c.unreadCount + (c.requiresAction && c.unreadCount === 0 ? 1 : 0), 0);
+    // The red count is what has not been read, and reading clears it (owner,
+    // 2026-12-31). It used to add one for every read thread that still required
+    // action, so a count could stay lit after everything was read and paid. An
+    // open invoice is still marked on its own row (requiresAction) and listed
+    // under Outstanding Invoices.
     const unreadCounts = {
         messages: club && !club.pageId ? 0 : countUnread(selectWorkspaceConversations(conversations, accounting, userId, club, 'messages')),
         invoices: club ? countUnread(selectWorkspaceConversations(conversations, accounting, userId, club, 'invoices')) : 0,
     };
     const attentionCounts = {
         messages: unreadCounts.messages,
-        invoices: club ? countInvoiceAttention(selectWorkspaceConversations(conversations, accounting, userId, club, 'invoices')) : 0,
+        invoices: unreadCounts.invoices,
     };
     let conversation = resolvedId ? selected.find(c => c.id === resolvedId) : null;
     // The inbox RPC deliberately omits empty threads. A just-created, authorized

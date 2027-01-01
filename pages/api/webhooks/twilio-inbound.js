@@ -12,21 +12,24 @@ import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.m
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
-import { isSmsOptOutMessage } from '../../../src/lib/sms/smsSafety.mjs';
+import { isSmsOptOutMessage, isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import {
     ALLOWED_VERTICALS,
     assignAndBalanceMultiTableSeats,
+    generateSixCharLiveClockCode,
     generateTableCode,
     inferVerticalFromTableCode,
+    parseOfflineToOnlineSmsKeyword,
     toDbGrowthRoleType,
     toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { AUTO_REPLIES_APPROVED } from '../../../src/lib/growth/outreachIdentity.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
 const CARRIER_INFO_WORDS = new Set(['HELP', 'INFO']);
-const GROWTH_SEAT_CMD_RE = /^(JOIN|IN|OUT)\s+((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})\b/i;
+const GROWTH_SEAT_CMD_RE = /^(JOIN|IN|OUT)\s+((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16}|(?!(?:CANCEL|UNSTOP|OPTOUT|LEAGUE|PLEASE|THANKS)\b)[A-Z0-9]{6})\b/i;
 const BARE_OUT_CMD_RE = /^OUT$/i;
 const BARE_TABLE_CODE_CMD_RE = /^((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})$/i;
 const ANY_TABLE_CODE_TOKEN_RE = /\b(?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{3,16}\b/i;
@@ -233,42 +236,6 @@ export default async function handler(req, res) {
         const smsKey = `sms:${phone}`;
         try {
             const sb = createClient();
-            const { data: existingRows } = await sb
-                .from('newsletter_subscribers')
-                .select('id')
-                .ilike('email', exactEmailPattern(smsKey))
-                .limit(20);
-
-            const rows = Array.isArray(existingRows) ? existingRows : [];
-            if (rows.length > 0) {
-                const { data: updSub, error: updSubErr } = await sb
-                    .from('newsletter_subscribers')
-                    .update({
-                        is_active: !optingOut,
-                        unsubscribed_at: optingOut ? nowIso : null,
-                        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-                    })
-                    // in-list: bounded sms:<phone> subscriber rows
-                    .in('id', rows.map((r) => r.id).slice(0, 20))
-                    .select('id');
-                if (updSubErr) void updSub;
-            } else {
-                const insertPayload = {
-                    email: smsKey.toLowerCase(),
-                    is_active: !optingOut,
-                    unsubscribed_at: optingOut ? nowIso : null,
-                    source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-                };
-                if (!optingOut) {
-                    insertPayload.subscribed_at = nowIso;
-                }
-                const { data: insSub, error: insSubErr } = await sb
-                    .from('newsletter_subscribers')
-                    .insert(insertPayload)
-                    .select('id');
-                if (insSubErr) void insSub;
-            }
-
             const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
             const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
             // in-list: bounded to at most 3 phone representations for one handset
@@ -278,15 +245,49 @@ export default async function handler(req, res) {
                 .in('phone', candidates.slice(0, 3))
                 .limit(20);
 
-            const ownerPhones = [
-                sendablePhone(process.env.OWNER_ALERT_PHONE),
-                sendablePhone(process.env.OWNER_FORWARD_SMS_PHONE),
-                sendablePhone(process.env.ALERT_SMS_TO),
-                DEFAULT_OWNER_SMS_PHONE,
-            ].filter(Boolean);
-            const isOwnerHandset =
-                ownerPhones.includes(phone) ||
-                (Array.isArray(matchedProfiles) && matchedProfiles.some((p) => p?.id === OWNER_USER_ID));
+            const isOwnerHandset = isProtectedOwnerPhone({
+                phone,
+                matchedProfiles,
+                env: process.env,
+            });
+
+            if (!optingOut || !isOwnerHandset) {
+                const { data: existingRows } = await sb
+                    .from('newsletter_subscribers')
+                    .select('id')
+                    .ilike('email', exactEmailPattern(smsKey))
+                    .limit(20);
+
+                const rows = Array.isArray(existingRows) ? existingRows : [];
+                if (rows.length > 0) {
+                    const { data: updSub, error: updSubErr } = await sb
+                        .from('newsletter_subscribers')
+                        .update({
+                            is_active: !optingOut,
+                            unsubscribed_at: optingOut ? nowIso : null,
+                            source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+                        })
+                        // in-list: bounded sms:<phone> subscriber rows
+                        .in('id', rows.map((r) => r.id).slice(0, 20))
+                        .select('id');
+                    if (updSubErr) void updSub;
+                } else {
+                    const insertPayload = {
+                        email: smsKey.toLowerCase(),
+                        is_active: !optingOut,
+                        unsubscribed_at: optingOut ? nowIso : null,
+                        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+                    };
+                    if (!optingOut) {
+                        insertPayload.subscribed_at = nowIso;
+                    }
+                    const { data: insSub, error: insSubErr } = await sb
+                        .from('newsletter_subscribers')
+                        .insert(insertPayload)
+                        .select('id');
+                    if (insSubErr) void insSub;
+                }
+            }
 
             if (optingOut) {
                 if (!isOwnerHandset) {
@@ -656,6 +657,173 @@ export default async function handler(req, res) {
         }
 
         return sendTwimlResponse(res, twimlReplyMessage);
+    } else if (phone && parseOfflineToOnlineSmsKeyword(params.Body)) {
+        const smsKeywordMatch = parseOfflineToOnlineSmsKeyword(params.Body);
+        const { keyword: kwToken, partnerCode, vertical: kwLogicalVertical, provisionsClock } = smsKeywordMatch;
+        const kwDbVertical = toDbGrowthVertical(kwLogicalVertical);
+        const kwContactKey = `phone:${phone}`;
+        const roleByVertical = {
+            home_games: 'host',
+            charities: 'charity_organizer',
+            bar_leagues: 'bar_league_host',
+            poker_clubs: 'club_manager',
+        };
+        const kwRoleType = toDbGrowthRoleType(
+            roleByVertical[kwLogicalVertical] || 'host',
+            kwDbVertical
+        );
+
+        try {
+            const sb = createClient();
+            const { data: clrRows, error: clrErr } = await sb
+                .from('growth_suppressions')
+                .delete()
+                .eq('suppression_type', 'phone')
+                .eq('normalized_value', phone)
+                .select('id');
+            if (clrErr) void clrRows;
+
+            const { data: existingKwRows } = await Promise.resolve(
+                sb
+                    .from('growth_captured_leads')
+                    .select('id, table_code, tool_config')
+                    .eq('vertical', kwDbVertical)
+                    .eq('contact_key', kwContactKey)
+                    .limit(1)
+            ).catch(() => ({ data: [] }));
+            const existingKwLead = Array.isArray(existingKwRows) ? existingKwRows[0] || null : null;
+            const existingKwTc =
+                existingKwLead?.tool_config &&
+                typeof existingKwLead.tool_config === 'object' &&
+                !Array.isArray(existingKwLead.tool_config)
+                    ? existingKwLead.tool_config
+                    : {};
+
+            let provisionedClockCode = null;
+            let provisionedClockAt = nowIso;
+
+            if (provisionsClock) {
+                const prevCode =
+                    typeof existingKwTc.smsProvisionedClockCode === 'string' &&
+                    /^[A-Z0-9]{6}$/.test(existingKwTc.smsProvisionedClockCode)
+                        ? existingKwTc.smsProvisionedClockCode
+                        : null;
+                const prevAtMs = existingKwTc.smsProvisionedClockAt
+                    ? Date.parse(String(existingKwTc.smsProvisionedClockAt))
+                    : NaN;
+                const nowMs = Date.parse(nowIso);
+                const within15Minutes =
+                    Boolean(prevCode) &&
+                    Number.isFinite(prevAtMs) &&
+                    Number.isFinite(nowMs) &&
+                    nowMs - prevAtMs >= 0 &&
+                    nowMs - prevAtMs <= 15 * 60 * 1000;
+
+                if (within15Minutes) {
+                    provisionedClockCode = prevCode;
+                    provisionedClockAt = existingKwTc.smsProvisionedClockAt;
+                } else {
+                    for (let attempt = 0; attempt < 4; attempt += 1) {
+                        const candCode = generateSixCharLiveClockCode();
+                        const { data: colRows } = await Promise.resolve(
+                            sb
+                                .from('growth_live_clocks')
+                                .select('table_code')
+                                .eq('table_code', candCode)
+                                .limit(1)
+                        ).catch(() => ({ data: [] }));
+                        const collision = Array.isArray(colRows) ? colRows[0] || null : colRows;
+                        if (!collision?.table_code) {
+                            provisionedClockCode = candCode;
+                            break;
+                        }
+                    }
+                    if (!provisionedClockCode) {
+                        provisionedClockCode = generateSixCharLiveClockCode();
+                    }
+
+                    const titleByKeyword = {
+                        CLOCK: 'Live Smart TV Poker Blind Clock',
+                        HOME: 'Home Game Smart TV Poker Clock',
+                        CHARITY: 'Charity Poker Gala Smart TV Clock',
+                        BAR: 'Bar Poker League Smart TV Clock',
+                    };
+                    const { error: clockInsErr } = await sb
+                        .from('growth_live_clocks')
+                        .upsert(
+                            {
+                                table_code: provisionedClockCode,
+                                vertical: kwDbVertical,
+                                event_title: titleByKeyword[kwToken] || 'Live Smart TV Poker Clock',
+                                max_seats: 9,
+                                updated_at: nowIso,
+                            },
+                            { onConflict: 'table_code' }
+                        )
+                        .select('table_code');
+                    if (clockInsErr) {
+                        return res.status(500).json({ error: 'Could Not Provision Live Poker Clock.' });
+                    }
+                }
+            }
+
+            const nextKwTc = {
+                ...existingKwTc,
+                smsKeyword: kwToken,
+                partnerCode: partnerCode || null,
+                optedInViaSmsKeywordAt: nowIso,
+                ...(provisionedClockCode
+                    ? {
+                          smsProvisionedClockCode: provisionedClockCode,
+                          smsProvisionedClockAt: provisionedClockAt,
+                      }
+                    : {}),
+            };
+
+            const { tokenHash } = issueProgressiveCaptureToken(kwContactKey, kwDbVertical);
+            await sb
+                .from('growth_captured_leads')
+                .upsert(
+                    {
+                        capture_token_hash: tokenHash,
+                        table_code:
+                            provisionedClockCode ||
+                            existingKwLead?.table_code ||
+                            generateTableCode(kwLogicalVertical),
+                        vertical: kwDbVertical,
+                        role_type: kwRoleType,
+                        phone_e164: phone,
+                        contact_key: kwContactKey,
+                        sms_opt_in: true,
+                        utm_source: 'sms_keyword',
+                        utm_campaign: kwToken.toLowerCase(),
+                        ...(partnerCode && /^(?:CREATOR|DEALER)-/i.test(partnerCode)
+                            ? { dealer_referral_code: partnerCode }
+                            : {}),
+                        step_completed: 1,
+                        tool_config: nextKwTc,
+                        landing_path: provisionedClockCode
+                            ? `/tv/${provisionedClockCode}`
+                            : '/commander/demo',
+                        updated_at: nowIso,
+                    },
+                    { onConflict: 'vertical,contact_key' }
+                )
+                .select('id, table_code');
+
+            if (provisionsClock && provisionedClockCode) {
+                return sendTwimlResponse(
+                    res,
+                    `Smarter.Poker Live Clock Ready! Smart TV Clock: https://smarter.poker/tv/${provisionedClockCode} | Player Check-In: https://smarter.poker/table-scan/${provisionedClockCode} Reply STOP to opt out.`
+                );
+            }
+            return sendTwimlResponse(
+                res,
+                'Smarter.Poker Club Commander: Explore our 24/7 Club JAQK live sample floor: https://smarter.poker/commander/demo | Self-Serve Club Setup: https://smarter.poker/start/poker-club Reply STOP to opt out.'
+            );
+        } catch (kwErr) {
+            console.warn('[twilio-inbound] offline-to-online SMS keyword failed:', String(kwErr?.message || kwErr));
+        }
     } else if (phone && parseB2BOrganizerSmsKeyword(params.Body)) {
         const b2bIntent = parseB2BOrganizerSmsKeyword(params.Body);
         const isSyntheticTestPhone = /^\+1555000\d*$/.test(phone);
@@ -760,121 +928,42 @@ export default async function handler(req, res) {
         if (cleanReply) {
             try {
                 const sb = createClient();
-                const [{ hashPhoneForLeadMatch }, { sendSms }] = await Promise.all([
-                    import('../../../src/lib/meta/leadPhoneMatch.mjs'),
-                    import('../../../src/lib/dailyDigest/delivery.mjs'),
-                ]);
-                const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
-                const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
+                const { hashPhoneForLeadMatch } = await import('../../../src/lib/meta/leadPhoneMatch.mjs');
                 const phoneSha = hashPhoneForLeadMatch(phone);
                 const bucket15m = Math.floor(Date.now() / REPLY_DEDUPE_WINDOW_MS);
                 const rawSid = String(params.MessageSid || params.SmsSid || '').trim();
                 const dedupeKey = rawSid
                     ? `sms_inbound_reply:sid:${rawSid}`
                     : `sms_inbound_reply:${(phoneSha || phone).slice(0, 12)}:${bucket15m}`;
-                const phoneLast4 = phone.slice(-4);
 
-                // In-process dedupe for immediate Twilio webhook retries
+                // Lead/ad inbound SMS replies are intentionally NOT forwarded to the owner
+                // (no SMS forward, no Messenger DM, no bell notification). Only B2B organizer
+                // outreach threads (bar leagues / charities / poker rooms) are matched below;
+                // all player/lead/ad SMS replies silently return empty TwiML.
                 const nowMs = Date.now();
                 for (const [k, exp] of recentForwardedReplies.entries()) {
                     if (exp <= nowMs) recentForwardedReplies.delete(k);
                 }
-                const alreadyForwardedInMem = recentForwardedReplies.has(dedupeKey);
+                const alreadyHandledInMem = recentForwardedReplies.has(dedupeKey);
 
-                if (!alreadyForwardedInMem) {
+                if (!alreadyHandledInMem) {
                     recentForwardedReplies.set(dedupeKey, nowMs + REPLY_DEDUPE_WINDOW_MS);
 
-                    const [profRes, leadRes, growthLeadRes] = await Promise.all([
-                        sb
-                            .from('profiles')
-                            .select('id, username, display_name')
-                            // in-list: bounded to at most 3 phone representations for one handset
-                            .in('phone', candidates.slice(0, 3))
-                            .limit(5)
-                            .then((r) => r)
-                            .catch(() => ({ data: [] })),
-                        phoneSha
-                            ? sb
-                                .from('meta_lead_ads_intake')
-                                .select('leadgen_id, matched_user_id, offer_type')
-                                .eq('phone_sha256', phoneSha)
-                                .order('created_at', { ascending: false })
-                                .limit(1)
-                                .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
-                                .catch(() => ({ data: null }))
-                            : Promise.resolve({ data: null }),
-                        sb
-                            .from('growth_captured_leads')
-                            .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
-                            .eq('phone_e164', phone)
-                            .order('updated_at', { ascending: false })
-                            .limit(1)
-                            .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
-                            .catch(() => ({ data: null })),
-                    ]);
+                    const { data: growthLeadRows } = await sb
+                        .from('growth_captured_leads')
+                        .select('id, table_code, vertical, display_name, organization_name, tool_config, triage_status')
+                        .eq('phone_e164', phone)
+                        .order('updated_at', { ascending: false })
+                        .limit(1)
+                        .then((r) => r)
+                        .catch(() => ({ data: [] }));
+                    const growthLead = Array.isArray(growthLeadRows) ? growthLeadRows[0] || null : null;
 
-                    let prof = Array.isArray(profRes?.data) ? profRes.data[0] : null;
-                    const lead = leadRes?.data || null;
-                    const growthLead = growthLeadRes?.data || null;
-                    if (!prof && lead?.matched_user_id) {
-                        const { data: matchedRows } = await sb
-                            .from('profiles')
-                            .select('id, username, display_name')
-                            .eq('id', lead.matched_user_id)
-                            .limit(1)
-                            .then((r) => r)
-                            .catch(() => ({ data: [] }));
-                        const matchedProf = Array.isArray(matchedRows) ? matchedRows[0] : null;
-                        if (matchedProf?.id) prof = matchedProf;
-                    }
-
-                    // 1) Deliver directly into the owner's Smarter.Poker Messenger DM thread
-                    let dmAlreadyRecorded = false;
-                    if (prof?.id && prof.id !== OWNER_USER_ID) {
-                        try {
-                            const { data: convRes } = await sb.rpc('fn_get_or_create_conversation', {
-                                p_user_id: prof.id,
-                                p_other_user_id: OWNER_USER_ID,
-                                p_context_entity_id: null,
-                                p_context_entity_type: null,
-                            });
-                            const convId = convRes?.conversation_id || (typeof convRes === 'string' ? convRes : null);
-                            if (convId) {
-                                const { data: existingDm } = await sb
-                                    .from('social_messages')
-                                    .select('id')
-                                    .eq('conversation_id', convId)
-                                    .eq('media_metadata->>dedupe_key', dedupeKey)
-                                    .limit(1)
-                                    .then((r) => r)
-                                    .catch(() => ({ data: [] }));
-                                dmAlreadyRecorded = Array.isArray(existingDm) && existingDm.length > 0;
-                                if (!dmAlreadyRecorded) {
-                                    await sb.from('social_messages').insert({
-                                        conversation_id: convId,
-                                        sender_id: prof.id,
-                                        content: cleanReply,
-                                        media_metadata: {
-                                            source: 'twilio_inbound_sms_dm',
-                                            dedupe_key: dedupeKey,
-                                            from_phone_last4: phoneLast4,
-                                            ...(lead?.leadgen_id ? { leadgen_id: lead.leadgen_id } : {}),
-                                            ...(growthLead?.id ? { growth_lead_id: growthLead.id, table_code: growthLead.table_code || null } : {}),
-                                        },
-                                    });
-                                }
-                            }
-                        } catch (dmErr) {
-                            console.warn('[twilio-inbound] direct messenger delivery failed:', String(dmErr?.message || dmErr));
-                        }
-                    }
-
-                    // 2) Persist inbound SMS reply history + Multi-Turn AI Closer state onto matched growth_captured_leads / growth_auto_outreach_queue
+                    // Persist inbound SMS reply history + Multi-Turn AI Closer state onto matched B2B organizer outreach only
                     let b2bCloserSmsReply = '';
                     try {
                         const {
                             classifyAndDraftMultiTurnCloserReply,
-                            notifyOwnerOnInboundGrowthReply,
                         } = await import('../../../src/lib/growth/growthEventLifecycle.server.mjs');
                         const { data: qByPhoneRows } = await Promise.resolve(
                             sb
@@ -936,6 +1025,29 @@ export default async function handler(req, res) {
                                         .select('id')
                                 ).catch(() => null);
                             }
+                            if (growthLead?.id) {
+                                const prevTc =
+                                    growthLead.tool_config &&
+                                    typeof growthLead.tool_config === 'object' &&
+                                    !Array.isArray(growthLead.tool_config)
+                                        ? growthLead.tool_config
+                                        : {};
+                                await Promise.resolve(
+                                    sb
+                                        .from('growth_captured_leads')
+                                        .update({
+                                            tool_config: {
+                                                ...prevTc,
+                                                conversationHistory: closer.conversationHistory,
+                                                lastReplyIntent: closer.intent,
+                                                smartReplyDraft: closer.replyDraft,
+                                            },
+                                            updated_at: nowIso,
+                                        })
+                                        .eq('id', growthLead.id)
+                                        .select('id')
+                                ).catch(() => null);
+                            }
                             if (
                                 closer.smsReplyDraft &&
                                 closer.intent !== 'general_interest' &&
@@ -944,97 +1056,13 @@ export default async function handler(req, res) {
                             ) {
                                 b2bCloserSmsReply = closer.smsReplyDraft;
                             }
-                            if (
-                                closer.requiresImmediateOwnerAlert &&
-                                typeof notifyOwnerOnInboundGrowthReply === 'function'
-                            ) {
-                                await notifyOwnerOnInboundGrowthReply(
-                                    sb,
-                                    growthLead || null,
-                                    {
-                                        from: phone,
-                                        subject: `SMS ${closer.intent}`,
-                                        text: cleanReply,
-                                        snippet: cleanReply,
-                                        intent: closer.intent,
-                                        smartReplyDraft: closer.replyDraft,
-                                        organizationName:
-                                            matchedQ?.organization_name ||
-                                            growthLead?.organization_name ||
-                                            '',
-                                        receivedAt: nowIso,
-                                    },
-                                    {
-                                        queueRows: matchedQ ? [matchedQ] : [],
-                                        nowIso,
-                                        skipReferralEnqueue: true,
-                                    }
-                                ).catch(() => null);
-                            }
                         }
                     } catch {
                         /* non-fatal multi-turn SMS closer enrichment */
                     }
 
-                    if (growthLead?.id && !dmAlreadyRecorded) {
-                        try {
-                            const existingTc =
-                                growthLead.tool_config &&
-                                typeof growthLead.tool_config === 'object' &&
-                                !Array.isArray(growthLead.tool_config)
-                                    ? growthLead.tool_config
-                                    : {};
-                            const prevReplies = Array.isArray(existingTc.inboundSmsReplies)
-                                ? existingTc.inboundSmsReplies.filter((entry) => entry && typeof entry === 'object')
-                                : [];
-                            const replySid = rawSid || dedupeKey;
-                            if (!prevReplies.some((entry) => entry.sid === replySid)) {
-                                const nextToolConfig = {
-                                    ...existingTc,
-                                    inboundSmsReplies: [
-                                        ...prevReplies,
-                                        {
-                                            sid: replySid,
-                                            from: phone,
-                                            body: cleanReply,
-                                            receivedAt: new Date().toISOString(),
-                                        },
-                                    ].slice(-25),
-                                };
-                                const { data: updGrowthRows, error: updGrowthErr } = await sb
-                                    .from('growth_captured_leads')
-                                    .update({
-                                        tool_config: nextToolConfig,
-                                        updated_at: new Date().toISOString(),
-                                    })
-                                    .eq('id', growthLead.id)
-                                    .select('id')
-                                    .limit(1);
-                                if (updGrowthErr) void updGrowthRows;
-                            }
-                        } catch (persistErr) {
-                            console.warn('[twilio-inbound] growth reply persistence failed:', String(persistErr?.message || persistErr));
-                        }
-                    }
-
-                    // 3) Forward directly via SMS to the owner's phone (loop-guarded)
-                    const ownerPhone = sendablePhone(
-                        process.env.OWNER_FORWARD_SMS_PHONE || process.env.ALERT_SMS_TO || DEFAULT_OWNER_SMS_PHONE
-                    );
-                    if (!dmAlreadyRecorded && ownerPhone && ownerPhone !== phone && typeof sendSms === 'function') {
-                        const displayName = (prof?.display_name || '').trim();
-                        const uname = (prof?.username || '').trim();
-                        const growthLabel =
-                            growthLead?.organization_name ||
-                            growthLead?.display_name ||
-                            (growthLead?.table_code ? `Table ${growthLead.table_code}` : '');
-                        const senderLabel = displayName && uname && displayName.toLowerCase() !== uname.toLowerCase()
-                            ? `${displayName} (@${uname})`
-                            : (uname ? `@${uname}` : (displayName || growthLabel || `Player ${phone}`));
-                        const smsText = `SMS from ${senderLabel} (${phone}): ${cleanReply}`;
-                        await sendSms(smsText, { to: ownerPhone, sb, suppressionCheck: async () => false });
-                    }
-                    if (b2bCloserSmsReply) {
+                    // Draft is stored for owner review; outbound B2B SMS replies require explicit approval.
+                    if (b2bCloserSmsReply && AUTO_REPLIES_APPROVED === true) {
                         return sendTwimlResponse(res, b2bCloserSmsReply);
                     }
                 }

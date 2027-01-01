@@ -101,7 +101,7 @@ export default function ViralGrowthModule({ currentUser }) {
                         transition: 'all 0.3s ease'
                     }}
                 >{copied ? 'Copied!' : 'Share Invite Link'}</button>
-                <div style={{ fontSize: 12, marginTop: 8, color: '#FFD700' }}>
+                <div style={{ fontSize: 12, marginTop: 8, color: '#86daff' }}>
                     You Earn {bonus.referrer} Diamonds And Your Friend Earns {bonus.referee} Once They Verify Phone And Email And Join The KINGS CLUB.
                 </div>
             </div>
