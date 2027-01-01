@@ -97,6 +97,6 @@ test('a room page asks its owner once and its player once, after the games', () 
   const page = read('pages/hub/venues/[id].js');
   assert.equal(page.match(/<(?:VenueOwnerClaimCard|UnclaimedVenueB2BClaimCard)/g).length, 1);
   assert.equal(page.match(/<(?:SmarterAccountUnlockGate|SmarterConversionCta)/g).length, 1);
-  assert.ok(page.indexOf('<SmarterAccountUnlockGate') > page.indexOf('Daily Tournament Schedule</h2>'));
+  assert.ok(page.indexOf('<SmarterConversionCta') > page.indexOf('Daily Tournament Schedule</h2>'));
   assert.match(read('src/components/poker-near-me/VenueOwnerClaimCard.jsx'), /Is This Your Room\?/);
 });
