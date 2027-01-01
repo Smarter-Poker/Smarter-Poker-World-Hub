@@ -25,6 +25,7 @@ import { completeMarketingEmail, marketingFooter, optedOutOfEmail } from '../ema
 import { createPromoLimit } from '../promoCampaigns/promoLimit.mjs';
 import { hashClaimIpAddress } from '../email/emailVerifyCode.mjs';
 import { hashEmailForCrm, sendMetaActivationEvent } from '../meta/conversionsApi.mjs';
+import { isDecemberSignup } from '../decemberSignupChips.mjs';
 import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
 import {
   KINGS_CLUB_AD_OFFER_DAILY_CAP,
@@ -39,6 +40,15 @@ export const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 export const MIDWAY_PROMO_WALLET_WARN_THRESHOLD = 10000;
+
+/**
+ * Signed up with Facebook, inside the free chips offer, and never shared an email
+ * (Dan, 2026-12-31). Such an account had no reserved offer, so the verify page
+ * finished after the phone and never asked for the email the chips wait on.
+ */
+export function isFacebookSignupWithoutEmail(user) {
+  return user?.app_metadata?.provider === 'facebook' && !user.email_confirmed_at && isDecemberSignup(user.created_at);
+}
 
 export function chips25OfferLabel(offerSource = null) {
   return offerSource === 'facebook_welcome_default'
@@ -214,6 +224,7 @@ export async function resolveUserKingsClubAdOffer(
   let resolvedSource = null;
   let resolvedFbclid = null;
   let matchedMetaLead = false;
+  let facebookWithoutEmail = false;
   let offerSource = offerType ? 'explicit_param' : null;
   let resolvedEmail = cleanShort(email, 254);
 
@@ -222,6 +233,7 @@ export async function resolveUserKingsClubAdOffer(
       const { data: authRes } = await supabase.auth.admin.getUserById(userId);
       const u = authRes?.user;
       if (u) {
+        facebookWithoutEmail = isFacebookSignupWithoutEmail(u);
         if (!resolvedEmail && typeof u.email === 'string') resolvedEmail = u.email.trim();
         const appRef = u.app_metadata?.signup_referral;
         resolvedCampaign = cleanShort(resolvedCampaign || u.user_metadata?.acquisition_utm_campaign, 120) || null;
@@ -371,6 +383,7 @@ export async function resolveUserKingsClubAdOffer(
       matchedMetaLead
       || Boolean(adId)
       || Boolean(formId)
+      || facebookWithoutEmail
       || isFacebookAcquisitionSource({ utmSource: resolvedSource, fbclid: resolvedFbclid })
     )
   ) {

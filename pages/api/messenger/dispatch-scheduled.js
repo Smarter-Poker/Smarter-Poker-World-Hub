@@ -26,6 +26,9 @@
  * CLUB 20 minutes ago (Dan, 2026-12-31; src/lib/promoCampaigns/vipSignupNudge.mjs).
  * It rides here because this is the job that runs every minute. A failure there is
  * reported and never turns the scheduled messages red.
+ *
+ * First it tells a Facebook signup what to verify before the free 25 chips
+ * (src/lib/promoCampaigns/verifyForChips.mjs).
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -35,6 +38,7 @@ import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mj
 import { notify } from '../../../src/lib/notify';
 import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
 import { runVipSignupNudges, runVipSignupSweep } from '../../../src/lib/promoCampaigns/vipSignupNudge.mjs';
+import { runVerifyForChips } from '../../../src/lib/promoCampaigns/verifyForChips.mjs';
 import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
 
 export const config = { maxDuration: 60 };
@@ -58,10 +62,25 @@ function isCronCall(req) {
     return authorizedAlert(req, secret) || authorizedAlert(req, secret, 'x-cron-secret');
 }
 
+async function tellWhoMustVerify(sb, req) {
+    try {
+        const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
+        const told = await runVerifyForChips(sb, { push: gate.push, notify, deadline: Date.now() + 10_000 });
+        if (told.failed || gate.summary.errors.length) {
+            reportApiError(new Error(`verify for chips: ${told.failed} failed; ${gate.summary.errors.join('; ') || 'see the log'}`), req);
+        }
+        return told;
+    } catch (err) {
+        console.error('[verify-for-chips]', err?.message || err);
+        try { reportApiError(err, req); } catch (_e) { /* reporting must not stop the messages */ }
+        return { error: 'not run' };
+    }
+}
+
 async function offerVipToNewMembers(sb, req) {
     try {
         const gate = createPromoLimit(sb, { sendEmail: sendBulkEmail, sendSms, notify });
-        const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 38_000 };
+        const tools = { push: gate.push, sendEmail: gate.sendEmail, notify, resolveOffer: resolveVipIntroOffer, deadline: Date.now() + 32_000 };
         const joined = await runVipSignupNudges(sb, tools);
         const everyone = await runVipSignupSweep(sb, tools);
         const failed = joined.failed + (everyone?.failed || 0);
@@ -95,8 +114,9 @@ export default async function handler(req, res) {
             console.warn('[dispatch-scheduled] failed:', error.message);
             return res.status(500).json({ success: false, error: error.message });
         }
+        const verifyForChips = await tellWhoMustVerify(getSupabase(), req);
         const vipNudges = await offerVipToNewMembers(getSupabase(), req);
-        return res.status(200).json({ success: true, ...(data || {}), vipNudges });
+        return res.status(200).json({ success: true, ...(data || {}), verifyForChips, vipNudges });
     } catch (err) {
         try { reportApiError(err, req); } catch (_e) { console.warn('[dispatch-scheduled] error reporting failed'); }
         console.error('[dispatch-scheduled] error:', err.message);
