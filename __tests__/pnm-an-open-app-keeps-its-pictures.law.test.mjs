@@ -44,3 +44,10 @@ test('every earlier version of the navigation sheet and of each icon still answe
 test('the current pictures are served as themselves', () => {
   for (const [, , destination] of rules) if (!destination.includes(':')) assert.equal(answer(destination), destination);
 });
+
+test('a button is as round as the link beside it', () => {
+  // An old rule squared every button and not one link, so a row mixed both.
+  const old = fs.readFileSync(path.join(root, 'src/styles/worlds/poker-near-me-machined.css'), 'utf8');
+  const rule = /:is\(button, input, select, textarea, \[role='button'\]\)[^{]*\{([^}]*)\}/.exec(old)[1];
+  assert.match(rule, /border-radius: 12px !important/);
+});
