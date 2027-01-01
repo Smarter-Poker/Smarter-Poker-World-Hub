@@ -4015,6 +4015,30 @@
       "sha256": "67ffc817732ad279b04a9309d13b471cfc05dcd7b94fc233a2c575f0c9dc4b57",
       "installedVersion": "20270101160604",
       "installedName": "a_reversal_never_leaves_its_pack_counting"
+    },
+    {
+      "path": "supabase/migrations/20270101101648_players_say_whether_a_listing_is_right.sql",
+      "sha256": "db0b5ee2271ca3b9aabfb37c0a0fafef3abd3d007b23537257304feb678801d2",
+      "installedVersion": "20270101101648",
+      "installedName": "players_say_whether_a_listing_is_right"
+    },
+    {
+      "path": "supabase/migrations/20270101101649_a_held_review_waits_for_a_person_and_moves_no_score.sql",
+      "sha256": "0c147fd4641070838450ff22c6190e08e8fe7fe611d2b2618c14631e0aee49ce",
+      "installedVersion": "20270101101649",
+      "installedName": "a_held_review_waits_for_a_person_and_moves_no_score"
+    },
+    {
+      "path": "supabase/migrations/20270101101650_a_room_says_tournaments_only_while_some_are_listed.sql",
+      "sha256": "3c9871cab51a8b7967b562a7cdc6fcede2c8f76385e83203cf87c1b333543125",
+      "installedVersion": "20270101101650",
+      "installedName": "a_room_says_tournaments_only_while_some_are_listed"
+    },
+    {
+      "path": "supabase/migrations/20270101160619_a_plan_can_be_hidden_answered_or_unlisted.sql",
+      "sha256": "9f38a40ac03d48282f2e4cbe78f1da6842237748aa41506606ce882915f62bcd",
+      "installedVersion": "20270101160619",
+      "installedName": "a_plan_can_be_hidden_answered_or_unlisted"
     }
   ]
 }

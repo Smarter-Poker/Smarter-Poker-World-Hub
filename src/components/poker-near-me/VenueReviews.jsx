@@ -269,6 +269,7 @@ export default function VenueReviews({ venueId, venueName, userId, userName, aut
                 setNewText('');
                 setCategoryRatings({});
                 setShowWriteReview(false);
+                if (data.held) toast?.success?.('Thanks. Your Review Shows Once It Has Been Checked.');
                 fetchReviews();
                 // Emit cross-page event so lobby pages can invalidate cached review stats
                 try {

@@ -451,6 +451,20 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
+      // Poker Near Me opens with no signal (2027-01-01): a casino floor is where a phone has
+      // none. The network always answers when it can be reached, with no timeout, so a stored
+      // page is only ever seen offline, where there is no newer build to clash with. These
+      // pages hold nothing about the signed-in player.
+      {
+        urlPattern: ({ url, request, sameOrigin }) => sameOrigin && request.destination === 'document' &&
+          /^\/hub\/(?:poker-near-me|venues|daily-tournaments|events-calendar)(?:\/|$)/.test(url.pathname),
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: 'pnm-offline-pages-v1',
+          matchOptions: { ignoreSearch: true, ignoreVary: true },
+          expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 },
+        },
+      },
       // Dan-fix/mobile-white-screen: HTML → NetworkOnly. Cached HTML can
       // reference page-JS chunks that no longer exist after a deploy → blank page.
       {

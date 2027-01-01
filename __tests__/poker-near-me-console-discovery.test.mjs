@@ -1,3 +1,4 @@
+import { scheduleCountLine } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -29,6 +30,7 @@ function dailyHydrationFixture() {
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
+    '../../src/lib/poker-near-me/dailyTournamentData.mjs': { scheduleCountLine },
     '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
     '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
     '../../src/components/poker-near-me/TournamentTogether': { GoingButton: () => null, ShareTournamentButton: () => null },

@@ -199,7 +199,7 @@ describe('orderedMoreSections puts the requested discovery tool first', () => {
   });
 });
 
-describe('MoreTabPanel renders the leading tool first and keeps all 6 tools stacked', () => {
+describe('MoreTabPanel opens the own tool and keeps the others one tap away', () => {
   const baseProps = {
     activeMoreTab: 'overview',
     setActiveMoreTab: () => {},
@@ -225,34 +225,28 @@ describe('MoreTabPanel renders the leading tool first and keeps all 6 tools stac
 
   const sectionOrder = (html) => [...html.matchAll(/id="pnm-section-([a-z]+)"/g)].map((m) => m[1]);
 
-  it('renders roadtrip first and eager on /roadtrip, with overview and all 5 other tools lazy beneath it', () => {
-    const html = renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: 'roadtrip' }));
-    assert.deepEqual(sectionOrder(html), ['roadtrip', 'besttime', 'social', 'alerts', 'nearmenow', 'tripcost']);
-    assert.ok(html.indexOf('id="pnm-section-roadtrip"') < html.indexOf('class="more-tools-overview"'));
-    assert.ok(html.indexOf('class="more-tools-overview"') < html.indexOf('id="pnm-section-besttime"'));
-    const roadtripSlice = html.slice(html.indexOf('id="pnm-section-roadtrip"'), html.indexOf('class="more-tools-overview"'));
-    assert.match(roadtripSlice, /data-mounted="true"/);
-    assert.match(roadtripSlice, /data-stub-tool="RoadTripPlanner"/);
-    const trailingSlice = html.slice(html.indexOf('id="pnm-section-besttime"'));
-    assert.equal((trailingSlice.match(/data-mounted="false"/g) || []).length, 5);
-  });
+  // Since 2027-01-01 a tool page is its own tool, and every other tool keeps its card (heading
+  // and what it does). Six open tools made the Alerts page eight phone screens long.
+  const cards = (html) => [...html.matchAll(/more-tool-name">([^<]+)</g)].map((m) => m[1]);
 
-  it('renders alerts first and eager on /alerts, with overview and all 5 other tools lazy beneath it', () => {
-    const html = renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: 'alerts' }));
-    assert.deepEqual(sectionOrder(html), ['alerts', 'besttime', 'roadtrip', 'social', 'nearmenow', 'tripcost']);
-    assert.ok(html.indexOf('id="pnm-section-alerts"') < html.indexOf('class="more-tools-overview"'));
-    const alertsSlice = html.slice(html.indexOf('id="pnm-section-alerts"'), html.indexOf('class="more-tools-overview"'));
-    assert.match(alertsSlice, /data-mounted="true"/);
-    assert.match(alertsSlice, /data-stub-tool="TournamentAlerts"/);
-    const trailingSlice = html.slice(html.indexOf('id="pnm-section-besttime"'));
-    assert.equal((trailingSlice.match(/data-mounted="false"/g) || []).length, 5);
-  });
+  for (const [slug, stub, title] of [['roadtrip', 'RoadTripPlanner', 'Road Trip Planner'], ['alerts', 'TournamentAlerts', 'Game Alerts']]) {
+    it(`opens its own tool on /${slug} and offers the other five as cards under it`, () => {
+      const html = renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: slug }));
+      assert.deepEqual(sectionOrder(html), [slug]);
+      const own = html.slice(0, html.indexOf('class="more-tools-overview"'));
+      assert.match(own, /data-mounted="true"/);
+      assert.match(own, new RegExp(`data-stub-tool="${stub}"`));
+      assert.equal(cards(html).length, 5);
+      assert.ok(!cards(html).includes(title));
+    });
+  }
 
-  it('renders overview first and all 6 tools in canonical order on /more', () => {
-    const html = renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: 'more' }));
-    assert.deepEqual(sectionOrder(html), ['besttime', 'roadtrip', 'social', 'alerts', 'nearmenow', 'tripcost']);
-    assert.ok(html.indexOf('class="more-tools-overview"') < html.indexOf('id="pnm-section-besttime"'));
-    assert.equal((html.match(/data-mounted="false"/g) || []).length, 6);
+  it('offers all six tools on /more, and a chosen one opens in place under them', () => {
+    assert.equal(cards(renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: 'more' }))).length, 6);
+    const html = renderToStaticMarkup(React.createElement(MoreTabPanel, { ...baseProps, entrySlug: 'more', activeMoreTab: 'tripcost' }));
+    assert.deepEqual(sectionOrder(html), ['tripcost']);
+    assert.equal(cards(html).length, 5);
+    assert.ok(html.indexOf('class="more-tools-overview"') < html.indexOf('id="pnm-section-tripcost"'));
   });
 });
 

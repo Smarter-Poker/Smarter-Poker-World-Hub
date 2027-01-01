@@ -1,3 +1,4 @@
+import { plainTournamentName } from '../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import {
   renderDailyTournamentsMarkdown,
   renderEventsCalendarMarkdown,
@@ -104,7 +105,7 @@ async function renderDailyTournamentsStateOrCityMd(stateParam, cityParam) {
           venue: v.name,
           city: v.city,
           venueType: v.venueType,
-          name: t.tournament_name || `${t.game_type || 'NLH'} Daily`,
+          name: plainTournamentName(t.tournament_name) || `${t.game_type || 'NLH'} Daily`,
           day: t.day_of_week || 'Daily',
           time: t.start_time || 'TBD',
           buyIn: t.buy_in ? `$${Number(t.buy_in).toLocaleString('en-US')}` : 'See Room',

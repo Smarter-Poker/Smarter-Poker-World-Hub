@@ -4,6 +4,11 @@
  * falling back to keepalive fetch. Never sends emails, phone numbers, or user IDs.
  */
 
+/** An automated browser: our own tests open these pages all day and are not players. */
+export function isAutomatedBrowser() {
+  try { return navigator.webdriver === true; } catch { return false; }
+}
+
 /** A phone or a computer, by how the screen is used. Nothing else about the reader is sent. */
 export function pnmDevice() {
   try { return window.matchMedia('(pointer: coarse), (max-width: 768px)').matches ? 'phone' : 'computer'; } catch { return 'computer'; }
@@ -29,7 +34,7 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
 
 export function trackPnmAttribution(eventType, { surface = 'venue_detail', venueId = null, target = null } = {}) {
   if (typeof window === 'undefined') return false;
-  if (!ALLOWED_ATTRIBUTION_EVENTS.has(eventType)) return false;
+  if (!ALLOWED_ATTRIBUTION_EVENTS.has(eventType) || isAutomatedBrowser()) return false;
 
   const payload = {
     event_type: eventType,
