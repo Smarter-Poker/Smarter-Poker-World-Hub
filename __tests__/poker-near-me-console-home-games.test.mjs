@@ -1518,7 +1518,7 @@ test('unclaimed directory is available from both discovery surfaces with indepen
 });
 
 test('the public directory opens on the games a player can reach, nearest first, with the contact and logo', async () => {
-  const row = { ...importedRow, miles: 12, contact: { organizer: 'Free Poker Network', kind: 'bar_league', phone: null, email: 'info@league.example', url: 'https://league.example/', logo: '/images/home-games/logos/free-poker-network.webp' } };
+  const row = { ...importedRow, miles: 12, contact: { organizer: 'Free Poker Network', kind: 'bar_league', phone: null, email: 'info@league.example', url: 'https://league.example/', logo: 6 } };
   const { env, ui } = importedFixture(() => ({ status: 200, body: { success: true, listings: [row], hasMore: true, total: 459 } }));
   const view = await mountImported(ui.default, { near: { lat: 41.8781, lng: -87.6298 }, startOpen: true }, env);
   try {

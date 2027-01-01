@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 import SuggestHomeGame from './SuggestHomeGame';
-import PokerIdentityMark from '../poker-near-me/PokerIdentityMark';
+import { OrganizerMark } from '../poker-near-me/NearestRooms';
 import { coarsePoint } from '../../lib/home-games/savedSearchMatch.mjs';
 import { importFreshness } from '../../lib/home-games/importFreshness.mjs';
 import { LobbyPodAction, LobbyPodField, LobbyPodPanel, PNM_US_STATE_CODES } from '../poker-near-me/lobby/LobbyPodConsole';
@@ -112,7 +112,7 @@ function ListingCard({ row, detail = false }) {
   const freshness = importFreshness(row.last_seen_at);
   return <article className="grid min-w-0 gap-1 border-b border-slate-600 py-3 text-sm text-slate-200 [overflow-wrap:anywhere]">
     <div className="flex min-w-0 items-center gap-3">
-      <PokerIdentityMark src={row.contact?.logo} name={row.contact?.organizer} size={detail ? 80 : 56} />
+      <OrganizerMark cell={row.contact?.logo} size={detail ? 80 : 56} />
       <div className="min-w-0">
         <p className="font-bold text-sky-300">Unclaimed · {[row.city, row.state, row.country].filter(v => typeof v === 'string' && v).join(', ')}{Number.isInteger(row.miles) && ' · ' + row.miles + ' Mi'}</p>
         <h2 className="text-lg font-bold text-white">{row.name}</h2>

@@ -4,8 +4,8 @@ import { stateCode } from './adFacts.mjs';
 import { collectHomeGames } from './collector.mjs';
 import { checkedSource, DISALLOWED } from './collectorSource.mjs';
 import { listingTextProblem } from './listingText.mjs';
-import { organizerLogo } from './organizerLogos.mjs';
-import { milesToTown, statesWithin } from './townPoints.mjs';
+import { organizerLogo } from './foundGames.mjs';
+import { milesToTown, statesWithin } from './geoDirectoryServer.mjs';
 
 export const isId = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -284,13 +284,13 @@ export async function publicImports(db, filters, now = new Date()) {
       .slice(0, limit)
       .map((row) => {
         const contact = [row.pnm_game_contacts].flat()[0];
-        const logo = contact && organizerLogo(contact.organizer);
+        const logo = contact ? organizerLogo(contact.organizer) : null;
         // Players get the published phone. An organization with no phone is reached at the
         // address it publishes. A private host's page is all anybody is given.
         const email = contact && !contact.phone && contact.kind !== 'home_group' ? contact.email : null;
         return { ...Object.fromEntries(fields.split(',').map((k) => [k, row[k]])),
           ...(from && { miles: row.miles }),
-          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo && { logo }) } }) };
+          ...(contact && { contact: { organizer: contact.organizer, kind: contact.kind, phone: contact.phone, url: contact.contact_url, ...(email && { email }), ...(logo !== null && { logo }) } }) };
       }),
     hasMore: rows.length > limit,
     ...(total !== null && { total }),

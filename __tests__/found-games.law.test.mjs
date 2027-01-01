@@ -3,10 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { foundGame, addFoundGame, LEAGUE_OFFICES, publicGameFigures, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
+import { foundGame, addFoundGame, LEAGUE_OFFICES, ORGANIZER_LOGOS, organizerLogo, publicGameFigures, recheckFoundGames, stillAdvertised, usPhone } from '../src/lib/home-games/foundGames.mjs';
 import { publicFilters, publicImports, refreshSource, sourceFailure } from '../src/lib/home-games/importServer.mjs';
-import { organizerLogo } from '../src/lib/home-games/organizerLogos.mjs';
-import { milesToTown } from '../src/lib/home-games/townPoints.mjs';
+import { milesToTown } from '../src/lib/home-games/geoDirectoryServer.mjs';
 import { sourceHealth } from '../src/lib/home-games/discoveryCoverage.mjs';
 import { weekRows } from '../src/lib/dailyDigest/homeGames.mjs';
 import { queueGameInvitations } from '../src/lib/growth/claimInvitations.server.mjs';
@@ -206,9 +205,11 @@ test('every listed town can be placed, and a town is matched by its whole name',
 
 test('an organizer with a logo shows it, from a file on this site', () => {
   const organizers = new Set(JSON.parse(read('docs/home-games/public-games-2027-01-01.json')).map((row) => row.o));
-  const shown = [...organizers].map(organizerLogo).filter(Boolean);
-  assert.equal(new Set(shown).size, 25, 'every saved logo belongs to a listed organizer');
-  for (const file of shown) assert.ok(existsSync(new URL('../public' + file, import.meta.url)), file);
+  const shown = new Set([...organizers].map(organizerLogo).filter((cell) => cell !== null));
+  assert.equal(shown.size, ORGANIZER_LOGOS.length, 'every saved logo belongs to a listed organizer');
+  assert.equal(ORGANIZER_LOGOS.length, 25, 'the picture holds five rows of five: a new name needs a new cell');
+  assert.ok(existsSync(new URL('../public/images/home-games/organizer-logos.webp', import.meta.url)));
+  assert.equal(organizerLogo('Free Poker Network'), 6);
   assert.equal(organizerLogo('Rock N Roll (RnR) Poker League'), organizerLogo('Rock N Roll Poker League'));
   for (const name of ['American Legion Post 21', 'Wheeler-Young VFW Post 201', 'constructor', null]) assert.equal(organizerLogo(name), null);
 });
