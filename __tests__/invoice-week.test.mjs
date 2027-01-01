@@ -128,6 +128,7 @@ test('every database proof in __tests__/sql is run by a CI script', () => {
     // invoice-week-book.sql was written, passed by hand and was run by nothing (2026-12-31).
     const dir = new URL('./sql/', import.meta.url);
     const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql'));
+    assert.ok(files.length >= 15, 'the database proofs were not found');
     const runners = fs.readdirSync(new URL('../scripts/ci/', import.meta.url)).filter(f => /^test-.*\.(mjs|sh|py)$/.test(f)).map(f => read(`../scripts/ci/${f}`)).join('\n')
         + fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('-postgres.test.mjs')).map(f => read(`./${f}`)).join('\n');
     const reached = new Set(files.filter(f => runners.includes(`sql/${f}`)));
