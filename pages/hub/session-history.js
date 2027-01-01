@@ -191,7 +191,7 @@ function SessionHistoryPageBody() {
   const T = {
     bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
     text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#4ade80', red: '#ef4444', gold: '#FFD700',
+    green: '#4ade80', red: '#ef4444', gold: '#86daff',
     accent: '#4facfe',
   };
 

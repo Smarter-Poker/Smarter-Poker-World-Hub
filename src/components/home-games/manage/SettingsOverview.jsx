@@ -195,12 +195,12 @@ export default function SettingsOverview({group, events, members, ownerActions, 
     <div className={styles.top}><h2>Home Game Settings</h2><a href="/hub/home-games/host-guide" target="_blank" rel="noopener noreferrer">Host Guide</a></div>
     <div className={styles.tiles}>
       {tiles.map(([asset,label,count,tab])=><button type="button" key={tab} onClick={()=>setActiveTab(tab)}>
-        <img src={'/images/smarterdesign/icons-v2/'+asset+'.webp'} alt="" width="80" height="60"/>
+        <img src={'/images/smarterdesign/icons-v3/'+asset+'.webp'} alt="" width="80" height="60"/>
         <strong>{stale ? 'Refresh' : count}</strong><span>{label}</span>
       </button>)}
     </div>
     <div className={styles.feature}>
-      <img src="/images/smarterdesign/icons-v2/live-games.webp" alt="" width="88" height="76"/>
+      <img src="/images/smarterdesign/icons-v3/live-games.webp" alt="" width="88" height="76"/>
       <div><h3>{stale ? 'Schedule Needs Refresh' : next ? dateLabel(next,zone) : 'No Upcoming Game'}</h3>
         {!stale && <p>{next ? [next.game_type,next.stakes,Number.isInteger(next.waitlist_count) ? next.waitlist_count+' Waitlisted' : ''].filter(Boolean).join(' · ') : 'Only Confirmed Dates Belong On The Calendar.'}</p>}
         <button type="button" disabled={stale} onClick={()=>next ? setActiveTab('events') : schedule()}>
@@ -232,7 +232,7 @@ export default function SettingsOverview({group, events, members, ownerActions, 
         {views.map(label=><button type="button" aria-pressed={view===label} key={label} onClick={()=>setView(label)}>{label}</button>)}
       </div>
       <div className={styles.row} aria-live="polite">
-        <img src="/images/smarterdesign/icons-v2/home.webp" alt="" width="82" height="72"/>
+        <img src="/images/smarterdesign/icons-v3/home.webp" alt="" width="82" height="72"/>
         <div><strong>{showGroup ? group.name : 'No Confirmed Public Listing'}</strong>
         {showGroup && <p>{[group.city,group.state,group.default_game_type,group.stakes].filter(Boolean).join(' · ')}</p>}
         <p>{note}</p></div>

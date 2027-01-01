@@ -245,7 +245,7 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
                             />
                             <div style={s.helper}>
                                 {nameValid
-                                    ? <span style={{ color: '#4ade80' }}>✓ Looks Good</span>
+                                    ? <span style={{ color: '#86daff' }}>✓ Looks Good</span>
                                     : <span style={{ color: 'rgba(255,255,255,0.5)' }}>2-80 Characters, Real Name Preferred.</span>}
                             </div>
                             <div style={s.actionsRow}>
@@ -283,7 +283,7 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
                             </div>
                             <div style={s.helper}>
                                 {!username && <span style={{ color: 'rgba(255,255,255,0.5)' }}>3-20 Chars: Letters, Numbers, _ Or .</span>}
-                                {username && availability?.available === true && <span style={{ color: '#4ade80' }}>✓ @{username} Is Available</span>}
+                                {username && availability?.available === true && <span style={{ color: '#86daff' }}>✓ @{username} Is Available</span>}
                                 {username && availability?.available === false && (
                                     <span style={{ color: '#f87171' }}>{availability.message || `@${username} is taken`}</span>
                                 )}

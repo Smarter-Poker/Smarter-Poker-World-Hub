@@ -50,13 +50,13 @@ const TIER_COLORS = {
   low:   { bg: 'rgba(0,212,255,0.12)',    color: '#00D4FF',  border: 'rgba(0,212,255,0.3)' },
   mid:   { bg: 'rgba(59,130,246,0.15)',   color: '#60a5fa',  border: 'rgba(59,130,246,0.3)' },
   midhi: { bg: 'rgba(139,92,246,0.15)',   color: '#a78bfa',  border: 'rgba(139,92,246,0.3)' },
-  high:  { bg: 'rgba(234,179,8,0.18)',    color: '#fbbf24',  border: 'rgba(234,179,8,0.4)' },
+  high:  { bg: 'rgba(244,248,255,0.16)',  color: '#f4f8ff',  border: 'rgba(244,248,255,0.4)' },
   super: { bg: 'rgba(249,115,22,0.18)',   color: '#fb923c',  border: 'rgba(249,115,22,0.4)' },
   ultra: { bg: 'rgba(236,72,153,0.18)',   color: '#f472b6',  border: 'rgba(236,72,153,0.4)' },
 };
 
 const GAME_COLORS = {
-  NLH: '#00D4FF', PLO: '#a78bfa', O8: '#fb923c', HORSE: '#f59e0b',
+  NLH: '#00D4FF', PLO: '#a78bfa', O8: '#fb923c', HORSE: '#f4f8ff',
   STUD: '#94a3b8', RAZZ: '#f43f5e', MIXED: '#10b981', LHE: '#6b7280',
 };
 
@@ -99,7 +99,7 @@ function EventRow({ ev, idx }) {
   return (
     <div
       className={`ssm-row${isMain ? ' ssm-row-main' : ''}${isHR ? ' ssm-row-hr' : ''}${isSat ? ' ssm-row-sat' : ''}`}
-      style={isMain ? { background: 'rgba(234,179,8,0.07)', borderLeft: '3px solid #fbbf24' }
+      style={isMain ? { background: 'rgba(134,218,255,0.07)', borderLeft: '3px solid #86daff' }
            : isHR   ? { background: 'rgba(139,92,246,0.07)', borderLeft: '3px solid #a78bfa' }
            : {}}
     >
@@ -112,7 +112,7 @@ function EventRow({ ev, idx }) {
       {/* Event # */}
       <div className="ssm-col ssm-col-num">
         {isMain
-          ? <span style={{ color: '#fbbf24', fontSize: '16px' }}>★</span>
+          ? <span style={{ color: '#86daff', fontSize: '16px' }}>★</span>
           : <span className="ssm-evt-num">{num}</span>
         }
       </div>
@@ -432,7 +432,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
           padding: 8px 16px; text-align: center;
         }
         .ssm-gtd-label { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.7); }
-        .ssm-gtd-amount { font-size: 22px; font-weight: 900; color: #fbbf24; line-height: 1.1; }
+        .ssm-gtd-amount { font-size: 22px; font-weight: 900; color: #86daff; line-height: 1.1; }
         /* The close control is a painted pictogram in its own holder: no
            drawn ring, no hover state a phone can never reach. */
         .ssm-close-btn {
@@ -450,12 +450,12 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
         .ssm-main-event-banner {
           background: rgba(0,0,0,0.25); border-top: 1px solid rgba(255,255,255,0.1);
           padding: 8px 24px; display: flex; align-items: center; gap: 8px;
-          font-size: 13px; font-weight: 600; color: #fbbf24;
+          font-size: 13px; font-weight: 600; color: #86daff;
           text-align: center; justify-content: center;
         }
         .ssm-main-star { font-size: 14px; }
         .ssm-main-name { color: rgba(255,255,255,0.9); }
-        .ssm-main-name strong { color: #fbbf24; }
+        .ssm-main-name strong { color: #86daff; }
 
         /* ── Filter Bar ── */
         .ssm-filter-bar {
@@ -533,7 +533,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
           font-size: 9px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
           border-radius: 4px; padding: 1px 6px;
         }
-        .ssm-badge-main   { background: rgba(234,179,8,0.2);   color: #fbbf24; }
+        .ssm-badge-main   { background: rgba(134,218,255,0.2);   color: #86daff; }
         .ssm-badge-hr     { background: rgba(139,92,246,0.2);  color: #a78bfa; }
         .ssm-badge-sat    { background: rgba(16,185,129,0.2);  color: #34d399; }
         .ssm-badge-bounty { background: rgba(249,115,22,0.2);  color: #fb923c; }
@@ -555,7 +555,7 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
 
         /* ── Alternate row coloring ── */
         .ssm-rows > .ssm-row:nth-child(even) { background: rgba(255,255,255,0.012); }
-        .ssm-row-main:nth-child(even) { background: rgba(234,179,8,0.05) !important; }
+        .ssm-row-main:nth-child(even) { background: rgba(134,218,255,0.05) !important; }
 
         /* ── Empty state ── */
         .ssm-empty {

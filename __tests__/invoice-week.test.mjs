@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as week from '../src/lib/invoiceWeek.mjs';
 import { documentCsv, documentHtml } from '../src/lib/accountingDocument.mjs';
+<<<<<<< HEAD
 import { INVOICE_TONES, invoiceQuestionHref, isInvoiceReminderMeta, invoiceReminderHeading } from '../src/lib/invoiceDisplay.mjs';
 import { invoiceSkin } from '../src/lib/invoiceSkin.mjs';
+=======
+import { invoiceQuestionHref, isInvoiceReminderMeta, invoiceReminderHeading } from '../src/lib/invoiceDisplay.mjs';
+>>>>>>> origin/main
 import { STATEMENT_PAGE, statementForWire, validStatementRequest } from '../src/lib/statementDisplay.mjs';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -72,6 +76,7 @@ test('a big statement arrives a page at a time and no line is lost or repeated',
     assert.equal(validStatementRequest({ clubId: ID, agentId: ID, weekStart: '2026-12-21T08:00:00Z', linesFrom: -1 }), false);
 });
 
+<<<<<<< HEAD
 test('every invoice colour is readable on the metal card', () => {
     const light = hex => { const c = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
     const skin = invoiceSkin({});
@@ -80,6 +85,8 @@ test('every invoice colour is readable on the metal card', () => {
         assert.ok((light(hex) + 0.05) / (lightest + 0.05) >= 4.5, `${name} ${hex}`);
 });
 
+=======
+>>>>>>> origin/main
 test('every invoice and statement surface takes its look from one place', () => {
     for (const name of ['InvoicesFolder', 'AccountingInvoiceCard', 'AgentStatementCard', 'InvoiceReminderCard']) assert.match(read(`../src/components/messenger/${name}.js`), /= invoiceSkin\(theme\)/, name);
 });

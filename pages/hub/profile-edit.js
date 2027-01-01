@@ -1046,8 +1046,8 @@ export default function ProfilePage() {
                                 }}
                                 style={{
                                     flex: '0 0 auto', padding: '16px 24px',
-                                    background: 'rgba(255,215,0,0.08)', color: '#FFD700',
-                                    border: '2px solid rgba(255,215,0,0.4)', borderRadius: 8,
+                                    background: 'rgba(8,102,255,0.08)', color: '#0866ff',
+                                    border: '2px solid rgba(8,102,255,0.4)', borderRadius: 8,
                                     fontSize: 15, fontWeight: 600, cursor: 'pointer',
                                     transition: 'all 0.2s ease',
                                     animation: 'undoPulse 2s ease-in-out infinite',
@@ -1108,8 +1108,8 @@ export default function ProfilePage() {
                     to { opacity: 0; transform: translateX(60px); }
                 }
                 @keyframes undoPulse {
-                    0%, 100% { box-shadow: 0 0 0 0 rgba(255,215,0,0.3); }
-                    50% { box-shadow: 0 0 12px 4px rgba(255,215,0,0.15); }
+                    0%, 100% { box-shadow: 0 0 0 0 rgba(8,102,255,0.3); }
+                    50% { box-shadow: 0 0 12px 4px rgba(8,102,255,0.15); }
                 }
                 @keyframes avatarSpin {
                     to { transform: rotate(360deg); }

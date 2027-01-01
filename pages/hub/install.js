@@ -179,7 +179,7 @@ export default function InstallPage() {
                         ) : null}
 
                         {note && (
-                            <p className="text-[#FCD34D] text-sm max-w-md mx-auto mb-6">{note}</p>
+                            <p className="text-[#86daff] text-sm max-w-md mx-auto mb-6">{note}</p>
                         )}
                     </div>
                 </div>

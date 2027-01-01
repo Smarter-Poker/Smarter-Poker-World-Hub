@@ -821,9 +821,9 @@ export default function HomeGamesPage() {
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
                     <nav className="hgd-quick" aria-label="Home Game Shortcuts">
-                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/icons-v2/location.webp"/>Near Me</Link>
-                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/icons-v2/globe.webp"/>By State</Link>
-                        <Link href={userId ? '/hub/my-poker-nights' : HOME_GAME_CREATE + '?from=poker_near_me'}><img alt="" src={userId ? '/images/smarterdesign/icons-v2/calendar.webp' : '/images/smarterdesign/icons-v2/home.webp'}/>{userId ? 'My Nights' : 'Host A Game'}</Link>
+                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/icons-v3/location.webp"/>Near Me</Link>
+                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/icons-v3/globe.webp"/>By State</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : HOME_GAME_CREATE + '?from=poker_near_me'}><img alt="" src={userId ? '/images/smarterdesign/icons-v3/calendar.webp' : '/images/smarterdesign/icons-v3/home.webp'}/>{userId ? 'My Nights' : 'Host A Game'}</Link>
                     </nav>
                     <header className="pnm-map-directory-header">
                         <div>

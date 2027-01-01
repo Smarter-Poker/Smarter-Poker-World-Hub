@@ -21,6 +21,7 @@ const CONSOLE_NAV_ITEMS = [
   { href: '/admin/leads', label: 'Facebook Leads CRM' },
   { href: '/admin/push-health', label: 'Push Health' },
   { href: '/admin/notification-health', label: 'Notification Health' },
+  { href: '/admin/favorite-reminders', label: 'Favorite Reminders' },
   { href: '/admin/newsletter', label: 'Newsletter' },
   { href: '/admin/academy-analytics', label: 'Academy Analytics' },
   { href: '/admin/trivia-pool', label: 'Trivia Pool' },

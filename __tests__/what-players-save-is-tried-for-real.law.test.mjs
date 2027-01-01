@@ -55,6 +55,7 @@ function world(broken = []) {
   });
   const status = () => (rows.blocked_users?.length ? 403 : 200);
   return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async (url, options = {}) => {
+    if (String(url).includes('/api/poker/venue-photos')) return options.method === 'POST' ? { status: 201, json: async () => ({ success: true, id: 'photo' }) } : { status: 200, json: async () => ({ success: true, photos: [] }) };
     if (url.endsWith('/daily-login')) return { status: 409, json: async () => ({ error: 'club_membership_required' }) };
     const say = (body) => ({ status: 200, json: async () => body });
     if (url.includes('/daily-tournaments')) return say({ tournaments: [{ id: '11111111-1111-4111-8111-111111111111', start_time: '7:00PM', event_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10) }] });

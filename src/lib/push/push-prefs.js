@@ -71,7 +71,7 @@ export const PUSH_TYPES = [
     // Its own switch (2026-12-31): a player can keep the reminders for events
     // they are in and silence the ones for events they only starred, or the
     // reverse. Removing the star stops it for that event alone.
-    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite starts in 3 minutes' },
+    { key: 'tournament_favorite', group: 'Poker and Clubs', label: 'Favorite Tournament Reminders', desc: 'A tournament you starred as a favorite is about to start' },
     // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
     // 30-minute call, sent only to players who have not entered tonight. Its own
     // default-on toggle so muting invites never mutes the start reminders of an

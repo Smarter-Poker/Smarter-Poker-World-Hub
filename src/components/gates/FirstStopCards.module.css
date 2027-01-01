@@ -140,7 +140,7 @@
   margin: 0;
   display: grid;
   place-items: center;
-  color: #E3CB8B;
+  color: #86daff;
   font-family: var(--font-inter), 'Inter', sans-serif;
   font-size: 2.45cqw;
   font-weight: 500;
@@ -158,7 +158,7 @@
   padding: 20px 18px;
   display: grid;
   gap: 12px;
-  border: 1px solid #D4AF37;
+  border: 1px solid #86daff;
   border-radius: 14px;
   background: #081733;
   color: #EAF3FF;
@@ -166,12 +166,12 @@
   text-align: center;
 }
 .plain h1 { margin: 0; padding: 0 64px; font-size: 22px; line-height: 1.25; color: #FFF; }
-.plain h2 { margin: 6px 0 0; font-size: 17px; color: #F7E08B; }
+.plain h2 { margin: 6px 0 0; font-size: 17px; color: #86daff; }
 .plain p { margin: 0; font-size: 14px; color: #BFD6F2; }
 .plain button { min-height: 48px; border-radius: 10px; font-family: inherit; cursor: pointer; }
 .plain button:focus-visible { outline: 2px solid #00E5FF; outline-offset: 2px; }
 .plain .plainClose { position: absolute; top: 10px; right: 10px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #8FC7FF; font-size: 14px; }
-.plainClaim { border: 0; background: linear-gradient(180deg, #F7E08B, #D4AF37); color: #0B1E3D; font-size: 17px; font-weight: 800; }
+.plainClaim { border: 0; background: linear-gradient(180deg, #86daff, #5fa8d3); color: #0B1E3D; font-size: 17px; font-weight: 800; }
 .plainStop { display: grid; gap: 3px; padding: 12px; border: 1px solid #1456C8; background: #0B3B8C; color: #FFF; text-align: left; }
 .plainStop strong { font-size: 16px; }
 .plainStop span { font-size: 13px; color: #BFE6FF; }

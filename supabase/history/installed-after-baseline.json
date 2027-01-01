@@ -3945,6 +3945,18 @@
       "installedName": "a_venue_page_counts_its_views"
     },
     {
+      "path": "supabase/migrations/20270101010500_players_show_what_a_room_looks_like.sql",
+      "sha256": "b7957d79cf46f54474ef470c16993ae157df72dee3e97f3fe13678a6faeac7d6",
+      "installedVersion": "20270101010518",
+      "installedName": "players_show_what_a_room_looks_like"
+    },
+    {
+      "path": "supabase/migrations/20270101011000_room_photo_grants_are_stated_in_full.sql",
+      "sha256": "dc9c059af582d44baed96463887990fd821134e8442ab55e0d4f4c41c6ec8422",
+      "installedVersion": "20270101010910",
+      "installedName": "room_photo_grants_are_stated_in_full"
+    },
+    {
       "path": "supabase/migrations/20270101021500_invoice_week_book_and_reminder_switches_schema.sql",
       "sha256": "fdf75993caa7579b5adf7f0e981cca79ca5211d2cc1ff1af12981a05aaf4dfae",
       "installedVersion": "20270101012601",

@@ -43,6 +43,7 @@ export default function GameDiscovery() {
   const [usage, setUsage] = useState(null);
   const [candidate, setCandidate] = useState(null);
   const registry = useRef(null);
+  const hostSent = useRef(null);
   const [data, setData] = useState(null);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -82,6 +83,7 @@ export default function GameDiscovery() {
           setPreview({ ...result.preview, source: body.id });
           return;
         }
+        if (body.action === 'addHostSent') hostSent.current?.reset();
         if (body.action === 'add') {
           registry.current?.reset();
           setCandidate(null);
@@ -287,6 +289,24 @@ export default function GameDiscovery() {
             <input type="checkbox" required /> Collection And Republication Authorized For This Area
           </label>
           <button>Add Source</button>
+        </fieldset>
+      </form>
+      <form ref={hostSent} onSubmit={(e) => {
+        e.preventDefault();
+        run({ ...Object.fromEntries(new FormData(e.currentTarget)), country: 'US', action: 'addHostSent', authorized: true }, 0);
+      }}>
+        <fieldset disabled={busy}>
+          <legend>Add A Game A Host Sent Us</legend>
+          <p>Use This When A Host Answers An Email With The Details. It Waits Below For Review. Never Type A Street Address Or A Phone Number.</p>
+          {[['name', 'Name Of The Game', 80], ['city', 'City', 60], ['state', 'State', 30], ['game', 'What They Play', 40], ['stakes', 'Buy-In Or Free', 40], ['heard', 'Who Told Us, How And When', 300]].map(([k, label, max]) => (
+            <label key={k}>{label}<input name={k} required maxLength={max} minLength={k === 'heard' ? 10 : 2} /></label>
+          ))}
+          <label>Day<select name="day" required defaultValue=""><option value="" disabled>Choose A Day</option>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => <option key={d}>{d}</option>)}</select></label>
+          <label>Start Time<input name="time" type="time" required /></label>
+          <label>How Often<select name="rate"><option value="weekly">Every Week</option><option value="biweekly">Every Other Week</option><option value="monthly">Every Month</option></select></label>
+          <label>Time Zone<select name="timezone">{[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label><input type="checkbox" required /> The Host Asked Us To List This Game</label>
+          <button>Add For Review</button>
         </fieldset>
       </form>
       {data && (

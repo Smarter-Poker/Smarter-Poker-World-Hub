@@ -102,7 +102,7 @@ function MiniViewExpandModal({ miniState, maxSeats, blinds, variant, accentColor
           transform: 'scale(1)',
           borderRadius: 16,
           overflow: 'hidden',
-          boxShadow: '0 8px 40px rgba(0,0,0,0.8), 0 0 20px rgba(180,150,60,0.2)',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.8), 0 0 20px rgba(134,218,255,0.2)',
           border: '1px solid rgba(255,255,255,0.1)',
           animation: 'miniExpandScaleUp 0.3s ease-out',
         }}
@@ -141,10 +141,10 @@ const VC = {
   plo6: { label: 'PLO6', color: '#7C3AED', accent: '#7C3AED' },
   plo8: { label: 'Hi/Lo', color: '#F97316', accent: '#F97316' },
   flo: { label: 'FLO', color: '#14B8A6', accent: '#14B8A6' },
-  mixed: { label: 'MIX', color: '#EAB308', accent: '#EAB308' },
+  mixed: { label: 'MIX', color: '#bdd0e2', accent: '#bdd0e2' },
   ofc: { label: 'OFC', color: '#EC4899', accent: '#EC4899' },
-  pineapple: { label: 'PA', color: '#F1C40F', accent: '#F1C40F' },
-  spin: { label: 'SPIN', color: '#F1C40F', accent: '#F1C40F' },
+  pineapple: { label: 'PA', color: '#22d3ee', accent: '#22d3ee' },
+  spin: { label: 'SPIN', color: '#86daff', accent: '#86daff' },
 };
 const DV = { label: '?', color: '#888', accent: '#555' };
 
@@ -160,7 +160,7 @@ function generateCalendarUrl(tournament) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${name}&dates=${fmt(start)}/${fmt(end)}&details=${details}`;
 }
 
-const STATUS_DOT = { active: '#00E676', running: '#00E676', waiting: '#FFA726', full: '#EF5350', paused: '#78909C', completed: '#546E7A' };
+const STATUS_DOT = { active: '#00E676', running: '#00E676', waiting: '#86daff', full: '#EF5350', paused: '#78909C', completed: '#546E7A' };
 
 // ─────────────────────────────────────────────────────────────────────
 // FORMAT HELPERS
@@ -205,8 +205,8 @@ function getCountdown(dateStr) {
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   if (totalMin < 1) return { label: '< 1 min', color: '#FF5252', urgent: true };
-  if (totalMin < 60) return { label: totalMin + ' min', color: totalMin < 10 ? '#FF5252' : '#FFA726', urgent: totalMin < 10 };
-  if (h < 24) return { label: h + 'h ' + m + 'm', color: '#FFA726', urgent: false };
+  if (totalMin < 60) return { label: totalMin + ' min', color: totalMin < 10 ? '#FF5252' : '#86daff', urgent: totalMin < 10 };
+  if (h < 24) return { label: h + 'h ' + m + 'm', color: '#86daff', urgent: false };
   return { label: Math.floor(h / 24) + 'd ' + (h % 24) + 'h', color: '#78909C', urgent: false };
 }
 
@@ -262,7 +262,7 @@ function StickerBadge({ stickerKey, assetMap, gtdAmount }) {
             fontSize: 6,
             fontWeight: 800,
             fontFamily: '"Rajdhani", monospace',
-            color: '#FFD700',
+            color: '#86daff',
             textShadow: '0 0 3px #000, 0 0 2px #000',
             whiteSpace: 'nowrap',
             letterSpacing: -0.3,
@@ -528,7 +528,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
   // Countdown
   const countdown = useCountdown(isLive ? null : startDate);
   const lateRegCountdown = useCountdown(lateRegEndsAt);
-  const trophyGlow = isSpin ? '#F1C40F' : isMTT ? '#FFD700' : '#C0C0C0';
+  const trophyGlow = isSpin ? '#86daff' : isMTT ? '#5aa9ff' : '#C0C0C0';
 
   return (
     <button onClick={() => onPress?.(t)} style={S.card}>
@@ -631,7 +631,7 @@ function TournamentCard({ tournament: t, assetMap, onPress, onSpectate, onQuickR
           <div style={{
             ...S.prizeBarFill,
             width: `${fillPct}%`,
-            background: fillPct >= 100 ? 'linear-gradient(90deg, #31A24C, #00E676)' : 'linear-gradient(90deg, #FFD700, #FFA000)',
+            background: fillPct >= 100 ? 'linear-gradient(90deg, #31A24C, #00E676)' : 'linear-gradient(90deg, #86daff, #5fa8d3)',
           }} />
           <span style={S.prizeBarLabel}>
             {fmtChips(currentPool)}{fillPct < 100 ? ` / ${fmtChips(gtdTarget)} GTD` : ' GTD MET '}
@@ -904,10 +904,10 @@ const S = {
   // Waitlist Button
   waitlistBtn: {
     width: '100%', padding: '5px 0', textAlign: 'center',
-    background: 'linear-gradient(135deg, #FF9800, #F57C00)',
+    background: 'linear-gradient(135deg, #0866ff, #0b57d0)',
     border: 'none', borderRadius: 6, color: '#fff',
     fontSize: 9, fontWeight: 800, cursor: 'pointer',
-    letterSpacing: 0.3, boxShadow: '0 2px 8px rgba(255,152,0,0.3)',
+    letterSpacing: 0.3, boxShadow: '0 2px 8px rgba(134,218,255,0.3)',
     transition: 'transform 0.1s',
   },
   
@@ -935,7 +935,7 @@ function ensureRegPulse() {
   const style = document.createElement('style');
   style.textContent = `
     @keyframes regPulse {
-      0% { transform: scale(1.4); color: #FFD700; }
+      0% { transform: scale(1.4); color: #86daff; }
       100% { transform: scale(1); }
     }
   `;

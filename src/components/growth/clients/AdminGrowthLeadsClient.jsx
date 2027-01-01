@@ -865,9 +865,9 @@ export function normalizeDomEvidenceCard(row) {
     tierLabel = 'Tier C';
     tone = 'amber';
     badgeStyle = {
-      background: 'rgba(245, 158, 11, 0.18)',
-      border: '1px solid #f59e0b',
-      color: '#fcd34d',
+      background: 'rgba(134, 218, 255, 0.18)',
+      border: '1px solid #86daff',
+      color: '#86daff',
     };
   } else if (
     rawTierStr === 'B' ||
@@ -6531,9 +6531,9 @@ export default function AdminGrowthLeadsConsole() {
                                   padding: '3px 10px',
                                   fontSize: 12,
                                   fontWeight: 800,
-                                  background: 'rgba(245, 158, 11, 0.16)',
-                                  border: '1px solid #f59e0b',
-                                  color: '#fcd34d',
+                                  background: 'rgba(134, 218, 255, 0.16)',
+                                  border: '1px solid #86daff',
+                                  color: '#86daff',
                                 }}
                               >
                                 {domEvidenceInfo.directoryHygieneLabel}

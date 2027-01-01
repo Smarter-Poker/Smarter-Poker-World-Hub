@@ -181,7 +181,7 @@ What should be my next priority, and how can I stay on track?`);
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -195,7 +195,7 @@ What should be my next priority, and how can I stay on track?`);
                 marginBottom: '12px'
             }}>
                 <div>
-                    <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                    <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                         🎯 Goal Tracker
                     </h4>
                     {goals.length > 0 && (
@@ -207,7 +207,7 @@ What should be my next priority, and how can I stay on track?`);
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -272,7 +272,7 @@ What should be my next priority, and how can I stay on track?`);
                                     height: '100%',
                                     background: goal.completed
                                         ? '#4CAF50'
-                                        : 'linear-gradient(90deg, #FFD700, #FFA500)',
+                                        : 'linear-gradient(90deg, #86daff, #5fa8d3)',
                                     borderRadius: '3px',
                                     transition: 'width 0.3s ease'
                                 }} />
@@ -307,10 +307,10 @@ What should be my next priority, and how can I stay on track?`);
                                             onClick={() => updateProgress(goal.id, 1)}
                                             style={{
                                                 padding: '2px 8px',
-                                                background: 'rgba(255, 215, 0, 0.2)',
+                                                background: 'rgba(134, 218, 255, 0.2)',
                                                 border: 'none',
                                                 borderRadius: '3px',
-                                                color: '#FFD700',
+                                                color: '#86daff',
                                                 fontSize: '10px',
                                                 cursor: 'pointer'
                                             }}
@@ -333,7 +333,7 @@ What should be my next priority, and how can I stay on track?`);
                     borderRadius: '8px',
                     marginBottom: '12px'
                 }}>
-                    <div style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', marginBottom: '8px' }}>
+                    <div style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', marginBottom: '8px' }}>
                         Quick Templates:
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
@@ -343,8 +343,8 @@ What should be my next priority, and how can I stay on track?`);
                                 onClick={() => addGoal(t)}
                                 style={{
                                     padding: '4px 8px',
-                                    background: 'rgba(255, 215, 0, 0.1)',
-                                    border: '1px solid rgba(255, 215, 0, 0.2)',
+                                    background: 'rgba(134, 218, 255, 0.1)',
+                                    border: '1px solid rgba(134, 218, 255, 0.2)',
                                     borderRadius: '4px',
                                     color: 'rgba(255, 255, 255, 0.8)',
                                     fontSize: '9px',
@@ -367,7 +367,7 @@ What should be my next priority, and how can I stay on track?`);
                             flex: 1,
                             padding: '8px 12px',
                             background: 'rgba(0, 0, 0, 0.3)',
-                            border: '1px solid rgba(255, 215, 0, 0.2)',
+                            border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '6px',
                             color: '#fff',
                             fontSize: '11px'
@@ -377,10 +377,10 @@ What should be my next priority, and how can I stay on track?`);
                         onClick={() => setShowTemplates(true)}
                         style={{
                             padding: '8px 12px',
-                            background: 'rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(134, 218, 255, 0.2)',
                             border: 'none',
                             borderRadius: '6px',
-                            color: '#FFD700',
+                            color: '#86daff',
                             fontSize: '11px',
                             cursor: 'pointer'
                         }}
@@ -396,7 +396,7 @@ What should be my next priority, and how can I stay on track?`);
                 style={{
                     width: '100%',
                     padding: '10px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none',
                     borderRadius: '8px',
                     color: '#000',

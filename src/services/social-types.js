@@ -177,7 +177,7 @@ export const INTERACTION_TYPES = {
     like: { emoji: '👍', label: 'Like', color: '#00BFFF' },
     love: { emoji: '❤️', label: 'Love', color: '#FF1493' },
     fire: { emoji: '🔥', label: 'Fire', color: '#FF6B35' },
-    clap: { emoji: '👏', label: 'Clap', color: '#FFD700' },
+    clap: { emoji: '👏', label: 'Clap', color: '#2dd4bf' },
     mind_blown: { emoji: '🤯', label: 'Mind Blown', color: '#9400D3' }
 };
 

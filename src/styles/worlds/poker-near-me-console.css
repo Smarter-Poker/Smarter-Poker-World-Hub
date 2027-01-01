@@ -262,30 +262,30 @@ p.pnc-label {
   background-size: contain;
 }
 
-.pnc-icon--search { background-image: url('/images/smarterdesign/icons-v2/search.webp'); }
-.pnc-icon--location { background-image: url('/images/smarterdesign/icons-v2/location.webp'); }
-.pnc-icon--fullscreen { background-image: url('/images/smarterdesign/icons-v2/fullscreen.webp'); }
-.pnc-icon--back { background-image: url('/images/smarterdesign/icons-v2/back.webp'); }
-.pnc-icon--close { background-image: url('/images/smarterdesign/icons-v2/close.webp'); }
-.pnc-icon--saved { background-image: url('/images/smarterdesign/icons-v2/saved.webp'); }
-.pnc-icon--share { background-image: url('/images/smarterdesign/icons-v2/share.webp'); }
-.pnc-icon--phone { background-image: url('/images/smarterdesign/icons-v2/phone.webp'); }
-.pnc-icon--globe { background-image: url('/images/smarterdesign/icons-v2/globe.webp'); }
-.pnc-icon--directions { background-image: url('/images/smarterdesign/icons-v2/directions.webp'); }
-.pnc-icon--calendar { background-image: url('/images/smarterdesign/icons-v2/calendar.webp'); }
-.pnc-icon--home { background-image: url('/images/smarterdesign/icons-v2/home.webp'); }
-.pnc-icon--menu { background-image: url('/images/smarterdesign/icons-v2/menu.webp'); }
-.pnc-icon--edit { background-image: url('/images/smarterdesign/icons-v2/edit.webp'); }
-.pnc-icon--event-ticket { background-image: url('/images/smarterdesign/icons-v2/event-ticket.webp'); }
-.pnc-icon--live-games { background-image: url('/images/smarterdesign/icons-v2/live-games.webp'); }
-.pnc-icon--roadtrip { background-image: url('/images/smarterdesign/icons-v2/roadtrip.webp'); }
-.pnc-icon--trophy { background-image: url('/images/smarterdesign/icons-v2/trophy.webp'); }
-.pnc-icon--alert { background-image: url('/images/smarterdesign/icons-v2/alert.webp'); }
-.pnc-icon--filter { background-image: url('/images/smarterdesign/icons-v2/filter.webp'); }
-.pnc-icon--community { background-image: url('/images/smarterdesign/icons-v2/community.webp'); }
-.pnc-icon--info { background-image: url('/images/smarterdesign/icons-v2/info.webp'); }
-.pnc-icon--review { background-image: url('/images/smarterdesign/icons-v2/review.webp'); }
-.pnc-icon--more { background-image: url('/images/smarterdesign/icons-v2/more.webp'); }
+.pnc-icon--search { background-image: url('/images/smarterdesign/icons-v3/search.webp'); }
+.pnc-icon--location { background-image: url('/images/smarterdesign/icons-v3/location.webp'); }
+.pnc-icon--fullscreen { background-image: url('/images/smarterdesign/icons-v3/fullscreen.webp'); }
+.pnc-icon--back { background-image: url('/images/smarterdesign/icons-v3/back.webp'); }
+.pnc-icon--close { background-image: url('/images/smarterdesign/icons-v3/close.webp'); }
+.pnc-icon--saved { background-image: url('/images/smarterdesign/icons-v3/saved.webp'); }
+.pnc-icon--share { background-image: url('/images/smarterdesign/icons-v3/share.webp'); }
+.pnc-icon--phone { background-image: url('/images/smarterdesign/icons-v3/phone.webp'); }
+.pnc-icon--globe { background-image: url('/images/smarterdesign/icons-v3/globe.webp'); }
+.pnc-icon--directions { background-image: url('/images/smarterdesign/icons-v3/directions.webp'); }
+.pnc-icon--calendar { background-image: url('/images/smarterdesign/icons-v3/calendar.webp'); }
+.pnc-icon--home { background-image: url('/images/smarterdesign/icons-v3/home.webp'); }
+.pnc-icon--menu { background-image: url('/images/smarterdesign/icons-v3/menu.webp'); }
+.pnc-icon--edit { background-image: url('/images/smarterdesign/icons-v3/edit.webp'); }
+.pnc-icon--event-ticket { background-image: url('/images/smarterdesign/icons-v3/event-ticket.webp'); }
+.pnc-icon--live-games { background-image: url('/images/smarterdesign/icons-v3/live-games.webp'); }
+.pnc-icon--roadtrip { background-image: url('/images/smarterdesign/icons-v3/roadtrip.webp'); }
+.pnc-icon--trophy { background-image: url('/images/smarterdesign/icons-v3/trophy.webp'); }
+.pnc-icon--alert { background-image: url('/images/smarterdesign/icons-v3/alert.webp'); }
+.pnc-icon--filter { background-image: url('/images/smarterdesign/icons-v3/filter.webp'); }
+.pnc-icon--community { background-image: url('/images/smarterdesign/icons-v3/community.webp'); }
+.pnc-icon--info { background-image: url('/images/smarterdesign/icons-v3/info.webp'); }
+.pnc-icon--review { background-image: url('/images/smarterdesign/icons-v3/review.webp'); }
+.pnc-icon--more { background-image: url('/images/smarterdesign/icons-v3/more.webp'); }
 
 /* Compact result-panel chassis: three discrete, native-ratio raster slices. */
 .pnc-panel {

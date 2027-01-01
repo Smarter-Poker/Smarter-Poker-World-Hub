@@ -12,7 +12,7 @@ import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.m
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
-import { isSmsOptOutMessage } from '../../../src/lib/sms/smsSafety.mjs';
+import { isSmsOptOutMessage, isProtectedOwnerPhone } from '../../../src/lib/sms/smsSafety.mjs';
 import {
     ALLOWED_VERTICALS,
     assignAndBalanceMultiTableSeats,
@@ -233,42 +233,6 @@ export default async function handler(req, res) {
         const smsKey = `sms:${phone}`;
         try {
             const sb = createClient();
-            const { data: existingRows } = await sb
-                .from('newsletter_subscribers')
-                .select('id')
-                .ilike('email', exactEmailPattern(smsKey))
-                .limit(20);
-
-            const rows = Array.isArray(existingRows) ? existingRows : [];
-            if (rows.length > 0) {
-                const { data: updSub, error: updSubErr } = await sb
-                    .from('newsletter_subscribers')
-                    .update({
-                        is_active: !optingOut,
-                        unsubscribed_at: optingOut ? nowIso : null,
-                        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-                    })
-                    // in-list: bounded sms:<phone> subscriber rows
-                    .in('id', rows.map((r) => r.id).slice(0, 20))
-                    .select('id');
-                if (updSubErr) void updSub;
-            } else {
-                const insertPayload = {
-                    email: smsKey.toLowerCase(),
-                    is_active: !optingOut,
-                    unsubscribed_at: optingOut ? nowIso : null,
-                    source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
-                };
-                if (!optingOut) {
-                    insertPayload.subscribed_at = nowIso;
-                }
-                const { data: insSub, error: insSubErr } = await sb
-                    .from('newsletter_subscribers')
-                    .insert(insertPayload)
-                    .select('id');
-                if (insSubErr) void insSub;
-            }
-
             const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
             const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
             // in-list: bounded to at most 3 phone representations for one handset
@@ -278,15 +242,49 @@ export default async function handler(req, res) {
                 .in('phone', candidates.slice(0, 3))
                 .limit(20);
 
-            const ownerPhones = [
-                sendablePhone(process.env.OWNER_ALERT_PHONE),
-                sendablePhone(process.env.OWNER_FORWARD_SMS_PHONE),
-                sendablePhone(process.env.ALERT_SMS_TO),
-                DEFAULT_OWNER_SMS_PHONE,
-            ].filter(Boolean);
-            const isOwnerHandset =
-                ownerPhones.includes(phone) ||
-                (Array.isArray(matchedProfiles) && matchedProfiles.some((p) => p?.id === OWNER_USER_ID));
+            const isOwnerHandset = isProtectedOwnerPhone({
+                phone,
+                matchedProfiles,
+                env: process.env,
+            });
+
+            if (!optingOut || !isOwnerHandset) {
+                const { data: existingRows } = await sb
+                    .from('newsletter_subscribers')
+                    .select('id')
+                    .ilike('email', exactEmailPattern(smsKey))
+                    .limit(20);
+
+                const rows = Array.isArray(existingRows) ? existingRows : [];
+                if (rows.length > 0) {
+                    const { data: updSub, error: updSubErr } = await sb
+                        .from('newsletter_subscribers')
+                        .update({
+                            is_active: !optingOut,
+                            unsubscribed_at: optingOut ? nowIso : null,
+                            source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+                        })
+                        // in-list: bounded sms:<phone> subscriber rows
+                        .in('id', rows.map((r) => r.id).slice(0, 20))
+                        .select('id');
+                    if (updSubErr) void updSub;
+                } else {
+                    const insertPayload = {
+                        email: smsKey.toLowerCase(),
+                        is_active: !optingOut,
+                        unsubscribed_at: optingOut ? nowIso : null,
+                        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+                    };
+                    if (!optingOut) {
+                        insertPayload.subscribed_at = nowIso;
+                    }
+                    const { data: insSub, error: insSubErr } = await sb
+                        .from('newsletter_subscribers')
+                        .insert(insertPayload)
+                        .select('id');
+                    if (insSubErr) void insSub;
+                }
+            }
 
             if (optingOut) {
                 if (!isOwnerHandset) {

@@ -254,7 +254,7 @@ export const TRAINING_LANES = [
         id: 'spins',
         title: 'SPINS & SNGS',
         icon: '⌁',
-        color: '#FFD700',
+        color: '#86daff',
         games: () => getGamesByCategory('SPINS'),
     },
     {

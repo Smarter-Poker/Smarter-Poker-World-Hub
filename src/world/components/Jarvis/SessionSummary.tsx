@@ -80,7 +80,7 @@ Please analyze:
     return (
         <div style={{
             background: 'rgba(20, 10, 40, 0.98)',
-            border: '1px solid rgba(255, 215, 0, 0.3)',
+            border: '1px solid rgba(134, 218, 255, 0.3)',
             borderRadius: '12px',
             padding: '16px',
             maxWidth: '380px',
@@ -93,13 +93,13 @@ Please analyze:
                 alignItems: 'center',
                 marginBottom: '12px'
             }}>
-                <h4 style={{ margin: 0, color: '#FFD700', fontSize: '14px', fontWeight: 600 }}>
+                <h4 style={{ margin: 0, color: '#86daff', fontSize: '14px', fontWeight: 600 }}>
                     📊 Session Summary
                 </h4>
                 {onClose && (
                     <button onClick={onClose} style={{
                         background: 'none', border: 'none',
-                        color: 'rgba(255, 215, 0, 0.6)', fontSize: '18px', cursor: 'pointer'
+                        color: 'rgba(134, 218, 255, 0.6)', fontSize: '18px', cursor: 'pointer'
                     }}>×</button>
                 )}
             </div>
@@ -119,7 +119,7 @@ Please analyze:
                         onChange={e => setSession({ ...session, duration: +e.target.value })}
                         style={{
                             width: '100%', padding: '6px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '12px'
                         }}
                     />
@@ -132,7 +132,7 @@ Please analyze:
                         onChange={e => setSession({ ...session, handsPlayed: +e.target.value })}
                         style={{
                             width: '100%', padding: '6px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '12px'
                         }}
                     />
@@ -145,7 +145,7 @@ Please analyze:
                         onChange={e => setSession({ ...session, buyIn: +e.target.value })}
                         style={{
                             width: '100%', padding: '6px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '12px'
                         }}
                     />
@@ -158,7 +158,7 @@ Please analyze:
                         onChange={e => setSession({ ...session, cashOut: +e.target.value })}
                         style={{
                             width: '100%', padding: '6px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '12px'
                         }}
                     />
@@ -207,7 +207,7 @@ Please analyze:
 
             {/* Key Hands */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', marginBottom: '4px', display: 'block' }}>
+                <label style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', marginBottom: '4px', display: 'block' }}>
                     Key Hands ({session.keyHands.length}):
                 </label>
                 <div style={{ display: 'flex', gap: '6px' }}>
@@ -218,15 +218,15 @@ Please analyze:
                         placeholder="e.g., Lost Big Pot With AA vs Set..."
                         style={{
                             flex: 1, padding: '6px 10px',
-                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                            background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                             borderRadius: '4px', color: '#fff', fontSize: '10px'
                         }}
                     />
                     <button
                         onClick={addKeyHand}
                         style={{
-                            padding: '6px 12px', background: 'rgba(255, 215, 0, 0.2)',
-                            border: 'none', borderRadius: '4px', color: '#FFD700',
+                            padding: '6px 12px', background: 'rgba(134, 218, 255, 0.2)',
+                            border: 'none', borderRadius: '4px', color: '#86daff',
                             fontSize: '10px', cursor: 'pointer'
                         }}
                     >
@@ -249,7 +249,7 @@ Please analyze:
 
             {/* Notes */}
             <div style={{ marginBottom: '12px' }}>
-                <label style={{ fontSize: '10px', color: 'rgba(255, 215, 0, 0.7)', marginBottom: '4px', display: 'block' }}>
+                <label style={{ fontSize: '10px', color: 'rgba(134, 218, 255, 0.7)', marginBottom: '4px', display: 'block' }}>
                     Session Notes:
                 </label>
                 <textarea
@@ -258,7 +258,7 @@ Please analyze:
                     placeholder="How Did You Play? Any Tilts Or Victories?"
                     style={{
                         width: '100%', padding: '8px', height: '50px', resize: 'none',
-                        background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 215, 0, 0.2)',
+                        background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(134, 218, 255, 0.2)',
                         borderRadius: '4px', color: '#fff', fontSize: '10px'
                     }}
                 />
@@ -269,7 +269,7 @@ Please analyze:
                 onClick={generateSummary}
                 style={{
                     width: '100%', padding: '12px',
-                    background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                    background: 'linear-gradient(135deg, #86daff, #5fa8d3)',
                     border: 'none', borderRadius: '8px',
                     color: '#000', fontSize: '12px', fontWeight: 600, cursor: 'pointer'
                 }}

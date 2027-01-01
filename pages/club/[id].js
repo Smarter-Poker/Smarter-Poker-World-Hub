@@ -300,7 +300,7 @@ function ReviewCard({ review }) {
               {[...Array(5)].map((_, i) => (
                 <Star
                   key={i}
-                  className={`w-4 h-4 ${i < review.overall_rating ? 'text-[#F59E0B] fill-current' : 'text-[#E5E7EB]'}`}
+                  className={`w-4 h-4 ${i < review.overall_rating ? 'text-[#0866ff] fill-current' : 'text-[#E5E7EB]'}`}
                 />
               ))}
             </div>
@@ -1168,7 +1168,7 @@ export default function ClubPage() {
                   )}
                   <div className="flex items-center gap-4 text-sm">
                     <span className="flex items-center gap-1">
-                      <Star className="w-4 h-4 text-[#F59E0B] fill-current" />
+                      <Star className="w-4 h-4 text-[#0866ff] fill-current" />
                       <span className="font-medium">{averageRating}</span>
                       <span className="text-[#6B7280]">({reviews.length || venue.review_count || 0} Reviews)</span>
                     </span>
@@ -1372,7 +1372,7 @@ export default function ClubPage() {
                     <>
                       {venue.has_bad_beat_jackpot && (
                         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                          <Trophy className="w-4 h-4 text-[#F59E0B]" />
+                          <Trophy className="w-4 h-4 text-[#0866ff]" />
                           Bad Beat Jackpot
                         </div>
                       )}
@@ -1416,7 +1416,7 @@ export default function ClubPage() {
                 <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="font-semibold text-[#1F2937] flex items-center gap-2">
-                      <Trophy className="w-4 h-4 text-[#F59E0B]" />
+                      <Trophy className="w-4 h-4 text-[#0866ff]" />
                       Upcoming Events
                     </h3>
                     <button
@@ -1505,7 +1505,7 @@ export default function ClubPage() {
                             const sessionText = `Session at ${venue?.name || 'the club'}\nGame: ${gameInfo}\nResult: ${outcomeLabel}${duration ? `\nDuration: ${duration}` : ''}\n\n#PokerSession #LivePoker`;
                             setPostContent(sessionText);
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F59E0B] bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10 rounded-lg transition-colors border border-[#F59E0B]/20"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0866ff] bg-[#0866ff]/5 hover:bg-[#0866ff]/10 rounded-lg transition-colors border border-[#0866ff]/20"
                         >
                           <Trophy className="w-3.5 h-3.5" />
                           Share Session Results
@@ -1759,7 +1759,7 @@ export default function ClubPage() {
                           {[...Array(5)].map((_, i) => (
                             <Star
                               key={i}
-                              className={`w-4 h-4 ${i < Math.round(parseFloat(averageRating)) ? 'text-[#F59E0B] fill-current' : 'text-[#E5E7EB]'}`}
+                              className={`w-4 h-4 ${i < Math.round(parseFloat(averageRating)) ? 'text-[#0866ff] fill-current' : 'text-[#E5E7EB]'}`}
                             />
                           ))}
                         </div>
@@ -1820,7 +1820,7 @@ export default function ClubPage() {
                           >
                             <Star
                               className={`w-8 h-8 ${star <= reviewRating
-                                ? 'text-[#F59E0B] fill-current'
+                                ? 'text-[#0866ff] fill-current'
                                 : 'text-[#D1D5DB]'
                                 }`}
                             />
