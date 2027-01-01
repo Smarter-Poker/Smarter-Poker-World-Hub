@@ -53,3 +53,18 @@ export function attributionRowFromMetadata(meta = {}) {
     );
     return hasSignal ? row : null;
 }
+
+export const NEW_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The stored account, when it is under 30 days old; null for an older one. A session token
+ * carries no creation date, and reading it from there took every new player for an old one:
+ * nothing was recorded from 2026-12-28 to 2027-01-01. Throws when the account cannot be read,
+ * so the device asks again instead of being told it is done.
+ */
+export async function recentAccount(supabase, userId, now = Date.now()) {
+    const { data, error } = await supabase.auth.admin.getUserById(userId);
+    const created = Date.parse(data?.user?.created_at || '');
+    if (error || !Number.isFinite(created)) throw new Error(error?.message || 'account has no creation date');
+    return now - created <= NEW_ACCOUNT_MS ? data.user : null;
+}
