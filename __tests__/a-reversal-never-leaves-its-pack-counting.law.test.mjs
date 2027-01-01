@@ -7,6 +7,7 @@
  * reward Diamonds the next reward read as purchased. Real PostgreSQL, over production's function.
  */
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import { HOLD_MIGRATION, HOLD_SCHEMA_MIGRATION, ONCE_MIGRATION, POSTGRES_READY, readMigration, startOfferwallPostgres } from './helpers/offerwall-ledger-postgres.mjs';
 
@@ -96,6 +97,10 @@ test('a reversal and the packs on PostgreSQL', { timeout: 180000, skip: !POSTGRE
 
   sql(readMigration(MIGRATION));
   assert.throws(() => sql(readMigration(MIGRATION)), /changed since it was read/);
+  // Whatever a later migration makes of the settlement is played too, so none can take the line out.
+  for (const file of readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((name) => name.endsWith('.sql')).sort()) {
+    if (file > MIGRATION && /FUNCTION public\.fn_offerwall_settle\(|'public\.fn_offerwall_settle\(/.test(readMigration(file))) sql(readMigration(file));
+  }
 
   await t.test('a pack gives up what the wallet no longer holds, and the next reward is a reward', () => {
     assert.equal(world(200).diamonds, -500);
