@@ -32,3 +32,7 @@ test('a link the viewer cannot show is left to the browser, in a page of its own
 test('a tap on the map credit is a tap on the map', () => {
   assert.doesNotMatch(read('src/lib/poker-near-me/mapRuntime.js').match(/attribution: .+/)[0], /href/);
 });
+
+test('nothing shows through the strip beside the home indicator under a full screen page', () => {
+  assert.match(read('src/components/ui/FullScreenPageOverlay.js'), /\.fsp-iframe-wrap \{[^}]*background: #000;[^}]*safe-area-inset-bottom/);
+});
