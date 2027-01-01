@@ -2349,7 +2349,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                 )}
                             </div>
                             </div>
-                            <div style={{ paddingBottom: 8, flex: 1, minWidth: 0 }}>
+                            {/* The row starts 65px up, over the cover, for the picture alone. Lined up with its
+                                bottom edge, a name with an address line under it reached up behind the cover. */}
+                            <div style={{ alignSelf: 'flex-start', paddingTop: 71, paddingBottom: 8, flex: 1, minWidth: 0 }}>
                                 <h1 style={{ fontSize: 26, fontWeight: 800, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: 6, lineHeight: 1.2 }}>
                                     {page.name}
                                     {page.is_verified && (
