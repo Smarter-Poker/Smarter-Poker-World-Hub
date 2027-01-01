@@ -52,7 +52,7 @@ function AlertsLine() {
     return (
         <div className={scene.links} data-testid="chips-alerts">
             {state === 'install'
-                ? <a href={PUSH_MENU_DESTINATIONS.install}>Get Seat And Tournament Alerts On Your iPhone</a>
+                ? <a href={PUSH_MENU_DESTINATIONS.install}>Get Seat And Tournament Alerts On This Phone</a>
                 : <button type="button" disabled={state === 'busy'} onClick={turnOn}>
                     {state === 'busy' ? 'Turning On...' : state === 'failed' ? 'That Did Not Work. Try Again' : 'Turn On Seat And Tournament Alerts'}
                 </button>}
