@@ -134,6 +134,10 @@
       "kind": "twin-event",
       "via": "src/lib/store/vipPromoAwards.mjs (resolvePaidVipWebhookAlerts, resolvePaidStripeCheckoutAlerts) and SQL helpers (smarter_private.vip_resolve_paid_invoice_alert, smarter_private.resolve_paid_stripe_checkout_alert) post :resolved twins when paid VIP invoices and paid Stripe checkouts settle"
     },
+    "worldhub.poker-near-me": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/pokerNearMeWatch.mjs (run each quarter hour by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the live site again answers with its usual number of rooms, table counts and upcoming tournaments"
+    },
     "worldhub.text-channel": {
       "kind": "twin-event",
       "via": "src/lib/ops/textChannel.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the Twilio account status returns active"
