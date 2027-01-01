@@ -3997,6 +3997,18 @@
       "sha256": "8a60f8ab7de3a3cd910c46731d40267a6952429224a313b8a12053b2911c04fa",
       "installedVersion": "20270101050349",
       "installedName": "friends_see_who_is_going_to_a_tournament"
+    },
+    {
+      "path": "supabase/migrations/20270101103000_public_games_found_by_a_person.sql",
+      "sha256": "c5f8063e1fabe83cacaf846d1054eeff9424f64e336571ca0b172e3a4cd55b20",
+      "installedVersion": "20270101101625",
+      "installedName": "public_games_found_by_a_person"
+    },
+    {
+      "path": "supabase/migrations/20270101101858_own_phone_and_number_is_never_flagged_in_the_hub.sql",
+      "sha256": "ccb139970f6b14ba40b15d29d93aa157749ec89fca103c3cd08a67a893d6af1d",
+      "installedVersion": "20270101101858",
+      "installedName": "own_phone_and_number_is_never_flagged_in_the_hub"
     }
   ]
 }

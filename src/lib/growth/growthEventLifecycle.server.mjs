@@ -90,6 +90,7 @@ import {
   generateTableCode,
   harvestPublicCreatorYoutubeLeads,
   harvestPublicNewsOrganizerLeads,
+  runsAGame,
   inferOrganizerHarvestVertical,
   isAgilePlanningPokerNoise,
   isAutonomousScraperCapturedRow,
@@ -1959,6 +1960,7 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       seenKey.add(dedupKey);
 
       const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      if (vertical === 'home_games' && !runsAGame(rawText)) continue;
       const reviewPublishedAt = rev.date || null;
       const { whaleScore, leadTier } = scoreSocialLead({
         vertical,
@@ -2050,6 +2052,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
     if (seenKey.has(dedupKey)) continue;
     seenKey.add(dedupKey);
 
+    // Most questions there are about rules and odds. Only a host's own is a lead.
+    if (!runsAGame(rawText)) continue;
     const vertical = inferHarvestVertical(rawText, 'home_games');
     const sePublishedAt = Number.isFinite(Number(item.creation_date))
       ? new Date(Number(item.creation_date) * 1000)

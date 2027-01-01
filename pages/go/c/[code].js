@@ -9,7 +9,8 @@
  * open at that moment and takes the player's chips, or else the lobby. The
  * visit is remembered once a channel (?via=), to show whether notices work. The
  * number is read now, not when the notice was sent, and is never shown to a
- * link-preview crawler.
+ * link-preview crawler. The $1 VIP and waiting chips emails use the same link and
+ * go to their own page (src/lib/promoCampaigns/noticeVisits.mjs).
  */
 import Head from 'next/head';
 import { useEffect } from 'react';
@@ -26,12 +27,17 @@ export async function getServerSideProps({ params, query, req, res }) {
     const code = String(params?.code || '').toLowerCase();
     if (!/^[0-9a-f]{12}$/.test(code) || isLinkPreviewBot(req.headers['user-agent'])) return go(HOME);
     let notice = null;
+    let page = null;
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
-        ({ data: notice } = await createClient().rpc('fn_low_chips_visit', {
-            p_code: code, p_via: ['email', 'push'].includes(query?.via) ? query.via : null,
-        }));
-    } catch { /* an unreadable notice still opens Club Arena */ }
+        const { noticePage } = await import('../../../src/lib/promoCampaigns/noticeVisits.mjs');
+        const sb = createClient();
+        const via = ['email', 'push'].includes(query?.via) ? query.via : null;
+        // The offers that are not about one club's chips have a page of their own.
+        page = await noticePage(sb, code, via);
+        ({ data: notice } = await sb.rpc('fn_low_chips_visit', { p_code: code, p_via: via }));
+    } catch { /* an unreadable notice still opens its page, or Club Arena */ }
+    if (page) return go(page);
     if (!notice?.club_id) return go(HOME);
     const bonusPercent = Number(notice.bonus_percent) || 0;
     if (notice.stage === 'first_play' && notice.table_id) return go(`/hub/club-arena/table/${notice.table_id}`);

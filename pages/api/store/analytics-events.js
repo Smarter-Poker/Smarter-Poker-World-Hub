@@ -15,6 +15,7 @@ const EVENTS = new Set([
   'store_checkout_complete',
   'store_checkout_failed',
   'store_checkout_pending',
+  'store_checkout_server_refused',
   'store_checkout_session_created',
   'store_checkout_started',
   'store_checkout_verification_failed',
@@ -37,7 +38,7 @@ const EVENTS = new Set([
 const ROUTES = new Set(['diamonds', 'vip', 'merch', 'rewards', 'club-shop', 'fulfillment', 'unknown']);
 const PROPERTY_KEYS = new Set([
   'type', 'product', 'source', 'items', 'visible', 'matched', 'method', 'status', 'reason',
-  'from', 'to',
+  'from', 'to', 'stage', 'http_status',
   // Which surface and offer a VIP signup came from (2026-12-17).
   'entry', 'state', 'variant', 'native',
 ]);

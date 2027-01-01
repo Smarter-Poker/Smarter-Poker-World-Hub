@@ -204,12 +204,12 @@ export default function LocationEnableModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
               width: 42, height: 42, borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(34,197,94,0.2), rgba(34,197,94,0.08))',
-              border: '1px solid rgba(34,197,94,0.35)',
+              background: 'linear-gradient(135deg, rgba(56,189,248,0.2), rgba(56,189,248,0.08))',
+              border: '1px solid rgba(56,189,248,0.35)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               animation: 'locGpsPulse 2s ease-in-out infinite',
             }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m-10-10h4m12 0h4"/>
               </svg>
             </div>
@@ -238,13 +238,13 @@ export default function LocationEnableModal({
             className="location-enable-modal__primary"
             style={{
               width: '100%', padding: '12px 0', borderRadius: 12,
-              border: '1px solid rgba(34,197,94,0.45)',
+              border: '1px solid rgba(56,189,248,0.45)',
               background: retrying
-                ? 'linear-gradient(135deg, #1a5c28, #144a22)'
-                : 'linear-gradient(135deg, #238636, #196c2e)',
+                ? 'linear-gradient(135deg, #1a415c, #14344a)'
+                : 'linear-gradient(135deg, #235d86, #19496c)',
               color: '#ffffff', fontSize: 14, fontWeight: 800,
               cursor: retrying ? 'wait' : 'pointer', fontFamily: 'inherit',
-              boxShadow: '0 4px 16px rgba(34,197,94,0.25), inset 0 1px 0 rgba(255,255,255,0.1)',
+              boxShadow: '0 4px 16px rgba(56,189,248,0.25), inset 0 1px 0 rgba(255,255,255,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               transition: 'all 0.2s',
               marginBottom: 14,
@@ -368,8 +368,8 @@ export default function LocationEnableModal({
           to { opacity: 1; }
         }
         @keyframes locGpsPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
-          50% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+          0%, 100% { box-shadow: 0 0 0 0 rgba(56,189,248,0.4); }
+          50% { box-shadow: 0 0 0 6px rgba(56,189,248,0); }
         }
       `}</style>
     </div>

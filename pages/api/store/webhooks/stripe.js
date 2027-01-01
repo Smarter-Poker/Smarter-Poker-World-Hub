@@ -29,6 +29,10 @@ import {
     deliverVipLifecycleNotice,
 } from '../../../../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
+import {
+    isAbandonedVipIntroCheckoutSession,
+    sendVipAbandonedCheckoutRecoveryNudge,
+} from '../../../../src/lib/promoCampaigns/vipAbandonedCheckoutNudge.mjs';
 import { compensatedIntro, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { describeUnpaidCheckout, failedPurchasePatch } from '../../../../src/lib/store/purchaseFailure.mjs';
@@ -452,8 +456,8 @@ export default async function handler(req, res) {
                   break;
 
               // Read-only for membership: it never admits, projects or
-              // cancels anything. Inert until `invoice.upcoming` is enabled
-              // on the Stripe endpoint.
+              // cancels anything. The hourly renewal watch sends the same
+              // reminder if this event never comes.
               case 'invoice.upcoming':
                   await handleInvoiceUpcoming(event.data.object);
                   break;
@@ -1110,6 +1114,20 @@ async function handleCheckoutExpired(session, eventType = 'checkout.session.expi
                         );
                     }
                 }
+            }
+        }
+
+        if (isAbandonedVipIntroCheckoutSession(session)) {
+            try {
+                await sendVipAbandonedCheckoutRecoveryNudge(getSupabase(), {
+                    userId: metadata.user_id,
+                    sessionId: session?.id || null,
+                });
+            } catch (recoveryErr) {
+                console.warn(
+                    '[stripe-webhook] abandoned $1 VIP recovery nudge failed (non-blocking):',
+                    recoveryErr?.message || recoveryErr
+                );
             }
         }
     }
@@ -2429,7 +2447,7 @@ async function handleInvoiceUpcoming(eventInvoice) {
     if (!subscription || subscription.id !== subscriptionId) {
         throw new Error('Stripe did not return the exact upcoming-invoice subscription');
     }
-    await sendVipLifecycleNotice(
+    return sendVipLifecycleNotice(
         { projected: true, userId: ledgerRow.user_id },
         () => buildVipFirstRenewalReminderNotice({
             subscription,
@@ -3619,6 +3637,22 @@ export async function confirmVerifiedVipCheckoutSession({
         chipsStatus: awardRes.data?.chips_status || null,
     };
 }
+
+/**
+ * The hourly renewal watch (src/lib/store/vipRenewalWatch.mjs) replays an event
+ * that never arrived through the handlers the event itself would have run.
+ */
+export const vipRenewalReplay = Object.freeze({
+    async remindUpcoming(subscriptionId) {
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        const preview = await stripe.invoices.createPreview({
+            customer: stripeObjectId(subscription.customer), subscription: subscriptionId,
+        });
+        return handleInvoiceUpcoming({ ...preview, subscription: subscriptionId });
+    },
+    settlePaid: (invoice) => handleInvoicePaymentSucceeded(invoice),
+    settleFailed: (invoice) => handleInvoicePaymentFailed(invoice),
+});
 
 // Disable default body parser - we need raw body for signature verification
 export const config = {
