@@ -32,6 +32,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
+import { SCHEMA_ROUTES } from '../../lib/seo/summarySchema';
 import { HOME_GAME_BENEFITS, HOME_GAME_HOST, HOME_GAME_PRICE } from '../../lib/home-games/signupIntent.mjs';
 import SmarterConversionCta from './SmarterConversionCta';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
@@ -1741,7 +1742,14 @@ function resolveSafeHubRedirectPath(pageKey, pathProp) {
   const key = String(pageKey || '').trim();
   if (!key || key === 'hub') return '/hub';
   if (key.startsWith('/') && !key.startsWith('//')) return key.split(/[?#]/)[0] || '/hub';
+  // The route a key's own schema names. /hub/trivia-endless was made from the key and is a 404: a
+  // player who signed up from Endless Trivia landed there.
+  if (SCHEMA_ROUTES[key]?.path) return SCHEMA_ROUTES[key].path;
   if (key === 'authors-index') return '/authors';
+  if (key === 'facts-ledger') return '/facts';
+  if (key === 'poker-series-guides') return '/poker-series/guides';
+  const section = /^(tools|learn|research|poker-rooms)(?:-(.+))?$/.exec(key);
+  if (section) return '/' + section.slice(1).filter(Boolean).join('/');
   if (key === 'compare-decision-matrix') return '/compare/decision-matrix';
   if (key === 'news-sources') return '/hub/news/sources';
   if (key.startsWith('commander-')) return ['/hub', 'commander', key.slice('commander-'.length)].join('/');
@@ -1766,6 +1774,8 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
   const Heading = as === 'h1' ? 'h1' : 'h2';
   const headingId = `hub-summary-${page}`;
   const isDiscovery = String(page).startsWith('pnm-') || ['poker-near-me', 'poker-tours', 'poker-series', 'home-games'].includes(page);
+  // "Save About Cash Game Trivia Rooms & Get Tonight's Guarantee Alerts" was on every page that lists no room.
+  const isPractice = /^(?:trivia|training|learn)(?:-|$)/.test(String(page));
   const schema = summarySchema(page, entry);
 
   return (
@@ -1811,8 +1821,8 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       ) : (
         <>
           <SmarterScheduleAlertBar
-            variant="daily"
-            label={entry.heading || 'Smarter.Poker Hub'}
+            variant={isDiscovery ? 'daily' : isPractice ? 'learn' : 'compare'}
+            label={isDiscovery ? 'Nearby' : String(entry.heading || '').replace(/^About /, '')}
             redirectPath={safeRedirectPath}
           />
           <SmarterConversionCta
