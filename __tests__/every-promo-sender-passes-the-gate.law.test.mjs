@@ -28,7 +28,7 @@ const SENDERS = {
     transport: ['src/lib/dailyDigest/delivery.mjs', 'src/lib/email/transactionalEmail.mjs', 'pages/api/webhooks/twilio-status.js'],
     // Promotions. Each is handed its transports by a file in `opensTheGate`.
     promo: ['src/lib/welcomeBack/run.mjs', 'src/lib/tournamentRelaunch/notice.mjs', 'src/lib/playerAnnouncements/notice.mjs', 'src/lib/seo/organicWelcomeDripRunner.mjs',
-        'src/lib/acquisition/kingsClubInviteOffers.mjs', 'src/lib/acquisition/step2Recovery.mjs', 'src/lib/referrals/verificationEmail.mjs', 'src/lib/promoCampaigns/lifecycleEngine.mjs', 'src/lib/promoCampaigns/vipSignupNudge.mjs'],
+        'src/lib/acquisition/kingsClubInviteOffers.mjs', 'src/lib/acquisition/step2Recovery.mjs', 'src/lib/referrals/verificationEmail.mjs', 'src/lib/promoCampaigns/lifecycleEngine.mjs', 'src/lib/promoCampaigns/vipSignupNudge.mjs', 'src/lib/promoCampaigns/chipsWaitingEmail.mjs'],
     opensTheGate: ['pages/api/messenger/dispatch-scheduled.js', 'pages/api/cron/signup-welcome-back.js', 'pages/api/news/lifecycle.js', 'pages/api/admin/host-ticket-action.js', 'src/lib/acquisition/kingsClubAdOfferPayout.mjs'],
     // Same rules, its own claim under the same lock.
     ownClaim: ['src/lib/promoCampaigns/lowChipsNotice.mjs', 'src/lib/promoCampaigns/dispatch.mjs', 'src/lib/offerwall/comebackNudges.mjs'],

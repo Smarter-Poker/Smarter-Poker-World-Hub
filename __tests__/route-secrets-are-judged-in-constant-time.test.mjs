@@ -43,6 +43,7 @@ function harness(env) {
     delivery: { sendBulkEmail() {}, sendSms() {} },
     notify: { notify() {} },
     promoLimit: { createPromoLimit: () => ({ push() {}, sendEmail() {}, summary: { errors: [] } }) },
+    chipsWaitingEmail: { runChipsWaitingEmail: async () => null },
     verifyForChips: { runVerifyForChips: async () => ({ told: 0, failed: 0 }) },
     vipSignupNudge: { runVipSignupNudges: async () => ({ failed: 0 }), runVipSignupFollowupNudges: async () => ({ failed: 0 }), runVipSignupSweep: async () => null },
     vipIntroEligibility: { resolveVipIntroOffer() {} },
