@@ -208,12 +208,12 @@ export function ConversationItem({
                                         background: officialPreview.tone === 'critical'
                                             ? 'rgba(239,68,68,0.16)'
                                             : officialPreview.tone === 'warning'
-                                                ? 'rgba(245,158,11,0.16)'
+                                                ? 'rgba(0, 132, 255, 0.16)'
                                                 : 'rgba(59,130,246,0.16)',
                                         color: officialPreview.tone === 'critical'
                                             ? '#ef4444'
                                             : officialPreview.tone === 'warning'
-                                                ? '#f59e0b'
+                                                ? '#0084FF'
                                                 : C.blue,
                                     }}>{officialPreview.badge}</span>
                                 )}

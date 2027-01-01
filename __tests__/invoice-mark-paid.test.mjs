@@ -100,7 +100,7 @@ test('status labels are Title Case and Nothing Owed wins over unpaid', () => {
     for (const label of labels) for (const word of label.split(' ')) assert.match(word, /^[A-Z]/, label);
     assert.equal(display.invoiceStatusDisplay(row({ nothing_owed: true, owed: 0 })).label, 'Nothing Owed');
     assert.equal(display.invoiceStatusDisplay(row({ status: 'paid' })).tone, 'paid');
-    assert.equal(display.invoiceStatusDisplay(row({ status: 'overdue' })).tone, 'warning');
+    assert.equal(display.invoiceStatusDisplay(row({ status: 'overdue' })).tone, 'danger');
 });
 
 test('headline, confirm and awaiting lines say who owes whom in plain words', () => {

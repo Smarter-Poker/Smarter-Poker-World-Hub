@@ -16,7 +16,6 @@ export function getTheme(dark) {
         blueHover: '#0073E6',
         green: '#31A24C',
         purple: '#8A2BE2',
-        gold: '#FFD700',
         red: '#E41E3F',
         border: dark ? '#3E4042' : '#E4E6EB',
         hoverBg: dark ? '#3A3B3C' : '#E4E6EB',
@@ -24,7 +23,6 @@ export function getTheme(dark) {
         otherBubble: dark ? '#3A3B3C' : '#E4E6EB',
         pokerGreen: '#35654d',
         pokerFelt: '#1a472a',
-        chipGold: '#FFD700',
         cardRed: '#E41E3F',
         muted: dark ? '#8A8D91' : '#90949C',
     };

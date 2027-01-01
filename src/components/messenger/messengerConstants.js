@@ -14,7 +14,6 @@ export const C = {
     blueHover: '#0073E6',
     green: '#31A24C',
     purple: '#8A2BE2',
-    gold: '#FFD700',
     red: '#E41E3F',
     border: '#E4E6EB',
     borderDark: '#3E4042',
@@ -25,7 +24,6 @@ export const C = {
     otherBubbleDark: '#3A3B3C',
     pokerGreen: '#35654d',
     pokerFelt: '#1a472a',
-    chipGold: '#FFD700',
     cardRed: '#E41E3F',
 };
 

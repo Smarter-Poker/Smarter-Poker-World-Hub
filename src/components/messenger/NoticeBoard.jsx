@@ -1724,13 +1724,13 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                         margin: '8px 0 4px',
                                         padding: '7px 10px',
                                         borderRadius: 8,
-                                        border: `1px solid ${unconfirmedCount === 0 ? 'rgba(34, 197, 94, 0.4)' : 'rgba(245, 158, 11, 0.4)'}`,
-                                        background: unconfirmedCount === 0 ? 'rgba(34, 197, 94, 0.08)' : 'rgba(245, 158, 11, 0.08)',
+                                        border: `1px solid ${unconfirmedCount === 0 ? 'rgba(34, 197, 94, 0.4)' : 'rgba(0, 132, 255, 0.4)'}`,
+                                        background: unconfirmedCount === 0 ? 'rgba(34, 197, 94, 0.08)' : 'rgba(0, 132, 255, 0.08)',
                                         fontSize: 11,
                                     }}
                                 >
                                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                                        <span style={{ fontWeight: 700, color: unconfirmedCount === 0 ? '#22c55e' : '#f59e0b' }}>
+                                        <span style={{ fontWeight: 700, color: unconfirmedCount === 0 ? '#22c55e' : '#0084FF' }}>
                                             {unconfirmedCount === 0
                                                 ? `✓ Confirmation Complete (${confirmedCount} Confirmed)`
                                                 : `Confirmation Required · ${confirmedCount} Confirmed · ${unconfirmedCount} Pending`}
@@ -1749,7 +1749,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                 <button
                                                     type="button"
                                                     disabled={remindingId === row.id}
-                                                    style={{ ...button, padding: '2px 8px', fontSize: 10, borderColor: '#f59e0b', color: '#f59e0b', fontWeight: 700 }}
+                                                    style={{ ...button, padding: '2px 8px', fontSize: 10, borderColor: '#0084FF', color: '#0084FF', fontWeight: 700 }}
                                                     onClick={() => void remindUnconfirmed(row.id)}
                                                 >
                                                     {remindingId === row.id ? 'Reminding...' : 'Remind Unconfirmed Staff'}
@@ -2136,7 +2136,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                             whiteSpace: 'nowrap',
                         }}
                     >
-                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: live ? '#22c55e' : '#f59e0b' }} />
+                        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: live ? '#22c55e' : '#0084FF' }} />
                         {live ? 'Live' : '...'}
                     </span>
                 </div>
@@ -2263,16 +2263,16 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                         flexShrink: 0,
                         padding: '8px 14px',
                         borderBottom: `1px solid ${C.border}`,
-                        background: 'rgba(245, 158, 11, 0.12)',
+                        background: 'rgba(0, 132, 255, 0.12)',
                     }}
                 >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: '#0084FF' }}>
                             {`⏰ ${overduePayouts.length} Downline Payout ${overduePayouts.length === 1 ? 'Request' : 'Requests'} Unfulfilled Over ${thresholdHours} ${thresholdHours === 1 ? 'Hour' : 'Hours'}`}
                         </div>
                         <button
                             type="button"
-                            style={{ ...button, fontSize: 11, padding: '4px 8px', borderColor: 'rgba(245, 158, 11, 0.45)', color: '#f59e0b' }}
+                            style={{ ...button, fontSize: 11, padding: '4px 8px', borderColor: 'rgba(0, 132, 255, 0.45)', color: '#0084FF' }}
                             onClick={() => setOverdueExpanded(prev => !prev)}
                         >
                             {overdueExpanded ? 'Hide' : 'Details'}
@@ -2304,7 +2304,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                 <strong>{item.player_name}</strong> · {formatChipsSimple(item.amount)} Chips
                                                 <span style={{ color: C.textSec }}> (Upline: {item.agent_name})</span>
                                             </div>
-                                            <div style={{ color: '#f59e0b', fontWeight: 700, fontSize: 11, marginTop: 2 }}>
+                                            <div style={{ color: '#0084FF', fontWeight: 700, fontSize: 11, marginTop: 2 }}>
                                                 {`Pending ${item.hours_pending}h+${item.is_escalated ? ' · Escalated To Club Bank' : ''}`}
                                             </div>
                                         </div>
@@ -2336,7 +2336,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                 <button
                                                     type="button"
                                                     disabled={Boolean(escalatingId)}
-                                                    style={{ ...button, padding: '4px 8px', fontSize: 11, borderColor: '#f59e0b', color: '#f59e0b', fontWeight: 700 }}
+                                                    style={{ ...button, padding: '4px 8px', fontSize: 11, borderColor: '#0084FF', color: '#0084FF', fontWeight: 700 }}
                                                     onClick={() => void escalateOverduePayout(item)}
                                                 >
                                                     {escalatingId === item.cashout_id ? 'Escalating...' : 'Escalate To Bank'}
@@ -2799,7 +2799,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                 />
                                 📌 Pin
                             </label>
-                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: requireConfirmation ? '#f59e0b' : C.textSec, cursor: 'pointer' }}>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: requireConfirmation ? '#0084FF' : C.textSec, cursor: 'pointer' }}>
                                 <input
                                     type="checkbox"
                                     checked={requireConfirmation}
@@ -2856,7 +2856,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                 Templates
                             </button>
                             {draft.length > 3200 && (
-                                <span style={{ marginLeft: 'auto', fontSize: 11, color: draft.length > 3800 ? '#f59e0b' : C.textSec }}>
+                                <span style={{ marginLeft: 'auto', fontSize: 11, color: draft.length > 3800 ? '#0084FF' : C.textSec }}>
                                     {draft.length}/4000
                                 </span>
                             )}
@@ -3066,7 +3066,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 8 }}>
                         {[
                             { label: 'Total Staff', value: roleCounts.total, color: C.text },
-                            { label: 'Admins', value: roleCounts.management, color: '#f59e0b' },
+                            { label: 'Admins', value: roleCounts.management, color: '#0084FF' },
                             { label: 'Super Agents', value: roleCounts.super_agent, color: '#06b6d4' },
                             { label: 'Agents', value: roleCounts.agent, color: '#3b82f6' },
                             { label: 'Sub-Agents', value: roleCounts.sub_agent, color: '#94a3b8' },
@@ -3211,7 +3211,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                         {`${member.sla.completed_30d || 0} Done`}
                                                     </span>
                                                     {Number(member.sla.overdue_30d || 0) > 0 && (
-                                                        <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(245, 158, 11, 0.4)', color: '#f59e0b', fontWeight: 700 }}>
+                                                        <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(0, 132, 255, 0.14)', border: '1px solid rgba(0, 132, 255, 0.4)', color: '#0084FF', fontWeight: 700 }}>
                                                             {`${member.sla.overdue_30d} Overdue`}
                                                         </span>
                                                     )}
@@ -3516,7 +3516,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4, fontSize: 11, color: C.textSec }}>
                                                         <span>{`Median: ${formatSlaMinutes(agent.sla.median_minutes) || 'N/A'}`}</span>
                                                         <span style={{ color: '#22c55e' }}>{`${agent.sla.completed_30d || 0} Done`}</span>
-                                                        <span style={{ color: Number(agent.sla.overdue_30d || 0) > 0 ? '#f59e0b' : C.textSec, fontWeight: Number(agent.sla.overdue_30d || 0) > 0 ? 700 : 400 }}>
+                                                        <span style={{ color: Number(agent.sla.overdue_30d || 0) > 0 ? '#ef4444' : C.textSec, fontWeight: Number(agent.sla.overdue_30d || 0) > 0 ? 700 : 400 }}>
                                                             {`${agent.sla.overdue_30d || 0} Overdue`}
                                                         </span>
                                                         <span style={{ color: Number(agent.sla.escalated_30d || 0) > 0 ? '#ef4444' : C.textSec }}>
@@ -3570,7 +3570,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                                                 {`✓ ${item.resolution_label}`}
                                                             </span>
                                                         ) : (
-                                                            <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 10, fontWeight: 700, color: '#f59e0b', background: 'rgba(245, 158, 11, 0.14)' }}>
+                                                            <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 10, fontWeight: 700, color: '#0084FF', background: 'rgba(0, 132, 255, 0.14)' }}>
                                                                 {item.cashout_status === 'pending' ? 'Pending Settlement' : formatRoleLabel(item.cashout_status)}
                                                             </span>
                                                         )}
