@@ -74,6 +74,7 @@ import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
 import {
+  cashGameCountLabel,
   buildLiveCashGameIndex,
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';

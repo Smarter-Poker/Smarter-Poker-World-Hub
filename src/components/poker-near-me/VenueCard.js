@@ -1275,7 +1275,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
 
             {/* === TRUST SCORE / PLAYER RATING — not shown for tour cards === */}
             {venue.venue_type !== 'home_game' && !['tour_stop', 'poker_tour', 'tour', 'series'].includes(venue.venue_type) && (
-            <div className="vc3-trust" data-tone={reviewStats && reviewStats.total_reviews > 0 ? (reviewStats.avg_rating >= 4 ? 'green' : reviewStats.avg_rating >= 3 ? 'silver' : 'muted') : trust.tone}>
+            <div className="vc3-trust" data-tone={reviewStats && reviewStats.total_reviews > 0 ? (reviewStats.avg_rating >= 4 ? 'green' : reviewStats.avg_rating >= 3 ? 'silver' : 'muted') : 'muted'}>
                 {reviewStats && reviewStats.total_reviews > 0 ? (
                     <>
                         <div className="vc3-trust-header">
