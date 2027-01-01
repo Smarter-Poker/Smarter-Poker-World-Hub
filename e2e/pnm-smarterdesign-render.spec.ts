@@ -603,3 +603,23 @@ test('with text enlarged to 150% on a phone no word is broken or cut off', async
   });
   expect(found).toEqual({ broken: [], cut: [], wide: false });
 });
+
+test('an outside link opens its own page, never the viewer with a refusal in it', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await context.route('https://room.example/**', (route) => route.fulfill({ contentType: 'text/html', body: 'The Room' }));
+  const proxied: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/api/proxy')) proxied.push(request.url()); });
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  await expect(page.locator('[data-venue-live-games]')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('a'), { href: 'https://room.example/poker', textContent: 'Venue Website', id: 'outside-link' });
+    link.style.cssText = 'position:fixed;top:300px;left:20px;z-index:2147483647;background:#fff';
+    document.body.append(link);
+  });
+  const opened = context.waitForEvent('page');
+  await page.locator('#outside-link').click();
+  expect((await opened).url()).toBe('https://room.example/poker');
+  expect(page.url()).toContain('/hub/venues/');
+  expect(proxied).toEqual([]);
+});
