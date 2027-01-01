@@ -150,6 +150,10 @@
     "worldhub.trivia-questions": {
       "kind": "twin-event",
       "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
+    },
+    "worldhub.hand-audit": {
+      "kind": "twin-event",
+      "via": "src/lib/training/handAuditEngine.js (watchSolverLookups, run by every hand audit of 20 or more solver lookups), through jobWatchEvents in src/lib/ops/scheduledJobWatch.mjs, posts a resolved event naming the open firing row when an audit's lookups average 500 ms or less"
     }
   }
 }

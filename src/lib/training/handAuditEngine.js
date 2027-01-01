@@ -5,7 +5,8 @@ import {
   cacheRowIsServingEligible,
 } from './cacheTruthPersistence.mjs';
 import { findDirectCorpusSolverMatch } from './directSolverMatcher.mjs';
-import { watchSolverLookups } from './solverLookupWatch.mjs';
+import { recordOperationalAlerts } from '../operationalAlerts.mjs';
+import { jobWatchEvents } from '../ops/scheduledJobWatch.mjs';
 
 const RANKS = '23456789TJQKA';
 const SUITS = 'cdhs';
@@ -1492,6 +1493,44 @@ async function runWithConcurrency(items, limit, worker) {
   await Promise.all(workers);
 }
 
+export const SOLVER_LOOKUP_SOURCE = 'worldhub.hand-audit';
+export const MIN_WATCHED_LOOKUPS = 20;
+export const SLOW_LOOKUP_MEAN_MS = 500;
+
+/**
+ * Tells the production-alerts fleet when an audit's solver lookups read the whole
+ * question cache again. Each is one indexed read; before the index existed, every
+ * busy minute read on 2026-12-31 and 2027-01-01 averaged 877 to 2,110 ms a lookup
+ * and nobody was told, because the answers were right. The mean of an audit is
+ * judged, so one slow reply is not an alert. A quick audit closes the open row.
+ * Never fails the player's audit.
+ */
+export async function watchSolverLookups(db, { lookups, totalMs }, { nowMs = Date.now(), record = recordOperationalAlerts } = {}) {
+  if (lookups < MIN_WATCHED_LOOKUPS) return 0;
+  const meanMs = Math.round(totalMs / lookups);
+  const conditions = meanMs > SLOW_LOOKUP_MEAN_MS ? [{
+    alertname: 'HandAuditSolverLookupSlow',
+    subject: 'hand audit solver lookup',
+    summary: `A hand audit's solver lookups averaged ${meanMs} ms over ${lookups} calls (limit ${SLOW_LOOKUP_MEAN_MS} ms)`,
+    detail: {
+      lookups, mean_ms: meanMs, limit_ms: SLOW_LOOKUP_MEAN_MS,
+      check_first: 'training_question_cache_solver_node_idx exists, is valid, and matches the filters in findQuestion',
+    },
+  }] : [];
+  try {
+    const { data: openRows, error } = await db.from('operational_alert_events')
+      .select('id,alertname,payload').eq('source', SOLVER_LOOKUP_SOURCE).eq('status', 'firing')
+      .in('investigation_status', ['new', 'investigating']).limit(50);
+    if (error) throw error;
+    const events = jobWatchEvents(conditions, openRows || [], nowMs, SOLVER_LOOKUP_SOURCE);
+    if (events.length) await record(events);
+    return events.length;
+  } catch (error) {
+    console.error('[HandAudit] Solver lookup time could not be reported:', error?.message || error);
+    return 0;
+  }
+}
+
 const MAX_DECISIONS_PER_HAND = 12;
 const EXISTING_AUDIT_BATCH_SIZE = 40;
 const REPLACEMENT_HAND_BATCH_SIZE = 100;
@@ -1593,7 +1632,7 @@ export async function auditParsedHands(db, userId, hands, {
       candidateCache.set(signature, LOOKUP_FAILED_SOURCE);
     }
   });
-  await watchLookups(lookupStats);
+  await watchLookups(db, lookupStats);
 
   for (const { hand, handIndex, index, point, signature, externalHandId } of work) {
       const cached = candidateCache.get(signature);

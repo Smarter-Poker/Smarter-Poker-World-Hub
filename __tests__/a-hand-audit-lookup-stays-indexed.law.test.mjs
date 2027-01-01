@@ -8,11 +8,14 @@
 // dropped, is what this refuses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditParsedHands } from '../src/lib/training/handAuditEngine.js';
-import { MIN_LOOKUPS, SLOW_MEAN_MS, SOLVER_LOOKUP_SOURCE, slowSolverLookupEvent, watchSolverLookups } from '../src/lib/training/solverLookupWatch.mjs';
+import {
+  auditParsedHands, MIN_WATCHED_LOOKUPS, SLOW_LOOKUP_MEAN_MS, SOLVER_LOOKUP_SOURCE, watchSolverLookups,
+} from '../src/lib/training/handAuditEngine.js';
+import { ALERT_TASK_ID } from '../src/lib/operationalAlerts.mjs';
 
 const NOW = Date.parse('2027-01-01T01:05:00Z');
 const slow = { lookups: 220, totalMs: 220 * 1057 };
+const quick = { lookups: 300, totalMs: 300 * 60 };
 const hand = (id, potBeforeBB) => ({
   id, format: 'cash', variant: 'holdem', gameType: 'nlh', tableSize: 6,
   hero: { id: 'hero', position: 'BTN', holeCards: ['Jh', 'Th'], stack: 100 },
@@ -50,32 +53,53 @@ test('an audit reports how many lookups it made and how long they took, failed o
   for (const fail of [false, true]) {
     const stats = [];
     await auditParsedHands(database([], { fail }), 'hero', [hand('a', 6), hand('b', 7), hand('c', 7)],
-      { persist: false, watchLookups: async (s) => { stats.push({ ...s }); } });
+      { persist: false, watchLookups: async (_db, s) => { stats.push({ ...s }); } });
     assert.equal(stats.length, 1);
     assert.equal(stats[0].lookups, 2, 'the same decision twice is one lookup');
     assert.ok(stats[0].totalMs >= 0);
   }
 });
 
-test('a slow audit opens one alert a day for the production-alerts fleet', async () => {
+/** The alert store's open rows for this source. */
+const store = (open = [], error = null) => ({ from(table) {
+  assert.equal(table, 'operational_alert_events');
+  const q = { then: (done) => done({ data: error ? null : open, error }) };
+  for (const m of ['select', 'eq', 'in', 'limit']) q[m] = () => q;
+  return q;
+} });
+const watching = async (stats, open, error) => {
   const sent = [];
-  assert.equal(await watchSolverLookups(slow, { record: async (e) => { sent.push(...e); } }), true);
-  assert.deepEqual([sent[0].source, sent[0].alertname, sent[0].status],
-    [SOLVER_LOOKUP_SOURCE, 'HandAuditSolverLookupSlow', 'firing']);
-  assert.match(sent[0].payload.summary, /averaged 1057 ms over 220 calls/);
-  assert.equal(slowSolverLookupEvent(slow, NOW).event_key, slowSolverLookupEvent(slow, NOW + 3_600_000).event_key);
-  assert.notEqual(slowSolverLookupEvent(slow, NOW).event_key, slowSolverLookupEvent(slow, NOW + 86_400_000).event_key);
+  await watchSolverLookups(store(open, error), stats, { nowMs: NOW, record: async (events) => { sent.push(...events); } });
+  return sent;
+};
+
+test('slow lookups are one open alert until an audit is quick again', async () => {
+  const [fired, ...more] = await watching(slow);
+  assert.equal(more.length, 0);
+  assert.deepEqual([fired.source, fired.alertname, fired.status], [SOLVER_LOOKUP_SOURCE, 'HandAuditSolverLookupSlow', 'firing']);
+  assert.match(fired.payload.summary, /averaged 1057 ms over 220 calls/);
+  const open = [{ id: 7, alertname: fired.alertname, payload: fired.payload }];
+  assert.deepEqual(await watching(slow, open), [], 'still slow is not a second alert');
+  const [closed] = await watching(quick, open);
+  assert.deepEqual([closed.status, closed.payload.resolves_event_ids], ['resolved', [7]]);
+});
+
+test('quick lookups and a small audit say nothing', async () => {
+  assert.deepEqual(await watching(quick), []);
+  assert.deepEqual(await watching({ lookups: 300, totalMs: 300 * SLOW_LOOKUP_MEAN_MS }), []);
+  const open = [{ id: 7, alertname: 'HandAuditSolverLookupSlow', payload: { subject: 'hand audit solver lookup' } }];
+  assert.deepEqual(await watching({ lookups: MIN_WATCHED_LOOKUPS - 1, totalMs: 60_000 }, open), []);
+  assert.deepEqual(await watching({ lookups: 0, totalMs: 0 }, open), []);
 });
 
 test('the stored alert is addressed to the fleet', async () => {
-  const { ALERT_TASK_ID } = await import('../src/lib/operationalAlerts.mjs');
   const saved = { fetch: globalThis.fetch, url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
   let body;
   try {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.test';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture';
     globalThis.fetch = async (_url, init) => { body = JSON.parse(init.body); return new Response('[1]', { status: 200 }); };
-    assert.equal(await watchSolverLookups(slow), true);
+    assert.equal(await watchSolverLookups(store(), slow), 1);
   } finally {
     globalThis.fetch = saved.fetch;
     for (const [name, value] of [['NEXT_PUBLIC_SUPABASE_URL', saved.url], ['SUPABASE_SERVICE_ROLE_KEY', saved.key]]) {
@@ -85,13 +109,10 @@ test('the stored alert is addressed to the fleet', async () => {
   assert.equal(body.p_events[0].payload.target_task_id, ALERT_TASK_ID);
 });
 
-test('quick lookups and a small audit say nothing, and a store that refuses never fails the audit', async () => {
-  const never = async () => { assert.fail('no alert is owed'); };
-  assert.equal(await watchSolverLookups({ lookups: 300, totalMs: 300 * 60 }, { record: never }), false);
-  assert.equal(await watchSolverLookups({ lookups: 300, totalMs: 300 * SLOW_MEAN_MS }, { record: never }), false);
-  assert.equal(await watchSolverLookups({ lookups: MIN_LOOKUPS - 1, totalMs: 60_000 }, { record: never }), false);
-  assert.equal(await watchSolverLookups({ lookups: 0, totalMs: 0 }, { record: never }), false);
+test('a store that cannot be read or written never fails the audit', async () => {
   const quiet = console.error; console.error = () => {};
-  try { assert.equal(await watchSolverLookups(slow, { record: async () => { throw new Error('down'); } }), false); }
-  finally { console.error = quiet; }
+  try {
+    assert.deepEqual(await watching(slow, [], new Error('down')), []);
+    assert.equal(await watchSolverLookups(store(), slow, { record: async () => { throw new Error('down'); } }), 0);
+  } finally { console.error = quiet; }
 });
