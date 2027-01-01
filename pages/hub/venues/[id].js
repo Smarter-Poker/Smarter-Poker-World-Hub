@@ -3441,7 +3441,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {ROOM_IS_SHUT.test(venue.hours || '') && (
               <section className="pnm-closed-room" data-testid="closed-room">
                 <strong>This Poker Room Is Closed Right Now</strong>
-                <NearestRooms origin={{ lat: venue.latitude ?? venue.lat, lng: venue.longitude ?? venue.lng }} without={venue.id} title="Closest Open Poker Rooms" />
+                <NearestRooms origin={{ lat: venue.latitude ?? venue.lat, lng: venue.longitude ?? venue.lng }} without={venue.id} title="Other Poker Rooms Nearby" />
               </section>
             )}
 

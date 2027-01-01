@@ -4051,6 +4051,12 @@
       "sha256": "a75bf8c66c734d7b3ee58c88ff33d51c5290a9d7f23009dd914fbd4a72cec125",
       "installedVersion": "20270101184730",
       "installedName": "a_guarantee_in_the_name_is_saved"
+    },
+    {
+      "path": "supabase/migrations/20270101193333_who_reported_a_game_is_not_public.sql",
+      "sha256": "45a690bdf1733398434a4b74971370ef810132669087f767172ad64803307b2f",
+      "installedVersion": "20270101193333",
+      "installedName": "who_reported_a_game_is_not_public"
     }
   ]
 }
