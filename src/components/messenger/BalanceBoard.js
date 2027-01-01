@@ -31,7 +31,7 @@ function ClubRow({ club, theme: C, onSelect }) {
         {Number(club.owes_union) > 0 && Number(club.union_owes) > 0 && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
             Owes {formatInvoiceAmount(club.owes_union)} · Owed {formatInvoiceAmount(club.union_owes)}
         </div>}
-        {overdue && <div style={{ fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, marginTop: 3, overflowWrap: 'anywhere' }}>{overdue}</div>}
+        {overdue && <div style={{ fontSize: 12, fontWeight: 600, color: INVOICE_TONES.danger, marginTop: 3, overflowWrap: 'anywhere' }}>{overdue}</div>}
         {paid14 && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>{paid14}</div>}
         {last && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{last}</div>}
         <div data-balance-week="" style={{ marginTop: 6, paddingLeft: 8, borderLeft: `2px solid ${C.border}`, fontSize: 12, display: 'grid', gap: 2 }}>

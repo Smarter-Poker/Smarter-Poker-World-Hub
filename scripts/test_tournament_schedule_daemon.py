@@ -469,6 +469,25 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         )
         self.assertEqual(rows, [])
 
+    def test_an_old_flyer_never_borrows_this_year_and_a_december_upload_is_not_old(self):
+        from datetime import date, timedelta
+        archive = DAEMON.pdf_source_has_historical_archive_year
+        root = "https://example.com/wp-content/uploads/"
+        self.assertTrue(archive(root + "2019/01/event.pdf", date(2027, 1, 1)))
+        self.assertTrue(archive(root + "2026/03/event.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/12/january.pdf", date(2027, 1, 1)))
+        self.assertFalse(archive(root + "2026/01/event.pdf", date(2026, 10, 1)))
+        self.assertTrue(archive("https://example.com/2025/event.pdf", date(2026, 10, 1)))
+        # Whatever day this runs, a date 20 days ahead with no year is refused
+        # from an archive, and the same date with its year is kept.
+        ahead = date.today() + timedelta(days=20)
+        for written, kept in ((ahead.strftime("%b %d"), 0), (ahead.strftime("%b %d, %Y"), 1)):
+            rows = DAEMON.extract_html(
+                f"{written} 11AM $360 BUY-IN NLH Poker Tournament", "Verified Room", 99,
+                "offline-batch", root + "2019/01/event.pdf", "pdf_website", "FL",
+            )
+            self.assertEqual(len(rows), kept, written)
+
     def test_undated_pdf_candidate_cannot_become_daily_template(self):
         rows = DAEMON.extract_html(
             "11AM $360 BUY-IN NLH Tournament", "Verified Room", 99,
