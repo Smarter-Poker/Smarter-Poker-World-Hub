@@ -2,6 +2,7 @@ import React from 'react';
 import { formatInvoiceChips, invoiceReminderHeading, invoiceReminderHref, invoiceTimeLabel, invoiceWeekLabel,
     INVOICE_TONES } from '../../lib/invoiceDisplay.mjs';
 
+import { invoiceSkin, metalCard } from '../../lib/invoiceSkin.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 // A reminder identifies the invoices. Its balances were frozen at send time.
@@ -35,14 +36,15 @@ export default function InvoiceReminderCard({ meta, theme }) {
         rows={snapshot?.ids === ids && snapshot.revision === revision ? snapshot.rows : null} />;
 }
 
-export function ReminderBalances({ meta, theme: C, rows, refresh }) {
+export function ReminderBalances({ meta, theme, rows, refresh }) {
+    const C = invoiceSkin(theme);
     const items = [...new Map(meta.items.map(item => [item.invoice_id, item])).values()];
     const complete = rows && items.every(item => rows.has(item.invoice_id));
     const total = complete ? items.reduce((sum, item) => sum + Math.round(rows.get(item.invoice_id).remaining * 100), 0) / 100 : null;
     const tone = total === 0 ? C.textSec : meta.stage === 'flag' ? INVOICE_TONES.danger : INVOICE_TONES.warning;
     const unknown = rows ? 'Unavailable' : 'Checking…';
     return (
-        <div data-testid="invoice-reminder-card" style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, borderLeft: `4px solid ${tone}`,
+        <div data-testid="invoice-reminder-card" style={{ ...metalCard(C), borderLeft: `4px solid ${tone}`,
             borderRadius: 12, padding: 14, width: 'min(340px, 70vw)', maxWidth: '100%', boxSizing: 'border-box' }}>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{total === 0 ? 'Invoices Settled' : invoiceReminderHeading(meta)}</div>
             <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}><button type="button" onClick={refresh} style={{ color: C.blue || C.text, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Refresh Balances</button></div>

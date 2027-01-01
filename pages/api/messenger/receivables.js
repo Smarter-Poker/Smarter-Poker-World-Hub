@@ -99,6 +99,25 @@ export default async function handler(req, res) {
             // union owes it. Only the union owner, co-owner or admin may read.
             if (!UUID.test(unionId || '')) return res.status(400).json({ success: false, error: 'Invalid union' });
             rpc = 'fn_union_balance_board'; args = { p_user: user.id, p_union: unionId };
+        } else if (['week_book', 'running_week', 'history'].includes(action)) {
+            // The Weekly view: a union's or club's own week, or one agent's. The
+            // database decides who may read which; periodEnd only picks the week.
+            const { scopeId, agentId = null } = req.body;
+            const badWeek = periodEnd !== null && (typeof periodEnd !== 'string' || periodEnd.length > 64 || !Number.isFinite(Date.parse(periodEnd)));
+            if (!UUID.test(scopeId || '') || (agentId !== null && !UUID.test(agentId)) || badWeek) return res.status(400).json({ success: false, error: 'Invalid week request' });
+            [rpc, args] = action === 'week_book' ? ['fn_invoice_week_book', { p_user: user.id, p_scope: scopeId, p_period_end: periodEnd }]
+                : [action === 'history' ? 'fn_invoice_history' : 'fn_invoice_running_week', { p_user: user.id, p_scope: scopeId, p_agent: agentId }];
+        } else if (action === 'resend') {
+            // Send Again, by the issuer only. The reader never gets a second copy.
+            const { kind, agentId = null } = req.body;
+            const statement = kind === 'statement' && UUID.test(clubId || '') && UUID.test(agentId || '') && typeof periodEnd === 'string' && Number.isFinite(Date.parse(periodEnd));
+            if (!statement && !(kind === 'invoice' && UUID.test(invoiceId || ''))) return res.status(400).json({ success: false, error: 'Invalid document' });
+            rpc = 'fn_resend_weekly_document';
+            args = { p_user: user.id, p_kind: kind, p_invoice: statement ? null : invoiceId, p_club: statement ? clubId : null, p_agent: statement ? agentId : null, p_period_end: statement ? periodEnd : null };
+        } else if (action === 'set_reminders') {
+            const { scopeId, on } = req.body;
+            if (!UUID.test(scopeId || '') || !UUID.test(clubId || '') || typeof on !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid reminder setting' });
+            rpc = 'fn_set_invoice_reminders'; args = { p_user: user.id, p_scope: scopeId, p_club: clubId, p_on: on };
         } else if (action === 'paid_history') {
             // Every recorded payment for this workspace, newest first, by page.
             const validBefore = before === null || (before && typeof before === 'object' && typeof before.before_at === 'string'

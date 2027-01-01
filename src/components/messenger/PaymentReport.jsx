@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { formatInvoiceChips, paymentReportLine, remainingAmount } from '../../lib/invoiceDisplay.mjs';
+import { formatInvoiceChips, invoiceQuestionHref, paymentReportLine, remainingAmount } from '../../lib/invoiceDisplay.mjs';
 
 const buttonStyle = { background: 'transparent', color: 'inherit', border: '1px solid currentColor', padding: '8px 12px', borderRadius: 8, cursor: 'pointer', font: 'inherit', fontWeight: 600 };
 const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit', marginTop: 3 };
@@ -38,7 +38,9 @@ export default function PaymentReport({ row, request, onChanged }) {
         {row.can_mark_paid === true ? <>
             <div style={{ margin: '4px 0 8px' }}>Mark The Invoice Paid Once You Have It.</div>
             <button type="button" style={buttonStyle} disabled={busy} onClick={() => void send({ action: 'answer_report', invoiceId: row.id, reportId: report.report_id }, () => {})}>{busy ? 'Saving...' : 'Not Received'}</button>
-        </> : <div style={{ marginTop: 4 }}>The Balance Stays Open Until {row.issuer_name || 'The Issuer'} Confirms It.</div>}
+        </> : <div style={{ marginTop: 4 }}>The Balance Stays Open Until {row.issuer_name || 'The Issuer'} Confirms It.
+            {/* The photo goes in the invoice's own private conversation, with the photo button already there. */}
+            {invoiceQuestionHref(row.id) && <div style={{ marginTop: 6 }}><a data-payment-proof="" style={{ color: 'inherit' }} href={invoiceQuestionHref(row.id, null, `Payment Proof: ${formatInvoiceChips(report.amount)} Sent. Photo Attached.`)}>Add A Photo Of The Payment</a></div>}</div>}
         {error && <div role="alert">{error}</div>}
     </div>;
     if (row.can_report_payment !== true || !(balance > 0)) return null;

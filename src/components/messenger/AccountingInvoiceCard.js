@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import DocumentActions from './DocumentActions';
+import { invoiceSkin, metalCard, metalWell, primaryKey } from '../../lib/invoiceSkin.mjs';
 import WeekComparison from './WeekComparison';
 import { invoiceDocument } from '../../lib/accountingDocument.mjs';
 import { clubDataHref, invoiceComparison } from '../../lib/invoiceDisplay.mjs';
@@ -12,8 +13,8 @@ const periodDay = value => { const time = Date.parse(value); return Number.isFin
 const amount = value => value !== null && value !== undefined && Number.isFinite(Number(value))
     ? Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Not Available';
 
-// A status pill in the invoice's own words: green Paid, amber Unpaid,
-// Partially Paid and Overdue, red Disputed, grey Cancelled and Nothing Owed.
+// A status pill in the invoice's own words: green Paid, ice blue Unpaid and
+// Partially Paid, red Overdue and Disputed, grey Cancelled and Nothing Owed.
 export function InvoiceStatusPill({ row, label = null }) {
     const status = invoiceStatusDisplay(row);
     const color = INVOICE_TONES[status.tone] || INVOICE_TONES.muted;
@@ -30,7 +31,7 @@ export function MarkPaidControl({ theme: C, label = 'Mark As Paid', confirmLabel
     const [error, setError] = useState('');
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-    const primary = { background: C.blue, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 14px', fontSize: 14, fontWeight: 700,
+    const primary = { ...primaryKey(C), padding: '10px 14px', fontSize: 14,
         cursor: disabled || busy ? 'default' : 'pointer', opacity: disabled || busy ? 0.6 : 1, width: block ? '100%' : undefined,
         maxWidth: '100%', whiteSpace: 'normal', textAlign: 'center', lineHeight: 1.3 };
     const confirm = async () => {
@@ -52,11 +53,14 @@ export function MarkPaidControl({ theme: C, label = 'Mark As Paid', confirmLabel
     </div>;
 }
 
-export function InvoiceCalculation({ lines, theme: C, open = false }) {
+// Ask opens the invoice's own conversation with that line already written in the
+// message box. Nothing is sent until the reader sends it.
+export function InvoiceCalculation({ lines, theme: C, open = false, invoiceId = null }) {
     return <details open={open} style={{ marginTop: 12 }}>
         <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
         <dl style={{ margin: '6px 0 0' }}>{lines.map(line => <div key={line.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 }}>
-            <dt style={{ color: C.textSec }}>{line.label}</dt><dd style={{ margin: 0, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{formatInvoiceAmount(line.amount)}</dd>
+            <dt style={{ color: C.textSec }}>{line.label}{invoiceQuestionHref(invoiceId) && <> <a data-ask-line={line.label} aria-label={`Ask About ${line.label}`}
+                href={invoiceQuestionHref(invoiceId, null, `My Question Is About ${line.label} (${formatInvoiceAmount(line.amount)}): `)} style={{ color: C.blue, fontSize: 12, marginLeft: 4 }}>Ask</a></>}</dt><dd style={{ margin: 0, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{formatInvoiceAmount(line.amount)}</dd>
         </div>)}</dl>
     </details>;
 }
@@ -65,9 +69,10 @@ export function InvoiceCalculation({ lines, theme: C, open = false }) {
 // written so the reader sees who owes whom, how much, for which week and by
 // when before anything else. `row` is the live receivables row, or the
 // message-only fallback while the live status loads or is unavailable.
-export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null, renderReport = null }) {
+export function PayableInvoiceView({ row, theme, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null, renderReport = null }) {
     const [copied, setCopied] = useState(false);
     if (!row) return null;
+    const C = invoiceSkin(theme);
     const viewerHeadline = invoiceViewerHeadline(row);
     const headline = invoiceHeadline(row);
     const week = invoiceWeekLabel(row.period_start, row.period_end);
@@ -83,7 +88,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
     const fact = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 12, alignItems: 'center', padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 };
     const quiet = { color: C.textSec };
     return <article aria-label="Accounting Invoice" data-document-design={variant} data-invoice-id={row.id || undefined}
-        style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, borderTop: variant === 'ledger' ? `3px solid ${C.blue}` : undefined,
+        style={{ ...metalCard(C), borderTop: variant === 'ledger' ? `3px solid ${C.blue}` : undefined,
             borderRadius: variant === 'ledger' ? 8 : 16, padding: variant === 'compact' ? 14 : 18,
             width: fullWidth ? '100%' : 'min(420px, 75vw)', maxWidth: '100%', boxSizing: 'border-box', overflowWrap: 'anywhere' }}>
         <div style={{ fontSize: 11, color: C.blue, fontWeight: 700, letterSpacing: 1 }}>{row.number ? `INVOICE · ${row.number}` : 'INVOICE'}</div>
@@ -108,7 +113,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         </dl>
         {notice && <p role="status" style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0 0' }}>Needs Reconciliation · These Posted Amounts Are Not A Certified Settlement.</p>}
         {!calculation && row.purpose && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0', ...quiet }}>{row.purpose}</p>}
-        {calculation || details.length > 0 ? <InvoiceCalculation lines={calculation || details} theme={C} open={variant === 'ledger'} />
+        {calculation || details.length > 0 ? <InvoiceCalculation lines={calculation || details} theme={C} open={variant === 'ledger'} invoiceId={row.id} />
             : content ? <details open={variant === 'ledger'} style={{ marginTop: 12 }}>
                 <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
                 <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{content}</div>
@@ -117,7 +122,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         {clubDataHref(row.club_id, row.period_start, row.period_end) && <a data-invoice-action="club-data" href={clubDataHref(row.club_id, row.period_start, row.period_end)}
             style={{ display: 'inline-block', marginTop: 10, color: C.blue, fontSize: 13 }}>See The Players And Games Behind These Numbers</a>}
         {known && !viewerHeadline && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            {[['Paid', row.paid], ['Remaining', row.remaining]].map(([label, value]) => <div key={label} style={{ flex: 1, minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 10px' }}>
+            {[['Paid', row.paid], ['Remaining', row.remaining]].map(([label, value]) => <div key={label} style={{ ...metalWell(C), flex: 1, minWidth: 0, borderRadius: 8, padding: '6px 10px' }}>
                 <div style={{ fontSize: 11, ...quiet }}>{label}</div>
                 <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(value)}</div>
             </div>)}
@@ -147,7 +152,8 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
 
 // renderRequestedPayout is supplied by the live messenger (it owns the network
 // client); the card itself stays a pure renderer of verified receipt fields.
-export default function AccountingInvoiceCard({ meta, content, theme: C, currentUserId = null, renderRequestedPayout = null, renderPaymentStatus = null, variant = 'overview', fullWidth = false }) {
+export default function AccountingInvoiceCard({ meta, content, theme, currentUserId = null, renderRequestedPayout = null, renderPaymentStatus = null, variant = 'overview', fullWidth = false }) {
+    const C = invoiceSkin(theme);
     const correction = correctionInvoiceDisplay(meta);
     const credit = creditChangeInvoiceDisplay(meta);
     const weekly = !correction && meta.invoice_type === 'club_weekly_accounting';
@@ -183,7 +189,7 @@ export default function AccountingInvoiceCard({ meta, content, theme: C, current
     ] : [[correction ? 'Correction amount' : 'Amount', meta.amount]];
     return <article aria-label={credit ? 'Credit Change Record' : correction ? 'Correction Record' : cashier ? 'Cashier Receipt' : weekly ? 'Weekly Club Statement' : 'Accounting Invoice'}
         data-document-design={variant}
-        style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, borderTop: variant === 'ledger' ? `3px solid ${C.blue}` : undefined,
+        style={{ ...metalCard(C), borderTop: variant === 'ledger' ? `3px solid ${C.blue}` : undefined,
             borderRadius: variant === 'ledger' ? 8 : 16, padding: variant === 'compact' ? 16 : 24,
             width: fullWidth ? '100%' : 'min(420px, 75vw)', maxWidth: '100%', boxSizing: 'border-box' }}>
         <div style={{ fontSize: 11, color: C.blue, fontWeight: 700, letterSpacing: 1, marginBottom: 8 }}>SMARTER.POKER</div>

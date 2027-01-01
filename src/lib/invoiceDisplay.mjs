@@ -34,11 +34,13 @@ function pacificDay(time) {
 }
 
 // Use opaque IDs in links. The signed-in invoice reader supplies the number and week.
-export function invoiceQuestionHref(invoiceId, conversationId = null) {
+// `about` is the line being asked about; it waits in the message box, unsent.
+export function invoiceQuestionHref(invoiceId, conversationId = null, about = '') {
     const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     if (!uuid.test(invoiceId || '')) return null;
     const query = new URLSearchParams({ askInvoice: invoiceId });
     if (uuid.test(conversationId || '')) query.set('conversation', conversationId);
+    if (typeof about === 'string' && about.trim()) query.set('draft', about.trim().slice(0, 300));
     return '/hub/messenger?' + query;
 }
 
@@ -490,7 +492,7 @@ export function paidHistoryDetail(row) {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isInvoiceReminderMeta(meta) {
-    return meta?.kind === 'invoice_reminder' && ['nudge', 'flag'].includes(meta?.stage)
+    return meta?.kind === 'invoice_reminder' && ['before_due', 'nudge', 'flag'].includes(meta?.stage)
         && Array.isArray(meta?.items) && meta.items.length > 0;
 }
 
@@ -512,11 +514,12 @@ export function invoiceReminderHref(item) {
 }
 
 export function invoiceReminderHeading(meta) {
-    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : 'Invoice Payment Reminder';
+    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : meta?.stage === 'before_due' ? 'Invoice Due Soon' : 'Invoice Payment Reminder';
 }
 
 export function invoiceReminderSubheading(meta) {
     const count = Array.isArray(meta?.items) ? meta.items.length : 0;
     if (meta?.stage === 'flag') return count === 1 ? 'Still Unpaid 5 Days After It Was Issued' : `${count} Invoices Still Unpaid 5 Days After They Were Issued`;
+    if (meta?.stage === 'before_due') return count === 1 ? 'Due Within 24 Hours' : `${count} Invoices Due Within 24 Hours`;
     return count === 1 ? 'Open For More Than 48 Hours' : `${count} Invoices Open For More Than 48 Hours`;
 }

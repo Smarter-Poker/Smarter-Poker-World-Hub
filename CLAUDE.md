@@ -1182,6 +1182,9 @@ GitHub's environment to execute:
   Read only. Pinned by `__tests__/the-app-is-compared-with-the-live-schema.law.test.mjs`.
   A fourth job, `player-actions` (2026-12-26), does what players save as two test
   players and only between them, then undoes it (issue label `player-actions-live`).
+  Since 2026-12-31 it also asks, read only, that only the account that issued the newest
+  invoices may mark them paid, that every document has its numbers, and that an outsider
+  is refused on the published site. Pinned by `__tests__/invoice-week.test.mjs`.
   A fifth job, `favorite-reminders` (2026-12-31), reads the last two days of Club Arena's
   `fn_tournament_favorite_reminder_report` and fails when reminders are stuck, failed or
   were queued late (issue label `favorite-reminders-live`). Read only; a missing function

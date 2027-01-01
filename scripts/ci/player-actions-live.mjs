@@ -42,6 +42,63 @@ export async function clearBetween(admin, a, b) {
 }
 
 /** `first` and `second` are { id, token, db }: db is a client that holds only that player's session. */
+/**
+ * THE MONEY DOCUMENTS, READ ONLY (owner, 2026-12-31). Nothing here marks, sends or
+ * changes an invoice. `admin` asks the database the same question the page asks, for
+ * the real people on the newest documents; an outsider and a signed-out caller ask the
+ * published address. No name or amount is printed.
+ */
+export function invoiceChecks({ admin, outsider, fetchImpl = fetch }) {
+  const may = async (user, invoice) => ok(await admin.rpc('fn_accounting_issuer_authority', { p_user: user, p_invoice: invoice }), 'who may mark it paid');
+  const unions = async () => ok(await admin.from('unions').select('id, owner_id, union_clubs(club_id, clubs(owner_id))').not('owner_id', 'is', null), 'unions').filter((u) => u.union_clubs?.length);
+  return [
+    ['Only The Account That Issued An Invoice Can Mark It Paid', async () => {
+      let checked = 0;
+      for (const union of await unions()) {
+        const book = ok(await admin.rpc('fn_invoice_week_book', { p_user: union.owner_id, p_scope: union.id }), 'the week');
+        for (const invoice of book.invoices) {
+          assert.equal(await may(union.owner_id, invoice.invoice_id), true, 'the union cannot mark an invoice it issued');
+          const club = union.union_clubs.find((c) => c.club_id === invoice.club_id)?.clubs?.owner_id;
+          if (!club || ok(await admin.rpc('fn_is_union_overseer', { p_union_id: union.id, p_user_id: club }), 'union staff')) continue;
+          assert.equal(await may(club, invoice.invoice_id), false, 'a club can mark the union\'s invoice paid');
+          checked++;
+        }
+      }
+      const bills = ok(await admin.from('settlement_invoices').select('id, club_id, source_credit_invoice_id').not('source_credit_invoice_id', 'is', null).order('created_at', { ascending: false }).limit(5), 'agent bills');
+      for (const bill of bills) {
+        const [credit] = ok(await admin.from('credit_invoices').select('agent_id').eq('id', bill.source_credit_invoice_id), 'the bill');
+        const [agent] = credit ? ok(await admin.from('agents').select('user_id').eq('id', credit.agent_id), 'the agent') : [];
+        if (!agent?.user_id) continue;
+        assert.equal(await may(agent.user_id, bill.id), false, 'an agent can mark their own bill paid');
+        checked++;
+      }
+      assert.ok(checked > 0, 'no invoice was there to check');
+    }],
+    ['Every Club And Agent Has Its Full Numbers For The Week', async () => {
+      const all = await unions();
+      assert.ok(all.length, 'no union to read');
+      for (const union of all) {
+        const book = ok(await admin.rpc('fn_invoice_week_book', { p_user: union.owner_id, p_scope: union.id }), 'the week');
+        const missing = [...book.invoices.filter((i) => [i.rake, i.win_loss, i.rakeback, i.owed].some((n) => !Number.isFinite(Number(n ?? NaN)))),
+          ...book.statements.filter((s) => [s.rake, s.win_loss, s.rakeback_earned, s.net_kept].some((n) => !Number.isFinite(Number(n ?? NaN))))];
+        assert.equal(missing.length, 0, `${missing.length} documents are missing a number`);
+        assert.ok(book.invoices.length >= 1 && book.statements.length >= 1, 'a week with no invoice or no statement');
+      }
+    }],
+    ['Nobody Outside A Union Can Open Its Money, On The Published Site', async () => {
+      const [union] = await unions();
+      const agentId = outsider.id;
+      for (const body of [{ action: 'week_book', scopeId: union.id }, { action: 'running_week', scopeId: union.id }, { action: 'history', scopeId: union.id },
+        { action: 'history', scopeId: union.id, agentId }, { action: 'outstanding', clubId: union.union_clubs[0].club_id }, { action: 'balance_board', unionId: union.id }]) {
+        for (const [who, token, want] of [['an outsider', outsider.token, 403], ['a signed-out caller', null, 401]]) {
+          const answer = await fetchImpl(`${SITE}/api/messenger/receivables`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+          assert.equal(answer.status, want, `${who} asking ${body.action} got HTTP ${answer.status}`);
+        }
+      }
+    }],
+  ];
+}
+
 export function playerActions({ first, second, fetchImpl = fetch }) {
   const refused = async (query) => { const { error } = await query; return Boolean(error); };
   return [
@@ -158,7 +215,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const second = await player((client) => mintHomeGamesQaSession({ admin, anon: client, role: 'player' }));
   await clearBetween(admin, first.id, second.id);
   let report;
-  try { report = await runSteps(playerActions({ first, second })); } finally {
+  try { report = await runSteps([...playerActions({ first, second }), ...invoiceChecks({ admin, outsider: first })]); } finally {
     await clearBetween(admin, first.id, second.id);
     for (const { db } of [first, second]) await db.auth.signOut({ scope: 'local' }).catch(() => {});
   }

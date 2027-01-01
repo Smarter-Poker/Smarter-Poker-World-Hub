@@ -3943,6 +3943,18 @@
       "sha256": "6e88dbe8411f1e80d38d142ea07ff5a906a973639d39c1e9da0022c651bbc260",
       "installedVersion": "20270101001453",
       "installedName": "a_venue_page_counts_its_views"
+    },
+    {
+      "path": "supabase/migrations/20270101021500_invoice_week_book_and_reminder_switches_schema.sql",
+      "sha256": "fdf75993caa7579b5adf7f0e981cca79ca5211d2cc1ff1af12981a05aaf4dfae",
+      "installedVersion": "20270101012601",
+      "installedName": "invoice_week_book_and_reminder_switches_schema"
+    },
+    {
+      "path": "supabase/migrations/20270101021600_an_invoice_week_shows_who_got_it_and_what_is_coming.sql",
+      "sha256": "e6813075356e7ecedc740e4ac66af9f7815c3e9efd6143cef6b6d7b8f723cc37",
+      "installedVersion": "20270101012901",
+      "installedName": "an_invoice_week_shows_who_got_it_and_what_is_coming"
     }
   ]
 }
