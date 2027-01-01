@@ -11,6 +11,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
+import { recheckFoundGames } from '../../../src/lib/home-games/foundGames.mjs';
 import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
@@ -55,6 +56,10 @@ async function handler(req, res) {
     } catch {
       return res.status(503).json({ ok: false, ...result, error: 'Discovery registry unavailable' });
     }
+    // Pages a person read are opened again every two weeks. One that no longer
+    // advertises its game is ordinary: the listing ends on its own date.
+    const foundGames = await recheckFoundGames(getSupabase())
+      .catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
     // A website that refuses collection is an ordinary outcome, not a job
     // failure. Only an unreadable schedule makes this run unhealthy.
     let contacts;
@@ -76,6 +81,7 @@ async function handler(req, res) {
       ok: !down,
       claims,
       gameInvitations,
+      foundGames,
       discovery,
       contacts,
       ...result,

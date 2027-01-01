@@ -22,7 +22,7 @@ import vm from 'node:vm';
 import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER, isVisibleNotification, notificationCache, readNotificationCache } from '../src/lib/notificationVisibility.mjs';
-import { notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
+import { PUSH_TYPES, notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
 import { isNotificationTypeTurnedOff, listTurnedOffNotificationTargets, resolveNotificationMuteTarget } from '../src/lib/notificationTypeMute.mjs';
 import { prefIsOff, pushTypeAllowed, notificationRowPrefKey, SNOOZE_UNTIL_RE } from '../src/lib/push/push-prefs.js';
 import { gateDecision } from '../src/lib/push/push-gate.js';
@@ -74,6 +74,20 @@ test('World Hub types the database does not know are exactly the named gap', () 
     const extra = Object.fromEntries(Object.entries(wh).filter(([type]) => !(type in SNAPSHOT)));
     assert.deepEqual(extra, KNOWN_WORLD_HUB_ONLY,
         'A new World Hub notification type must also be added to Club Arena (notificationTypeMute.ts and fn_notification_type_pref_key), or named here.');
+});
+
+test('Member Attention Alerts have their own switch, apart from club news', () => {
+    // Club Arena 20270101040852 gave the type its key first; until 2027-01-01
+    // this map did not know it, so the switch showed in Club Arena only and a
+    // push of this type passed the gate unnamed.
+    const row = PUSH_TYPES.find((t) => t.key === 'member_attention');
+    assert.equal(row?.label, 'Member Attention Alerts');
+    assert.equal(row?.group, 'Poker and Clubs');
+    assert.equal(SNAPSHOT.member_attention, 'member_attention');
+    assert.equal(notificationTypePrefKeyMap().member_attention, 'member_attention');
+    const gate = (prefs) => gateDecision({ prefs, legacy: null }, 'member_attention', { now: new Date('2027-01-01T18:00:00Z') });
+    assert.equal(gate({ push_type_prefs: { member_attention: false } }).allowed, false);
+    assert.equal(gate({ push_type_prefs: { club_announcement: false } }).allowed, true);
 });
 
 test('diagnostic events have no switch on either side', () => {

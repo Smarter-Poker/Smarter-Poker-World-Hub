@@ -888,6 +888,31 @@ export function isAgilePlanningPokerNoise(rawText = '') {
   return AGILE_PLANNING_POKER_NOISE_RE.test(String(rawText || ''));
 }
 
+const RUNS_A_GAME_RE =
+  /\b(?:i|we)(?:['\u2019](?:m|re|ve)|\s+(?:am|are|have|just|also|currently|usually))*\s+(?:host|hosted|hosting|run|ran|running|organi[sz]e|organi[sz]ing|start(?:ed|ing)?)\b|\b(?:hosting|running|organi[sz]ing)\s+(?:a|an|our|my|the|\d+)\b|\b(?:our|my)\s+(?:[\w$/'-]+\s+){0,5}(?:home\s*games?|poker\s+(?:nights?|games?|clubs?|leagues?|tournaments?)|leagues?|game\s+nights?)\b/i;
+
+/**
+ * True when the writer runs a game. A player asking who wins a hand, or a reviewer
+ * angry at an app, is not a home game host however often they say poker.
+ */
+export function runsAGame(rawText = '') {
+  return RUNS_A_GAME_RE.test(String(rawText || ''));
+}
+
+/** A Meetup topic page ("Free Poker groups - Meetup") is a search result, not a group. */
+export function isMeetupTopicPage(title = '') {
+  const name = /^(.*?)\s+-\s+Meetup$/i.exec(String(title || '').trim())?.[1];
+  return name != null && (/\bgroups?$/i.test(name) && !/\b(?:the|club|league)\b/i.test(name)
+    && /^(?:(?:free|local|online|no|limit|texas|hold|['\u2019]?em|holdem|poker|tournaments?|games?|training|players?|night|cash|ladies|women'?s?|cards?)\s+)*groups?$/i.test(name)
+    || /^poker grupları$/i.test(name)
+    || /^(?:free\s+|texas\s+hold\s*['\u2019]?em\s+)?poker(?:\s+(?:tournaments?|games?|players?|nights?|training))?$/i.test(name));
+}
+
+/** A poker magazine or a national news desk writes about games. It does not run one. */
+export function isPokerNewsDesk(publisher = '') {
+  return /^(?:poker ?news|poker\.org|card ?player|pokerstrategy|upswing poker|abc news\b.*|cnn|bbc.*|reuters|associated press|ap news)(?:\.com)?$/i.test(String(publisher || '').trim());
+}
+
 export function isNonPokerHarvestNoise(rawText = '') {
   const text = String(rawText || '');
   if (!text.trim()) return true;
@@ -5471,6 +5496,7 @@ export async function harvestPublicNewsOrganizerLeads({
           if (
             !rawText ||
             isNonPokerHarvestNoise(rawText) ||
+            isMeetupTopicPage(item.title) ||
             !HARVEST_GENUINE_POKER_SIGNAL_RE.test(rawText)
           ) {
             continue;
@@ -5489,6 +5515,8 @@ export async function harvestPublicNewsOrganizerLeads({
           seenKeys.add(dedupKey);
 
           const vertical = inferOrganizerHarvestVertical(rawText, spec.defaultVertical);
+          // A magazine's piece on a named charity event is still that charity's lead.
+          if (/^(?:home_games|bar_leagues)$/.test(vertical) && isPokerNewsDesk(publisherName)) continue;
           const resolvedSourceKind = toDbSocialSourceKind(
             spec?.sourceKind || spec?.source_kind || 'news_event'
           );
@@ -6183,16 +6211,13 @@ export function hasCommercialProspectPageSignals(html = '', vertical = '') {
     return COMMERCIAL_CHARITY_SIGNAL_RE.test(sanitized);
   }
 
+  // A home game or a bar league is only ever found by the word poker. A clothing
+  // wholesaler, a news site and a tourism office were saved as home game hosts on
+  // 2026-12-31 because their pages said club, event or cards.
+  if (cleanVertical === 'home_games' || cleanVertical === 'bar_leagues') return false;
+
   if (cleanVertical === 'casino_vendors') {
     return COMMERCIAL_VENDOR_EQUIPMENT_SIGNAL_RE.test(sanitized);
-  }
-
-  if (cleanVertical === 'bar_leagues') {
-    return (
-      COMMERCIAL_BAR_LEAGUE_SIGNAL_RE.test(sanitized) ||
-      (/\b(?:bar|pub|tavern|brewery)\b/i.test(sanitized) &&
-        /\b(?:tournament|league|standings|leaderboard|texas|cards)\b/i.test(sanitized))
-    );
   }
 
   if (cleanVertical === 'college_corporate') {

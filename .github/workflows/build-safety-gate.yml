@@ -956,6 +956,8 @@ jobs:
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
           # A dropped function must be proved uncalled (Commander checkouts, 2026-12-23).
           node scripts/ci/check-dropped-function-callers.mjs --base "$BASE_REF"
+          # A picture the live site still uses is not deleted under an open app (2027-01-01).
+          node scripts/ci/check-open-app-pictures.mjs --base "$BASE_REF"
 
       # CHECK 31 (security sweep, 2026-12-10): the manual sweeps of that night
       # made permanent. 31a scans every commit this pull request adds with a
@@ -2890,7 +2892,10 @@ jobs:
         # / 6,200 MB RSS before merge (Vercel's Standard Build Machine OOM-kills
         # at 8,192 MB; tightened from 7,000 MB after 3x Dec 15 2026 warm-cache
         # OOM SIGKILLs when CI PSS reached 5,543 MB with a 5,424 MB client worker).
-        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 -- npm run build:vercel
+        # The compile phase has its own ceiling (2027-01-01): builds that kept
+        # the browser compiler's cache peaked at 5,212 to 5,543 MB there, and
+        # without it at 4,525 MB.
+        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 --max-compile-pss-mb 5200 -- npm run build:vercel
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL DEPLOY RETRY — Automatically re-triggers any Vercel deploy
