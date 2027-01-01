@@ -563,7 +563,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/commander"]) {--art:66.667% 100%}
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile::before {
     content:"";grid-row:1/3;align-self:center;width:100%;aspect-ratio:1;
-    background:url('/images/pnm-redesign/controls.webp') var(--art) / 400% 400% no-repeat;
+    background:url('/images/pnm-redesign/controls-v2.webp') var(--art) / 400% 400% no-repeat;
     filter:drop-shadow(0 6px 4px #010717cc);pointer-events:none;
   }
   body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {

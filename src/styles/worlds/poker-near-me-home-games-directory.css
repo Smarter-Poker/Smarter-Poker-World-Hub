@@ -661,7 +661,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__header > div > div:fi
   height: 48px !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: transparent url('/images/smarterdesign/icons-v2/location.webp') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/location.webp') center / contain no-repeat !important;
   animation: none !important;
 }
 
@@ -688,7 +688,7 @@ body.world-poker-near-me .hgd-page .location-enable-modal__close {
   border: 0 !important;
   border-radius: 0 !important;
   color: transparent !important;
-  background: transparent url('/images/smarterdesign/icons-v2/close.webp') center / contain no-repeat !important;
+  background: transparent url('/images/smarterdesign/icons-v3/close.webp') center / contain no-repeat !important;
   font-size: 0 !important;
 }
 
