@@ -654,8 +654,12 @@ export function planMagazineQrCodes(pages = []) {
     return plan;
 }
 
-/** Outlets whose feed picture is always their own share card, never a photograph. */
-export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com']);
+/**
+ * Outlets whose feed picture is their own advertising, never a photograph:
+ * Pokerfuse sends its share card, and Upswing, a rival training site, sends
+ * promotional art (a "25% Off" course banner reached page 5 of December 2026).
+ */
+export const OUTLET_SHARE_CARD_HOSTS = Object.freeze(['pokerfuse.com', 'upswingpoker.com']);
 
 const SHARE_CARD_PATH_RE = /\/(?:share|og|opengraph|og[-_]image|opengraph[-_]image|social[-_]?cards?|share[-_]?cards?|twitter[-_]image)(?:[/._-]|$)/i;
 
