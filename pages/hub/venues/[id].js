@@ -48,7 +48,7 @@ import {
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { claimReward } from '../../../src/lib/claimReward';
 import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
-import { captureInboundPnmReferral } from '../../../src/lib/poker-near-me/attribution';
+import { captureInboundPnmReferral, countVenueView } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
 import PinToHubButton from '../../../src/components/hub/PinToHubButton';
@@ -1322,6 +1322,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Account-specific permissions, never another user's claim.
   const [claimStatus, setClaimStatus] = useState(null);
   const [venueContributionAccess, setVenueContributionAccess] = useState(null);
+  const [pageViews, setPageViews] = useState(null);
   const canEditVenueGames = venueContributionAccess?.permissions?.can_edit_games === true;
 
   // Map state
@@ -1453,6 +1454,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     if (!venue?.id && !id) return;
     captureInboundPnmReferral({ surface: 'venue_detail', venueId: venue?.id || id });
   }, [venue?.id, id]);
+
+  // Real openings of this page, told to whoever runs the room or could claim it.
+  useEffect(() => {
+    let here = true;
+    setPageViews(null);
+    if (venue?.id) countVenueView(venue.id).then((views) => { if (here) setPageViews(views); });
+    return () => { here = false; };
+  }, [venue?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -5292,10 +5301,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               />
             )}
             {venue.venue_type !== 'home_game' && venue.is_claimed !== true && venueContributionAccess?.is_claimed !== true && (
-              <VenueOwnerClaimCard venue={venue} />
+              <VenueOwnerClaimCard venue={venue} views={pageViews} />
             )}
             {venue.venue_type !== 'home_game' && (
               <div id="venue-contributions-section">
+                {pageViews > 0 && Object.values(venueContributionAccess?.permissions || {}).some(Boolean) && (
+                  <p data-testid="manager-venue-views" style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+                    Your Page Was Opened {pageViews.toLocaleString('en-US')} Times In The Last 30 Days.
+                  </p>
+                )}
                 <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
                   setVenueContributionAccess(access);
                   setClaimStatus(access?.claim?.status || null);

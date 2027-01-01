@@ -492,6 +492,7 @@ jobs:
           __tests__/organizer-contacts.test.mjs
           __tests__/claim-invitations.law.test.mjs
           __tests__/no-business-is-emailed-without-the-owners-approval.law.test.mjs
+          __tests__/a-venue-page-counts-its-views.law.test.mjs
           __tests__/an-approved-letter-goes-once-in-his-words.law.test.mjs
           __tests__/a-venue-says-how-we-know-it-is-open.law.test.mjs
           __tests__/home-game-discovery-imports.test.mjs

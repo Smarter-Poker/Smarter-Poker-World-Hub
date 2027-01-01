@@ -22,6 +22,7 @@ function getServiceClient() {
 }
 
 const ALLOWED_EVENTS = new Set([
+  'venue_view',
   'search_executed',
   'zero_results',
   'filter_applied',
@@ -94,6 +95,17 @@ export default async function handler(req, res) {
   const safeTarget = typeof body.target === 'string'
     ? body.target.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || null
     : null;
+
+  // A room page was opened. One count per venue per day is kept and nothing about the
+  // reader (pnm_venue_views). Robots and test sites are answered and not counted.
+  if (eventType === 'venue_view') {
+    const robot = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i.test(String(req.headers?.['user-agent'] || 'bot'));
+    const sb = parsedVenueId && !robot && isProductionRuntime(process.env) ? getServiceClient() : null;
+    const callerKey = sb ? durableCallerKey(req) : null;
+    if (!callerKey || !await durableRateLimitAllows(sb, { key: `pnm-venue-view:${callerKey}`, max: 60, windowSeconds: 3600 })) return res.status(200).json({ views: null });
+    const { data, error } = await sb.rpc('pnm_count_venue_view', { p_venue: parsedVenueId });
+    return res.status(200).json({ views: !error && Number.isInteger(data) ? data : null });
+  }
 
   // Structured first-party log (picked up by Vercel runtime logs without external telemetry SDKs)
   console.info(JSON.stringify({

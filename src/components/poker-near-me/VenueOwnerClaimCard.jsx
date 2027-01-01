@@ -56,7 +56,7 @@ export function buildVenueSelfServeTrialHref(venue) {
  * B2B Room Owner Growth & Live Embed Preview Card shown on unclaimed poker rooms.
  * Lazy-loaded below the fold on /hub/venues/[id] so it adds zero initial JS weight.
  */
-export default function VenueOwnerClaimCard({ venue }) {
+export default function VenueOwnerClaimCard({ venue, views = null }) {
   const [showEmbedPreview, setShowEmbedPreview] = useState(false);
   const [embedTheme, setEmbedTheme] = useState('dark');
   const [embedView, setEmbedView] = useState('both');
@@ -202,6 +202,9 @@ export default function VenueOwnerClaimCard({ venue }) {
             Claim Your Free Room Listing To Publish Official Hours, Daily Tournament Schedules,
             Promotions, And Live Cash Game Feeds, Plus Embed A Live Room Widget On Your Website.
           </p>
+          {views > 0 && <p data-testid="venue-views" style={{ margin: '8px 0 0', fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+            This Page Was Opened {views.toLocaleString('en-US')} Times In The Last 30 Days.
+          </p>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <button

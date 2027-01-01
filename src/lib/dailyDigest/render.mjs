@@ -6,7 +6,7 @@
  * __tests__/daily-digest.test.mjs. The look matches the Pep Nation Lab digest
  * (dark card, teal accent, red only where a rule fired).
  */
-import { homeGameHostRows, homeGamesRows } from './homeGames.mjs';
+import { homeGameHostRows, homeGamesRows, weekRows } from './homeGames.mjs';
 import { hubStuckRows } from './hubStuck.mjs';
 import { searchGrowthRows } from './searchGrowth.mjs';
 
@@ -1457,7 +1457,7 @@ function limiterRefusalCard(digest) {
 
 function homeGamesCard(digest) {
     const card = (title, rows) => (rows.length ? cardOpen(title) + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose : '');
-    return card('Home Games', homeGamesRows(digest)) + card('Home Game Hosts', homeGameHostRows(digest));
+    return card('Home Games', homeGamesRows(digest)) + card('Home Game Hosts', homeGameHostRows(digest)) + card('Poker Near Me This Week', weekRows(digest));
 }
 
 function hubStuckCard(digest) {
@@ -2139,6 +2139,11 @@ export function buildText(digest, opts = {}) {
     if (hostRows.length) {
         lines.push('', 'HOME GAME HOSTS');
         for (const [label, value, sub] of hostRows) lines.push(`${label}: ${value}  (${sub})`);
+    }
+    const week = weekRows(digest);
+    if (week.length) {
+        lines.push('', 'POKER NEAR ME THIS WEEK');
+        for (const [label, value, sub] of week) lines.push(`${label}: ${value}  (${sub})`);
     }
     const stuck = hubStuckRows(digest);
     if (stuck.length) {
