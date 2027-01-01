@@ -194,6 +194,23 @@ test('a league that prints its address somewhere its website is not read is invi
   }
 });
 
+test('a game a person found is invited at the address its organizer publishes, once, however many share the website', async () => {
+  const found = (id, email, over = {}, contact = {}) => game(id, 'x', { pnm_game_sources: { url: 'https://www.facebook.com/pub' + id, enabled: true, read_by: 'person' },
+    pnm_game_contacts: { organizer: 'League ' + id, kind: 'bar_league', email, proof_url: 'https://www.facebook.com/pub' + id, checked_on: '2027-01-01', ...contact }, ...over });
+  const asked = [];
+  const db = world({ imports: [found(1, 'one@gmail.com'), found(2, 'one@gmail.com'), found(3, 'two@gmail.com'), found(4, null), found(5, 'host@gmail.com', {}, { kind: 'home_group' })] });
+  assert.equal((await invite(db, { collect: site(asked) })).queued, 2);
+  assert.deepEqual(asked, [], 'a person already read the page, so nothing is opened');
+  assert.deepEqual(db.tables.growth_auto_outreach_queue.map((row) => [row.prospect_email, row.organization_name]), [['one@gmail.com', 'League 1'], ['two@gmail.com', 'League 3']]);
+  const [row] = db.tables.growth_auto_outreach_queue;
+  assert.match(row.metadata.claim.evidence, /^Read 2027-01-01: one@gmail\.com is published at https:\/\/www\.facebook\.com\/pub1/);
+  assert.equal(row.metadata.ownerApproval, undefined, 'it waits for the owner like every other');
+  assert.match(claims.buildClaimInvitationEmail(row, { link: 'https://x.test', unsubUrl: 'https://x.test/u', postalLine: 'x' }).text, /because you advertise it on a public page/);
+  assert.equal((await invite(db, { now: NOW + 3 * 864e5 })).queued, 0, 'never twice');
+  const before = world({ imports: [found(1, 'info@lodge.test')], queue: [{ id: 'q', dedupe_key: 'email:bob@lodge.test', recipient_domain: 'lodge.test', created_at: '2026-01-01' }] });
+  assert.equal((await invite(before)).queued, 0, 'an organization already written to at its own domain is left alone');
+});
+
 test('only a repeating, published, unclaimed launch-area game from a public organization is eligible', async () => {
   const asked = [];
   const refuse = [{ city: 'Austin', state: 'TX' }, { status: 'review' }, { status: 'suppressed' }, { frequency: null }, { group_id: 'g' },

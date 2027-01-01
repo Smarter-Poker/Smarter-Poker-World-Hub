@@ -923,6 +923,15 @@ const nextConfig = {
     }
 
     if (!dev && !isServer) {
+      // The browser compiler reads no cache pack either (2027-01-01). Vercel
+      // killed this worker at 8 GB again on a colour change, from a restored
+      // cache (dpl_E1fqGmfg7jfj6Waf4mhhTxYX5zv2). What the restored pack costs
+      // depends on which deployment wrote it, so no check on a pull request
+      // sees it. Measured on main 1775148b warm from ed7b3e94: compile peak
+      // 5,281 -> 4,525 MB, and the build was no slower (373 -> 335 s). Runs
+      // 53105433365 and 53105454597. A cap of 16 modules at once changed
+      // nothing (5,339 MB, run 53105452898).
+      config.cache = false;
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
     }

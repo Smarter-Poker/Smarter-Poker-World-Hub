@@ -8,21 +8,16 @@ set local lock_timeout = '3s';
 
 do $$ begin
   if to_regprocedure('smarter_private.pnm_queue_tournament_reminders(timestamptz)') is null
-    or to_regclass('public.pnm_tournament_going') is null
+    or (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'pnm_tournament_going'
+      and column_name in ('unlisted_since', 'only_me', 'answered_at')) <> 3
+    or not exists (select from information_schema.columns where table_schema = 'public'
+      and table_name = 'pnm_tournament_reminders' and column_name = 'unlisted_since')
     or not exists (select from cron.job where jobname = 'pnm-tournament-digests' and active
       and command like '%pnm_queue_tournament_digests();%pnm_queue_tournament_reminders();')
   then raise exception 'Tournament reminder prerequisites changed'; end if;
   if md5(pg_get_functiondef('smarter_private.pnm_queue_tournament_reminders(timestamptz)'::regprocedure)) is distinct from 'fbad46085f9db06668ed507ca2d1babc'
   then raise exception 'Unexpected predecessor: pnm_queue_tournament_reminders'; end if;
 end $$;
-
-alter table public.pnm_tournament_reminders add column unlisted_since timestamptz;
-alter table public.pnm_tournament_going add column unlisted_since timestamptz;
-alter table public.pnm_tournament_going add column only_me boolean not null default false;
-alter table public.pnm_tournament_going add column answered_at timestamptz;
-grant update (only_me, answered_at) on public.pnm_tournament_going to service_role;
-comment on column public.pnm_tournament_going.only_me is 'True: accepted friends do not see it either.';
-comment on column public.pnm_tournament_going.answered_at is 'When the player answered, or dismissed, How Did It Go.';
 
 -- "No Limit Hold'em 6:00PM $200 Buy In" is a template: the time and price are columns.
 create function smarter_private.pnm_tournament_name(p text) returns text

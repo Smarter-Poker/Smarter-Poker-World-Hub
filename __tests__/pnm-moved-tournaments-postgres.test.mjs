@@ -16,7 +16,8 @@ const root = resolve(import.meta.dirname, '..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261231101700_pnm_tournament_reminders.sql'), 'utf8');
 const wording = readFileSync(join(root, 'supabase/migrations/20261231103000_pnm_reminder_says_the_price_once.sql'), 'utf8');
 const going = readFileSync(join(root, 'supabase/migrations/20270101050349_friends_see_who_is_going_to_a_tournament.sql'), 'utf8');
-const moves = readFileSync(join(root, 'supabase/migrations', readdirSync(join(root, 'supabase/migrations')).find((file) => file.endsWith('_a_tournament_that_moves_keeps_its_players.sql'))), 'utf8');
+const installed = (suffix) => readFileSync(join(root, 'supabase/migrations', readdirSync(join(root, 'supabase/migrations')).find((file) => file.endsWith(suffix))), 'utf8');
+const moves = ['_a_plan_can_be_hidden_answered_or_unlisted.sql', '_a_tournament_that_moves_keeps_its_players.sql'].map(installed).join('\n');
 const follow = readFileSync(join(root, 'supabase/migrations/20261201152725_pnm_follow_alerts.sql'), 'utf8');
 const delivery = follow.slice(follow.indexOf('create or replace function public.pnm_follow_alert_allowed('),
   follow.indexOf('create or replace function public.pnm_follow_alert_money('));
