@@ -29,6 +29,10 @@ import {
     deliverVipLifecycleNotice,
 } from '../../../../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
+import {
+    isAbandonedVipIntroCheckoutSession,
+    sendVipAbandonedCheckoutRecoveryNudge,
+} from '../../../../src/lib/promoCampaigns/vipAbandonedCheckoutNudge.mjs';
 import { compensatedIntro, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { describeUnpaidCheckout, failedPurchasePatch } from '../../../../src/lib/store/purchaseFailure.mjs';
@@ -1110,6 +1114,20 @@ async function handleCheckoutExpired(session, eventType = 'checkout.session.expi
                         );
                     }
                 }
+            }
+        }
+
+        if (isAbandonedVipIntroCheckoutSession(session)) {
+            try {
+                await sendVipAbandonedCheckoutRecoveryNudge(getSupabase(), {
+                    userId: metadata.user_id,
+                    sessionId: session?.id || null,
+                });
+            } catch (recoveryErr) {
+                console.warn(
+                    '[stripe-webhook] abandoned $1 VIP recovery nudge failed (non-blocking):',
+                    recoveryErr?.message || recoveryErr
+                );
             }
         }
     }
