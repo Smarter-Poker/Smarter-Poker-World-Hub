@@ -63,5 +63,5 @@ test('both screens are wired in and the owner is told', () => {
 test('closing an account removes the player\'s photos', async () => {
   const w = world({ rows: [{ table: 'pnm_venue_photos', id: PHOTO, user_id: ACTOR, status: 'approved', path: 'venue-photos/7/c.jpg' }] });
   assert.equal(await removePlayerPhotos(w.db, ACTOR), 1); assert.deepEqual(w.removed, ['venue-photos/7/c.jpg']);
-  assert.match(read('pages/api/account/delete-gdpr.js'), /removePlayerPhotos\(supabase, user\.id\)/);
+  assert.match(read('src/lib/account/earnPrivacyRows.mjs'), /await removePlayerPhotos\(supabase, userId\)/);
 });

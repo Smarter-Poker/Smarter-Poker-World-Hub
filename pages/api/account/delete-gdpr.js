@@ -38,7 +38,6 @@ import { rateLimit } from "../../../src/lib/apiRateLimit";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireAccountClosureProof } from '../../../src/lib/accountClosureProof.mjs';
 import { eraseEarnPrivacyRows } from '../../../src/lib/account/earnPrivacyRows.mjs';
-import { removePlayerPhotos } from '../../../src/lib/poker-near-me/venuePhotos.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -162,10 +161,6 @@ export default async function handler(req, res) {
                 success: false,
                 error: 'Account data was anonymised, but survey and Earn Diamonds rows could not be removed yet.',
             });
-        }
-
-        try { await removePlayerPhotos(supabase, user.id); } catch (error) {
-            console.error('[account/delete-gdpr] room photos not removed:', requestId, error?.code || error?.message);
         }
 
         // ─────────────────────────────────────────────────────────────
