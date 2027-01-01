@@ -1065,7 +1065,7 @@ function TournamentsThisWeekendPage({
             margin-bottom: 16px;
           }
           .live-indicator {
-            background: #3785c5;
+            background: #57b3ff;
             color: #000;
             padding: 2px 6px;
             border-radius: 0;
@@ -1082,7 +1082,7 @@ function TournamentsThisWeekendPage({
             color: #38bdf8;
           }
           .highlight-gold {
-            color: #3b8fd3;
+            color: #78c2ff;
           }
           .weekend-lead {
             font-size: 1.05rem;
@@ -1370,7 +1370,7 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           margin-left: auto;
           font-size: 15px;
           font-weight: 700;
-          color: #3785c5;
+          color: #57b3ff;
         }
         .card-name {
           font-size: 14px;
@@ -1407,16 +1407,16 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           color: #86daff;
         }
         .pill.gtd {
-          background: rgba(59, 143, 211, 0.18);
-          color: #3b8fd3;
+          background: rgba(120, 194, 255, 0.18);
+          color: #78c2ff;
         }
         .pill.weekend-badge {
           background: rgba(56, 189, 248, 0.18);
           color: #38bdf8;
         }
         .pill.open-now-badge {
-          background: rgba(55, 133, 197, 0.2);
-          color: #4a9bde;
+          background: rgba(87, 179, 255, 0.2);
+          color: #8dccff;
           font-weight: 700;
         }
         .card-footer {
@@ -1449,8 +1449,8 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
           color: #ffffff;
         }
         .remind-me-btn.saved {
-          background: #2a6596;
-          border-color: #347db9;
+          background: #398acc;
+          border-color: #46aafb;
           color: #ffffff;
         }
         .card-link {

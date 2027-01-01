@@ -173,7 +173,7 @@ body.world-poker-near-me .pnm-status-rail__item dd {
   overflow-wrap: anywhere;
 }
 
-body.world-poker-near-me .pnm-status-rail__item--live dd { color: #8fc4f0 !important; }
+body.world-poker-near-me .pnm-status-rail__item--live dd { color: #bce1ff !important; }
 body.world-poker-near-me .pnm-status-rail__item--offline dd { color: #ff8a96 !important; }
 
 /* Painted three-slice panel (.pnc-panel): the body carries the one rim. */
