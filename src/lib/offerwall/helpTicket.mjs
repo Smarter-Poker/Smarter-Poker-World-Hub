@@ -19,6 +19,7 @@ import { loadActivityRows, loadLedgerRows } from './playerRows.mjs';
 import { dropProof, readProof, storeProof } from './proof.mjs';
 import { PROOF_LINE, hasProof } from './proofLine.mjs';
 import { cleanMicroTaskTitle } from './ratings.mjs';
+import { tellOwnerOfAddition } from './ticketAddition.mjs';
 
 export const HELP_SUBJECT = 'Micro Task Help:';
 export const HELP_NOTE_MAX = 1000;
@@ -69,8 +70,16 @@ async function openTicketFor(supabase, userId, key) {
 /**
  * The answer for a ticket that is already open. New words and a picture sent now
  * are added to it: until 2026-12-31 a second report was answered and thrown away.
+ * The owner is messaged about what was added, after it is saved.
  */
-async function alreadyOpen(supabase, open, picture, words = '', detail = '') {
+async function alreadyOpen(supabase, open, picture, { words = '', detail = '', userId, tellOwner }) {
+  const answer = await addToOpenTicket(supabase, open, picture, words, detail);
+  const added = { words: answer.body.added ? words : '', picture: answer.body.proof?.stored ? PROOF_LINE : '' };
+  if (added.words || added.picture) await tellOwner(supabase, { ticket: open, reference: answer.body.ticket, userId, ...added });
+  return answer;
+}
+
+async function addToOpenTicket(supabase, open, picture, words, detail) {
   let ticket = open;
   const body = { ok: true, ticket: ticketReference(ticket.id), duplicate: true };
   const held = String(ticket.description || '');
@@ -105,7 +114,7 @@ async function alreadyOpen(supabase, open, picture, words = '', detail = '') {
  *   ticket is written; when it answers false it has already answered the request
  * @returns {Promise<{ statusCode: number, body: object } | null>} null after mayOpen said no
  */
-export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note, detail = '', proof: rawProof }, { mayOpen = async () => true } = {}) {
+export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note, detail = '', proof: rawProof }, { mayOpen = async () => true, tellOwner = tellOwnerOfAddition } = {}) {
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
   if (!userId || !PART_RE.test(provider) || !PART_RE.test(offerId)) {
@@ -115,9 +124,10 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
   const failed = { statusCode: 503, body: { ok: false, ticket: null, error: 'Your Help Ticket Could Not Be Opened Right Now. Please Try Again.' } };
   const picture = rawProof ? readProof(rawProof) : null;
   const words = String(note || '').trim().slice(0, HELP_NOTE_MAX);
+  const more = { words, detail, userId, tellOwner };
   try {
     const existing = await openTicketFor(supabase, userId, key);
-    if (existing) return alreadyOpen(supabase, existing, picture, words, detail);
+    if (existing) return alreadyOpen(supabase, existing, picture, more);
 
     const [catalog, ledgerRows, activityRows] = await Promise.all([
       supabase
@@ -179,7 +189,7 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
     if ((error || !data?.id) && proof?.stored) await dropProof(supabase, id);
     if (error?.code === '23505') {
       const other = await openTicketFor(supabase, userId, key);
-      return other ? alreadyOpen(supabase, other, picture, words, detail) : failed;
+      return other ? alreadyOpen(supabase, other, picture, more) : failed;
     }
     if (error || !data?.id) {
       console.error('[offerwall/help] ticket not written', error?.message || 'no row');
