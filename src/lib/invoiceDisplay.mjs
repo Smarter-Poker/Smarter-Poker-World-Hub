@@ -68,7 +68,7 @@ export function invoiceTimeLabel(value) {
 
 export const invoiceDueLabel = invoiceTimeLabel;
 
-export const INVOICE_TONES = Object.freeze({ paid: '#31A24C', warning: '#0084FF', danger: '#E41E3F', muted: '#8A8D91' });
+export const INVOICE_TONES = Object.freeze({ paid: '#4DC660', warning: '#86DAFF', danger: '#FF8A93', muted: '#9FBACC' });
 
 export function invoiceStatusDisplay(row) {
     const status = row?.status;

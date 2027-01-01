@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { formatInvoiceChips, invoiceTimeLabel, receiptActorName, remainingAmount } from '../../lib/invoiceDisplay.mjs';
 
-const buttonStyle = { background: 'transparent', color: 'inherit', border: '1px solid currentColor', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', font: 'inherit' };
-const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit' };
+const buttonStyle = { background: 'linear-gradient(180deg, #233650, #0e1828)', color: '#f4f8ff', border: '1px solid #5d7896', boxShadow: 'inset 0 1px 0 rgba(214, 232, 255, 0.34), 0 4px 10px rgba(0, 0, 0, 0.4)', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', font: 'inherit' };
+const inputStyle = { background: 'linear-gradient(180deg, #08101a, #101b2a)', color: '#f4f8ff', border: '1px solid #3a4f69', borderRadius: 8, width: '100%', boxSizing: 'border-box', padding: '6px 8px', font: 'inherit' };
 
 function CorrectReceipt({ row, receipt, request, onChanged }) {
     const [editing, setEditing] = useState(false);
