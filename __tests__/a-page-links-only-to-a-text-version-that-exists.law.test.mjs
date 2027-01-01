@@ -62,7 +62,7 @@ test('a guide says the same in both versions, and an unknown slug is still a 404
 });
 
 test('a weekend page links to the state home games page, which always exists', () => {
-  const weekend = read('pages/hub/poker-near-me/in/[state]/[city]/this-weekend.js');
+  const weekend = read('pages/hub/poker-near-me/in/[state]/[city]/[when].js');
   assert.doesNotMatch(weekend, /home-games\/in\/\$\{[^}]+\}\/\$\{/);
   assert.match(weekend, /href: `\/hub\/home-games\/in\/\$\{state\.code\.toLowerCase\(\)\}`/);
   // The one reason the state page may answer 404 is a state that is not one.

@@ -53,9 +53,15 @@ export function weekendWindowDates(now = new Date()) {
   return getWeekendDates(now).dates.filter((date) => date >= today);
 }
 
-async function readDay(origin, date, { state = null, maxBuyin = null } = {}) {
+/** The dates one page covers. */
+export function intentWindowDates(intent, now = new Date()) {
+  return intent === 'this-weekend' ? weekendWindowDates(now) : budgetWindowDates(now);
+}
+
+async function readDay(origin, date, { state = null, maxBuyin = null, venue = null } = {}) {
   const params = new URLSearchParams({ exact_date: date });
   if (state) params.set('state', state);
+  if (venue) params.set('venue_id', String(venue));
   if (maxBuyin) params.set('maxBuyin', String(maxBuyin));
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), READ_TIMEOUT_MS) : null;
@@ -170,7 +176,7 @@ export async function intentRelatedLinks({ origin, state, city = null, venues = 
     && (!citySlug || !e.city || cityTitleToSlug(e.city) === citySlug))) {
     links.push({
       href: entry.path,
-      name: tournamentPageTitle(entry.intent, entry.city || stateName),
+      name: tournamentPageTitle(entry.intent, entry.city || stateName, entry.near),
       meta: `${entry.count} Tournaments`,
     });
   }
@@ -192,4 +198,17 @@ export function sparseIntentResponse(res, state) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Robots-Tag', 'noindex, follow');
   return { props: { state, sparse: true } };
+}
+
+/**
+ * One dated tournament, only if the public schedule lists it: the same feed and
+ * the same qualification every other page reads. { ok: false } means try again.
+ */
+export async function fetchPublicTournament({ origin, id, lookup }) {
+  const found = await lookup(id);
+  if (found === null) return { ok: false, row: null };
+  if (!found?.event_date || !found.venue_id) return { ok: true, row: null };
+  const day = String(found.event_date).slice(0, 10);
+  const { ok, rows } = await readDay(origin, day, { venue: found.venue_id });
+  return { ok, row: rows.find((row) => String(row.id).toLowerCase() === String(id).toLowerCase()) || null };
 }

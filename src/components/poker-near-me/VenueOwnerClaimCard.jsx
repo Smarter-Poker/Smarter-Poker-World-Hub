@@ -196,10 +196,10 @@ export default function VenueOwnerClaimCard({ venue, views = null }) {
             Room Manager Tools
           </div>
           <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 700, color: '#ffffff' }}>
-            Manage {venue.name || 'This Poker Room'}?
+            Is This Your Room?
           </h3>
           <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5, color: '#cbd5e1' }}>
-            Claim Your Free Room Listing To Publish Official Hours, Daily Tournament Schedules,
+            Claim {venue.name || 'This Poker Room'} Free To Publish Official Hours, Daily Tournament Schedules,
             Promotions, And Live Cash Game Feeds, Plus Embed A Live Room Widget On Your Website.
           </p>
           {views > 0 && <p data-testid="venue-views" style={{ margin: '8px 0 0', fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>

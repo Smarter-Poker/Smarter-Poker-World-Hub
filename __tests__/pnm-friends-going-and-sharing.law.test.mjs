@@ -1,0 +1,120 @@
+/**
+ * A shared tournament opened a whole day's list with no picture, and there was no way
+ * to see that a friend was going. Each dated tournament now has its own page, and a
+ * player's friends, and only they, can see that they are going (2026-12-31).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { friendsGoingLine, tournamentPagePath, tournamentShareImage, tournamentShareText, tournamentTitle } from '../src/lib/poker-near-me/tournamentPage.mjs';
+import { fetchPublicTournament } from '../src/lib/poker-near-me/intentPagesServer.mjs';
+
+const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const ID = '6e3d241a-bf82-4cca-8fe8-0fa1b8b3a15e';
+const row = { id: ID, venue_id: 3, venue_name: 'The Venetian Resort', tournament_name: 'Nightly Mega Stack', buy_in: 120, guaranteed: 5000, event_date: '2027-01-02', start_time: '7:10PM', city: 'Las Vegas', state: 'NV' };
+
+function table(rows) {
+  const filters = [];
+  const query = {
+    select: () => query, limit: () => query,
+    eq: (key, value) => { filters.push((r) => r[key] === value); return query; },
+    in: (key, values) => { filters.push((r) => values.includes(r[key])); return query; },
+    upsert: (value) => { rows.push(value); return Promise.resolve({ error: null }); },
+    delete: () => { query.removing = true; return query; },
+    then: (done) => {
+      const hit = rows.filter((r) => filters.every((f) => f(r)));
+      if (query.removing) hit.forEach((r) => rows.splice(rows.indexOf(r), 1));
+      return Promise.resolve({ data: hit, error: null }).then(done);
+    },
+  };
+  return query;
+}
+
+async function route(tables, user) {
+  const code = ts.transpileModule(read('pages/api/poker/tournament-going.js'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  const real = await import('../src/lib/home-games/playerBlocks.server.mjs');
+  const today = await import('../src/lib/poker-near-me/pnmToday.mjs');
+  const mod = { exports: {} };
+  const db = { from: (name) => table(tables[name] || []) };
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'test' } }, Date, Set, Map, Promise, String, Object, Array,
+    require: (name) => (name.endsWith('supabaseServerClient') ? { createClient: () => db }
+      : name.endsWith('apiRateLimit') ? { applyRateLimit: () => true, LIMITS: {} }
+        : name.endsWith('serverAuth') ? { getServerUserWithFallback: async () => ({ user }) }
+          : name.endsWith('apiErrorHandler') ? { reportApiError: (e) => { throw e; } }
+            : name.endsWith('pnmToday.mjs') ? today : real) });
+  return async (req) => {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = JSON.parse(JSON.stringify(b)); return this; } };
+    await mod.exports.default({ query: {}, headers: {}, ...req }, res);
+    return res;
+  };
+}
+
+test('only accepted friends are named, in either direction, and never one who is blocked', async () => {
+  const going = ['me', 'ana', 'ben', 'stranger', 'asked', 'blocked'].map((user_id) => ({ user_id, tournament_id: ID }));
+  const tables = {
+    pnm_tournament_going: going,
+    friendships: [
+      { user_id: 'me', friend_id: 'ana', status: 'accepted' }, { user_id: 'ben', friend_id: 'me', status: 'accepted' },
+      { user_id: 'asked', friend_id: 'me', status: 'pending' }, { user_id: 'me', friend_id: 'blocked', status: 'accepted' },
+    ],
+    blocked_users: [{ blocker_id: 'blocked', blocked_id: 'me' }],
+    profiles: ['ana', 'ben', 'stranger', 'asked', 'blocked'].map((id) => ({ id, username: id })),
+  };
+  const res = await (await route(tables, { id: 'me' }))({ method: 'GET', query: { tournaments: ID } });
+  assert.equal(res.code, 200);
+  assert.deepEqual(res.body, { success: true, going: [ID], friends: { [ID]: ['ana', 'ben'] } }, 'no stranger, no total');
+  assert.match(res.headers['Cache-Control'], /private, no-store/);
+});
+
+test('going is saved once for a listed tournament and can be taken back', async () => {
+  const tables = { pnm_tournament_going: [], venue_daily_tournaments: [{ id: ID, event_date: '2999-01-01', is_active: true, is_suppressed: false }] };
+  const call = await route(tables, { id: 'me' });
+  assert.equal((await call({ method: 'POST', body: { tournament: ID, going: true } })).body.going, true);
+  assert.equal(tables.pnm_tournament_going.length, 1);
+  assert.equal((await call({ method: 'POST', body: { tournament: ID, going: false } })).body.going, false);
+  assert.equal(tables.pnm_tournament_going.length, 0);
+  tables.venue_daily_tournaments[0].event_date = '2020-01-01';
+  assert.equal((await call({ method: 'POST', body: { tournament: ID, going: true } })).code, 404);
+  for (const body of [{}, { tournament: 'x', going: true }, { tournament: ID }, { tournament: `${ID},${ID}`, going: true }]) {
+    assert.equal((await call({ method: 'POST', body })).code, 400);
+  }
+  assert.equal((await (await route(tables, null))({ method: 'GET', query: { tournaments: ID } })).code, 401);
+});
+
+test('the table is closed to every signed-in and signed-out reader', () => {
+  const sql = read('supabase/migrations/20270101050349_friends_see_who_is_going_to_a_tournament.sql');
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on public\.pnm_tournament_going from public, anon, authenticated, service_role/);
+  assert.match(sql, /grant select, insert, delete on public\.pnm_tournament_going to service_role/);
+});
+
+test('a share says what, where and when, and carries its own picture', () => {
+  assert.equal(tournamentShareText(row), '$120 Nightly Mega Stack, At The Venetian Resort, Sat, Jan 2 7:10 PM');
+  assert.equal(tournamentTitle({ ...row, tournament_name: '$120 Turbo' }), '$120 Turbo');
+  assert.equal(tournamentPagePath(ID), `/hub/poker-near-me/tournament/${ID}`);
+  assert.equal(tournamentPagePath('42'), null);
+  const image = new URL(tournamentShareImage(row));
+  assert.equal(image.pathname, '/api/og/plan-card');
+  assert.equal(image.searchParams.get('gtd'), '$5,000');
+  assert.equal(friendsGoingLine(['Ana']), 'Ana Is Going');
+  assert.equal(friendsGoingLine(['Ana', 'Ben', 'Cy', 'Di']), 'Ana, Ben And 2 More Friends Are Going');
+  assert.equal(friendsGoingLine([]), '');
+});
+
+test('the page shows only what the public schedule lists, and says try again when it cannot tell', async () => {
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => { assert.match(String(url), /exact_date=2027-01-02&venue_id=3/); return { ok: true, json: async () => ({ success: true, tournaments: [row] }) }; };
+    const found = { venue_id: 3, event_date: '2027-01-02' };
+    assert.equal((await fetchPublicTournament({ origin: 'https://x', id: ID, lookup: async () => found })).row, row);
+    assert.deepEqual(await fetchPublicTournament({ origin: 'https://x', id: ID.replace('6', '7'), lookup: async () => found }), { ok: true, row: null }, 'known but not listed is not shown');
+    assert.deepEqual(await fetchPublicTournament({ origin: 'https://x', id: ID, lookup: async () => null }), { ok: false, row: null });
+    assert.deepEqual(await fetchPublicTournament({ origin: 'https://x', id: ID, lookup: async () => undefined }), { ok: true, row: null });
+  } finally { globalThis.fetch = real; }
+  const page = read('pages/hub/poker-near-me/tournament/[id].js');
+  for (const part of ['GoingButton', 'TournamentReminderButton', 'ShareTournamentButton', 'Directions', 'Add To Calendar', 'Log In Bankroll', 'lastCheckedCopy', 'Is This Right?', 'noindex']) assert.ok(page.includes(part), part);
+});

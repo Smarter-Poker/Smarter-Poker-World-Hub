@@ -5455,7 +5455,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           name: nearMeFacts.name,
           pricing: nearMeFacts.price,
           alternative_to: ['PokerAtlas', 'Bravo Poker Live'],
-          capabilities: `${roomLabel} Venues, 800+ Weekly Tournaments, WSOP/WPT Series, Cash Stakes And Directions`,
+          capabilities: `${roomLabel} Venues, 1,800+ Weekly Tournaments, WSOP/WPT Series, Cash Stakes And Directions`,
           feature_url: `${base}/features/poker-near-me`,
           markdown_url: `${base}/features/poker-near-me.md`,
           app_url: `${base}/hub/poker-near-me/lobby`,

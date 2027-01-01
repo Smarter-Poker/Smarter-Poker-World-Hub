@@ -266,7 +266,7 @@ describe('[pnmTab].js route-first entry and lazy mounting contract', () => {
 
   it('keeps entrySlug tied to requestedCanonicalSlug so in-page anchor clicks never reshuffle sections', () => {
     assert.match(page, /const \[entrySlug, setEntrySlug\] = useState\(requestedCanonicalSlug \|\| 'venues'\);/);
-    assert.match(page, /orderedPrimarySections\(entrySlug\)\.map\(/);
+    assert.match(page, /orderedPrimarySections\(entrySlug\)\.filter\(\(tab\) => tab\.key === leadingPrimary \|\| openedSections\[tab\.key\]\)\.map\(/);
     assert.match(page, /orderedEventSections\(entrySlug\)\.map\(/);
     assert.match(page, /<MoreTabPanel[\s\S]*?entrySlug=\{entrySlug\}/);
   });
