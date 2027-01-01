@@ -8,11 +8,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { pathToRegexp, compile } = require('next/dist/compiled/path-to-regexp');
-const root = new URL('../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../', import.meta.url));
 const config = fs.readFileSync(path.join(root, 'next.config.js'), 'utf8');
 const rules = [...config.matchAll(/\{ source: '(\/images\/[^']+)', destination: '(\/images\/[^']+)', permanent: (true|false) \}/g)];
 
