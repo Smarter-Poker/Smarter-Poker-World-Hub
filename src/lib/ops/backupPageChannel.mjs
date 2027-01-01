@@ -179,7 +179,8 @@ export async function sendAdminWebPushAlert(sb, page, {
     const payload = buildWebPushPayload({
       title: `[Critical] ${rawTitle}`.slice(0, 120),
       body: `Rule: ${rule} - Detected ${chicagoWhen} Central.`,
-      url: '/admin/reliability',
+      // The same page reaches the owner in Messenger (ownerMessenger.mjs).
+      url: '/hub/messenger',
       tag: `sp-critical-page-${page?.id ?? rule}`,
       requireInteraction: true,
       data: {

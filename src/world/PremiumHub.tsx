@@ -526,7 +526,7 @@ export default function PremiumHub() {
                 }}
             >
                 <SideMenuOrb icon="🏠" label="DASHBOARD" onClick={() => router.push('/hub')} index={0} />
-                <SideMenuOrb icon="🏆" label="CHALLENGES" onClick={() => router.push('/hub/challenges')} index={1} />
+                <SideMenuOrb icon="🏆" label="CHALLENGES" onClick={() => router.push('/hub/training/challenges')} index={1} />
                 <SideMenuOrb icon="🛒" label="STORE" onClick={() => router.push('/hub/diamond-store')} index={2} />
             </div>
 
@@ -614,7 +614,7 @@ export default function PremiumHub() {
                 }}
             >
                 <BottomCard imageUrl="/images/news_card_art.webp" label="NEWS" onClick={() => router.push('/hub/news')} />
-                <BottomCard label="LEADERBOARD" onClick={() => router.push('/hub/leaderboard')} />
+                <BottomCard label="LEADERBOARD" onClick={() => router.push('/hub/leaderboards')} />
                 <BottomCard label="SETTINGS" onClick={() => router.push('/hub/settings')} />
             </div>
         </div>
