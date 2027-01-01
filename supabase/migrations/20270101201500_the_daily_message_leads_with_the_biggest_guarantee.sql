@@ -8,8 +8,8 @@ begin;
 set local lock_timeout = '3s';
 do $$
 begin
-  if md5((select prosrc from pg_proc where oid='smarter_private.pnm_queue_tournament_digests(timestamptz)'::regprocedure))
-       is distinct from '6b5892c555c4e3ccd993c48ff0b0a555' then
+  if md5(pg_get_functiondef('smarter_private.pnm_queue_tournament_digests(timestamptz)'::regprocedure))
+       is distinct from 'e297ce6b5b84fbefeb48760bbfd2d647' then
     raise exception 'Installed digest function changed';
   end if;
 end $$;
