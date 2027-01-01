@@ -20,3 +20,5 @@ Each line: what a player saw, why, and the test that fails if it comes back.
 | Two agents built the same thing twice (usual nights, this day) | The search was for the new name, not for what the page already shows | `__tests__/pnm-usual-weekly-tournaments.law.test.mjs` |
 | River Cities Royale showed no tournaments | Its calendar is drawn one day to a cell, a shape no reader knew | `scripts/test_pnm_club_calendars.py` |
 | Every outside link (a room's website, Uber, the map credit) opened an error page | The viewer's source was limited to news sites on 2026-12-12 and the code that sends it links was not told; no test ever followed a link | `__tests__/an-outside-link-never-opens-a-refusal.law.test.mjs`, `e2e/pnm-smarterdesign-render.spec.ts` |
+| The first page a player opened did not reload with no signal | It was loaded before the worker that keeps pages existed | `__tests__/pnm-opens-with-no-signal.law.test.mjs` |
+| A room whose poker was paused still showed about 3 tables | The estimate read opening hours saved at the last release | `__tests__/pnm-estimates-learn-from-players.law.test.mjs` |

@@ -164,16 +164,27 @@ function resolveSnapshotMetaForLiveVenue(v) {
 // Rooms that report their own count keep it; every other listed room gets the estimate.
 // What players reported, read at most every five minutes. Without it every room keeps its plain estimate.
 let playerReports = { at: 0, rows: [] };
+// Rooms closed now. The directory above is saved at each release, and a room that closed since must not show tables.
+let shutRooms = new Map();
+async function readShutRooms(supabase) {
+  const { data, error } = await supabase.from('poker_venues').select('id, hours')
+    .or('hours.ilike.*temporarily closed*,hours.ilike.*reported closed*,hours.ilike.*not open yet*').limit(500);
+  if (!error && Array.isArray(data)) shutRooms = new Map(data.map((room) => [String(room.id), room.hours]));
+}
 async function recentPlayerReports(supabase, now) {
   if (now - playerReports.at < 5 * 60 * 1000) return playerReports.rows;
+  const shut = readShutRooms(supabase).catch(() => {});
   const { data, error } = await supabase.from('live_games').select('venue_id, user_id, stakes, game_type, table_count, created_at')
     .gte('created_at', new Date(now - LEARN_DAYS * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1000);
+  await shut;
   playerReports = { at: now, rows: error ? playerReports.rows : data || [] };
   return playerReports.rows;
 }
 const withLearned = (scales) => (row) => {
   const room = resolveSnapshotMetaForLiveVenue(row);
-  return room && scales[String(room.id)] ? { ...room, usual_scale: scales[String(room.id)] } : room;
+  const id = String(room?.id);
+  if (!room || !(scales[id] || shutRooms.has(id))) return room;
+  return { ...room, ...(scales[id] && { usual_scale: scales[id] }), ...(shutRooms.has(id) && { hours: shutRooms.get(id) }) };
 };
 
 function estimateListedRooms(rows, reports, now, scales = {}) {

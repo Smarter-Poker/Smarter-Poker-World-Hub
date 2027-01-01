@@ -31,3 +31,17 @@ test('the feed uses it, and a failed read leaves the plain estimate', () => {
   assert.equal((route.match(/recentPlayerReports\(supabase, \w+\)\.catch\(\(\) => \[\]\)/g) || []).length, 2);
   assert.doesNotMatch(route, /res\.[^\n]*playerReports/, 'who reported never leaves the server');
 });
+
+test('a room that closed since the last release shows no tables', async () => {
+  const route = fs.readFileSync(new URL('../pages/api/poker/live-tables.js', import.meta.url), 'utf8');
+  assert.match(route, /from\('poker_venues'\)\.select\('id, hours'\)/);
+  assert.match(route, /shutRooms\.has\(id\) && \{ hours: shutRooms\.get\(id\) \}/);
+  const { usualTablesByGame } = await import('../src/lib/poker-near-me/usualTables.mjs');
+  const always = [{ runs: 'Always' }];
+  const open = { timezone: 'America/New_York', hours: '24/7' };
+  const evening = Date.parse('2027-01-02T01:00:00Z');
+  assert.deepEqual(usualTablesByGame(always, open, evening), [1]);
+  for (const hours of ['Listed as temporarily closed (call before you go)', 'Reported closed until further notice (call before you go)']) {
+    assert.deepEqual(usualTablesByGame(always, { ...open, hours }, evening), [null]);
+  }
+});
