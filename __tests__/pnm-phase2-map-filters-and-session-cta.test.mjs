@@ -25,6 +25,7 @@ function loadMapTabPanel(onMapped) {
   new Function('require', 'module', 'exports', code)((name) => {
     if (name === 'react') return { ...React, useMemo: (fn) => fn(), useState: (init) => [init, () => {}], useEffect: () => {} };
     if (name.endsWith('/openNow.mjs')) return require('../src/lib/poker-near-me/openNow.mjs');
+    if (name.endsWith('/savedSearchMatch.mjs')) return { coarsePoint: () => null };
     if (name.endsWith('/tournamentValue.mjs')) return require('../src/lib/poker-near-me/tournamentValue.mjs');
     if (name.endsWith('/lobbyGames.mjs')) return require('../src/lib/poker-near-me/lobbyGames.mjs');
     if (name === 'next/dynamic') return () => FakeMap;

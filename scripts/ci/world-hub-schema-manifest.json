@@ -9762,6 +9762,25 @@
         "user_id"
       ]
     },
+    "pnm_game_contacts": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "address",
+        "checked_on",
+        "contact_url",
+        "email",
+        "kind",
+        "lat",
+        "listing_id",
+        "lng",
+        "logo_hidden",
+        "organizer",
+        "other_phone",
+        "phone",
+        "phone_checked_on",
+        "proof_url"
+      ]
+    },
     "pnm_game_history": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9771,19 +9790,6 @@
         "id",
         "listing_id",
         "source_id"
-      ]
-    },
-    "pnm_game_contacts": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "checked_on",
-        "contact_url",
-        "email",
-        "kind",
-        "listing_id",
-        "organizer",
-        "phone",
-        "proof_url"
       ]
     },
     "pnm_game_imports": {
@@ -9824,6 +9830,15 @@
         "resolved_by"
       ]
     },
+    "pnm_game_saves": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "listing_id",
+        "reminded_on",
+        "saved_at",
+        "user_id"
+      ]
+    },
     "pnm_game_search_runs": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -9855,6 +9870,34 @@
         "state",
         "timezone",
         "url"
+      ]
+    },
+    "pnm_game_taps": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "day",
+        "kind",
+        "listing_id",
+        "taps"
+      ]
+    },
+    "pnm_game_towns": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "found_at",
+        "lat",
+        "lng",
+        "state"
+      ]
+    },
+    "pnm_game_votes": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "listing_id",
+        "user_id",
+        "vote",
+        "voted_at"
       ]
     },
     "pnm_player_plan_operations": {

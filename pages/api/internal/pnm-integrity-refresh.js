@@ -11,7 +11,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
 import { discoveryDown, refreshDueSources } from '../../../src/lib/home-games/collectorSchedule.mjs';
 import { refreshDueContacts } from '../../../src/lib/poker-near-me/organizerContactSchedule.mjs';
-import { confirmLeagueNights, recheckFoundGames } from '../../../src/lib/home-games/foundGames.mjs';
+import { addNewTowns, confirmLeagueNights, placeAddresses, recheckFoundGames, recheckNumbers } from '../../../src/lib/home-games/foundGames.mjs';
 import { checkClaimPath, queueGameInvitations } from '../../../src/lib/growth/claimInvitations.server.mjs';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 
@@ -64,6 +64,12 @@ async function handler(req, res) {
     // advertises its game is ordinary: the listing ends on its own date.
     const foundGames = await recheckFoundGames(getSupabase())
       .catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
+    // A town we cannot place hides its games from every nearby search, and a bar changes
+    // its number without telling anybody. A few of each are looked up every day.
+    const quiet = (work) => work.catch((error) => ({ error: String(error?.message || error).slice(0, 160) }));
+    const newTowns = await quiet(addNewTowns(getSupabase()));
+    const places = await quiet(placeAddresses(getSupabase()));
+    const numbers = await quiet(recheckNumbers(getSupabase()));
     // A website that refuses collection is an ordinary outcome, not a job
     // failure. Only an unreadable schedule makes this run unhealthy.
     let contacts;
@@ -87,6 +93,9 @@ async function handler(req, res) {
       gameInvitations,
       leagueNights,
       foundGames,
+      newTowns,
+      places,
+      numbers,
       discovery,
       contacts,
       ...result,

@@ -249,9 +249,21 @@ function ownPrefill(params, stakesOptions) {
     ? { stakes } : { stakes: 'Custom', custom_stakes: stakes }), ...numbers };
   return Object.keys(fields).length ? fields : null;
 }
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+/** What a claimed public listing already says: its name, town, nights and start time. */
+function listingPrefill(params) {
+  const name = (params.get('name') || '').trim();
+  const city = (params.get('city') || '').trim();
+  const state = params.get('state') || '';
+  const days = (params.get('days') || '').split('.').filter(day => WEEK.includes(day));
+  const [, hour, minute] = /^([01]\d|2[0-3])\.([0-5]\d)$/.exec(params.get('time') || '') || [];
+  if (name.length < 3 || name.length > 80 || !/^[\p{L}][\p{L} .’'-]{0,59}$/u.test(city) || !/^[A-Z]{2}$/.test(state) || /[<>@]|https?:/i.test(name)) return null;
+  return { name, city, state, ...(days.length && { recurring: true, schedule_days: [...new Set(days)] }), ...(hour && { start_time: hour + ':' + minute }) };
+}
 /** The wizard fields such a link fills in, or null for any other address. `stakesOptions` are the wizard's own buttons. */
 export function hostPrefill(search, stakesOptions) {
   const params = new URLSearchParams(search);
+  if (params.get('from') === 'listing') return listingPrefill(params);
   if (params.get('from') === 'my_games') return ownPrefill(params, stakesOptions);
   const asked = params.get('from') === 'local_interest'
     && normalizeRequest(Object.fromEntries(FIELDS.map(field => [field, params.get(field)])));

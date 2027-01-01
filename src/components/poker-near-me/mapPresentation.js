@@ -13,6 +13,7 @@ export const POKER_VENUE_TYPE_LABELS = Object.freeze({
   poker_club: 'Poker Club',
   home_game: 'Home Game',
   charity: 'Charity',
+  bar_game: 'Public Poker Night',
   tour_stop: 'Poker Tour',
   poker_tour: 'Poker Tour',
 });
@@ -22,6 +23,7 @@ export const POKER_VENUE_TYPE_COLORS = Object.freeze({
   card_room: { fill: '#48c7ff', glow: 'rgba(72,199,255,0.5)', badgeBg: 'rgba(72,199,255,0.14)' },
   poker_club: { fill: '#48c7ff', glow: 'rgba(72,199,255,0.5)', badgeBg: 'rgba(72,199,255,0.14)' },
   charity: { fill: '#7da8c4', glow: 'rgba(125,168,196,0.48)', badgeBg: 'rgba(125,168,196,0.14)' },
+  bar_game: { fill: '#9fc3dd', glow: 'rgba(159,195,221,0.5)', badgeBg: 'rgba(159,195,221,0.14)' },
   home_game: { fill: '#82909d', glow: 'rgba(130,144,157,0.5)', badgeBg: 'rgba(130,144,157,0.14)' },
   tour_stop: { fill: '#5aa4c9', glow: 'rgba(90,164,201,0.5)', badgeBg: 'rgba(90,164,201,0.14)' },
   poker_tour: { fill: '#5aa4c9', glow: 'rgba(90,164,201,0.5)', badgeBg: 'rgba(90,164,201,0.14)' },
@@ -34,6 +36,7 @@ export const POKER_MAP_LEGEND_ITEMS = Object.freeze([
   Object.freeze({ type: 'poker_club', label: 'Poker Club', color: POKER_VENUE_TYPE_COLORS.poker_club.fill }),
   Object.freeze({ type: 'tour_stop', label: 'Poker Tour', color: POKER_VENUE_TYPE_COLORS.tour_stop.fill }),
   Object.freeze({ type: 'charity', label: 'Charity', color: POKER_VENUE_TYPE_COLORS.charity.fill }),
+  Object.freeze({ type: 'bar_game', label: 'Poker Night', color: POKER_VENUE_TYPE_COLORS.bar_game.fill }),
   Object.freeze({ type: 'home_game', label: 'Home Game', color: POKER_VENUE_TYPE_COLORS.home_game.fill }),
 ]);
 
