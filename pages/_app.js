@@ -205,6 +205,10 @@ const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePok
   ssr: false,
   loading: () => null,
 });
+const BackToClubLink = dynamic(() => import('../src/components/ui/BackToClubLink'), {
+  ssr: false,
+  loading: () => null,
+});
 const OfflineBar = dynamic(() => import('../src/components/ui/OfflineBar'), {
   ssr: false,
   loading: () => null,
@@ -1528,6 +1532,7 @@ export default function App({ Component, pageProps }) {
                               </PageErrorBoundary>
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && <BackToClubLink />}
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer

@@ -515,3 +515,23 @@ test('a room page loads its lower half when the player gets near it, and loses n
   await page.goto('/hub/venues/' + FIXTURE_VENUE_ID + '?action=review', { waitUntil: 'load' });
   await expect.poll(() => asked.includes('/api/poker/venue-notes'), { timeout: 30_000 }).toBe(true);
 });
+
+test('a guest on a room page sees one bar above the menu, and can report the tables beside the estimate', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, false);
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID, { waitUntil: 'load' });
+  const bar = page.getByTestId('venue-mobile-action-bar');
+  await expect(bar.getByText('Report Issue')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => window.scrollTo(0, 1400));
+  await expect(bar.getByTestId('venue-bar-join'), 'the offer takes its turn in the same bar').toBeVisible();
+  await expect(page.locator('[data-sp-signup-dock]'), 'and the top one gives way').toBeHidden();
+  await page.waitForTimeout(1000);
+  const bars = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((el) => {
+    const box = el.getBoundingClientRect();
+    return ['fixed', 'sticky'].includes(getComputedStyle(el).position) && !el.closest('[data-global-bottom-nav]') && !el.closest('nextjs-portal')
+      && box.width > innerWidth * 0.8 && box.height > 30 && box.height < 200 && box.top > innerHeight / 2 && box.top < innerHeight;
+  }).map((el) => el.getAttribute('data-testid') || el.className));
+  expect(bars, 'one bar, not one on top of another').toEqual(['venue-mobile-action-bar']);
+  await page.getByTestId('report-tables').click();
+  await expect(page.locator('#live-games-section input[placeholder="Example: 1/2, 2/5"]')).toBeInViewport({ timeout: 10_000 });
+});
